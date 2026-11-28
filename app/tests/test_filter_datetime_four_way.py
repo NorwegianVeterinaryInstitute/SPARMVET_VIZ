@@ -16,7 +16,9 @@ from app.tests.audit_nodes import audited_lf, filter_nodes, home_plot_data
 from app.modules.t3_audit_engine import _apply_filter_rows, dialog_value, ops_for_column, value_choices
 from blueprint_arch.t3_translator import translate_t3_node
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
+from utils.errors import TransformationError
 from utils.filter_values import FilterValueError
+from viz_factory.viz_factory import VizFactory
 
 BASE = datetime.datetime(2020, 7, 1, 10, 30)
 
@@ -151,11 +153,11 @@ def test_a_filter_on_a_binary_column_is_a_plain_error_in_every_view():
         _apply_filter_rows(f.lazy(), [row]).collect()
     assert "not offered" in str(exc.value)
     recipe = {"plots": {"p": {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "geom_col", "params": {}}], "filters": [row]}}}
-    with pytest.raises(Exception) as plot:
+    with pytest.raises(FilterValueError) as plot:
         VizFactory().render(f.lazy(), recipe, "p")
     assert "ComputeError" not in str(plot.value) and "InvalidOperation" not in str(plot.value)
     step = {"column": "t", "op": "in", "value": ["x"], "na": "remove"}
-    with pytest.raises(Exception) as rerun:
+    with pytest.raises(TransformationError) as rerun:
         AVAILABLE_WRANGLING_ACTIONS["modif_filter"](f.lazy(), step).collect()
     assert "InvalidOperation" not in str(rerun.value)
 

@@ -18,7 +18,7 @@ from utils.lineage_records import (
     NO_PLACE_AT_THE_LEVELS, NO_STEP_LIST, NOTE_AGGREGATED, NOTE_ANOTHER_TYPE, NOTE_ONE_ROW_PER_GROUP, NOTE_RECOMPUTED, PLAN_FAILED, READING_DISAGREES,
     JOIN_NOT_YET_FOLLOWED, SEVERAL_COLUMNS, STEP_NOT_READ, VALUE_NOTES, JOIN_LINKED, Reach, SortedSet, Start,
 )
-from utils.lineage_walk import LineageIndex, _Dead
+from utils.lineage_walk import ColumnNotFound, LineageIndex, _Dead
 from utils.plan_book import Plan, PlanBook
 
 ALL = ("source", "T1", "T2", "T3")
@@ -75,7 +75,7 @@ def test_L023_the_suffix_the_step_gives_is_the_suffix_followed_not_a_fixed_one()
     assert names(walk) == [("T1:B", "val"), ("T1:J", "val_b"), ("T2:J", "val_b"), ("T3:P", "val_b"), ("T3:Pb", "val")] and ticked(walk) == places(walk)
     default_suffix = copy.deepcopy(recipe)
     default_suffix["joins"]["J"]["tier1"]["steps"][0].pop("suffix")                                       # the same recipe with the default suffix: `val_b` no longer exists
-    with pytest.raises(Exception):
+    with pytest.raises(ColumnNotFound):
         run(default_suffix, tables, "T1:J", "val_b")
 
 

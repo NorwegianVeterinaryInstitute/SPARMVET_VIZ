@@ -42,6 +42,7 @@ from app.modules.cache_keys import (
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier2_path_for
 from app.modules.session_manager import SessionManager
 from utils.config_loader import ConfigManager
+from utils.errors import IngestionError
 from utils.id_completion import plan_material
 from utils.recipe_graph import build_graph
 from utils.recipe_tiers import collection_bodies
@@ -616,7 +617,7 @@ def test_a_stale_table_is_removed_when_the_mismatch_is_found_even_if_the_rebuild
     s.build_all()
     s.write_data("B", "sample_id\tnot_the_declared_column\ns1\tx\n")      # a file that no longer fits its declared columns
     keys = s.keys()
-    with pytest.raises(Exception):
+    with pytest.raises(IngestionError):
         s.orch.materialize_tier1("staged", "J", s.anchor("J"), keys=keys)
     assert not s.anchor("J").exists() and not tier2_path_for(s.anchor("J")).exists()
     assert s.anchor("A").exists() and s.anchor("X").exists()

@@ -34,5 +34,5 @@ def test_a_failing_step_fails_the_runner(tmp_path, monkeypatch):
     monkeypatch.chdir(ROOT)
     bad = tmp_path / "bad_data_analysis_recipe.yaml"
     bad.write_text((ROOT / PAIR).read_text().replace("columns: [n]", "columns: [no_such_column]"))
-    with pytest.raises(Exception):
+    with pytest.raises(pl.exceptions.ColumnNotFoundError):
         debug_wrangler.main(["--data-analysis-recipe", str(bad), "--output", str(tmp_path / "o.tsv")])

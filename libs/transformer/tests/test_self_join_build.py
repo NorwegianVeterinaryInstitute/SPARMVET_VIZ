@@ -138,7 +138,7 @@ def test_a_self_join_that_fails_when_it_runs_is_still_reported_by_its_own_error_
     asm = assembler()
     lazy = asm.assemble([step(how="left", on=["k"], validate="1:1")])
     assert "could not be counted" in asm.cautions[0].problem and asm.cautions[0].evidence.get("row_count_before") is None
-    with pytest.raises(Exception):
+    with pytest.raises(pl.exceptions.ComputeError):
         lazy.collect()   # the engine's own error for `validate` is unchanged (anchor.py explains it for the user)
 
 

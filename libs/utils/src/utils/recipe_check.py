@@ -1088,8 +1088,8 @@ class _Check:
         # The types the declarations give; a column a step before may have created is known by name only (None: no difference).
         left_types: Dict[str, Any] = {}
         for _, fields in left_fields:
-            for column, field in fields.items():
-                left_types.setdefault(column, _declared_dtype(field))
+            for column, declaration in fields.items():
+                left_types.setdefault(column, _declared_dtype(declaration))
         for key in left_keys:
             if len(left_tables) > 1 and key.endswith("_right"):  # Polars names a clashing column of an earlier join name_right
                 left_types.setdefault(key, None)

@@ -108,7 +108,7 @@ def test_a_file_that_only_contains_the_id_is_neither_read_nor_hashed(tmp_path, m
     _recipe(recipes)
     orch = DataOrchestrator(recipes, tmp_path / "raw", data_lookup=mode)
     assert orch.get_source_files("tiny") == {}
-    with pytest.raises(Exception):
+    with pytest.raises(IngestionError):
         _read(orch, recipes)
 
 

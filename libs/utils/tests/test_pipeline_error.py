@@ -5,6 +5,8 @@ Run with:
 """
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from utils.pipeline_error import PipelineError, make_render_payload, capture_entry, _format_evidence_md
@@ -70,7 +72,7 @@ class TestConstruction:
 
     def test_frozen(self):
         err = _minimal()
-        with pytest.raises(Exception):
+        with pytest.raises(FrozenInstanceError):
             err.component = "Other"  # type: ignore[misc]
 
     def test_invalid_who(self):

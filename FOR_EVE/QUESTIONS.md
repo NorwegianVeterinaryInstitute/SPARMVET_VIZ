@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-28 (her answers of Q-001 to Q-006 and Q-033 recorded in the ledger).
+Owner: the coordinator. Last refreshed: 2026-11-28 (her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -24,13 +24,23 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 0 (none open), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 3 (Q-030, Q-031, Q-035). Total 27.
+Counts: group 1 = 1 (Q-036), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 3 (Q-030, Q-031, Q-035). Total 28.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-(None open: all answered on 2026-11-28, see the list at the top.)
+### Q-036. Rows that look doubled after a join in the demo (not in the input files)
+- **What.** The rule D-0747 removes rows that are identical over all columns of an INPUT file. The check found only one such file: VirulenceFinder (331 extra rows of 1315). The recipe already removes them, now as a visible step at the start; no figure changed. Two joined tables still show doubled rows that are NOT input duplicates: `ST22_Anchor` (14 rows, 7 extra: sample 87128979 has two ResFinder hits for blaTEM-1B, on contigs 00016 and 00038; they differ only in columns the table does not publish) and `Plasmid_Profile_Joint` (4 rows: samples 99275906 and 58753373, PlasmidFinder rows that differ in Contig, Start and End).
+- **Why it matters.** A count per row counts two hits of one gene on two contigs as two. Whether that is right is a science choice.
+- **Options.**
+  - a. Keep as is: one row per hit. Pro: nothing hidden, the table is the data. Con: a count per sample and gene counts twice.
+  - b. Count per sample and gene in the recipe, as a visible step. Pro: the figure counts genes, not hits. Con: the contig information is dropped from that table.
+  - c. Publish the contig column, so the two rows are visibly different. Pro: transparent. Con: a wider table.
+- **Recommendation.** c, or a. Only you know whether the figure should count hits or genes; nothing should hide a real second hit.
+- **Waits for it.** The walk of the demo case. Evidence: `tmpAI/reports/demo-duplicates_builder.md`, `tmp/2026-11-28/demo_duplicates/before_after.md`.
+
+(Section 1 holds one open question; the rest are answered, see the list at the top.)
 
 ---
 
@@ -259,7 +269,7 @@ These are the builder's choices; nothing waits for them; you may change them.
 
 | What | Today |
 |---|---|
-| Folder of the logs | built `SPARMVET-VIZ_APP/id_logs/`; D-0748 says a `logs` directory in the app folder (the id logs and later the audit log), also in the exports; the exact name `logs` follows D-0748, the subfolder layout is the builder's |
+| Folder of the logs | built on the S2 branch (commit ff7d9ec7) as `SPARMVET-VIZ_APP/logs/id_logs/`; the folder `logs` is D-0748 (the id logs now, the audit log later, also in the exports); the subfolder `id_logs` is the builder's choice |
 | Name of the folder of stored data | `data_hashed/` inside `SPARMVET-VIZ_APP/` (the name `SPARMVET-VIZ_APP` is decided) |
 | Id of a session | `s_<date>T<time>_<6 hex>` |
 | Default session label | built from the recipe name and date, at most 120 characters |

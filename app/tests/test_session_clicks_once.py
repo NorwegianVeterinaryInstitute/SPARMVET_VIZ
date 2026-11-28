@@ -16,6 +16,7 @@ Mutation index (grep "MUTATION"; each seen failing):
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_clicks_once.py -q
 """
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -23,10 +24,11 @@ from shiny import reactive, render, ui
 from shiny.types import SilentException
 
 import app.handlers.session_handlers as session_handlers
+from app.tests.register_seed import data_files, write_register
 from app.modules.session_manager import SessionDeleteError, SessionManager, make_audit_step
 
-KEY_A, KEY_B = "aaaaaaaaaaaa:bbbbbbbbbbbb", "cccccccccccc:dddddddddddd"
-SAFE = lambda key: key.replace(":", "_")   # noqa: E731
+KEY_A, KEY_B = "s_20261128T100215_aaaaaa", "s_20261128T100216_cccccc"
+SAFE = lambda key: key   # noqa: E731
 LOOP_LIMIT = 40
 
 
@@ -85,12 +87,12 @@ class Live:
         monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: True))
         self.manager = SessionManager(tmp_path / "user")
         for key, tag in ((KEY_A, "a"), (KEY_B, "c")):
-            self.manager.write_assembly_ghost(key, "tiny", tag * 64, "b" * 64, {}, {})
-        self.manager.write_t3_ghost(KEY_A, "tiny", "a" * 64, "b" * 64, audit_steps=[_step("saved")])
+            write_register(self.manager, key, data_files(Path(self.manager.root.parent) / ("data_" + tag), main=tag + "\ty\n1\t2\n"))
+        self.manager.write_t3_ghost(KEY_A, audit_steps=[_step("saved")])
         self.input = LiveInput()
         for name in ("session_import_upload", "session_delete_all_btn", "session_delete_all_confirm", "session_delete_one_confirm"):
             self.input.set(name, None)
-        self.home_state = reactive.Value({"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64})
+        self.home_state = reactive.Value({"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64, "data_files": data_files(Path(self.manager.root.parent) / "data_a", main="a\ty\n1\t2\n")})
         self.log = reactive.Value([])
         self.issues = reactive.Value([])
         self.session = SimpleNamespace(on_flushed=lambda fn, once=True: fn())
@@ -184,7 +186,7 @@ def test_one_delete_click_deletes_once(tmp_path, monkeypatch):
         await _flush(6)
         assert calls == [KEY_B], calls
         assert len(live.texts("Session deleted")) == 1, live.notes[:6]
-        assert [s["session_key"] for s in live.manager.list_all_sessions()] == [KEY_A]
+        assert [s["session_id"] for s in live.manager.list_all_sessions()] == [KEY_A]
         assert not (live.manager.root / KEY_B).exists(), "the label step re-created the folder of the session that was just deleted"
     asyncio.run(scenario())
 
@@ -253,7 +255,7 @@ def test_delete_all_that_fails_says_what_was_and_was_not_deleted(tmp_path, monke
     """MUTATION R4 fails here. Before: an uncaught OSError ended the user's session with a traceback."""
     async def scenario():
         live = _live(tmp_path, monkeypatch)
-        keys = [s["session_key"] for s in live.manager.list_all_sessions()]
+        keys = [s["session_id"] for s in live.manager.list_all_sessions()]
         _delete_all(live, monkeypatch, fail_on=keys[1])
         await _flush()
         live.input.set("session_delete_all_confirm", 1)
@@ -264,7 +266,7 @@ def test_delete_all_that_fails_says_what_was_and_was_not_deleted(tmp_path, monke
         assert "1 session(s) were deleted" in text and keys[1][:24] in text and "folder is locked" in text, text
         assert "1 session(s) are still there" in text or "are still there" in text, text
         assert ". Suggestion:" in text, text
-        assert [s["session_key"] for s in live.manager.list_all_sessions()] == [keys[1]], "what the text says is what is on disk"
+        assert [s["session_id"] for s in live.manager.list_all_sessions()] == [keys[1]], "what the text says is what is on disk"
     asyncio.run(scenario())
 
 
@@ -283,8 +285,8 @@ def test_delete_all_that_works_still_says_how_many(tmp_path, monkeypatch):
 def test_the_manager_reports_what_it_deleted_before_the_failure(tmp_path):
     manager = SessionManager(tmp_path / "user")
     for key, tag in ((KEY_A, "a"), (KEY_B, "c")):
-        manager.write_assembly_ghost(key, "tiny", tag * 64, "b" * 64, {}, {})
-    keys = [s["session_key"] for s in manager.list_all_sessions()]
+        write_register(manager, key, data_files(Path(manager.root.parent) / ("data_" + tag), main=tag + "\ty\n1\t2\n"))
+    keys = [s["session_id"] for s in manager.list_all_sessions()]
     real = manager.delete_session
     manager.delete_session = lambda key: (_ for _ in ()).throw(OSError("locked")) if key == keys[1] else real(key)
     with pytest.raises(SessionDeleteError) as caught:

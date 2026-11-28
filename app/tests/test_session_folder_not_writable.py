@@ -16,7 +16,7 @@ def ro_folder(tmp_path):
 
 
 def _write(sm):
-    return sm.write_assembly_ghost("k1", "r", "a" * 12, "b" * 12, source_files={}, parquet_paths={})
+    return sm.ensure_register("r", "a" * 12, {"T": {"path": "x.tsv", "sha256": "b" * 12}})
 
 
 def test_unwritable_folder_does_not_stop_the_manager(ro_folder):
@@ -28,7 +28,7 @@ def test_unwritable_folder_does_not_stop_the_manager(ro_folder):
 def test_unwritable_writes_nothing_and_raises_nothing(ro_folder):
     sm = SessionManager(ro_folder)
     assert _write(sm) is None
-    assert sm.write_t3_ghost("k1", "r", "a" * 12, "b" * 12) is None
+    assert sm.write_t3_ghost("k1") is None
     assert sm.set_session_label("k1", "x") is None
     sm.delete_session("k1")
     assert sm.delete_all_sessions() == 0
@@ -48,9 +48,9 @@ def test_unwritable_lists_empty_and_export_import_say_so(ro_folder):
 def test_writable_folder_behaves_as_before(tmp_path):
     sm = SessionManager(tmp_path)
     assert sm.writable is True
-    path = _write(sm)
-    assert path is not None and path.exists()
-    assert [s["session_key"] for s in sm.list_all_sessions()] == ["k1"]
+    register = _write(sm)
+    assert register is not None and (tmp_path / SessionManager.SESSIONS_DIR / register["session_id"] / "session.json").exists()
+    assert [s["session_id"] for s in sm.list_all_sessions()] == [register["session_id"]]
     assert not (tmp_path / SessionManager.SESSIONS_DIR / ".write_probe").exists()
 
 

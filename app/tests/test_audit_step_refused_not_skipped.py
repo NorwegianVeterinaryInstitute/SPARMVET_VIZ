@@ -25,6 +25,7 @@ import pytest
 import yaml
 
 from app.modules.bundle_importer import BundleImportError, import_bundle
+from app.tests.register_seed import write_raw_save
 from app.modules.session_manager import SESSION_FORMAT_VERSION, LegacySessionError, SessionManager
 from app.modules.audit_places import audit_copy_for, place_nodes
 from app.tests.test_audit_places import small
@@ -93,12 +94,8 @@ def test_a_switched_off_step_is_not_one_of_the_steps_the_audit_runs_and_a_bad_on
 
 def _session(tmp_path, steps):
     sm = SessionManager(tmp_path)
-    key = "abc123def456:0123456789ab"
-    folder = sm.session_dir(key)
-    (folder / "assembly.json").write_text(json.dumps({"session_key": key, "data_analysis_recipe_id": "r", "label": "", "schema_version": SESSION_FORMAT_VERSION}))
-    ghost = {"session_key": key, "saved_at": "2026-11-15T10:00:00", "schema_version": SESSION_FORMAT_VERSION,
-             "audit_pipeline": steps}
-    (folder / "t3_20261115_100000.json").write_text(json.dumps(ghost))
+    key = "s_20261115T100000_abc123"
+    write_raw_save(sm, key, {"session_id": key, "saved_at": "2026-11-15T10:00:00", "schema_version": SESSION_FORMAT_VERSION, "audit_pipeline": steps})
     return sm, key
 
 

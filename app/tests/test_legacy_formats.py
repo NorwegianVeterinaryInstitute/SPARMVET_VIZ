@@ -88,11 +88,11 @@ def sm(tmp_path):
 CURRENT_KEYS_OLD_NAMES = {**OLD_SESSION, "schema_version": SESSION_FORMAT_VERSION}
 
 
-def test_old_assembly_ghost_is_refused_as_saved_by_an_older_version(sm):
-    d = sm.session_dir("a:b")
-    (d / "assembly.json").write_text(json.dumps(OLD_SESSION))
+def test_old_record_is_refused_as_saved_by_an_older_version(sm):
+    d = sm.session_dir("a_b")
+    (d / "session.json").write_text(json.dumps(OLD_SESSION))
     with pytest.raises(LegacySessionError) as exc:
-        sm.read_assembly_ghost("a:b")
+        sm.read_register("a_b")
     assert "saved by an older version of the app" in str(exc.value) and "migrate_config_vocabulary" not in str(exc.value)
 
 
@@ -104,10 +104,10 @@ def test_old_session_is_listed_with_its_problem_not_skipped(sm):
 
 
 def test_a_file_with_the_current_number_and_old_key_names_still_names_the_fix(sm):
-    d = sm.session_dir("a:b")
-    (d / "assembly.json").write_text(json.dumps(CURRENT_KEYS_OLD_NAMES))
+    d = sm.session_dir("a_b")
+    (d / "session.json").write_text(json.dumps(CURRENT_KEYS_OLD_NAMES))
     with pytest.raises(LegacySessionError) as exc:
-        sm.read_assembly_ghost("a:b")
+        sm.read_register("a_b")
     assert "data_analysis_recipe_sha256" in str(exc.value) and "migrate_config_vocabulary" in str(exc.value)
 
 

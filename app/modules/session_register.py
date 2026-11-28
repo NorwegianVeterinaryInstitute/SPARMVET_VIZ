@@ -134,12 +134,13 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
     """A new register for `recipe_id` on the data files `files` (`{table: {"path", "sha256"}}`). Revision 0: the first write makes it 1."""
     now = now or now_iso()
     described = describe_files(files)
-    main = {t: described[t] for t in main_tables(described)}
+    main = {t: {**described[t], "stored": False} for t in main_tables(described)}      # `stored`: a copy is kept in the app's store (not built: slice of the store, so it is False)
     register: dict = {
         "schema_version": SESSION_FORMAT_VERSION,
         "session_id": session_id or new_session_id(),
         "revision": 0,
         "created_at": now,
+        "last_used": now,
         "label": label,
         "data_analysis_recipe_id": recipe_id,
         "data_analysis_recipe_sha256": recipe_sha256,
@@ -271,7 +272,8 @@ def read_register(session_dir: Path, label: str = "") -> dict | None:
     data = json.loads(path.read_text())
     if not isinstance(data, dict):
         raise ValueError(f"{where} is not a session file: it holds {type(data).__name__}, not the record of a session.")
-    problem = session_format_problem(data, where)
+    from app.modules.renamed_keys import legacy_session_problem      # a file with the current number and keys from before the rename names its fix (ADR-091)
+    problem = session_format_problem(data, where) or legacy_session_problem(data, where)
     if problem:
         raise LegacySessionError(problem)
     return data
@@ -297,7 +299,7 @@ def write_register(session_dir: Path, register: dict) -> dict:
             raise StaleRegister(f"The session {session_dir.name} changed on disk (revision {on_disk}, this write was made on revision {expected}).")
     elif expected != 0:
         raise StaleRegister(f"The session {session_dir.name} is no longer on disk (this write was made on revision {expected}).")
-    out = {**register, "revision": expected + 1}
+    out = {**register, "revision": expected + 1, "last_used": now_iso()}      # `last_used`: when the register was last written (the panel of later slices sorts and warns by it)
     tmp = session_dir / f".{REGISTER_FILE}.{uuid.uuid4().hex}.tmp"
     try:
         tmp.write_text(json.dumps(out, indent=2))

@@ -28,6 +28,9 @@ def test_new_register_has_a_stable_id_not_made_from_content(tmp_path):
     assert a["schema_version"] == sr.SESSION_FORMAT_VERSION == 7
     assert a["revision"] == 0 and a["audits"] == [] and a["current_audit"] is None
     assert [e["kind"] for e in a["events"]] == ["created"]
+    assert a["main_data"]["files"]["summary"]["stored"] is False and a["last_used"]      # shaped for the store of a later slice: nothing is kept yet
+    folder = tmp_path / "sessions" / a["session_id"]
+    assert sr.write_register(folder, a)["last_used"] >= a["created_at"]
 
 
 def test_main_data_excludes_the_metadata_and_a_metadata_change_keeps_the_data_hash(tmp_path):

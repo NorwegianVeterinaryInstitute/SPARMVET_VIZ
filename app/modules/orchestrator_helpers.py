@@ -60,6 +60,8 @@ DEFAULT_HOME_STATE: dict = {
     # Assembly provenance
     "data_analysis_recipe_sha256": None,
     "assembly_timestamp": None,
+    # The session this view is on: the id of the register of the open recipe on its main data (S1; `session_manager.ensure_register`); "" until it is known
+    "session_id": "",
     # Session ghost provenance
     "t3_ghost_file": None,
     "t3_ghost_saved_at": None,

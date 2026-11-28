@@ -78,10 +78,10 @@ def define_session_server(input, output, session, *,
     # depend on the log it writes and run again at every notice (R1 to R3, ui_implementation_contract.md section 14).
     _told: dict[tuple, tuple] = {}
 
-    def _tell_once(action: str, session_key: str, token, text: str) -> None:
-        if _told.get((action, session_key)) == (token, text):
+    def _tell_once(action: str, session_id: str, token, text: str) -> None:
+        if _told.get((action, session_id)) == (token, text):
             return
-        _told[(action, session_key)] = (token, text)
+        _told[(action, session_id)] = (token, text)
         with reactive.isolate():
             _notify(text, type="error", duration=10)
 
@@ -90,10 +90,10 @@ def define_session_server(input, output, session, *,
     # than the one it handled, the pattern of `audit_stack._last_delete_clicks`. A card that is drawn again sends 0 and starts over.
     _handled_clicks: dict[tuple[str, str], int] = {}
 
-    def _is_new_click(kind: str, session_key: str, clicks) -> bool:
+    def _is_new_click(kind: str, session_id: str, clicks) -> bool:
         count = int(clicks or 0)
-        previous = _handled_clicks.get((kind, session_key), 0)
-        _handled_clicks[(kind, session_key)] = count
+        previous = _handled_clicks.get((kind, session_id), 0)
+        _handled_clicks[(kind, session_id)] = count
         return count > previous
 
     # HOM-53 (Eve, 2026-11-08): session_management_ui had no reactive dependency on
@@ -114,11 +114,7 @@ def define_session_server(input, output, session, *,
         key, applies = "", 0
         if home_state is not None:
             state = home_state.get()
-            msig = state.get("data_analysis_recipe_sha256") or ""
-            dbh = state.get("data_batch_hash") or ""
-            if msig and dbh:
-                from app.modules.session_manager import SessionManager
-                key = SessionManager.compute_session_key(msig, dbh)
+            key = state.get("session_id") or ""
             applies = int(state.get("audit_saves_count", 0) or 0)
         with reactive.isolate():
             if _panel_inputs.get() != (key, applies):
@@ -144,14 +140,14 @@ def define_session_server(input, output, session, *,
         for item in unreadable:
             if item.get("kind") == "save":
                 # the session IS in the list; only this save is left out of its count and cannot be restored
-                what = (f"The save {item['name']} of the session {item['session_key']} could not be read, so it is not counted "
+                what = (f"The save {item['name']} of the session {item['session_id']} could not be read, so it is not counted "
                         "in the saves of this session and Restore skips it")
                 remedy = ("restore the file from a copy, or delete this file by hand; the session and its other saves are "
                           "not affected")
             else:
-                what = f"The file {item['name']} of the session {item['session_key']} could not be read, so the session is not in this list"
+                what = f"The file {item['name']} of the session {item['session_id']} could not be read, so the session is not in this list"
                 remedy = "restore the file from a copy, or delete the session folder by hand and record the steps again"
-            _report_issue(*issue_entry("SessionManager", f"{item['session_key']}/{item['name']}", what, remedy, item["reason"]), "error")
+            _report_issue(*issue_entry("SessionManager", f"{item['session_id']}/{item['name']}", what, remedy, item["reason"]), "error")
 
         active_key, _applies = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
 
@@ -190,8 +186,8 @@ def define_session_server(input, output, session, *,
             grp = s.get("data_analysis_recipe_sha256", "")[:12] or "unknown"
             groups.setdefault(grp, []).append(s)
 
-        id_parts = session_input_id_parts([s["session_key"] for s in sessions])
-        collisions = session_id_collisions([s["session_key"] for s in sessions])
+        id_parts = session_input_id_parts([s["session_id"] for s in sessions])
+        collisions = session_id_collisions([s["session_id"] for s in sessions])
         clashing = {k for g in collisions for k in g}
         notice_box = ui.div()
         if collisions:
@@ -206,7 +202,7 @@ def define_session_server(input, output, session, *,
             data_analysis_recipe_id = grp_sessions[0].get("data_analysis_recipe_id", grp_key)
             group_panels = []
             for s in grp_sessions:
-                sk = s["session_key"]
+                sk = s["session_id"]
                 if s.get("legacy_problem"):
                     # A refused session can be deleted from the panel (D-0312); it cannot be restored.
                     group_panels.append(ui.div(
@@ -217,7 +213,7 @@ def define_session_server(input, output, session, *,
                             style="font-size:0.72em; padding:1px 6px;"),
                         class_="session-card legacy mb-1"))
                     continue
-                batch_short = s.get("data_batch_hash", "")[:8] or "?"
+                batch_short = s.get("main_data_hash", "")[:8] or "?"
                 t3_count = s.get("t3_count", 0)
                 last_saved = s.get("latest_t3_saved_at") or s.get("assembled_at", "")
                 label = s.get("label", "")
@@ -229,7 +225,7 @@ def define_session_server(input, output, session, *,
                             ui.tags.small(f"Folder: {sk}", class_="text-danger d-block", style="font-size:0.7em;")
                             if sk in clashing else ui.div(),
                             ui.tags.small(
-                                f"Batch: {batch_short} · {t3_count} save(s)",
+                                f"Data: {batch_short} · {t3_count} save(s)",
                                 class_="text-muted d-block",
                                 style="font-size:0.7em;",
                             ),
@@ -297,15 +293,15 @@ def define_session_server(input, output, session, *,
     _waiting_import: dict = {}
 
     def _finish_import(on_exists: str | None, zip_bytes: bytes) -> None:
-        from app.modules.session_manager import SessionKeyExists
+        from app.modules.session_manager import SessionIdExists
         try:
             restored_key = session_manager.import_session_zip(
                 zip_bytes, limits=bootloader.get_session_import_limits(), on_exists=on_exists)
-        except SessionKeyExists as exc:
+        except SessionIdExists as exc:
             _waiting_import["zip"] = zip_bytes
             ui.modal_show(ui.modal(
                 ui.p("A session with this key already exists. Replace it, keep both, or cancel?"),
-                ui.p(f"Key: {exc.session_key}"),
+                ui.p(f"Key: {exc.session_id}"),
                 ui.p("Replace: the stored session is replaced by the imported one. Keep both: the imported one is stored "
                      "next to it and listed as imported. Cancel: nothing is written."),
                 title="This session already exists",
@@ -368,22 +364,19 @@ def define_session_server(input, output, session, *,
     # ── Phase 25-G: Active-session export (.zip) ─────────────────────────────
     @render.download(filename=lambda: _active_session_export_filename())
     async def session_export_active():
-        """Zip the active session directory (_sessions/{session_key}/) → bytes."""
+        """Zip the active session directory (_sessions/{session_id}/) → bytes."""
         if session_manager is None or home_state is None:
             yield b""
             return
         state = home_state.get()
-        msig = state.get("data_analysis_recipe_sha256") or ""
-        dbh = state.get("data_batch_hash") or ""
-        if not (msig and dbh):
+        sk = state.get("session_id") or ""
+        if not sk:
             _notify(
                 "No active session yet — assemble data first.",
                 type="warning", duration=5,
             )
             yield b""
             return
-        from app.modules.session_manager import SessionManager
-        sk = SessionManager.compute_session_key(msig, dbh)
         try:
             yield session_manager.export_session_zip(sk)
         except Exception as e:
@@ -399,7 +392,7 @@ def define_session_server(input, output, session, *,
         proj_tag = f"_{data_analysis_recipe_id}" if data_analysis_recipe_id else ""
         return f"{ts}{proj_tag}_session.zip"
 
-    def _read_input(input_id: str, action: str, session_key: str):
+    def _read_input(input_id: str, action: str, session_id: str):
         """The value of a box of the session screen. A box that does not exist yet (SilentException) is the normal state of
         a session whose card is not drawn: nothing is said. Any other failure to read it is told."""
         try:
@@ -407,8 +400,8 @@ def define_session_server(input, output, session, *,
         except SilentException:
             return _NOT_READ
         except Exception as exc:
-            _tell_once(f"read_{action}", session_key, input_id, notice(
-                f"The {action} control of the session {session_key[:24]} could not be read",
+            _tell_once(f"read_{action}", session_id, input_id, notice(
+                f"The {action} control of the session {session_id[:24]} could not be read",
                 "reload the page (F5); the session screen does not respond until the control can be read", exc))
             return _NOT_READ
 
@@ -420,9 +413,9 @@ def define_session_server(input, output, session, *,
         if session_manager is None or home_state is None:
             return
         sessions = session_manager.list_all_sessions()
-        id_parts = session_input_id_parts([s["session_key"] for s in sessions])
+        id_parts = session_input_id_parts([s["session_id"] for s in sessions])
         for s in sessions:
-            sk = s["session_key"]
+            sk = s["session_id"]
             safe_sk = id_parts[sk]
 
             # Restore. The effect depends on the click box only: the restore itself runs isolated, because it reads and sets
@@ -586,14 +579,14 @@ def define_session_server(input, output, session, *,
             value = finder() if finder else ""
         return value or ""
 
-    def _restore_session(session_key: str) -> None:
+    def _restore_session(session_id: str) -> None:
         """Run T1/T2 restore + open T3 ghost picker notification."""
         if session_manager is None or home_state is None:
             return
 
         from app.modules.session_manager import LegacySessionError
         try:
-            ghost = session_manager.read_assembly_ghost(session_key)
+            ghost = session_manager.read_register(session_id)
         except LegacySessionError as exc:
             _notify(f"❌ {exc}", type="error", duration=12)
             return
@@ -604,15 +597,15 @@ def define_session_server(input, output, session, *,
         # D-0317: a session of another recipe is refused: nothing is applied and nothing is changed. Compared: the recipe id
         # of the session record with the id of the recipe open in this view. The same id with another content hash (the recipe
         # was edited) is NOT covered by D-0317: it keeps the warning below. PROVISIONAL wording.
-        refusal = session_recipe_refusal(ghost, _open_recipe_id(), session_key)
+        refusal = session_recipe_refusal(ghost, _open_recipe_id(), session_id)
         if refusal:
             _notify("❌ " + refusal, type="error", duration=12)
             return
 
         # G1 (Eve 2026-11-28): audit steps never mix across data. A session made on other data is refused: nothing of it is put into the state.
-        # Compared: the data key of the record with the data key HOME keeps for the files now on disk (`_sync_session_provenance`).
+        # Compared: the main data the register recorded with the files now on disk, as HOME keeps them (`_sync_session_provenance`, `session_register.data_problem`).
         state = home_state.get()
-        data_refusal = session_data_refusal(ghost, state.get("data_batch_hash") or "", state.get("data_files"))
+        data_refusal = session_data_refusal(ghost, state.get("data_files"))
         if data_refusal:
             _notify("❌ " + data_refusal, type="error", duration=20)
             return
@@ -650,7 +643,7 @@ def define_session_server(input, output, session, *,
 
         # Load T3 ghosts list for this session
         try:
-            t3_ghosts, skipped_saves = session_manager.scan_t3_ghosts(session_key)
+            t3_ghosts, skipped_saves = session_manager.scan_t3_ghosts(session_id)
         except LegacySessionError as exc:
             _notify(f"❌ {exc}", type="error", duration=12)
             return
@@ -700,6 +693,7 @@ def define_session_server(input, output, session, *,
                 **state,
                 "audit_pipeline": steps,
                 "t3_plot_overrides": latest.get("t3_plot_overrides", {}),
+                "session_id": session_id,                    # saves go on in the session that was restored
                 "t3_ghost_file": latest.get("file", ""),
                 "t3_ghost_saved_at": latest.get("saved_at", ""),
             }

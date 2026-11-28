@@ -5,27 +5,20 @@ Spec: ui_implementation_contract.md §12d, §13
 Two-Category Law (ADR-045): Pure Python — no Shiny imports. Safe to use from
 tests, CLI scripts, and server code.
 
-Session identity
-----------------
-session_key = data_analysis_recipe_sha256[:12] + ":" + data_batch_hash[:12]
+Session identity (S1, `.claude/design/session_register.md`)
+-----------------------------------------------------------
+A session is a REGISTER: `{location_4}/_sessions/<session_id>/session.json`, in a folder named by a stable id that is made once and never derived from content
+(`app/modules/session_register.py`). It holds the recipe, ONE main dataset (other main data is another session, M727), the versions of the metadata, the audits and the events.
+The saves of the audit steps are `audits/<audit id>/t3_<timestamp>.json`, written by the register id and the audit id, never by a hash.
 
-A session is uniquely identified by the combination of data analysis recipe content AND
-source data content. Same data analysis recipe + different data batch → different session.
-Same data + edited data analysis recipe → different session.
-
-Ghost slots (per session_key, under {location_4}/_sessions/{session_key}/)
----------------------------------------------------------------------------
-  assembly.json          — T1/T2 provenance (written once per assembly)
-  t3_{timestamp}.json   — audit steps snapshots (one per added or removed step)
-
-Both carry `schema_version` = SESSION_FORMAT_VERSION; every reader refuses a file with another number (D-0312).
+Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader refuses a file with another number (D-0312).
 """
 
 from __future__ import annotations
 
 # @deps
-# provides: constant:SESSION_FORMAT_VERSION, function:session_format_problem (D-0312), function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), class:SessionManager, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionKeyExists (D-0281)
-# consumes: app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# provides: function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:session_metadata_change, class:SessionManager, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
+# consumes: app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -42,8 +35,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypedDict
 
+from app.modules import session_register as sr
 from app.modules.audit_places import place_words
 from app.modules.cache_keys import batch_hash_of, canonical_hash, dataset_file_hashes
+from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem
 from utils import join_keys, key_drop
 from utils.id_completion import METADATA_ID
 from utils.na_choice import with_na
@@ -204,41 +199,15 @@ class SessionDeleteError(Exception):
         super().__init__(f"{len(deleted)} session(s) deleted; {failed_key} could not be deleted ({type(cause).__name__}: {cause})")
 
 
-class LegacySessionError(ValueError):
-    """A stored session file is refused: written by another version of the app (D-0312) or with keys from before the rename (ADR-091)."""
 
-
-# The format number of a session file (assembly.json and t3_*.json). Every writer writes it and every reader compares it
-# (D-0312): a file with no number, a lower one or a higher one is refused as a whole, nothing is converted. Number 3 is the
-# first of the redesigned sessions; the files written before it carried no number (assembly.json) or 2 (t3_*.json). Number 4 added the audit steps
-# written at a table (`place`); number 5 is the form in which EVERY audit step is written at a place (`T1:`, `T2:` or `T3:`), none in a per-plot list; number 6 (FLOW-3, D-0665) keeps the steps in ONE flat list `audit_pipeline`
-# (PROVISIONAL name), with no `plot_scope` field, and its checksum is `audit_steps_sha256`.
-SESSION_FORMAT_VERSION = 6
-
-
-def session_format_problem(data, where: str) -> str | None:
-    """The plain line that refuses a session file of another format number, or None when the number is the current one.
-
-    `where` names the file, e.g. "Session <key> (assembly.json)". PROVISIONAL wording (D-0312 gives the sense, a text the owner reads).
-    """
-    if not isinstance(data, dict):
-        return None   # not a session file at all: the reader's own error says so (an unreadable file, not an old one)
-    version = data.get("schema_version")
-    if isinstance(version, int) and not isinstance(version, bool) and version == SESSION_FORMAT_VERSION:
-        return None
-    if isinstance(version, int) and not isinstance(version, bool) and version > SESSION_FORMAT_VERSION:
-        return f"{where} was saved by a newer version of the app and cannot be opened. Delete it and start a new session."
-    return f"{where} was saved by an older version of the app and cannot be opened. Delete it and start a new session."
-
-
-def session_recipe_refusal(ghost: dict, open_recipe_id: str, session_key: str) -> str | None:
+def session_recipe_refusal(ghost: dict, open_recipe_id: str, session_id: str) -> str | None:
     """The plain line that refuses a Restore of a session that belongs to another recipe (D-0317), or None when it may go on.
 
     Compares the recipe id of the session record with the id of the open recipe. Same id: None (a different content hash or data
     batch is the business of the warnings, not of this refusal). PROVISIONAL wording. A record without a recipe id, or no open
     recipe, cannot be compared, and nothing is applied then either.
     """
-    name = ghost.get("label") or session_key
+    name = ghost.get("label") or session_id
     saved_id = ghost.get("data_analysis_recipe_id") or ""
     if not saved_id:
         return (f"Session {name} does not say which recipe it belongs to, so it cannot be restored. "
@@ -252,64 +221,58 @@ def session_recipe_refusal(ghost: dict, open_recipe_id: str, session_key: str) -
     return None
 
 
-def session_data_refusal(ghost: dict, current_batch_hash: str, current_files: dict | None) -> str | None:
-    """The plain line that refuses a Restore of a session made on other data (G1; Eve 2026-11-28: audit steps never mix across data), or None.
+def session_data_refusal(register: dict, current_files: dict | None) -> str | None:
+    """The plain line that refuses a Restore of a session made on other main data (G1; Eve 2026-11-28: audit steps never mix across data), or None.
 
-    `ghost` is the session's record (`assembly.json`): `data_batch_hash`, `assembled_at` and, per table, `source_files[table] = {path, sha256}`.
-    `current_batch_hash` and `current_files` ({table: {path, sha256}}) describe the data files now on disk, as HOME keeps them in its state.
-    Same batch hash: None. Another batch hash: the refusal, naming each table whose file differs, with the original file name and the short
-    hash on both sides. A hash that is missing on either side cannot be compared, so nothing is applied then either (the careful answer:
-    steps are never put on data nobody checked); the remedy says to load the recipe and its data first. A record without per-file hashes is
-    refused on the batch hash alone. THE METADATA IS DIFFERENT (Eve 2026-11-28): the table `metadata_schema` is updatable, every other file is data; when only the
-    metadata file differs (per-file hashes on both sides) nothing is refused, and `session_metadata_change` tells what changed. PROVISIONAL wording. Carrying the steps over explicitly is not built and is not promised here.
+    `register` is the session's register; `current_files` is `{table: {"path", "sha256"}}` for the data files now on disk, as HOME keeps them. The register keeps ONE main dataset (M727):
+    the hash of the main data of `current_files` is compared with the hash the register recorded, and the recorded hash with the one recomputed from the recorded per-file hashes, so
+    an edited record is not trusted (`session_register.data_problem`). Other data: the refusal, naming each table that differs with its file name and short hash on both sides. A
+    comparison that cannot be made is refused too (steps are never put on data nobody checked). THE METADATA IS DIFFERENT (Eve 2026-11-28): it is updatable; a difference of the metadata
+    file alone is no refusal and `session_metadata_change` tells what changed. PROVISIONAL wording. Carrying the steps over to other data is not built and is not promised here.
     """
     from app.modules.error_notice import notice
-    saved_batch = ghost.get("data_batch_hash") or ""
-    name = ghost.get("label") or ghost.get("session_key") or "this session"
-    if not saved_batch or not current_batch_hash:
-        missing = "the saved session" if not saved_batch else "the open view"
-        return notice(f"Session {name} was not restored: its data could not be compared with the data now loaded (the data key of {missing} is missing), "
+    name = register.get("label") or register.get("session_id") or "this session"
+    problem = sr.data_problem(register, current_files)
+    if problem is None:
+        return None
+    if problem["reason"] == "missing":
+        return notice(f"Session {name} was not restored: its data could not be compared with the data now loaded (the data of the open view or of the saved session is missing), "
                       "so nobody checked that its audit steps were made on these data",
                       "load the recipe and its data in this view first, then restore again")
+    recorded = ((register.get("main_data") or {}).get("files") or {})
+    if problem["reason"] == "record":
+        return notice(f"Session {name} was not restored: its record of the data is not consistent (the hashes of its files do not give the hash it names), so nobody can check "
+                      "that its audit steps were made on these data",
+                      "delete the session and start a new one on the data now loaded")
 
-    if saved_batch == current_batch_hash:
-        return None
+    def _line(entries: dict) -> str:
+        shown = []
+        for table in problem["tables"]:
+            info = entries.get(table)
+            what = "no such file" if not info else f"{info.get('original_name') or Path(str(info.get('path') or '?')).name}, {str(info.get('sha256') or '?')[:8]}"
+            shown.append(f"{table} ({what})")
+        return "; ".join(shown) or "no per-file record"
 
-    def _line(files: dict | None) -> str:
-        entries = []
-        for table in sorted(files or {}):
-            info = files[table] or {}
-            entries.append(f"{table} ({Path(str(info.get('path') or '?')).name}, {str(info.get('sha256') or '?')[:8]})")
-        return "; ".join(entries) or "no per-file record"
-
-    saved_files = ghost.get("source_files") or {}
-    differing = [t for t in sorted(set(saved_files) | set(current_files or {}))
-                 if (saved_files.get(t) or {}).get("sha256") != ((current_files or {}).get(t) or {}).get("sha256")]
-    data_differing = [t for t in differing if t != METADATA_ID]
-    if saved_files and current_files and not data_differing:
-        return None      # only the metadata file differs: the metadata is updatable (Eve 2026-11-28); the caller says so (`session_metadata_change`)
-    differing = data_differing or differing
-    only = lambda files: {t: files[t] for t in differing if t in (files or {})}      # noqa: E731
-    when = str(ghost.get("assembled_at") or "")[:10] or "an earlier day"
+    now_main = {t: current_files[t] for t in problem["tables"] if t in (current_files or {}) and t != METADATA_ID}
+    when = str(register.get("created_at") or "")[:10] or "an earlier day"
     return notice(
         f"Session {name} was made on other data, so it was not restored: no audit step and nothing else of it was put into this view. "
-        f"Data this session needs (made {when}, data key {saved_batch[:8]}): {_line(only(saved_files)) if differing else 'no per-file record'}. "
-        f"Data now loaded (data key {current_batch_hash[:8]}): {_line(only(current_files)) if differing else 'no per-file record'}",
+        f"Data this session needs (session made {when}, data key {str((register.get('main_data') or {}).get('data_hash') or '')[:8]}): {_line(recorded)}. "
+        f"Data now loaded (data key {sr.main_data_hash_of(current_files)[:8]}): {_line(now_main)}",
         ["upload the same data files again (the files must be identical to the ones of the session), then restore the session",
          "or start a new session on the data now loaded"])
 
 
-def session_metadata_change(ghost: dict, current_files: dict | None) -> tuple[str, str] | None:
-    """`(old, new)` short hashes of the metadata file when it differs between the session's record and the files now loaded, else None.
+def session_metadata_change(register: dict, current_files: dict | None) -> tuple[str, str] | None:
+    """`(old, new)` short hashes of the metadata file when it differs between the register's current metadata version and the files now loaded, else None.
 
-    `new` is "no metadata file" when the metadata is missing now; `old` likewise when the record has none. Used with `session_data_refusal`: when only the
-    metadata differs the Restore goes on and the user is told (the recipe is run again, the audit steps are applied again; a step that cannot run on the new
-    metadata is shown by the audit's own error, never dropped).
+    `new` is "no metadata file" when the metadata is missing now; `old` likewise when the register has none. Used with `session_data_refusal`: when only the metadata differs the
+    Restore goes on and the user is told (the recipe is run again, the audit steps are applied again; a step that cannot run on the new metadata is shown by the audit's own error, never
+    dropped; the rules of the metadata update itself are slice S6).
     """
-    def short(files: dict | None) -> str:
-        sha = ((files or {}).get(METADATA_ID) or {}).get("sha256") or ""
-        return sha[:8] or "no metadata file"
-    old, new = short(ghost.get("source_files")), short(current_files)
+    old = ((sr.current_metadata(register) or {}).get("sha256") or "")[:8] or "no metadata file"
+    entry = (current_files or {}).get(METADATA_ID) or {}
+    new = str(entry.get("sha256") or "")[:8] or "no metadata file"
     return (old, new) if old != new else None
 
 
@@ -325,9 +288,9 @@ class SessionsNotWritable(RuntimeError):
 
 
 class SessionManager:
-    """Manages session identity, T1/T2 ghost, and T3 ghost files.
+    """Manages the registers of the sessions and the saves of their audit steps.
 
-    All file I/O is under {location_4}/_sessions/{session_key}/.
+    All file I/O is under {location_4}/_sessions/{session_id}/.
     Pure Python — no Shiny state.
     """
 
@@ -385,107 +348,6 @@ class SessionManager:
         """
         return batch_hash_of(dataset_file_hashes(source_files))
 
-    # ------------------------------------------------------------------
-    # 22-A-4: Session key
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def compute_session_key(data_analysis_recipe_sha256: str, data_batch_hash: str) -> str:
-        """f'{data_analysis_recipe_sha256[:12]}:{data_batch_hash[:12]}'"""
-        return f"{data_analysis_recipe_sha256[:12]}:{data_batch_hash[:12]}"
-
-    # ------------------------------------------------------------------
-    # 22-A-5: Session directory
-    # ------------------------------------------------------------------
-
-    def session_dir(self, session_key: str) -> Path:
-        """Returns (and creates) the session directory."""
-        d = self.root / session_key
-        if self.writable:
-            d.mkdir(parents=True, exist_ok=True)
-        return d
-
-    # ------------------------------------------------------------------
-    # 22-A-6: Write T1/T2 assembly ghost
-    # ------------------------------------------------------------------
-
-    def write_assembly_ghost(
-        self,
-        session_key: str,
-        data_analysis_recipe_id: str,
-        data_analysis_recipe_sha256: str,
-        data_batch_hash: str,
-        source_files: dict[str, str],   # {dataset_id: path_str}
-        parquet_paths: dict[str, str],   # {"assembly": ..., "contracted": ...}
-        label: str | None = None,
-        on_problem=None,
-    ) -> Path:
-        """Write assembly.json to the session directory.
-
-        REPRO-SESSION-LABELS-1 (#50): `label` is the canonical home for the
-        user-facing session label — assembly.json is written once per session and
-        exists before any T3 ghost does, unlike the old label-in-T3-ghost storage
-        (which left a brand-new session unlabellable until its first Apply). A
-        rewrite of an already-assembled session (recipe/data changed, ADR-089) must
-        not silently erase a label the user already set: pass `label=None` (the
-        default) to preserve whatever is already on disk; pass an explicit string
-        (including "") to set or clear it.
-
-        `on_problem(text)` is called when the earlier record cannot be read: it is rewritten (as always) and its label is
-        lost; the text tells the user so (D-0050).
-        """
-        if not self.writable:
-            return None
-        path = self.session_dir(session_key) / "assembly.json"
-        if label is None:
-            label = ""
-            if path.exists():
-                try:
-                    earlier = json.loads(path.read_text())
-                except Exception as exc:
-                    earlier = None
-                    label = ""
-                    if on_problem is not None:
-                        from app.modules.error_notice import notice
-                        on_problem(notice(
-                            f"The earlier record of the session {session_key} could not be read, so it was written again and "
-                            "its label, if it had one, is lost", "type the label again in the Session Management panel", exc))
-                if earlier is not None and not isinstance(earlier, dict):
-                    label = ""
-                    if on_problem is not None:
-                        from app.modules.error_notice import notice
-                        on_problem(notice(
-                            f"The earlier record of the session {session_key} could not be read, so it was written again and "
-                            "its label, if it had one, is lost", "type the label again in the Session Management panel",
-                            ValueError(_not_a_mapping_line(f"Session {session_key} ({path.name})", earlier))))
-                    earlier = None
-                if earlier is not None:
-                    # Never written over without saying so (D-0312): the stored record of another format number stays as it is.
-                    problem = session_format_problem(earlier, f"Session {session_key} ({path.name})")
-                    if problem:
-                        raise LegacySessionError(problem)
-                    label = earlier.get("label", "")
-        ghost = {
-            "session_key": session_key,
-            "data_analysis_recipe_id": data_analysis_recipe_id,
-            "data_analysis_recipe_sha256": data_analysis_recipe_sha256,
-            "data_batch_hash": data_batch_hash,
-            "assembled_at": _now_iso(),
-            "label": label,
-            "schema_version": SESSION_FORMAT_VERSION,
-            "source_files": {
-                k: {"path": str(v), "sha256": _file_sha256(v)}
-                for k, v in source_files.items()
-            },
-            "parquet_paths": parquet_paths,
-        }
-        path.write_text(json.dumps(ghost, indent=2))
-        return path
-
-    # ------------------------------------------------------------------
-    # 22-A-7: Read T1/T2 assembly ghost
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _read_current_json(path: Path, label: str) -> dict:
         """Read a stored session file; refuse one written before the rename, naming the fix."""
@@ -500,71 +362,50 @@ class SessionManager:
             raise LegacySessionError(problem)
         return data
 
-    def read_assembly_ghost(self, session_key: str) -> dict | None:
-        path = self.session_dir(session_key) / "assembly.json"
-        if not path.exists():
-            return None
-        return self._read_current_json(path, f"Session {session_key}")
-
     # ------------------------------------------------------------------
-    # 22-A-8: T1/T2 restore — 6-step Prepped Chef check
+    # The register of a session (S1, `.claude/design/session_register.md`)
     # ------------------------------------------------------------------
 
-    def restore_t1t2(
-        self,
-        data_analysis_recipe_path: Path,
-        source_files: dict[str, Path],
-    ) -> dict:
-        """6-step Prepped Chef restore logic.
+    def session_dir(self, session_id: str) -> Path:
+        """Returns (and creates) the session directory."""
+        d = self.root / session_id
+        if self.writable:
+            d.mkdir(parents=True, exist_ok=True)
+        return d
 
-        Returns:
-            {
-                "status": "fast_path" | "reassemble" | "new_session" | "missing_source",
-                "session_key": str,
-                "data_analysis_recipe_sha256": str,
-                "data_batch_hash": str,
-                "parquet_paths": dict,   # present on fast_path
-                "missing": list[str],    # present on missing_source
-            }
+    def ensure_register(self, recipe_id: str, recipe_sha256: str, files: dict, *, prefer: str | None = None) -> dict | None:
+        """The register of this recipe on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
+
+        A session is the recipe on ONE main dataset (M727): the register is looked up by the recipe id and the hash of the main data, never by a content key; other main data is another
+        register and the earlier one is not touched. `prefer` is the id of the register the view is on: it is kept while it still matches (so a restored duplicate stays the open one).
+        A change of the recipe hash or of the metadata file is recorded in the register (events), nothing else changes. None when the sessions folder cannot be written.
         """
-        # Step 1: check for missing source files
-        missing = [k for k, p in source_files.items() if not Path(p).exists()]
-        if missing:
-            return {"status": "missing_source", "missing": missing,
-                    "session_key": "", "data_analysis_recipe_sha256": "", "data_batch_hash": "",
-                    "parquet_paths": {}}
+        if not self.writable:
+            return None
+        data_hash = sr.main_data_hash_of(files)
+        register = None
+        if prefer and sr.valid_session_id(prefer):
+            kept = sr.read_register(self.root / prefer)      # a damaged record of the open session raises: it is never replaced in silence by another session
+            if kept and kept.get("data_analysis_recipe_id") == recipe_id and (kept.get("main_data") or {}).get("data_hash") == data_hash:
+                register = kept
+        if register is None:
+            found = sr.find_registers(self.root, recipe_id, data_hash)
+            register = found[0] if found else None
+        if register is None:
+            register = sr.new_register(recipe_id, recipe_sha256, files)
+            return sr.write_register(self.root / register["session_id"], register)
 
-        # Step 2: compute hashes
-        data_analysis_recipe_sha256 = self.compute_data_analysis_recipe_sha256(data_analysis_recipe_path)
-        data_batch_hash = self.compute_data_batch_hash(source_files)
-        session_key = self.compute_session_key(data_analysis_recipe_sha256, data_batch_hash)
+        def change(reg: dict) -> bool:
+            recipe_changed = sr.note_recipe(reg, recipe_sha256)
+            metadata_changed = sr.note_metadata(reg, files)      # both are evaluated: a change of each is recorded
+            return recipe_changed or metadata_changed
+        if change(json.loads(json.dumps(register))):
+            register, _ = sr.update_register(self.root / register["session_id"], change)
+        return register
 
-        base = {"session_key": session_key, "data_analysis_recipe_sha256": data_analysis_recipe_sha256,
-                "data_batch_hash": data_batch_hash}
-
-        # Step 3: look for existing assembly ghost
-        ghost = self.read_assembly_ghost(session_key)
-
-        if ghost is None:
-            # Step 5: no match → fresh session
-            print(f"[SessionManager] restore_t1t2 → NEW_SESSION (no ghost for key={base['session_key'][:24]}…)")
-            return {**base, "status": "new_session", "parquet_paths": {}}
-
-        parquet_paths = ghost.get("parquet_paths", {})
-
-        # Step 3: check Parquet files exist
-        parquets_present = all(Path(p).exists() for p in parquet_paths.values())
-
-        if parquets_present:
-            # Step 3: fast path
-            print(f"[SessionManager] restore_t1t2 → FAST_PATH (cache hit, key={base['session_key'][:24]}…)")
-            return {**base, "status": "fast_path", "parquet_paths": parquet_paths}
-        else:
-            # Step 4: ghost exists but Parquet missing → caller must re-assemble
-            print(f"[SessionManager] restore_t1t2 → REASSEMBLE (ghost found but parquet missing, key={base['session_key'][:24]}…)")
-            return {**base, "status": "reassemble",
-                    "parquet_paths": parquet_paths,
-                    "source_files": ghost.get("source_files", {})}
+    def read_register(self, session_id: str) -> dict | None:
+        """The register of a session, or None when it has none; another format number raises `LegacySessionError` (D-0312)."""
+        return sr.read_register(self.root / session_id, f"Session {session_id}")
 
     # ------------------------------------------------------------------
     # 22-A-9: Write T3 ghost
@@ -572,76 +413,93 @@ class SessionManager:
 
     def write_t3_ghost(
         self,
-        session_key: str,
-        data_analysis_recipe_id: str,
-        data_analysis_recipe_sha256: str,
-        data_batch_hash: str,
+        session_id: str,
         audit_steps: list[dict] | None = None,
         t3_plot_overrides: dict | None = None,
-        label: str = "",
         notification_log: list | None = None,
+        *,
+        recipe_sha256: str = "",
     ) -> Path:
-        """Write a timestamped t3_{timestamp}.json (the save of the audit steps) to the session directory.
+        """Write a timestamped save of the audit steps, `audits/<audit id>/t3_<time>.json`, into the session, in the ACTIVE audit of its register.
 
-        FLOW-3 (D-0665): the audit steps are ONE flat list `audit_pipeline` in the order they were added, each with its `place`; the file name `t3_<time>.json` is kept (it is the name of the
-        kind of file). The file holds no `plot_scope`, no per-plot list and no second flat copy.
+        The destination is the register id and the audit id, never a hash: no recipe or data key can send steps to another session (S1, M721 point 1). The audit is started when the session
+        has none (it carries `audit_of`, the link to its original session, and the main data hash and metadata version it is made on, M727). The steps are ONE flat list `audit_pipeline` in
+        the order they were added, each with its `place` (FLOW-3, D-0665); the file name `t3_<time>.json` is the name of the kind of file. A session with no register cannot be saved into
+        (FileNotFoundError): the record is made when the recipe and its data are loaded.
         """
         if not self.writable:
             return None
+        folder = self.root / session_id
+        register = sr.read_register(folder, f"Session {session_id}")
+        if register is None:
+            raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
         steps = normalise_audit_steps(audit_steps or [])
         ts = _timestamp()
         _overrides = t3_plot_overrides or {}
+        audit = sr.current_audit(register)
+        audit_id = audit["id"] if audit else f"a{len(register.get('audits') or []) + 1}"
+        rel = f"{sr.AUDITS_DIR}/{audit_id}/t3_{ts}.json"
         ghost = {
-            "session_key": session_key,
-            "data_analysis_recipe_id": data_analysis_recipe_id,
-            "data_analysis_recipe_sha256": data_analysis_recipe_sha256,
-            "data_batch_hash": data_batch_hash,
+            "session_id": session_id,
+            "audit_id": audit_id,
+            "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
+            "data_analysis_recipe_sha256": recipe_sha256 or register.get("data_analysis_recipe_sha256", ""),
+            "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
             "saved_at": _now_iso(),
-            "label": label,
             # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
-            # PROVISIONAL (coordinator): no `tier_toggle` is stored any more; the saved value was never the user's choice on the screen.
             "schema_version": SESSION_FORMAT_VERSION,
             "audit_pipeline": steps,
             "t3_plot_overrides": _overrides,
             "notification_log": notification_log or [],
-            # REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d): a self-consistency fingerprint
-            # of this ghost's own audit content — not a comparison against "current" steps (there
-            # is no independent current copy to compare against; restore is about to replace
-            # it with exactly this). Same canonical_hash() shape export uses
-            # (build_export_provenance's audit_steps_sha256), so a ghost and an export
-            # taken at the same moment agree. Meaningful only if the ghost file is corrupted
-            # or hand-edited outside the app afterward.
+            # REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d): a self-consistency fingerprint of this save's own audit content. Same canonical_hash() shape export uses
+            # (build_export_provenance's audit_steps_sha256), so a save and an export taken at the same moment agree.
             "audit_steps_sha256": canonical_hash({
                 "audit_pipeline": steps,
                 "t3_plot_overrides": _overrides,
             }),
         }
-        path = self.session_dir(session_key) / f"t3_{ts}.json"
+        path = folder / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(ghost, indent=2))
+
+        def change(reg: dict) -> None:
+            current = sr.current_audit(reg) or sr.start_audit(reg)
+            if current["id"] != audit_id:
+                raise sr.StaleRegister(f"The active audit of the session {session_id} changed while it was saved.")
+            if rel not in current["saves"]:
+                current["saves"].append(rel)
+        try:
+            sr.update_register(folder, change)
+        except BaseException:
+            path.unlink(missing_ok=True)      # a save that the register does not name is not left behind
+            raise
         return path
 
     # ------------------------------------------------------------------
-    # 22-A-10: List T3 ghosts for a session
+    # 22-A-10: List the saves of the active audit of a session
     # ------------------------------------------------------------------
 
-    def list_t3_ghosts(self, session_key: str) -> list[dict]:
-        """All readable t3_*.json for a session, sorted newest-first (`scan_t3_ghosts` also says which files it skipped)."""
-        return self.scan_t3_ghosts(session_key)[0]
+    def list_t3_ghosts(self, session_id: str) -> list[dict]:
+        """All readable saves of the active audit of a session, sorted newest-first (`scan_t3_ghosts` also says which files it skipped)."""
+        return self.scan_t3_ghosts(session_id)[0]
 
-    def scan_t3_ghosts(self, session_key: str) -> tuple[list[dict], list[dict]]:
-        """`(saves, skipped)`: the readable t3_*.json of a session, newest first, and the files that could not be read.
+    def scan_t3_ghosts(self, session_id: str) -> tuple[list[dict], list[dict]]:
+        """`(saves, skipped)`: the readable `t3_*.json` of the ACTIVE audit of a session, newest first, and the files that could not be read.
 
-        A skipped file is still skipped (nothing is restored from it); it is no longer skipped silently: each one is
-        `{"file", "name", "reason"}` so that the caller can tell the user which save was left out and why (D-0050).
-
-        Each save carries `audit_pipeline` (one flat list) and its checksum `audit_steps_sha256` (FLOW-3).
+        A skipped file is still skipped (nothing is restored from it); it is no longer skipped silently: each one is `{"file", "name", "reason"}` so that the caller can tell the user which
+        save was left out and why (D-0050). Each save carries `audit_pipeline` (one flat list) and its checksum `audit_steps_sha256` (FLOW-3). A session with no register or no audit has no saves.
         """
-        d = self.session_dir(session_key)
+        folder = self.root / session_id
+        register = sr.read_register(folder, f"Session {session_id}")
+        audit = sr.current_audit(register) if register else None
+        if audit is None:
+            return [], []
+        d = folder / sr.AUDITS_DIR / audit["id"]
         ghosts = []
         skipped = []
         for f in sorted(d.glob("t3_*.json"), reverse=True):
             try:
-                data = self._read_current_json(f, f"Session {session_key}")
+                data = self._read_current_json(f, f"Session {session_id}")
             except LegacySessionError:
                 raise
             except Exception as exc:
@@ -649,16 +507,15 @@ class SessionManager:
                 continue
             ghosts.append({
                 "file": str(f),
+                "audit_id": audit["id"],
                 "saved_at": data.get("saved_at", ""),
-                "label": data.get("label", ""),
                 "data_analysis_recipe_sha256": data.get("data_analysis_recipe_sha256", ""),
-                "data_batch_hash": data.get("data_batch_hash", ""),
+                "main_data_hash": data.get("main_data_hash", ""),
                 "schema_version": data.get("schema_version"),
                 "audit_pipeline": data.get("audit_pipeline") or [],
                 "t3_plot_overrides": data.get("t3_plot_overrides", {}),
-                # Absent on ghosts written before REPRO-RESTORE-HASH-1 — "" means "nothing
-                # to check", not a mismatch (see the self-consistency check in
-                # session_handlers.py::_restore_session).
+                "notification_log": data.get("notification_log") or [],
+                # "" means "nothing to check", not a mismatch (see the self-consistency check in session_handlers.py::_restore_session).
                 "audit_steps_sha256": data.get("audit_steps_sha256", ""),
             })
         return ghosts, skipped
@@ -668,48 +525,48 @@ class SessionManager:
     # ------------------------------------------------------------------
 
     def list_all_sessions(self) -> list[dict]:
-        """All sessions, sorted by most-recent T3 ghost saved_at (newest first). `scan_sessions` also names what it left out."""
+        """All sessions, sorted by most-recent save (newest first). `scan_sessions` also names what it left out."""
         return self.scan_sessions()[0]
 
     def scan_sessions(self) -> tuple[list[dict], list[dict]]:
         """`(sessions, unreadable)`: the list `list_all_sessions` gives, and the files that were left out of it.
 
-        An unreadable `assembly.json` leaves its session out of the list, and an unreadable save is not counted in its
-        session; both are still the case, and each is named as `{"session_key", "name", "reason", "kind"}` (kind "session": the session is not listed; "save": it is listed) so that the screen can
-        tell the user (D-0050).
+        An unreadable `session.json` leaves its session out of the list, and an unreadable save is not counted in its session; both are still the case, and each is named as
+        `{"session_id", "name", "reason", "kind"}` (kind "session": the session is not listed; "save": it is listed) so that the screen can tell the user (D-0050). A folder of an older
+        version (an `assembly.json` and no `session.json`) is listed as refused, with its plain line, so that it can be deleted from the panel (D-0312).
         """
         if not self.writable:
             return [], []
         sessions = []
         unreadable = []
-        for assembly_file in self.root.glob("*/assembly.json"):
+        legacy_row = lambda name, why: {"session_id": name, "legacy_problem": why, "data_analysis_recipe_id": "", "data_analysis_recipe_sha256": "",   # noqa: E731
+                                        "main_data_hash": "", "assembled_at": "", "latest_t3_saved_at": "", "t3_count": 0}
+        for folder in sorted(p for p in self.root.iterdir() if p.is_dir() and not p.name.startswith(".")):
+            register_file = folder / sr.REGISTER_FILE
+            if not register_file.exists():
+                if (folder / "assembly.json").exists():
+                    sessions.append(legacy_row(folder.name, session_format_problem({}, f"Session {folder.name} (assembly.json)")))
+                continue
             try:
-                ghost = self._read_current_json(assembly_file, f"Session {assembly_file.parent.name}")
-                session_key = ghost.get("session_key", assembly_file.parent.name)
-                t3_ghosts, skipped = self.scan_t3_ghosts(session_key)
-                unreadable += [{"session_key": session_key, "name": item["name"], "reason": item["reason"], "kind": "save"}
-                               for item in skipped]
+                register = sr.read_register(folder, f"Session {folder.name}")
+                t3_ghosts, skipped = self.scan_t3_ghosts(folder.name)
+                unreadable += [{"session_id": folder.name, "name": item["name"], "reason": item["reason"], "kind": "save"} for item in skipped]
                 latest_t3 = t3_ghosts[0].get("saved_at", "") if t3_ghosts else ""
-                label = ghost.get("label", "") or (t3_ghosts[0].get("label", "") if t3_ghosts else "")
                 sessions.append({
-                    "session_key": session_key,
-                    "data_analysis_recipe_id": ghost.get("data_analysis_recipe_id", ""),
-                    "data_analysis_recipe_sha256": ghost.get("data_analysis_recipe_sha256", ""),
-                    "data_batch_hash": ghost.get("data_batch_hash", ""),
-                    "assembled_at": ghost.get("assembled_at", ""),
+                    "session_id": register.get("session_id", folder.name),
+                    "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
+                    "data_analysis_recipe_sha256": register.get("data_analysis_recipe_sha256", ""),
+                    "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
+                    "assembled_at": register.get("created_at", ""),
                     "latest_t3_saved_at": latest_t3,
                     "t3_count": len(t3_ghosts),
-                    "label": label,
+                    "label": register.get("label", ""),
                 })
             except LegacySessionError as exc:
                 # shown in the session panel with the fix, never skipped silently
-                sessions.append({"session_key": assembly_file.parent.name, "legacy_problem": str(exc),
-                                 "data_analysis_recipe_id": "", "data_analysis_recipe_sha256": "",
-                                 "data_batch_hash": "", "assembled_at": "", "latest_t3_saved_at": "",
-                                 "t3_count": 0})
+                sessions.append(legacy_row(folder.name, str(exc)))
             except Exception as exc:
-                unreadable.append({"session_key": assembly_file.parent.name, "name": assembly_file.name, "reason": _reason(exc),
-                                   "kind": "session"})
+                unreadable.append({"session_id": folder.name, "name": sr.REGISTER_FILE, "reason": _reason(exc), "kind": "session"})
                 continue
         sessions.sort(key=lambda s: s["latest_t3_saved_at"] or s["assembled_at"], reverse=True)
         return sessions, unreadable
@@ -718,12 +575,12 @@ class SessionManager:
     # 22-A-12: Export session as zip
     # ------------------------------------------------------------------
 
-    def export_session_zip(self, session_key: str) -> bytes:
-        """Zip {session_key}/ into in-memory bytes for download."""
+    def export_session_zip(self, session_id: str) -> bytes:
+        """Zip {session_id}/ into in-memory bytes for download."""
         if not self.writable:
             raise SessionsNotWritable(self.not_writable_text())
         import io
-        d = self.session_dir(session_key)
+        d = self.session_dir(session_id)
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
             for f in d.rglob("*"):
@@ -737,13 +594,13 @@ class SessionManager:
 
     def import_session_zip(self, zip_bytes: bytes, *, limits: "SessionImportLimits | None" = None,
                            on_exists: str | None = None) -> str:
-        """Unpack a session zip into _sessions/. Returns the session_key it is stored under.
+        """Unpack a session zip into _sessions/. Returns the session id it is stored under.
 
         Order (D-0281, D-0283): the file size, then every member name, then the declared unpacked size, then the
         content, are checked BEFORE anything is written. A key that already exists is never written over silently:
-        with `on_exists=None` this raises `SessionKeyExists` and writes nothing; the caller asks the user and calls again
+        with `on_exists=None` this raises `SessionIdExists` and writes nothing; the caller asks the user and calls again
         with "replace" (the stored session is replaced) or "keep_both" (the zip is stored under
-        `<key>_imported_<time>`, PROVISIONAL naming, its own session_key and a label that says it was imported).
+        `<key>_imported_<time>`, PROVISIONAL naming, its own session_id and a label that says it was imported).
         A zip that is refused, or an import that fails, leaves no file behind.
         """
         if not self.writable:
@@ -762,7 +619,7 @@ class SessionManager:
             raise SessionImportRefused(f"The file is not a readable zip ({exc}).") from exc
         with zf:
             infos = zf.infolist()
-            session_key = _checked_member_names(infos)
+            session_id = _checked_member_names(infos)
             declared = sum(i.file_size for i in infos)
             if declared > limits.max_unpacked_bytes:
                 raise SessionImportRefused(
@@ -770,10 +627,12 @@ class SessionManager:
                     f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
                     f"{limits.where}.")
             names = [i.filename for i in infos if not i.is_dir()]
-            assembly_files = [n for n in names if n.endswith("assembly.json")]
+            assembly_files = [n for n in names if n.endswith("/" + sr.REGISTER_FILE)]
             t3_files = [n for n in names if "/t3_" in n and n.endswith(".json")]
+            if not assembly_files and any(n.endswith("/assembly.json") for n in names):
+                raise LegacySessionError("The zip holds a session saved by an older version of the app and cannot be opened. Nothing was written.")
             if not assembly_files and not t3_files:
-                raise ValueError("ZIP does not contain a valid session (no assembly.json or t3_*.json found).")
+                raise ValueError("ZIP does not contain a valid session (no session.json or t3_*.json found).")
             from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
             for name in assembly_files + t3_files:
                 try:
@@ -791,32 +650,32 @@ class SessionManager:
                 if problem:
                     raise LegacySessionError(problem)
             for name in assembly_files:
-                inner = json.loads(zf.read(name)).get("session_key")
-                if inner is not None and inner != session_key:
+                inner = json.loads(zf.read(name)).get("session_id")
+                if inner is not None and inner != session_id:
                     raise SessionImportRefused(
-                        f"The zip was refused and nothing was written: the session folder is named '{_shown(session_key)}' "
-                        f"but the session_key inside {_shown(name)} is '{_shown(str(inner))}'. The two must be the same.")
+                        f"The zip was refused and nothing was written: the session folder is named '{_shown(session_id)}' "
+                        f"but the session id inside {_shown(name)} is '{_shown(str(inner))}'. The two must be the same.")
             for name in t3_files:
-                inner = json.loads(zf.read(name)).get("session_key")
-                if inner is not None and inner != session_key:
+                inner = json.loads(zf.read(name)).get("session_id")
+                if inner is not None and inner != session_id:
                     raise SessionImportRefused(
-                        f"The zip was refused and nothing was written: the session folder is named '{_shown(session_key)}' "
-                        f"but the session_key inside {_shown(name)} is '{_shown(str(inner))}'. The two must be the same.")
+                        f"The zip was refused and nothing was written: the session folder is named '{_shown(session_id)}' "
+                        f"but the session id inside {_shown(name)} is '{_shown(str(inner))}'. The two must be the same.")
             if self.root.exists():
                 for other in self.root.iterdir():
-                    if other.name != session_key and not other.name.startswith(".") \
-                            and session_input_id_part(other.name) == session_input_id_part(session_key):
+                    if other.name != session_id and not other.name.startswith(".") \
+                            and session_input_id_part(other.name) == session_input_id_part(session_id):
                         raise SessionImportRefused(
-                            f"The zip was refused and nothing was written: the session folder '{_shown(session_key)}' "
+                            f"The zip was refused and nothing was written: the session folder '{_shown(session_id)}' "
                             f"would look the same on the screen as the stored session '{_shown(other.name)}'. "
                             "Rename the folder inside the zip.")
-            target = self.root / session_key
+            target = self.root / session_id
             if target.exists() and on_exists is None:
-                raise SessionKeyExists(session_key)
+                raise SessionIdExists(session_id)
             stamp = _timestamp()
             work = self.root / f".import_{uuid.uuid4().hex}"
             try:
-                staged = work / session_key
+                staged = work / session_id
                 for info in infos:
                     dest = work / info.filename
                     if info.is_dir():
@@ -826,8 +685,8 @@ class SessionManager:
                     with zf.open(info) as src, open(dest, "wb") as out:
                         shutil.copyfileobj(src, out)
                 if on_exists == "keep_both" and target.exists():
-                    stored_key = f"{session_key}_imported_{stamp}"
-                    _mark_as_imported_copy(staged, stored_key, session_key)
+                    stored_key = f"{session_id}_imported_{stamp}"
+                    _mark_as_imported_copy(staged, stored_key, session_id)
                     staged.rename(self.root / stored_key)
                     return stored_key
                 if target.exists():
@@ -841,7 +700,7 @@ class SessionManager:
                     shutil.rmtree(backup, ignore_errors=True)
                 else:
                     staged.rename(target)
-                return session_key
+                return session_id
             finally:
                 shutil.rmtree(work, ignore_errors=True)
 
@@ -849,11 +708,11 @@ class SessionManager:
     # 22-A-14: Delete session
     # ------------------------------------------------------------------
 
-    def delete_session(self, session_key: str) -> None:
+    def delete_session(self, session_id: str) -> None:
         """Remove the entire session directory."""
         if not self.writable:
             return None
-        d = self.root / session_key
+        d = self.root / session_id
         if d.exists():
             shutil.rmtree(d)
 
@@ -864,7 +723,7 @@ class SessionManager:
         Returns the number of sessions deleted."""
         if not self.writable:
             return 0
-        keys = [s["session_key"] for s in self.list_all_sessions()]
+        keys = [s["session_id"] for s in self.list_all_sessions()]
         deleted: list[str] = []
         for i, sk in enumerate(keys):
             try:
@@ -878,30 +737,18 @@ class SessionManager:
     # Utilities
     # ------------------------------------------------------------------
 
-    def get_session_label(self, session_key: str) -> str:
-        """Return the session's label, or ''.
+    def get_session_label(self, session_id: str) -> str:
+        """Return the session's label, or ''. The label lives in the register (REPRO-SESSION-LABELS-1, #50): it exists before any save."""
+        register = self.read_register(session_id)
+        return (register or {}).get("label", "") or ""
 
-        REPRO-SESSION-LABELS-1 (#50): assembly.json is canonical (exists for every
-        session, even one with no T3 ghost yet). Falls back to the most-recent T3
-        ghost for sessions labelled before this change — old ghosts stored it there.
-        """
-        ghost = self.read_assembly_ghost(session_key)
-        label = (ghost or {}).get("label", "")
-        if label:
-            return label
-        ghosts = self.list_t3_ghosts(session_key)
-        return ghosts[0].get("label", "") if ghosts else ""
-
-    def set_session_label(self, session_key: str, label: str) -> None:
-        """Set the session's label in assembly.json — works even before any Apply."""
+    def set_session_label(self, session_id: str, label: str) -> None:
+        """Set the session's label in its register (works before any save). A register of another format number is not written to."""
         if not self.writable:
             return None
-        path = self.session_dir(session_key) / "assembly.json"
-        if not path.exists():
+        if not (self.root / session_id / sr.REGISTER_FILE).exists():
             return
-        data = self._read_current_json(path, f"Session {session_key}")   # a refused file is not written to
-        data["label"] = label
-        path.write_text(json.dumps(data, indent=2))
+        sr.update_register(self.root / session_id, lambda reg: reg.__setitem__("label", label))
 
 
 # ---------------------------------------------------------------------------
@@ -936,12 +783,12 @@ class SessionImportRefused(ValueError):
     """The zip was refused before anything was written; the text is for the user (D-0050)."""
 
 
-class SessionKeyExists(Exception):
-    """A session with this key is already stored; nothing was written. The caller asks the user (D-0281)."""
+class SessionIdExists(Exception):
+    """A session with this id is already stored; nothing was written. The caller asks the user (D-0281)."""
 
-    def __init__(self, session_key: str):
-        super().__init__(f"A session with the key {session_key} already exists.")
-        self.session_key = session_key
+    def __init__(self, session_id: str):
+        super().__init__(f"A session with the id {session_id} already exists.")
+        self.session_id = session_id
 
 
 @dataclass(frozen=True)
@@ -1000,14 +847,14 @@ _S_IFMT, _S_IFLNK, _S_IFREG, _S_IFDIR = 0o170000, 0o120000, 0o100000, 0o040000
 _KEY_CHARS = re.compile(r"[A-Za-z0-9_:]+")
 
 
-def session_input_id_part(session_key: str) -> str:
+def session_input_id_part(session_id: str) -> str:
     """The part of a Shiny input id that stands for a session key (letters, digits, underscore only).
 
     WHY: Shiny refuses any other character in an id, and one refused id breaks the whole Session Management panel.
     The panel looks the key up from the list of sessions, never from the id text, so two keys that give one id are
     refused when a zip is imported (`import_session_zip`).
     """
-    return re.sub(r"[^A-Za-z0-9_]", "_", session_key)
+    return re.sub(r"[^A-Za-z0-9_]", "_", session_id)
 
 
 def session_input_id_parts(listed_keys) -> dict[str, str]:
@@ -1090,29 +937,32 @@ def _checked_member_names(infos: list) -> str:
                 f"The zip was refused and nothing was written: the member '{_shown(name)}' is {problem}. A session zip holds "
                 "only plain files inside one session folder.")
     if top is None:
-        raise ValueError("ZIP does not contain a valid session (no assembly.json or t3_*.json found).")
+        raise ValueError("ZIP does not contain a valid session (no session.json or t3_*.json found).")
     return top
 
 
-def _mark_as_imported_copy(folder: Path, new_key: str, original_key: str) -> None:
-    """Make the unpacked copy a session of its own: its files carry the new key and the label says it was imported.
+def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
+    """Make the unpacked copy a session of its own: its files carry the new id, its audits link to it, and the label says it was imported.
 
-    PROVISIONAL (D-0281 "keep both"): the list, Restore and Delete find a session by the key inside assembly.json.
+    PROVISIONAL (D-0281 "keep both"): the list, Restore and Delete find a session by the id inside its register.
     """
     when = _now_iso()
-    for path in folder.glob("*.json"):
+    for path in folder.rglob("*.json"):
         try:
             data = json.loads(path.read_text())
         except Exception:
             continue
-        if not isinstance(data, dict) or "session_key" not in data:
+        if not isinstance(data, dict) or "session_id" not in data:
             continue
-        data["session_key"] = new_key
-        if path.name == "assembly.json":
+        data["session_id"] = new_id
+        if path.name == sr.REGISTER_FILE and path.parent == folder:
             old = data.get("label", "")
-            data["label"] = f"Imported {when} UTC (copy of {original_key})" + (f": {old}" if old else "")
+            data["label"] = f"Imported {when} UTC (copy of {original_id})" + (f": {old}" if old else "")
             data["imported_at"] = when
-            data["imported_from_key"] = original_key
+            data["imported_from_id"] = original_id
+            for audit in data.get("audits") or []:
+                audit["audit_of"] = new_id
+            sr.add_event(data, "imported", when, imported_from=original_id)
         path.write_text(json.dumps(data, indent=2))
 
 

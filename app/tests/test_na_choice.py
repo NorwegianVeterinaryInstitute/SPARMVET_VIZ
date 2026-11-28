@@ -12,6 +12,7 @@ import polars as pl
 import pytest
 
 import transformer.actions  # noqa: F401
+from app.tests.register_seed import write_raw_save, write_register, data_files
 from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionManager, make_audit_step, normalise_audit_steps
 from app.modules.t3_audit_engine import _apply_filter_rows
 from app.tests.audit_nodes import filter_rows_of as filter_rows_from_nodes
@@ -131,17 +132,17 @@ OLD_NODE = {"node_type": "filter_row", "id": "old1", "created_at": "2026-11-01T1
 def _write_old_ghost(root, sm):
     from app.modules.cache_keys import canonical_hash
     steps = [OLD_NODE]
-    ghost = {"session_key": "k:k", "data_analysis_recipe_id": "r", "data_analysis_recipe_sha256": "a", "data_batch_hash": "b",
-             "saved_at": "2026-11-01T10:00:00", "label": "", "schema_version": SESSION_FORMAT_VERSION,
+    ghost = {"session_id": "k_k", "data_analysis_recipe_id": "r", "data_analysis_recipe_sha256": "a", "main_data_hash": "b",
+             "saved_at": "2026-11-01T10:00:00", "schema_version": SESSION_FORMAT_VERSION,
              "audit_pipeline": steps, "t3_plot_overrides": {},
              "notification_log": [], "audit_steps_sha256": canonical_hash({"audit_pipeline": steps, "t3_plot_overrides": {}})}
-    (sm.session_dir("k:k") / "t3_20261101T100000000000.json").write_text(json.dumps(ghost))
+    write_raw_save(sm, "k_k", ghost, "t3_20261101T100000000000.json")
 
 
 def test_an_old_session_gives_the_same_rows_as_before_and_shows_remove(tmp_path):
     sm = SessionManager(tmp_path)
     _write_old_ghost(tmp_path, sm)
-    (ghost,) = sm.list_t3_ghosts("k:k")
+    (ghost,) = sm.list_t3_ghosts("k_k")
     steps = normalise_audit_steps(ghost["audit_pipeline"])
     node = steps[0]
     assert node["params"]["na"] == "remove"                     # carried and shown as remove
@@ -154,8 +155,8 @@ def test_an_old_session_gives_the_same_rows_as_before_and_shows_remove(tmp_path)
 def test_an_old_session_is_written_with_na_remove_when_it_is_next_saved(tmp_path):
     sm = SessionManager(tmp_path)
     _write_old_ghost(tmp_path, sm)
-    (ghost,) = sm.list_t3_ghosts("k:k")
-    path = sm.write_t3_ghost("k:k", "r", "a", "b", audit_steps=ghost["audit_pipeline"])
+    (ghost,) = sm.list_t3_ghosts("k_k")
+    path = sm.write_t3_ghost("k_k", audit_steps=ghost["audit_pipeline"])
     saved = json.loads(path.read_text())
     assert saved["audit_pipeline"][0]["params"]["na"] == "remove"
 
@@ -327,11 +328,12 @@ def test_a_staged_row_of_an_old_state_without_na_gives_remove_in_the_audit_param
 # Session: a KEEP step survives the save, the list and the restore
 def test_a_keep_step_survives_save_list_and_restore(tmp_path):
     sm = SessionManager(tmp_path)
+    write_register(sm, "k_k", data_files(tmp_path / "d"))
     keep = make_audit_step("filter_row", {"column": "x", "op": "ne", "value": 2.0, "na": "keep"}, place="T3:p")
-    path = sm.write_t3_ghost("k:k", "r", "a", "b", audit_steps=[keep])
+    path = sm.write_t3_ghost("k_k", audit_steps=[keep])
     saved = json.loads(path.read_text())
     assert saved["audit_pipeline"][0]["params"]["na"] == "keep"
-    (ghost,) = sm.list_t3_ghosts("k:k")
+    (ghost,) = sm.list_t3_ghosts("k_k")
     restored = normalise_audit_steps(ghost["audit_pipeline"])
     assert restored[0]["params"]["na"] == "keep"
     (row,) = filter_rows_from_nodes(restored)
@@ -340,9 +342,10 @@ def test_a_keep_step_survives_save_list_and_restore(tmp_path):
 
 def test_a_between_step_keeps_closed_through_save_and_restore(tmp_path):
     sm = SessionManager(tmp_path)
+    write_register(sm, "k_k", data_files(tmp_path / "d"))
     node = make_audit_step("filter_row", {"column": "x", "op": "between", "value": [1.0, 3.0], "closed": "none", "na": "keep"}, place="T3:p")
-    sm.write_t3_ghost("k:k", "r", "a", "b", audit_steps=[node])
-    (ghost,) = sm.list_t3_ghosts("k:k")
+    sm.write_t3_ghost("k_k", audit_steps=[node])
+    (ghost,) = sm.list_t3_ghosts("k_k")
     (row,) = filter_rows_from_nodes(normalise_audit_steps(ghost["audit_pipeline"]))
     assert row["closed"] == "none" and row["na"] == "keep"
 

@@ -1,4 +1,4 @@
-"""A session with no recipe or data keys says so, in the three places that used to say nothing (VERIF-FIX-2, E3 and place 7;
+"""A session with no record (made when the recipe and its data are known) says so, in the three places that used to say nothing (VERIF-FIX-2, E3 and place 7;
 D-0050 "No silent error that is the rule.").
 
 1. `_sync_session_provenance` (HOME) swallowed every error while it computed the recipe and data keys of the session or wrote the
@@ -30,6 +30,7 @@ from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import World
 from app.tests.test_session_unreadable_files_told import _save
+from app.tests.register_seed import seed_session
 
 
 
@@ -112,7 +113,7 @@ def test_keys_that_cannot_be_computed_are_told(tmp_path, monkeypatch):
 def test_a_session_record_that_cannot_be_written_is_told(tmp_path, monkeypatch):
     """MUTATION K2 fails here."""
     home = Home(tmp_path, monkeypatch)
-    monkeypatch.setattr(home.manager, "write_assembly_ghost", mock.Mock(side_effect=PermissionError("read-only folder")))
+    monkeypatch.setattr(home.manager, "ensure_register", mock.Mock(side_effect=PermissionError("read-only folder")))
     home.sync()
     errors = home.texts("error")
     assert len(errors) == 1 and "read-only folder" in errors[0] and "record" in errors[0], home.notes
@@ -138,21 +139,10 @@ def test_a_failure_is_told_once_not_at_every_re_run_and_again_after_it_recovered
     assert len(home.texts("error")) == 2, home.notes
 
 
-def test_a_label_lost_while_the_record_is_rewritten_is_told(tmp_path, monkeypatch):
-    home = Home(tmp_path, monkeypatch)
-    home.sync()
-    (home.manager.root / home.manager.list_all_sessions()[0]["session_key"] / "assembly.json").write_text("{ broken")
-    with reactive.isolate():
-        home.home_state.set({})        # the keys are computed again
-    home.sync()
-    warnings = home.texts("warning")
-    assert len(warnings) == 1 and "label" in warnings[0] and ". Suggestion:" in warnings[0], home.notes
-
-
 def test_apply_with_no_keys_says_the_steps_were_not_saved():
     """MUTATION K3 fails here. Before: `save_audit_session` returned None and the screen said 'audit steps applied'."""
     manager = mock.Mock()
-    for state in ({}, {"data_analysis_recipe_sha256": "a" * 64}, {"data_batch_hash": "b" * 64}):
+    for state in ({}, {"data_analysis_recipe_sha256": "a" * 64}, {"data_batch_hash": "b" * 64}, {"session_id": ""}):
         text = save_audit_session(state, manager)
         assert text and "not saved" in text and ". Suggestion:" in text, text
     manager.write_t3_ghost.assert_not_called()
@@ -161,9 +151,10 @@ def test_apply_with_no_keys_says_the_steps_were_not_saved():
 def test_apply_with_keys_still_saves_and_says_nothing(tmp_path):
     """The control."""
     manager = SessionManager(tmp_path / "user")
-    text = save_audit_session({"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64}, manager)
+    sid = seed_session(manager, tmp_path / "data")
+    text = save_audit_session({"session_id": sid, "data_analysis_recipe_sha256": "a" * 64}, manager)
     assert text is None
-    assert manager.root.glob("*/t3_*.json")
+    assert list(manager.root.glob("*/audits/*/t3_*.json"))
 
 
 @pytest.mark.parametrize("current", [{}, {"data_analysis_recipe_sha256": "a" * 64}])
@@ -185,7 +176,7 @@ def test_a_restore_with_no_recipe_key_still_says_so_and_restores(tmp_path, monke
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     _save(screen.manager, "the steps")
     with reactive.isolate():
-        screen.home_state.set({"data_batch_hash": "b" * 64})
+        screen.home_state.set({"data_files": screen.files})
     screen.run("_handle_session_actions")
     warnings = screen.texts("warning")
     assert len(warnings) == 1 and "compare" in warnings[0] and ". Suggestion:" in warnings[0], screen.notes

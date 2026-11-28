@@ -93,7 +93,7 @@ def test_digits_only_ids_still_import_as_text(schemas, tmp_path):
 
 
 def test_the_text_in_numeric_file_names_the_column_and_the_value(schemas):
-    with pytest.raises(Exception) as err:
+    with pytest.raises(Exception, match=r"values that do not fit the declared type\. The column 'total_reads' is declared as Float64") as err:
         lf = pl.scan_csv(UPLOADS / "FastP_gap_text_in_numeric_column.tsv", separator="\t", infer_schema=False)
         apply_declared(lf, "[FastP]", schemas["FastP"], schemas["FastP"]["input_fields"])
     assert "'total_reads'" in str(err.value) and "'abc'" in str(err.value)

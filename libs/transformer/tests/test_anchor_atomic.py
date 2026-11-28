@@ -84,7 +84,7 @@ def test_a_failed_write_leaves_the_stored_table_and_no_temporary_file(tmp_path):
     path = tmp_path / "C.parquet"
     write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), decision_hash="OLD", metadata={"sparmvet_tier1_key": "OLD"})
     broken = pl.DataFrame({"a": [1]}).lazy().select(pl.col("missing"))
-    with pytest.raises(Exception):
+    with pytest.raises(pl.exceptions.ColumnNotFoundError):
         write_anchor(broken, str(path), decision_hash="NEW", metadata={"sparmvet_tier1_key": "NEW"})
     assert pl.read_parquet_metadata(str(path))["sparmvet_tier1_key"] == "OLD"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["C.parquet"]

@@ -70,7 +70,7 @@ def test_an_example_without_its_data_file_gets_no_picture(tmp_path, monkeypatch)
     folder = _project_with_example(tmp_path)
     monkeypatch.chdir(tmp_path)
     (folder / "example_data.tsv").unlink()
-    with pytest.raises(Exception):
+    with pytest.raises(IngestionError):
         render_example(Path("assets/gallery_data/bar_simple"), tmp_path / "work", tmp_path / "out.png")
     assert not (tmp_path / "out.png").exists()
 

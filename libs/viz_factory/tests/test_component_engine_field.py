@@ -15,6 +15,7 @@ import pytest
 
 import viz_factory  # noqa: F401  (importing it registers the components)
 from viz_factory import registry
+from viz_factory.parameters import ComponentParameterError
 from utils import engines
 
 
@@ -74,7 +75,7 @@ def test_an_engine_written_empty_cannot_be_registered(scratch_registry):
 
 
 def test_a_refused_schema_leaves_no_engine_behind(scratch_registry):
-    with pytest.raises(Exception):
+    with pytest.raises(ComponentParameterError):
         registry.register_plot_component("scratch_bad_schema", ui_schema={"plotnine": "exact", "params": {}})(lambda p, spec: p)
     assert "scratch_bad_schema" not in registry.COMPONENT_ENGINES
 

@@ -12,6 +12,7 @@ demo file. Each limit that the module states in `CANNOT_CATCH` has a test named 
 import math
 import random
 from collections import Counter
+from dataclasses import FrozenInstanceError
 
 import polars as pl
 import pytest
@@ -487,7 +488,7 @@ def test_the_record_is_plain_data():
     for value in (c.only_in_original.rows, c.paired.changed_cells.cells, c.type_changes, c.common_columns):
         assert isinstance(value, tuple)
     assert not any(isinstance(v, (pl.DataFrame, pl.Series)) for v in vars(c).values())
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         c.equal = False                                                          # frozen
 
 

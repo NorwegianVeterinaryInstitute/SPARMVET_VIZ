@@ -564,7 +564,7 @@ class SessionManager:
                     "session_id": register.get("session_id", folder.name),
                     "data_names": [f"{rec.get('original_name') or table} ({rec.get('date') or 'no date'})" for table, rec in sorted(files.items())],
                     "data_size": sum(int(rec.get("size") or 0) for rec in files.values()),
-                    "steps": steps,
+                    "step_count": steps,
                     "last_used": register.get("last_used", ""),
                     "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
                     "data_analysis_recipe_sha256": register.get("data_analysis_recipe_sha256", ""),

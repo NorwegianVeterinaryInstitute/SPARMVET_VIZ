@@ -235,7 +235,7 @@ def define_session_server(input, output, session, *,
                                 style="font-size:0.7em;",
                             ),
                             ui.tags.small(
-                                (f"Audit: {s.get('steps', 0)} step(s), saved {t3_count} time(s)" if t3_count else "Audit: none yet")
+                                (f"Audit: {s.get('step_count', 0)} step(s), saved {t3_count} time(s)" if t3_count else "Audit: none yet")
                                 + (f" · last used {s['last_used'][:10]}" if s.get("last_used") else ""),
                                 class_="text-muted d-block",
                                 style="font-size:0.7em;",

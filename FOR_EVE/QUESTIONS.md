@@ -15,7 +15,7 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 6 (Q-001 to Q-006), HOME = 13 (Q-007 to Q-019), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 31.
+Counts: group 1 = 7 (Q-001 to Q-006, Q-032), HOME = 13 (Q-007 to Q-019), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 32.
 
 ---
 
@@ -78,6 +78,13 @@ Counts: group 1 = 6 (Q-001 to Q-006), HOME = 13 (Q-007 to Q-019), GALLERY = 6 (Q
   - c. Leave as is. Pro: nothing to do. Con: a silent wrong count.
 - **Recommendation.** a for `ST22_Anchor` only if you confirm the two hits are the same hit; otherwise b. The other three tables are test tables ("QA_"): leave them. Reason: only you know whether a repeated gene hit is real.
 - **Waits for it.** The walk of the demo case (DEMO_SEQUENCE step 5).
+
+### Q-032. The rule that the app builds its folder SPARMVET-VIZ_APP at start
+- **What.** Is the rule that the app builds its folder `SPARMVET-VIZ_APP` at start (create only what is missing, never overwrite or delete, say what it created and found, refuse plainly when something is in the way) yours? The design page calls it decided, but no block of her words is found; the build marks it provisional until she confirms.
+- **Why it matters.** It decides what the app writes in her directory at every start, with the store and the sessions. The name is decided (D-0739, refines D-0720).
+- **Options.** a. Confirm. b. Change (say which part).
+- **Recommendation.** a. Reason: it is the safe behaviour; nothing of the user's own files is touched.
+- **Waits for it.** Slice S2 (the app root).
 
 ---
 

@@ -11,7 +11,7 @@ Written 2026-11-28 by task `cline-ruff-gate` (builder Cline), on branch `task/cl
 ## 1. How to read it, and how to update it
 
 - One row per test (or per ruff site). Columns say where, what is wrong or judged, and the state.
-- The gate is `ruff.toml` (rules F821, F402, F403, B017, B023, PLE2515; every other rule is off on purpose, stages 2 and 3 of the ruff plan come later). Run `./.venv/bin/ruff check libs app` (no `--select`; it reads `ruff.toml`).
+- The gate is `ruff.toml` (rules F821, F402, F403, B017, B023, PLE2515; every other rule is off on purpose, stages 2 and 3 of the ruff plan come later). Run `./.venv/bin/ruff check libs app` (no `--select`; it reads `ruff.toml`). The gate is run automatically by `app/tests/test_lint_gate.py` (headless suite).
 - A judged false positive is silenced ON ITS LINE with `# noqa: RULE -- reason` (section 3). An UNSURE finding is a per-file entry in `ruff.toml` marked `# UNSURE, see register, remove when decided` (section 4). Those entries are the open work: when Eve decides, narrow the test and delete the entry.
 - To update: when a row is fixed, move it to section 2 ("Fixed") with the commit hash. Never delete a row. A new finding of the gate is judged (read the code, run it), then it becomes a fix, a `noqa` row or an UNSURE row.
 - Labels: **confirmed** (read or run, file:line), **to be checked** (listed by a scan, not read), **ok, helper asserts** (read; the check lives in a helper).

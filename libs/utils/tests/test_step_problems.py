@@ -108,7 +108,7 @@ def test_extra_names_are_allowed_when_the_schema_says_so():
 
 
 def test_a_schema_is_required():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"action 'x' has no schema: its parameters cannot be checked"):
         step_problems("x", good(), None)
 
 

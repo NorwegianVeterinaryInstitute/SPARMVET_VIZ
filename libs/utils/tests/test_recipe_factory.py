@@ -181,7 +181,7 @@ def test_a_recipe_whose_id_is_not_the_file_name_is_not_written(tmp_path):
 
 
 def test_nothing_to_write_is_refused(tmp_path):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"the recipe id is None but the file is 'tiny'"):
         write_recipe(tmp_path / "tiny.yaml", {})
     assert not (tmp_path / "tiny.yaml").exists()
 
@@ -236,7 +236,7 @@ def test_an_empty_fragment_is_written_as_an_empty_mapping_or_list(tmp_path):
 
 
 def test_a_fragment_that_is_not_a_mapping_or_a_list_is_refused(tmp_path):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"a fragment is a mapping or a list, not NoneType"):
         write_fragment(tmp_path / "a.yaml", None)
     assert not (tmp_path / "a.yaml").exists()
 

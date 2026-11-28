@@ -6,6 +6,8 @@ from pathlib import Path
 import polars as pl
 import yaml
 import os
+from utils.errors import VisualizationError
+from viz_factory.viz_factory import VizFactory
 
 
 class TestUIScenarios(unittest.TestCase):
@@ -30,20 +32,35 @@ class TestUIScenarios(unittest.TestCase):
             self.run_app_features_check(name, features)
 
     def test_negative_scenarios_adr034(self):
-        """Objective 2: Error-Gate Audit (Heuristic check)."""
-        print("Testing Negative Scenarios (ADR-034)...")
-        # 1. Missing Column Simulation
-        df = pl.DataFrame({"sample_id": [1, 2], "growth": [0.5, 0.8]})
-        # Simulate a data analysis recipe with a typo 'growt'
-        bad_mapping = {"x": "sample_id", "y": "growt"}  # Typo!
+        """Objective 2: Error-Gate Audit (ADR-034, Failure Test Mandate of rules_verification_testing.md section 7).
 
-        # We check if we can catch this (In a real UI this shows a modal)
-        # Here we just verify the logic exists in the underlying library if possible
-        # Or we mock the error handling
-        self.assertIn("growth", df.columns)
-        self.assertNotIn("growt", df.columns)
-        print(
-            "  [PASS] Typo detected (growt != growth). ADR-034 Heuristics would trigger.")
+        A recipe whose plot maps `y` to the typo column 'growt' must make VizFactory.render raise the specific
+        VisualizationError, with the closest column as its tip (VizFactory.render, step 5, viz_factory.py).
+        """
+        df = pl.DataFrame({"sample_id": [1, 2], "growth": [0.5, 0.8]})
+
+        def recipe(mapping):
+            return {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": [{"name": "geom_point"}]}},
+                    "plot_defaults": {}}
+
+        with self.assertRaises(VisualizationError) as raised:
+            VizFactory().render(df, recipe({"x": "sample_id", "y": "growt"}), "p")
+        error = raised.exception
+        self.assertEqual(
+            str(error),
+            "Plot 'p': the aesthetic 'y' is mapped to the column 'growt', which the data does not have. "
+            "Fix: write 'growth' (the closest column).")
+        self.assertEqual(error.tip, "write 'growth' (the closest column)")
+        self.assertEqual(error.pipeline_error.evidence["near_match"], "growth")
+
+        # a name with no close column gets the general tip, not a made-up suggestion
+        with self.assertRaises(VisualizationError) as raised:
+            VizFactory().render(df, recipe({"x": "sample_id", "y": "zzzz"}), "p")
+        self.assertIn("use a column that exists in the target_dataset", raised.exception.tip)
+        self.assertIsNone(raised.exception.pipeline_error.evidence["near_match"])
+
+        # the same recipe with the right column name draws
+        VizFactory().render(df, recipe({"x": "sample_id", "y": "growth"}), "p")
 
     def test_gallery_taxonomy_parsing(self):
         """Objective 3: Gallery Axis-Based Validation."""

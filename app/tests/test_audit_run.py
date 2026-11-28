@@ -361,7 +361,7 @@ def test_a_bad_step_on_a_table_the_join_reads_is_named_at_its_own_place(world):
 
 def test_a_failure_of_the_original_is_not_blamed_on_the_audit(world):
     world.write_recipe(**{"data_schemas/B/tier1/steps": [{"action": "polars_drop", "columns": ["no_such_column"]}]})
-    with pytest.raises(Exception) as raised:
+    with pytest.raises(Exception, match=r"The tier 1 of the table 'B' cannot be built.*no_such_column") as raised:
         world.run(world.copy_with())
     assert not isinstance(raised.value, AuditRunError)
 

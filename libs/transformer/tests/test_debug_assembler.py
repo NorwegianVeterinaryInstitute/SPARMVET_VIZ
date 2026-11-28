@@ -49,7 +49,7 @@ def test_a_refused_validate_is_explained_in_plain_words_like_in_the_engine(tmp_p
     bad = tmp_path / "bad_data_analysis_recipe.yaml"
     text = (ROOT / JOIN_PAIR).read_text().replace("libs/transformer/tests/data/polars_join_test_right.tsv", str(right))
     bad.write_text(text.replace("        how: left\n", "        how: left\n        validate: m:1\n", 1))
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(Exception, match=r"validate 'm:1' asks that the key \['id'\] appears at most once in the second table 'polars_join_right'") as caught:
         debug_assembler.run_assembler_debug(str(bad), None, str(tmp_path / "o"))
     message = str(caught.value)
     assert "did not fulfill" not in message and "validate 'm:1'" in message and "'polars_join_right'" in message and "id=" in message

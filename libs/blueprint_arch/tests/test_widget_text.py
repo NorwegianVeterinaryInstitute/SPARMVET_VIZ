@@ -46,29 +46,29 @@ def test_blank_text_is_no_value():
 
 
 def test_a_scalar_where_a_list_belongs_says_what_to_write():
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError, match=r"write a list, for example \[a, b\]") as err:
         text_to_value(LIST, "Calf")
     assert "list" in str(err.value) and "[" in str(err.value)
 
 
 def test_a_list_where_a_mapping_belongs_says_what_to_write():
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError, match=r"write a mapping, for example \{old_name: new_name\}") as err:
         text_to_value(MAPPING, "[a, b]")
     assert "mapping" in str(err.value) and "{old_name: new_name}" in str(err.value)
 
 
 def test_invalid_yaml_is_an_error_with_the_expected_form():
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError, match=r"this is not valid YAML") as err:
         text_to_value(LIST, "[a, b")
     assert "YAML" in str(err.value)
 
 
 def test_a_repeated_key_in_a_mapping_is_refused_not_silently_dropped():
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError, match=r"the key 'old' appears twice in one mapping") as err:
         text_to_value(MAPPING, "{old: x, old: y}")
     assert "'old'" in str(err.value)
 
 
 def test_items_that_are_not_mappings_are_refused_for_a_list_of_mappings():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"every item of the list must be a mapping"):
         text_to_value(RULES, "[S, R]")

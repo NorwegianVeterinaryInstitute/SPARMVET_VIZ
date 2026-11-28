@@ -41,5 +41,5 @@ def test_keep_missing_adds_only_the_null_rows():
     assert df.filter(keep_missing(cond, "x", "remove"))["x"].to_list() == [1.0]
     kept = df.filter(keep_missing(cond, "x", "keep"))["x"].to_list()
     assert kept[0] == 1.0 and kept[1] is None and len(kept) == 2   # the NaN row is not added
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"na must be one of \('keep', 'remove'\), not 'maybe'"):
         keep_missing(cond, "x", "maybe")

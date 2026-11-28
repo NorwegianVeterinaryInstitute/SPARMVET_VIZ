@@ -24,5 +24,5 @@ def test_no_value_words_name_the_column_and_the_fate():
 
 
 def test_an_unknown_choice_is_refused_never_guessed():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"na must be one of \('keep', 'remove'\), not 'maybe'"):
         no_value_words("maybe", "year")

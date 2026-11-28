@@ -582,7 +582,7 @@ def test_a_missing_companion_file_is_gp05(tmp_path):
 
 
 def test_an_unknown_profile_is_a_programming_error():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"profile 'other' is not one of"):
         check_recipe(valid(), "other")
 
 

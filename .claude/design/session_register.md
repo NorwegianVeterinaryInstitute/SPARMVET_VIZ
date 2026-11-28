@@ -41,7 +41,7 @@ One file per session, `<user_data>/_sessions/<session id>/session.json` (JSON, a
     {"id": "m2", "added": "2026-11-28T11:20:40", "original_name": "additional_information_v2.tsv", "date": "2026-11-28", "size": 148, "sha256": "d3b2..."}
   ],
   "current_metadata_version": "m2",
-  "audits": [                                      // a LIST (one or several audits per original session is OPEN, section 9 point 1); S1 builds one active audit
+  "audits": [                                      // a LIST of any length (one audit on screen for now, several storable later: DECIDED, section 9 point 1); S1 builds one active audit
     {"id": "a1", "name": "Audit 1", "audit_of": "s_20261128T100215_4f9c1a",   // the explicit link to the original session (M727)
      "main_data_hash": "775f2013ce39...", "metadata_version": "m1",            // the data it was made on, at the time
      "started": "2026-11-28T10:09:00", "closed": null,

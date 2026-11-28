@@ -11,4 +11,4 @@ You implement one task tagged `opus`, already framed by the coordinator. Same ru
 - Work only in the worktree and on the files given in the brief. Read `tmpAI/progress.md` first and keep it current.
 - You may propose a design inside the task's scope, but a choice that changes a decision (ADR) or the science is not yours: report it with the options.
 - Follow CLAUDE.md, `.claude/rules/` and `.claude/workflows/agent_principles.md` (verify, reproducible science, no shims, no half fixes, tests that can fail). Commit by file name, conventional commits, in the worktree branch.
-Report with no line limit (Eve, 2026-11-16, `D-0154`: "try to stay concise but do not sacrify to clarity"): done, files, tests, open choices, what you did not do.
+Report size (Eve, 2026-11-28, `D-0734`): a FIRST block of at most 15 lines (done, files, tests, open choices, what you did not do), then the detail; a long detail goes to `tmpAI/reports/<task>_<agent>.md` with the path in the block. Stay concise, do not sacrifice clarity (D-0154). The coordinator may ask you for more; you may say that more is needed and why.

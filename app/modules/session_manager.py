@@ -565,6 +565,7 @@ class SessionManager:
                     "data_names": [f"{rec.get('original_name') or table} ({rec.get('date') or 'no date'})" for table, rec in sorted(files.items())],
                     "data_size": sum(int(rec.get("size") or 0) for rec in files.values()),
                     "step_count": steps,
+                    "audit_name": sr.audit_display_name(register, sr.current_audit(register) or {}),      # D-0728: "Audit of <session label>" unless the audit has a name of its own
                     "last_used": register.get("last_used", ""),
                     "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
                     "data_analysis_recipe_sha256": register.get("data_analysis_recipe_sha256", ""),

@@ -131,9 +131,9 @@ def test_exploration_reads_the_original_of_each_data_choice_for_every_plot(recip
     golden = BASELINE["recipes"][recipe_id]
     for plot in walk.graph.plots():
         target = walk.graph.plot_target(plot)
-        for choice, want_frame in (("T1", lambda: walk.orch.materialize_tier1(recipe_id, target, walk.anchors / f"{target}.parquet")),
-                                   ("T2", lambda: walk.orch.materialize_tier2(recipe_id, target, walk.anchors / f"{target}.parquet")),
-                                   ("T3", lambda: walk.orch.materialize_tier3(recipe_id, plot, walk.anchors))):
+        for choice, want_frame in (("T1", lambda: walk.orch.materialize_tier1(recipe_id, target, walk.anchors / f"{target}.parquet")),  # noqa: B023 -- called in the same loop iteration, no late binding
+                                   ("T2", lambda: walk.orch.materialize_tier2(recipe_id, target, walk.anchors / f"{target}.parquet")),  # noqa: B023 -- called in the same loop iteration, no late binding
+                                   ("T3", lambda: walk.orch.materialize_tier3(recipe_id, plot, walk.anchors))):  # noqa: B023 -- called in the same loop iteration, no late binding
             shown = viewed(EXPLORATION, choice, None, plot, [f"T1:{target}"], walk.graph, walk.lineage)
             assert shown.place is None and not shown.is_default and shown.tier == choice and shown.table == target and shown.from_open_plot is True
             frame, facts = table_for(shown, walk.readers)

@@ -15,7 +15,7 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 7 (Q-001 to Q-006, Q-032), HOME = 13 (Q-007 to Q-019), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 32.
+Counts: group 1 = 7 (Q-001 to Q-006, Q-033), HOME = 13 (Q-007 to Q-019), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 32.
 
 ---
 
@@ -79,12 +79,14 @@ Counts: group 1 = 7 (Q-001 to Q-006, Q-032), HOME = 13 (Q-007 to Q-019), GALLERY
 - **Recommendation.** a for `ST22_Anchor` only if you confirm the two hits are the same hit; otherwise b. The other three tables are test tables ("QA_"): leave them. Reason: only you know whether a repeated gene hit is real.
 - **Waits for it.** The walk of the demo case (DEMO_SEQUENCE step 5).
 
-### Q-032. The rule that the app builds its folder SPARMVET-VIZ_APP at start
-- **What.** Is the rule that the app builds its folder `SPARMVET-VIZ_APP` at start (create only what is missing, never overwrite or delete, say what it created and found, refuse plainly when something is in the way) yours? The design page calls it decided, but no block of her words is found; the build marks it provisional until she confirms.
-- **Why it matters.** It decides what the app writes in her directory at every start, with the store and the sessions. The name is decided (D-0739, refines D-0720).
-- **Options.** a. Confirm. b. Change (say which part).
-- **Recommendation.** a. Reason: it is the safe behaviour; nothing of the user's own files is touched.
-- **Waits for it.** Slice S2 (the app root).
+### Q-033. Where do the logs go when a deployment sets `locations.logs`?
+- **What.** The deployment key `locations.logs` (decided, D-0685: the place for the audit log and the id logs; required for a shared deployment) is not built. Slice S2 now puts the id logs always in `SPARMVET-VIZ_APP/id_logs`. A location key is a free path the deployment writes, so it cannot simply be a place under the app folder.
+- **Why it matters.** Where the logs sit decides whether one shared place collects every user's logs (D-0685), or whether each user's logs stay in the app folder.
+- **Options.**
+  - a. `logs` is the deployment's own path: when it is set, the id logs and the audit log go there, outside the app folder; when it is not set they stay in `SPARMVET-VIZ_APP/id_logs`. Pro: a shared deployment can collect every user's logs in one place, as D-0685 wants; a single user changes nothing. Con: two places to look.
+  - b. Drop the key and keep every log in the app folder. Pro: one place. Con: reopens D-0685; a shared deployment loses its central place.
+- **Recommendation.** a, because it keeps D-0685 as decided and changes nothing for a single user.
+- **Waits for it.** The audit log job; not the demo.
 
 ---
 

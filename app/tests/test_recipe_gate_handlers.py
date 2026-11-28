@@ -156,3 +156,17 @@ def test_a_replacement_already_announced_is_not_announced_twice():
 def test_no_notice_stays_no_notice_after_a_pick_between_available_recipes():
     assert notice_after_pick(None, "a", "b", ["a", "b"]) == (None, False)
     assert notice_after_pick(None, None, "b", ["a", "b"]) == (None, False)
+
+
+def test_d2_the_prompt_is_kept_by_the_gate_and_never_replaced_by_a_recipe():
+    """D2: with no recipe named the selector holds the empty prompt; the gate must not pick a recipe for a user who chose nothing."""
+    assert follow_gate(["a", "b"], "", None, keep_empty=True) == (["a", "b"], "", None)
+    assert follow_gate(["a", "b"], None, None, keep_empty=True) == (["a", "b"], "", None)
+    assert follow_step(["a"], "", None, None, keep_empty=True) == (["a"], "", None, False)
+    # without the flag the old behaviour stands (a named default: nothing changes)
+    assert follow_gate(["a"], None, None) == (["a"], "a", None)
+
+
+def test_d2_leaving_the_prompt_for_a_recipe_is_not_a_replacement():
+    assert notice_after_pick(None, "", "a", {"a": "x"}) == (None, False)
+    assert notice_after_pick(None, "a", "", {"a": "x"}) == (None, False)

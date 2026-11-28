@@ -20,19 +20,22 @@ NO_RECIPE_PROMPT = "Choose a data analysis recipe"
 NO_RECIPE_LINE = "No data analysis recipe is chosen yet. Choose one in the list \"Data analysis recipe\" on the left."
 
 
-def initial_recipe(selector_visible: bool, run_name: str | None, deployment_name: str | None,
+def initial_recipe(selector_visible: bool, run_name: str | None, deployment_recipe: str | None,
                    available: Iterable[str]) -> str | None:
     """The recipe HOME opens with, or None for "no recipe chosen".
 
-    - a recipe named by the run (`SPARMVET_DATA_ANALYSIS_RECIPE`), else by the deployment: that one, if it is available (a named recipe that
-      is not available is never replaced by another one: with a visible selector the user chooses, with a hidden one the bootloader stops);
+    - a recipe named by the run (`SPARMVET_DATA_ANALYSIS_RECIPE`), else by the deployment: that one, if it is available. A named recipe that
+      failed its structure check is not opened and not hidden behind another silently: with a visible selector the first available recipe opens
+      (ADR-094, unchanged: the notes under the selector say the named one is unavailable), with a hidden one the bootloader has stopped before;
     - nothing named and the selector visible: None (the user chooses);
     - nothing named and the selector hidden: the first available recipe (unchanged; the bootloader refuses this case before it gets here).
     """
     available = list(available)
-    named = run_name or deployment_name
+    named = run_name or deployment_recipe
     if named:
-        return named if named in available else None
+        if named in available:
+            return named
+        return available[0] if selector_visible and available else None
     if selector_visible:
         return None
     return available[0] if available else None

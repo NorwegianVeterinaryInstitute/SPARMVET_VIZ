@@ -31,7 +31,7 @@ def zero_recipes(tmp_path, monkeypatch, view="T3", mode="exploration"):
     """HOME as the server starts it when no recipe is usable: no open recipe, no plot, and the raising default."""
     home = Home(ViewWorld(tmp_path), monkeypatch, view=view, mode=mode, flags=AUDIT, subtab="")
     home.bootloader.get_default_data_analysis_recipe.side_effect = FileNotFoundError("No data analysis recipes found")
-    home.bootloader.get_default_data_analysis_recipe_or_none.return_value = None
+    home.bootloader.get_default_data_analysis_recipe.return_value = None
     home.inputs["data_analysis_recipe_id"] = None
     home.cfg = SimpleNamespace(raw_config={})   # `active_cfg()` is an empty stand-in when no recipe is usable (server.py, issue #38)
     return home

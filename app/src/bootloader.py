@@ -1,6 +1,6 @@
 # @deps
-# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate), attr:data_analysis_recipe_advices (J12/J13, never reject), method:reject_after_opening (a recipe that fails when it is opened is rejected like the gate rejects one, D-0326/D-0327), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe_or_none, attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), app.modules.cache_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, validate_data_analysis_recipe_data, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
+# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), attr:waiting_data_analysis_recipes + attr:data_analysis_recipe_data_warnings (D1: listed recipes whose data is not usable yet / a table with no rows), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:reject_after_opening (a recipe that fails when it is opened is rejected like the gate rejects one, D-0326/D-0327), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
+# consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), app.modules.cache_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, check_data_analysis_recipe_data, data_paths_of, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -31,11 +31,13 @@ from app.modules.data_analysis_recipe_validator import (
     resolve_contact,
     checker_advices,
     validate_data_analysis_recipe,
-    validate_data_analysis_recipe_data,
+    check_data_analysis_recipe_data,
+    data_paths_of,
 )
 from app.modules.cache_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
 from app.modules.app_root import AppRootError, app_folder, app_root, build_app_root
+from app.modules.recipe_start import NO_RECIPE_PROMPT, initial_recipe
 from app.modules.renamed_keys import (
     renamed_app_features_key_errors,
     renamed_deployment_key_errors,
@@ -464,19 +466,11 @@ class Bootloader:
         return resolve_contact(info, self.get_contact())
 
     def _gate_one(self, path: str) -> tuple[list, list[str], str | None]:
-        """The two checks of the HOME load gate on one recipe: (problems, advices, contact of a rejection).
+        """The STRUCTURE check of the HOME load gate on one recipe: (problems, advices, contact of a rejection).
 
-        Structure (`validate_data_analysis_recipe`), then the data against the declared contract
-        (`validate_data_analysis_recipe_data`); the same functions BLUEPRINT's Validate action runs (VALIDATE-UI-1).
-        Advices never reject a recipe (HOME lists them)."""
-        raw_data_dir = self.get_location("raw_data")
+        Only this check decides whether a recipe is listed (D1, D-0698); it is the same function BLUEPRINT's Validate action runs (VALIDATE-UI-1).
+        The data is checked apart (`_data_check_one`): a recipe whose data is not there is still listed. Advices never reject a recipe."""
         problems = validate_data_analysis_recipe(path)
-        if not problems:
-            try:
-                problems = validate_data_analysis_recipe_data(path, raw_data_dir, data_lookup=self.data_lookup,
-                                                              imports_dir=self.get_imports_dir())
-            except Exception as e:
-                problems = [f"data-vs-contract check could not run: {e}"]
         if problems:
             return problems, [], self._contact_of(path)
         try:
@@ -485,16 +479,49 @@ class Bootloader:
             advices = [f"[CHECK] the advices of the recipe could not be read: {e}"]
         return [], advices, None
 
+    def _data_check_one(self, path: str) -> tuple[list[str], list[str], str | None]:
+        """The DATA check on one recipe whose structure passed: (problems, warnings, contact when there are problems).
+
+        Run when the data is found (at start, and again when a data file of the recipe appears or changes: `recheck_changed_data_analysis_recipes`).
+        The problems never unlist the recipe: HOME shows an empty state that says what is missing (D1). A table with no rows is a warning, not a problem (D-0745)."""
+        try:
+            check = check_data_analysis_recipe_data(path, self.get_location("raw_data"), data_lookup=self.data_lookup,
+                                                    imports_dir=self.get_imports_dir(), with_ids=False)
+            problems, warnings = [str(p) for p in check.problems], list(check.warnings)
+        except Exception as e:
+            problems, warnings = [f"data-vs-contract check could not run: {e}"], []
+        return problems, warnings, (self._contact_of(path) if problems else None)
+
+    def _data_watch_of(self, path: str) -> tuple[list[str], tuple]:
+        """The files the data of a recipe is expected in and their (size, time): cheap, the data is never read (the poll of the gate runs every 2 s)."""
+        files = [str(p) for p in data_paths_of(path, self.get_location("raw_data"), self.data_lookup, self.get_imports_dir())]
+        return files, self._data_stat_signature(files)
+
+    def _record_data_state(self, name: str, path: str, waiting: dict, warnings: dict, watch: dict) -> None:
+        """Run the data check of a recipe that is listed and write its result in the three dictionaries given (replaced as a whole by the caller)."""
+        waiting.pop(name, None)
+        warnings.pop(name, None)
+        problems, found, contact = self._data_check_one(path)
+        if problems:
+            waiting[name] = {"problems": problems, "contact": contact}
+        if found:
+            warnings[name] = found
+        watch[name] = self._data_watch_of(path)
+
     def _validate_data_analysis_recipes(self, candidates: Dict[str, str]) -> tuple[Dict[str, str], Dict[str, dict]]:
-        """HOME load gate (ADR-094): split discovered recipes into usable and rejected.
+        """HOME load gate (ADR-094, split by D1): split discovered recipes into listed and rejected.
 
         Runs at startup, and again for a recipe whose files changed (`recheck_changed_data_analysis_recipes`, GATE-GAP-1).
-        A recipe failing either check never reaches `available_data_analysis_recipes` — HOME must never silently
-        run, or silently fail to run, on a recipe that does not match its own contract.
+        Only the STRUCTURE check decides: a recipe failing it never reaches `available_data_analysis_recipes`. The DATA check runs for a listed
+        recipe and only fills `waiting_data_analysis_recipes` (its data is not usable yet: HOME shows an empty state that says what is missing) and
+        `data_analysis_recipe_data_warnings` (a table with no rows); it never unlists a recipe.
         """
         available: Dict[str, str] = {}
         rejected: Dict[str, dict] = {}
         self.data_analysis_recipe_advices: Dict[str, list[str]] = {}  # advices never reject a recipe; HOME lists them
+        waiting: Dict[str, dict] = {}
+        warnings: Dict[str, list[str]] = {}
+        watch: Dict[str, tuple] = {}
         for name, path in candidates.items():
             problems, advices, contact = self._gate_one(path)
             if problems:
@@ -503,6 +530,8 @@ class Bootloader:
                 available[name] = path
                 if advices:
                     self.data_analysis_recipe_advices[name] = advices
+                self._record_data_state(name, path, waiting, warnings, watch)
+        self.waiting_data_analysis_recipes, self.data_analysis_recipe_data_warnings, self._data_watch = waiting, warnings, watch
         return available, rejected
 
     _INCLUDE_RE = re.compile(r"!include\s+['\"]?([^'\"\s#]+)")
@@ -541,17 +570,26 @@ class Bootloader:
         The one function for this: Blueprint calls it after each save and HOME's poll calls it, so a recipe saved
         in Blueprint that now fails leaves `available_data_analysis_recipes`, enters `rejected_data_analysis_recipes`
         with its problems and contact, and one that is repaired comes back. Returns the names that were checked
-        (empty when no file changed: no check runs). The dictionaries are replaced, never changed in place,
+        (empty when no file changed: no check runs; a recipe whose DATA files changed, by size or time, has its data check run again, D1). The dictionaries are replaced, never changed in place,
         because other sessions may be reading them. The set of recipes is the one found at startup (ADR-094:
         a new recipe file needs a restart)."""
         with self._gate_lock:
             changed = [name for name, (files, signature) in self._gate_state.items()
                        if files_signature(files) != signature or self._data_changed_since_refusal(name)]
-            if not changed:
+            data_changed = [name for name, (files, signature) in self._data_watch.items()
+                            if name not in changed and name in self.available_data_analysis_recipes
+                            and self._data_stat_signature(files) != signature]
+            if not changed and not data_changed:
                 return []
             available = dict(self.available_data_analysis_recipes)
             rejected = dict(self.rejected_data_analysis_recipes)
             advices = dict(self.data_analysis_recipe_advices)
+            waiting = dict(self.waiting_data_analysis_recipes)
+            warnings = dict(self.data_analysis_recipe_data_warnings)
+            watch = dict(self._data_watch)
+            for name in data_changed:           # only its data moved: the structure is not checked again, the recipe is taken back when the data passes
+                self._opening_watch.pop(name, None)
+                self._record_data_state(name, self._all_data_analysis_recipes[name], waiting, warnings, watch)
             for name in changed:
                 path = self._all_data_analysis_recipes[name]
                 available.pop(name, None)
@@ -561,16 +599,23 @@ class Bootloader:
                 problems, found, contact = self._gate_one(path)
                 if problems:
                     rejected[name] = {"problems": [str(p) for p in problems], "contact": contact}
+                    waiting.pop(name, None)
+                    warnings.pop(name, None)
+                    watch.pop(name, None)
                 else:
                     available[name] = path
                     if found:
                         advices[name] = found
+                    self._record_data_state(name, path, waiting, warnings, watch)
                 self._gate_state[name] = self._watch(path)
             self.available_data_analysis_recipes = available
             self.rejected_data_analysis_recipes = rejected
             self.data_analysis_recipe_advices = advices
+            self.waiting_data_analysis_recipes = waiting
+            self.data_analysis_recipe_data_warnings = warnings
+            self._data_watch = watch
             self.data_analysis_recipe_gate_version += 1
-            return changed
+            return changed + data_changed
 
     @staticmethod
     def _data_stat_signature(paths) -> tuple:
@@ -611,6 +656,7 @@ class Bootloader:
             rejected[name] = {"problems": [str(p) for p in problems], "contact": self._contact_of(path), "when": "opening"}
             self._opening_watch[name] = self._data_stat_signature(data_files)
             self._gate_state[name] = self._watch(path)
+            self.waiting_data_analysis_recipes = {k: v for k, v in self.waiting_data_analysis_recipes.items() if k != name}
             self.available_data_analysis_recipes = available
             self.rejected_data_analysis_recipes = rejected
             self.data_analysis_recipe_advices = advices
@@ -679,33 +725,30 @@ class Bootloader:
             )])
         return None
 
-    def get_default_data_analysis_recipe(self) -> str:
-        """The data analysis recipe that opens at startup (ADR-091): the launch variable, then the
-        deployment default, otherwise the first available one (the user chooses when the
-        selector is shown). "Available" means it passed the ADR-094 load gate — a rejected
-        recipe is never silently picked, including as this fallback."""
-        if self.default_data_analysis_recipe_name:
-            return self.default_data_analysis_recipe_name
-        if not self.available_data_analysis_recipes:
-            if self.rejected_data_analysis_recipes:
-                names = ", ".join(sorted(self.rejected_data_analysis_recipes))
-                raise FileNotFoundError(
-                    f"No usable data analysis recipe in {self.data_analysis_recipes_dir}: "
-                    f"{len(self.rejected_data_analysis_recipes)} found but failed the load gate ({names})."
-                )
-            raise FileNotFoundError(f"No data analysis recipes found in {self.data_analysis_recipes_dir}.")
-        return list(self.available_data_analysis_recipes.keys())[0]
+    def get_default_data_analysis_recipe(self) -> str | None:
+        """The data analysis recipe HOME opens with at start, or None when HOME opens with no recipe chosen (D2, D-0741).
 
-    def get_default_data_analysis_recipe_or_none(self) -> str | None:
-        """Same resolution as `get_default_data_analysis_recipe()`, but `None` instead of raising
-        when zero recipes are usable (issue #38 — the all-rejected / zero-recipes case ADR-094
-        left open). For call sites that must run once per session regardless of recipe state
-        (HOME needs to render an empty state, not crash); callers that genuinely require a
-        recipe to proceed should keep using `get_default_data_analysis_recipe()`."""
-        try:
-            return self.get_default_data_analysis_recipe()
-        except FileNotFoundError:
-            return None
+        The launch variable, then the deployment default (`recipe_start.initial_recipe`). With the recipe selector visible and nothing named
+        the answer is None: the user chooses and nothing is built or read until then. A hidden selector (a static deployment) is unchanged:
+        the first available recipe when nothing is named (the case is refused at start by `_resolve_default_data_analysis_recipe`).
+        "Available" means it passed the structure check (ADR-094): a rejected recipe is never silently picked."""
+        return initial_recipe(
+            bool(self.get_data_analysis_recipe_selector().get("visible", True)),
+            os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE") or None,
+            self.default_data_analysis_recipe,
+            self.available_data_analysis_recipes,
+        )
+
+    @property
+    def recipe_named(self) -> bool:
+        """True when the run (`SPARMVET_DATA_ANALYSIS_RECIPE`) or the deployment (`default_data_analysis_recipe`) names the recipe HOME opens."""
+        return bool(os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE") or self.default_data_analysis_recipe)
+
+    def recipe_selector_choices(self, names) -> dict:
+        """The choices of the recipe selector: with the prompt as the empty first choice when no recipe is named (HOME opens with none chosen, D2),
+        else the recipes alone (a named recipe opens first, as before)."""
+        choices = {name: name for name in names}
+        return choices if self.recipe_named else {"": NO_RECIPE_PROMPT, **choices}
 
     @property
     def discovered_data_analysis_recipes(self) -> Dict[str, str]:

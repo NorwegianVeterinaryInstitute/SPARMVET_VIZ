@@ -16,6 +16,7 @@ import polars as pl
 
 # Authority: Library Sovereignty (ADR-003)
 from app.src.bootloader import bootloader
+from app.modules.recipe_start import recipe_choice
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager
 from app.modules.cache_keys import load_data_analysis_recipe
@@ -95,7 +96,7 @@ def server(input, output, session):
         recipe_gate_version()
         # When the selector is hidden the deployment (or SPARMVET_DATA_ANALYSIS_RECIPE) names the data analysis recipe;
         # fall back to the data_analysis_recipe_id widget only when the selector is visible.
-        data_analysis_recipe_id = _safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe_or_none())
+        data_analysis_recipe_id = recipe_choice(_safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         # issue #38 and GATE-GAP-1: none, or a recipe that is not usable (it failed the load gate): an empty stand-in; every
         # caller only reads `.raw_config` and renders its own "nothing to show" state (recipe_gate_handlers.usable_config)
         return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe)

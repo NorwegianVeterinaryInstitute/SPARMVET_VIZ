@@ -133,7 +133,7 @@ class Home:
         bootloader.get_location.side_effect = (
             lambda key: world.data_analysis_recipes_dir if key == "data_analysis_recipes" else world.root / "user")
         bootloader.get_app_folder.side_effect = lambda key: app_folder(world.root / "user", key)
-        bootloader.get_default_data_analysis_recipe_or_none.return_value = recipe
+        bootloader.get_default_data_analysis_recipe.return_value = recipe
         bootloader.get_default_data_analysis_recipe.return_value = recipe
         bootloader.is_enabled.side_effect = lambda flag: flag in self.flags
         bootloader.config = {}

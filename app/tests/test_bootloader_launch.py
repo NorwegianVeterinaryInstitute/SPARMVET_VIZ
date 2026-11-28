@@ -184,12 +184,33 @@ def test_hidden_selector_without_a_named_recipe_stops_the_app(tmp_path, monkeypa
     assert "default_data_analysis_recipe" in err and "SPARMVET_DATA_ANALYSIS_RECIPE" in err
 
 
-def test_visible_selector_without_a_named_recipe_opens_the_first_one(tmp_path, monkeypatch):
+def test_visible_selector_without_a_named_recipe_opens_none_and_the_choice_starts_with_the_prompt(tmp_path, monkeypatch):
+    """D2 (D-0741), the four combinations on the real bootloader: the old behaviour opened the first recipe."""
     dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
     write_tiny(root / "data_analysis_recipes", tiny_recipe("alpha"))
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
-    assert b.get_default_data_analysis_recipe() == "alpha"
+    assert b.get_default_data_analysis_recipe() is None
+    assert list(b.recipe_selector_choices(["alpha"])) == ["", "alpha"]
+
+
+def test_visible_selector_with_the_deployment_naming_a_recipe_opens_it(tmp_path, monkeypatch):
+    dep, root = _deployment(tmp_path, **{"default_app_features": "qa", "default_data_analysis_recipe": "beta"})
+    write_tiny(root / "data_analysis_recipes", tiny_recipe("alpha"))
+    write_tiny(root / "data_analysis_recipes", tiny_recipe("beta"))
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    b = Bootloader()
+    assert b.get_default_data_analysis_recipe() == "beta"
+    assert list(b.recipe_selector_choices(["alpha", "beta"])) == ["alpha", "beta"]   # no prompt when a recipe is named
+
+
+def test_visible_selector_with_the_run_naming_a_recipe_opens_it_and_the_run_wins(tmp_path, monkeypatch):
+    dep, root = _deployment(tmp_path, **{"default_app_features": "qa", "default_data_analysis_recipe": "beta"})
+    write_tiny(root / "data_analysis_recipes", tiny_recipe("alpha"))
+    write_tiny(root / "data_analysis_recipes", tiny_recipe("beta"))
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    monkeypatch.setenv("SPARMVET_DATA_ANALYSIS_RECIPE", "alpha")
+    assert Bootloader().get_default_data_analysis_recipe() == "alpha"
 
 
 def test_a_preset_naming_a_recipe_stops_the_app(tmp_path, monkeypatch, capsys):

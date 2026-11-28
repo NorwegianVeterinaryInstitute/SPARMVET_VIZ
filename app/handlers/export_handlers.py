@@ -26,6 +26,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 
+from app.modules.recipe_start import recipe_choice
 from app.modules.cache_keys import tier2_steps, tier3_steps
 from utils.recipe_tiers import plot_targets, schema_bodies
 from app.modules.error_notice import notice, what_failed
@@ -1023,7 +1024,7 @@ def define_export_server(input, output, session, *,
         app_features = current_app_features.get()
         dpi = 300 if preset == "web" else 600
 
-        data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         try:
             cfg = active_cfg()
             # ADR-089: one set of chained keys for the whole export; every stored stage is checked

@@ -54,12 +54,13 @@ import polars as pl
 from shiny.types import SilentException
 from shiny import reactive, render, ui
 from shiny.session import session_context
+from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules import frame_widths
 from app.modules.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice, notice_after_data_change
-from app.modules.data_analysis_recipe_validator import rejected_recipe_text
+from app.modules.data_analysis_recipe_validator import rejected_recipe_text, waiting_recipe_text
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, has_plot_steps, has_tier2_steps, plot_badge, view_badge
 from app.modules.opening_build import opening_signature, plot_render_recipe
@@ -283,12 +284,12 @@ def define_server(input, output, session, *,
     # Track selected data analysis recipe across sidebar nav switches (data_analysis_recipe_id input is
     # absent from DOM while Gallery/Blueprint is active; without this, returning
     # to Home re-renders sidebar_tools_ui with the default data analysis recipe selected).
-    # issue #38: get_default_data_analysis_recipe() raises when zero recipes are usable.
+    # issue #38 and D2: the default is None when no recipe is usable or when none is chosen yet (the selector is visible and nothing is named).
     # This line runs once per session, eagerly, outside any @render/@reactive try/except —
     # unlike every other call site below, an uncaught raise here kills session setup itself
     # (no page renders at all, only a terminal traceback). Use the _or_none variant so the
     # empty-recipes state reaches dynamic_tabs()/sidebar_tools_ui() as data, not an exception.
-    _last_data_analysis_recipe_id = reactive.Value(bootloader.get_default_data_analysis_recipe_or_none())
+    _last_data_analysis_recipe_id = reactive.Value(bootloader.get_default_data_analysis_recipe())
 
     @reactive.Effect
     def _track_data_analysis_recipe_id():
@@ -336,7 +337,7 @@ def define_server(input, output, session, *,
         """
         if data_refresh_trigger is not None:
             data_refresh_trigger.get()
-        data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = _open_recipe_id()
         return orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe_id)
 
     def _resolve_t1_lf(spec: dict | None):
@@ -350,7 +351,7 @@ def define_server(input, output, session, *,
         if target_ds:
             anchor_dir = bootloader.get_app_folder("tables")
             out_path = anchor_dir / f"{target_ds}.parquet"
-            data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
+            data_analysis_recipe_id = _open_recipe_id()
             # ADR-089: never reuse an anchor by file name. The orchestrator checks the chained
             # key stored in the file (a cheap metadata read) and rebuilds only when it differs.
             return orchestrator.materialize_tier1(
@@ -407,11 +408,11 @@ def define_server(input, output, session, *,
     _graph_memo: dict = {}
 
     def _open_recipe_id() -> str:
-        """The id of the recipe open in HOME. Raises a plain error when there is none (zero usable recipes, ADR-094 point 6): the start path
-        never calls `get_default_data_analysis_recipe()`, which raises then."""
-        recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe_or_none())
+        """The id of the recipe open in HOME. Raises a plain error when there is none (no recipe chosen yet, D2; or zero usable recipes,
+        ADR-094 point 6): a reader that builds a table calls this, so the orchestrator is never called with "" or None."""
+        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not recipe_id:
-            raise RuntimeError("No data analysis recipe is open, so no source table can be read.")
+            raise RuntimeError("No data analysis recipe is chosen, so no table can be read.")
         return recipe_id
 
     def _source_tables_of(p_id: str | None) -> list[str]:
@@ -817,7 +818,7 @@ def define_server(input, output, session, *,
             if data_refresh_trigger is not None:
                 data_refresh_trigger.get()
             anchor_dir = bootloader.get_app_folder("tables")
-            data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
+            data_analysis_recipe_id = _open_recipe_id()
             if chosen == "T3":
                 plot_id = _plot_id_of(spec)
                 if plot_id is None:
@@ -1368,12 +1369,23 @@ def define_server(input, output, session, *,
             )
 
         # GATE-GAP-1: the recipe open in HOME failed its checks after its files changed: say so, show nothing computed from it
-        _open_recipe = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe_or_none())
+        _open_recipe = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        if _open_recipe is None:
+            # D2 (D-0741): no recipe is chosen yet; nothing is built or read until the user chooses (PROVISIONAL words)
+            return ui.div(ui.tags.p(NO_RECIPE_LINE, class_="mb-0"), class_="alert alert-info m-3", id="home_no_recipe_chosen")
         if _open_recipe in bootloader.rejected_data_analysis_recipes:
             return ui.div(
                 ui.tags.h5("This data analysis recipe is not available", class_="mb-2"),
                 ui.tags.p(rejected_recipe_text(_open_recipe, bootloader.rejected_data_analysis_recipes[_open_recipe])),
                 class_="alert alert-warning m-3",
+            )
+
+        # D1 (D-0698): the recipe passes its structure check but its data is not usable yet: say what is missing, build and read nothing
+        if _open_recipe in bootloader.waiting_data_analysis_recipes:
+            return ui.div(
+                ui.tags.h5("This data analysis recipe has no usable data yet", class_="mb-2"),
+                ui.tags.p(waiting_recipe_text(_open_recipe, bootloader.waiting_data_analysis_recipes[_open_recipe]), id="home_recipe_waiting_data"),
+                class_="alert alert-info m-3",
             )
 
         # D-0326: the tables of the recipe are built and stored by its opening (`opening_handlers`), in one place. This render waits for it and then only reads
@@ -1389,7 +1401,7 @@ def define_server(input, output, session, *,
 
         # 2. Results Theater (Home) Logic — ADR-043 Unified Home Theater
         try:
-            data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
+            data_analysis_recipe_id = _open_recipe_id()
             coll_id = active_collection_id()
             # ADR-024: Materialize to persistent session location
             anchor_dir = bootloader.get_app_folder("tables")
@@ -1997,7 +2009,7 @@ def define_server(input, output, session, *,
         # issue #38: this @reactive.Effect runs unconditionally once registered, regardless of
         # which workspace/accordion is visible — not gated behind the dynamic_tabs() Home
         # branch like most other calls here. Must not raise when there is no usable recipe.
-        data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe_or_none())
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not data_analysis_recipe_id:
             return
         try:
@@ -2566,7 +2578,8 @@ def define_server(input, output, session, *,
             default_data_analysis_recipe = None
 
         with reactive.isolate():
-            _current_data_analysis_recipe = _last_data_analysis_recipe_id.get() or default_data_analysis_recipe
+            _last = _last_data_analysis_recipe_id.get()
+            _current_data_analysis_recipe = _last if _last is not None else default_data_analysis_recipe   # "" is a choice: the prompt (D2)
 
         # Panel renderer map: type → callable() → accordion_panel | None
         # None means the panel type was handled (e.g. notification_log goes outside accordion).
@@ -2614,7 +2627,7 @@ def define_server(input, output, session, *,
                 "Data analysis recipe Choice",
                 ui.div(
                     ui.input_select("data_analysis_recipe_id", "Data analysis recipe",
-                                    choices=data_analysis_recipe_choices,
+                                    choices=bootloader.recipe_selector_choices(data_analysis_recipe_choices),
                                     selected=_current_data_analysis_recipe),
                     ui.output_ui("recipe_gate_notes_ui"),
                     class_="d-flex flex-column gap-1"

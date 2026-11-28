@@ -21,7 +21,7 @@ All are read by `app/src/bootloader.py` at startup. The app prints which deploym
 |---|---|---|---|---|
 | `SPARMVET_DEPLOYMENT` | No | Falls through 4-level chain | Galaxy XML, IRIDA container, Docker Compose, systemd | **Absolute path** to a deployment file. When set, skips all other resolution levels. Raises `FileNotFoundError` immediately if the path does not exist. |
 | `SPARMVET_APP_FEATURES` | Conditionally | `default_app_features` in deployment | Developer, Galaxy XML, Docker Compose | **Path to an app features config YAML file**, or legacy shortname. Controls which UI features are visible and enabled. See [App features path resolution](#app features coupling) below. |
-| `SPARMVET_DATA_ANALYSIS_RECIPE` | No | `default_data_analysis_recipe` in the deployment | Developer, tester, a launcher | The data analysis recipe that opens at startup, by **file name without `.yaml`** in the data analysis recipes location. Overrides the deployment default for one run. The app stops if the name is not found, and also if the app features hide the data analysis recipe selector and no data analysis recipe is named anywhere. |
+| `SPARMVET_DATA_ANALYSIS_RECIPE` | No | `default_data_analysis_recipe` in the deployment | Developer, tester, a launcher | The data analysis recipe that opens at startup, by **file name without `.yaml`** in the data analysis recipes location. Overrides the deployment default for one run. The app stops if the name is not found, and also if the app features hide the data analysis recipe selector and no data analysis recipe is named anywhere. When the selector is visible and no recipe is named (neither here nor in the deployment), HOME opens with no recipe chosen: the selector shows an empty choice "Choose a data analysis recipe" and nothing is built until the user chooses. |
 | `SPARMVET_CONNECTOR` | removed | none | none | **Removed** by ADR-091. The app stops at startup if it is set. The development fallback is `config/deployment/local/local.yaml`; use `SPARMVET_DEPLOYMENT` for another deployment file. | <!-- audit:allow-old-word -->
 | `SPARMVET_IRIDA_TOKEN` | Only for IRIDA deployments | none — raises `AuthenticationError` if unset | IRIDA platform at container launch | OAuth2 bearer token for `IridaConnector`. **Never store in any file** — IRIDA injects this at runtime only. |
 
@@ -151,6 +151,8 @@ default_data_analysis_recipe: amr_overview     # file name without .yaml in the 
 ```
 
 Each of the three choices (deployment, app features, data analysis recipe) can be overridden on its own at launch; the order is always: launch variable, then the deployment default. A static page hides the data analysis recipe selector, so it must name its data analysis recipe here.
+
+Without a name here and with the selector visible, HOME opens with no recipe chosen and the user chooses (a recipe whose data is not there yet is listed too: it opens by itself when its data is found, with no restart). A table with no rows is accepted with a warning: an empty table is either empty on purpose or a wrong format that the checks did not catch, so look at the file.
 
 ### `app_features_override`
 

@@ -1,7 +1,7 @@
 # engine: python-polars (runs a plan on one row and catches Polars errors)
 """
 @deps
-provides: function:load_uploaded_recipe, function:load_config_or_problems, function:uploaded_recipe_report, function:validate_data_analysis_recipe, function:checker_problems, function:checker_advices, const:SHOWN_ADVICES, function:home_advice_entries, function:validate_advice_entries, function:engine_load_problems, function:checker_catalogs, function:validate_data_analysis_recipe_data, function:check_data_analysis_recipe_data (the problems and the three checks of the ids, warnings only), class:DataCheck, function:find_data_analysis_recipes, function:read_data_analysis_recipe_header, function:resolve_contact, function:rejected_recipe_text (GATE-GAP-1), class:DataAnalysisRecipeProblem
+provides: function:load_uploaded_recipe, function:load_config_or_problems, function:uploaded_recipe_report, function:validate_data_analysis_recipe, function:checker_problems, function:checker_advices, const:SHOWN_ADVICES, function:home_advice_entries, function:validate_advice_entries, function:engine_load_problems, function:checker_catalogs, function:validate_data_analysis_recipe_data, function:check_data_analysis_recipe_data (the problems and the three checks of the ids, warnings only), class:DataCheck, function:find_data_analysis_recipes, function:read_data_analysis_recipe_header, function:resolve_contact, function:rejected_recipe_text (GATE-GAP-1), function:waiting_recipe_text (D1), function:zero_rows_warning (D-0745), function:data_paths_of (the files the gate watches), class:DataAnalysisRecipeProblem
 consumes: libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_loader.py (load_recipe), libs/utils/src/utils/recipe_loader.py (check_recipe_file), libs/utils/src/utils/recipe_tiers.py (tier3_steps: the lookup `materialize_tier3` uses; the tier-3 steps count as read), libs/utils/src/utils/recipe_graph.py (build_graph: the graph the checker's column checks need, J08), libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS), libs/viz_factory/src/viz_factory/arguments.py (argument_catalog), app/modules/engine_registry.py (engine_tables: the `engine` field of every action and component, D-0238), app/modules/orchestrator.py
 consumed_by: app/tests/test_upload_load_never_exits.py, app/tests/test_upload_recipe_check.py, app/tests/test_data_analysis_recipe_validator.py, app/tests/test_data_analysis_recipe_data_check.py, app/tests/test_retest_data_analysis_recipes.py, app/handlers/blueprint_handlers.py (_handle_validate, BP-VALIDATE-1/VALIDATE-UI-1), app/src/bootloader.py (HOME load gate, ADR-094)
 doc: .claude/tasks/tasks.md (BP-VALIDATE-1, VALIDATE-UI-1), .claude/rules/rules_data_engine.md#3, .claude/knowledge/architecture_decisions.md#ADR-094
@@ -35,7 +35,7 @@ instead of stopping at the first one, and reports a missing include as a problem
 import difflib
 import io
 from contextlib import redirect_stderr
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator, Optional, Union
 
@@ -490,6 +490,39 @@ class DataCheck:
     problems: list
     ids: Optional[object] = None
     ids_error: Optional[str] = None
+    warnings: list = field(default_factory=list)   # plain sentences, never a refusal: a table with no rows (D-0745)
+
+
+def zero_rows_warning(table: str) -> str:
+    """The plain warning for a table with no rows (D-0745, her answer Q-004; PROVISIONAL words): accepted, never refused."""
+    return (f"The table '{table}' has no rows. An empty table is either empty on purpose or a wrong format that the checks did not catch: "
+            "look at the file before you trust a figure drawn from it.")
+
+
+def data_paths_of(path: Union[str, Path], raw_data_dir: Union[str, Path], data_lookup: str = "data_analysis_recipe_paths",
+                  imports_dir: Union[str, Path, None] = None) -> list[Path]:
+    """The files the data of a recipe is expected in (also those that do not exist yet), by the rule of the orchestrator (`file_place`), for the
+    gate to watch: a recipe whose data is not there is taken back when a file appears (D1, D-0698). Empty when the recipe cannot be read."""
+    from app.modules.orchestrator import DataOrchestrator
+    path = Path(path)
+    try:
+        with redirect_stderr(io.StringIO()):
+            raw = ConfigManager(str(path)).raw_config
+        orchestrator = DataOrchestrator(path.parent, Path(raw_data_dir), data_lookup=data_lookup, imports_dir=imports_dir)
+        found: list[Path] = []
+        for section in _SCHEMA_SECTIONS:
+            for ds_id, spec in (raw.get(section) or {}).items():
+                if isinstance(spec, dict):
+                    place = orchestrator.file_place(path.stem, ds_id, spec)
+                    if place is not None:
+                        found.append(Path(place))
+        if isinstance(raw.get("metadata_schema"), dict):
+            place = orchestrator.file_place(path.stem, "metadata_schema", raw["metadata_schema"])
+            if place is not None:
+                found.append(Path(place))
+        return found
+    except (Exception, SystemExit):
+        return []
 
 
 def validate_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[str, Path],
@@ -534,6 +567,7 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
         schemas.append(("metadata_schema", "metadata_schema", raw["metadata_schema"]))
 
     problems: list[DataAnalysisRecipeProblem] = []
+    warnings: list[str] = []
     for location, ds_id, spec in schemas:
         try:
             frame = orchestrator.prepare_ingredient(ds_id, spec, recipe_id=path.stem, recipe=raw)
@@ -553,7 +587,8 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
         # of that run is a problem of the recipe or of its data and is reported (D-0050): a step that fails on the
         # values (a text cast to a number) would otherwise pass this check and fail when the recipe is built.
         try:
-            frame.head(1).collect()
+            if frame.head(1).collect().height == 0:
+                warnings.append(zero_rows_warning(ds_id))
         except (pl.exceptions.SchemaError, pl.exceptions.ColumnNotFoundError) as exc:
             problems.append(DataAnalysisRecipeProblem(
                 name, location, f"wrangling cannot run on this dataset: {exc}",
@@ -568,7 +603,7 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
         ids = orchestrator.id_report(path.stem, raw) if with_ids else None
     except Exception as exc:   # the checks never refuse a recipe: what stops them is said (a table that cannot be read is also a problem above)
         ids_error = f"the checks of the ids could not be made: {exc}"
-    return DataCheck(problems, ids, ids_error)
+    return DataCheck(problems, ids, ids_error, warnings)
 
 
 def read_data_analysis_recipe_header(path: Union[str, Path]) -> Optional[dict]:
@@ -630,6 +665,17 @@ def export_contact_readme_line(record: dict) -> str:
         return "Contact          : the recipe names no contact (info.contact is empty) and the deployment names none"
     text = " ".join(str(record["contact"]).split())
     return f"Contact          : {text} (from the {record['contact_source']})"
+
+
+def waiting_recipe_text(name: str, record: dict) -> str:
+    """What HOME says for a recipe whose structure passes and whose data is not usable yet (D1, D-0698; PROVISIONAL words): what is missing, no restart needed."""
+    problems = [str(p) for p in record.get("problems", [])]
+    shown = "; ".join(problems[:3]) or "the data could not be read"
+    more = f" (and {len(problems) - 3} more)" if len(problems) > 3 else ""
+    contact = record.get("contact") or "not configured for this deployment"
+    return (f"The data analysis recipe '{name}' is chosen, but its data is not usable yet, so nothing is shown. What is wrong: {shown}{more}. "
+            f"Put the data where the recipe expects it (or upload it); HOME opens the recipe by itself when the data is found, you do not need to restart. "
+            f"Contact: {contact}.")
 
 
 def rejected_recipe_text(name: str, record: dict) -> str:

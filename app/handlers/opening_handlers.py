@@ -24,6 +24,7 @@ import threading
 
 from shiny import reactive, ui
 
+from app.modules.recipe_start import recipe_choice
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice
 from app.modules.id_check_run import id_log_folder, run_id_checks
@@ -95,9 +96,11 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         recipe_gate_version.get()
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return
-        recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe_or_none())
+        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
             return
+        if recipe_id in bootloader.waiting_data_analysis_recipes:
+            return   # D1: its data is not usable yet; nothing is built or read until the gate finds the data
         try:
             keys = view_keys()
             loaded = load_data_analysis_recipe(orchestrator.data_analysis_recipes_dir / f"{recipe_id}.yaml")

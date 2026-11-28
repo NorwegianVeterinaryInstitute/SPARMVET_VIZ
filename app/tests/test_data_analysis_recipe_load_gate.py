@@ -1,5 +1,5 @@
 """HOME's automatic load gate (ADR-094): a recipe that fails structure or data-vs-contract
-validation is excluded from bootloader.available_data_analysis_recipes, recorded in
+STRUCTURE validation is excluded from bootloader.available_data_analysis_recipes, recorded in
 bootloader.rejected_data_analysis_recipes with its problems and a resolved contact, and the
 app never crashes because of it.
 """
@@ -54,7 +54,7 @@ def test_a_recipe_that_fails_structure_is_excluded_and_recorded(tmp_path, monkey
     assert any("analysis_groups" in p for p in b.rejected_data_analysis_recipes["broken"]["problems"])
 
 
-def test_a_recipe_that_fails_data_contract_is_excluded_and_recorded(tmp_path, monkeypatch):
+def test_a_recipe_whose_data_is_missing_is_listed_and_waits_for_its_data(tmp_path, monkeypatch):
     """The recipe is a valid format 1 recipe (the checker accepts it); only its data is wrong: the file is not there."""
     dep, root = _deployment(tmp_path)
     recipe = tiny_recipe("mismatched", data_path="./assets/test_data/tiny/does_not_exist.tsv")
@@ -63,11 +63,12 @@ def test_a_recipe_that_fails_data_contract_is_excluded_and_recorded(tmp_path, mo
 
     b = Bootloader()
 
-    assert "mismatched" not in b.available_data_analysis_recipes
-    assert "mismatched" in b.rejected_data_analysis_recipes
-    problems = b.rejected_data_analysis_recipes["mismatched"]["problems"]
+    # D1 (D-0698): the structure check alone decides the listing; the data check only says the recipe waits for its data
+    assert "mismatched" in b.available_data_analysis_recipes
+    assert "mismatched" not in b.rejected_data_analysis_recipes
+    problems = b.waiting_data_analysis_recipes["mismatched"]["problems"]
     assert any("cannot be loaded" in p or "dataset" in p for p in problems)
-    assert not any("[" in p[:6] for p in problems)  # no checker code: the form was accepted, the data check refused
+    assert not any("[" in p[:6] for p in problems)  # no checker code: the form was accepted, the data check said the data is not usable
 
 
 def test_a_recipe_in_an_old_form_is_excluded_with_the_code_and_the_fix_of_the_checker(tmp_path, monkeypatch):
@@ -131,7 +132,7 @@ def test_rejected_default_falls_through_to_a_valid_recipe_when_selector_visible(
     b = Bootloader()  # must not raise
 
     assert b.default_data_analysis_recipe_name is None
-    assert b.get_default_data_analysis_recipe() == "good"
+    assert b.get_default_data_analysis_recipe() == "good"   # ADR-094 fall-through kept: a NAMED recipe that failed is not hidden by "no recipe chosen"
 
 
 def test_rejected_default_is_fatal_when_selector_hidden(tmp_path, monkeypatch):
@@ -172,7 +173,7 @@ def test_a_default_naming_a_recipe_that_does_not_exist_is_still_the_old_fatal_pa
 def test_zero_recipes_on_disk_bootloader_construction_does_not_raise(tmp_path, monkeypatch):
     """An empty data_analysis_recipes folder — the app's own repro steps for issue #38.
     Bootloader() must not raise; the crash this issue is about only ever happened later,
-    at the first unguarded get_default_data_analysis_recipe() call during session setup."""
+    at the first unguarded default-recipe call during session setup (the call no longer raises, D2)."""
     dep, _root = _deployment(tmp_path)  # no recipe written, no default named
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
 
@@ -181,9 +182,7 @@ def test_zero_recipes_on_disk_bootloader_construction_does_not_raise(tmp_path, m
     assert b.available_data_analysis_recipes == {}
     assert b.rejected_data_analysis_recipes == {}
     assert b.has_usable_data_analysis_recipe is False
-    assert b.get_default_data_analysis_recipe_or_none() is None
-    with pytest.raises(FileNotFoundError):
-        b.get_default_data_analysis_recipe()
+    assert b.get_default_data_analysis_recipe() is None   # it never raises: None is "no recipe chosen" (D2) and also "none usable"
 
 
 def test_all_recipes_rejected_is_also_a_non_raising_empty_state(tmp_path, monkeypatch):
@@ -198,9 +197,7 @@ def test_all_recipes_rejected_is_also_a_non_raising_empty_state(tmp_path, monkey
     assert b.available_data_analysis_recipes == {}
     assert "broken" in b.rejected_data_analysis_recipes
     assert b.has_usable_data_analysis_recipe is False
-    assert b.get_default_data_analysis_recipe_or_none() is None
-    with pytest.raises(FileNotFoundError):
-        b.get_default_data_analysis_recipe()
+    assert b.get_default_data_analysis_recipe() is None   # it never raises: None is "no recipe chosen" (D2) and also "none usable"
 
 
 def test_has_usable_data_analysis_recipe_is_true_once_one_passes(tmp_path, monkeypatch):
@@ -211,4 +208,5 @@ def test_has_usable_data_analysis_recipe_is_true_once_one_passes(tmp_path, monke
     b = Bootloader()
 
     assert b.has_usable_data_analysis_recipe is True
-    assert b.get_default_data_analysis_recipe_or_none() == "good"
+    assert list(b.available_data_analysis_recipes) == ["good"]
+    assert b.get_default_data_analysis_recipe() is None   # D2: the selector is visible and nothing is named, so HOME opens none; the user chooses

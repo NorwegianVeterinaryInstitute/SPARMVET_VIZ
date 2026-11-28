@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-28 evening (Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -25,7 +25,7 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 2 (Q-036, Q-037), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2 (Q-030, Q-031). Total 28.
+Counts: group 1 = 3 (Q-036, Q-037, Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2 (Q-030, Q-031). Total 29.
 
 ---
 
@@ -51,7 +51,22 @@ Counts: group 1 = 2 (Q-036, Q-037), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY =
 - **Recommendation.** a, after the duplicate control is built, so that nothing is ever hidden or doubled silently.
 - **Waits for it.** Nothing for the demo. Evidence: `tmp/2026-11-28/demo_duplicates/before_after.md`, `tmpAI/reports/demo-duplicates-redo_builder.md`.
 
-(Section 1 holds two open questions: Q-036 and Q-037; the rest are answered, see the list at the top.)
+### Q-038. Which data problems make a recipe wait for its data, and which refuse it?
+- **What.** With the split of the checks (D1, built on branch `task/d1-d2-checks-split`, not merged), a recipe whose structure is right is listed even when its data is not usable. It shows what is missing and opens by itself when the data appears (about 2 seconds, no restart). As built, EVERY data problem makes it wait: a missing file, and also a value that does not fit its type, or a wrong column, each with its reason. Only a recipe that cannot be loaded at all (a missing include, a YAML error) or fails its structure check is removed from the list.
+- **Why it matters.** It decides whether a recipe can disappear from the list because of its data, and whether a wrong file is shown as an error at once.
+- **Options.**
+  - a. As built: every data problem waits, with its reason. Pro: a recipe never disappears because of its data; the user sees why. Con: a recipe with broken data stays in the list until it is fixed.
+  - b. Only a MISSING file waits; a file that is there but wrong (bad value, wrong type) refuses the recipe with its reason, as before. Pro: a wrong file is flagged as an error at once. Con: the recipe leaves the list until the file is fixed, and a later upload of a good file does not bring it back by itself unless the poll also covers that case.
+- **Recommendation.** a, because the data comes after the recipe (upload), and the empty state already says plainly what is wrong.
+- **Waits for it.** The merge of D1 + D2. It is built as (a); (b) would be a small change.
+
+**Other choices of D1 + D2, PROVISIONAL, for your information (no answer needed unless you disagree):**
+- The data check runs at start and when the 2-second poll sees a data file change. It is not tied to an upload yet (the upload slices are not built).
+- A named default recipe that fails its structure check falls through to the first available one when the selector is visible (as ADR-094 already did).
+- The user can go back to the empty choice "Choose a data analysis recipe".
+- All the words on screen are provisional.
+
+(Section 1 holds three open questions: Q-036, Q-037 and Q-038; the rest are answered, see the list at the top.)
 
 ---
 

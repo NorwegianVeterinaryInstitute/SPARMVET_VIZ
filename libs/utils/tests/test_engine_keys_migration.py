@@ -853,7 +853,8 @@ def test_an_orphan_fragment_with_two_tiers_is_split_when_asked_and_a_foreign_key
 
 def test_a_tier_file_of_the_new_shape_that_nothing_includes_is_not_reported(tmp_path):
     write(tmp_path / "r.yaml", OLD)
-    write(tmp_path / "old" / "tier.yaml", "steps: []\n")
+    orphan = write(tmp_path / "old" / "tier.yaml", "steps: []\n")
     result = run([tmp_path])
+    assert result.refused == [] and not [e for e in result.events if e.file == orphan.resolve()], "the first run says nothing about the orphan file"
     migrated = run([tmp_path])
     assert migrated.refused == [] and not migrated.would_change

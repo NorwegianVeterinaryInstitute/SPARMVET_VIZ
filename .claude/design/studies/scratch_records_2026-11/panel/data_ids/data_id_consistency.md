@@ -1,6 +1,6 @@
 # Id consistency of the data files that shipped recipes read (DATA-ID-CHECK-1, 2026-11-17)
 
-Evidence labels: RAN = a small Polars script I ran (`tmpAI/panel/data_ids/scan.py`, `demo.py`, `check.py`, outputs `*_out.txt`); READ = a file I read; REASONED = my inference.
+Evidence labels: RAN = a small Polars script I ran (`.claude/design/studies/scratch_records_2026-11/panel/data_ids/scan.py`, `demo.py`, `check.py`, outputs `*_out.txt`); READ = a file I read; REASONED = my inference.
 
 ## Finding first
 

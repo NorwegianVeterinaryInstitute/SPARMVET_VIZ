@@ -1,6 +1,6 @@
 # One system for places of recipes and data: scientist and data scientist viewpoint (2026-11-21)
 
-Evidence classes: VERIFIED (read at file:line or run), REASONED, ASSUMED. Scratch run: `tmpAI/panel/deployment_io/scientist_scratch/t.py`.
+Evidence classes: VERIFIED (read at file:line or run), REASONED, ASSUMED. Scratch run: `.claude/design/studies/scratch_records_2026-11/panel/deployment_io/scientist_scratch/t.py`.
 
 ## Summary (6 lines)
 1. Recommend design A (named places with kind, access, provider, privacy, export policy), with B as two ready-made presets of A. C cannot say "private" or "may not be copied", so it cannot protect sensitive metadata.

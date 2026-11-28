@@ -135,7 +135,7 @@ Counts are **read** from `git ls-files` and grep (`out/q8_counts.out`), not a li
 
 ### 11. The duplicate result id
 
-- **Answer.** Yes: it is filed as a task of today, independent of the form: `RESULT-ID-TWICE-NOT-REFUSED` (`[sonnet/medium]`, "a defect: ledger D-0050, no silent error; no decision needed", open, "Not started"), **read** `.claude/tasks/tasks.md:958`, with the evidence `tmpAI/panel/tables_as_results/refined/try/out/check_duplicate_ids.out`. I re-ran the check: a plot id written in two groups gives 0 errors from the recipe check and `plot_entries` keeps one entry (the second replaces the first) (**run**, `q_checks.py` section Q11). The study's `DIFFERENCES.md` A23 says "Closes: A plain refusal by the recipe check, tests first. No answer needed." and does not name the task.
+- **Answer.** Yes: it is filed as a task of today, independent of the form: `RESULT-ID-TWICE-NOT-REFUSED` (`[sonnet/medium]`, "a defect: ledger D-0050, no silent error; no decision needed", open, "Not started"), **read** `.claude/tasks/tasks.md:958`, with the evidence `.claude/design/studies/scratch_records_2026-11/panel/tables_as_results/refined/try/out/check_duplicate_ids.out`. I re-ran the check: a plot id written in two groups gives 0 errors from the recipe check and `plot_entries` keeps one entry (the second replaces the first) (**run**, `q_checks.py` section Q11). The study's `DIFFERENCES.md` A23 says "Closes: A plain refusal by the recipe check, tests first. No answer needed." and does not name the task.
 - **The assumption ("not filed") does NOT hold.** Edit 7.
 - **Stays the owner's:** nothing.
 

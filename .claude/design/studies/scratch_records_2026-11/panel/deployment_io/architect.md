@@ -1,6 +1,6 @@
 # Architect viewpoint: one system for reading and writing recipes and data in every deployment (2026-11-21)
 
-Role: software architect (`dasharch`: smart simplicity, decoupled, audit-ready) and the Checker persona. I recommend; the owner decides. Nothing in the repository was edited. Scratch: `tmpAI/panel/deployment_io/architect_scratch/probe.py` (one run, see flag F1).
+Role: software architect (`dasharch`: smart simplicity, decoupled, audit-ready) and the Checker persona. I recommend; the owner decides. Nothing in the repository was edited. Scratch: `.claude/design/studies/scratch_records_2026-11/panel/deployment_io/architect_scratch/probe.py` (one run, see flag F1).
 
 Labels: **V** verified (read at file:line, or run); **R** reasoned; **E** external, not checked; **A** assumed. Tags: **DECIDED / CONFIRM / OPEN / MINE** (MINE = my proposal, nobody decided it).
 

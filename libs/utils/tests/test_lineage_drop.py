@@ -509,13 +509,16 @@ def test_L029_the_walk_and_add_step_agree_on_every_place_of_every_fixture():
             if len(x.occurrences) != 1 or x.tier == "DS":
                 continue
             audit = start_audit(recipe, "1a2b3c4d")
+            refused_with = None
             try:
                 add_step(audit, x.place, {"action": "polars_drop", "columns": [x.occurrences[0].name]}, "why")
-                gate_refuses = False
             except AuditCopyError as error:
-                assert "is read as a join key by" in str(error), (name, x.place, str(error))
-                gate_refuses = True
+                refused_with = str(error)
+            # whether the gate raises is the thing compared (it may or may not), so no pytest.raises: the assert on the text is outside the except block
+            gate_refuses = refused_with is not None
             assert gate_refuses == (x.refusal is not None), (name, node, column, x.place, x.occurrences[0].name)
+            if gate_refuses:
+                assert "is read as a join key by" in refused_with, (name, x.place, refused_with)
             compared += 1
     assert compared > 150
 

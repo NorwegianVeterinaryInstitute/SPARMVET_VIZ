@@ -73,9 +73,9 @@ What the browser tests do NOT cover (a test whose setup does not set the flag it
 ## PART C: controls (each suite once, one process at a time; the other reviewer ran the dev suite in the main folder at the same time)
 
 ### C1. Headless (status: done)
-Browser files (27 listed by `grep` for `playwright`/`shiny_app` imports; list saved in `tmpAI/engine_keys/final_check/browser_files.txt`; 26 test files + `conftest.py`): these were ignored in the headless run. `app/tests/test_export_report_texts.py` is NOT ignored: it launches a Chromium once (one test, not the app) and renders with quarto (about 10 s per case); it is in the headless count.
+Browser files (27 listed by `grep` for `playwright`/`shiny_app` imports; list saved in `.claude/design/studies/scratch_records_2026-11/engine_keys/final_check/browser_files.txt`; 26 test files + `conftest.py`): these were ignored in the headless run. `app/tests/test_export_report_texts.py` is NOT ignored: it launches a Chromium once (one test, not the app) and renders with quarto (about 10 s per case); it is in the headless count.
 Command: `<main .venv python> -m pytest libs app/tests --ignore=<the 26 browser files> -q --durations=25 -p no:cacheprovider`, serial. Load before: 2.80.
-Result: **3 failed, 11242 passed, 5 skipped, 31 xfailed, 2 warnings in 1018.71 s (16 min 58 s)**. Output: `tmpAI/engine_keys/final_check/headless.txt`.
+Result: **3 failed, 11242 passed, 5 skipped, 31 xfailed, 2 warnings in 1018.71 s (16 min 58 s)**. Output: `.claude/design/studies/scratch_records_2026-11/engine_keys/final_check/headless.txt`.
 
 | # | Test | First error lines | Class | Evidence |
 |---|---|---|---|---|

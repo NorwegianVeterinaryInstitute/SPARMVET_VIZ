@@ -1,5 +1,5 @@
 # NA rule (#63): gap between Eve's decision (M65, 2026-11-14) and the code. Checked 2026-11-14, Polars 1.40.1.
-Probe: `tmpAI/panel/na_rule/probe.py`, `probe2.py` (RUN). Frame x=[1,2,3,null,NaN,2], s=["a","b","c",null,"NA","b"], threshold 2 / "b".
+Probe: `.claude/design/studies/scratch_records_2026-11/panel/na_rule/probe.py`, `probe2.py` (RUN). Frame x=[1,2,3,null,NaN,2], s=["a","b","c",null,"NA","b"], threshold 2 / "b".
 Read: M65 (agent_channel.md:70), tasks.md:38 (already rewritten), home_audit_steps.md:587-591 (already rewritten, "SUPERSEDED in part").
 
 ## (a) Behaviour today (RUN). Decision: every comparison removes null; NaN is a number above all; na keep adds `| is_null()`

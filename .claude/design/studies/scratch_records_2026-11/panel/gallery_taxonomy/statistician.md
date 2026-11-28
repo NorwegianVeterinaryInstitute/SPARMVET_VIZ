@@ -84,7 +84,7 @@ Tell the user: ticking two values in one axis widens the result (union); ticking
 
 ## Not verified
 - The thresholds (10, 30, 100) are conventions from my own knowledge, not looked up and not tested on this data.
-- The 22 of 34 agreement is from a crude rule (mapped x, y, colour, fill, size, sample, facet columns; Int64 counted numeric), scratch: tmpAI/panel/gallery_taxonomy/statistician_scratch/cmp.py. A better rule would change the number.
+- The 22 of 34 agreement is from a crude rule (mapped x, y, colour, fill, size, sample, facet columns; Int64 counted numeric), scratch: .claude/design/studies/scratch_records_2026-11/panel/gallery_taxonomy/statistician_scratch/cmp.py. A better rule would change the number.
 - The classifications named (Data-to-Viz, FT Visual Vocabulary, grammar of graphics) are not looked up.
 - The "3 of 34 recipes mention wrangling" is a grep for words in the recipes (RUN, crude).
 - Which pictures render correctly was not checked.

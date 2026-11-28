@@ -1,6 +1,6 @@
 REPORT: are the 22 `own` plot components real plotnine steps? (check only, nothing renamed, no repository file edited)
 
-Setup. plotnine 0.15.4 (run). Branch dev, commit bf4b169e. Scratch scripts: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/tmpAI/panel/viz_rename/cmp.py and cmp2.py.
+Setup. plotnine 0.15.4 (run). Branch dev, commit bf4b169e. Scratch scripts: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/design/studies/scratch_records_2026-11/panel/viz_rename/cmp.py and cmp2.py.
 
 How I compared. I reused `snapshot` and `picture` from `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py`. `snapshot` compares the structure of the plot. `picture` compares the rendered PNG. I ran the component through the registry and the direct plotnine call on the audit's 30-row table.
 

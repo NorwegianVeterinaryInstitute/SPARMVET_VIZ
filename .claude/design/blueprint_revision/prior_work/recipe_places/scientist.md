@@ -1,6 +1,6 @@
 <!-- copied unchanged on 2026-11-20 from .claude/design/studies/scratch_records_2026-11/panel/recipe_places/scientist.md (not in git); a record of an earlier study, not a decision -->
 # Recipe places: scientist and data scientist (2026-11-20)
-Labels: READ (file:line), RAN (`tmpAI/panel/recipe_places/scientist/h.py`), REASONED. No repository file edited.
+Labels: READ (file:line), RAN (`.claude/design/studies/scratch_records_2026-11/panel/recipe_places/scientist/h.py`), REASONED. No repository file edited.
 
 ## 0. Flagged first (can change a result silently or hide a step)
 F1. RAN. The recipe hash (the session key's first half) is the hash of lines `relative_path:sha256` of the entry file and every `!include`, the path taken relative to the entry file's folder (READ `app/modules/cache_keys.py:332-342`). The entry file's OWN NAME is therefore in the hash. Same bytes, renamed `x.yaml` to `x_2026-11-17.yaml`: hash 984718c70bb8 became d61d3ebb513e. Same bytes in another folder, same name: identical. Consequences: (a) a dated "copy" of an unchanged recipe is a new identity to the machine, the name is NOT only a label; (b) the hash cannot be recomputed by `sha256sum` on the bytes alone (the header of cache_keys.py:49-50 says it can: it cannot, the names enter); (c) an upload of an old recipe from an export under its dated name has the same hash only if every path inside is the same.

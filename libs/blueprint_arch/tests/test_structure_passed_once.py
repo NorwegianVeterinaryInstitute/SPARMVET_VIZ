@@ -23,7 +23,6 @@ from test_navigator_on_graph import SHIPPED
 
 def plot_ids(path):
     import yaml
-    tree = navigator.recipe_structure_of_file(path)
     ids = []
     try:
         raw = open(path, encoding="utf-8").read()

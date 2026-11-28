@@ -1,0 +1,1776 @@
+{
+ "1_Abromics_general_pipeline.yaml::abromics_st_by_country": [
+  {
+   "label": "MLST",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv",
+   "schema_id": "MLST",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "MLST / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+   "schema_id": "MLST",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "VirulenceFinder",
+   "rel": "./assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv",
+   "schema_id": "VirulenceFinder",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "VirulenceFinder / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
+   "schema_id": "VirulenceFinder",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "APEC_STEC_virulence_genes",
+   "rel": "./assets/ref_data/Virulence_genes_APEC/Virulence_genes_APEC.tsv",
+   "schema_id": "APEC_STEC_virulence_genes",
+   "step": 7,
+   "type": "data_source"
+  },
+  {
+   "label": "APEC_STEC_virulence_genes / wrangling",
+   "rel": "APEC_STEC_virulence_genes",
+   "schema_id": "APEC_STEC_virulence_genes",
+   "step": 8,
+   "type": "wrangling"
+  },
+  {
+   "label": "AR1_MLST_Serotype_Virulence",
+   "rel": "1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml",
+   "schema_id": "AR1_MLST_Serotype_Virulence",
+   "step": 9,
+   "type": "join"
+  },
+  {
+   "label": "Sequence Types by Country",
+   "rel": "",
+   "schema_id": "abromics_st_by_country",
+   "step": 10,
+   "type": "plot_spec"
+  }
+ ],
+ "1_Abromics_general_pipeline.yaml::abromics_st_by_source": [
+  {
+   "label": "MLST",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv",
+   "schema_id": "MLST",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "MLST / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+   "schema_id": "MLST",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "VirulenceFinder",
+   "rel": "./assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv",
+   "schema_id": "VirulenceFinder",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "VirulenceFinder / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
+   "schema_id": "VirulenceFinder",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "APEC_STEC_virulence_genes",
+   "rel": "./assets/ref_data/Virulence_genes_APEC/Virulence_genes_APEC.tsv",
+   "schema_id": "APEC_STEC_virulence_genes",
+   "step": 7,
+   "type": "data_source"
+  },
+  {
+   "label": "APEC_STEC_virulence_genes / wrangling",
+   "rel": "APEC_STEC_virulence_genes",
+   "schema_id": "APEC_STEC_virulence_genes",
+   "step": 8,
+   "type": "wrangling"
+  },
+  {
+   "label": "AR1_MLST_Serotype_Virulence",
+   "rel": "1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml",
+   "schema_id": "AR1_MLST_Serotype_Virulence",
+   "step": 9,
+   "type": "join"
+  },
+  {
+   "label": "Sequence Types by Source",
+   "rel": "",
+   "schema_id": "abromics_st_by_source",
+   "step": 10,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::amr_heatmap": [
+  {
+   "label": "ResFinder",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv",
+   "schema_id": "ResFinder",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+   "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml",
+   "schema_id": "ResFinder",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "AMR Heatmap",
+   "rel": "",
+   "schema_id": "amr_heatmap",
+   "step": 3,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::assembly_quality_dotplot": [
+  {
+   "label": "Quast",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv",
+   "schema_id": "Quast",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Quast / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+   "schema_id": "Quast",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "Quast_with_metadata",
+   "rel": "1_test_data_ST22_dummy/wrangling/Quast_Metadata_wrangling.yaml",
+   "schema_id": "Quast_with_metadata",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Assembly Quality Dotplot",
+   "rel": "",
+   "schema_id": "assembly_quality_dotplot",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::miaou": [
+  {
+   "label": "Quast",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv",
+   "schema_id": "Quast",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Quast / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+   "schema_id": "Quast",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "Quast_with_metadata",
+   "rel": "1_test_data_ST22_dummy/wrangling/Quast_Metadata_wrangling.yaml",
+   "schema_id": "Quast_with_metadata",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Miaou \ud83d\udc08",
+   "rel": "",
+   "schema_id": "miaou",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::mlst_bar": [
+  {
+   "label": "MLST",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv",
+   "schema_id": "MLST",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "MLST / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+   "schema_id": "MLST",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "MLST_with_metadata",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling.yaml",
+   "schema_id": "MLST_with_metadata",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "MLST Bar",
+   "rel": "",
+   "schema_id": "mlst_bar",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::phenotype_genome_length_fragmentation": [
+  {
+   "label": "Summary",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv",
+   "schema_id": "Summary",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Summary / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/Summary_wrangling.yaml",
+   "schema_id": "Summary",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Summary_quality",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv",
+   "schema_id": "Summary_quality",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "Summary_quality / wrangling",
+   "rel": "Summary_quality",
+   "schema_id": "Summary_quality",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "Summary_phenotype_length_fragmentation",
+   "rel": "1_test_data_ST22_dummy/assembly/Summary_phenotype_length_fragmentation_assembly.yaml",
+   "schema_id": "Summary_phenotype_length_fragmentation",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Phenotype Genome Length Fragmentation",
+   "rel": "",
+   "schema_id": "phenotype_genome_length_fragmentation",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qa_aggregated_no_key": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "QA_aggregated_no_key",
+   "rel": "1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key.yaml",
+   "schema_id": "QA_aggregated_no_key",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "QA Aggregated No Key",
+   "rel": "",
+   "schema_id": "qa_aggregated_no_key",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qa_amr_genes_per_sample": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "ResFinder",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv",
+   "schema_id": "ResFinder",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+   "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml",
+   "schema_id": "ResFinder",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "QA_AMR_per_sample",
+   "rel": "1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample.yaml",
+   "schema_id": "QA_AMR_per_sample",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "QA AMR Genes Per Sample",
+   "rel": "",
+   "schema_id": "qa_amr_genes_per_sample",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qa_facet_by_mapping": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "QA_year_types",
+   "rel": "1_test_data_ST22_dummy/wrangling/QA_year_types.yaml",
+   "schema_id": "QA_year_types",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "QA Facet By Mapping",
+   "rel": "",
+   "schema_id": "qa_facet_by_mapping",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qa_fanout_rows_per_sample": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "ResFinder",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv",
+   "schema_id": "ResFinder",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+   "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml",
+   "schema_id": "ResFinder",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "VirulenceFinder",
+   "rel": "./assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv",
+   "schema_id": "VirulenceFinder",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "VirulenceFinder / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
+   "schema_id": "VirulenceFinder",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "QA_fanout_exhibit",
+   "rel": "1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit.yaml",
+   "schema_id": "QA_fanout_exhibit",
+   "step": 7,
+   "type": "join"
+  },
+  {
+   "label": "QA Fanout Rows Per Sample",
+   "rel": "",
+   "schema_id": "qa_fanout_rows_per_sample",
+   "step": 8,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qa_l50_integer": [
+  {
+   "label": "Quast",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv",
+   "schema_id": "Quast",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Quast / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+   "schema_id": "Quast",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "QA_L50_integer",
+   "rel": "1_test_data_ST22_dummy/wrangling/QA_L50_integer.yaml",
+   "schema_id": "QA_L50_integer",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "QA L50 Integer",
+   "rel": "",
+   "schema_id": "qa_l50_integer",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qa_population_zscore": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Quast",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv",
+   "schema_id": "Quast",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "Quast / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+   "schema_id": "Quast",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "QA_population_zscore",
+   "rel": "1_test_data_ST22_dummy/wrangling/QA_population_zscore.yaml",
+   "schema_id": "QA_population_zscore",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "QA Population Zscore",
+   "rel": "",
+   "schema_id": "qa_population_zscore",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qa_sequence_type_missing": [
+  {
+   "label": "Summary_quality",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv",
+   "schema_id": "Summary_quality",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Summary_quality / wrangling",
+   "rel": "Summary_quality",
+   "schema_id": "Summary_quality",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "QA_ST_with_NA",
+   "rel": "1_test_data_ST22_dummy/wrangling/QA_ST_with_NA.yaml",
+   "schema_id": "QA_ST_with_NA",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "QA Sequence Type Missing",
+   "rel": "",
+   "schema_id": "qa_sequence_type_missing",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qa_year_label": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "QA_year_types",
+   "rel": "1_test_data_ST22_dummy/wrangling/QA_year_types.yaml",
+   "schema_id": "QA_year_types",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "QA Year Label",
+   "rel": "",
+   "schema_id": "qa_year_label",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::qc_reads_horizontal_barplot": [
+  {
+   "label": "FastP",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv",
+   "schema_id": "FastP",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "FastP / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml",
+   "schema_id": "FastP",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Quast",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv",
+   "schema_id": "Quast",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "Quast / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+   "schema_id": "Quast",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "Bracken",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_Bracken_20260307_105756.tsv",
+   "schema_id": "Bracken",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "Bracken / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/Bracken_wrangling.yaml",
+   "schema_id": "Bracken",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 7,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 8,
+   "type": "wrangling"
+  },
+  {
+   "label": "QC_Reads_Anchor",
+   "rel": "1_test_data_ST22_dummy/wrangling/QC_Reads_Anchor_wrangling.yaml",
+   "schema_id": "QC_Reads_Anchor",
+   "step": 9,
+   "type": "join"
+  },
+  {
+   "label": "QC Reads Horizontal Barplot",
+   "rel": "",
+   "schema_id": "qc_reads_horizontal_barplot",
+   "step": 10,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::virulence_bar": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "FastP",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv",
+   "schema_id": "FastP",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "FastP / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml",
+   "schema_id": "FastP",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "ResFinder",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv",
+   "schema_id": "ResFinder",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+   "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml",
+   "schema_id": "ResFinder",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "MLST",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv",
+   "schema_id": "MLST",
+   "step": 7,
+   "type": "data_source"
+  },
+  {
+   "label": "MLST / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+   "schema_id": "MLST",
+   "step": 8,
+   "type": "wrangling"
+  },
+  {
+   "label": "VirulenceFinder",
+   "rel": "./assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv",
+   "schema_id": "VirulenceFinder",
+   "step": 9,
+   "type": "data_source"
+  },
+  {
+   "label": "VirulenceFinder / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
+   "schema_id": "VirulenceFinder",
+   "step": 10,
+   "type": "wrangling"
+  },
+  {
+   "label": "APEC_STEC_virulence_genes",
+   "rel": "./assets/ref_data/Virulence_genes_APEC/Virulence_genes_APEC.tsv",
+   "schema_id": "APEC_STEC_virulence_genes",
+   "step": 11,
+   "type": "data_source"
+  },
+  {
+   "label": "APEC_STEC_virulence_genes / wrangling",
+   "rel": "APEC_STEC_virulence_genes",
+   "schema_id": "APEC_STEC_virulence_genes",
+   "step": 12,
+   "type": "wrangling"
+  },
+  {
+   "label": "ST22_Anchor",
+   "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling.yaml",
+   "schema_id": "ST22_Anchor",
+   "step": 13,
+   "type": "join"
+  },
+  {
+   "label": "Virulence Bar",
+   "rel": "",
+   "schema_id": "virulence_bar",
+   "step": 14,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::virulence_variants": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "FastP",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv",
+   "schema_id": "FastP",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "FastP / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml",
+   "schema_id": "FastP",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "ResFinder",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv",
+   "schema_id": "ResFinder",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+   "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml",
+   "schema_id": "ResFinder",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "MLST",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv",
+   "schema_id": "MLST",
+   "step": 7,
+   "type": "data_source"
+  },
+  {
+   "label": "MLST / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+   "schema_id": "MLST",
+   "step": 8,
+   "type": "wrangling"
+  },
+  {
+   "label": "VirulenceFinder",
+   "rel": "./assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv",
+   "schema_id": "VirulenceFinder",
+   "step": 9,
+   "type": "data_source"
+  },
+  {
+   "label": "VirulenceFinder / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
+   "schema_id": "VirulenceFinder",
+   "step": 10,
+   "type": "wrangling"
+  },
+  {
+   "label": "APEC_STEC_virulence_genes",
+   "rel": "./assets/ref_data/Virulence_genes_APEC/Virulence_genes_APEC.tsv",
+   "schema_id": "APEC_STEC_virulence_genes",
+   "step": 11,
+   "type": "data_source"
+  },
+  {
+   "label": "APEC_STEC_virulence_genes / wrangling",
+   "rel": "APEC_STEC_virulence_genes",
+   "schema_id": "APEC_STEC_virulence_genes",
+   "step": 12,
+   "type": "wrangling"
+  },
+  {
+   "label": "ST22_Anchor",
+   "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling.yaml",
+   "schema_id": "ST22_Anchor",
+   "step": 13,
+   "type": "join"
+  },
+  {
+   "label": "Virulence Variants",
+   "rel": "",
+   "schema_id": "virulence_variants",
+   "step": 14,
+   "type": "plot_spec"
+  }
+ ],
+ "1_test_data_ST22_dummy.yaml::year_distribution": [
+  {
+   "label": "MLST",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv",
+   "schema_id": "MLST",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "MLST / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+   "schema_id": "MLST",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "MLST_with_metadata",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling.yaml",
+   "schema_id": "MLST_with_metadata",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Year Distribution",
+   "rel": "",
+   "schema_id": "year_distribution",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "2_test_data_ST22_dummy.yaml::multi_resistance_by_country": [
+  {
+   "label": "amr_data",
+   "rel": "assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv",
+   "schema_id": "amr_data",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "amr_data / wrangling",
+   "rel": "2_test_data_ST22_dummy/wrangling/amr_data.yaml",
+   "schema_id": "amr_data",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "AMR_Profile_Joint",
+   "rel": "2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml",
+   "schema_id": "AMR_Profile_Joint",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Multi-Resistance by Country",
+   "rel": "",
+   "schema_id": "multi_resistance_by_country",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "2_test_data_ST22_dummy.yaml::multi_resistance_by_source": [
+  {
+   "label": "amr_data",
+   "rel": "assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv",
+   "schema_id": "amr_data",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "amr_data / wrangling",
+   "rel": "2_test_data_ST22_dummy/wrangling/amr_data.yaml",
+   "schema_id": "amr_data",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "AMR_Profile_Joint",
+   "rel": "2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml",
+   "schema_id": "AMR_Profile_Joint",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Multi-Resistance by Source",
+   "rel": "",
+   "schema_id": "multi_resistance_by_source",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "2_test_data_ST22_dummy.yaml::plasmid_prevalence_by_country": [
+  {
+   "label": "plasmid_data",
+   "rel": "assets/test_data/1_test_data_ST22_dummy/test_data_PlasmidFinder_20260307_105756.tsv",
+   "schema_id": "plasmid_data",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "plasmid_data / wrangling",
+   "rel": "2_test_data_ST22_dummy/wrangling/plasmid_data.yaml",
+   "schema_id": "plasmid_data",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "assets/test_data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "Plasmid_Profile_Joint",
+   "rel": "2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml",
+   "schema_id": "Plasmid_Profile_Joint",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Plasmid Prevalence by Country",
+   "rel": "",
+   "schema_id": "plasmid_prevalence_by_country",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "3_test_no_joins.yaml::sequence_type_counts": [
+  {
+   "label": "MLST",
+   "rel": "./assets/test_data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv",
+   "schema_id": "MLST",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "MLST / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+   "schema_id": "MLST",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Sequence Type Counts",
+   "rel": "",
+   "schema_id": "sequence_type_counts",
+   "step": 3,
+   "type": "plot_spec"
+  }
+ ],
+ "audit.yaml::submission_status": [
+  {
+   "label": "submission_logs",
+   "rel": "./assets/audit_data/submission_logs.tsv",
+   "schema_id": "submission_logs",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "submission_logs / wrangling",
+   "rel": "submission_logs",
+   "schema_id": "submission_logs",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Submission Status",
+   "rel": "",
+   "schema_id": "submission_status",
+   "step": 3,
+   "type": "plot_spec"
+  }
+ ],
+ "audit.yaml::tat_distribution": [
+  {
+   "label": "submission_logs",
+   "rel": "./assets/audit_data/submission_logs.tsv",
+   "schema_id": "submission_logs",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "submission_logs / wrangling",
+   "rel": "submission_logs",
+   "schema_id": "submission_logs",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Tat Distribution",
+   "rel": "",
+   "schema_id": "tat_distribution",
+   "step": 3,
+   "type": "plot_spec"
+  }
+ ],
+ "complex_template.yaml::gene_presence_by_country": [
+  {
+   "label": "genomics",
+   "rel": "./assets/test_data/genomics_data.tsv",
+   "schema_id": "genomics",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "genomics / wrangling",
+   "rel": "complex_template/genomics_wrangling.yaml",
+   "schema_id": "genomics",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/metadata.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "master_assembly",
+   "rel": "complex_template/master_steps.yaml",
+   "schema_id": "master_assembly",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Gene presence by country",
+   "rel": "",
+   "schema_id": "gene_presence_by_country",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "demo_abromics.yaml::demo_st_by_source": [
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/demo_high_integrity/test_data_test_metadata_20260307_105756.tsv",
+   "schema_id": "metadata_schema",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "MLST",
+   "rel": "./assets/test_data/demo_high_integrity/test_data_test_data_MLST_results_20260307_105756.tsv",
+   "schema_id": "MLST",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "MLST / wrangling",
+   "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+   "schema_id": "MLST",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "demo_join",
+   "rel": "demo_join",
+   "schema_id": "demo_join",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Sequence Types by Source",
+   "rel": "",
+   "schema_id": "demo_st_by_source",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "e_coli.yaml::growth_rate_by_st": [
+  {
+   "label": "amr_results",
+   "rel": "./assets/pipeline_output/ecoli_amr_results.tsv",
+   "schema_id": "amr_results",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "amr_results / wrangling",
+   "rel": "amr_results",
+   "schema_id": "amr_results",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/pipeline_output/ecoli_metadata.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "amr_with_metadata",
+   "rel": "amr_with_metadata",
+   "schema_id": "amr_with_metadata",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Growth Rate By ST",
+   "rel": "",
+   "schema_id": "growth_rate_by_st",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "e_coli.yaml::serotype_dist": [
+  {
+   "label": "amr_results",
+   "rel": "./assets/pipeline_output/ecoli_amr_results.tsv",
+   "schema_id": "amr_results",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "amr_results / wrangling",
+   "rel": "amr_results",
+   "schema_id": "amr_results",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/pipeline_output/ecoli_metadata.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "amr_with_metadata",
+   "rel": "amr_with_metadata",
+   "schema_id": "amr_with_metadata",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Serotype Dist",
+   "rel": "",
+   "schema_id": "serotype_dist",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "figshare_integration.yaml::plot_a_phenotype_bar": [
+  {
+   "label": "fg_metadata",
+   "rel": "./libs/transformer/tests/data/fg_metadata.tsv",
+   "schema_id": "fg_metadata",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_metadata / wrangling",
+   "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
+   "schema_id": "fg_metadata",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "fg_phenotypes",
+   "rel": "./libs/transformer/tests/data/fg_phenotypes.tsv",
+   "schema_id": "fg_phenotypes",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_phenotypes / wrangling",
+   "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+   "schema_id": "fg_phenotypes",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "fg_genotypes",
+   "rel": "./libs/transformer/tests/data/fg_genotypes.tsv",
+   "schema_id": "fg_genotypes",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_genotypes / wrangling",
+   "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
+   "schema_id": "fg_genotypes",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "figshare_triple_join",
+   "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
+   "schema_id": "figshare_triple_join",
+   "step": 7,
+   "type": "join"
+  },
+  {
+   "label": "Plot A Phenotype Bar",
+   "rel": "",
+   "schema_id": "plot_a_phenotype_bar",
+   "step": 8,
+   "type": "plot_spec"
+  }
+ ],
+ "figshare_integration.yaml::plot_b_genotype_bar": [
+  {
+   "label": "fg_metadata",
+   "rel": "./libs/transformer/tests/data/fg_metadata.tsv",
+   "schema_id": "fg_metadata",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_metadata / wrangling",
+   "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
+   "schema_id": "fg_metadata",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "fg_phenotypes",
+   "rel": "./libs/transformer/tests/data/fg_phenotypes.tsv",
+   "schema_id": "fg_phenotypes",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_phenotypes / wrangling",
+   "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+   "schema_id": "fg_phenotypes",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "fg_genotypes",
+   "rel": "./libs/transformer/tests/data/fg_genotypes.tsv",
+   "schema_id": "fg_genotypes",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_genotypes / wrangling",
+   "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
+   "schema_id": "fg_genotypes",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "figshare_triple_join",
+   "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
+   "schema_id": "figshare_triple_join",
+   "step": 7,
+   "type": "join"
+  },
+  {
+   "label": "Plot B Genotype Bar",
+   "rel": "",
+   "schema_id": "plot_b_genotype_bar",
+   "step": 8,
+   "type": "plot_spec"
+  }
+ ],
+ "figshare_integration.yaml::plot_c_resistance_class": [
+  {
+   "label": "fg_metadata",
+   "rel": "./libs/transformer/tests/data/fg_metadata.tsv",
+   "schema_id": "fg_metadata",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_metadata / wrangling",
+   "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
+   "schema_id": "fg_metadata",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "fg_phenotypes",
+   "rel": "./libs/transformer/tests/data/fg_phenotypes.tsv",
+   "schema_id": "fg_phenotypes",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_phenotypes / wrangling",
+   "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+   "schema_id": "fg_phenotypes",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "fg_genotypes",
+   "rel": "./libs/transformer/tests/data/fg_genotypes.tsv",
+   "schema_id": "fg_genotypes",
+   "step": 5,
+   "type": "data_source"
+  },
+  {
+   "label": "fg_genotypes / wrangling",
+   "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
+   "schema_id": "fg_genotypes",
+   "step": 6,
+   "type": "wrangling"
+  },
+  {
+   "label": "figshare_triple_join",
+   "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
+   "schema_id": "figshare_triple_join",
+   "step": 7,
+   "type": "join"
+  },
+  {
+   "label": "Plot C Resistance Class",
+   "rel": "",
+   "schema_id": "plot_c_resistance_class",
+   "step": 8,
+   "type": "plot_spec"
+  }
+ ],
+ "left_join_lesson.yaml::samples_by_country": [
+  {
+   "label": "sequenced",
+   "rel": "./assets/test_data/left_join_lesson/left_join_lesson_sequenced.tsv",
+   "schema_id": "sequenced",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "sequenced / wrangling",
+   "rel": "sequenced",
+   "schema_id": "sequenced",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/left_join_lesson/left_join_lesson_metadata.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "lesson_assembly",
+   "rel": "lesson_assembly",
+   "schema_id": "lesson_assembly",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Samples by country",
+   "rel": "",
+   "schema_id": "samples_by_country",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "retest_bad_select_column.yaml::genes_bar": [
+  {
+   "label": "Genes",
+   "rel": "./assets/test_data/retest/genes.tsv",
+   "schema_id": "Genes",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Genes / wrangling",
+   "rel": "Genes",
+   "schema_id": "Genes",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Genes_joined",
+   "rel": "Genes_joined",
+   "schema_id": "Genes_joined",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "Genes",
+   "rel": "",
+   "schema_id": "genes_bar",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "retest_broken_header.yaml::genes_bar": [
+  {
+   "label": "Genes",
+   "rel": "./assets/test_data/retest/genes_renamed_header.tsv",
+   "schema_id": "Genes",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Genes / wrangling",
+   "rel": "Genes",
+   "schema_id": "Genes",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Genes_joined",
+   "rel": "Genes_joined",
+   "schema_id": "Genes_joined",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "Genes",
+   "rel": "",
+   "schema_id": "genes_bar",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "retest_tier2.yaml::samples_per_year": [
+  {
+   "label": "Samples",
+   "rel": "./assets/test_data/retest/samples.tsv",
+   "schema_id": "Samples",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Samples / wrangling",
+   "rel": "Samples",
+   "schema_id": "Samples",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "All_samples",
+   "rel": "All_samples",
+   "schema_id": "All_samples",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "Samples per year (join without tier2)",
+   "rel": "",
+   "schema_id": "samples_per_year",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "retest_tier2.yaml::value_by_group": [
+  {
+   "label": "Samples",
+   "rel": "./assets/test_data/retest/samples.tsv",
+   "schema_id": "Samples",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Samples / wrangling",
+   "rel": "Samples",
+   "schema_id": "Samples",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Result",
+   "rel": "Result",
+   "schema_id": "Result",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "Value by group (join with a tier2 step)",
+   "rel": "",
+   "schema_id": "value_by_group",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "retest_top_n_other.yaml::variants_bar": [
+  {
+   "label": "Variants",
+   "rel": "./assets/test_data/retest/variants.tsv",
+   "schema_id": "Variants",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Variants / wrangling",
+   "rel": "Variants",
+   "schema_id": "Variants",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Variants_joined",
+   "rel": "Variants_joined",
+   "schema_id": "Variants_joined",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "Rows per grouped variant",
+   "rel": "",
+   "schema_id": "variants_bar",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ],
+ "simple_template.yaml::value_by_group": [
+  {
+   "label": "primary_data",
+   "rel": "./assets/test_data/simple_data.tsv",
+   "schema_id": "primary_data",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "primary_data / wrangling",
+   "rel": "primary_data",
+   "schema_id": "primary_data",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "metadata_schema",
+   "rel": "./assets/test_data/simple_metadata.tsv",
+   "schema_id": "metadata_schema",
+   "step": 3,
+   "type": "data_source"
+  },
+  {
+   "label": "metadata_schema / wrangling",
+   "rel": "metadata_schema",
+   "schema_id": "metadata_schema",
+   "step": 4,
+   "type": "wrangling"
+  },
+  {
+   "label": "main_collection",
+   "rel": "main_collection",
+   "schema_id": "main_collection",
+   "step": 5,
+   "type": "join"
+  },
+  {
+   "label": "Value By Group",
+   "rel": "",
+   "schema_id": "value_by_group",
+   "step": 6,
+   "type": "plot_spec"
+  }
+ ],
+ "stress_test_master.yaml::stress_species_amr": [
+  {
+   "label": "Stress_Source",
+   "rel": "assets/test_data/STRESS/STRESS_data.tsv",
+   "schema_id": "Stress_Source",
+   "step": 1,
+   "type": "data_source"
+  },
+  {
+   "label": "Stress_Source / wrangling",
+   "rel": "stress_test_master/wrangling/Stress_Source_wrangling.yaml",
+   "schema_id": "Stress_Source",
+   "step": 2,
+   "type": "wrangling"
+  },
+  {
+   "label": "Master_Collection",
+   "rel": "stress_test_master/wrangling/Master_Collection_steps.yaml",
+   "schema_id": "Master_Collection",
+   "step": 3,
+   "type": "join"
+  },
+  {
+   "label": "Species x AMR Distribution",
+   "rel": "",
+   "schema_id": "stress_species_amr",
+   "step": 4,
+   "type": "plot_spec"
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-# copied unchanged on 2026-11-21 from tmpAI/panel/test_lab_review/run1.py of the main tree (not in git; file dated 2026-11-18); a run of the earlier review, not a decision
+# copied unchanged on 2026-11-21 from .claude/design/studies/scratch_records_2026-11/panel/test_lab_review/run1.py of the main tree (not in git; file dated 2026-11-18); a run of the earlier review, not a decision
 import zipfile, io, sys, pathlib
 from app.modules.test_lab_studio import scaffold_from_uploads
 up = pathlib.Path('tmpAI/panel/test_lab_review/up')

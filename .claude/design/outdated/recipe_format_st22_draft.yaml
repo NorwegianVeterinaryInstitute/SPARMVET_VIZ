@@ -8,7 +8,7 @@
 # `is_primary_key` -> `is_entity_key`, spec keys removed). Include paths below are those of the current recipe.
 #
 # Descriptions are written for the tables AS THEY ARE TODAY (rows and samples measured on 2026-11-13, baseline in
-# tmpAI/recipe_format/st22_baseline.json). Three are marked REVISE: R1-R4 (recipe_review_st22_2026-11-11.md 3b) change them.
+# .claude/design/studies/scratch_records_2026-11/recipe_format/st22_baseline.json). Three are marked REVISE: R1-R4 (recipe_review_st22_2026-11-11.md 3b) change them.
 
 id: 1_test_data_ST22_dummy
 format_version: 1

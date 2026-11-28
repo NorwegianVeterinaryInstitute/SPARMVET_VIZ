@@ -15,7 +15,7 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 7 (Q-001 to Q-006, Q-033), HOME = 13 (Q-007 to Q-019), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 32.
+Counts: group 1 = 7 (Q-001 to Q-006, Q-033), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 33.
 
 ---
 
@@ -222,6 +222,15 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 - **Options.** a. Keep all as built; rename the "t3" files with the audit log build. b. Rename now.
 - **Recommendation.** a. For the expiry, give a date or say "Phase 40" is fine.
 - **Waits for it.** The audit log build (D-0679).
+
+### Q-034. A data file changed by hand: where is it written down?
+- **What.** Slice S4 (the records of a session's data; built on a branch, not merged) tells you once, when you open a recipe whose data file differs from what an earlier session of the same recipe recorded, that the file was changed by hand. The data is opened as another session, and the earlier session's steps are not applied. The event "found on disk" is written only in the new session.
+- **Why it matters.** The earlier session must stay exactly as it was saved (blocks M722 and M727). Whoever reopens the earlier session does not see that its file was later replaced.
+- **Options.**
+  - a. Only in the new session, as built. Pro: the earlier session stays untouched. Con: reopening the earlier session shows no sign that its file was replaced.
+  - b. Also in the earlier session. Pro: the earlier session tells its own story. Con: the earlier session is changed after it was saved; a test of S1 checks that it is not.
+- **Recommendation.** a, because the earlier session must stay untouched. The session panel can still show that a later session exists on other data (slice S3).
+- **Waits for it.** Nothing for the demo. S3 if you choose b.
 
 ---
 

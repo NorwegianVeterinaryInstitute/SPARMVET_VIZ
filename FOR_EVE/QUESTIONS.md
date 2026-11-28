@@ -24,7 +24,7 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 0 (none open), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 26.
+Counts: group 1 = 0 (none open), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 3 (Q-030, Q-031, Q-035). Total 27.
 
 ---
 
@@ -296,3 +296,13 @@ From `.claude/knowledge/test_quality_register.md` (section 4). The ruff gate lis
 | Changed pictures in the Gallery: eight were to be accepted or rejected one by one | look at them in your Gallery test | (D-0401, D-0732: no picture changes without your yes per example) |
 
 (The section is one question with five lines to answer by exception; ids Q-031.)
+
+### Q-035. Three old parked branches: keep or delete?
+- **What.** Three branches left by earlier coordinators are neither clearly needed nor clearly obsolete. Each can be restored from its hash (`tmpAI/BRANCHES_DELETED.md` holds the restore commands for what was removed on 2026-11-28).
+  1. `task/audit-slice1-effects-log`: its effects log is replaced by later decisions (the audit log, D-0689), but it holds one fix that is not on dev. The columns of a plot (`RecipeGraph.plot_columns`, `libs/utils/src/utils/recipe_graph.py:381-395`) count only the mapping, `facet_by` and the filters; the branch also counts the columns named by its facet layers (`recipe_graph.py:409` on the branch).
+  2. `trial/path-check`: a trial for an open question (the path use cases; nothing to build, `tasks.md` PATH-USE-CASES-STUDY-1). Its results stay in `tmpAI/`.
+  3. `trial/axis-text`: a trial for an open question (axis text). Its evidence is already on dev in `tmpAI/panel/axis_text/`.
+  Kept and not in this question: `task/one-python` (D-0263 needs it), `task/blueprint-duplicate-id` (held with BLUEPRINT), `task/plot-id-across-recipes` (waits for the dated-copies answer), `trial/formula-d` (waits for the formula task). Removed on 2026-11-28 by your order: the worktree `SPARMVET_VIZ_wt_records`, the branch `study/whole-picture-goals` (its one file kept in `tmpAI/trash_2026-11-28/`) and the branch `trial/stat-function-polars` (its copies kept in `tmpAI/trash_2026-11-28/`).
+- **Options.** For each branch: keep, or delete (restorable from its hash).
+- **Recommendation.** Delete 2 and 3 now (their evidence is on dev). For 1, carry the facet fix as a small task with a test (`PLOT-COLUMNS-FACET-LAYERS` in `tasks.md`), then delete the branch.
+- **Waits for it.** Nothing. Housekeeping; the parked-branches task `PARKED-BRANCHES-KEEP-OR-DELETE` waits for this answer.

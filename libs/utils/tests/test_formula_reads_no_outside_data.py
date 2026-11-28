@@ -151,7 +151,6 @@ def _classes():
 
 def _allowed_members():
     allowed = formula_check._allowed()
-    classes = _classes()
     return [(ns, name) for ns, names in sorted(allowed.items()) for name in sorted(names)]
 
 

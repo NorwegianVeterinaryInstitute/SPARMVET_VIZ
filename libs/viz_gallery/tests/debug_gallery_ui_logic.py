@@ -73,7 +73,7 @@ def test_gallery_filtering():
 def main():
     parser = argparse.ArgumentParser(
         description="Headless Gallery UI Logic Test")
-    args = parser.parse_args()
+    parser.parse_args()
     test_gallery_filtering()
 
 

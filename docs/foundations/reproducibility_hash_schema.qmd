@@ -77,7 +77,7 @@ data_batch_hash = SHA256(combined)
 
 **Where it lives:** Computed at data analysis recipe load time, stored in `home_state["data_batch_hash"]`.
 
-**Purpose:** Data identity. Ensures that a T3 session (audit trail, filter choices) is not silently applied to a different batch of raw data — for example, when a Galaxy pipeline reruns and produces updated TSV files. If the raw data changes, the session key changes and the system treats it as a new session.
+**Purpose:** Data identity. Ensures that a T3 session (audit trail, filter choices) is not silently applied to a different batch of raw data — for example, when a Galaxy pipeline reruns and produces updated TSV files. If the raw data changes, the main data hash of the session register no longer matches and the system treats it as another session (another register).
 
 **Implementation:** `app/modules/session_manager.py` → `compute_data_batch_hash()`.
 
@@ -207,6 +207,6 @@ print(meta.metadata.get(key, b'not found').decode())
 - ADR-016: `generate_config_hash` — original hash utility design
 - ADR-031: Parquet metadata injection for `decision_hash`
 - `libs/utils/src/utils/hashing.py` — hash utility implementations
-- `app/modules/session_manager.py` — session key and batch hash
+- `app/modules/session_manager.py` — session register (stable id) and batch hash
 - EXPORT-HASH-1 (resolved): bundle export was using T1-content fingerprint instead of `data_batch_hash`
 - EXPORT-HASH-2 (open): extract `decision_hash` values at export time rather than referencing by key

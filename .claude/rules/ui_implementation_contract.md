@@ -200,7 +200,7 @@ Not saved: exploration filters (`applied_filters`; they are never saved or expor
 
 **UI controls (Session Management accordion panel):**
 - **Export Active Session (.zip)** — panel header button; downloads the full `_sessions/{session_id}/` directory as a `.zip` for archiving or sharing.
-- Per-session card actions: **Restore** (load T1/T2 assembly + T3 ghost picker) and **Delete** (removes session directory; confirmation required). Per-session Export was removed in Phase 25-G — use the header-level Export Active Session instead.
+- Per-session card actions: **Restore** (checks that the session's main data and recipe are the open ones, then loads the latest save of the audit steps) and **Delete** (removes session directory; confirmation required). Per-session Export was removed in Phase 25-G — use the header-level Export Active Session instead.
 
 ---
 
@@ -574,7 +574,7 @@ Accessible from the **Session Management** accordion panel in the left sidebar (
 
 **Per-session actions:**
 - **Restore** — restores the newest save of the session's audit (§12d); refused when the session was made on other main data or belongs to another recipe. (The picker of older saves and "Start fresh T3" are not built.)
-- **Export session** — downloads the full `_sessions/{session_key}/` directory as a `.zip` for archiving or sharing. Includes the register and all saves (no data bytes).
+- **Export session** — downloads the full `_sessions/{session_id}/` directory (the register `session.json` and its saves) as a `.zip` for archiving or sharing. Includes the register and all saves (no data bytes).
 - **Import session** — accepts a `.zip` exported by another user or machine. Validates the session id and the format number, registers in the local `_sessions/` store (an older format is refused, D-0312).
 - **Delete session** — removes the session directory and all its ghosts. Confirmation required.
 

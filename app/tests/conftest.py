@@ -30,7 +30,7 @@ def _own_state_deployment() -> None:
     seeded and deleted sessions in the one `tmp/UI_TEST/user/` of the local deployment, so a delete-all of one file emptied
     the sessions of another).
 
-    The local deployment is copied with `user_data` and `cache` under `tmpAI/browser_state/<worker>/`; the in-process
+    The local deployment is copied with `user_data` under `tmpAI/browser_state/<worker>/`; the in-process
     bootloader of the tests and the app they start (it inherits the variable) read the same file, so a test that seeds
     sessions through `bootloader.get_location("user_data")` still seeds what its app reads. Runs at import, before any
     test module imports the bootloader. A caller that sets SPARMVET_DEPLOYMENT keeps its own; one inherited from the xdist controller (marked by
@@ -44,10 +44,8 @@ def _own_state_deployment() -> None:
     worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
     folder = REPO / "tmpAI" / "browser_state" / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
-    (folder / "cache").mkdir(parents=True, exist_ok=True)
     config = yaml.safe_load((REPO / "config" / "deployment" / "local" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
-    config["locations"]["cache"] = str(folder / "cache")
     deployment = folder / "deployment.yaml"
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     os.environ["SPARMVET_DEPLOYMENT"] = str(deployment)
@@ -83,7 +81,7 @@ def _app_runs_this_checkouts_sources():
 
 
 def _empty_sessions_folder() -> list[str]:
-    """Remove the session folders of this test process's own user data (`tmpAI/browser_state/<worker>/user/_sessions`); returns the names removed.
+    """Remove the session folders of this test process's own user data (`tmpAI/browser_state/<worker>/user/SPARMVET-VIZ_APP/sessions`); returns the names removed.
 
     A session is a register of one recipe on one main data, so a leftover of an earlier module (a test that seeded one on the real data and did not delete it, or a run that was killed) makes a
     second session of the same recipe and data, and the session tests then fail on the leftovers and not on the code (found by the final review of S1, 2026-11-28). Test scratch only: the folder
@@ -91,7 +89,7 @@ def _empty_sessions_folder() -> list[str]:
     """
     import shutil
     from app.src.bootloader import bootloader
-    root = Path(bootloader.get_location("user_data")) / "_sessions"
+    root = bootloader.get_app_folder("sessions")
     removed = []
     if root.is_dir():
         assert (REPO / "tmpAI" / "browser_state") in root.parents, f"refusing to empty a sessions folder outside tmpAI/browser_state: {root}"

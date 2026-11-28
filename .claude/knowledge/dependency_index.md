@@ -211,6 +211,13 @@
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#2`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0650`, `D-0656`, `D-0662`, `D-0669`, `D-0671)`
 
+## `app/modules/app_root.py`
+- **Role:** `ref`
+- **provides:** `constant:APP_ROOT_NAME`, `constant:FOLDERS`, `function:app_root`, `function:app_folder`, `function:build_app_root`, `class:AppRootError`, `class:AppRootReport`
+- **consumes:** `none (pure: pathlib only)`
+- **consumed_by:** `app/src/bootloader.py`, `app/modules/session_manager.py`, `app/modules/id_check_run.py`, `app/modules/audit_trial.py`, `app/tests/test_app_root.py`
+- **doc:** `.claude/design/session_register.md#5b`, `.claude/knowledge/decision_ledger.md (D-0720`, `D-0731`, `D-0739)`
+
 ## `app/modules/audit_add.py`
 - **Role:** `ref`
 - **provides:** `constant:ADD_LABEL`, `constant:VERIFIED_LABEL`, `constant:REASON_LABEL`, `function:can_add`, `function:marks_summary`, `function:stamp_marks`, `function:added_notice`, `function:verified_card_line`, `function:verification_sentences`
@@ -256,7 +263,7 @@
 ## `app/modules/audit_trial.py`
 - **Role:** `ref`
 - **provides:** `class:PlaceTrial`, `class:TrialResult`, `class:PlaceEffect`, `class:ReachItem`, `class:TrialRefused`, `function:clean_trials`, `function:new_token`, `function:with_applied_at`, `constant:TRIAL_FOLDER`, `constant:TRIAL_REASON`, `constant:TABLE_CHANGED`, `constant:NO_ROW_CHANGED`
-- **consumes:** `app/modules/audit_view.py (PlaceAudit`, `AUDIT_ERRORS)`, `app/modules/audit_run.py (AuditRun`, `row_count`, `same_table)`, `app/modules/audit_places.py (audit_copy_for`, `nodes_signature`, `place_words)`, `app/modules/orchestrator.py (TIER1_KEY_META`, `TIER2_KEY_META`, `tier2_path_for)`, `app/modules/cache_keys.py (load_data_analysis_recipe`, `loaded_from_resolved)`, `libs/transformer/src/transformer/anchor.py (read_anchor_if_key)`, `libs/utils/src/utils/recipe_graph.py`
+- **consumes:** `app/modules/app_root.py (FOLDERS)`, `app/modules/audit_view.py (PlaceAudit`, `AUDIT_ERRORS)`, `app/modules/audit_run.py (AuditRun`, `row_count`, `same_table)`, `app/modules/audit_places.py (audit_copy_for`, `nodes_signature`, `place_words)`, `app/modules/orchestrator.py (TIER1_KEY_META`, `TIER2_KEY_META`, `tier2_path_for)`, `app/modules/cache_keys.py (load_data_analysis_recipe`, `loaded_from_resolved)`, `libs/transformer/src/transformer/anchor.py (read_anchor_if_key)`, `libs/utils/src/utils/recipe_graph.py`
 - **consumed_by:** `app/tests/test_audit_trial.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0302`, `D-0630`, `D-0656`, `D-0662`, `D-0669`, `D-0671)`, `.claude/design/home_audit_what_is_true_now.md`, `.claude/rules/rules_data_engine.md`
 
@@ -408,8 +415,8 @@
 
 ## `app/modules/id_check_run.py`
 - **Role:** `ref`
-- **provides:** `function:run_id_checks`, `function:id_log_folder`, `function:export_log_text`, `class:IdCheckRun`, `constant:ID_LOG_FOLDER`
-- **consumes:** `app/modules/orchestrator.py (id_report)`, `libs/utils/src/utils/id_completion.py (report_lines)`, `libs/utils/src/utils/id_log.py (build_entry`, `write_entry`, `read_log`, `entry_text`, `log_path)`
+- **provides:** `function:run_id_checks`, `function:id_log_folder`, `function:export_log_text`, `class:IdCheckRun`
+- **consumes:** `app/modules/app_root.py (app_folder)`, `app/modules/orchestrator.py (id_report)`, `libs/utils/src/utils/id_completion.py (report_lines)`, `libs/utils/src/utils/id_log.py (build_entry`, `write_entry`, `read_log`, `entry_text`, `log_path)`
 - **consumed_by:** `app/handlers/opening_handlers.py`, `app/handlers/export_handlers.py`, `app/modules/id_warning.py`, `app/tests/test_id_checks_log.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0575`, `D-0576`, `D-0581`, `D-0582`, `D-0592)`, `.claude/rules/rules_data_analysis_recipe_structure.md#11`
 
@@ -499,7 +506,7 @@
 ## `app/modules/session_manager.py`
 - **Role:** `ref`
 - **provides:** `function:session_recipe_refusal (D-0317)`, `function:session_data_refusal (G1)`, `function:save_data_refusal`, `function:session_metadata_change`, `class:SessionManager`, `typedef:AuditStep`, `function:make_audit_step`, `function:normalise_audit_steps`, `function:extract_primary_keys`, `function:split_key_drops`, `function:key_drop_notice`, `class:SessionImportLimits`, `function:session_import_limits_from (D-0283)`, `function:session_input_id_part`, `function:session_input_id_parts (two listed sessions never share a button)`, `exception:SessionImportRefused`, `exception:SessionIdExists (D-0281)`
-- **consumes:** `app/modules/session_register.py (SESSION_FORMAT_VERSION`, `LegacySessionError`, `session_format_problem and the register functions)`, `app/modules/error_notice.py (notice — VERIF-FIX-2`, `lazy)`, `libs/utils/src/utils/na_choice.py`, `stdlib (hashlib`, `json`, `re`, `shutil`, `zipfile`, `pathlib`, `datetime`, `uuid)`, `app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of`, `dataset_file_hashes: the one reading of the data files for the keys`, `ADR-101)`, `libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2`, `read as the engine runs them`, `D-0250: the warning of a filter on a key)`, `libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place`, `D-0358`, `D-0297)`
+- **consumes:** `app/modules/app_root.py (app_folder)`, `app/modules/session_register.py (SESSION_FORMAT_VERSION`, `LegacySessionError`, `session_format_problem and the register functions)`, `app/modules/error_notice.py (notice — VERIF-FIX-2`, `lazy)`, `libs/utils/src/utils/na_choice.py`, `stdlib (hashlib`, `json`, `re`, `shutil`, `zipfile`, `pathlib`, `datetime`, `uuid)`, `app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of`, `dataset_file_hashes: the one reading of the data files for the keys`, `ADR-101)`, `libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2`, `read as the engine runs them`, `D-0250: the warning of a filter on a key)`, `libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place`, `D-0358`, `D-0297)`
 - **consumed_by:** `app/src/bootloader.py (limits)`, `app/tests/test_session_import_safety.py`, `app/src/server.py`, `app/handlers/home_theater.py`, `app/handlers/audit_stack.py`, `app/handlers/session_handlers.py`, `app/handlers/filter_and_audit_handlers.py (make_audit_step)`, `app/modules/bundle_importer.py (LegacySessionError)`
 - **doc:** `.claude/rules/ui_implementation_contract.md#12d`, `.claude/knowledge/architecture_decisions.md#ADR-097`
 
@@ -575,7 +582,7 @@
 ## `app/src/bootloader.py`
 - **Role:** `ref`
 - **provides:** `Bootloader (class)`, `bootloader (global singleton instance)`, `SidebarConfig (dataclass)`, `method:get_agent_config`, `method:get_imports_dir (IMPORT-PATH-1)`, `method:get_agent_adapter`, `method:get_palettes`, `method:get_contact`, `method:get_session_import_limits (D-0283)`, `attr:available_data_analysis_recipes`, `attr:rejected_data_analysis_recipes (ADR-094 HOME load gate)`, `attr:data_analysis_recipe_advices (J12/J13`, `never reject)`, `method:reject_after_opening (a recipe that fails when it is opened is rejected like the gate rejects one`, `D-0326/D-0327)`, `method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1)`, `method:get_default_data_analysis_recipe_or_none`, `attr:has_usable_data_analysis_recipe (issue #38 empty-state gate)`, `attr:rejected_gallery_examples`, `attr:stale_gallery_pictures (D-0400)`, `attr:gallery_index_status (gallery check at start`, `DEC48)`, `method:take_stored_tables_notice (the one notice of the cache version sweep)`
-- **consumes:** `yaml`, `os`, `pathlib`, `typing`, `dataclasses`, `connector (get_connector)`, `app.modules.cache_keys (CACHE_VERSION_META`, `ENGINE_CACHE_VERSION`, `STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start`, `D-0240)`, `libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version`, `deferred import)`, `app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start`, `deferred import)`, `app.modules.deployment_error`, `blueprint_arch.agent_adapter (deferred import)`, `app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe`, `validate_data_analysis_recipe_data`, `checker_advices`, `read_data_analysis_recipe_header`, `resolve_contact — ADR-094)`, `app.modules.gallery_examples (check_gallery_at_start`, `deferred import)`, `app.modules.renamed_keys`, `app.modules.session_manager (session_import_limits_from`, `deferred import)`, `utils.path_expansion`
+- **consumes:** `app/modules/app_root.py (build_app_root`, `app_root`, `app_folder)`, `yaml`, `os`, `pathlib`, `typing`, `dataclasses`, `connector (get_connector)`, `app.modules.cache_keys (CACHE_VERSION_META`, `ENGINE_CACHE_VERSION`, `STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start`, `D-0240)`, `libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version`, `deferred import)`, `app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start`, `deferred import)`, `app.modules.deployment_error`, `blueprint_arch.agent_adapter (deferred import)`, `app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe`, `validate_data_analysis_recipe_data`, `checker_advices`, `read_data_analysis_recipe_header`, `resolve_contact — ADR-094)`, `app.modules.gallery_examples (check_gallery_at_start`, `deferred import)`, `app.modules.renamed_keys`, `app.modules.session_manager (session_import_limits_from`, `deferred import)`, `utils.path_expansion`
 - **consumed_by:** `app.src.server`, `app.src.ui`, `app.handlers.home_theater`, `app.handlers.blueprint_handlers`, `app.handlers.gallery_handlers`, `app.handlers.ingestion_handlers`, `app.modules.sidebar_registry`
 - **doc:** `ADR-031`, `ADR-026`, `ADR-048`, `ADR-073`, `ADR-076`, `ADR-078`, `ADR-087`, `ADR-094 (issue #38 closure note)`, `project_conventions.md §"Deployment Resolution`
 

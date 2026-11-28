@@ -87,9 +87,9 @@ def staged_app():
     recipes = WORK / "recipes"
     recipes.mkdir(exist_ok=True)
     (recipes / "staged.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
-    locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes), "cache": str(WORK / "cache"),
+    locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
-    for key in ("cache", "user_data"):
+    for key in ("user_data",):
         Path(locations[key]).mkdir(exist_ok=True)
     deployment = WORK / "deployment.yaml"
     deployment.write_text(yaml.safe_dump({"deployment_type": "filesystem", "locations": locations,

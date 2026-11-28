@@ -4,7 +4,7 @@
 Serves the audit that the next slices put on the screen. Nothing a user sees is wired to it yet.
 
 Inputs: the orchestrator (`DataOrchestrator`), the id of the recipe, the audit copy (`utils.audit_copy`, the resolved dictionary `AuditCopy.recipe`: each tier holds the author's `steps` and the audit's `audit_steps`), the folder of the
-stored tables of the ORIGINAL and a SEPARATE folder for the stored tables of the audit ("its own folder, never in the anchors folder",
+stored tables (SPARMVET-VIZ_APP/tables) of the ORIGINAL and a SEPARATE folder for the stored tables of the audit ("its own folder, never in the anchors folder",
 `home_audit_steps.md` section 7.1). Output: an `AuditRun`, a plain record of what was reused, what was built and which plots are affected.
 
 How: the copy and the original are built by the SAME engine functions (`DataOrchestrator.materialize_tier1`, `materialize_tier2`,

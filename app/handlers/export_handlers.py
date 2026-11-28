@@ -1122,7 +1122,7 @@ def define_export_server(input, output, session, *,
                     return audited
             return orchestrator.materialize_tier3(
                 data_analysis_recipe_id=data_analysis_recipe_id, plot_id=p_id,
-                anchors_dir=bootloader.get_location("user_data") / "anchors", keys=export_keys,
+                anchors_dir=bootloader.get_app_folder("tables"), keys=export_keys,
                 on_inputs_changed=_on_build_change)
 
         # AUDITED TABLE FILES (owner, 2026-11-24; PROVISIONAL form): an export made in Audit mode also writes, for every table an audit step changes (the table of the place and
@@ -1242,7 +1242,7 @@ def define_export_server(input, output, session, *,
                          if _spec.get("target_dataset") and tier3_steps(cfg.raw_config, _p)}
 
             tiers_exported = exported_tiers(has_t2=any(_k["tier2_key"] for _k in stage_keys.values()), has_t3=bool(t3_table_plots))
-            anchor_dir = bootloader.get_location("user_data") / "anchors"
+            anchor_dir = bootloader.get_app_folder("tables")
 
             prov = build_export_provenance(
                 now=now,
@@ -1362,7 +1362,7 @@ def define_export_server(input, output, session, *,
                         # Resolve dataset
                         target_ds = spec.get("target_dataset")
                         if target_ds:
-                            anchor_dir = bootloader.get_location("user_data") / "anchors"
+                            anchor_dir = bootloader.get_app_folder("tables")
                             out_path = anchor_dir / f"{target_ds}.parquet"
                             # Plots never show T1 (ADR-086): same base as HOME, the table the plot reads: the stored
                             # Tier 2 (equal to T1 when the table has no tier2 steps) plus the plot's own tier-3 steps.
@@ -1464,7 +1464,7 @@ def define_export_server(input, output, session, *,
                     # ── T1 ────────────────────────────────────────────────
                     try:
                         if target_ds:
-                            anchor_dir = bootloader.get_location("user_data") / "anchors"
+                            anchor_dir = bootloader.get_app_folder("tables")
                             out_path = anchor_dir / f"{target_ds}.parquet"
                             lf_t1 = orchestrator.materialize_tier1(
                                 data_analysis_recipe_id=data_analysis_recipe_id,
@@ -1495,7 +1495,7 @@ def define_export_server(input, output, session, *,
                             lf_t2 = orchestrator.materialize_tier2(
                                 data_analysis_recipe_id=data_analysis_recipe_id,
                                 collection_id=target_ds,
-                                tier1_path=bootloader.get_location("user_data") / "anchors" / f"{target_ds}.parquet",
+                                tier1_path=bootloader.get_app_folder("tables") / f"{target_ds}.parquet",
                                 keys=export_keys,
                                 on_inputs_changed=_on_build_change,
                             )
@@ -1559,7 +1559,7 @@ def define_export_server(input, output, session, *,
                         lf_t1 = orchestrator.materialize_tier1(
                             data_analysis_recipe_id=data_analysis_recipe_id,
                             collection_id=ds_key,
-                            output_path=bootloader.get_location("user_data") / "anchors" / f"{ds_key}.parquet",
+                            output_path=bootloader.get_app_folder("tables") / f"{ds_key}.parquet",
                             keys=export_keys,
                             on_inputs_changed=_on_build_change,
                         )

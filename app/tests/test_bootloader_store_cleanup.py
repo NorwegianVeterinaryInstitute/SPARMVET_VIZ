@@ -31,13 +31,13 @@ def clean_launch_env(monkeypatch, tmp_path):
 def _deployment(tmp_path):
     root = tmp_path / "dep_data"
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "cache", "user_data", "gallery"):
+    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     path = tmp_path / "dep.yaml"
     path.write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "qa",
                                     "locations": locations}))
-    return path, root / "user_data" / "anchors"
+    return path, root / "user_data" / "SPARMVET-VIZ_APP" / "tables"
 
 
 def _plant(folder: Path, name: str, age_seconds: float) -> Path:

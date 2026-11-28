@@ -25,7 +25,7 @@ def test_the_process_has_a_deployment_with_state_folders_of_its_own():
     assert deployment, "conftest.py sets a deployment for the process when the caller sets none"
     locations = yaml.safe_load(Path(deployment).read_text(encoding="utf-8"))["locations"]
     shared = (REPO / "tmp" / "UI_TEST").resolve()
-    for key in ("user_data", "cache"):
+    for key in ("user_data",):
         folder = Path(locations[key]).resolve()
         assert shared not in folder.parents and folder != shared, (key, folder)
         assert folder.is_dir(), (key, folder)

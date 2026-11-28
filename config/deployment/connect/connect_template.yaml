@@ -45,11 +45,6 @@ locations:
   # Contains master.yaml and its !include fragments.
   data_analysis_recipes: "data_analysis_recipes/"
 
-  # Location 3 — Tier 1 & 2 Parquet caches.
-  # App writes here on first run; reads on subsequent runs.
-  # Must be writable by the Connect app process.
-  cache: "parquet/"
-
   # Location 4 — User-writable space.
   # Export bundles, session saves, T3 artifacts.
   # Must be writable. On Connect this is typically the app's persistent storage.

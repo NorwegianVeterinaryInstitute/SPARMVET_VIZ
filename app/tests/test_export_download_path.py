@@ -23,6 +23,7 @@ import pytest
 from shiny import reactive, render, ui
 
 from app.handlers import export_handlers
+from app.modules.app_root import app_folder
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.tests.test_cache_chain import World
 from app.modules.engine_registry import PlotEngines
@@ -46,6 +47,9 @@ class _Bootloader:
         self.flags = set(flags)
         self.rejected_data_analysis_recipes = {}
         self.available_data_analysis_recipes = {"tiny": world.data_analysis_recipes_dir / "tiny.yaml"}
+
+    def get_app_folder(self, key):
+        return app_folder(self.get_location("user_data"), key)
 
     def get_location(self, key):
         return self.world.root / "user"

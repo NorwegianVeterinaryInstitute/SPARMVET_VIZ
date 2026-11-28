@@ -204,9 +204,8 @@ def test_the_load_gate_refuses_the_two_broken_recipes_and_gives_the_reasons_of_t
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()
     monkeypatch.chdir(ROOT)
-    # The retest deployment as shipped, with its cache and user folders moved out of the repository
+    # The retest deployment as shipped, with its user folder moved out of the repository
     deployment = yaml.safe_load((ROOT / "config/deployment/local/retest.yaml").read_text(encoding="utf-8"))
-    deployment["locations"]["cache"] = str(tmp_path / "cache")
     deployment["locations"]["user_data"] = str(tmp_path / "user")
     path = tmp_path / "retest.yaml"
     path.write_text(yaml.safe_dump(deployment), encoding="utf-8")

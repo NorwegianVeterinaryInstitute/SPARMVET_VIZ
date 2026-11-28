@@ -3,7 +3,7 @@
 # Default app features: developer
 # SPARMVET RETEST Deployment: small data analysis recipes for retesting (see .claude/workflows/retest_procedure.md)
 # Launch with: SPARMVET_DEPLOYMENT=config/deployment/local/retest.yaml
-# Its cache and sessions live in tmp/RETEST/, apart from your normal tmp/UI_TEST/.
+# Its stored tables and sessions live in tmp/RETEST/, apart from your normal tmp/UI_TEST/.
 deployment_type: filesystem
 default_app_features: "developer"
 
@@ -13,9 +13,6 @@ locations:
   
   # Location 2: Pipeline Data Analysis Recipe definitions
   data_analysis_recipes: "config/data_analysis_recipes/retest/"
-  
-  # Location 3: Curated Anchors & Views (Tiers 1 & 2 Parquet)
-  cache: "tmp/RETEST/parquet_data/"
   
   # Location 4: User specific artifacts, sessions, and Tier 3 outputs
   user_data: "tmp/RETEST/user/"

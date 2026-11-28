@@ -7,7 +7,7 @@ tests, CLI scripts, and server code.
 
 Session identity (S1, `.claude/design/session_register.md`)
 -----------------------------------------------------------
-A session is a REGISTER: `{location_4}/_sessions/<session_id>/session.json`, in a folder named by a stable id that is made once and never derived from content
+A session is a REGISTER: `{app folder}/sessions/<session_id>/session.json`, in a folder named by a stable id that is made once and never derived from content
 (`app/modules/session_register.py`). It holds the recipe, ONE main dataset (other main data is another session, M727), the versions of the metadata, the audits and the events.
 The saves of the audit steps are `audits/<audit id>/t3_<timestamp>.json`, written by the register id and the audit id, never by a hash.
 
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
-# consumes: app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# consumes: app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from app.modules import session_register as sr
+from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
 from app.modules.cache_keys import batch_hash_of, canonical_hash, dataset_file_hashes
 from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem
@@ -310,14 +311,12 @@ class SessionsNotWritable(RuntimeError):
 class SessionManager:
     """Manages the registers of the sessions and the saves of their audit steps.
 
-    All file I/O is under {location_4}/_sessions/{session_id}/.
+    All file I/O is under {app folder}/sessions/{session_id}/ (`app_root.app_folder(location_4, "sessions")`, D-0720).
     Pure Python — no Shiny state.
     """
 
-    SESSIONS_DIR = "_sessions"
-
     def __init__(self, location_4: Path):
-        self.root = Path(location_4) / self.SESSIONS_DIR
+        self.root = app_folder(location_4, "sessions")
         self.writable = self._probe_writable()
         self.skipped_registers: list = []
 
@@ -327,7 +326,7 @@ class SessionManager:
         D-0581: a folder that cannot be written is a warning, never a stop: saving is off and the session still starts.
         """
         try:
-            self.root.mkdir(parents=True, exist_ok=True)
+            self.root.mkdir(parents=True, exist_ok=True)   # the app folder is built at start; this keeps a SessionManager of its own (tests, scripts) working
             probe = self.root / ".write_probe"
             probe.write_text("x")
             probe.unlink()
@@ -628,7 +627,7 @@ class SessionManager:
 
     def import_session_zip(self, zip_bytes: bytes, *, limits: "SessionImportLimits | None" = None,
                            on_exists: str | None = None) -> str:
-        """Unpack a session zip into _sessions/. Returns the session id it is stored under.
+        """Unpack a session zip into SPARMVET-VIZ_APP/sessions/. Returns the session id it is stored under.
 
         Order (D-0281, D-0283): the file size, then every member name, then the declared unpacked size, then the
         content, are checked BEFORE anything is written. A key that already exists is never written over silently:

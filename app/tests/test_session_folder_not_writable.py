@@ -32,7 +32,7 @@ def test_unwritable_writes_nothing_and_raises_nothing(ro_folder):
     assert sm.set_session_label("k1", "x") is None
     sm.delete_session("k1")
     assert sm.delete_all_sessions() == 0
-    assert not (ro_folder / SessionManager.SESSIONS_DIR).exists()
+    assert not (ro_folder / "SPARMVET-VIZ_APP" / "sessions").exists()
 
 
 def test_unwritable_lists_empty_and_export_import_say_so(ro_folder):
@@ -49,9 +49,9 @@ def test_writable_folder_behaves_as_before(tmp_path):
     sm = SessionManager(tmp_path)
     assert sm.writable is True
     register = _write(sm)
-    assert register is not None and (tmp_path / SessionManager.SESSIONS_DIR / register["session_id"] / "session.json").exists()
+    assert register is not None and (tmp_path / "SPARMVET-VIZ_APP" / "sessions" / register["session_id"] / "session.json").exists()
     assert [s["session_id"] for s in sm.list_all_sessions()] == [register["session_id"]]
-    assert not (tmp_path / SessionManager.SESSIONS_DIR / ".write_probe").exists()
+    assert not (tmp_path / "SPARMVET-VIZ_APP" / "sessions" / ".write_probe").exists()
 
 
 def test_start_warning_text_only_when_not_writable(tmp_path_factory, ro_folder):

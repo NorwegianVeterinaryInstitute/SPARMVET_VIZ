@@ -17,7 +17,7 @@ app/
 │   ├── ui.py                   ← Static HTML/CSS shell — no reactive logic
 │   └── server.py               ← Thin orchestrator (~240 lines, ADR-045)
 │                                  Shared state: anchor_path,
-│                                  snapshot_steps, gallery_refresh_trigger,
+│                                  snapshot_steps,
 │                                  data_refresh_trigger, notification_log,
 │                                  session_processing_issues, home_state,
 │                                  active_home_subtab, home_mode, data_view,

@@ -725,6 +725,8 @@ class Bootloader:
         the answer is None: the user chooses and nothing is built or read until then. A hidden selector (a static deployment) is unchanged:
         the first available recipe when nothing is named (the case is refused at start by `_resolve_default_data_analysis_recipe`).
         "Available" means it passed the structure check (ADR-094): a rejected recipe is never silently picked."""
+        if self.default_data_analysis_recipe_name:
+            return self.default_data_analysis_recipe_name   # named and usable at start: it stays the recipe of HOME even if the gate drops it later (HOME then says it is not available)
         return initial_recipe(
             bool(self.get_data_analysis_recipe_selector().get("visible", True)),
             os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE") or None,

@@ -151,3 +151,20 @@ def test_a_recipe_that_cannot_be_read_at_all_is_rejected_and_is_not_a_waiting_re
     path.write_text(good)
     assert b.recheck_changed_data_analysis_recipes() == ["late"]
     assert "late" in b.available_data_analysis_recipes and "late" not in b.rejected_data_analysis_recipes
+
+
+def test_the_named_recipe_stays_the_recipe_of_home_after_the_gate_drops_it(tmp_path, monkeypatch):
+    """HOME says "this recipe is not available" for the recipe it was started on; the default must not become "no recipe chosen" then
+    (found by test_shiny_gate_gap, hidden selector)."""
+    dep, root = _deployment(tmp_path, default_data_analysis_recipe="late")
+    folder = root / "data_analysis_recipes"
+    write_tiny(folder, tiny_recipe("late"))
+    path = folder / "late.yaml"
+    good = path.read_text()
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    b = Bootloader()
+    assert b.get_default_data_analysis_recipe() == "late"
+    path.write_text(good + "\nbroken: [unclosed: {\n")
+    b.recheck_changed_data_analysis_recipes()
+    assert "late" in b.rejected_data_analysis_recipes
+    assert b.get_default_data_analysis_recipe() == "late"

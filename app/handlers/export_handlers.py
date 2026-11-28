@@ -12,7 +12,7 @@ from __future__ import annotations
 
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section
-# consumes: libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), app/modules/cache_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny
+# consumes: libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), app/modules/cache_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4)
 # consumes: app/modules/audit_add.py (verification_sentences: README.txt and report.qmd say how many places of an added step were user verified, FLOW-2), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
@@ -634,7 +634,8 @@ def define_export_server(input, output, session, *,
                          view_keys=None,
                          audited_plot_table=None,
                          in_audit=None,
-                         audit_run=None):
+                         audit_run=None,
+                         session_manager=None):
     """Register export-bundle + system-tools handlers.
 
     Reactive deps (kwargs):
@@ -2491,8 +2492,24 @@ def define_export_server(input, output, session, *,
                     f"{len(_unwritten)} part(s) of this export could not be written and are replaced by *_ERROR.txt files "
                     f"inside the bundle: {_listed}", _remedies), type="error", duration=None)
 
+        # S4: the bundle is handed over: the event `export` in the register of the session the view is on (what was made, on which recipe and data); the content of the bundle is
+        # slice S10. A record that cannot be written is told, and the bundle is still given.
+        _record_export(bundle_dir, export_keys)
         buf.seek(0)
         yield buf.read()
+
+    def _record_export(bundle_name: str, keys) -> None:
+        with reactive.isolate():
+            sid = _session_key()
+        if session_manager is None or not sid:
+            return
+        try:
+            session_manager.add_event(sid, "export", bundle=bundle_name, detail=f"exported the bundle {bundle_name}",
+                                      recipe_sha256=getattr(keys, "data_analysis_recipe_sha256", None), data_batch_hash=getattr(keys, "data_batch_hash", None))
+        except Exception as exc:      # noqa: BLE001 - the bundle is given anyway; the missing record is told
+            with reactive.isolate():
+                _notify("⚠️ " + notice(f"The record of this export could not be written in session {sid[:24]}",
+                                       "check that the user data folder can be written; the bundle itself is complete", exc), type="warning", duration=10)
 
     def _export_bundle_filename() -> str:
         """Generate timestamped zip filename for the export bundle."""

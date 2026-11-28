@@ -36,7 +36,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 
-from app.modules.data_import_check import Candidate, apply_import, refresh_replaced
+from app.modules.data_import_check import Candidate, apply_import, intake_of, refresh_replaced
 from app.src.bootloader import bootloader
 
 
@@ -56,7 +56,8 @@ def import_error_block(error: str):
 def define_data_import_server(input, output, session, *,
                               orchestrator, active_cfg, safe_input,
                               data_refresh_trigger=None,
-                              notification_log=None):
+                              notification_log=None,
+                              home_state=None):
     """Register the Data Import panel render handler.
 
     Parameters
@@ -66,6 +67,9 @@ def define_data_import_server(input, output, session, *,
     safe_input : callable
     data_refresh_trigger : reactive.Value[int] | None
         Increment after a successful import to invalidate plot renders.
+    home_state : reactive.Value[dict] | None
+        S4: after an Apply that passed the check, what was written is noted in `home_state["data_intake"]` (name as uploaded, hash, source "uploaded"); HOME's sync records it in the
+        register of the session. A refused Apply notes nothing.
     """
     from app.modules.notification_utils import make_notifier
     _notify = make_notifier(notification_log)
@@ -290,6 +294,11 @@ def define_data_import_server(input, output, session, *,
                 type="warning", duration=8,
             )
             return
+
+        # S4: what was written is noted for the record of the session (the upload's own name and the hash of the file as written), before the refresh makes HOME look at the data again
+        if home_state is not None and outcome.written:
+            state = home_state.get()
+            home_state.set({**state, "data_intake": {**(state.get("data_intake") or {}), **intake_of(outcome)}})
 
         # A file is replaced for every table that reads it, also when a later file could not be written: what changed is refreshed
         if refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset) and data_refresh_trigger is not None:

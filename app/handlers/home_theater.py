@@ -2002,7 +2002,7 @@ def define_server(input, output, session, *,
             return
         try:
             from app.modules.session_manager import SessionManager as _SM
-            from app.modules.session_manager import extract_primary_keys
+            from app.modules.session_manager import extract_primary_keys, data_source_of, found_on_disk_notice
             source_files = orchestrator.get_source_files(data_analysis_recipe_id)
             # One read of the data files gives both the batch hash and the per-file hashes the Restore compares (G1: a session is restored only on its own data).
             from app.modules.cache_keys import batch_hash_of as _batch_hash_of, dataset_file_hashes as _file_hashes
@@ -2035,9 +2035,16 @@ def define_server(input, output, session, *,
             new_session_id, register = "", None
             if new_msig and new_dbh and session_manager is not None:
                 try:
+                    # S4: where the files came from, recorded in the register: opened at the recipe's place, delivered by a pipeline or carried by a bundle, unless Data Import noted an upload
+                    # (`data_intake`, used for a file only while the file on disk still has the hash noted at the Apply).
                     register = session_manager.ensure_register(data_analysis_recipe_id, new_msig, new_data_files, prefer=cur.get("session_id") or None,
-                                                           recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None))
+                                                           recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None),
+                                                           source=data_source_of(orchestrator, data_analysis_recipe_id), intake=cur.get("data_intake") or None)
                     new_session_id = (register or {}).get("session_id", "")
+                    if session_manager.found_on_disk:
+                        # S4: a file at the recipe's place is not the one an earlier session was made on: said once, in the user's words (name and date first); the event is in the new session
+                        with reactive.isolate():
+                            _notify("⚠️ " + found_on_disk_notice(session_manager.found_on_disk), type="warning", duration=20)
                     _provenance_told["record"] = None
                     _skipped = [i["session_id"] for i in getattr(session_manager, "skipped_registers", [])]
                     if _skipped and _skipped != _skipped_told["ids"]:
@@ -3166,6 +3173,7 @@ def define_server(input, output, session, *,
         audited_plot_table=_audited_t3_lf,
         in_audit=_in_audit,
         audit_run=_audit_run_for_export,
+        session_manager=session_manager,
     )
 
     # ── 22-D: Session Management Panel ────────────────────────────────────────
@@ -3192,6 +3200,7 @@ def define_server(input, output, session, *,
         safe_input=safe_input,
         data_refresh_trigger=data_refresh_trigger,
         notification_log=notification_log,
+        home_state=home_state,
     )
 
 

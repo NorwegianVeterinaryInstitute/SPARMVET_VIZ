@@ -27,6 +27,23 @@ from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_ana
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 
 
+def _as_other_main_data(zip_bytes: bytes) -> bytes:
+    """The same session zip with another main data hash in its register: it has the key of the stored session but is NOT the same register (same recipe and same main data is refused, D-0743)."""
+    import io
+    import json
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            data = src.read(info)
+            if info.filename.endswith("/session.json"):
+                reg = json.loads(data)
+                reg["main_data"]["data_hash"] = "f" * 64
+                data = json.dumps(reg).encode()
+            dst.writestr(info.filename, data)
+    return out.getvalue()
+
+
 def _wait_for_copies(sm, before: set, timeout_s: float = 15.0) -> list:
     """The sessions stored since `before`, once there is at least one: the server writes the copy after the click arrives, and the
     page can be idle (`_wait_shiny`) before it did, so the store is polled until the copy is there (or the time is up)."""
@@ -46,7 +63,7 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
     sm = SessionManager(bootloader.get_location("user_data"))
     key = _seed(sm, "keep_both_panel", with_step=True)
     zip_path = tmp_path / "own_export.zip"
-    zip_path.write_bytes(sm.export_session_zip(key))
+    zip_path.write_bytes(_as_other_main_data(sm.export_session_zip(key)))
     copy_key = None
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
@@ -79,8 +96,12 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
         _show_card(page, "keep_both_panel", f"#session_restore_{session_input_id_part(copy_key)}")
 
         page.locator(f"#session_restore_{session_input_id_part(copy_key)}").click()
-        _notices(page, "restore of the copy", "Session restored", 1)
+        # the copy is made on other main data than the data now loaded (that is why Keep both was offered): D-0711, its Restore is REFUSED with a plain line,
+        # nothing is applied, and the refusal is written as an event in the copy's register
+        _notices(page, "restore of the copy", "was not restored", 1)
         _free(page, "restore of the copy")
+        events = [e for e in sm.read_register(copy_key).get("events", []) if e["kind"] == "restore"]
+        assert events and events[-1]["outcome"] == "refused", events
 
         _show_card(page, "keep_both_panel", f"#session_delete_{session_input_id_part(copy_key)}")
         page.locator(f"#session_delete_{session_input_id_part(copy_key)}").click()

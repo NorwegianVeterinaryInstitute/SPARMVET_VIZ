@@ -10,9 +10,9 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
 
 # @deps
-# provides: constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
-# consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_register.py
+# consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
 # @end_deps
 """
@@ -36,6 +36,14 @@ SESSION_FORMAT_VERSION = 7
 REGISTER_FILE = "session.json"
 AUDITS_DIR = "audits"
 _ID_RE = re.compile(r"[A-Za-z0-9_]+")
+SOURCE_RECIPE_PATH = "recipe_path"      # S4: the file was found at the place the recipe reads (its declared path, or the app's data folder for a table with no path)
+SOURCE_UPLOADED = "uploaded"            # S4: the file was written by Data Import (Apply, after the check)
+SOURCE_PIPELINE = "pipeline"            # S4: the file is delivered by a pipeline (a deployment that finds data by table name)
+SOURCE_BUNDLE = "bundle"                # S4: the file was carried by an imported bundle
+SOURCES = (SOURCE_RECIPE_PATH, SOURCE_UPLOADED, SOURCE_PIPELINE, SOURCE_BUNDLE)
+_SOURCE_WORDS = {SOURCE_RECIPE_PATH: "found at the place the recipe reads", SOURCE_UPLOADED: "uploaded in Data Import",
+                 SOURCE_PIPELINE: "delivered by the pipeline", SOURCE_BUNDLE: "carried by an imported bundle"}
+EVENT_RESTORE, EVENT_EXPORT, EVENT_DATA_KEPT, EVENT_FOUND_ON_DISK = "restore", "export", "data_kept", "found_on_disk"
 WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on an audit while the app has no input for initials (small point 3)
 
 
@@ -102,15 +110,29 @@ def _sha_of(entry) -> str:
     return str(entry or "")
 
 
-def describe_files(files: Mapping) -> dict:
-    """`{table: {"path"?, "sha256"}}` (what HOME keeps) to the register's record of each file: original name, date, size, sha256.
+def source_words(source: str | None) -> str:
+    """The plain words for a recorded source ("not recorded" for a record written before S4)."""
+    return _SOURCE_WORDS.get(source or "", "source not recorded")
 
-    The original name is the name of the file on disk; the date is the day it was last modified; the size is read when the file exists (a path that is not there gives no date and no size).
+
+def describe_files(files: Mapping, *, source: str | None = None, intake: Mapping | None = None, now: str | None = None) -> dict:
+    """`{table: {"path"?, "sha256"}}` (what HOME keeps) to the register's record of each file.
+
+    Recorded per file: `original_name` (the name of the file on disk, or the name the user uploaded when `intake` says so), `date` (the day the file was LAST MODIFIED on disk, as found:
+    for an uploaded file it is the day the app wrote it), `size`, `sha256`, `source` (see `SOURCES`; None when not known) and `recorded_at` (the MOMENT this record was made, UTC: not the file's date).
+
+    `intake` is what Data Import noted after an Apply that passed the check: `{table: {"sha256", "original_name", "source"}}`. It is used for a table only when the file now on disk still has
+    that sha256 (an upload that was changed again by hand is not labelled as an upload). A path that is not there gives no date and no size.
     """
+    now = now or now_iso()
     out = {}
     for table in sorted(files):
         entry = files[table] if isinstance(files[table], Mapping) else {"sha256": files[table]}
-        rec: dict = {"original_name": Path(str(entry.get("path") or "")).name, "date": None, "size": None, "sha256": _sha_of(entry)}
+        sha = _sha_of(entry)
+        noted = (intake or {}).get(table) or {}
+        taken = bool(noted) and bool(sha) and noted.get("sha256") == sha
+        rec: dict = {"original_name": (noted.get("original_name") if taken else None) or Path(str(entry.get("path") or "")).name, "date": None, "size": None, "sha256": sha,
+                     "source": (noted.get("source") if taken else None) or source, "recorded_at": now}
         path = entry.get("path")
         if path and Path(path).exists():
             stat = Path(path).stat()
@@ -118,6 +140,13 @@ def describe_files(files: Mapping) -> dict:
             rec["size"] = stat.st_size
         out[table] = rec
     return out
+
+
+def file_words(rec: Mapping | None) -> str:
+    """How a recorded file is named to the user: the name and the date first, the short hash after ("amr.tsv, 2026-11-28, hash 285eec6e"). Hashes never identify data alone (D-0724)."""
+    if not rec:
+        return "no such file"
+    return f"{rec.get('original_name') or '?'}, {rec.get('date') or 'no date'}, hash {str(rec.get('sha256') or '?')[:8]}"
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -133,7 +162,7 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
 
 
 def _metadata_record(version_id: str, record: dict, now: str) -> dict:
-    return {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256")}}
+    return {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256", "source")}}
 
 
 LABEL_MAX = 120      # PROVISIONAL: the longest default label
@@ -155,12 +184,12 @@ def audit_display_name(register: dict, audit: dict) -> str:
 
 
 def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: str | None = None, session_id: str | None = None, now: str | None = None,
-                 recipe_name: str | None = None) -> dict:
+                 recipe_name: str | None = None, source: str | None = None, intake: Mapping | None = None) -> dict:
     """A new register for `recipe_id` on the data files `files` (`{table: {"path", "sha256"}}`). Revision 0: the first write makes it 1.
 
     `label` None: the default label (`default_label` of `recipe_name`, else the recipe id, and the main files); "" is a label the user chose to leave empty."""
     now = now or now_iso()
-    described = describe_files(files)
+    described = describe_files(files, source=source, intake=intake, now=now)
     main = {t: {**described[t], "stored": False} for t in main_tables(described)}      # `stored`: a copy is kept in the app's store (not built: slice of the store, so it is False)
     register: dict = {
         "schema_version": SESSION_FORMAT_VERSION,
@@ -193,7 +222,7 @@ def current_metadata(register: dict) -> dict | None:
     return next((v for v in register.get("metadata_versions") or [] if v.get("id") == want), None)
 
 
-def note_metadata(register: dict, files: Mapping, now: str | None = None) -> bool:
+def note_metadata(register: dict, files: Mapping, now: str | None = None, *, source: str | None = None, intake: Mapping | None = None) -> bool:
     """Record a change of the metadata file: when the metadata of `files` differs from the current version a new version and a `metadata_update` event are added (the session, its audits
     and its steps stay: the metadata is the part that is updated, M723 to M726). Returns True when something was recorded. The rules of the update itself (ids checked again, steps applied again,
     steps set aside) are slice S6 and are not here."""
@@ -202,9 +231,9 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None) -> boo
     if METADATA_ID not in files:
         if cur is None or cur.get("sha256") is None:
             return False
-        new = {"original_name": None, "date": None, "size": None, "sha256": None}      # the file is gone: recorded as a version with no file, never silently
+        new = {"original_name": None, "date": None, "size": None, "sha256": None, "source": None}      # the file is gone: recorded as a version with no file, never silently
     else:
-        new = describe_files({METADATA_ID: files[METADATA_ID]})[METADATA_ID]
+        new = describe_files({METADATA_ID: files[METADATA_ID]}, source=source, intake=intake, now=now)[METADATA_ID]
     if cur is not None and cur.get("sha256") == new["sha256"]:
         return False
     versions = register.setdefault("metadata_versions", [])
@@ -363,12 +392,8 @@ def update_register(session_dir: Path, change: Callable[[dict], object], *, crea
     raise last
 
 
-def find_registers(root: Path, recipe_id: str, main_data_hash: str, skipped: list | None = None) -> list[dict]:
-    """The registers under `root` (the sessions folder) of this recipe on this main data, the one touched last first.
-
-    A folder that cannot be read, that holds a file of another format or whose recorded id is not its folder name is never handed out. It is not skipped in silence: when `skipped` is a
-    list, each one is added to it as `{"session_id": folder name, "reason": plain line}` so that the caller can tell the user (the session panel lists them too).
-    """
+def registers_of_recipe(root: Path, recipe_id: str, skipped: list | None = None) -> list[dict]:
+    """The registers under `root` of this recipe, whatever their data, the one touched last first. `skipped` collects what was not used, as in `find_registers`."""
     found = []
     root = Path(root)
     if not root.exists():
@@ -382,8 +407,36 @@ def find_registers(root: Path, recipe_id: str, main_data_hash: str, skipped: lis
             continue
         if register is None or register.get("data_analysis_recipe_id") != recipe_id:
             continue
-        if (register.get("main_data") or {}).get("data_hash") != main_data_hash:
-            continue
         found.append(register)
     found.sort(key=lambda r: (r.get("events") or [{}])[-1].get("at", "") or r.get("created_at", ""), reverse=True)
     return found
+
+
+def find_registers(root: Path, recipe_id: str, main_data_hash: str, skipped: list | None = None) -> list[dict]:
+    """The registers under `root` (the sessions folder) of this recipe on this main data, the one touched last first.
+
+    A folder that cannot be read, that holds a file of another format or whose recorded id is not its folder name is never handed out. It is not skipped in silence: when `skipped` is a
+    list, each one is added to it as `{"session_id": folder name, "reason": plain line}` so that the caller can tell the user (the session panel lists them too).
+    """
+    return [r for r in registers_of_recipe(root, recipe_id, skipped) if (r.get("main_data") or {}).get("data_hash") == main_data_hash]
+
+
+def found_on_disk(earlier: dict, now_files: Mapping) -> list[dict]:
+    """What the files found at the recipe's place are, against the register `earlier` of the same recipe: the main tables whose file there is NOT the one the register recorded.
+
+    `now_files` is `describe_files` of the files now on disk (it carries the source). A table counts when the register recorded it, the file now has another sha256, and the file now
+    was not written by an upload (an upload is a change the user made in the app; this is for a file changed outside it). Returns `[{"table", "recorded": record, "found": record}]`,
+    sorted by table; empty when nothing differs. The metadata is not compared (it is updatable, M723). One detector for "the file there is not the one of the session": it uses the
+    same per-file hashes as `data_problem`.
+    """
+    problem = data_problem(earlier, now_files)      # the S1 detector: the hash of the main data and the per-file hashes
+    if problem is None or problem["reason"] != "differs":
+        return []
+    recorded = ((earlier.get("main_data") or {}).get("files") or {})
+    out = []
+    for table in problem["tables"]:
+        found = now_files.get(table)
+        if table not in recorded or not found or not found.get("sha256") or found.get("source") == SOURCE_UPLOADED:
+            continue
+        out.append({"table": table, "recorded": dict(recorded[table]), "found": dict(found)})
+    return out

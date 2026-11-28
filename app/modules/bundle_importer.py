@@ -2,7 +2,7 @@
 
 # @deps
 # provides: function:import_bundle, function:read_effective_run, class:ImportResult, class:LegResult, class:BundleImportError
-# consumes: app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/cache_keys.py (engine_fingerprint), app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe, ADR-077), app/modules/session_manager.py (SessionManager), app/modules/orchestrator.py (DataOrchestrator.get_source_files — the file read is the file hashed), app/src/bootloader.py (get_imports_dir)
+# consumes: app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/cache_keys.py (engine_fingerprint), app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe, ADR-077), app/modules/session_manager.py (SessionManager), app/modules/orchestrator.py (DataOrchestrator.get_source_files — the file read is the file hashed), app/src/bootloader.py (get_imports_dir), app/modules/session_register.py (SOURCE_BUNDLE, EVENT_DATA_KEPT: S4, the source and the event of an imported bundle's data)
 # consumed_by: app/handlers/export_handlers.py (define_export_server — Import control in the Export panel), app/tests/test_bundle_importer.py
 # note: the import makes the register of the imported recipe on the bundle's data (SessionManager.ensure_register, S1)
 # doc: .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/reproducible_export_design.md
@@ -57,6 +57,7 @@ from app.modules.data_analysis_recipe_validator import engine_load_problems
 from app.modules.error_notice import notice
 from app.modules.orchestrator import IMPORT_DATA_FOLDER, DataOrchestrator
 from app.modules.session_manager import SessionManager
+from app.modules.session_register import EVENT_DATA_KEPT, SOURCE_BUNDLE
 
 
 class BundleImportError(ValueError):
@@ -318,7 +319,11 @@ def import_bundle(zip_bytes: bytes, *, bootloader) -> ImportResult:
     file_hashes = dataset_file_hashes(source_files)
     try:
         register = sm.ensure_register(
-            imported_id, local_recipe_sha256_this, {k: {"path": str(v), "sha256": file_hashes[k]} for k, v in source_files.items()})
+            imported_id, local_recipe_sha256_this, {k: {"path": str(v), "sha256": file_hashes[k]} for k, v in source_files.items()}, source=SOURCE_BUNDLE)
+        if sm.created_register:
+            # S4: the data of an import is kept by the app, in the folder of this import (it is written there at import); the register says so, and that nothing is in the store (S5)
+            sm.add_event(register["session_id"], EVENT_DATA_KEPT, place=f"imports folder: {imported_id}",
+                         detail=f"{len(source_files)} data file(s) carried by the bundle are kept in the folder of this import ({imported_id}); the user's own files were not touched")
     except BaseException:
         shutil.rmtree(imports_dir / imported_id, ignore_errors=True)
         dest_recipe_path.unlink(missing_ok=True)

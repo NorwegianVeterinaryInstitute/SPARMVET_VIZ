@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key and the apply count), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts)
+# consumes: app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -28,6 +28,7 @@ from app.modules.session_manager import (
     save_data_refusal,
     session_data_refusal,
     session_metadata_change,
+    session_metadata_words,
     session_recipe_refusal,
     normalise_audit_steps,
     session_id_collisions,
@@ -305,7 +306,7 @@ def define_session_server(input, output, session, *,
     _waiting_import: dict = {}
 
     def _finish_import(on_exists: str | None, zip_bytes: bytes) -> None:
-        from app.modules.session_manager import SessionIdExists
+        from app.modules.session_manager import SessionIdExists, SessionSameRegister
         try:
             restored_key = session_manager.import_session_zip(
                 zip_bytes, limits=bootloader.get_session_import_limits(), on_exists=on_exists)
@@ -324,6 +325,10 @@ def define_session_server(input, output, session, *,
                     ui.input_action_button("session_import_replace", "Replace", class_="btn btn-outline-danger btn-sm"),
                 ),
             ))
+            return
+        except SessionSameRegister as exc:
+            # D-0743: the same recipe on the same main data is the SAME session; no keep-both, no replace (the user reuses it, or deletes it first)
+            _notify(f"❌ {exc.text}", type="error", duration=20)
             return
         except Exception as e:
             _notify(f"❌ Import failed: {e}", type="error", duration=12)
@@ -591,6 +596,15 @@ def define_session_server(input, output, session, *,
             value = finder() if finder else ""
         return value or ""
 
+    def _record_restore(session_id: str, outcome: str, detail: str, **fields) -> None:
+        """S4: the event `restore` in the register of the session, whether the Restore went through (`outcome` "restored") or was refused ("refused"); `detail` is one plain sentence.
+        A record that cannot be written is told (D-0050), never dropped in silence, and never stops the Restore."""
+        try:
+            session_manager.add_event(session_id, "restore", outcome=outcome, detail=detail, **fields)
+        except Exception as exc:      # noqa: BLE001 - the Restore itself must not fail because its record could not be written
+            _notify("⚠️ " + notice(f"The record of this Restore could not be written in session {session_id[:24]}",
+                                   "check that the user data folder can be written; the Restore itself is not affected", exc), type="warning", duration=10)
+
     def _restore_session(session_id: str) -> None:
         """Run T1/T2 restore + open T3 ghost picker notification."""
         if session_manager is None or home_state is None:
@@ -611,6 +625,7 @@ def define_session_server(input, output, session, *,
         # was edited) is NOT covered by D-0317: it keeps the warning below. PROVISIONAL wording.
         refusal = session_recipe_refusal(ghost, _open_recipe_id(), session_id)
         if refusal:
+            _record_restore(session_id, "refused", "refused: the session belongs to another recipe")
             _notify("❌ " + refusal, type="error", duration=12)
             return
 
@@ -619,6 +634,7 @@ def define_session_server(input, output, session, *,
         state = home_state.get()
         data_refusal = session_data_refusal(ghost, state.get("data_files"))
         if data_refusal:
+            _record_restore(session_id, "refused", "refused: the data now loaded is not the data of the session (nothing was applied)")
             _notify("❌ " + data_refusal, type="error", duration=20)
             return
 
@@ -632,6 +648,7 @@ def define_session_server(input, output, session, *,
         if t3_ghosts:
             save_refusal = save_data_refusal(ghost, t3_ghosts[0])
             if save_refusal:
+                _record_restore(session_id, "refused", "refused: the save was not made on the data of the session (nothing was applied)")
                 _notify("❌ " + save_refusal, type="error", duration=20)
                 return
 
@@ -640,7 +657,7 @@ def define_session_server(input, output, session, *,
         metadata_change = session_metadata_change(ghost, state.get("data_files"))
         if metadata_change:
             _notify("⚠️ " + notice(
-                f"This session was saved with other metadata (file {metadata_change[0]}, now {metadata_change[1]}). Its audit steps were restored and are applied again on "
+                f"This session was saved with other metadata ({session_metadata_words(ghost, state.get('data_files'))}). Its audit steps were restored and are applied again on "
                 "the data with the new metadata",
                 "check the audited tables; a step that cannot run on the new metadata shows its error where it is used"), type="warning", duration=15)
 
@@ -720,12 +737,15 @@ def define_session_server(input, output, session, *,
             saved_log = latest.get("notification_log", [])
             if saved_log and notification_log is not None:
                 notification_log.set(saved_log)
+            _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
+                            save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}))
             _notify(
                 f"✅ Session restored ({latest.get('saved_at','')[:16]}). "
                 f"{len(t3_ghosts)} save(s) available for this batch.",
                 type="message", duration=6,
             )
         else:
+            _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0)
             _notify(
                 "✅ Assembly session found. It has no saved audit steps, so nothing was restored and the audit steps in this "
                 "view are unchanged.",

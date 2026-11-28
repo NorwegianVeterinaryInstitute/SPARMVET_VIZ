@@ -28,7 +28,7 @@ from pathlib import Path
 
 from app.tests.register_seed import data_files, write_register
 from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionImportRefused, SessionManager, session_input_id_part
-from app.tests.test_session_import_safety import BIG, GOOD, KEY, Screen, _session_zip, _tree, _zip_of
+from app.tests.test_session_import_safety import BIG, GOOD, KEY, OTHER, Screen, _session_zip, _tree, _zip_of
 
 VALID_ID = re.compile(r"[A-Za-z0-9_]+")
 
@@ -41,7 +41,7 @@ def test_the_panel_renders_with_a_kept_copy(tmp_path, monkeypatch):
     """MUTATION M1 fails here: the id of the copy would hold a character Shiny refuses."""
     screen = Screen(tmp_path, monkeypatch)
     screen.upload_zip(_session_zip("original"))
-    screen.upload_zip(_session_zip("incoming"))
+    screen.upload_zip(_session_zip("incoming", main=OTHER))
     screen.run("_handle_import_keep")
     keys = sorted(s["session_id"] for s in screen.manager.list_all_sessions())
     assert len(keys) == 2
@@ -57,7 +57,7 @@ def test_the_panel_renders_with_a_kept_copy(tmp_path, monkeypatch):
 
 def test_the_copy_name_holds_only_plain_characters(sm):
     sm.import_session_zip(_session_zip(), limits=BIG)
-    copy = sm.import_session_zip(_session_zip(), limits=BIG, on_exists="keep_both")
+    copy = sm.import_session_zip(_session_zip(main=OTHER), limits=BIG, on_exists="keep_both")
     assert re.fullmatch(r"[A-Za-z0-9_:]+", copy), copy
     assert copy.startswith(KEY + "_imported_")
 

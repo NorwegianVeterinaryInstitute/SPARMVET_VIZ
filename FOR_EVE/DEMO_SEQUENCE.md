@@ -1,6 +1,6 @@
 # Order of work for the demo, and where the coordinator must stop
 
-Written 2026-11-28 by the review session from `tmpAI/coordinator/STATE_NOW.md` (PRIORITY ORDER, block M736), `tmpAI/status/PLAN_TO_GOOD_ENOUGH_2026-11-27.md` and `.claude/design/session_register.md` section 8. It sorts the demo path only, not the whole task list (413 open lines in [tasks.md](../.claude/tasks/tasks.md); 146 of them wait for you).
+Written 2026-11-28 by the review session from `tmpAI/coordinator/STATE_NOW.md` (PRIORITY ORDER, block M736), `.claude/design/studies/status_2026-11/PLAN_TO_GOOD_ENOUGH_2026-11-27.md` and `.claude/design/session_register.md` section 8. It sorts the demo path only, not the whole task list (413 open lines in [tasks.md](../.claude/tasks/tasks.md); 146 of them wait for you).
 
 Who builds: the coordinator only plans and dispatches. Builders (Sonnet) write the code, the reviewer (Sonnet) checks it. So the coordinator's model decides the quality of briefs and merges, not of the code. All steps below are DECIDED, so Opus can run steps 0 to 5 in one go. A stop is needed only where it says YOU.
 

@@ -1,4 +1,4 @@
-# copied unchanged on 2026-11-21 from tmpAI/panel/lab_step4/sci_probe.py of the main tree (not in git; written 2026-11-21 night by a step 4 viewpoint of this review); a probe, not a decision
+# copied unchanged on 2026-11-21 from .claude/design/studies/scratch_records_2026-11/panel/lab_step4/sci_probe.py of the main tree (not in git; written 2026-11-21 night by a step 4 viewpoint of this review); a probe, not a decision
 import hashlib, itertools, random
 from test_lab.anonymiser import Anonymiser, _make_hash_id
 # 1 hash collisions with 8 hex = 32 bits

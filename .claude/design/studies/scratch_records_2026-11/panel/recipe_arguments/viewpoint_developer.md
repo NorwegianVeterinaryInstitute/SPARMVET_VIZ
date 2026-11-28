@@ -1,6 +1,6 @@
 # Viewpoint of the developer: how arguments and constructions enter a recipe (2026-11-17)
 
-Role: effort, risk, test cost, build order. Not a decision; Eve decides. Labels: [read] file:line, [run] scratch run (scripts in `tmpAI/panel/recipe_arguments/developer/p1.py p2.py p3.py`), [reasoned], [estimate] (days of one builder, mine, not measured), [not checked].
+Role: effort, risk, test cost, build order. Not a decision; Eve decides. Labels: [read] file:line, [run] scratch run (scripts in `.claude/design/studies/scratch_records_2026-11/panel/recipe_arguments/developer/p1.py p2.py p3.py`), [reasoned], [estimate] (days of one builder, mine, not measured), [not checked].
 
 ## 0. What the signatures really say (the prototype question)  [run]
 

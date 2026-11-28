@@ -54,7 +54,7 @@
 | Legacy | 2 (`config/.../VIGAS-P/VIGAS_VirulenceFinder.yaml`, `assets/ref_data/.../Virulence_genes_APEC_...yaml`) | **no**: no `analysis_groups` | I found no code that reads them; not yet checked further |
 | Gallery bundles | 34 | **no**: rejected, root `plots:` (run today) | other shape: `info` (taxonomy), `data_path`, `plots`, `wrangling`; no test validates it as a recipe |
 
-**The 16 loadable recipes against the decided format** (`tmpAI/recipe_format/scan_compliance.py`, scratch, not committed; full result in `tmpAI/recipe_format/scan.json`)
+**The 16 loadable recipes against the decided format** (`.claude/design/studies/scratch_records_2026-11/recipe_format/scan_compliance.py`, scratch, not committed; full result in `.claude/design/studies/scratch_records_2026-11/recipe_format/scan.json`)
 
 | Measure | Result |
 |---|---|
@@ -66,7 +66,7 @@
 | `is_primary_key` declared | 29 schemas; 8 without (the keyless shapes and a reference table) |
 | dataset tier-2 that is silently ignored | 1: `ResFinder` in `1_test_data_ST22_dummy` (it is plotted directly by `amr_heatmap` and also an ingredient) |
 
-**What the checkers do today** (verified by reading): the validator checks `id` equals the file name and the shape of each step list (`app/modules/data_analysis_recipe_validator.py:101-140`); the loader checks renamed keys, root `plots:`, `analysis_groups`, and that each schema has `source` (`libs/utils/src/utils/config_loader.py:141-211`). Nothing reports an unknown key, a missing engine, a bad `entity`, an old name, a tier-2 list that is never applied, or an unsafe formula. Earlier probe (`tmpAI/architect/unknown_keys.py`): an unknown top-level key and a typo key give 0 problems.
+**What the checkers do today** (verified by reading): the validator checks `id` equals the file name and the shape of each step list (`app/modules/data_analysis_recipe_validator.py:101-140`); the loader checks renamed keys, root `plots:`, `analysis_groups`, and that each schema has `source` (`libs/utils/src/utils/config_loader.py:141-211`). Nothing reports an unknown key, a missing engine, a bad `entity`, an old name, a tier-2 list that is never applied, or an unsafe formula. Earlier probe (`.claude/design/studies/scratch_records_2026-11/architect/unknown_keys.py`): an unknown top-level key and a typo key give 0 problems.
 
 **Who writes recipes** (must emit the new format): Blueprint "new recipe" form (`app/handlers/blueprint_handlers.py:2614-2670`), `libs/test_lab/.../bootstrapper.py:154`, `.../scaffolder.py:182`, `assets/scripts/create_data_analysis_recipe.py:177`, `SF_create_data_analysis_recipe.py`, and the forked recipe of the export (copies the original, so it follows).
 

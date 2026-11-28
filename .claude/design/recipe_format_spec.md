@@ -315,7 +315,7 @@ Container by container:
 
 **What does not depend on order:** `input_fields` (the ingestor renames and casts, never selects by them), `joins`, `data_schemas`, `mapping`, `params`, `info`, `labels`.
 
-**What the repository contained on 2026-11-13** (scan `tmpAI/recipe_format/container_forms.py`, verified): all 307 input field entries are dictionaries; **17 containers are in list form** (7 empty `[]` written where `{}` or `{tier1: []}` belongs, 10 with content: 3 `final_contract` lists, 1 `output_fields` list, 1 flat `wrangling`, 5 flat join `steps` in fixtures); the engine skips a list-form `final_contract` silently (`orchestrator.py:59-62`), so three recipes' contracts are not applied today, and removing `final_contract` (DEC23) turns each into an explicit step whose effect on the plots is checked at migration (#78); **33 fragments carry the wrapper key** that ADR-041 prohibits (the loader removes it silently); two texts contradict ADR-041 (`rules_data_analysis_recipe_structure.md` section 8 "single `spec:` root key"; `data_analysis_recipe_data_contract_rules.md` 4.3 types), both go in the documentation sweep (#79).
+**What the repository contained on 2026-11-13** (scan `.claude/design/studies/scratch_records_2026-11/recipe_format/container_forms.py`, verified): all 307 input field entries are dictionaries; **17 containers are in list form** (7 empty `[]` written where `{}` or `{tier1: []}` belongs, 10 with content: 3 `final_contract` lists, 1 `output_fields` list, 1 flat `wrangling`, 5 flat join `steps` in fixtures); the engine skips a list-form `final_contract` silently (`orchestrator.py:59-62`), so three recipes' contracts are not applied today, and removing `final_contract` (DEC23) turns each into an explicit step whose effect on the plots is checked at migration (#78); **33 fragments carry the wrapper key** that ADR-041 prohibits (the loader removes it silently); two texts contradict ADR-041 (`rules_data_analysis_recipe_structure.md` section 8 "single `spec:` root key"; `data_analysis_recipe_data_contract_rules.md` 4.3 types), both go in the documentation sweep (#79).
 
 ### 5.1 The message carries the correction `[DECIDED, DEC08]`
 
@@ -569,7 +569,7 @@ Two forms exist for the same thing (`facet_by` at the top of the entry and insid
 | G8 | the taxonomy travels by copy into 16 of 17 ST22 plot specs through the `_meta` passthrough of ADR-083 | removed in the ST22 migration |
 | G9 | `beeswarm_sina` has an unregistered `filter_rows` that nothing applies (7.7) | GALLERY-RIGOR-1, after the tier-3 reader |
 
-**Proof that it works** (`tmpAI/recipe_format/gallery_poc.py`, scratch): all 34 examples written as standard recipes build and render through the app's own path (ConfigManager, DataOrchestrator, VizFactory); 22 previews are pixel-identical, 10 differ only in size, 2 differ by jitter (0.9 % and 2.6 % of the pixels).
+**Proof that it works** (`.claude/design/studies/scratch_records_2026-11/recipe_format/gallery_poc.py`, scratch): all 34 examples written as standard recipes build and render through the app's own path (ConfigManager, DataOrchestrator, VizFactory); 22 previews are pixel-identical, 10 differ only in size, 2 differ by jitter (0.9 % and 2.6 % of the pixels).
 
 **Design** `[DECIDED, DEC47]`:
 

@@ -547,7 +547,7 @@ Short rule from the sources: a list of what is allowed works better than a list 
 
 #### 2. What Polars can reach beyond the data (installed Polars 1.40.1, run)
 
-Method: I listed the module names and the `Expr` members and namespaces, then called your own functions `refused_members()` and `_allowed()`. Script: `tmpAI/panel/formula_safety/introspect.py` (scratch).
+Method: I listed the module names and the `Expr` members and namespaces, then called your own functions `refused_members()` and `_allowed()`. Script: `.claude/design/studies/scratch_records_2026-11/panel/formula_safety/introspect.py` (scratch).
 
 **At module level (`pl.<name>`).** The app allows 38 names (`MODULE_FUNCTIONS`, `formula_check.py:55-62`). The other 161 callables of `pl` are refused by the check, including all of these:
 - Reading files: `read_csv`, `read_parquet`, `read_json`, `read_ndjson`, `read_excel`, `read_ods`, `read_avro`, `read_ipc`, `read_delta`, `read_database`, `read_database_uri`, `read_lines`, `read_clipboard`.
@@ -648,7 +648,7 @@ I did not test (b) or (c) on the formulas. The formulas are illustrations I wrot
 
 #### 4. Test idea: hostile formulas
 
-Method: `tmpAI/panel/formula_safety/hostile.py` (scratch). I called only `formula_problems()` from `libs/utils/src/utils/formula_check.py`. I did not evaluate any of these. Result for each line: REFUSED or ACCEPTED by today's check.
+Method: `.claude/design/studies/scratch_records_2026-11/panel/formula_safety/hostile.py` (scratch). I called only `formula_problems()` from `libs/utils/src/utils/formula_check.py`. I did not evaluate any of these. Result for each line: REFUSED or ACCEPTED by today's check.
 
 The test should assert that every line marked "must be refused" is refused. Lines marked ACCEPTED are the gap list.
 
@@ -771,6 +771,6 @@ Files used (all read-only except my scratch in `.claude/design/studies/scratch_r
 - `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/libs/utils/tests/test_formula_reads_no_outside_data.py`
 - `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/design/recipe_format_spec.md`
 - `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/design/studies/scratch_records_2026-11/panel/recipe_arguments/REPORT_for_eve.md`
-- Scratch scripts: `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/tmpAI/panel/formula_safety/introspect.py` and `.../hostile.py`
+- Scratch scripts: `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/design/studies/scratch_records_2026-11/panel/formula_safety/introspect.py` and `.../hostile.py`
 
 Since this chapter was written: `pl.Object` is refused in formulas (D-0230) and `pl.element()` / `pl.field()` are allowed after a security review (D-0231); three more types that crash the JSON-decoding member are asked of Eve.

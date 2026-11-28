@@ -21,7 +21,7 @@
 - :555 describes the old compact bundle as the state "before the conversion" (history, labelled as such).
 - :563 G3 (validate the example as a recipe): done (gallery_manager.py:85, gallery_examples.py:40).
 - :567 G7 (tag strip generated from taxonomy): generated at write time (gallery_manager.py:203; convert:168-180); not checked at runtime.
-- :571 "22 previews pixel-identical, 10 differ only in size, 2 jitter" (proof-of-concept, scratch tmpAI/recipe_format/gallery_poc.py): not verified (C5).
+- :571 "22 previews pixel-identical, 10 differ only in size, 2 jitter" (proof-of-concept, scratch .claude/design/studies/scratch_records_2026-11/recipe_format/gallery_poc.py): not verified (C5).
 - :575-579 D1-D7: consistent with code (D4 check at rebuild, start, tests: gallery_manager.py:95-161; app/tests/test_gallery_full_check.py).
 - :577 D3: "the cheat sheet ... read it or are generated from it": the cheatsheet is neither (no code reads or writes it). DIFFERENT (B3).
 - :581 GP01-GP06: matches recipe_check.py:1249-1282. GP05 is not run on the submit path (B21).
@@ -261,7 +261,7 @@ C2. No test run, no app run, no render. What the screen shows is reasoned from t
 C3. Whether the committed preview_plot.png files equal a fresh render of the current recipes (needs assets/scripts/gallery_previews.py). Not run.
 C4. Whether the committed gallery_index.json equals a rebuild now (test app/tests/test_gallery_full_check.py:90-100 would say; not run).
 C5. The index generated_at date vs the conversion decision date (G18): cause not determined.
-C6. Picture sizes and content: not inspected (the 960x600 claim, recipe_format_spec.md:565, not checked). The claims in recipe_format_spec.md:571 (22 identical pictures, 10 size only, 2 jitter) are a scratch result (tmpAI/recipe_format/gallery_poc.py), not verified.
+C6. Picture sizes and content: not inspected (the 960x600 claim, recipe_format_spec.md:565, not checked). The claims in recipe_format_spec.md:571 (22 identical pictures, 10 size only, 2 jitter) are a scratch result (.claude/design/studies/scratch_records_2026-11/recipe_format/gallery_poc.py), not verified.
 C7. Icon characters: cheatsheet and recipe_spec.yaml display the same glyphs; byte identity (e.g. variation selectors) not compared.
 C8. External links and dead-link status (D-0379): no network use; not checked. Links per file not enumerated.
 C9. Engine and loader internals (ConfigManager, DataOrchestrator, PlotEngines, the plot library): not read. Which recipe keys they read (id, null_values, strip, input_fields, tier1, plot ui_label, description) is [R] only.

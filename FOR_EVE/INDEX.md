@@ -11,18 +11,18 @@ All links are relative: click them in VS Code. Last updated 2026-11-28. When a s
 
 ## 2. What you still have to answer
 - [Questions for you: ONE list, by priority (kept up to date by the coordinator)](QUESTIONS.md)
-- [The return list (50+ points, none blocks)](../tmpAI/status/FOR_HER_RETURN.md)
-- [Gallery questions](../tmpAI/status/QUESTIONS_GALLERY_2026-11-26.md)
-- [HOME questions (older; most are answered)](../tmpAI/status/QUESTIONS_HOME_2026-11-26.md)
+- [The return list (50+ points, none blocks)](../.claude/design/studies/status_2026-11/FOR_HER_RETURN.md)
+- [Gallery questions](../.claude/design/studies/status_2026-11/QUESTIONS_GALLERY_2026-11-26.md)
+- [HOME questions (older; most are answered)](../.claude/design/studies/status_2026-11/QUESTIONS_HOME_2026-11-26.md)
 
 ## 3. Designs and decisions to read
 - [The session register (design, decided 2026-11-28)](../.claude/design/session_register.md) (on branch `task/register-s1` until merged)
 - [Where a session's data lives: the options](../.claude/design/studies/sessions_bring_their_data/OPTIONS.md)
-- [Where the app writes today](../tmpAI/panel/app_root/WHERE_THE_APP_WRITES.md)
-- [The audit flow: behaviour](../tmpAI/panel/review_queue/BEHAVIOUR.md)
-- [The audit log: design](../tmpAI/panel/audit_log/DESIGN_FOR_THE_OWNER.md)
-- [The pair-table ids: options](../tmpAI/demo_upload_study/PAIR_TABLE_IDS_OPTIONS.md)
-- [What happens today with your demo upload case](../tmpAI/demo_upload_study/WHAT_HAPPENS_TODAY.md)
+- [Where the app writes today](../.claude/design/studies/scratch_records_2026-11/panel/app_root/WHERE_THE_APP_WRITES.md)
+- [The audit flow: behaviour](../.claude/design/studies/scratch_records_2026-11/panel/review_queue/BEHAVIOUR.md)
+- [The audit log: design](../.claude/design/studies/scratch_records_2026-11/panel/audit_log/DESIGN_FOR_THE_OWNER.md)
+- [The pair-table ids: options](../.claude/design/studies/demo_upload_study_2026-11/PAIR_TABLE_IDS_OPTIONS.md)
+- [What happens today with your demo upload case](../.claude/design/studies/demo_upload_study_2026-11/WHAT_HAPPENS_TODAY.md)
 
 ## 4. What is built, what is guarded, what is limited
 - [Guardrails of HOME and the audit](../.claude/design/home_guardrails.md)
@@ -30,7 +30,7 @@ All links are relative: click them in VS Code. Last updated 2026-11-28. When a s
 - [Current limits of the app](../.claude/design/current_limits.md)
 
 ## 5. Plans
-- [The plan to "good enough"](../tmpAI/status/PLAN_TO_GOOD_ENOUGH_2026-11-27.md)
+- [The plan to "good enough"](../.claude/design/studies/status_2026-11/PLAN_TO_GOOD_ENOUGH_2026-11-27.md)
 - [The decision ledger](../.claude/knowledge/decision_ledger.md)
 - [The agent channel](../tmpAI/agent_channel.md)
 

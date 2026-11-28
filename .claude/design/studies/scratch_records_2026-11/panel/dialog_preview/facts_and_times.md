@@ -1,6 +1,6 @@
 # DIALOG-PREVIEW-COST-1: facts and times for "can the user check the other plots and tables while the audit dialog is open?"
 
-Date 2026-11-16, branch `feat/recipe-format-1`, HEAD `11c7ca5e`. Read-only: nothing tracked was changed. Scripts and raw numbers: `tmpAI/panel/dialog_preview/measure.py`, `m1.json` (recipe data as it is), `m10.json` (10 times the rows), `run10.log`, scratch data `x10/`. The scripts reuse `tmpAI/panel/audit_model/common.py` and `engine.py`.
+Date 2026-11-16, branch `feat/recipe-format-1`, HEAD `11c7ca5e`. Read-only: nothing tracked was changed. Scripts and raw numbers: `.claude/design/studies/scratch_records_2026-11/panel/dialog_preview/measure.py`, `m1.json` (recipe data as it is), `m10.json` (10 times the rows), `run10.log`, scratch data `x10/`. The scripts reuse `.claude/design/studies/scratch_records_2026-11/panel/audit_model/common.py` and `engine.py`.
 Labels: READ = I read it in the file named. RAN = I ran it, numbers below. REASONED = my inference, steps given. NOT RUN = said at the end.
 
 ## 1. What is decided or written about the dialog (READ)

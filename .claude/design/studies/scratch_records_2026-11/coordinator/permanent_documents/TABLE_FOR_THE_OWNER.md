@@ -504,16 +504,16 @@ The appendix is generated from the scan (RUN) and follows below.
 ### Loose documents in tmpAI/panel/ (your words and question pages)
 
 - tmpAI/panel/DEMO_BRANCH_PLAN_2026-11-18.md: 82
-- tmpAI/panel/QUESTIONS_SORTED_2026-11-19.md: 111
+- .claude/design/studies/scratch_records_2026-11/panel/QUESTIONS_SORTED_2026-11-19.md: 111
 - tmpAI/panel/QUESTIONS_for_eve_2026-11-18.md: 363
-- tmpAI/panel/READINESS_for_demo_2026-11-18.md: 50
-- tmpAI/panel/READINESS_for_demo_2026-11-18_v2.md: 67
+- .claude/design/studies/scratch_records_2026-11/panel/READINESS_for_demo_2026-11-18.md: 50
+- .claude/design/studies/scratch_records_2026-11/panel/READINESS_for_demo_2026-11-18_v2.md: 67
 - tmpAI/panel/brief_joins_gallery.md: 21
 - tmpAI/panel/brief_na_default_formulas.md: 18
 - tmpAI/panel/brief_round4.md: 28
 - tmpAI/panel/brief_round5.md: 40
 - tmpAI/panel/brief_view_vs_export.md: 18
-- tmpAI/panel/proposals_for_eve.md: 455
-- tmpAI/panel/viz_plan_for_eve.md: 85
+- .claude/design/studies/scratch_records_2026-11/panel/proposals_for_eve.md: 455
+- .claude/design/studies/scratch_records_2026-11/panel/viz_plan_for_eve.md: 85
 
 The old-material groups of section 2c are not listed file by file (about 560 files); the scan data is in tmpAI/coordinator/permanent_documents/scratch/ if you want it.

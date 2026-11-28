@@ -3,7 +3,7 @@
 > **HISTORICAL, see `.claude/design/home_audit_what_is_true_now.md` (2026-11-26).** This is a dated record. Where it speaks of plots as the scope of a step ("This plot only / All plots / All plots except", per-plot stacks, a propagation dialog), of "My view", of "the plot's table" or "plot data", or of an audit that is written only at T3, the page "what is true now" and the ledger lines D-0662 to D-0667 win; nothing below is edited.
 
 **Status: DECIDED by Eve, 2026-11-12 ("Ok proposal"); registered in `home_audit_steps.md` section 19.** Replaces the options A/B for the caption count of a plot whose table has no key (review SC2).
-**Evidence classes:** verified = run (`tmpAI/architect/attrition_demo.py`, real registered actions on the stored original stage); external = web search (standard mode, not read in full); reasoned.
+**Evidence classes:** verified = run (`.claude/design/studies/scratch_records_2026-11/architect/attrition_demo.py`, real registered actions on the stored original stage); external = web search (standard mode, not read in full); reasoned.
 
 ## The problem
 The caption says "n = 38 samples after exclusions". An aggregated plot (counts per country and year) has no key column in its table, and a later step can remove whole groups, so any single number can be wrong. Eve's idea: report **what each step changed, before and after**, instead of one absolute number.

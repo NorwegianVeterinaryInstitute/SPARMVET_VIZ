@@ -1,6 +1,6 @@
 # RUN_FACTS: can the help stay open beside the screen (run 2026-11-21)
 
-Method: app started on port 8765 with SPARMVET_APP_FEATURES=qa, headless Chromium (Playwright), windows 1100x800 and 1920x1080. App stopped at the end (by its PID). Scripts: tmpAI/panel/help_beside/check_scratch/run.py, run2.py, run3.py, run4.py, run5.py, run6.py. Raw values: out.json, out2.json, out6.json in the same folder.
+Method: app started on port 8765 with SPARMVET_APP_FEATURES=qa, headless Chromium (Playwright), windows 1100x800 and 1920x1080. App stopped at the end (by its PID). Scripts: .claude/design/studies/scratch_records_2026-11/panel/help_beside/check_scratch/run.py, run2.py, run3.py, run4.py, run5.py, run6.py. Raw values: out.json, out2.json, out6.json in the same folder.
 RUN = measured in this run. NOT VERIFIED = not measured.
 Note: the workspace pills in this checkout read Home, Blueprint Architect, Test Lab, Gallery.
 

@@ -1,0 +1,98 @@
+WHOLE_PICTURE.md 35 D-0050 EXACT EVE :: No silent error that is the rule.
+WHOLE_PICTURE.md 36 D-0450 EXACT EVE :: Sorry do not get wrong results because we did not select the correct scope
+WHOLE_PICTURE.md 37 D-0512 EXACT EVE :: remember we are data agnostic so sample id is the example
+WHOLE_PICTURE.md 37 D-0077 EXACT EVE :: All recipes need to work
+WHOLE_PICTURE.md 38 D-0500 EXACT EVE :: well the problem is that the user might not be the author
+WHOLE_PICTURE.md 38 D-0495 EXACT EVE :: blueprint aim is an ide to build recipes
+WHOLE_PICTURE.md 39 D-0508 EXACT EVE :: YES the story of is what I want to show - this is why I wanted the lineages
+WHOLE_PICTURE.md 40 D-0065 EXACT EVE :: We aim for one source of truth.
+WHOLE_PICTURE.md 41 D-0521 EXACT EVE :: I would prefer to have the big line done as fast as possible
+WHOLE_PICTURE.md 41 D-0255 EXACT EVE :: no special treatment of files for the demo
+WHOLE_PICTURE.md 43 D-0508 EXACT EVE :: could we detect those cases and inform about the possible got you
+WHOLE_PICTURE.md 43 D-0501 EXACT EVE :: the load of warnings that the user would just ignore
+WHOLE_PICTURE.md 59 D-0490 EXACT EVE :: something like that
+WHOLE_PICTURE.md 106 D-0093 EXACT EVE :: the user need to choose at which point (node) to apply
+WHOLE_PICTURE.md 106 D-0508 EXACT EVE :: but ok we tick low (early) near the original table
+WHOLE_PICTURE.md 106 D-0508 EXACT EVE :: the user will have to learn that its not the sample that stays but where the change is applied that 
+WHOLE_PICTURE.md 107 D-0508 EXACT EVE :: Id rather the check is more where you apply it
+WHOLE_PICTURE.md 108 D-0322 EXACT EVE :: A : for now yes only filter and drops
+WHOLE_PICTURE.md 109 D-0341 EXACT EVE :: A - but then we need to be able to add it as a step at the correct place in audit
+WHOLE_PICTURE.md 110 D-0507 EXACT EVE :: the old things that exist are taken again because they are not build
+WHOLE_PICTURE.md 112 D-0501 EXACT EVE :: So I think we are complicating a lot of our work putting warnings that should not be there
+WHOLE_PICTURE.md 550 D-0514 EXACT EVE :: Why Tier 2 refuses ? its still data wrangling
+WHOLE_PICTURE.md 561 D-0528 EXACT EVE :: we cannot take choices for the user because it depends on the user context
+WHOLE_PICTURE.md 561 D-0093 EXACT EVE :: the user need to choose at which point (node) to apply
+WHOLE_PICTURE.md 568 D-0355 MISS EVE :: the user need to choose at which point (node) to apply
+WHOLE_PICTURE.md 568 D-0501 MISS EVE :: Id rather the check is more where you apply it
+WHOLE_PICTURE.md 572 D-0508 EXACT EVE :: the user will have to learn a bit of datascience
+WHOLE_PICTURE.md 579 D-0528 EXACT EVE ::  must be removed
+WHOLE_PICTURE.md 579 D-0322 EXACT EVE :: A : for now yes only filter and drops
+GOALS_REVIEW.md 40 D-0050 EXACT EVE :: No silent error that is the rule.
+GOALS_REVIEW.md 41 D-0450 EXACT EVE :: Sorry do not get wrong results because we did not select the correct scope
+GOALS_REVIEW.md 42 D-0512 EXACT EVE :: remember we are data agnostic so sample id is the example
+GOALS_REVIEW.md 42 D-0077 EXACT EVE :: All recipes need to work
+GOALS_REVIEW.md 43 D-0500 EXACT EVE :: well the problem is that the user might not be the author
+GOALS_REVIEW.md 43 D-0498 EXACT EVE :: I think in this case if a recipe is done correctly you can ensure that the user can do correct choic
+GOALS_REVIEW.md 43 D-0495 EXACT EVE :: blueprint aim is an ide to build recipes
+GOALS_REVIEW.md 44 D-0508 EXACT EVE :: YES the story of is what I want to show - this is why I wanted the lineages
+GOALS_REVIEW.md 45 D-0108 EXACT EVE :: our role is to diliver an app that is well developped architecture wise
+GOALS_REVIEW.md 45 D-0065 EXACT EVE :: We aim for one source of truth.
+GOALS_REVIEW.md 45 D-0125 EXACT EVE :: 1. ok.
+GOALS_REVIEW.md 46 D-0507 EXACT EVE :: I think we should maybe use a good thinking model to have the abiity to see the whole picture on how
+GOALS_REVIEW.md 46 D-0521 EXACT EVE :: I would prefer to have the big line done as fast as possible
+GOALS_REVIEW.md 46 D-0255 EXACT EVE :: no special treatment of files for the demo
+GOALS_REVIEW.md 46 D-0370 EXACT EVE :: so agreed I will do the demo in 2 weeks
+GOALS_REVIEW.md 51 D-0292 EXACT EVE :: Maybe we should just simplify - all plots included in the export
+GOALS_REVIEW.md 51 D-0410 EXACT EVE :: we simplify
+GOALS_REVIEW.md 58 D-0508 EXACT EVE :: could we detect those cases and inform about the possible got you
+GOALS_REVIEW.md 58 D-0501 EXACT EVE :: that would also avoid the load of warnings that the user would just ignore
+GOALS_REVIEW.md 59 D-0355 EXACT EVE :: That is the choice of the user - because the user decide the scope
+GOALS_REVIEW.md 59 D-0499 EXACT EVE :: yes the user may unthink he is responsible of its choice
+GOALS_REVIEW.md 59 D-0450 EXACT EVE :: Sorry do not get wrong results because we did not select the correct scope
+GOALS_REVIEW.md 60 D-0516 EXACT EVE :: Id like the tier 3 to be defined in the same way tier 1 and 2 are defined - it does not makes sence 
+GOALS_REVIEW.md 60 D-0518 EXACT EVE :: I am just wondering of how to make it navigate
+GOALS_REVIEW.md 61 D-0521 EXACT EVE :: I would prefer to have the big line done as fast as possible
+GOALS_REVIEW.md 61 D-0268 EXACT EVE :: study in details in others when necessary - implementation time is not really an important factor as
+GOALS_REVIEW.md 62 D-0389 EXACT EVE :: if you need to redo the analysis then you will need to re-upload the recipe
+GOALS_REVIEW.md 62 D-0324 EXACT EVE :: The original recipe can be added for baseline BUT it need to be clear for the user which one is whic
+GOALS_REVIEW.md 63 D-0077 EXACT EVE :: All recipes need to work
+GOALS_REVIEW.md 63 D-0498 EXACT EVE :: if a recipe is done correctly you can ensure that the user can do correct choices
+GOALS_REVIEW.md 63 D-0500 EXACT EVE :: I am afraid there is no perfect solution and that we must adopt a tradeoff here.
+GOALS_REVIEW.md 64 D-0508 EXACT EVE :: the user will have to learn that its not the sample that stays but where the change is applied that 
+GOALS_REVIEW.md 64 D-0528 EXACT EVE :: Our role is to provide the tool, the reproducibility, transparency, reliability
+GOALS_REVIEW.md 88 D-0056 EXACT EVE :: Fixed 0 by default fixed and simple
+GOALS_REVIEW.md 134 D-0499 EXACT EVE :: he wants to show the poor quality sample for the quality results but remove the bad sample from all 
+GOALS_REVIEW.md 146 D-0194 EXACT EVE :: my most frequent use case is the sample is bad
+GOALS_REVIEW.md 146 D-0415 EXACT EVE :: all the data
+GOALS_REVIEW.md 150 D-0314 IN-LINE-OTHER-FIELD EVE :: Remove step
+GOALS_REVIEW.md 167 D-0415 EXACT EVE :: All the data
+GOALS_REVIEW.md 173 D-0509 EXACT EVE :: the T1 includes the join whith metadata that allows to modiffy at the join keeping the raw data unch
+GOALS_REVIEW.md 173 D-0510 EXACT EVE :: join with metadata must be done at T1 that would simplify removing of samples by key no
+GOALS_REVIEW.md 174 D-0346 MISS EVE :: this result only
+GOALS_REVIEW.md 203 D-0500 EXACT EVE :: the key declaration is a good practice (and we need to ensure that blueprint encourages it)
+GOALS_REVIEW.md 203 D-0498 EXACT EVE :: do not use same column names for different meanings - declare what is ID key
+GOALS_REVIEW.md 207 D-0500 EXACT EVE :: well the problem is that the user might not be the author
+GOALS_REVIEW.md 216 D-0498 MISS EVE :: one name, one meaning
+GOALS_REVIEW.md 217 D-0271 EXACT EVE :: we do changes to blueprint and lab after - we focus on home and gallery
+GOALS_REVIEW.md 221 D-0423 MISS EVE :: do not edit the audit files outside the app
+GOALS_REVIEW.md 223 D-0461 EXACT EVE :: 1. Our limits will need to be clearly documented..
+GOALS_REVIEW.md 223 D-0423 EXACT EVE :: A - and it needs to be explained in the documentation and help
+GOALS_REVIEW.md 223 D-0404 EXACT EVE :: I am afraid that too much explanation in the ui will be too much information - and Id rather the use
+GOALS_REVIEW.md 224 D-0508 EXACT EVE :: the user will have to learn that its not the sample that stays but where the change is applied that 
+GOALS_REVIEW.md 237 D-0422 EXACT EVE :: as long as it can be saved in session in all deploymenets possibilities and exported in a directory 
+GOALS_REVIEW.md 239 D-0340 IN-LINE-OTHER-FIELD EVE :: a plain error when the directory cannot be written
+GOALS_REVIEW.md 258 D-0370 EXACT EVE :: so agreed I will do the demo in 2 weeks
+GOALS_REVIEW.md 258 D-0255 EXACT EVE :: I do not present at the end of the week: we agree on when I can present
+GOALS_REVIEW.md 325 D-0514 EXACT EVE :: Why Tier 2 refuses ? its still data wrangling
+GOALS_REVIEW.md 387 D-0314 IN-LINE-OTHER-FIELD EVE :: Remove step
+GOALS_REVIEW.md 422 D-0093 EXACT EVE :: the user need to choose at which point (node) to apply
+GOALS_REVIEW.md 422 D-0355 EXACT EVE :: That is the choice of the user - because the user decide the scope
+GOALS_REVIEW.md 422 D-0508 EXACT EVE :: but ok we tick low (early) near the original table - so by default it is propagated in the lineage
+GOALS_REVIEW.md 423 D-0508 EXACT EVE :: the user will have to learn that its not the sample that stays but where the change is applied that 
+GOALS_REVIEW.md 427 D-0508 EXACT EVE :: Id rather the check is more where you apply it - knowing it will affect the downward recipe than act
+GOALS_REVIEW.md 427 D-0501 EXACT EVE :: The count of rows removed at the plot is also a consequence when no change is applied at T3 ... so I
+GOALS_REVIEW.md 429 D-0322 EXACT EVE :: A : for now yes only filter and drops
+GOALS_REVIEW.md 431 D-0341 EXACT EVE :: this reshuffling is not critical for now but a good thing
+GOALS_REVIEW.md 433 D-0507 EXACT EVE :: right now the old things that exist are taken again because they are not build and this mixes with t
+GOALS_REVIEW.md 435 D-0501 EXACT EVE :: So I think we are complicating a lot of our work putting warnings that should not be there - because
+GOALS_REVIEW.md 435 D-0528 EXACT EVE ::  must be removed

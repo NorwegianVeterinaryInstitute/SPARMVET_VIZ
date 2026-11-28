@@ -1,6 +1,6 @@
 # Recipe versions: architect and developer viewpoint (2026-11-20)
 
-Evidence labels: READ (file:line), RAN (scratch script `tmpAI/panel/recipe_versions/architect/keys_check.py`), INFERRED (follows from the design, not run). Tags: DECIDED / CONFIRM / OPEN / MINE.
+Evidence labels: READ (file:line), RAN (scratch script `.claude/design/studies/scratch_records_2026-11/panel/recipe_versions/architect/keys_check.py`), INFERRED (follows from the design, not run). Tags: DECIDED / CONFIRM / OPEN / MINE.
 I only recommend. The owner decides.
 
 ## 0. Flags first

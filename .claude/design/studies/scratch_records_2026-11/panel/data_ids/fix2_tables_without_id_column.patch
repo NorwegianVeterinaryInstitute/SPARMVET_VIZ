@@ -1,0 +1,73 @@
+diff --git a/app/tests/test_recipe_data_one_set_of_ids.py b/app/tests/test_recipe_data_one_set_of_ids.py
+index 1c6f83ce..09ae5e86 100644
+--- a/app/tests/test_recipe_data_one_set_of_ids.py
++++ b/app/tests/test_recipe_data_one_set_of_ids.py
+@@ -87,16 +87,25 @@ def id_column_of(table):
+     return None
+ 
+ 
++def _sections(raw):
++    sections = [(n, t) for sec in ("data_schemas", "additional_datasets_schemas") for n, t in (raw.get(sec) or {}).items()]
++    if raw.get("metadata_schema"):
++        sections.append(("metadata_schema", raw["metadata_schema"]))
++    return sections
++
++
++def tables_without_id_column(raw):
++    """Names of the tables that have a data source but no id column (no `is_entity_key`, no field named `sample_id`)."""
++    return [name for name, table in _sections(raw) if (table.get("source") or {}).get("path") and id_column_of(table) is None]
++
++
+ def tables_of(raw, root=ROOT, redirect=None):
+     """{table name: (path, id column)} for the datasets of a recipe that have a readable file and a sample id.
+ 
+     `redirect` maps a file name to another path (used to run the checker on a broken copy).
+     """
+     found = {}
+-    sections = [(n, t) for sec in ("data_schemas", "additional_datasets_schemas") for n, t in (raw.get(sec) or {}).items()]
+-    if raw.get("metadata_schema"):
+-        sections.append(("metadata_schema", raw["metadata_schema"]))
+-    for name, table in sections:
++    for name, table in _sections(raw):
+         source = (table.get("source") or {}).get("path")
+         column = id_column_of(table)
+         if not source or column is None:
+@@ -185,6 +194,38 @@ def test_every_table_of_a_recipe_uses_ids_of_the_one_common_set(recipe_id):
+     assert not found, "\n".join(found)
+ 
+ 
++def _raws_of_checked():
++    out = {}
++    for sub in RECIPE_DIRS:
++        for recipe_file in sorted((ROOT / "config" / "data_analysis_recipes" / sub).glob("*.yaml")):
++            try:
++                raw = _load(recipe_file)
++            except BaseException:  # noqa: BLE001
++                continue
++            if raw.get("id") in CHECKED:
++                out[raw["id"]] = raw
++    return out
++
++
++RAWS = _raws_of_checked()
++
++
++@pytest.mark.parametrize("recipe_id", sorted(CHECKED))
++def test_no_table_with_a_data_source_lacks_an_id_column(recipe_id):
++    """A table that escaped the id check because no id column was found is a problem, named with its recipe and table."""
++    missing = tables_without_id_column(RAWS[recipe_id])
++    assert not missing, f"{recipe_id}: table(s) with a data source and no id column (declare is_entity_key): {missing}"
++
++
++def test_a_table_without_an_id_column_is_reported_not_skipped():
++    raw = {"id": "scratch", "data_schemas": {
++        "a": {"source": {"path": "a.tsv"}, "input_fields": {"sample_id": {"type": "String"}}},
++        "b": {"source": {"path": "b.tsv"}, "input_fields": {"name": {"type": "String"}}},
++        "c": {"input_fields": {"name": {"type": "String"}}},
++    }}
++    assert tables_without_id_column(raw) == ["b"], "b has a source and no id column; c has no data source and may be skipped"
++
++
+ def test_the_shipped_demo_folder_is_one_consistent_set():
+     """The demo ResFinder file is read by no recipe today; it must still hold the ids of the demo metadata."""
+     demo = ROOT / "assets" / "test_data" / "demo_high_integrity"

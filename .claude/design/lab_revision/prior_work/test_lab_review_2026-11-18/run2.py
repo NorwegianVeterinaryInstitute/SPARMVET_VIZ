@@ -1,4 +1,4 @@
-# copied unchanged on 2026-11-21 from tmpAI/panel/test_lab_review/run2.py of the main tree (not in git; file dated 2026-11-18); a run of the earlier review, not a decision
+# copied unchanged on 2026-11-21 from .claude/design/studies/scratch_records_2026-11/panel/test_lab_review/run2.py of the main tree (not in git; file dated 2026-11-18); a run of the earlier review, not a decision
 import sys
 from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
 for d in ["out_sample_id","out_Sample_ID"]:

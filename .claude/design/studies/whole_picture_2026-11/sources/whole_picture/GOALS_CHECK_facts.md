@@ -1,5 +1,5 @@
 # GOALS_CHECK_facts: independent check of part 0 of WHOLE_PICTURE.md and of GOALS_REVIEW.md (2026-11-22)
-Checked: worktree SPARMVET_VIZ_wt_goals, commit 1f82f3d3. dev head 696fe409 differs from the worktree base 781179e3 only by 4 ledger commits (git log 781179e3..dev): no code claim is stale. Scripts and raw scans: tmpAI/coordinator/whole_picture/goals_quote_scan2.txt (quote vs ledger).
+Checked: worktree SPARMVET_VIZ_wt_goals, commit 1f82f3d3. dev head 696fe409 differs from the worktree base 781179e3 only by 4 ledger commits (git log 781179e3..dev): no code claim is stale. Scripts and raw scans: .claude/design/studies/scratch_records_2026-11/coordinator/whole_picture/goals_quote_scan2.txt (quote vs ledger).
 
 VERDICT: FIX FIRST. Her quotes are almost all exact (see A). But (1) the central recommendation (28a) has the app choose the place, and her words (D-0022, D-0355, D-0093, M595) say the user chooses the scope = the places; the review shows only part of that; (2) three false or misleading facts; (3) part 0 states eleven answers as already given.
 

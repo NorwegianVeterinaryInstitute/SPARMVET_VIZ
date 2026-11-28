@@ -202,11 +202,11 @@ class TestBuildJoinStep:
         assert True not in step
 
     def test_empty_keys_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"build_join_step requires at least one key on each side"):
             build_join_step("metadata", [], [], how="inner")
 
     def test_arity_mismatch_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Key arity mismatch: 2 left key\(s\) vs 1 right key\(s\)"):
             build_join_step("metadata", ["a", "b"], ["a"], how="inner")
 
 

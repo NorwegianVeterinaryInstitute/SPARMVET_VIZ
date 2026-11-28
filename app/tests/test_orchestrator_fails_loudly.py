@@ -133,7 +133,7 @@ def test_a_join_keeps_the_declared_type_of_the_key(tmp_path, declared):
 
 
 def test_a_join_of_a_string_key_and_a_categorical_key_fails_and_says_how_to_fix_it(tmp_path):
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(Exception, match=r"The join key types differ in data analysis recipe 'tiny', join 'C', step 1") as caught:
         _build(_two_tables(tmp_path, "String", "Categorical"))
     text = f"{caught.value} {getattr(caught.value, 'tip', '')}"
     for part in ("tiny", "'C'", "step 1", "sample_id", "String", "Categorical", "'R'", "input_fields", "polars_cast"):
@@ -141,7 +141,7 @@ def test_a_join_of_a_string_key_and_a_categorical_key_fails_and_says_how_to_fix_
 
 
 def test_a_join_with_left_on_right_on_of_different_types_fails(tmp_path):
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(Exception, match=r"The join key types differ in data analysis recipe 'tiny', join 'C', step 1 .*column 'sample_id' \(left\) and 'Gene_name' \(right\)") as caught:
         _build(_two_tables(tmp_path, "String", "Categorical", right_key="Gene_name"))
     assert "key types differ" in str(caught.value) and "sample_id" in str(caught.value) and "Gene_name" in str(caught.value)
 

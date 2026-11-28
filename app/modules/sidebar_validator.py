@@ -170,7 +170,6 @@ class SidebarValidator:
                         )
                         continue
 
-                    gate = PANEL_REGISTRY[ptype]["gate_flag"]
                     # Gate-disabled panels are silently skipped — designed behavior per ADR-073.
                     # No announcement needed; the two-layer resolution is the contract.
 

@@ -127,7 +127,7 @@ def test_an_offset_on_a_column_without_a_zone_is_refused_in_plain_words_in_every
         _apply_filter_rows(f.lazy(), [row]).collect()
     assert "no time zone" in str(exc.value) and "2020-07-01 10:30:00+02:00" in str(exc.value)
     step = translate_t3_node({"node_type": "filter_row", "params": row})[0]
-    with pytest.raises(Exception) as rerun:
+    with pytest.raises(Exception, match=r"has a time zone offset, but this column has no time zone") as rerun:
         AVAILABLE_WRANGLING_ACTIONS["modif_filter"](f.lazy(), {k: v for k, v in step.items() if k != "action"}).collect()
     assert "no time zone" in str(rerun.value)
 

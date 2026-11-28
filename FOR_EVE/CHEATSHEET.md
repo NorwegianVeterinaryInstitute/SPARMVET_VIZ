@@ -2,6 +2,21 @@
 
 Pin this file. Written 2026-11-28 from `CLAUDE.md` section 4.3 and `my-mentoring/mentoring.md` section 4.
 
+## Quota 
+- avoid using MCP tool with reviewer ongoing - start new session agent for that eg. test starUML
+-   -   **Opus coordinator:**routine work. Clear tasks with decided briefs, builders return pass/fail, merges one at a time, records.
+    -   **Switch to Fable, or run a Fable session:**
+        -   when the decision panel has to synthesise an open choice;
+        -   when the reviewer finds records contradicting each other;
+        -   when a bug crosses several files and the Opus coordinator has missed it twice;
+        -   when requirements are ambiguous and a new design is needed;
+        -   when the Opus coordinator repeats questions or forgets decisions.
+-   On effort, start at high for the first batch. The coordinator's mistakes are expensive: a wrong brief wastes a builder run. If a few batches show no missed decisions or checks, drop to medium. The howto (§9, "Panel viewpoints on Opus, and measuring") already asks a scribe to log model, quota percent and mistakes caught per week. That log gives the evidence, so keep it.
+-   I can sort the open tasks into "Opus is fine" and "needs Fable" if you want. 
+
+## Which model coordinates (details: [HOW_TO_COORDINATE.md](HOW_TO_COORDINATE.md))
+- Opus (effort high, medium later): decided work, clear briefs, merges. Fable: open choices needing a panel, contradicting records, a bug across many files missed twice. Switch only between phases, in a new session. Workers never change with the coordinator's model.
+
 ## In this project (SPARMVET_VIZ)
 | You type | What happens |
 |---|---|

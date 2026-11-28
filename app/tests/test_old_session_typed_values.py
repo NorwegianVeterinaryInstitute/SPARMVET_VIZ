@@ -88,6 +88,6 @@ def test_a_value_that_cannot_be_read_from_its_dtype_is_reported_never_guessed():
     with pytest.raises(UntranslatableNode) as exc:
         steps_of(bad)
     assert "'last year'" in str(exc.value) and "whole numbers" in str(exc.value)
-    with pytest.raises(Exception) as home:
+    with pytest.raises(Exception, match=r"The value 'last year' is text, but this column holds whole numbers") as home:
         _apply_filter_rows(FRAME.lazy(), filter_rows_from_nodes(bad))
     assert "'last year'" in str(home.value) and "whole numbers" in str(home.value)

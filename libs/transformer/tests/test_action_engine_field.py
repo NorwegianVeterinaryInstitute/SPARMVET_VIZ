@@ -67,14 +67,14 @@ def test_the_decorator_stores_the_engine_it_is_given(scratch_registry, monkeypat
 
 
 def test_an_engine_the_app_has_no_library_for_cannot_be_registered(scratch_registry):
-    with pytest.raises(ValueError) as caught:
+    with pytest.raises(ValueError, match=r"Action 'polars_scratch_bad' cannot be registered: the recipe key data_engine is 'python-pandas'") as caught:
         base.register_action("polars_scratch_bad", engine="python-pandas")(lambda lf, spec: lf)
     assert "no library for this engine in this app" in str(caught.value) and "polars_scratch_bad" in str(caught.value)
     assert "polars_scratch_bad" not in base.AVAILABLE_WRANGLING_ACTIONS and "polars_scratch_bad" not in base.ACTION_ENGINES
 
 
 def test_an_engine_written_empty_cannot_be_registered(scratch_registry):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Action 'polars_scratch_empty' cannot be registered: the recipe names no data_engine"):
         base.register_action("polars_scratch_empty", engine=None)(lambda lf, spec: lf)
     assert "polars_scratch_empty" not in base.AVAILABLE_WRANGLING_ACTIONS
 

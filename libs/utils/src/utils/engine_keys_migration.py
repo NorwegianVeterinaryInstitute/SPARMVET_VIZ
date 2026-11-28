@@ -434,7 +434,7 @@ class _Unit:
         included: Optional[str] = None
         if not (has_spec or has_steps):
             out = ""
-            for key, kn, vn, start, end in blocks:
+            for key, kn, _vn, start, end in blocks:
                 piece = text0[start:end]
                 if key == "label" and "ui_label" not in by_key:
                     k0 = kn.start_mark.index - start
@@ -490,7 +490,7 @@ class _Unit:
                     order.append(name)
             elif name in by_key:
                 order.append(name)
-        for key, kn, vn, start, end in blocks:
+        for key, _kn, _vn, start, end in blocks:
             piece = text0[start:end]
             if key in order or key in ("spec", "steps"):
                 continue
@@ -520,7 +520,6 @@ class _Unit:
         tkey, tval = tp
         if not isinstance(tval, yaml.ScalarNode):
             raise _Refuse("the title is not a text; a person must move it")
-        value = tval.value
         shown = _one_line(text0, tval)
         lp = _find(root, "layers")
         if lp is None or not isinstance(lp[1], yaml.SequenceNode) or lp[1].flow_style:
@@ -777,7 +776,7 @@ class _Unit:
             return
         recipe_id = data.get("id") or path.stem                 # a gallery bundle is named data_analysis_recipe.yaml: its id is the name
         plots = []
-        for gid, group in (data.get("analysis_groups") or {}).items():
+        for _gid, group in (data.get("analysis_groups") or {}).items():
             for pid, entry in ((group or {}).get("plots") or {}).items():
                 content = entry.get("spec") if isinstance(entry, dict) and isinstance(entry.get("spec"), dict) else entry
                 plots.append((pid, content))

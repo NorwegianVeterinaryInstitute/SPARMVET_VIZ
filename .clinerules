@@ -19,6 +19,11 @@ Dispatch rules for reference: `.claude/workflows/agent_dispatch_howto.md`.
 
 ## Hard rules (from CLAUDE.md; they hold for you too)
 - Work only in the worktree and branch the brief names. Never on `dev` or `main`. Never push. Never merge.
+- Branch base: `dev`, unless the brief or the handoff you are completing names another branch. Never invent a base.
+- Touch only the files the task needs. Do not edit a file another open branch edits (Cline or Claude Code); if you need one, stop and say so in the handoff.
+- Do not edit shared records (`.claude/knowledge/test_quality_register.md`, `tasks.md`) in a task branch: put the notes in the handoff.
+- Run only the tests the task names and the lint check. The reviewer runs the full suite before the merge to `dev`.
+- Channel: one summary line per branch (branch, base, result, path of the handoff). The detail goes in `tmpAI/cline/HANDOFF_<task>.md`; the channel is read at every start, so keep it short.
 - Python: `./.venv/bin/python` only. No `sys.path` hacks. No emoji in Python source.
 - Stage and commit by file name (never `git add -A`), Conventional Commits.
 - Do not edit `CLAUDE.md`, `.claude/hooks/`, `.claude/agents/`, `pyproject.toml`, or any file not named in the brief. Ask Eve.

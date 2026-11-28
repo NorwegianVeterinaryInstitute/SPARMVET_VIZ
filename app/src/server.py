@@ -124,7 +124,6 @@ def server(input, output, session):
 
     # State Management
     anchor_path = reactive.Value(None)
-    gallery_refresh_trigger = reactive.Value(0)
     gallery_state = reactive.Value({})         # what the user left in the Gallery; survives a switch of space
     data_refresh_trigger = reactive.Value(0)   # incremented after data import to bust plot cache
     notification_log = reactive.Value([])      # UX-NOTIF-1: persistent alert log (last 20)

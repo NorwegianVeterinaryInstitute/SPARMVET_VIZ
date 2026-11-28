@@ -310,7 +310,7 @@ def test_a_file_that_cannot_be_staged_leaves_every_dataset_as_it_was(world):
 
 def test_store_all_refuses_a_refused_verdict(world):
     verdicts = check_candidates(world.orch, "tiny", [world.upload("T.tsv", T_SLUGS, "T")])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"store_all is only called when every file is accepted"):
         store_all(verdicts)
 
 

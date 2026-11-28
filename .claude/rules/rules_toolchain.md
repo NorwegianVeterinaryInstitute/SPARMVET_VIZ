@@ -27,13 +27,13 @@ Checked on Fedora 43 on 2026-11-07. Versions are the ones that were used; the mi
 | `assets/scripts/check_launch_commands.py`, `check_doc_links.py` | Documented launch commands start; documented paths exist | `./.venv/bin/python assets/scripts/check_launch_commands.py README.md ...` | documentation changes |
 | `assets/scripts/check_gallery_links.py` | Online check that the links of the Gallery guidance pages (`example_meta.md`) still answer; needs the network, so it is not in the test suite (the offline form check is `app/tests/test_gallery_link_form.py`) | `./.venv/bin/python assets/scripts/check_gallery_links.py` (`--help`) | before a release, Gallery link changes |
 | `assets/scripts/audit_uml_model.py` | Every code/test/adr/flag/status tag in `docs/UML/app.mdj` resolves against the repository, and every element name is one line of at most 45 characters (exception tag `longname`, `uml_model_plan.md` section 6b); needs no StarUML running | `./.venv/bin/python assets/scripts/audit_uml_model.py --project-root .` | after editing `docs/UML/app.mdj` |
+| `ruff` 0.17 | Lint gate, real-bug rules only (F821, F402, F403, B017, B023, PLE2515), config `ruff.toml` at the root; stages 2 and 3 come later. Run automatically by `app/tests/test_lint_gate.py` | `./.venv/bin/ruff check libs app` (reads `ruff.toml`) | every change |
 
 ## Not installed (pending)
 
 | Tool | Why it would be needed | Task |
 |---|---|---|
 | Mermaid CLI (`mmdc`) | Render diagrams outside Quarto; Quarto renders Mermaid itself for the docs | none yet |
-| `ruff` | Lint and format; the configuration in `pyproject.toml` is commented out | none yet |
 
 ## Rules
 

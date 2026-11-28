@@ -135,7 +135,7 @@ def test_the_trial_folder_is_a_sibling_per_session_never_inside_the_audit_or_the
     other = hashes(second.trial_dir)
     first.discard()                                      # the other tab's trial is not touched
     assert not first.trial_dir.exists() and hashes(second.trial_dir) == other
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"The trial folder is called 'audit_trial', not 'not_the_trial_folder'"):
         PlaceTrial(world.orch, audit, tmp_path / "not_the_trial_folder")
 
 
@@ -209,7 +209,7 @@ def test_the_same_signature_is_the_same_trial_and_any_change_discards_the_old_fo
     marker.write_text("x")
     with_applied = trial.try_step(RECIPE_ID, [applied_step("T1:MLST", value=world.ids[0])], other_places, world.plans)
     assert with_applied.signature != second.signature and not marker.exists()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"A trial needs at least one tried step"):
         trial.try_step(RECIPE_ID, [], [], world.plans)
 
 
@@ -392,9 +392,9 @@ def test_clean_trials_removes_own_folder_or_all_and_a_planted_leftover_of_a_kill
     assert sorted(clean_trials(root)) == ["killed_process", "stray_file.txt"] and not root.exists()      # the start of the app
     assert clean_trials(root) == []                                                                       # nothing there is not an error
     assert hashes(audit.audit_dir) == audit_files and hashes(world.anchors) == original_files
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"The trial folder is called 'audit_trial', not 'audit_anchors': nothing was removed"):
         clean_trials(tmp_path / "audit_anchors")                                                          # never a recursive delete of another folder
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"'\.\./audit_anchors' is not the name of a trial folder"):
         clean_trials(root, "../audit_anchors")
 
 

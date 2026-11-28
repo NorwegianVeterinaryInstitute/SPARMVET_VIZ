@@ -395,7 +395,7 @@ def test_the_staged_line_of_between_says_when_the_ends_are_not_included():
 def test_a_filter_listed_in_the_inventory_says_what_happens_to_the_rows_with_no_value():
     from utils.filter_words import no_value_words
     assert no_value_words("keep", "year") == "rows with no year record are kept" and no_value_words("remove", "year") == "rows with no year record are removed"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"na must be one of \('keep', 'remove'\), not 'maybe'"):
         no_value_words("maybe", "year")
 
 

@@ -247,7 +247,7 @@ def test_the_composer_never_raises_for_a_recipe_that_cannot_be_planned_and_an_un
     w = World(tmp_path)
     raw = copy.deepcopy(w.original_raw())
     raw["analysis_groups"]["g"]["plots"]["pj"]["target_dataset"] = "nowhere"
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(Exception, match=r"(?s)the recipe cannot be drawn as a graph.*names 'nowhere', which is not a schema or a join of this recipe") as caught:
         compose_plan_book(w.orch, "staged", SimpleNamespace(raw=raw, is_audit_copy=False))
     assert type(caught.value).__name__ == "RecipeGraphError", "no graph, no places: the walk needs the graph too, and says so; not a failure value"
 

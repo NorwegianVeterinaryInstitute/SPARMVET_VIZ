@@ -134,7 +134,7 @@ def test_the_index_write_is_atomic(tmp_path, monkeypatch):
         handle.write('{"registry": ')
         raise OSError("disk full")
     monkeypatch.setattr(manager.json, "dump", broken_dump)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match=r"disk full"):
         rebuild_gallery_index(work)
     assert (work / "gallery_index.json").read_bytes() == before
     assert [p.name for p in work.iterdir() if p.name.endswith(".tmp")] == []

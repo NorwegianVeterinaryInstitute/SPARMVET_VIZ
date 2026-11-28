@@ -476,3 +476,34 @@ def test_the_example_of_the_message_is_accepted_for_every_decided_line_of_the_re
         if entry["status"] == "DECIDED":
             example = hook._example(number, entry)
             assert hook.brief_problem("Decisions\n" + example + "\n", ROOT) == "", number
+
+
+# --- work is decided by the program of a command, not by a word in a branch name or a path (Eve, 2026-11-28) ---
+
+@pytest.mark.parametrize("command", [
+    "git log --oneline task/cline-ruff-gate",
+    "git merge task/cline-ruff-gate",
+    "git diff dev..task/cline-pt011-match -- app/tests/test_audit_run.py",
+    "git worktree add ../x_wt_pytest -b task/pytest-fixes dev",
+    "git status --short && git log -3 --format=%s .claude/test_quality_register.md",
+    "ls app/tests | grep audit_run",
+])
+def test_a_word_of_work_in_a_branch_name_or_a_path_is_not_work(project, command):
+    assert run(project, "Bash", {"command": command})[0] == 0, command
+
+
+@pytest.mark.parametrize("command", [
+    "./.venv/bin/ruff check libs app",
+    "ruff check .",
+    "git status && ./.venv/bin/python -m pytest app/tests",
+    "cd app; pytest -q",
+    "PYTHONPATH=. ./.venv/bin/python assets/scripts/audit_uml_model.py --project-root .",
+    "./scripts/run_audits.sh all",
+    "bash -c 'pytest -q'",
+    "git log | xargs ruff",
+    "uv pip install -e .",
+    "timeout 600 pytest app/tests",
+    "quarto render docs",
+])
+def test_the_program_of_work_is_still_refused(project, command):
+    assert run(project, "Bash", {"command": command})[0] == 2, command

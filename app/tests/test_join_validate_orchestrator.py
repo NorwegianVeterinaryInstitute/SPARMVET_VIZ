@@ -33,7 +33,7 @@ def _with_validate(tmp_path, right_rows, validate="m:1"):
 
 def test_a_refused_validate_names_the_recipe_the_join_the_step_and_the_table(tmp_path):
     world = _with_validate(tmp_path, [("s1", 2020), ("s1", 2021), ("s2", 2022)])
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(Exception, match=r"validate 'm:1' asks that the key \['sample_id'\] appears at most once in the second table 'R'") as caught:
         _build(world)
     text = f"{caught.value} {getattr(caught.value, 'tip', '')}"
     assert "did not fulfill" not in text, text

@@ -96,8 +96,12 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
         _show_card(page, "keep_both_panel", f"#session_restore_{session_input_id_part(copy_key)}")
 
         page.locator(f"#session_restore_{session_input_id_part(copy_key)}").click()
-        _notices(page, "restore of the copy", "Session restored", 1)
+        # the copy is made on other main data than the data now loaded (that is why Keep both was offered): D-0711, its Restore is REFUSED with a plain line,
+        # nothing is applied, and the refusal is written as an event in the copy's register
+        _notices(page, "restore of the copy", "was not restored", 1)
         _free(page, "restore of the copy")
+        events = [e for e in sm.read_register(copy_key).get("events", []) if e["kind"] == "restore"]
+        assert events and events[-1]["outcome"] == "refused", events
 
         _show_card(page, "keep_both_panel", f"#session_delete_{session_input_id_part(copy_key)}")
         page.locator(f"#session_delete_{session_input_id_part(copy_key)}").click()

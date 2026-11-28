@@ -265,13 +265,6 @@ def _src(rel: str) -> str:
     return (ROOT / rel).read_text()
 
 
-def test_restore_writes_its_event_for_every_refusal_and_for_the_two_successes():
-    s = _src("app/handlers/session_handlers.py")
-    assert s.count('_record_restore(session_id, "refused"') == 3
-    assert s.count('_record_restore(session_id, "restored"') == 2
-    assert 'session_manager.add_event(session_id, "restore"' in s
-
-
 def test_the_export_event_is_written_after_the_checks_and_before_the_bundle_is_handed_over():
     s = _src("app/handlers/export_handlers.py")
     assert s.index("_record_export(bundle_dir, export_keys)") > s.index("_build_refusal = refusal_for_build_changes")
@@ -303,3 +296,17 @@ def test_a_bundle_import_records_the_bundle_as_the_source_and_the_event_data_kep
     kept = [e for e in register["events"] if e["kind"] == "data_kept"]
     assert len(kept) == 1 and result.recipe_id in kept[0]["place"] and "own files were not touched" in kept[0]["detail"]
     clear_data_analysis_recipe_cache()
+
+
+def test_found_on_disk_belongs_to_one_manager_and_the_manager_is_made_per_browser_session(tmp_path):
+    """S4 review F5: `found_on_disk` is instance state; it is safe because `server(input, output, session)` makes its own SessionManager (one per browser session)."""
+    import ast
+    tree = ast.parse((ROOT / "app/src/server.py").read_text())
+    server = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "server")
+    made_inside = [n for n in ast.walk(server) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "SessionManager"]
+    made_outside = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "SessionManager"]
+    assert len(made_inside) == 1 and len(made_outside) == 1, "SessionManager is made once, inside server(): never shared by the app"
+    one, two = SessionManager(tmp_path / "a"), SessionManager(tmp_path / "b")
+    one.found_on_disk = {"files": ["x"]}
+    one.created_register = True
+    assert two.found_on_disk is None and two.created_register is False

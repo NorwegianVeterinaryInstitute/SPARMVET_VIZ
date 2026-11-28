@@ -872,6 +872,13 @@
 - **consumed_by:** `CI`
 - **doc:** `.claude/design/session_register.md#2`
 
+## `app/tests/test_session_events_written.py`
+- **Role:** `info`
+- **provides:** `test:session_events_written`
+- **consumes:** `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`, `app/modules/session_manager.py`
+- **consumed_by:** `CI`
+- **doc:** `.claude/design/session_register.md#9c`
+
 ## `app/tests/test_session_id_collisions.py`
 - **Role:** `info`
 - **provides:** `test:session_id_collisions`

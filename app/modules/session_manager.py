@@ -748,6 +748,11 @@ class SessionManager:
                 raise LegacySessionError("The zip holds a session saved by an older version of the app and cannot be opened. Nothing was written.")
             if not assembly_files and not t3_files:
                 raise ValueError("ZIP does not contain a valid session (no session.json or t3_*.json found).")
+            if not assembly_files:
+                # A session is its register (D-0716): saves with no session.json would be stored as a folder that the list does not show and that
+                # the same-register check cannot compare, so it is refused here, before anything is written.
+                raise SessionImportRefused(
+                    "The zip was refused and nothing was written: it holds saves of audit steps but no session.json, the register that makes it a session.")
             from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
             for name in assembly_files + t3_files:
                 try:

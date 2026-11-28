@@ -407,6 +407,7 @@ def test_the_docs_say_the_sessions_folder_belongs_to_the_app():
     """D-0742: the user docs and the limits page say that a session folder touched by hand stops working."""
     root = Path(__file__).resolve().parents[2]
     for rel in ("docs/deployment/deployment_guide.qmd", ".claude/design/current_limits.md"):
+        assert "SPARMVET-VIZ_APP/sessions" in (root / rel).read_text(), rel
         text = (root / rel).read_text()
         assert "copied or renamed by hand" in text or "copied, renamed or edited by hand" in text or "touched, copied or renamed by hand" in text, rel
 
@@ -420,3 +421,15 @@ def test_the_screen_refuses_the_same_register_with_one_notice_and_no_question(tm
     assert _tree(screen.manager.root) == before
     assert any("already have a session" in t for t in screen.texts("error")), screen.notes
     assert screen.modals == [], "no question: no Keep both, no Replace"
+
+
+def test_a_zip_with_saves_but_no_register_is_refused_and_nothing_is_written(tmp_path):
+    """S4 review F1: such a zip would be stored as a folder with no session.json (not listed, not comparable); a session is its register (D-0716)."""
+    sm = SessionManager(tmp_path / "user")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(f"{KEY}/t3_20261128.json", json.dumps({"schema_version": SESSION_FORMAT_VERSION, "audit_pipeline": []}))
+    for mode in (None, "keep_both", "replace"):
+        with pytest.raises(SessionImportRefused, match="no session.json"):
+            sm.import_session_zip(buf.getvalue(), limits=BIG, on_exists=mode)
+    assert not sm.root.exists() or [p for p in sm.root.iterdir()] == [], "nothing was written"

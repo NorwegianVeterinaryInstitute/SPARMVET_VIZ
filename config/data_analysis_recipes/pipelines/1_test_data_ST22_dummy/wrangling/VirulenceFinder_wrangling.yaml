@@ -1,4 +1,11 @@
 steps:
+  # D-0747: rows that are identical over all columns in an original (input) table are an error of the data. The VirulenceFinder file holds 331 such
+  # rows (1315 lines, 984 different); this first step removes them where they can be seen. keep: any with maintain_order: true keeps the first
+  # line of each group in file order, so the order of the rows is unchanged. The lines the app added for an entity with no line in the file
+  # (marker column true) each carry another sample_id, so none of them is removed.
+  - action: polars_unique
+    keep: any
+    maintain_order: true
   # the select keeps the table's own marker column (added by the app to an entity with no line in the file), so that a table or a plot made
   # from this one can tell an added line from a line of the file (PROVISIONAL: the agent's choice, D-0613)
   - action: polars_select

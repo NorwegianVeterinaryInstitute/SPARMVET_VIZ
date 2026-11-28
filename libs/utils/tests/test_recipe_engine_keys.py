@@ -210,7 +210,7 @@ def test_the_engine_values_the_app_builds_are_accepted_at_each_level():
     right = {"data_engine": "python-polars", "plot_engine": "python-plotnine"}
     for name, put, path in ENGINE_PLACES:
         key = "plot_engine" if "plot" in name and "tier3" not in name else "data_engine"
-        assert found(mutated(lambda r: put(r, right[key])), "T06") == [], name
+        assert found(mutated(lambda r: put(r, right[key])), "T06") == [], name  # noqa: B023 -- called in the same loop iteration, no late binding
 
 
 def test_the_engine_written_in_one_tier_does_not_reach_the_next_tier():

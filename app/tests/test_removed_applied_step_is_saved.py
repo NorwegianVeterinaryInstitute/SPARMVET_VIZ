@@ -24,10 +24,11 @@ from shiny import reactive, render, ui
 import app.handlers.audit_stack as audit_stack
 from app.modules.audit_add import stamp_marks
 from app.modules.session_manager import SessionManager, make_audit_step
+from app.tests.register_seed import data_files, write_register
 from app.tests.test_session_clicks_once import LiveInput
 
 RECIPE_HASH, DATA_HASH = "a" * 64, "b" * 64
-KEY = SessionManager.compute_session_key(RECIPE_HASH, DATA_HASH)
+KEY = "s_20261128T100215_aaaaaa"
 
 
 def _node(node_id, place="T1:ResFinder"):
@@ -45,12 +46,12 @@ class Screen:
         monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
         monkeypatch.setattr(ui, "notification_show", lambda message, **kw: self.notes.append((kw.get("type"), str(message))))
         self.manager = SessionManager(tmp_path / "user")
-        self.manager.write_assembly_ghost(KEY, "tiny", RECIPE_HASH, DATA_HASH, {}, {})
+        write_register(self.manager, KEY, data_files(tmp_path / "data"), recipe_sha=RECIPE_HASH)
         if not writable:
             self.manager.writable = False
         self.input = LiveInput()
         self.steps = [_node("a"), _node("b", "T2:ResFinder")]
-        self.state = reactive.Value({"data_analysis_recipe_sha256": RECIPE_HASH, "data_batch_hash": DATA_HASH, "data_analysis_recipe_id": "tiny",
+        self.state = reactive.Value({"data_analysis_recipe_sha256": RECIPE_HASH, "data_batch_hash": DATA_HASH, "data_analysis_recipe_id": "tiny", "session_id": KEY,
                                      "audit_pipeline": list(self.steps), "audit_saves_count": 0})
         for node in self.steps:
             self.input.set(f"t3_delete_{node['id']}", 0)
@@ -61,7 +62,7 @@ class Screen:
                                   notification_log=reactive.Value([]), bootloader=bootloader)
 
     def files(self):
-        return sorted((self.manager.session_dir(KEY)).glob("t3_*.json"))
+        return sorted((self.manager.session_dir(KEY)).glob("audits/*/t3_*.json"))
 
     def latest_steps(self):
         import json

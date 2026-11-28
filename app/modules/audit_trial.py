@@ -9,7 +9,7 @@ WHAT A TRIAL IS. The audit copy of the recipe made from the APPLIED steps plus t
 folder. WHY its own folder and its own `PlaceAudit`: `AuditRun.audited_frames` and `audited_table_lazy` read the stored file of a table with no key check, and the audit folder holds
 one file per table; a trial that shared the folder could let the export or an audited view read a tried table. With its own folder and its own instance nothing that reads the audit
 folder can reach a tried table (proved byte for byte in `app/tests/test_audit_trial.py`). One folder PER SESSION (a token): two browser tabs on one recipe and one set of data have
-the same session key and the same audit folder (`session_manager.compute_session_key`, `home_theater._the_place_audit`), so a trial folder named by recipe or key alone could be emptied
+the same session and the same audit folder (`home_theater._the_place_audit`), so a trial folder named by recipe or key alone could be emptied
 or read by the other tab.
 
 THE PLACEHOLDER REASON. `audit_copy.add_step` refuses an empty reason, so the tried steps carry `TRIAL_REASON` inside the trial copy only. It is in no key (the keys hold the operation

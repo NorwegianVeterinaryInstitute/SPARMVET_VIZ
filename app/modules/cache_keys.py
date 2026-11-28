@@ -46,9 +46,9 @@ A wrong guess can then only cause an extra rebuild, never a stale result. A part
 or shared top-level section) enters the definition of every table.
 
 Two identity hashes, two purposes; they say "is this the same project state" and NEVER decide what to rebuild:
-  - data_analysis_recipe_sha256 (provenance, session key, export key check): hash of the FILE SET (entry file and
+  - data_analysis_recipe_sha256 (provenance, the register's record of the recipe, export key check): hash of the FILE SET (entry file and
     every included file). Independently verifiable with sha256sum.
-  - data_batch_hash (session key, export key check): hash of the content of ALL data files.
+  - data_batch_hash (the register's main data hash, export key check): hash of the content of ALL data files.
 The keys of the tables use the RESOLVED content of the recipe, so comments, spacing and how the data analysis recipe is
 split into files do not force a rebuild.
 
@@ -441,7 +441,7 @@ class DataAnalysisRecipeKeys:
     The two identity hashes say whether the project state is the same (session, export key check); the key of each table decides
     what to rebuild. `tier1_keys` holds the Tier 1 key of every table and join of the recipe (ADR-101)."""
 
-    data_analysis_recipe_sha256: str   # file-set hash (provenance, session key)
+    data_analysis_recipe_sha256: str   # file-set hash (provenance, the register's record of the recipe)
     data_batch_hash: str   # content hash of ALL the source data files (identity)
     tier1_keys: dict = field(hash=False)   # {table or join id: the key of its Tier 1 table}
     coarse_tier1_key: str = ""   # the key of a table id the recipe does not name: the whole recipe and every file (fail-safe)

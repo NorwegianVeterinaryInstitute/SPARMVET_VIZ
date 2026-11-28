@@ -668,9 +668,7 @@ def define_export_server(input, output, session, *,
         """The session key of the loaded recipe and data (the same rule as the session files); empty until both are known.
         A reactive read of home_state: call it inside `reactive.isolate()` unless the caller wants to follow the session."""
         state = home_state.get() if home_state is not None else {}
-        msig = state.get("data_analysis_recipe_sha256") or ""
-        dbh = state.get("data_batch_hash") or ""
-        return SessionManager.compute_session_key(msig, dbh) if msig and dbh else ""
+        return state.get("session_id") or ""
 
     @output
     @render.ui

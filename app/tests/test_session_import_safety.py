@@ -36,19 +36,22 @@ import yaml
 from shiny import reactive, render, ui
 
 import app.handlers.session_handlers as session_handlers
+from pathlib import Path
+
+from app.tests.register_seed import data_files, write_register
 from app.modules.session_manager import (
     DEFAULT_SESSION_IMPORT_MAX_UNPACKED_MB,
     SESSION_FORMAT_VERSION,
     DEFAULT_SESSION_IMPORT_MAX_ZIP_MB,
     SessionImportLimits,
     SessionImportRefused,
-    SessionKeyExists,
+    SessionIdExists,
     SessionManager,
     session_import_limits_from,
 )
 from app.tests.test_session_errors_visible import FakeInput
 
-KEY = "aaaaaaaaaaaa:bbbbbbbbbbbb"
+KEY = "s_20261128T100215_aaaaaa"
 BIG = SessionImportLimits(max_zip_bytes=10**7, max_unpacked_bytes=10**8, where="the test")
 
 
@@ -58,8 +61,8 @@ def _session_zip(label="first", key=KEY):
     from pathlib import Path
     with tempfile.TemporaryDirectory() as td:
         sm = SessionManager(Path(td))
-        sm.write_assembly_ghost(key, "tiny", "a" * 64, "b" * 64, {}, {}, label=label)
-        sm.write_t3_ghost(key, "tiny", "a" * 64, "b" * 64, [], {})
+        write_register(sm, key, data_files(Path(sm.root.parent) / "data"), label=label)
+        sm.write_t3_ghost(key, [], {})
         return sm.export_session_zip(key)
 
 
@@ -86,16 +89,16 @@ def sm(tmp_path):
 
 def test_a_normal_import_still_works(sm):
     assert sm.import_session_zip(_session_zip(), limits=BIG) == KEY
-    assert sm.read_assembly_ghost(KEY)["data_analysis_recipe_id"] == "tiny"
+    assert sm.read_register(KEY)["data_analysis_recipe_id"] == "tiny"
 
 
 def test_a_zip_whose_key_exists_writes_nothing_before_the_choice(sm):
     """MUTATION M1 fails here."""
     sm.import_session_zip(_session_zip("original"), limits=BIG)
     before = _tree(sm.root)
-    with pytest.raises(SessionKeyExists) as err:
+    with pytest.raises(SessionIdExists) as err:
         sm.import_session_zip(_session_zip("incoming"), limits=BIG)
-    assert err.value.session_key == KEY
+    assert err.value.session_id == KEY
     assert _tree(sm.root) == before, "nothing may change before the user chooses"
     assert not [p for p in sm.root.iterdir() if p.name.startswith(".")], "no temporary folder left"
 
@@ -103,7 +106,7 @@ def test_a_zip_whose_key_exists_writes_nothing_before_the_choice(sm):
 def test_replace_replaces(sm):
     sm.import_session_zip(_session_zip("original"), limits=BIG)
     assert sm.import_session_zip(_session_zip("incoming"), limits=BIG, on_exists="replace") == KEY
-    assert sm.read_assembly_ghost(KEY)["label"] == "incoming"
+    assert sm.read_register(KEY)["label"] == "incoming"
     assert [p.name for p in sm.root.iterdir()] == [KEY], "no backup or temporary folder left"
 
 
@@ -111,14 +114,14 @@ def test_keep_both_stores_a_second_session_under_another_key_and_lists_both(sm):
     sm.import_session_zip(_session_zip("original"), limits=BIG)
     new_key = sm.import_session_zip(_session_zip("incoming"), limits=BIG, on_exists="keep_both")
     assert new_key != KEY and new_key.startswith(KEY)
-    assert sm.read_assembly_ghost(KEY)["label"] == "original", "the first session is untouched"
-    copy = sm.read_assembly_ghost(new_key)
-    assert copy["session_key"] == new_key, "the copy knows its own key, so restore and delete reach its own folder"
+    assert sm.read_register(KEY)["label"] == "original", "the first session is untouched"
+    copy = sm.read_register(new_key)
+    assert copy["session_id"] == new_key, "the copy knows its own key, so restore and delete reach its own folder"
     assert "incoming" in copy["label"] and "Imported" in copy["label"] and KEY in copy["label"]
-    assert {s["session_key"] for s in sm.list_all_sessions()} == {KEY, new_key}
+    assert {s["session_id"] for s in sm.list_all_sessions()} == {KEY, new_key}
     assert sm.list_t3_ghosts(new_key), "the saves of the copy are listed under the copy"
     sm.delete_session(new_key)
-    assert sm.read_assembly_ghost(KEY) is not None, "deleting the copy leaves the first session"
+    assert sm.read_register(KEY) is not None, "deleting the copy leaves the first session"
 
 
 def test_two_keep_both_imports_do_not_collide(sm):
@@ -138,11 +141,11 @@ def test_an_unknown_choice_is_refused_and_writes_nothing(sm):
 
 # --------------------------------------------------------------------------- member names
 
-GOOD = (f"{KEY}/assembly.json", json.dumps({"session_key": KEY, "data_analysis_recipe_id": "t", "schema_version": SESSION_FORMAT_VERSION}))
+GOOD = (f"{KEY}/session.json", json.dumps({"session_id": KEY, "data_analysis_recipe_id": "t", "schema_version": SESSION_FORMAT_VERSION}))
 
 
 @pytest.mark.parametrize("bad", ["../escape.txt", f"{KEY}/../../escape.txt", "/abs/escape.txt", "C:/escape.txt",
-                                 f"{KEY}\\..\\escape.txt", "other_key/assembly.json"])
+                                 f"{KEY}\\..\\escape.txt", "other_key/session.json"])
 def test_a_crafted_member_name_refuses_the_whole_zip_and_names_the_member(tmp_path, bad):
     """MUTATION M2 fails here."""
     sm = SessionManager(tmp_path / "user")
@@ -309,7 +312,7 @@ def test_the_screen_asks_when_the_key_exists_and_writes_nothing(tmp_path, monkey
     """MUTATION M7 fails here."""
     screen = Screen(tmp_path, monkeypatch)
     screen.upload_zip(_session_zip("original"))
-    assert screen.manager.read_assembly_ghost(KEY)["label"] == "original"
+    assert screen.manager.read_register(KEY)["label"] == "original"
     screen.notes.clear()
     before = _tree(screen.manager.root)
     screen.upload_zip(_session_zip("incoming"))
@@ -326,14 +329,14 @@ def test_the_screen_replace_keep_and_cancel(tmp_path, monkeypatch):
     screen.upload_zip(_session_zip("incoming"))
     screen.input.values["session_import_replace"] = 1
     screen.run("_handle_import_replace")
-    assert screen.manager.read_assembly_ghost(KEY)["label"] == "incoming"
+    assert screen.manager.read_register(KEY)["label"] == "incoming"
     assert any("replaced" in m.lower() for m in screen.texts("message"))
 
     screen.upload_zip(_session_zip("third"))
     screen.run("_handle_import_keep")
-    keys = {s["session_key"] for s in screen.manager.list_all_sessions()}
+    keys = {s["session_id"] for s in screen.manager.list_all_sessions()}
     assert len(keys) == 2 and KEY in keys
-    assert screen.manager.read_assembly_ghost(KEY)["label"] == "incoming"
+    assert screen.manager.read_register(KEY)["label"] == "incoming"
 
 
 def test_cancel_leaves_the_store_byte_identical_and_forgets_the_zip(tmp_path, monkeypatch):

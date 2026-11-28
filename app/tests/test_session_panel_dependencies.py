@@ -77,12 +77,12 @@ def test_a_write_of_a_key_the_panel_does_not_show_does_not_draw_it(monkeypatch):
     assert renders["n"] == first, "the panel was drawn again for a key it does not show: the session group a person opened would close"
 
 
-def test_a_change_of_the_session_key_or_of_the_saves_counted_draws_the_panel(monkeypatch):
+def test_a_change_of_the_session_or_of_the_saves_counted_draws_the_panel(monkeypatch):
     home_state, renders = _world(monkeypatch)
     _flush()
     before = renders["n"]
     _write(home_state, audit_saves_count=1)
     assert renders["n"] > before, "an Apply writes a save: the count of saves of the panel must follow"
     before = renders["n"]
-    _write(home_state, data_batch_hash="c" * 64)
-    assert renders["n"] > before, "another data batch is another session key"
+    _write(home_state, session_id="s_20261128T100215_bbbbbb")
+    assert renders["n"] > before, "another data batch is another session"

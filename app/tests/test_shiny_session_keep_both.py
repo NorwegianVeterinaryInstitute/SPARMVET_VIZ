@@ -32,7 +32,7 @@ def _wait_for_copies(sm, before: set, timeout_s: float = 15.0) -> list:
     page can be idle (`_wait_shiny`) before it did, so the store is polled until the copy is there (or the time is up)."""
     deadline = time.monotonic() + timeout_s
     while True:
-        copies = sorted({s["session_key"] for s in sm.list_all_sessions()} - before)
+        copies = sorted({s["session_id"] for s in sm.list_all_sessions()} - before)
         if copies or time.monotonic() >= deadline:
             return copies
         time.sleep(0.1)
@@ -57,7 +57,7 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
 
         page.set_input_files("#session_import_upload", str(zip_path))
         expect(page.locator("#session_import_keep")).to_be_visible(timeout=15_000)
-        before = {s["session_key"] for s in sm.list_all_sessions()}
+        before = {s["session_id"] for s in sm.list_all_sessions()}
         page.locator("#session_import_keep").click()
         _wait_shiny(page)
         copies = _wait_for_copies(sm, before)
@@ -103,8 +103,9 @@ def test_deleting_one_of_two_folders_that_look_alike_leaves_the_other(page: Page
     from app.src.bootloader import bootloader
     sm = SessionManager(bootloader.get_location("user_data"))
     first, second = "cafe00000001:beef00000001", "cafe00000001_beef00000001"
+    from app.tests.register_seed import data_files, write_register
     for key in (first, second):
-        sm.write_assembly_ghost(key, "collide_pair", "c" * 64, "d" * 64, {}, {})
+        write_register(sm, key, data_files(sm.root.parent / "collide_data"), recipe_id="collide_pair", recipe_sha="c" * 64)
     parts = session_input_id_parts([first, second])
     try:
         if page.url.startswith("http"):

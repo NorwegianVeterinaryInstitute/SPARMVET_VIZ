@@ -203,8 +203,8 @@ def test_import_writes_recipe_and_session(tmp_path):
     assert "plots" not in written      # ConfigManager-internal mirror never persisted
     assert "joins" in written
 
-    session_dir = bl.get_location("user_data") / "_sessions" / result.session_key
-    assert (session_dir / "assembly.json").exists()
+    session_dir = bl.get_location("user_data") / "_sessions" / result.session_id
+    assert (session_dir / "session.json").exists()
 
     assert set(result.legs.keys()) == {"data", "engine", "recipe", "t3_steps"}
 
@@ -270,7 +270,7 @@ def test_the_imported_recipe_passes_the_gate_of_home(tmp_path):
         assert problems == [], (mode, problems)
 
 
-def test_the_session_key_and_hash_cover_the_files_the_engine_reads(tmp_path):
+def test_the_session_of_the_import_records_the_files_the_engine_reads(tmp_path):
     from app.modules.orchestrator import DataOrchestrator
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
@@ -279,7 +279,13 @@ def test_the_session_key_and_hash_cover_the_files_the_engine_reads(tmp_path):
     keys = orch.compute_data_analysis_recipe_keys(result.recipe_id)
     assert result.legs["data"].actual == keys.data_batch_hash
     sm = SessionManager(tmp_path / "user_data")
-    assert result.session_key == sm.compute_session_key(keys.data_analysis_recipe_sha256, keys.data_batch_hash)
+    from app.modules.cache_keys import dataset_file_hashes
+    from app.modules.session_register import main_data_hash_of
+    register = sm.read_register(result.session_id)
+    files = orch.get_source_files(result.recipe_id)
+    assert register["data_analysis_recipe_sha256"] == keys.data_analysis_recipe_sha256
+    assert register["main_data"]["data_hash"] == main_data_hash_of(dataset_file_hashes(files))
+    assert register["data_analysis_recipe_id"] == result.recipe_id and register["audits"] == []
 
 
 def test_two_imports_of_the_same_bundle_stay_apart(tmp_path):
@@ -434,34 +440,17 @@ def test_a_broken_frozen_recipe_raises_loudly_not_silently(tmp_path):
     assert list((tmp_path / "recipes").iterdir()) == []    # and no recipe file
 
 
-def test_an_older_record_under_the_same_session_key_refuses_the_import_and_leaves_nothing(tmp_path, monkeypatch):
-    """D-0312: a record of an older format is never written over; the import is refused with the plain line and the files
-    the import wrote are removed, and nothing that existed before is touched."""
+def test_an_older_session_folder_does_not_stop_the_import_and_is_not_touched(tmp_path):
+    """D-0312: a record of an older format is never written over. Since S1 the import makes a session of its own (a stable id), so an older folder is no longer in its way."""
     import json
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     key = "aaaaaaaaaaaa:bbbbbbbbbbbb"
-    monkeypatch.setattr(SessionManager, "compute_session_key", staticmethod(lambda msig, dbh: key))
     sessions = bl.get_location("user_data") / "_sessions" / key
     sessions.mkdir(parents=True)
     old = sessions / "assembly.json"
     old.write_text(json.dumps({"session_key": key, "data_analysis_recipe_id": "x", "label": "mine"}))   # no format number
     old_bytes = old.read_bytes()
-    # things that exist BEFORE the import
-    kept_import = bl.get_imports_dir() / "earlier_import" / "data" / "keep.tsv"
-    kept_import.parent.mkdir(parents=True)
-    kept_import.write_text("a\n")
-    kept_recipe = bl.data_analysis_recipes_dir / "earlier.yaml"
-    kept_recipe.write_text("id: earlier\n")
-    recipes_before, imports_before = _tree(bl.data_analysis_recipes_dir), _tree(bl.get_imports_dir())
-
-    with pytest.raises(BundleImportError) as exc:
-        import_bundle(zb, bootloader=bl)
-
-    assert str(exc.value) == ("The bundle was not imported and nothing was written. "
-                              f"Session {key} (assembly.json) was saved by an older version of the app and cannot be opened. "
-                              "Delete it and start a new session.")
-    assert _tree(bl.data_analysis_recipes_dir) == recipes_before and not list(bl.data_analysis_recipes_dir.glob("*_imported_*"))
-    assert _tree(bl.get_imports_dir()) == imports_before
-    assert kept_import.read_text() == "a\n" and kept_recipe.read_text() == "id: earlier\n"
+    result = import_bundle(zb, bootloader=bl)
+    assert result.session_id != key and (bl.get_location("user_data") / "_sessions" / result.session_id / "session.json").exists()
     assert old.read_bytes() == old_bytes

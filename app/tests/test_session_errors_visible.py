@@ -22,9 +22,10 @@ from shiny.types import SilentException
 
 import app.handlers.session_handlers as session_handlers
 from app.modules.session_manager import SessionManager, make_audit_step
+from app.tests.register_seed import data_files, write_register
 
-KEY = "aaaaaaaaaaaa:bbbbbbbbbbbb"
-SAFE = KEY.replace(":", "_")
+KEY = "s_20261128T100215_aaaaaa"
+SAFE = KEY
 RESTORE, DELETE, LABEL = f"session_restore_{SAFE}", f"session_delete_{SAFE}", f"session_label_input_{SAFE}"
 
 
@@ -64,10 +65,11 @@ class Screen:
         monkeypatch.setattr(ui, "modal_remove", lambda *a, **k: None)
         monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: True))
         self.manager = SessionManager(tmp_path / "user")
-        self.manager.write_assembly_ghost(KEY, "tiny", "a" * 64, "b" * 64, {}, {})
+        self.files = data_files(tmp_path / "data")
+        write_register(self.manager, KEY, self.files)
         self.input = FakeInput(session_import_upload=None, session_delete_all_btn=None, session_delete_all_confirm=None, session_delete_one_confirm=None,
                                **(input_values or {}))
-        self.home_state = reactive.Value({"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64})
+        self.home_state = reactive.Value({"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64, "data_files": self.files, "session_id": KEY})
         self.log = reactive.Value([])
         self.issues = reactive.Value([])
         self.session = SimpleNamespace(on_flushed=lambda fn, once=True: fn())
@@ -100,7 +102,7 @@ def _suggestion_form(text):
 def test_a_restore_that_fails_is_told(tmp_path, monkeypatch):
     """MUTATION S1 fails here."""
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
-    monkeypatch.setattr(screen.manager, "read_assembly_ghost", lambda key: (_ for _ in ()).throw(PermissionError("disk is read only")))
+    monkeypatch.setattr(screen.manager, "read_register", lambda key: (_ for _ in ()).throw(PermissionError("disk is read only")))
     screen.run("_handle_session_actions")
     errors = screen.texts("error")
     assert len(errors) == 1 and "Restore" in errors[0] and "disk is read only" in errors[0] and KEY[:12] in errors[0], screen.notes

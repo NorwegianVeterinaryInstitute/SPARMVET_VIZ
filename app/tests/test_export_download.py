@@ -147,7 +147,7 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
         shutil.rmtree(work, ignore_errors=True)
         result.imported_recipe_path.unlink(missing_ok=True)
         shutil.rmtree(_bl.get_imports_dir() / result.recipe_id, ignore_errors=True)
-        for p in (_bl.get_location("user_data") / "_sessions").glob("*/assembly.json"):
+        for p in (_bl.get_location("user_data") / "_sessions").glob("*/session.json"):
             if result.recipe_id in p.read_text():
                 shutil.rmtree(p.parent, ignore_errors=True)
 
@@ -324,7 +324,7 @@ def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path):
             recipe_id = recipe_id_match.group(1)
             (_bl.data_analysis_recipes_dir / f"{recipe_id}.yaml").unlink(missing_ok=True)
             shutil.rmtree(_bl.get_imports_dir() / recipe_id, ignore_errors=True)
-            for p in (_bl.get_location("user_data") / "_sessions").glob("*/assembly.json"):
+            for p in (_bl.get_location("user_data") / "_sessions").glob("*/session.json"):
                 if recipe_id in p.read_text():
                     shutil.rmtree(p.parent, ignore_errors=True)
 

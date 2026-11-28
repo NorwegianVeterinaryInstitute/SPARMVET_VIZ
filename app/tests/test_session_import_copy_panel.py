@@ -3,7 +3,7 @@
 Before the fix "Keep both" stored the copy as `<key>~imported-<time>`; the panel built its Shiny input ids from the key, Shiny refused
 the `~` and `-`, and the whole panel showed one error until the folder was removed by hand. The panel ids now come from one function
 (`session_input_id_part`); the copy is named with letters, digits, `_` and `:` only; a zip whose folder holds any other character, or
-whose `session_key` inside `assembly.json` differs from the folder, is refused whole before anything is written.
+whose `session_id` inside `session.json` differs from the folder, is refused whole before anything is written.
 D-0050: "No silent error: that is the rule" (each refusal names the member and says what is allowed).
 
 Mutation index (each seen failing): MUTATION M1 the panel builds ids with the old ":" replacement only (test_the_panel_renders_with_a_kept_copy);
@@ -24,6 +24,9 @@ import warnings
 
 import pytest
 
+from pathlib import Path
+
+from app.tests.register_seed import data_files, write_register
 from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionImportRefused, SessionManager, session_input_id_part
 from app.tests.test_session_import_safety import BIG, GOOD, KEY, Screen, _session_zip, _tree, _zip_of
 
@@ -40,7 +43,7 @@ def test_the_panel_renders_with_a_kept_copy(tmp_path, monkeypatch):
     screen.upload_zip(_session_zip("original"))
     screen.upload_zip(_session_zip("incoming"))
     screen.run("_handle_import_keep")
-    keys = sorted(s["session_key"] for s in screen.manager.list_all_sessions())
+    keys = sorted(s["session_id"] for s in screen.manager.list_all_sessions())
     assert len(keys) == 2
     html = str(screen.run("session_management_ui"))
     ids = _ids(html)
@@ -85,24 +88,24 @@ def _refused(sm, members, tmp_path):
 @pytest.mark.parametrize("folder", ["my-session", "a~b", "with space", "dot.name"])
 def test_a_folder_name_with_another_character_is_refused(sm, tmp_path, folder):
     """MUTATION M2 fails here."""
-    text = _refused(sm, [(f"{folder}/assembly.json", json.dumps({"session_key": folder}))], tmp_path)
+    text = _refused(sm, [(f"{folder}/session.json", json.dumps({"session_id": folder}))], tmp_path)
     assert folder in text and "letters, digits" in text and "nothing was written" in text
 
 
-def test_a_session_key_inside_that_differs_from_the_folder_is_refused(sm, tmp_path):
-    text = _refused(sm, [("aaa:bbb/assembly.json", json.dumps({"session_key": "ccc:ddd", "schema_version": SESSION_FORMAT_VERSION}))], tmp_path)
+def test_a_session_id_inside_that_differs_from_the_folder_is_refused(sm, tmp_path):
+    text = _refused(sm, [("aaa:bbb/session.json", json.dumps({"session_id": "ccc:ddd", "schema_version": SESSION_FORMAT_VERSION}))], tmp_path)
     assert "aaa:bbb" in text and "ccc:ddd" in text and "must be the same" in text
 
 
 def test_two_folder_names_that_look_the_same_on_the_screen_are_refused(sm, tmp_path):
-    sm.import_session_zip(_zip_of([("aa:bb/assembly.json", json.dumps({"session_key": "aa:bb", "schema_version": SESSION_FORMAT_VERSION}))]), limits=BIG)
-    text = _refused(sm, [("aa_bb/assembly.json", json.dumps({"session_key": "aa_bb", "schema_version": SESSION_FORMAT_VERSION}))], tmp_path)
+    sm.import_session_zip(_zip_of([("aa:bb/session.json", json.dumps({"session_id": "aa:bb", "schema_version": SESSION_FORMAT_VERSION}))]), limits=BIG)
+    text = _refused(sm, [("aa_bb/session.json", json.dumps({"session_id": "aa_bb", "schema_version": SESSION_FORMAT_VERSION}))], tmp_path)
     assert "aa_bb" in text and "aa:bb" in text
 
 
 def test_a_backslash_member_is_refused_in_words(sm, tmp_path):
-    text = _refused(sm, [GOOD, (f"{KEY}\\assembly.json", "x")], tmp_path)
-    assert "backslash" in text and f"{KEY}\\assembly.json" in text
+    text = _refused(sm, [GOOD, (f"{KEY}\\session.json", "x")], tmp_path)
+    assert "backslash" in text and f"{KEY}\\session.json" in text
 
 
 def test_a_very_long_member_name_is_refused_in_words_and_shortened(sm, tmp_path):

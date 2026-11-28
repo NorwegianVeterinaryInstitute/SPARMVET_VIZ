@@ -25,6 +25,7 @@ class _WorkingSessionManager:
 
 
 _STATE = {
+    "session_id": "s_20261128T100215_4f9c1a",
     "data_analysis_recipe_sha256": "abc123",
     "data_batch_hash": "def456",
     "data_analysis_recipe_id": "test_recipe",

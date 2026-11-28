@@ -187,20 +187,20 @@ Not saved: exploration filters (`applied_filters`; they are never saved or expor
 **DECIDED, not built:** the log of added and removed audit steps (date, initials, reason) is always written in the session (D-0315); it is always exported with the audit recipe, with the warnings shown at each choice (D-0478); the audit recipe and its audit record live in an audit folder inside the session's folder, in the user's own directory of the deployment (D-0319, D-0340, D-0333).
 
 **Session model:**
-- Each session lives under `{location_4}/_sessions/{session_key}/` (`session_key` = `data_analysis_recipe_sha256[:12] + ":" + data_batch_hash[:12]`, see §12d).
+- Each session lives under `{location_4}/_sessions/{session_id}/` (`session_id`: a stable id, not a key made of hashes; one session per recipe and main data, see §12d).
 - Multiple sessions are allowed per user — users can switch between sessions (different pipeline runs, different dates).
 - Sessions carry an optional user-supplied `label` (e.g., "AMR_run_Jan2025"), editable from the session panel.
 
 **Ghost save (see §12d for the authoritative two-slot spec):**
-- T1/T2 Ghost (`assembly.json`) — written once per assembly, rewritten when data analysis recipe or source data changes.
+- The register (`session.json`) — written when the recipe and its data are loaded, updated when the recipe hash or the metadata file changes (§12d).
 - T3 Ghost (`t3_{timestamp}.json`) — written on every Add to audit pipeline and on every removal of a step: the steps added (each with its reason) are saved, a staged condition and a trial are not; there is no save on a panel switch (D-0302). Each save is a new timestamped file, not an overwrite — the session panel lets the user pick which T3 snapshot to restore.
-- Restored automatically via the T1/T2 "Prepped Chef" check at startup, matching on `session_key`.
+- Never restored by itself: the user clicks Restore (§12d); the app reopens the session of the recipe and its data and says so once.
 
 **Save location:** `user_data` (Location 4) from the active deployment. This path is deployment-specific — on Galaxy it maps to a Galaxy-accessible path; on a local machine it is a local directory. Users only have write access to Location 4 — they cannot choose an arbitrary path.
 
 **UI controls (Session Management accordion panel):**
-- **Export Active Session (.zip)** — panel header button; downloads the full `_sessions/{session_key}/` directory as a `.zip` for archiving or sharing.
-- Per-session card actions: **Restore** (load T1/T2 assembly + T3 ghost picker) and **Delete** (removes session directory; confirmation required). Per-session Export was removed in Phase 25-G — use the header-level Export Active Session instead.
+- **Export Active Session (.zip)** — panel header button; downloads the full `_sessions/{session_id}/` directory as a `.zip` for archiving or sharing.
+- Per-session card actions: **Restore** (checks that the session's main data and recipe are the open ones, then loads the latest save of the audit steps) and **Delete** (removes session directory; confirmation required). Per-session Export was removed in Phase 25-G — use the header-level Export Active Session instead.
 
 ---
 
@@ -543,113 +543,39 @@ There is **no separate FILTERS.txt** for T3. The T3 YAML audit trail is the comp
 
 The seed pin of a plot (Reshuffle) is stored **separately** from the audit steps as `t3_plot_overrides` (a dict keyed by plot sub-tab ID) in the session state object (§13); the Plot Style panel that authored the other `aesthetic_override` nodes is removed (D-0665). The pin is included in the export report (a row of *Audit steps*, `plot_seeds` of `t3_steps.yaml`).
 
-### 12d. Ghost Save — Two Slots
+### 12d. The session: a register with a stable id, and the saves of its audit (S1, built 2026-11-28; channel blocks M721 to M727; design: `.claude/design/session_register.md`; the names, the format number 7 and every sentence are PROVISIONAL)
 
-#### Session Identity
+#### Session identity
 
-A **session** is the combination of one data analysis recipe + one data batch. The same data analysis recipe run against different data batches (e.g., batch A vs. batch B of ST22 samples) produces different sessions. Two discriminators are combined:
+A session is a REGISTER: `{location_4}/_sessions/<session_id>/session.json`, in a folder named by a **stable id** made once (`s_<YYYYmmddTHHMMSS>_<6 hex>`, only letters, digits and underscore) and never derived from content. It is the recipe on ONE main dataset (every table except `metadata_schema`): **other main data is another session** (M727); the metadata is the only part with versions inside a session (M723 to M725). **One session per recipe and main data:** the same recipe on the same data REOPENS the same session and the app says so once (more than one is an error told plainly, `DuplicateSessions`). The old key (`recipe hash[:12] + ":" + data hash[:12]`) is gone: no function maps a recipe hash and a data hash to a destination (`SessionManager.compute_session_key`, `restore_t1t2` and the assembly record were removed), so steps cannot be written under other data.
 
-- **`data_analysis_recipe_sha256`**: SHA256 of the pipeline data analysis recipe YAML. Changes if the data analysis recipe is edited (wrangling steps, field definitions, join steps).
-- **`data_batch_hash`**: A single SHA256 derived by hashing all per-source-file SHA256s together in deterministic (sorted) order. Changes when any input file is replaced, even if the data analysis recipe is unchanged.
+#### The register (`session.json`) and the saves
 
-```
-session_key = data_analysis_recipe_sha256[:12] + ":" + data_batch_hash[:12]
-# e.g. "a3f9c81b04e2:c4d29e1a3f80"
-```
+The register holds: `schema_version` (7), `session_id`, `revision`, `created_at`, `last_used`, `label` (the user's link to the session; a default built from the recipe's name and the main data file names and dates, editable), `data_analysis_recipe_id`, `data_analysis_recipe_sha256` and `recipe_sha256_seen`, `main_data` (`data_hash` and per table `original_name`, `date`, `size`, `sha256`, `stored`), `metadata_versions` and `current_metadata_version`, `audits` (a LIST of any length, one on screen: each with `id`, `name`, `audit_of` = the id of its original session, `main_data_hash`, `metadata_version`, `started`, `who`, `saves`, `set_aside`), `current_audit` and `events` (append only, `who` = "not recorded" until initials are typed). A real example is in the design page. Writes are atomic and a write on a stale `revision` is refused (`app/modules/session_register.py`). The saves of the audit steps are `audits/<audit id>/t3_<timestamp>.json`, one per Add and per removal of a step (D-0302, D-0680); each holds `session_id`, `audit_id`, `audit_pipeline` (ONE flat list in the order added, each step with its `place`), `t3_plot_overrides`, `notification_log`, `audit_steps_sha256` (self-consistency, REPRO-RESTORE-HASH-1), `main_data_hash`, `data_analysis_recipe_sha256`, `saved_at` and `schema_version`. There is no `tier_toggle`. The audit is shown as "Audit of <label>" unless it has a name of its own.
 
-Using content hashes (not IDs or names) means the key is invariant to data analysis recipe renames, path changes, or file moves — only content changes produce a new key. The `session_key` namespaces both ghost file directories and Parquet output paths so sessions for different data analysis recipes or different data batches never collide.
+Every file carries the format number and every reader compares it: a file with no number, a lower or a higher one is refused AS A WHOLE with a plain line, nothing is converted (D-0312; a folder of the key-named sessions, an `assembly.json`, is listed as refused with a Delete button). The session folder is the one function `SessionManager.root`.
 
----
+#### The view and the session
 
-#### Ghost Slots
+HOME keeps `home_state["session_id"]`: the session the view is on. `_sync_session_provenance` (`app/handlers/home_theater.py`) finds or makes the session of the recipe on the main data now on disk (`SessionManager.ensure_register`), records a new recipe hash or a new metadata file in it (events), and moves the view when it is another session: **the steps of the session it leaves are set aside under its id and the steps of the session it enters come back, otherwise the view starts with none; one notice says so** (M721 point 1). A change of the metadata only keeps the session and the steps. Steps are saved into the session the view is on, in its active audit, by its id (`audit_session_save.save_audit_session`).
 
-| Slot | File | Written when | Content |
-|---|---|---|---|
-| **T1/T2 Ghost** | `_sessions/{session_key}/assembly.json` | Once on first assembly; re-written when data analysis recipe or source data changes | Data analysis recipe ID + SHA256, source files + per-file SHA256, `data_batch_hash`, assembled Parquet paths, assembly timestamp |
-| **T3 Ghost** | `_sessions/{session_key}/t3_{timestamp}.json` | On every Add to audit pipeline and every removal of a step (no save on a panel switch, D-0302) | `audit_pipeline` (the one flat list of the audit steps) + `audit_steps_sha256` + `t3_plot_overrides` + `session_key` + `saved_at` + `schema_version` (no tier toggle) |
+#### Restore
 
-Both slots live under `{Location_4}/_sessions/{session_key}/`. All ghost files for a session are co-located, making it easy to archive, share, or delete a full session as a unit.
-
----
-
-#### T1/T2 Ghost Content
-
-```json
-{
-  "session_key": "a3f9c81b04e2:c4d29e1a3f80",
-  "data_analysis_recipe_id": "my_pipeline_v2",
-  "data_analysis_recipe_sha256": "a3f9c81b04e2...",
-  "data_batch_hash": "c4d29e1a3f80...",
-  "assembled_at": "2026-04-24T14:00:00",
-  "label": "",
-  "schema_version": 5,
-  "source_files": {
-    "fastq_metadata": {"path": "assets/test_data/.../metadata.tsv", "sha256": "c4d2..."},
-    "amr_results":    {"path": "assets/test_data/.../amr.tsv",      "sha256": "9e1a..."}
-  },
-  "parquet_paths": {}
-}
-```
-
-The session key is the first 12 characters of the recipe hash, a colon and the first 12 of the data hash: it holds no recipe name (`SessionManager.compute_session_key`, `app/modules/session_manager.py:345`); the recipe id is a field of the file. Written by `write_assembly_ghost` (`session_manager.py:364-436`). `parquet_paths` is written empty by the app today (`app/handlers/home_theater.py:1629`, `app/modules/bundle_importer.py:319`): the restore then falls back to re-assembling when no stored file is named (`home_theater.py:1618-1619`); the tables themselves are stored by key (`rules_data_engine.md`, Tier 1 cache key; ADR-101), not named in this file.
-
-#### T1/T2 Restore Logic (the "Prepped Chef" check at startup)
-
-1. Scan `_sessions/` for all `assembly.json` files. Compute the current `data_batch_hash` from the active data analysis recipe's source files.
-2. Find the matching session by `session_key` (the first 12 characters of the recipe hash and of the data hash).
-3. **Match found AND Parquet files exist on disk** → short-circuit: load existing Parquet, skip re-assembly. Normal fast path.
-4. **Match found BUT Parquet files missing** (e.g., tmp/ cleared, server restart) → re-assemble silently from source files listed in the ghost. Rewrite Parquet paths after completion. No user action required.
-5. **No match** (new batch or new data analysis recipe) → full assembly, write new session ghost.
-6. **Source files missing from disk** (user moved data) → blocking UI error: *"Source data for '[dataset_id]' cannot be found at [path]. Please re-upload or update the data analysis recipe."* Assembly blocked until resolved.
-
-T1/T2 state is always self-healing: lost Parquet is recovered automatically from the ghost as long as source data is accessible.
-
----
-
-#### T3 Ghost Content
-
-```json
-{
-  "session_key": "a3f9c81b04e2:c4d29e1a3f80",
-  "data_analysis_recipe_id": "my_pipeline_v2",
-  "data_analysis_recipe_sha256": "a3f9c81b04e2...",
-  "data_batch_hash": "c4d29e1a3f80...",
-  "saved_at": "2026-04-24T14:30:12",
-  "label": "",
-  "schema_version": 6,
-  "audit_pipeline": [],
-  "t3_plot_overrides": {},
-  "notification_log": [],
-  "audit_steps_sha256": "..."
-}
-```
-
-`label` is an optional user-supplied name (e.g., "batch-A final filters"). Empty by default; editable from the session panel.
-
-There is no `tier_toggle` any more (built: `session_manager.write_t3_ghost`, `session_manager.py:525-585`). `audit_pipeline` is the one flat list of the audit steps, in the order added, each with its `place` (section 12g.1; the name is PROVISIONAL); `audit_steps_sha256` is the checksum of that list and of `t3_plot_overrides`. `schema_version` is the format number of every session file (`SESSION_FORMAT_VERSION`, 6 today, `session_manager.py:229`): a file with no number, a lower or a higher one is refused as a whole with a plain line ("... was saved by an older version of the app and cannot be opened. Delete it and start a new session."), nothing is converted; a refused session can be deleted from the panel (D-0312; built). All old session files are removed: session files only, never recipes or data; the list is stated first and what was removed is reported (D-0312).
-
-**Session of another recipe:** Restore of a session saved against another recipe is refused with a plain line (it belongs to another recipe; open that recipe first); nothing is applied (D-0317; built, `session_manager.session_recipe_refusal`, compared by recipe id).
-
-**Data analysis recipe SHA256 mismatch on restore:** If the recipe id is the same but the saved `data_analysis_recipe_sha256` differs from the current data analysis recipe, the UI warns (as built: *"Session was saved against a different data analysis recipe version. Audit step may not match current columns."*). The user can still restore but is not blocked. D-0317 keeps the continue-warning "only for the same recipe with a different data batch"; whether an edited recipe with the same id counts as "a different recipe" is not stated there (open reading, reported).
-
-**Data batch mismatch on restore (built 2026-11-28, Eve: audit steps never mix across data; PROVISIONAL words):** If `data_batch_hash` of the record differs from the data key of the open view, the Restore is REFUSED (`session_manager.session_data_refusal`): nothing of the session (no step, no override) is put into the state; one error names, per table whose file differs, the original file name and the short hash on both sides, the day of the session, and what is possible today (upload the same files again and restore, or start a new session on the data now loaded). THE METADATA IS DIFFERENT (Eve 2026-11-28): the table `metadata_schema` is updatable, every other source file is data. The comparison is per file (`source_files` of the record against `home_state["data_files"]`): a data file that differs or is missing refuses the Restore; when ONLY the metadata file differs the Restore goes on and one notice names the old and the new metadata hash (`session_metadata_change`; the steps are applied again on the data with the new metadata, a step that cannot run is shown by the audit run's own error). A record without per-file hashes is refused on the batch hash alone. A data key missing on either side cannot be compared and is refused too. The open view's per-file hashes are kept by `_sync_session_provenance` as `home_state["data_files"]`; a record without per-file hashes is refused on the batch hash alone. The session format number is unchanged. Not built, not promised: carrying the steps over explicitly. The warning of the recipe version (above) is unchanged.
-
----
+Restore reads the register and its newest save (`scan_t3_ghosts`). **Refused, nothing applied:** a session of another recipe (D-0317); a session made on other MAIN data (the hash the register recorded, recomputed from its recorded per-file hashes so that an edited record is not trusted, against the data now on disk; the message names each table that differs with the original file name and the date first and the short hash after, `session_data_refusal`; G1, M721 point 2); a comparison that cannot be made. **Restored with a notice:** a different metadata file (`session_metadata_change`; the rules of the metadata update are slice S7). A session of the same recipe whose recipe hash differs keeps the warning. After a Restore the view is on the restored session, so the next save goes there. Where the data of a session lives when it is not on disk (a store read by hash, never replacing the user's file) is decided and not built (slice S5).
 
 #### Session Management Panel
 
 Accessible from the **Session Management** accordion panel in the left sidebar (gate: `session_management_enabled`; ≥ `pipeline-exploration-advanced`).
 
 **Session list view:** All sessions in `_sessions/` displayed as cards, grouped by `data_analysis_recipe_id`, sorted by most-recent T3 ghost `saved_at` within each group. Each card shows:
-- `data_analysis_recipe_id` + short `data_batch_hash` (first 8 chars)
-- User `label` (editable inline)
-- Last saved timestamp
-- Number of T3 ghosts (saves) in that session
+- User `label` (editable inline; the default is built from the recipe's name and the main data file names and dates)
+- The data: file names with their dates, and the size (a short hash is never the only thing that identifies data)
+- The audit: "none yet", or the number of steps of the newest save and the number of saves; "last used" date (S1; the recipe is the title of the group; the metadata version, the sortable maintenance panel and the growth warning are S3 and later, `.claude/design/session_register.md`)
 
 **Per-session actions:**
-- **Restore** — loads T1/T2 assembly state + opens a T3 ghost picker (list of all `t3_{timestamp}.json` files for that session, sorted newest-first). User selects which T3 snapshot to resume, or "Start fresh T3" to keep T1/T2 but clear T3.
-- **Export session** — downloads the full `_sessions/{session_key}/` directory as a `.zip` for archiving or sharing. Includes both assembly ghost and all T3 ghosts.
-- **Import session** — accepts a `.zip` exported by another user or machine. Validates `session_key`, checks source file availability, registers in the local `_sessions/` store.
+- **Restore** — restores the newest save of the session's audit (§12d); refused when the session was made on other main data or belongs to another recipe. (The picker of older saves and "Start fresh T3" are not built.)
+- **Export session** — downloads the full `_sessions/{session_id}/` directory (the register `session.json` and its saves) as a `.zip` for archiving or sharing. Includes the register and all saves (no data bytes).
+- **Import session** — accepts a `.zip` exported by another user or machine. Validates the session id and the format number, registers in the local `_sessions/` store (an older format is refused, D-0312).
 - **Delete session** — removes the session directory and all its ghosts. Confirmation required.
 
 T3 ghost is never written on intermediate filter edits — only on apply (D-0302). Restoring a T3 ghost triggers the T1/T2 restore logic first (steps 1–6 above) to ensure the Parquet base is valid before applying T3 nodes.

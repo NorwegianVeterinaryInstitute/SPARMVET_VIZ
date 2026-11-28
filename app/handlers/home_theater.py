@@ -35,7 +35,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_view_inputs, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502), constant:LEGACY_RECORD_NOTICE
+# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_view_inputs, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), app/modules/lineage_view.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/wrangle_studio.py, app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
@@ -101,12 +101,6 @@ from app.handlers.data_import_handlers import define_data_import_server
 # avoid a circular import (main.py imports server, which imports this module).
 _DOCS_AVAILABLE = (Path(__file__).parent.parent.parent / "docs" / "_site").exists()
 _GITHUB_REPO_URL = "https://github.com/evezeyl/SPARMVET_VIZ"
-
-# PROVISIONAL (the coordinator's text, D-0312; the owner reads it): told when the record of a session cannot be written because an older session
-# with the same recipe and data is stored (`LegacySessionError`). The old session is listed in the Session panel as refused, with a Delete button.
-LEGACY_RECORD_NOTICE = (
-    "This session cannot be recorded yet: an older session with the same recipe and data is stored. Open the Session panel and delete the "
-    "session marked as saved by an older version, then change the recipe or data box again.")
 
 # ADR-036: Shiny input IDs must match ^[a-zA-Z0-9_]+$ — no spaces, emoji, or
 # punctuation. This sanitiser strips anything outside that set so data analysis recipe
@@ -1825,34 +1819,58 @@ def define_server(input, output, session, *,
                 if restored_steps.get():
                     restored_steps.set(0)
 
-    # AUDIT-STEPS-SURVIVE-RECIPE-CHANGE (found by `app/tests/test_audit_steps_survive_recipe_change.py`: the steps of recipe A showed in recipe B, 42 rows became 38): an audit step is written
-    # at a table or plot BY NAME, so the steps of the recipe that was open must not be in the state while another recipe is open: the other recipe may hold a table or plot of the same
-    # name, and its table would change without a word (D-0050). The steps are SET ASIDE for their own recipe and come back when the user returns to it (what
-    # `test_filters_cleared_on_recipe_change.py` has always expected: "the audited step of recipe A is back after returning"; the browser run found that this test and an emptying of the
-    # state disagree, and nothing is lost this way). They are also in the session of their own recipe (a step is saved when it is applied, D-0302; D-0317). The words are PROVISIONAL.
-    _steps_recipe = {"id": None}
-    _steps_set_aside: dict = {}      # recipe id -> the applied steps (the list `audit_pipeline`)
+    # STEPS CANNOT MIX ACROSS DATASETS (S1, M721 point 1; M727). An audit step is written at a table or plot BY NAME and was made on ONE main dataset of ONE recipe. The steps in the view belong to
+    # the session the view is on (`home_state["session_id"]`, the register of the recipe on its main data). When the view moves to another session (another recipe, or other main data of the same
+    # recipe, found on disk or by a Data Import), the steps of the session it leaves are SET ASIDE under its id and the steps of the session it comes to (set aside earlier in this page session)
+    # come back, otherwise the view starts with none. Nothing is lost: a step is saved in its own session when it is applied (D-0302; D-0317). One mechanism for a recipe change and a data
+    # change (before S1 two: one per recipe, and none for a change of data, found by `app/tests/test_audit_steps_survive_recipe_change.py` and by the pinning test of the gap). A change of the
+    # metadata only is the SAME session: the steps stay (the metadata is updatable, M723 to M726). The words are PROVISIONAL.
+    _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> the applied steps (the list `audit_pipeline`)
+    _steps_recipe = {"id": None}     # the recipe the last sync saw
 
-    @reactive.Effect
-    def _set_audit_steps_aside_on_recipe_change():
-        recipe = safe_input(input, "data_analysis_recipe_id", None)
-        if home_state is None or recipe is None:
+    def _steps_identity(state: dict, recipe_id: str | None) -> str:
+        """Where the steps of `state` belong: its session id; with no session record (the user folder cannot be written) the recipe and the MAIN data (never the metadata)."""
+        if state.get("session_id"):
+            return state["session_id"]
+        from app.modules.session_register import main_data_hash_of
+        return f"recipe:{recipe_id}:{main_data_hash_of(state.get('data_files') or {})}"
+
+    def _move_steps(cur: dict, fields: dict, new_session_id: str, new_recipe: str) -> tuple[dict, int, str | None]:
+        """`(state, steps left, recipe left)` after the view got `fields` and moved to `new_session_id` of `new_recipe`: when it is another session the steps of the session left are set aside
+        and those of the session entered come back.
+
+        Reads and writes no reactive value: the caller sets the state and tells the user (`steps left` is the number of steps that were in the view and are now set aside). The state returned
+        is `{**cur, **fields}` with the session id, and the steps of the session entered when the view moved."""
+        prev_recipe, _steps_recipe["id"] = _steps_recipe["id"], new_recipe
+        after = {**cur, **fields, "session_id": new_session_id}
+        if prev_recipe is None and not cur.get("session_id"):
+            return after, 0, None                                                # the first session of this page: nothing to leave
+        prev_key, new_key = _steps_identity(cur, prev_recipe), _steps_identity(after, new_recipe)
+        if prev_key == new_key:
+            return after, 0, prev_recipe
+        if not cur.get("session_id") and prev_key == _steps_identity({**after, "session_id": ""}, new_recipe):
+            return after, 0, prev_recipe      # the view had no session id (a failed registration) and now gets one for the SAME recipe on the SAME main data: the steps stay
+        leaving = list(cur.get("audit_pipeline", []) or [])
+        n = len({node.get("id") for node in place_nodes(leaving)})
+        if n:
+            _steps_set_aside[prev_key] = leaving
+        coming = _steps_set_aside.pop(new_key, [])
+        if n or coming:
+            after["audit_pipeline"] = coming
+        return after, n, prev_recipe
+
+    def _tell_steps_set_aside(n: int, prev_recipe: str | None, recipe: str) -> None:
+        """One plain notice when steps were set aside (`n` > 0). Isolated: `_notify` reads and sets the notification log."""
+        if not n:
             return
+        if prev_recipe is not None and prev_recipe != recipe:
+            text = (f"The audit steps of the recipe '{prev_recipe}' ({n}) are not applied to '{recipe}': a step is written at a table or a plot by name, and another recipe can hold one of the "
+                    f"same name. They are kept for '{prev_recipe}' and are back when you return to it.")
+        else:
+            text = (f"The audit steps of the data that were loaded before ({n}) are not applied to the data now loaded: this is another session. They stay in the session of the earlier data "
+                    "and are back when that data is loaded again; you can also restore them from the session panel.")
         with reactive.isolate():
-            previous, _steps_recipe["id"] = _steps_recipe["id"], recipe
-            if previous is None or previous == recipe:
-                return
-            cur = home_state.get()
-            leaving = list(cur.get("audit_pipeline", []) or [])
-            coming = _steps_set_aside.pop(recipe, [])
-            n = len({n.get("id") for n in place_nodes(leaving)})
-            if n:
-                _steps_set_aside[previous] = leaving
-            if n or coming:
-                home_state.set({**cur, "audit_pipeline": coming})
-            if n:
-                _notify(f"The audit steps of the recipe '{previous}' ({n}) are not applied to '{recipe}': a step is written at a table or a plot by name, and another recipe can hold one of the "
-                        f"same name. They are kept for '{previous}' and are back when you return to it.", type="warning", duration=15)
+            _notify(text, type="warning", duration=15)
 
     @output
     @render.ui
@@ -1960,6 +1978,7 @@ def define_server(input, output, session, *,
     # What the effect told the user and has not told again (D-0050): it re-runs whenever a box it reads changes, so a failure
     # that lasts is told once; after a pass without it, the same failure is told again.
     _provenance_told: dict[str, str | None] = {"keys": None, "record": None}
+    _skipped_told: dict = {"ids": None}      # the session folders left out at the last look-up, told once
 
     def _isolated_notify(text: str, type_: str, duration: int) -> None:
         with reactive.isolate():
@@ -1983,7 +2002,7 @@ def define_server(input, output, session, *,
             return
         try:
             from app.modules.session_manager import SessionManager as _SM
-            from app.modules.session_manager import LegacySessionError, extract_primary_keys
+            from app.modules.session_manager import extract_primary_keys
             source_files = orchestrator.get_source_files(data_analysis_recipe_id)
             # One read of the data files gives both the batch hash and the per-file hashes the Restore compares (G1: a session is restored only on its own data).
             from app.modules.cache_keys import batch_hash_of as _batch_hash_of, dataset_file_hashes as _file_hashes
@@ -2011,48 +2030,53 @@ def define_server(input, output, session, *,
                     view_dbh = None
                 with reactive.isolate():
                     _notify("⚠️ " + notice_after_data_change(view_dbh, new_dbh), type="warning", duration=12)
-            needs_update = (
-                cur.get("data_analysis_recipe_sha256") != new_msig
-                or cur.get("data_batch_hash") != new_dbh
-                or cur.get("data_files") != new_data_files
-                or list(cur.get("primary_keys") or []) != list(new_pks)
-            )
-            if needs_update:
-                home_state.set({
-                    **cur,
-                    "data_analysis_recipe_sha256": new_msig,
-                    "data_batch_hash": new_dbh,
-                    "data_files": new_data_files,
-                    "primary_keys": new_pks,
-                })
-
-            # Write assembly ghost so export_session_zip includes provenance.
-            # parquet_paths is empty — restore_t1t2 falls back to REASSEMBLE
-            # when parquet is missing, so the session is still fully restorable.
+            # The session of this recipe on this main data (S1, M727): found, or made; the folder is named by a stable id, never by a key made of hashes. Other main data is another session.
+            # A change of the recipe hash or of the metadata file is recorded in the register; nothing else of it changes.
+            new_session_id, register = "", None
             if new_msig and new_dbh and session_manager is not None:
                 try:
-                    session_key = _SM.compute_session_key(new_msig, new_dbh)
-                    session_manager.write_assembly_ghost(
-                        session_key=session_key,
-                        data_analysis_recipe_id=data_analysis_recipe_id,
-                        data_analysis_recipe_sha256=new_msig,
-                        data_batch_hash=new_dbh,
-                        source_files={k: str(v) for k, v in source_files.items()},
-                        parquet_paths={},
-                        on_problem=lambda text: _isolated_notify("⚠️ " + text, "warning", 10),
-                    )
+                    register = session_manager.ensure_register(data_analysis_recipe_id, new_msig, new_data_files, prefer=cur.get("session_id") or None,
+                                                           recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None))
+                    new_session_id = (register or {}).get("session_id", "")
                     _provenance_told["record"] = None
-                except LegacySessionError:
-                    # PROVISIONAL (the coordinator's text, D-0312; the owner reads it): an older session with the same recipe and data is stored.
-                    # The generic remedy below (check that the folder can be written) would be wrong: what helps is deleting the old session.
-                    _tell_provenance_failure("record", "⚠️ " + LEGACY_RECORD_NOTICE)
+                    _skipped = [i["session_id"] for i in getattr(session_manager, "skipped_registers", [])]
+                    if _skipped and _skipped != _skipped_told["ids"]:
+                        _skipped_told["ids"] = _skipped
+                        with reactive.isolate():
+                            _notify("⚠️ " + notice(f"{len(_skipped)} stored session folder(s) could not be used and were left out when this session was looked up ({', '.join(_skipped[:3])}"
+                                                   f"{', ...' if len(_skipped) > 3 else ''})", "open the Session Management panel: each is listed there with its reason and can be deleted"),
+                                    type="warning", duration=12)
                 except Exception as exc:
+                    # the record could not be read or written: the view stays on the session it was on while the data and the recipe are the same (the steps are not taken away because of a disk error)
+                    if cur.get("data_batch_hash") == new_dbh and _steps_recipe["id"] in (None, data_analysis_recipe_id):
+                        new_session_id = cur.get("session_id") or ""
                     _tell_provenance_failure("record", "⚠️ " + notice(
                         "The record of this session could not be written, so the session cannot be exported or restored "
                         "from the Session Management panel", "check that the user data folder can be written, then change "
                         "the recipe or data box again (the record is written again at every change)", exc))
+            fields = {"data_analysis_recipe_sha256": new_msig, "data_batch_hash": new_dbh, "data_files": new_data_files, "primary_keys": new_pks}
+            target, steps_left, left_recipe = _move_steps(cur, fields, new_session_id, data_analysis_recipe_id)
+            if target != cur:
+                home_state.set(target)
+            _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id)
+            # Small point 3: the same recipe on the same main data REOPENS the same session. Told ONCE, when the view arrives at it (an opening, or a change of the data back to data it knew),
+            # and only when the session holds saved audit steps; not at every sync. PROVISIONAL words.
+            if new_session_id and new_session_id != (cur.get("session_id") or "") and register is not None:
+                saved = sum(len(a.get("saves") or []) for a in register.get("audits") or [])
+                if saved:
+                    with reactive.isolate():
+                        _notify("This recipe on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session Management panel. "
+                                "To start a fresh session, delete this session there and load the data again.", type="message", duration=15)
             _provenance_told["keys"] = None
         except Exception as exc:
+            with reactive.isolate():
+                # the keys of the new recipe could not be computed: the steps of the recipe left must not stay in the view of another one (a step is written by name)
+                cur_state = home_state.get()
+                if _steps_recipe["id"] not in (None, data_analysis_recipe_id):
+                    moved, steps_left, left_recipe = _move_steps(cur_state, {}, "", data_analysis_recipe_id)
+                    if moved != cur_state:
+                        home_state.set(moved)
+                    _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id)
             _tell_provenance_failure("keys", "⚠️ " + notice(
                 "The recipe and data keys of this session could not be computed, so audit steps cannot be saved and a saved "
                 "session cannot be compared until they can", "check that the recipe file and the data files can be read, "

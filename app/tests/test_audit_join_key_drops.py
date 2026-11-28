@@ -45,6 +45,7 @@ from shiny.types import SilentException
 
 import app.handlers.session_handlers as session_handlers
 import app.handlers.trial_handlers as trial_handlers
+from app.tests.register_seed import data_files, write_register
 from app.modules.session_manager import SessionManager, extract_primary_keys, make_audit_step, split_key_drops
 from app.modules.audit_places import audit_copy_for
 from utils.audit_copy import all_audit_steps
@@ -363,8 +364,8 @@ def test_a_step_with_no_place_is_not_judged_and_not_refused_by_the_key_rule(monk
 
 # ------------------------------------------------------------------------ places 4 and 5: the real session screen, real files
 
-KEY = "aaaaaaaaaaaa:bbbbbbbbbbbb"
-SAFE = KEY.replace(":", "_")
+KEY = "s_20261128T100215_aaaaaa"
+SAFE = KEY
 LIMIT = 40
 
 
@@ -420,7 +421,7 @@ class Screen:
         self.input = LiveInput()
         for n in ("session_import_upload", "session_delete_all_btn", "session_delete_all_confirm"):
             self.input.set(n, None)
-        self.home_state = reactive.Value({"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64})
+        self.home_state = reactive.Value({"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64})   # data_files is set by `write`
         self.log, self.issues = reactive.Value([]), reactive.Value([])
         session_handlers.define_session_server(
             self.input, lambda fn: fn, SimpleNamespace(on_flushed=lambda fn, once=True: fn()), session_manager=self.manager,
@@ -429,8 +430,11 @@ class Screen:
             recipe_plans=(lambda: plans) if plans is not None else None)
 
     def write(self, by_plot):
-        self.manager.write_assembly_ghost(KEY, "tiny", "a" * 64, "b" * 64, {}, {})
-        self.manager.write_t3_ghost(KEY, "tiny", "a" * 64, "b" * 64, audit_steps=by_plot)
+        self.files = data_files(self.manager.root.parent / "data")
+        write_register(self.manager, KEY, self.files)
+        self.manager.write_t3_ghost(KEY, audit_steps=by_plot)
+        with reactive.isolate():
+            self.home_state.set({**self.home_state.get(), "data_files": self.files})
 
     def texts(self, word):
         return [m for _, m in self.notes if word in m]
@@ -548,6 +552,8 @@ def test_an_imported_session_zip_with_a_refused_drop_is_restored_the_same_way(tm
         assert target.manager.import_session_zip(zip_bytes) == KEY
         assert any(n["node_type"] == "drop_column" and n["params"]["column"] == "sample_id"
                    for n in target.manager.list_t3_ghosts(KEY)[0]["audit_pipeline"]), "the import itself keeps the file as it is"
+        with reactive.isolate():
+            target.home_state.set({**target.home_state.get(), "data_files": source.files})       # the same data files on this machine
         await target.restore()
         assert steps_of(target.state()) == {"T3:p1": [("filter_row", "year"), ("drop_column", "source")]}
         assert len(target.texts("STAND-IN")) == 1

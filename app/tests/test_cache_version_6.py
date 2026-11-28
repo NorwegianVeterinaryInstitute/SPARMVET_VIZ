@@ -264,18 +264,17 @@ def test_the_session_of_the_app_runs_that_handler_when_it_starts():
     assert "tell_tables_rebuilt(bootloader" in inspect.getsource(recipe_gate_handlers.define_server)
 
 
-# --- the session key and the recipe hash are not changed by the version -------------------------------------------------------
+# --- the recipe hash is not changed by the version ----------------------------------------------------------------------------
 
 
-def test_the_recipe_hash_and_the_session_key_do_not_depend_on_the_cache_version(tmp_path, monkeypatch):
+def test_the_recipe_hash_does_not_depend_on_the_cache_version(tmp_path, monkeypatch):
     w = World(tmp_path)
     entry = w.data_analysis_recipes_dir / "tiny.yaml"
     sha_5 = SessionManager.compute_data_analysis_recipe_sha256(entry)
-    key_5 = SessionManager.compute_session_key(sha_5, "d" * 64)
     monkeypatch.setattr(cache_keys, "ENGINE_CACHE_VERSION", "5")
     clear_data_analysis_recipe_cache()
     sha_4 = SessionManager.compute_data_analysis_recipe_sha256(entry)
-    assert sha_4 == sha_5 and SessionManager.compute_session_key(sha_4, "d" * 64) == key_5
+    assert sha_4 == sha_5
 
 
 def test_the_recipe_hash_is_the_hash_of_the_files_so_an_engine_written_in_the_recipe_changes_it_as_any_edit_does(tmp_path):
@@ -300,13 +299,11 @@ def test_a_session_of_version_5_restores_and_its_tables_are_rebuilt_from_the_rec
     sm = SessionManager(tmp_path / "user")
     entry = w.data_analysis_recipes_dir / "tiny.yaml"
     sha = SessionManager.compute_data_analysis_recipe_sha256(entry)
-    batch = SessionManager.compute_data_batch_hash({"T": w.data_file})
-    key = SessionManager.compute_session_key(sha, batch)
-    sm.write_assembly_ghost(key, "tiny", sha, batch, {"T": str(w.data_file)}, parquet_paths={})
+    files = {"T": {"path": str(w.data_file), "sha256": SessionManager.compute_data_batch_hash({"T": w.data_file})}}
+    session_id = sm.ensure_register("tiny", sha, files)["session_id"]
     monkeypatch.undo()                                    # now version 6
     clear_data_analysis_recipe_cache()
-    restored = sm.restore_t1t2(entry, {"T": w.data_file})
-    assert restored["session_key"] == key and restored["status"] in ("fast_path", "reassemble")
+    assert sm.ensure_register("tiny", sha, files, prefer=session_id)["session_id"] == session_id      # the same session: the cache version is in no session id
     assert len(w.build()) == 3 and w.stored_key() != old_key
 
 

@@ -98,27 +98,28 @@ def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_aud
 # ------------------------------------------------------------------ the session keeps a step written at a table
 def test_a_saved_and_restored_session_keeps_the_step_with_its_place_and_the_format_number_is_the_current_one(tmp_path):
     from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionManager, split_key_drops
-    assert SESSION_FORMAT_VERSION == 6, "the stored form changed (FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3, no `plot_scope`): an older file is refused, never converted"
+    assert SESSION_FORMAT_VERSION == 7, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3): an older file is refused, never converted"
     sm = SessionManager(tmp_path)
-    key = "aaaaaaaaaaaa:bbbbbbbbbbbb"
+    from app.tests.register_seed import data_files, write_register
+    key = "s_20261128T100215_aaaaaa"
+    write_register(sm, key, data_files(tmp_path / "d"), recipe_id=RECIPE_ID)
     step = node()
-    sm.write_t3_ghost(key, RECIPE_ID, "a" * 64, "b" * 64, audit_steps=[step])
+    sm.write_t3_ghost(key, audit_steps=[step])
     saves, skipped = sm.scan_t3_ghosts(key)
     assert skipped == [] and saves[0]["schema_version"] == SESSION_FORMAT_VERSION
     back = saves[0]["audit_pipeline"]
     assert back == [step] and back[0]["place"] == "T1:ResFinder" and back[0]["started_from"] == "subtab_amr_heatmap" and back[0]["reason"]
 
 
-@pytest.mark.parametrize("old_number", [3, 4, 5])
+@pytest.mark.parametrize("old_number", [3, 4, 5, 6])
 def test_a_file_of_the_older_format_is_refused_not_converted(tmp_path, old_number):
     """3: before the steps written at a table; 4: before the steps written at a plot's tier 3 went into the same list (format 5); 5: before the one flat list `audit_pipeline` (format 6, FLOW-3)."""
     import json
     from app.modules.session_manager import LegacySessionError, SessionManager
     sm = SessionManager(tmp_path)
-    key = "aaaaaaaaaaaa:bbbbbbbbbbbb"
-    sm.session_dir(key).mkdir(parents=True, exist_ok=True)
-    (sm.session_dir(key) / "t3_20261101T000000.json").write_text(json.dumps({"session_key": key, "saved_at": "2026-11-01T00:00:00", "schema_version": old_number,
-                                                                          "audit_pipeline": [], "t3_plot_overrides": {}}))
+    from app.tests.register_seed import write_raw_save
+    key = "s_20261128T100215_aaaaaa"
+    write_raw_save(sm, key, {"session_id": key, "saved_at": "2026-11-01T00:00:00", "schema_version": old_number, "audit_pipeline": [], "t3_plot_overrides": {}}, "t3_20261101T000000.json")
     with pytest.raises(LegacySessionError, match="older version of the app and cannot be opened"):
         sm.scan_t3_ghosts(key)
 

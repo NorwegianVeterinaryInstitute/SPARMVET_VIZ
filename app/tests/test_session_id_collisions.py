@@ -20,6 +20,9 @@ import re
 import pytest
 from shiny import reactive
 
+from pathlib import Path
+
+from app.tests.register_seed import data_files, write_register
 from app.modules.session_manager import (SESSION_FORMAT_VERSION, SessionImportRefused, SessionManager, make_audit_step, session_id_collisions,
                                          session_input_id_part, session_input_id_parts)
 from app.tests.test_session_clicks_once import SAFE, KEY_A, KEY_B, _flush, _live
@@ -67,9 +70,9 @@ def _step(reason):
 
 def _add_pair(live):
     for key, tag, reason in ((X, "x", "from x"), (Y, "y", "from y")):
-        live.manager.write_assembly_ghost(key, "tiny", tag * 64, "b" * 64, {}, {})
-        live.manager.write_t3_ghost(key, "tiny", tag * 64, "b" * 64, audit_steps=[_step(reason)])
-    return session_input_id_parts([s["session_key"] for s in live.manager.list_all_sessions()])
+        write_register(live.manager, key, data_files(Path(live.manager.root.parent) / "data_a", main="a\ty\n1\t2\n"))
+        live.manager.write_t3_ghost(key, audit_steps=[_step(reason)])
+    return session_input_id_parts([s["session_id"] for s in live.manager.list_all_sessions()])
 
 
 def test_deleting_one_of_two_colliding_sessions_leaves_the_other(tmp_path, monkeypatch):
@@ -115,7 +118,7 @@ def test_the_panel_with_a_colliding_pair_has_two_ids_and_the_notice(tmp_path, mo
     """MUTATION C1 fails here: one shared id and no way to tell the cards apart."""
     screen = Screen(tmp_path, monkeypatch)
     for key, tag in ((X, "x"), (Y, "y")):
-        screen.manager.write_assembly_ghost(key, "tiny", tag * 64, "b" * 64, {}, {})
+        write_register(screen.manager, key, data_files(Path(screen.manager.root.parent) / "data"))
     html = str(screen.run("session_management_ui"))
     ids = re.findall(r'\bid="([^"]+)"', html)
     assert len(set(ids)) == len(ids), "two controls share one id"
@@ -129,7 +132,7 @@ def test_the_panel_with_a_colliding_pair_has_two_ids_and_the_notice(tmp_path, mo
 
 def test_the_panel_without_a_collision_has_no_notice(tmp_path, monkeypatch):
     screen = Screen(tmp_path, monkeypatch)
-    screen.manager.write_assembly_ghost(KEY_A, "tiny", "a" * 64, "b" * 64, {}, {})
+    write_register(screen.manager, KEY_A, data_files(Path(screen.manager.root.parent) / "data"))
     html = str(screen.run("session_management_ui"))
     assert "cannot tell apart" not in html and "Folder:" not in html
     assert f"session_delete_{SAFE(KEY_A)}" in html
@@ -139,8 +142,8 @@ def test_the_panel_without_a_collision_has_no_notice(tmp_path, monkeypatch):
 
 def test_a_zip_whose_t3_file_holds_another_key_is_refused_and_nothing_is_written(tmp_path):
     sm = SessionManager(tmp_path / "user")
-    members = [(f"{KEY_A}/assembly.json", json.dumps({"session_key": KEY_A, "data_analysis_recipe_id": "t", "schema_version": SESSION_FORMAT_VERSION})),
-               (f"{KEY_A}/t3_20261118T000000.json", json.dumps({"session_key": KEY_B, "schema_version": SESSION_FORMAT_VERSION}))]
+    members = [(f"{KEY_A}/session.json", json.dumps({"session_id": KEY_A, "data_analysis_recipe_id": "t", "schema_version": SESSION_FORMAT_VERSION})),
+               (f"{KEY_A}/t3_20261118T000000.json", json.dumps({"session_id": KEY_B, "schema_version": SESSION_FORMAT_VERSION}))]
     before = _tree(sm.root) if sm.root.exists() else []
     with pytest.raises(SessionImportRefused) as err:
         sm.import_session_zip(_zip_of(members), limits=BIG)

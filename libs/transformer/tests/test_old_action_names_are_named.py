@@ -70,13 +70,13 @@ def test_the_names_with_no_replacement_are_the_two_engine_functions():
 
 @pytest.mark.parametrize("old", sorted(NEW_ACTIONS))
 def test_the_registry_names_the_new_action(old):
-    with pytest.raises(ValueError) as refused:
+    with pytest.raises(ValueError, match=rf"Action '{old}' was removed \(an action of the old recipe format\)") as refused:
         get_action_function(old)
     assert f"Suggestion: use {NEW_ACTIONS[old]}." in str(refused.value)
 
 
 def test_the_registry_refuses_a_name_with_no_replacement_without_inventing_one():
-    with pytest.raises(ValueError) as refused:
+    with pytest.raises(ValueError, match=r"Action 'sink_parquet' was removed \(an engine function, not a recipe action\)") as refused:
         get_action_function("sink_parquet")
     assert "Suggestion" not in str(refused.value) and "engine function" in str(refused.value)
 

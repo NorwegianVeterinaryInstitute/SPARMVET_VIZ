@@ -31,6 +31,7 @@ from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _re
 from app.tests.test_cache_chain import FILTER_A, OLD_MTIME_NS, World, bump
 from app.tests.test_stale_key_store import change_when_the_tier2_file_is_about_to_be_written
 from transformer.anchor import remove_tables_of_other_version, write_anchor
+from utils.errors import IngestionError
 from utils.hashing import get_parquet_metadata_hash
 
 NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it names what it stored. "
@@ -96,7 +97,7 @@ def test_a_table_of_another_version_is_removed_at_the_moment_it_is_found_even_wh
     keys = w.orch.compute_data_analysis_recipe_keys("tiny")
     _store(w.anchor, "a-key-of-version-4", TIER1_KEY_META, None)
     monkeypatch.setattr(type(w.orch), "prepare_ingredient", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("cannot read")))
-    with pytest.raises(Exception):
+    with pytest.raises(IngestionError):
         w.orch.materialize_tier1("tiny", "C", w.anchor, keys=keys)
     assert not w.anchor.exists(), "MUTATION 'no removal at detection': the table that cannot be served is still on disk"
 

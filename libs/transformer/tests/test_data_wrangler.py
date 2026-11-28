@@ -54,7 +54,7 @@ class TestOldShapesAreRefused:
             DataWrangler.tier_steps([SORT], "tier1")
 
     def test_a_tier_name_other_than_tier1_and_tier2_is_a_programming_error(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"tier must be 'tier1', 'tier2' or 'tier3', not 'all'"):
             DataWrangler.tier_steps({"tier1": {"steps": []}}, "all")
 
 

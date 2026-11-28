@@ -5,6 +5,8 @@ Exploration; the audited plot in Audit mode). Exploration filters change the tab
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_view_badge.py -q
 """
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from app.modules.view_badge import (
@@ -137,7 +139,7 @@ def test_audit_mode_plot_never_announces_exploration_filters():
 
 def test_badges_are_frozen_records():
     assert isinstance(view_badge("T1", True, False), ViewBadge)
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         view_badge("T1", True, False).label = "x"
 
 

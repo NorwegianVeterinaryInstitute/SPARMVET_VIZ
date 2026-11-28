@@ -16,7 +16,9 @@ from app.tests.audit_nodes import audited_lf, filter_nodes, home_plot_data
 from app.modules.t3_audit_engine import _apply_filter_rows, dialog_value, ops_for_column, value_choices
 from blueprint_arch.t3_translator import translate_t3_node
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
+from utils.errors import TransformationError
 from utils.filter_values import FilterValueError
+from viz_factory.viz_factory import VizFactory
 
 BASE = datetime.datetime(2020, 7, 1, 10, 30)
 
@@ -125,7 +127,7 @@ def test_an_offset_on_a_column_without_a_zone_is_refused_in_plain_words_in_every
         _apply_filter_rows(f.lazy(), [row]).collect()
     assert "no time zone" in str(exc.value) and "2020-07-01 10:30:00+02:00" in str(exc.value)
     step = translate_t3_node({"node_type": "filter_row", "params": row})[0]
-    with pytest.raises(Exception) as rerun:
+    with pytest.raises(Exception, match=r"has a time zone offset, but this column has no time zone") as rerun:
         AVAILABLE_WRANGLING_ACTIONS["modif_filter"](f.lazy(), {k: v for k, v in step.items() if k != "action"}).collect()
     assert "no time zone" in str(rerun.value)
 
@@ -151,11 +153,11 @@ def test_a_filter_on_a_binary_column_is_a_plain_error_in_every_view():
         _apply_filter_rows(f.lazy(), [row]).collect()
     assert "not offered" in str(exc.value)
     recipe = {"plots": {"p": {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "geom_col", "params": {}}], "filters": [row]}}}
-    with pytest.raises(Exception) as plot:
+    with pytest.raises(FilterValueError) as plot:
         VizFactory().render(f.lazy(), recipe, "p")
     assert "ComputeError" not in str(plot.value) and "InvalidOperation" not in str(plot.value)
     step = {"column": "t", "op": "in", "value": ["x"], "na": "remove"}
-    with pytest.raises(Exception) as rerun:
+    with pytest.raises(TransformationError) as rerun:
         AVAILABLE_WRANGLING_ACTIONS["modif_filter"](f.lazy(), step).collect()
     assert "InvalidOperation" not in str(rerun.value)
 

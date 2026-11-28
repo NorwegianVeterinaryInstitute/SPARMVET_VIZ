@@ -194,7 +194,7 @@ def test_a_table_that_cannot_be_read_is_never_kept_and_raises_every_time(tmp_pat
     orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s2"]}, metadata=["s1"])
     (tmp_path / "data" / "B.tsv").write_text("sample_id\tv\ns2\tnot_a_number\n")   # a value that does not fit its declared type
     for _ in range(2):
-        with pytest.raises(Exception) as error:
+        with pytest.raises(Exception, match=r"The ids of the table 'B' could not be read.*values that do not fit the declared type") as error:
             quiet(orchestrator.id_report, "w", recipe)
         assert "'B'" in str(error.value)
     (tmp_path / "data" / "B.tsv").write_text("sample_id\tv\ns2\t1\n")

@@ -36,10 +36,10 @@ if __name__ == "__main__":
     # Internal execution hook
     import os
     import sys
-    print(f"--- SPARMVET DASHBOARD INITIALIZED ---")
-    print(f"Mode: pipeline")
+    print("--- SPARMVET DASHBOARD INITIALIZED ---")
+    print("Mode: pipeline")
     print(f"Python interpreter running the app: {sys.executable}")
     if docs_available:
-        print(f"✅ Documentation available at /docs/")
+        print("✅ Documentation available at /docs/")
     else:
-        print(f"ℹ️  Documentation not bundled (run 'quarto render docs/' before deployment)")
+        print("ℹ️  Documentation not bundled (run 'quarto render docs/' before deployment)")

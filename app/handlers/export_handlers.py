@@ -1451,7 +1451,7 @@ def define_export_server(input, output, session, *,
 
                 exported_datasets: set[str] = set()
                 exported_t2: set[str] = set()
-                exported_dfs: dict[str, "pl.DataFrame"] = {}  # ds_key → T1 DataFrame for report
+                exported_dfs: dict[str, "pl.DataFrame"] = {}  # ds_key → T1 DataFrame for report  # noqa: F821 -- name inside a string annotation, never evaluated (module has __future__ annotations)
                 for p_id, spec in all_plots:
                     target_ds = spec.get("target_dataset")
                     ds_key = target_ds or "__tier1_anchor__"

@@ -15,6 +15,7 @@ import pytest
 
 import viz_factory  # noqa: F401  (importing it registers the components)
 from viz_factory import registry
+from viz_factory.parameters import ComponentParameterError
 from utils import engines
 
 
@@ -61,20 +62,20 @@ def test_the_decorator_stores_the_engine_it_is_given(scratch_registry, monkeypat
 
 
 def test_an_engine_the_app_has_no_library_for_cannot_be_registered(scratch_registry):
-    with pytest.raises(ValueError) as caught:
+    with pytest.raises(ValueError, match=r"Plot component 'scratch_bad' cannot be registered: the recipe key plot_engine is 'r-ggplot2'") as caught:
         registry.register_plot_component("scratch_bad", engine="r-ggplot2")(lambda p, spec: p)
     assert "no library for this engine in this app" in str(caught.value) and "scratch_bad" in str(caught.value)
     assert "scratch_bad" not in registry.PLOT_COMPONENTS and "scratch_bad" not in registry.COMPONENT_ENGINES
 
 
 def test_an_engine_written_empty_cannot_be_registered(scratch_registry):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Plot component 'scratch_empty' cannot be registered: the recipe names no plot_engine"):
         registry.register_plot_component("scratch_empty", engine=None)(lambda p, spec: p)
     assert "scratch_empty" not in registry.PLOT_COMPONENTS
 
 
 def test_a_refused_schema_leaves_no_engine_behind(scratch_registry):
-    with pytest.raises(Exception):
+    with pytest.raises(ComponentParameterError):
         registry.register_plot_component("scratch_bad_schema", ui_schema={"plotnine": "exact", "params": {}})(lambda p, spec: p)
     assert "scratch_bad_schema" not in registry.COMPONENT_ENGINES
 

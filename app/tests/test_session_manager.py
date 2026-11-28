@@ -20,6 +20,7 @@ import pytest
 
 from app.modules.session_manager import (
     SESSION_FORMAT_VERSION,
+    SessionImportRefused,
     SessionManager,
     make_audit_step,
     audit_steps_sha256,
@@ -274,7 +275,7 @@ def test_export_import_roundtrip(sm, tmp_path):
 
 
 def test_import_invalid_zip_raises(sm):
-    with pytest.raises(Exception):
+    with pytest.raises(SessionImportRefused):
         sm.import_session_zip(b"not a zip")
 
 

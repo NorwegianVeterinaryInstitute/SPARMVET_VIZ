@@ -16,6 +16,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_format_and
 """
 import io
 import json
+import re
 import zipfile
 
 import pytest
@@ -302,7 +303,7 @@ NOT_MAPPINGS = [("a list", [1, 2]), ("a number", 7), ("text", "hello")]
 def test_the_direct_read_of_a_non_mapping_file_says_which_file_in_plain_words(sm, name, value):
     path = sm.session_dir(KEY) / "session.json"
     path.write_text(json.dumps(value))
-    with pytest.raises(ValueError) as exc:
+    with pytest.raises(ValueError, match=re.escape(f"(session.json) is not a session file: it holds {type(value).__name__}, not the record of a session")) as exc:
         sm.read_register(KEY)
     text = str(exc.value)
     assert text.startswith(f"Session {KEY} (session.json) is not a session file")

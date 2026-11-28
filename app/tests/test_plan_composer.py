@@ -44,6 +44,7 @@ from app.tests.test_audit_run import World
 from app.tests.test_tier3_reader import DROP_GROUP, KEEP_FROM_2, KEEP_FROM_3, Tier3World
 from utils import audit_copy, key_drop
 from utils.audit_copy import AuditCopyError, add_step, integrity_errors, start_audit
+from utils.errors import TransformationError
 from utils.lineage_records import BUILD_FAILS, Start
 from utils.lineage_walk import walk
 from utils.plan_book import Plan, PlanBook, PlanFailure
@@ -192,7 +193,7 @@ def test_a_tier3_step_that_cannot_be_planned_fails_that_place_and_the_ones_below
     assert "no_such_column" in first.sentence and "step 2" in first.sentence and (first.node, first.step) == ("T3:p_steps", 2)
     assert book.get("T3:p_steps", 3) is first, "the places below keep the engine's sentence and where it first failed"
     assert isinstance(book.get("T3:p_steps", 1), Plan) and isinstance(book.get("T3:p_plain", 0), Plan)
-    with pytest.raises(Exception):
+    with pytest.raises(TransformationError):
         world.orch.materialize_tier3("tiny", "p_steps", world.anchors, keys=world.keys())     # the build fails there too: the plan says what the build says
 
 
@@ -247,7 +248,7 @@ def test_the_composer_never_raises_for_a_recipe_that_cannot_be_planned_and_an_un
     w = World(tmp_path)
     raw = copy.deepcopy(w.original_raw())
     raw["analysis_groups"]["g"]["plots"]["pj"]["target_dataset"] = "nowhere"
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(Exception, match=r"(?s)the recipe cannot be drawn as a graph.*names 'nowhere', which is not a schema or a join of this recipe") as caught:
         compose_plan_book(w.orch, "staged", SimpleNamespace(raw=raw, is_audit_copy=False))
     assert type(caught.value).__name__ == "RecipeGraphError", "no graph, no places: the walk needs the graph too, and says so; not a failure value"
 

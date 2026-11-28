@@ -98,7 +98,7 @@ def test_no_warning_without_missing_values_even_with_nan():
 
 
 def test_na_must_be_keep_or_remove():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"na must be one of \('keep', 'remove'\), not 'maybe'"):
         missing_sentences("g", "ne", "maybe", MissingCounts(1, 0))
 
 

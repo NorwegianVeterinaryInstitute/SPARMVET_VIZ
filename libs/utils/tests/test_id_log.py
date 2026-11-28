@@ -109,7 +109,7 @@ def test_the_click_i_have_read_this_is_recorded_with_who_and_when_and_never_by_t
     assert kinds == [("checks", AUTOMATIC), ("read", "EZ")]
     assert "EZ has read the log" in out.text
     for bad in ("", "   ", AUTOMATIC):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"needs the name or the initials of the person who read it"):
             record_read(tmp_path, "rec", "r1", "d1", who=bad)
     assert len(read_log(log_path(tmp_path, "rec"))["entries"]) == 2
 

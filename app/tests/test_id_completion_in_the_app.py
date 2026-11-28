@@ -332,7 +332,7 @@ def test_a_table_with_an_entity_id_and_no_block_is_not_read_by_the_engine(tmp_pa
 def test_a_table_that_cannot_be_read_stops_the_completion_of_the_others_and_names_itself(tmp_path):
     orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s2"]})
     (tmp_path / "data" / "B.tsv").unlink()
-    with pytest.raises(Exception) as error:
+    with pytest.raises(Exception, match=r"The ids of the table 'B' could not be read, so the ids of the tables cannot be made equal") as error:
         quiet(orchestrator._read_source, "A", recipe["data_schemas"]["A"], "w", recipe)
     assert "'B'" in str(error.value) and "ids" in str(error.value)
 

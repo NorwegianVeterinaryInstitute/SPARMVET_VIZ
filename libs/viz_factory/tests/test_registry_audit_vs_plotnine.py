@@ -447,15 +447,15 @@ def test_a_hidden_parameter_is_written_through_the_component_unless_it_is_one_of
         for parameter in hidden:
             value = default_of(name, parameter)
             def call(direct):
-                p = ggplot(DF, aes(**mapping))
-                if base:
-                    p = PLOT_COMPONENTS[base](p, {})
-                spec = {parameter: copy.deepcopy(value)}
-                if name == "stat_function":
+                p = ggplot(DF, aes(**mapping))  # noqa: B023 -- called in the same loop iteration, no late binding
+                if base:  # noqa: B023 -- called in the same loop iteration, no late binding
+                    p = PLOT_COMPONENTS[base](p, {})  # noqa: B023 -- called in the same loop iteration, no late binding
+                spec = {parameter: copy.deepcopy(value)}  # noqa: B023 -- called in the same loop iteration, no late binding
+                if name == "stat_function":  # noqa: B023 -- called in the same loop iteration, no late binding
                     spec["fun"] = lambda x: x
                 if direct:
-                    return p + getattr(plotnine, COMPONENT_SCHEMAS[name]["wraps"][0]["attr_path"][-1])(**spec)
-                return PLOT_COMPONENTS[name](p, spec)
+                    return p + getattr(plotnine, COMPONENT_SCHEMAS[name]["wraps"][0]["attr_path"][-1])(**spec)  # noqa: B023 -- called in the same loop iteration, no late binding
+                return PLOT_COMPONENTS[name](p, spec)  # noqa: B023 -- called in the same loop iteration, no late binding
             if attempt(lambda: call(True))[0] == "ok" and attempt(lambda: call(False))[0] == "error":
                 cannot.setdefault(name, []).append(parameter)
     assert cannot == CANNOT_BE_WRITTEN

@@ -55,9 +55,9 @@ def test_the_label_is_never_remembered():
 
 def test_an_unknown_field_is_refused_not_ignored():
     store = _store(A)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"'export_scope' is not an Export field that is remembered per session"):
         store.remember(A, "export_scope", "plot")           # the removed scope is not a field any more
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"a session key is needed to begin an Export session"):
         store.begin_session("")
 
 

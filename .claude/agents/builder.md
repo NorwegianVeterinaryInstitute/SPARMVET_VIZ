@@ -14,4 +14,4 @@ You implement one task that is already decided. You do not decide design: a choi
 - If you find something wrong that is outside your task, report it; do not fix it silently and do not drop it.
 - Stage and commit by explicit file name, conventional commits, in the worktree branch. Never `git add -A`.
 - Run the tests named in the brief, not the full suite.
-Report with no line limit (Eve, 2026-11-16, `D-0154`: "try to stay concise but do not sacrify to clarity"): done, files, tests run and result, open choices, what you did not do.
+Report size (Eve, 2026-11-28, `D-0734`): a FIRST block of at most 15 lines (done, files, tests run and result, open choices, what you did not do), then the detail; a long detail goes to `tmpAI/reports/<task>_<agent>.md` with the path in the block. Stay concise, do not sacrifice clarity (D-0154). The coordinator may ask you for more; you may say that more is needed and why.

@@ -134,7 +134,7 @@ def test_two_keep_both_imports_do_not_collide(sm):
 def test_an_unknown_choice_is_refused_and_writes_nothing(sm):
     sm.import_session_zip(_session_zip(), limits=BIG)
     before = _tree(sm.root)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"on_exists must be None, 'replace' or 'keep_both', not 'overwrite'"):
         sm.import_session_zip(_session_zip(), limits=BIG, on_exists="overwrite")
     assert _tree(sm.root) == before
 
@@ -254,7 +254,7 @@ def test_one_key_given_the_other_default(tmp_path):
 @pytest.mark.parametrize("bad", [{"max_zip_mb": 0}, {"max_zip_mb": -1}, {"max_zip_mb": "big"}, {"max_unpacked_mb": True},
                                  {"max_zip_mb": None}, {"typo_mb": 1}, "text"])
 def test_a_wrong_value_or_unknown_key_is_refused_naming_the_key(bad):
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError, match=r"^session_import(\.\w+)? in the deployment file dep\.yaml (is not a known key|must be a )") as err:
         session_import_limits_from({"session_import": bad}, "dep.yaml")
     assert "session_import" in str(err.value) and "dep.yaml" in str(err.value)
 

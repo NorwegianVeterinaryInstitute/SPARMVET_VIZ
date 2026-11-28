@@ -247,7 +247,7 @@ class ConfigManager:
         # root-level plots: in YAML authoring is a ConfigurationError, see check above).
         self.raw_config['plots'] = {}
         groups = self.raw_config.get('analysis_groups', {})
-        for g_id, g_spec in groups.items():
+        for _g_id, g_spec in groups.items():
             g_plots = g_spec.get('plots', {})
             for p_id, p_entry in g_plots.items():
                 # The plot entry holds its content directly (D-0237): the engine's plot config is the entry itself.

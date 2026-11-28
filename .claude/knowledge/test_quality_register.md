@@ -102,3 +102,57 @@ Scan script: `tmpAI/cline/find_fake_tests.py` (read-only, `--help` explains it; 
 - The scan only sees `test_` functions in `test_*.py` files under a `tests` folder; a `unittest` method is counted as asserting only when it calls something starting with `assert` itself.
 - No mutation run was made for the 62.
 
+
+## 6. PT011: `match=` added to `pytest.raises` (branch `task/cline-pt011-match`, 2026-11-28, builder Cline; Eve decided this work on 2026-11-28)
+
+Rule: `ruff check libs app --select PT011 --isolated` (not in the gate of `ruff.toml`; the gate stays as it is). Tests only: no source file and no expectation of what the code does was changed. A `match=` is a regular expression searched in `str(exception)`; each one uses a fixed phrase of the real message or a name from the test's own input, never a path, hash or address.
+
+| | Count |
+|---|---|
+| PT011 before | 52 (in 35 files) |
+| PT011 after | 4 (all four are the sites that stay: the UNSURE B017 sites, listed below) |
+| Sites changed | 48 in 33 files (17 in `app/tests`, 16 in `libs/*/tests`) |
+
+How each match was found: a scratch pytest plugin (`tmpAI/cline/probe_pt011.py`, not in git) recorded the real type and message of every `pytest.raises` while the 34 files ran (the 35 files minus the browser file `test_export_ready_button.py`; 1508 passed, 8 xfailed). For each site the code that raises the message was read to choose the stable part. Proof that each match can fail: in every changed file the first added `match=` was broken once (`ZZZ` inserted), the file was run and failed, then restored (33 of 33 files; `test_mutate_formula.py` was broken by hand because its match is a parameter).
+
+Notes on the matches:
+- `app/tests/test_session_import_safety.py:254` is parametrized over 7 bad values; its match is the common frame `session_import... in the deployment file dep.yaml (is not a known key|must be a ...)`, the existing assertions in the test body still check the key and the file name.
+- `libs/id_reconciliation/tests/test_mutate_formula.py:28` got a second parameter (`refusal`), one phrase per attack, because the three attacks give three different messages.
+- `app/tests/test_session_format_and_recipe.py` got `import re` (the match uses `re.escape` of the parametrized text).
+- Where the real message starts with fixed text and ends in a volatile part (a tmp path in `test_join_preview_errors.py:170`, `test_id_completion_in_the_app.py:335`), only the fixed start is matched.
+
+### 6a. UNSURE (left as they were; same four sites as section 4)
+
+| File:line | Question for Eve |
+|---|---|
+| `app/tests/test_data_import_check.py:436` | The same bytes raise a polars `ComputeError` for some parametrized inputs and an `IngestionError` for others, with different messages (read: "Source table 'T' could not be read ..." versus "invalid utf-8 sequence", "found more fields than defined"). A `match=` would pin one of the two families. Does the test promise one engine error type, or both? |
+| `app/tests/test_export_ready_button.py:222` | Playwright (browser): no download within 700 ms. Message not run. See 6c. |
+| `app/tests/test_export_ready_button.py:249` | same, 3000 ms. |
+| `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py:499` | `xfail(strict=True)` pin of a known defect: the code does not raise today, so there is no message. What message should the future fix give? |
+
+### 6b. Weak messages (the code was not changed; the test matches the stable part only)
+
+| File:line (test) | Message seen | What is weak |
+|---|---|---|
+| `app/tests/test_audit_run.py:364` | `The tier 1 of the table 'B' cannot be built: step 1 ('polars_drop') failed: "no_such_column" not found` | the cause is Polars' own short text; the column is named, the step is named |
+| `app/tests/test_id_completion_in_the_app.py:335` | `... could not be read ...: Failed to read 'B.tsv': FileNotFoundError: No such file or directory (os error 2): <absolute path>` | polars internal text and an absolute path in a message meant for the user |
+| `app/tests/test_join_preview_errors.py:170` | `cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence; ... (<absolute path>)` | the YAML parser's words ("flow sequence") without line number or fix; the path is absolute |
+| `libs/blueprint_arch/tests/test_widget_text.py:55` | `write a mapping, for example {old_name: new_name} (like {old_name: new_name})` | the example is said twice |
+| `libs/blueprint_arch/tests/test_widget_text.py:61` | `this is not valid YAML` | does not say the expected form (the test name says it should) and gives no position |
+| `libs/id_reconciliation/tests/test_mutate_formula.py:28` (third case) | `map_elements runs a Python function and is not allowed. Fix: ... the name 'str' is not allowed; only pl is known.` | one attack gives two refusals joined in one text |
+| `app/tests/test_orchestrator_fails_loudly.py:144` | `column 'sample_id' (left) and 'Gene_name' (right) is String in the left table and Categorical in 'R'.` | names two columns but gives one type pair (reasoned, not checked in the code: it may read as if the two columns had the same type) |
+| `app/tests/test_data_import_check.py:436` | polars `ComputeError` texts (`CSV malformed: expected 0 rows, actual 1 rows, in chunk starting at row_offset 0`, `found more fields than defined in 'Schema'`) | Polars internal text; the importer wraps it (`IngestionError`), the engine read in this test does not |
+
+### 6c. Browser sites (for a builder with a browser; not edited)
+
+`app/tests/test_export_ready_button.py:222` and `:249` (Playwright; listed by `assets/scripts/list_browser_tests.py --browser`). They are also UNSURE for B017 (section 4). No other PT011 site is in a browser file (checked against the list of 60 browser files).
+
+### 6d. PT017 and PT012 (counted and listed, not fixed)
+
+| File:line | Rule | What is wrong |
+|---|---|---|
+| `app/tests/test_opening_failures.py:104`, `:105` | PT017 (2 hits) | `assert` on `wrapped` inside an `except TransformationError as wrapped:` block; if nothing is raised the two asserts never run and the test passes |
+| `libs/utils/tests/test_lineage_drop.py:516` | PT017 | `assert "is read as a join key by" in str(error)` inside `except AuditCopyError as error:`, in a loop (read at lines 509-516); a missing error is caught only by the later `gate_refuses == (x.refusal is not None)` assert, not by the message check |
+| `app/tests/test_import_test_files.py:96` | PT012 | `pytest.raises(Exception)` wraps two statements (`pl.scan_csv(...)` and `apply_declared(...)`); either may raise. The message (read: `values that do not fit the declared type ... 'total_reads' ... 'abc'`) comes from `apply_declared`; the `match=` added in this section now pins the message of `apply_declared`, so an error of the other statement would have another text and fail (reasoned) |
+
+Not checked: browser tests (not run); the full suite (the reviewer runs it); whether the 8 `xfail` of the probed files still fail for the same reason.

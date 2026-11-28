@@ -4,6 +4,11 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-11-28] - S2: ONE app-owned folder `SPARMVET-VIZ_APP` in the user's place; the `cache` location key removed (branch `task/register-s2-app-root`; D-0720, D-0731, M742)
+
+- ⚠️ **The folders moved.** Everything the app writes in `locations.user_data` is now under `<user_data>/SPARMVET-VIZ_APP/`, built at start (only what is missing; nothing overwritten or deleted; a plain stop when something is in the way): `anchors` -> `tables`, `audit_anchors` -> `audit_tables`, `_sessions` -> `sessions`, `_id_logs` -> `id_logs`, `_imports` -> `imports`, `_blueprint_drafts` -> `blueprint_drafts`, `audit_trial` -> `audit_trial`, plus `recipes` (empty) and a README. Nothing is migrated: the old folders stay where they were, unread.
+- ⚠️ **The location `cache` is removed** from the deployment files, templates and docs; a deployment that lists it (or `curated_data`) is refused at start. `app/modules/app_root.py` is new; `Bootloader.get_app_root()` and `get_app_folder(key)` are the one path authority for these folders. `SessionManager.SESSIONS_DIR` and `id_check_run.ID_LOG_FOLDER` are gone.
+
 ## [2026-11-28] - S1: a session is a register with a stable id; steps cannot mix across datasets; session format number 7 (branch `task/register-s1`; channel blocks M721 to M727; design `.claude/design/session_register.md`)
 
 - 🔑 ⚠️ **A session is a register** (`_sessions/<session_id>/session.json`, `app/modules/session_register.py`): a stable id made once (not a key of the recipe hash and the data hash), the recipe, ONE main dataset (other main data is another session), the metadata versions, the audits (a list; each with `audit_of` and the data it was made on) and the events. The saves are `audits/<audit id>/t3_<time>.json`, written by the register id and the audit id. `compute_session_key`, `restore_t1t2`, `write_assembly_ghost`, `read_assembly_ghost`, the assembly record and `LEGACY_RECORD_NOTICE` are removed. `SessionKeyExists` is `SessionIdExists`; the keys `session_key` and `data_batch_hash` of the session files are `session_id` and `main_data_hash`.

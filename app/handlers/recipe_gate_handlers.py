@@ -142,10 +142,12 @@ def gate_notes(rejected, advices, switched, waiting=None, warnings=None):
 def usable_config(bootloader, recipe_id, load):
     """The parsed recipe for HOME's readers (`active_cfg`), or an empty stand-in when the recipe is not usable.
 
-    Not usable: it failed the load gate, or it is broken on disk since the last check (the next poll rejects it). Nothing is
+    Not usable: it failed the load gate (structure), its data is not usable yet (D1), or it is broken on disk since the last check (the next poll rejects it). Nothing is
     computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state."""
     if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
         return SimpleNamespace(raw_config={})
+    if recipe_id in getattr(bootloader, "waiting_data_analysis_recipes", {}):
+        return SimpleNamespace(raw_config={})   # D1: listed, but its data is not usable yet: nothing is read or built from it until the gate finds the data
     try:
         return load(bootloader.get_location("data_analysis_recipes") / f"{recipe_id}.yaml").config
     except ValueError:

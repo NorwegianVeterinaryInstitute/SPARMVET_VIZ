@@ -170,3 +170,21 @@ def test_d2_the_prompt_is_kept_by_the_gate_and_never_replaced_by_a_recipe():
 def test_d2_leaving_the_prompt_for_a_recipe_is_not_a_replacement():
     assert notice_after_pick(None, "", "a", {"a": "x"}) == (None, False)
     assert notice_after_pick(None, "a", "", {"a": "x"}) == (None, False)
+
+
+def test_d1_a_listed_recipe_whose_data_is_not_usable_yet_is_never_read():
+    """D1: the recipe is listed and chosen, but nothing is read from it: the stand-in is empty and the loader is not called."""
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, waiting_data_analysis_recipes={"ok": {"problems": ["x"]}},
+                           get_location=lambda k: __import__("pathlib").Path("/x"))
+    called = []
+    assert usable_config(boot, "ok", lambda p: called.append(p)).raw_config == {}
+    assert called == []
+    boot.waiting_data_analysis_recipes = {}            # its data is found: it is read as before
+    assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1}))).raw_config == {"k": 1}
+
+
+def test_d1_the_notes_name_the_waiting_recipes_and_the_warnings():
+    notes = str(gate_notes({}, {}, None, {"late": {"problems": ["dataset cannot be loaded: no file"]}}, {"empty": ["The table 'A' has no rows."]}))
+    assert "Waiting for data" in notes and "late" in notes and "dataset cannot be loaded" in notes
+    assert "Warnings about the data" in notes and "has no rows" in notes
+    assert "Waiting for data" not in str(gate_notes({}, {}, None))

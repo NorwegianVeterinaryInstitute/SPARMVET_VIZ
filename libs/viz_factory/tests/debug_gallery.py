@@ -30,6 +30,7 @@ matplotlib.use('Agg')
 try:
     from viz_factory.viz_factory import VizFactory
     from utils.config_loader import ConfigManager
+    from utils.engines import plot_engine_slot
 except ImportError as e:
     print(f"❌ ERROR: Core imports failed. Check .venv install. {e}")
     sys.exit(1)
@@ -109,11 +110,11 @@ def main():
 
         for plot_id, plot_entry in plots.items():
             total += 1
-            spec = plot_entry.get("spec", {})
-            target_dataset = spec.get("target_dataset")
+            # The plot entry holds its content directly (no `spec:` key, rules_data_analysis_recipe_structure.md section 8).
+            target_dataset = plot_entry.get("target_dataset")
 
             if not target_dataset:
-                print(f"  └── ⚠️  {plot_id}: no target_dataset in spec, skipping.")
+                print(f"  └── ⚠️  {plot_id}: no target_dataset in plot entry, skipping.")
                 failed += 1
                 continue
 
@@ -130,8 +131,9 @@ def main():
             try:
                 # Build a synthetic data analysis recipe fragment the VizFactory expects
                 synthetic = {
-                    "plots": {plot_id: spec},
-                    "plot_defaults": config.get("plot_defaults", {})
+                    "plots": {plot_id: plot_entry},
+                    "plot_defaults": config.get("plot_defaults", {}),
+                    **plot_engine_slot(config),
                 }
                 p = factory.render(lf, synthetic, plot_id)
                 out_path = group_dir / f"{plot_id}.png"

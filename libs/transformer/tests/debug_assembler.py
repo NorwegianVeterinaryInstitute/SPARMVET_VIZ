@@ -28,6 +28,7 @@ try:
     from transformer.data_assembler import DataAssembler
     from transformer.anchor import write_anchor
     from utils.id_completion import complete_table, participants, read_ids, union_of
+    from utils.recipe_tiers import plot_entries
 except ImportError as e:
     print(
         f"❌  ERROR: [Layer 2 Runner] Core imports failed. Check .venv install. {e}")
@@ -103,6 +104,14 @@ def run_assembler_debug(data_analysis_recipe_path: str, data_dir_override: str =
         rules = DataWrangler.tier_steps(ds_schema, "tier1")
         ingredients[ds_id] = DataWrangler().run(read_plain[ds_id], rules)
 
+    # Output folder: the same for the joins and the source tables (step 6)
+    if tmp_dir:
+        out_root = Path(tmp_dir)
+    else:
+        lineage_id = Path(data_analysis_recipe_path).stem
+        date_str = datetime.now().strftime("%Y-%m-%d")
+        out_root = project_root / f"tmpAI/{date_str}/{lineage_id}"
+
     # 5. Assembly Execution Loop
     for assembly_id, assembly_info in assemblies.items():
         print(f"\n[ASSEMBLY: {assembly_id}]")
@@ -124,12 +133,7 @@ def run_assembler_debug(data_analysis_recipe_path: str, data_dir_override: str =
         # A step that names an ingredient the join does not hold fails in the assembler (no step is skipped).
         filtered_steps = steps
 
-        if tmp_dir:
-            tmp_root = Path(tmp_dir)
-        else:
-            lineage_id = Path(data_analysis_recipe_path).stem
-            date_str = datetime.now().strftime("%Y-%m-%d")
-            tmp_root = project_root / f"tmpAI/{date_str}/{lineage_id}"
+        tmp_root = out_root
         tmp_root.mkdir(parents=True, exist_ok=True)
         intermediate_parquet = str(tmp_root / f"EVE_assembly_{assembly_id}.parquet")
 
@@ -168,6 +172,25 @@ def run_assembler_debug(data_analysis_recipe_path: str, data_dir_override: str =
         print(df.head(5))
         print(f"  └── ✅ Final: {len(df.columns)} columns, {len(df)} rows.")
 
+
+    # 6. Source tables that a plot reads directly (its target_dataset is a data_schema, not a join): the gallery looks for
+    #    their contracted file under the join's name (debug_gallery.resolve_data). What the plot reads is the table after its
+    #    tier 1 (above) and its tier 2; a plot's own tier 3 is not applied here. A join with the same name is written in step 5.
+    direct = []
+    for plot_id, entry in plot_entries(data_analysis_recipe).items():
+        target = entry.get("target_dataset") if isinstance(entry, dict) else None
+        if target and target in all_schemas and target not in assemblies and target not in direct:
+            direct.append(target)
+    out_root.mkdir(parents=True, exist_ok=True)
+    for table in direct:
+        table_lf = ingredients[table]
+        tier2 = DataWrangler.tier_steps(all_schemas[table], "tier2")
+        if tier2:
+            table_lf = DataWrangler().run(table_lf, tier2)
+        df = table_lf.collect()
+        df.write_parquet(out_root / f"EVE_contracted_{table}.parquet")
+        df.write_csv(out_root / f"EVE_contracted_{table}.tsv", separator="\t")
+        print(f"\n[SOURCE TABLE: {table}] (read directly by a plot): {df.height} rows, {len(df.columns)} columns")
 
     print(f"\n[{'='*60}]")
     print(f" ✅ ALL ASSEMBLY STEPS COMPLETE.")

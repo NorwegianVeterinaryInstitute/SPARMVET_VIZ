@@ -302,16 +302,16 @@ def found_on_disk_detail(items: list[dict]) -> str:
     return "; ".join(f"{i['table']}: the file there is now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
 
 
-def found_on_disk_notice(info: dict) -> str:
-    """The plain notice for a file at the recipe's place that is not the one an earlier session was made on (S4; PROVISIONAL wording). `info` is `SessionManager.found_on_disk`.
+def found_on_disk_notice(session_record: dict) -> str:
+    """The plain notice for a file at the recipe's place that is not the one an earlier session was made on (S4; PROVISIONAL wording). `session_record` is `SessionManager.found_on_disk`.
 
     The file name and its date come first and the short hash after (the user knows his files by name and date, D-0724). It says what the app did (a new session on this file, the earlier session
     and its steps untouched, the steps not applied to other data: D-0711) and what the user can do."""
     from app.modules.error_notice import notice
-    items = info["items"]
+    items = session_record["items"]
     shown = "; ".join(f"{i['table']}: now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
     return notice(
-        f"The data file(s) of this recipe were changed since the session {info['label']} (made {info['created'] or 'earlier'}) was saved: {shown}. "
+        f"The data file(s) of this recipe were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
         "This data is opened as another session; the earlier session and its audit steps are as they were, and its steps are not applied to this data",
         ["to work on the earlier data again, put the original file back and reopen the recipe: the earlier session is found again",
          "or keep working on this data in its own session"])

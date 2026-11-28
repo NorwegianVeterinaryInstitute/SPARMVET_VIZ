@@ -4,7 +4,7 @@ When HOME opens a recipe it makes the three checks of the ids (`DataOrchestrator
 findings in plain words. Everything here is a warning: nothing refuses a recipe and nothing stops the opening. The log is written automatically ("automatic, no
 user"); the button "I have read this" is in HOME (`app/handlers/id_warning_handlers.py`, `app/modules/id_warning.py`; it calls `utils.id_log.record_read`).
 
-The folder of the log is `<user_data>/SPARMVET-VIZ_APP/id_logs` (next to `sessions`). When it cannot be written the opening goes on, the text of the entry is printed to the
+The folder of the log is `<user_data>/SPARMVET-VIZ_APP/logs/id_logs` (inside the `logs` folder of the app folder, D-0748). When it cannot be written the opening goes on, the text of the entry is printed to the
 console and returned (`IdCheckRun.log_text`), so that the export and a warning can show it (the pattern of `SessionManager`, D-0581).
 
 # @deps
@@ -50,7 +50,7 @@ class IdCheckRun:
 
 
 def id_log_folder(user_data: Path) -> Path:
-    """The folder of the logs of the ids: `<user_data>/SPARMVET-VIZ_APP/id_logs`."""
+    """The folder of the logs of the ids: `<user_data>/SPARMVET-VIZ_APP/logs/id_logs`."""
     return app_folder(user_data, "id_logs")
 
 

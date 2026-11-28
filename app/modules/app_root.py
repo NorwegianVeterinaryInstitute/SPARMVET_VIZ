@@ -26,7 +26,8 @@ FOLDERS: Dict[str, str] = {
     "tables": "tables",
     "audit_tables": "audit_tables",
     "audit_trial": "audit_trial",
-    "id_logs": "id_logs",
+    "logs": "logs",                    # the logs of the app (D-0748); the audit log will sit beside `logs/id_logs` later
+    "id_logs": "logs/id_logs",         # must come after "logs": the folders are made in this order, one level at a time
     "imports": "imports",
     "blueprint_drafts": "blueprint_drafts",
     "recipes": "recipes",
@@ -36,7 +37,7 @@ README_TEXT = (
     "SPARMVET-VIZ app folder\n"
     "=======================\n\n"
     "This folder belongs to the SPARMVET-VIZ app. The app writes here everything it keeps for you: your sessions and their audit steps, the stored tables,\n"
-    "the logs of the ids, the data of imported bundles and your unsaved BLUEPRINT drafts. The app writes nothing else in your directory.\n\n"
+    "the logs (the logs of the ids in `logs/id_logs`), the data of imported bundles and your unsaved BLUEPRINT drafts. The app writes nothing else in your directory.\n\n"
     "Please do not edit, rename or move the files in this folder by hand: the app reads them back and refuses what it cannot trust.\n"
     "You may copy the folder to keep a backup. The stored tables ('tables', 'audit_tables') can be deleted: the app builds them again.\n"
 )

@@ -47,12 +47,20 @@ def test_the_build_twice_leaves_what_existed_untouched(tmp_path):
 def test_only_what_is_missing_is_created(tmp_path):
     user = tmp_path / "user"
     build_app_root(user)
-    shutil.rmtree(app_folder(user, "id_logs"))
+    shutil.rmtree(app_folder(user, "logs"))
     (app_folder(user, "tables") / "T.parquet").write_bytes(b"x")
     report = build_app_root(user)
-    assert report.created == ["id_logs"] and app_folder(user, "id_logs").is_dir()
+    assert report.created == ["logs", "logs/id_logs"] and app_folder(user, "id_logs").is_dir()
     assert (app_folder(user, "tables") / "T.parquet").read_bytes() == b"x"
-    assert "id_logs" in report.text()
+    assert "logs/id_logs" in report.text()
+
+
+def test_the_id_logs_are_inside_the_logs_folder_of_the_app_folder(tmp_path):
+    from app.modules.id_check_run import id_log_folder
+    user = tmp_path / "user"
+    build_app_root(user)
+    assert id_log_folder(user) == user / APP_ROOT_NAME / "logs" / "id_logs"
+    assert id_log_folder(user).is_dir() and not (user / APP_ROOT_NAME / "id_logs").exists()
 
 
 @pytest.mark.parametrize("where", ["root", "sessions", "readme"])

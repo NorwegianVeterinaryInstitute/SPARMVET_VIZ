@@ -44,7 +44,7 @@ def test_the_data_of_the_entry_holds_the_apps_words_and_the_sentence_per_table()
 
 
 def test_the_first_write_creates_the_folder_and_the_file_with_a_format_number(tmp_path):
-    folder = tmp_path / "user" / "_id_logs"
+    folder = tmp_path / "user" / "SPARMVET-VIZ_APP" / "logs" / "id_logs"
     out = write_entry(folder, entry())
     assert out.written and out.new and out.path == log_path(folder, "rec")
     data = yaml.safe_load(out.path.read_text())

@@ -31,7 +31,7 @@ QUIET = "#id_warning_ui .spv-id-quiet"
 
 
 def log_entries() -> list:
-    path = g.WORK / "user" / "SPARMVET-VIZ_APP" / "id_logs" / f"{g.STAGE}.id_log.yaml"
+    path = g.WORK / "user" / "SPARMVET-VIZ_APP" / "logs" / "id_logs" / f"{g.STAGE}.id_log.yaml"
     return yaml.safe_load(path.read_text())["entries"] if path.exists() else []
 
 

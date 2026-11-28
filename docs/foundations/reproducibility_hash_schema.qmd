@@ -132,17 +132,11 @@ While you test a data analysis recipe, put new steps in **Tier 2**. Editing them
 
 ---
 
-## Session Key Construction
+## The session and the hashes
 
-The session key combines two of the three hashes:
+A session is NOT identified by a key made of hashes any more. It is a register with a **stable id** (`s_<time>_<6 hex>`, made once, never derived from content): the recipe on ONE main dataset. The register records the recipe hash and the hash of the main data files (`main_data.data_hash`, which leaves out the metadata) and the per-file hashes; they say *which recipe* and *which data* the session was made on, and a Restore compares them with the files on disk. The `decision_hash` is not part of it — it operates at the Parquet level, below the session. Other main data is another session; the metadata may change inside the same session.
 
-```
-session_key = data_analysis_recipe_sha256[:12] + ":" + data_batch_hash[:12]
-```
-
-This means: a session is uniquely identified by the combination of *which data analysis recipe* and *which batch of raw data* it was run on. The `decision_hash` is not part of the session key — it operates at the Parquet level, below the session.
-
-**Implementation:** `app/modules/session_manager.py` → `compute_session_key()`.
+**Implementation:** `app/modules/session_register.py` (the register) and `app/modules/session_manager.py` (`ensure_register`); the design is `.claude/design/session_register.md`.
 
 ---
 

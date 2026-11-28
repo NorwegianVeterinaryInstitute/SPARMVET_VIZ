@@ -9,7 +9,7 @@
 
 | Gap | Silent? | Recommended option | Size | Needs her decision? |
 |---|---|---|---|---|
-| G1 Restore on other data | yes (it was) | the refusal is built; the live case below needs a decision | refusal done; live case 1 to 2 sessions | yes, for the live case |
+| G1 Restore on other data | yes (it was) | CLOSED by S1: the refusal and the running session (steps are set aside under their own session; one edge named) | done | no |
 | G2 Upload replaces the file, no copy; new session by itself | yes (the old data is gone; a session appears without asking) | E now (guard built), then the sessions options page (A: a store by hash) | small now; the real fix 3 to 5 sessions | yes (reopens D-0434) |
 | G3 CR-only file reads as zero rows | yes (a console line only) | A: refuse a file that reads as zero data rows, with a plain hint | 1 session (2 files) | yes (a refusal at upload) |
 | G4 No-break space inside an id | no (a warning shows, but says the same id twice) | A: the id warning names ids that differ only by an invisible character | 1 session (1 file + test) | no (it only informs) |
@@ -26,7 +26,7 @@
 
 ## G1. Steps of one dataset applied to another (Restore on other data)
 
-**Built on 2026-11-28 for the Restore (commit `fix(session)!: a restore on other data is refused`). One half of the problem is still open: the live view.**
+**CLOSED by S1 (branch `task/register-s1`, 2026-11-28; channel blocks M721 and M727). The Restore half (the guard) and the live half: a session is a register per main dataset; when the data on disk change the view moves to the session of those data, the steps of the earlier data are set aside under their own session and the view starts with none (`app/handlers/home_theater.py` `_move_steps`; tests `test_steps_cannot_mix_live.py` and `test_steps_cannot_mix_restore.py`). One edge is named: a file replaced by hand while the screen shows the old tables is a new session at once and the screen keeps the old tables until F5. The text below is the history of the problem.**
 
 **1. The problem, exactly.** Eve's example, the small and the large pair table. The user works on the small data and adds an audit step ("year > 1900", reason "made on small data"). She uploads the large files. A second session appears by itself (its key holds a hash of the data files; RAN earlier, `tmpAI/demo_upload_study/upload_sessions_run.py`: small key `...:775f2013ce39`, large key `...:6102f4cd7...`). Then she presses Restore on the small session. Before: a yellow warning "Session was saved against a different data batch", and the steps were put on the large data. After the change: an error names the session's files and the files now loaded (file name, 8-letter hash) and nothing of the session is put into the view (RAN: `app/tests/test_restore_on_other_data_refused.py`; with the guard switched off the steps are applied: the test fails, so it can fail).
 **The open half (RAN, `tmpAI/gaps/g1_live.py`).** She is in the view with a step made on the small data. The data on disk changes (an upload). HOME updates its data key by itself (READ `home_theater.py` `_sync_session_provenance`, `needs_update`) but keeps the steps in the view, and tells her that "a source data file changed ... reload". If she adds one more step without reloading, ALL steps of the view are written under the new data key (READ `audit_session_save.py:44-56`). Run: one step made on key `1111...`, the key changed to `2222...`, the next save: two session folders, each holding the same step. The step made on the small data is now in the large data's session.

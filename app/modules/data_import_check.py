@@ -21,7 +21,7 @@ Consumed by: app/handlers/data_import_handlers.py. If deleted: the panel has no 
 from __future__ import annotations
 
 # @deps
-# provides: function:apply_import, function:check_candidates, function:store_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError, constant:IMPORTED_REFUSAL, constant:BY_DATASET_ID_REFUSAL
+# provides: function:intake_of, function:apply_import, function:check_candidates, function:store_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError, constant:IMPORTED_REFUSAL, constant:BY_DATASET_ID_REFUSAL
 # consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file, file_kind), app/modules/orchestrator.py (dataset_schemas, file_place, import_data_dir, discover_by_dataset_id)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py
 # doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050
@@ -287,6 +287,23 @@ def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candida
         written, error = exc.replaced, str(exc)
     tables = [t for v in verdicts if v.target in written for t in v.tables]
     return ImportOutcome(verdicts, written, tables, error)
+
+
+def intake_of(outcome: ImportOutcome) -> dict[str, dict]:
+    """What an Apply wrote, as the record of the data of a session needs it (S4): `{table: {"sha256", "original_name", "source": "uploaded"}}` for every table whose file was written.
+
+    The name is the name the user uploaded, the sha256 is read from the file as written (HOME uses an entry only while the file on disk still has that hash). A refused Apply wrote
+    nothing and gives `{}`: nothing is recorded for it. Recording only: where a file is written is decided by `apply_import`."""
+    from app.modules.cache_keys import dataset_file_hashes
+    from app.modules.session_register import SOURCE_UPLOADED
+    out: dict[str, dict] = {}
+    for verdict in outcome.verdicts:
+        if not verdict.ok or verdict.target not in outcome.written:
+            continue
+        sha = dataset_file_hashes({"f": verdict.target})["f"]
+        for table in verdict.tables:
+            out[table] = {"sha256": sha, "original_name": verdict.name, "source": SOURCE_UPLOADED}
+    return out
 
 
 def refresh_replaced(outcome: ImportOutcome, recipe_id: str, anchor_dir: Path, set_cached_asset: Callable[..., Any]) -> bool:

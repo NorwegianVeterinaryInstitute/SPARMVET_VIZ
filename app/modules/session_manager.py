@@ -17,7 +17,7 @@ Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader
 from __future__ import annotations
 
 # @deps
-# provides: function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
+# provides: function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
 # consumes: app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
@@ -296,6 +296,45 @@ def session_metadata_change(register: dict, current_files: dict | None) -> tuple
     return (old, new) if old != new else None
 
 
+def found_on_disk_detail(items: list[dict]) -> str:
+    """The one plain sentence an event `found_on_disk` carries: name and date first, the short hash after."""
+    return "; ".join(f"{i['table']}: the file there is now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
+
+
+def found_on_disk_notice(info: dict) -> str:
+    """The plain notice for a file at the recipe's place that is not the one an earlier session was made on (S4; PROVISIONAL wording). `info` is `SessionManager.found_on_disk`.
+
+    The file name and its date come first and the short hash after (the user knows his files by name and date, D-0724). It says what the app did (a new session on this file, the earlier session
+    and its steps untouched, the steps not applied to other data: D-0711) and what the user can do."""
+    from app.modules.error_notice import notice
+    items = info["items"]
+    shown = "; ".join(f"{i['table']}: now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
+    return notice(
+        f"The data file(s) of this recipe were changed since the session {info['label']} (made {info['created'] or 'earlier'}) was saved: {shown}. "
+        "This data is opened as another session; the earlier session and its audit steps are as they were, and its steps are not applied to this data",
+        ["to work on the earlier data again, put the original file back and reopen the recipe: the earlier session is found again",
+         "or keep working on this data in its own session"])
+
+
+def session_metadata_words(register: dict, current_files: dict | None) -> str | None:
+    """The metadata change of `session_metadata_change` in the user's words: the recorded file name and date, and the file now, the short hash after each (D-0724). None when it is the same file."""
+    if session_metadata_change(register, current_files) is None:
+        return None
+    old = sr.current_metadata(register) or {}
+    new = sr.describe_files({METADATA_ID: current_files[METADATA_ID]})[METADATA_ID] if METADATA_ID in (current_files or {}) else None
+    return f"file {sr.file_words(old) if old.get('sha256') else 'none recorded'}, now {sr.file_words(new) if new else 'no metadata file'}"
+
+
+def data_source_of(orchestrator, recipe_id: str) -> str:
+    """Where the data files of `recipe_id` come from in this deployment (the source recorded for files opened, not uploaded): a recipe imported from a bundle, a deployment where a pipeline
+    delivers data by table name, else the place the recipe reads. Read from the orchestrator's own answers; one value for every table of the recipe."""
+    if orchestrator.import_data_dir(recipe_id) is not None:
+        return sr.SOURCE_BUNDLE
+    if getattr(orchestrator, "discover_by_dataset_id", False):
+        return sr.SOURCE_PIPELINE
+    return sr.SOURCE_RECIPE_PATH
+
+
 def _not_a_mapping_line(where: str, data) -> str:
     """The plain line for a session file whose JSON is not a mapping (a list, a number, text), naming the file."""
     kind = {list: "a list", dict: "a mapping", str: "text", bool: "true or false", int: "a number", float: "a number",
@@ -315,6 +354,10 @@ class SessionManager:
     """
 
     SESSIONS_DIR = "_sessions"
+    # S4: what the last `ensure_register` found (class defaults, so that `__init__` is not touched): whether it made a new register, and the files found at the recipe's place that
+    # are not the ones an earlier session of the recipe was made on (`found_on_disk_notice` words it).
+    created_register: bool = False
+    found_on_disk: dict | None = None
 
     def __init__(self, location_4: Path):
         self.root = Path(location_4) / self.SESSIONS_DIR
@@ -394,13 +437,19 @@ class SessionManager:
             d.mkdir(parents=True, exist_ok=True)
         return d
 
-    def ensure_register(self, recipe_id: str, recipe_sha256: str, files: dict, *, prefer: str | None = None, recipe_name: str | None = None) -> dict | None:
+    def ensure_register(self, recipe_id: str, recipe_sha256: str, files: dict, *, prefer: str | None = None, recipe_name: str | None = None,
+                        source: str | None = None, intake: dict | None = None) -> dict | None:
         """The register of this recipe on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
 
         A session is the recipe on ONE main dataset (M727): the register is looked up by the recipe id and the hash of the main data, never by a content key; other main data is another
         register and the earlier one is not touched. `prefer` is the id of the register the view is on: it is kept while it still matches (so a restored duplicate stays the open one).
         A change of the recipe hash or of the metadata file is recorded in the register (events), nothing else changes. None when the sessions folder cannot be written.
+
+        S4: `source` (see `session_register.SOURCES`) and `intake` (what Data Import noted after an Apply that passed the check) say where each recorded file came from. When a NEW register is
+        made, the files found are compared with the registers of the same recipe (the open one first): a file at the recipe's place that is not the one an earlier session was made on
+        is `self.found_on_disk` (the caller tells the user) and an event `found_on_disk` is written into the NEW register (the earlier session is never touched). `self.created_register` says whether a register was made.
         """
+        self.created_register, self.found_on_disk = False, None
         if not self.writable:
             return None
         data_hash = sr.main_data_hash_of(files)
@@ -419,16 +468,48 @@ class SessionManager:
                 raise DuplicateSessions(f"More than one session of the recipe {recipe_id} on this data is stored: {names}. Delete the ones you do not need in the Session Management panel.")
             register = found[0] if found else None
         if register is None:
-            register = sr.new_register(recipe_id, recipe_sha256, files, recipe_name=recipe_name)
-            return sr.write_register(self.root / register["session_id"], register)
+            register = sr.new_register(recipe_id, recipe_sha256, files, recipe_name=recipe_name, source=source, intake=intake)
+            written = sr.write_register(self.root / register["session_id"], register)
+            self.created_register = True
+            self._look_for_changed_files(written, prefer, source, intake, files)
+            return written
 
         def change(reg: dict) -> bool:
             recipe_changed = sr.note_recipe(reg, recipe_sha256)
-            metadata_changed = sr.note_metadata(reg, files)      # both are evaluated: a change of each is recorded
+            metadata_changed = sr.note_metadata(reg, files, source=source, intake=intake)      # both are evaluated: a change of each is recorded
             return recipe_changed or metadata_changed
         if change(json.loads(json.dumps(register))):
             register, _ = sr.update_register(self.root / register["session_id"], change)
         return register
+
+    def _look_for_changed_files(self, new_register: dict, prefer: str | None, source: str | None, intake: dict | None, files: dict) -> None:
+        """S4: the files of a NEW register against the earlier registers of the same recipe (the one the view was on first, then the one used last): the first that holds a main file
+        at the recipe's place which is not the one it was made on is `self.found_on_disk`, and the new register gets the event `found_on_disk` naming it. Only the first is told (one plain notice); never raises."""
+        try:
+            earlier = [r for r in sr.registers_of_recipe(self.root, new_register["data_analysis_recipe_id"]) if r["session_id"] != new_register["session_id"]]
+            earlier.sort(key=lambda r: r["session_id"] != prefer)      # stable: the open session first, the others keep their last-used order
+            now = sr.describe_files(files, source=source, intake=intake)
+            for reg in earlier:
+                items = sr.found_on_disk(reg, now)
+                if not items:
+                    continue
+                self.found_on_disk = {"session_id": reg["session_id"], "label": reg.get("label") or reg["session_id"], "created": str(reg.get("created_at") or "")[:10],
+                                      "new_session_id": new_register["session_id"], "items": items}
+                # the event goes into the NEW register: the earlier session and its audits are not touched (M722, M727)
+                self.add_event(new_register["session_id"], sr.EVENT_FOUND_ON_DISK, earlier_session=reg["session_id"],
+                               detail=found_on_disk_detail(items), tables=[{"table": i["table"], "recorded_sha256": i["recorded"].get("sha256"), "found_sha256": i["found"].get("sha256"),
+                                                                           "found_name": i["found"].get("original_name"), "found_date": i["found"].get("date")} for i in items])
+                return
+        except Exception:      # noqa: BLE001 - the detector must never stop a session from opening; the new register is already written and the notice is only lost
+            self.found_on_disk = None
+
+    def add_event(self, session_id: str, kind: str, **fields) -> dict | None:
+        """Append one event (append only, `who` reserved: "not recorded") to the register of `session_id` and write it. Returns the event, or None when the folder is not writable.
+        Raises when the register cannot be read or written: the caller says so (a missing record is never silent, D-0050)."""
+        if not self.writable:
+            return None
+        _, event = sr.update_register(self.root / session_id, lambda reg: sr.add_event(reg, kind, **fields))
+        return event
 
     def read_register(self, session_id: str) -> dict | None:
         """The register of a session, or None when it has none; another format number raises `LegacySessionError` (D-0312)."""

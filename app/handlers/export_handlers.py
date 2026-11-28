@@ -634,7 +634,8 @@ def define_export_server(input, output, session, *,
                          view_keys=None,
                          audited_plot_table=None,
                          in_audit=None,
-                         audit_run=None):
+                         audit_run=None,
+                         session_manager=None):
     """Register export-bundle + system-tools handlers.
 
     Reactive deps (kwargs):
@@ -2491,8 +2492,24 @@ def define_export_server(input, output, session, *,
                     f"{len(_unwritten)} part(s) of this export could not be written and are replaced by *_ERROR.txt files "
                     f"inside the bundle: {_listed}", _remedies), type="error", duration=None)
 
+        # S4: the bundle is handed over: the event `export` in the register of the session the view is on (what was made, on which recipe and data); the content of the bundle is
+        # slice S10. A record that cannot be written is told, and the bundle is still given.
+        _record_export(bundle_dir, export_keys)
         buf.seek(0)
         yield buf.read()
+
+    def _record_export(bundle_name: str, keys) -> None:
+        with reactive.isolate():
+            sid = _session_key()
+        if session_manager is None or not sid:
+            return
+        try:
+            session_manager.add_event(sid, "export", bundle=bundle_name, detail=f"exported the bundle {bundle_name}",
+                                      recipe_sha256=getattr(keys, "data_analysis_recipe_sha256", None), data_batch_hash=getattr(keys, "data_batch_hash", None))
+        except Exception as exc:      # noqa: BLE001 - the bundle is given anyway; the missing record is told
+            with reactive.isolate():
+                _notify("⚠️ " + notice(f"The record of this export could not be written in session {sid[:24]}",
+                                       "check that the user data folder can be written; the bundle itself is complete", exc), type="warning", duration=10)
 
     def _export_bundle_filename() -> str:
         """Generate timestamped zip filename for the export bundle."""

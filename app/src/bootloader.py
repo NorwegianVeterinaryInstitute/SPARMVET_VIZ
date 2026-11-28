@@ -479,33 +479,48 @@ class Bootloader:
             advices = [f"[CHECK] the advices of the recipe could not be read: {e}"]
         return [], advices, None
 
-    def _data_check_one(self, path: str) -> tuple[list[str], list[str], str | None]:
-        """The DATA check on one recipe whose structure passed: (problems, warnings, contact when there are problems).
+    def _data_check_one(self, path: str) -> tuple[list[str], list[str], list[str], str | None]:
+        """The DATA check on one recipe whose structure check passed: (load problems, data problems, warnings, contact when there are load problems).
 
         Run when the data is found (at start, and again when a data file of the recipe appears or changes: `recheck_changed_data_analysis_recipes`).
-        The problems never unlist the recipe: HOME shows an empty state that says what is missing (D1). A table with no rows is a warning, not a problem (D-0745)."""
+        A LOAD problem (the recipe cannot be read at all: a missing include, a YAML error) is a problem of the recipe, not of its data, so it rejects the
+        recipe like a failed structure check. The other problems never unlist the recipe: HOME shows an empty state that says what is missing (D1).
+        A table with no rows is a warning, not a problem (D-0745)."""
         try:
             check = check_data_analysis_recipe_data(path, self.get_location("raw_data"), data_lookup=self.data_lookup,
                                                     imports_dir=self.get_imports_dir(), with_ids=False)
-            problems, warnings = [str(p) for p in check.problems], list(check.warnings)
         except Exception as e:
-            problems, warnings = [f"data-vs-contract check could not run: {e}"], []
-        return problems, warnings, (self._contact_of(path) if problems else None)
+            return [], [f"data-vs-contract check could not run: {e}"], [], None
+        load = [str(p) for p in check.problems if p.location == "load"]
+        data = [str(p) for p in check.problems if p.location != "load"]
+        return load, data, list(check.warnings), (self._contact_of(path) if load else None)
 
     def _data_watch_of(self, path: str) -> tuple[list[str], tuple]:
         """The files the data of a recipe is expected in and their (size, time): cheap, the data is never read (the poll of the gate runs every 2 s)."""
         files = [str(p) for p in data_paths_of(path, self.get_location("raw_data"), self.data_lookup, self.get_imports_dir())]
         return files, self._data_stat_signature(files)
 
-    def _record_data_state(self, name: str, path: str, waiting: dict, warnings: dict, watch: dict) -> None:
-        """Run the data check of a recipe that is listed and write its result in the three dictionaries given (replaced as a whole by the caller)."""
-        waiting.pop(name, None)
-        warnings.pop(name, None)
-        problems, found, contact = self._data_check_one(path)
+    def _apply_gate(self, name: str, path: str, available: dict, rejected: dict, advices: dict, waiting: dict, warnings: dict, watch: dict) -> None:
+        """Both checks on one recipe, the result written in the dictionaries given (the caller replaces the live ones as a whole).
+
+        Structure (and the load of the recipe) decides the listing: a failure rejects the recipe. A listed recipe whose data is not usable goes to
+        `waiting`; a table with no rows goes to `warnings`; `watch` holds the data files the recipe expects (D1, D-0698, D-0745)."""
+        for d in (available, rejected, advices, waiting, warnings, watch):
+            d.pop(name, None)
+        problems, found, contact = self._gate_one(path)
+        data, found_warnings = [], []
+        if not problems:
+            problems, data, found_warnings, contact = self._data_check_one(path)
         if problems:
-            waiting[name] = {"problems": problems, "contact": contact}
+            rejected[name] = {"problems": [str(p) for p in problems], "contact": contact}
+            return
+        available[name] = path
         if found:
-            warnings[name] = found
+            advices[name] = found
+        if data:
+            waiting[name] = {"problems": data, "contact": self._contact_of(path)}
+        if found_warnings:
+            warnings[name] = found_warnings
         watch[name] = self._data_watch_of(path)
 
     def _validate_data_analysis_recipes(self, candidates: Dict[str, str]) -> tuple[Dict[str, str], Dict[str, dict]]:
@@ -523,14 +538,7 @@ class Bootloader:
         warnings: Dict[str, list[str]] = {}
         watch: Dict[str, tuple] = {}
         for name, path in candidates.items():
-            problems, advices, contact = self._gate_one(path)
-            if problems:
-                rejected[name] = {"problems": [str(p) for p in problems], "contact": contact}
-            else:
-                available[name] = path
-                if advices:
-                    self.data_analysis_recipe_advices[name] = advices
-                self._record_data_state(name, path, waiting, warnings, watch)
+            self._apply_gate(name, path, available, rejected, self.data_analysis_recipe_advices, waiting, warnings, watch)
         self.waiting_data_analysis_recipes, self.data_analysis_recipe_data_warnings, self._data_watch = waiting, warnings, watch
         return available, rejected
 
@@ -587,27 +595,12 @@ class Bootloader:
             waiting = dict(self.waiting_data_analysis_recipes)
             warnings = dict(self.data_analysis_recipe_data_warnings)
             watch = dict(self._data_watch)
-            for name in data_changed:           # only its data moved: the structure is not checked again, the recipe is taken back when the data passes
+            for name in changed + data_changed:     # a data change runs both checks again too: the load of the recipe reads the data files
                 self._opening_watch.pop(name, None)
-                self._record_data_state(name, self._all_data_analysis_recipes[name], waiting, warnings, watch)
-            for name in changed:
                 path = self._all_data_analysis_recipes[name]
-                available.pop(name, None)
-                rejected.pop(name, None)
-                advices.pop(name, None)
-                self._opening_watch.pop(name, None)
-                problems, found, contact = self._gate_one(path)
-                if problems:
-                    rejected[name] = {"problems": [str(p) for p in problems], "contact": contact}
-                    waiting.pop(name, None)
-                    warnings.pop(name, None)
-                    watch.pop(name, None)
-                else:
-                    available[name] = path
-                    if found:
-                        advices[name] = found
-                    self._record_data_state(name, path, waiting, warnings, watch)
-                self._gate_state[name] = self._watch(path)
+                self._apply_gate(name, path, available, rejected, advices, waiting, warnings, watch)
+                if name in changed:
+                    self._gate_state[name] = self._watch(path)
             self.available_data_analysis_recipes = available
             self.rejected_data_analysis_recipes = rejected
             self.data_analysis_recipe_advices = advices

@@ -132,3 +132,22 @@ def test_a_repaired_structure_and_missing_data_gives_a_waiting_recipe(tmp_path, 
     assert b.recheck_changed_data_analysis_recipes() == ["late"]
     assert "late" in b.available_data_analysis_recipes and "late" in b.waiting_data_analysis_recipes
     assert "late" not in b.rejected_data_analysis_recipes
+
+
+def test_a_recipe_that_cannot_be_read_at_all_is_rejected_and_is_not_a_waiting_recipe(tmp_path, monkeypatch):
+    """A missing include or a YAML error is a problem of the recipe, not of its data: it unlists the recipe (found by test_shiny_gate_gap)."""
+    dep, root = _deployment(tmp_path)
+    folder = root / "data_analysis_recipes"
+    write_tiny(folder, tiny_recipe("late"))
+    path = folder / "late.yaml"
+    good = path.read_text()
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    b = Bootloader()
+    assert "late" in b.available_data_analysis_recipes
+    path.write_text(good + "\nbroken: [unclosed: {\n")
+    assert b.recheck_changed_data_analysis_recipes() == ["late"]
+    assert "late" in b.rejected_data_analysis_recipes and "late" not in b.available_data_analysis_recipes
+    assert "late" not in b.waiting_data_analysis_recipes
+    path.write_text(good)
+    assert b.recheck_changed_data_analysis_recipes() == ["late"]
+    assert "late" in b.available_data_analysis_recipes and "late" not in b.rejected_data_analysis_recipes

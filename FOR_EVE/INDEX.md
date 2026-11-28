@@ -10,6 +10,7 @@ All links are relative: click them in VS Code. Last updated 2026-11-28. When a s
 - [Coordinator state, one screen](../tmpAI/coordinator/STATE_NOW.md)
 
 ## 2. What you still have to answer
+- [Questions for you: ONE list, by priority (kept up to date by the coordinator)](QUESTIONS.md)
 - [The return list (50+ points, none blocks)](../tmpAI/status/FOR_HER_RETURN.md)
 - [Gallery questions](../tmpAI/status/QUESTIONS_GALLERY_2026-11-26.md)
 - [HOME questions (older; most are answered)](../tmpAI/status/QUESTIONS_HOME_2026-11-26.md)

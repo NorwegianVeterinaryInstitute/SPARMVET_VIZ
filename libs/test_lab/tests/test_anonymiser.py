@@ -128,13 +128,16 @@ class TestAnonymiseBatch:
         )
         meta_anon = dict(
             zip(
-                result["metadata.tsv"]["anon_sample_id"].to_list(),
+                result["mapping"]["anon_sample_id"].to_list(),
                 result["mapping"]["original_sample_id"].to_list(),
             )
         )
         res_anon_ids = set(result["results.tsv"]["anon_sample_id"].to_list())
         meta_anon_ids = set(result["metadata.tsv"]["anon_sample_id"].to_list())
         assert res_anon_ids == meta_anon_ids
+        # same set of ids is not enough: each anon id must lead back to the SAME original id in both files
+        assert [meta_anon[a] for a in result["metadata.tsv"]["anon_sample_id"].to_list()] == ["S001", "S002", "S003"]
+        assert [meta_anon[a] for a in result["results.tsv"]["anon_sample_id"].to_list()] == ["S001", "S002", "S003"]
 
     def test_all_files_in_result(self, metadata_tsv, results_tsv):
         result = Anonymiser().anonymise_batch(

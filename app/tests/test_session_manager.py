@@ -232,8 +232,8 @@ def test_write_list_t3_ghosts(sm):
     key = "aaaaaaaaaaaa:bbbbbbbbbbbb"
     audit_steps = [make_audit_step("filter_row", {"column": "species", "op": "in", "value": ["cat"]}, reason="test", place="T3:p")]
 
-    p1 = sm.write_t3_ghost(key, "my_pipeline", "a" * 64, "b" * 64, audit_steps, {}, label="first")
-    p2 = sm.write_t3_ghost(key, "my_pipeline", "a" * 64, "b" * 64, audit_steps, {}, label="second")
+    sm.write_t3_ghost(key, "my_pipeline", "a" * 64, "b" * 64, audit_steps, {}, label="first")
+    sm.write_t3_ghost(key, "my_pipeline", "a" * 64, "b" * 64, audit_steps, {}, label="second")
 
     ghosts = sm.list_t3_ghosts(key)
     assert len(ghosts) == 2

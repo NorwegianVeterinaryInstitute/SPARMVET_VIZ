@@ -211,7 +211,6 @@ def test_a_join_step_that_cannot_be_planned_fails_the_join_and_what_reads_it(tmp
     w = World(tmp_path)
     raw = copy.deepcopy(w.original_raw())
     raw["joins"]["J"]["tier1"]["steps"][0]["on"] = ["no_such_key"]
-    loaded = loaded_from_resolved(load_data_analysis_recipe(w.recipes / "staged.yaml"), raw)
     loaded_plain = SimpleNamespace(raw=raw, is_audit_copy=False)
     graph = build_graph(raw)
     book = compose_plan_book(w.orch, "staged", loaded_plain, graph)
@@ -376,7 +375,6 @@ def test_add_step_refuses_the_five_with_the_plan_and_does_not_write_them_without
 def audit_recipe_with(loaded, place, column):
     trial = start_audit(loaded.raw, "1a2b3c4d")
     tier, name = audit_copy.parse_place(place)
-    body = loaded.raw["data_schemas"][name] if name in loaded.raw["data_schemas"] else loaded.raw["joins"][name]
     holder = trial.recipe["data_schemas"][name] if name in loaded.raw["data_schemas"] else trial.recipe["joins"][name]
     holder[tier].setdefault("audit_steps", []).append({**drop_step(column), "id": "audit_1a2b3c4d_1", "audit_comment": "because"})
     return trial.recipe

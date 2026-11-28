@@ -19,13 +19,13 @@ def test_a_polars_formula_works():
     assert out["id"].to_list() == ["a_1", "b_2"]
 
 
-@pytest.mark.parametrize("expression", [
-    "__import__('os').system('echo hacked')",
-    "pl.read_csv('/etc/passwd')",
-    "pl.col('id').map_elements(str)",
+@pytest.mark.parametrize("expression, refusal", [
+    ("__import__('os').system('echo hacked')", r"the name '__import__' is not allowed; only pl is known"),
+    ("pl.read_csv('/etc/passwd')", r"pl\.read_csv is not allowed"),
+    ("pl.col('id').map_elements(str)", r"map_elements runs a Python function and is not allowed"),
 ])
-def test_an_attack_is_refused_before_it_runs(expression):
-    with pytest.raises(ValueError):
+def test_an_attack_is_refused_before_it_runs(expression, refusal):
+    with pytest.raises(ValueError, match=refusal):
         run({"action": "mutate", "expression": expression})
 
 

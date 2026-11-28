@@ -3,7 +3,7 @@
 ## OPEN STATE 2026-11-28 (coordinator session 728f05ae, Opus; the newest block)
 
 - 2026-11-28, new Opus coordinator session 728f05ae: Cline branches being merged one at a time (M738): stage 1 merged f7a44405, review and full headless run running; then the gate, pt011-match, small-fixes, safe-cleanups, unused-vars; then the cleanup of merged branches (M739 point 2); then S1 (`task/register-s1`) after `git merge dev`.
-- 2026-11-28 evening: merged S1 (d8c95ec4), duplicate rows (2959a998), debug_gallery (7bbb1d3d), Gallery test (b48e0f18), facet fix (6bf12e94); tmpAI permanent docs moved (004a77f0); S2 under review, S4 next; then the full browser run; then D1+D2.
+- 2026-11-28 evening: merged S1 (d8c95ec4), duplicate rows (2959a998), debug_gallery (7bbb1d3d), Gallery test (b48e0f18), facet fix (6bf12e94); tmpAI permanent docs moved (004a77f0); S2 merged (eb8fb315); S4 in its final review; then the full browser run; then D1+D2.
 
 ## READ THIS FIRST: what is true now about HOME, the audit and the lineage (2026-11-26)
 

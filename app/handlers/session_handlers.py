@@ -25,6 +25,7 @@ from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.session_manager import (
     SessionDeleteError,
     key_drop_notice,
+    save_data_refusal,
     session_data_refusal,
     session_metadata_change,
     session_recipe_refusal,
@@ -621,6 +622,19 @@ def define_session_server(input, output, session, *,
             _notify("❌ " + data_refusal, type="error", duration=20)
             return
 
+        # Load T3 ghosts list for this session
+        try:
+            t3_ghosts, skipped_saves = session_manager.scan_t3_ghosts(session_id)
+        except LegacySessionError as exc:
+            _notify(f"❌ {exc}", type="error", duration=12)
+            return
+        # The save's own main data hash against the register's: refused before anything is said or applied (a file moved or edited by hand).
+        if t3_ghosts:
+            save_refusal = save_data_refusal(ghost, t3_ghosts[0])
+            if save_refusal:
+                _notify("❌ " + save_refusal, type="error", duration=20)
+                return
+
         # The metadata is updatable (Eve 2026-11-28): when only it differs the session is restored and the user is told; the recipe is run again with the new
         # metadata and the audit steps are applied again (a step that cannot run is shown by the audit's own error, never dropped).
         metadata_change = session_metadata_change(ghost, state.get("data_files"))
@@ -652,12 +666,6 @@ def define_session_server(input, output, session, *,
                 "load the recipe and its data in this view first, then restore again, or check the steps by hand before you go on"),
                 type="warning", duration=10)
 
-        # Load T3 ghosts list for this session
-        try:
-            t3_ghosts, skipped_saves = session_manager.scan_t3_ghosts(session_id)
-        except LegacySessionError as exc:
-            _notify(f"❌ {exc}", type="error", duration=12)
-            return
         _tell_skipped_saves(skipped_saves, t3_ghosts[0] if t3_ghosts else None)
         if t3_ghosts:
             # Restore the most recent save into home_state: the audit steps are ONE flat list (`audit_pipeline`, each step with its `place`); a file of another format number never gets here

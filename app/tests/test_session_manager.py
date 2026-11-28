@@ -342,14 +342,6 @@ def test_transformation_sha256_active_only():
 # Label helpers (REPRO-SESSION-LABELS-1, #50)
 # ---------------------------------------------------------------------------
 
-def _assemble(sm, key, source_files, label=None):
-    sm.write_assembly_ghost(
-        session_key=key, data_analysis_recipe_id="pid",
-        data_analysis_recipe_sha256="a" * 64, data_batch_hash="c" * 64,
-        source_files={k: str(v) for k, v in source_files.items()}, parquet_paths={},
-        label=label,
-    )
-
 
 def test_set_get_label_via_the_register(sm, tmp_path):
     sid = seed_session(sm, tmp_path / "d")

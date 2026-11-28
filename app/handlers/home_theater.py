@@ -1848,6 +1848,8 @@ def define_server(input, output, session, *,
         prev_key, new_key = _steps_identity(cur, prev_recipe), _steps_identity(after, new_recipe)
         if prev_key == new_key:
             return after, 0, prev_recipe
+        if not cur.get("session_id") and prev_key == _steps_identity({**after, "session_id": ""}, new_recipe):
+            return after, 0, prev_recipe      # the view had no session id (a failed registration) and now gets one for the SAME recipe on the SAME main data: the steps stay
         leaving = list(cur.get("audit_pipeline", []) or [])
         n = len({node.get("id") for node in place_nodes(leaving)})
         if n:
@@ -1976,6 +1978,7 @@ def define_server(input, output, session, *,
     # What the effect told the user and has not told again (D-0050): it re-runs whenever a box it reads changes, so a failure
     # that lasts is told once; after a pass without it, the same failure is told again.
     _provenance_told: dict[str, str | None] = {"keys": None, "record": None}
+    _skipped_told: dict = {"ids": None}      # the session folders left out at the last look-up, told once
 
     def _isolated_notify(text: str, type_: str, duration: int) -> None:
         with reactive.isolate():
@@ -2036,6 +2039,13 @@ def define_server(input, output, session, *,
                                                            recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None))
                     new_session_id = (register or {}).get("session_id", "")
                     _provenance_told["record"] = None
+                    _skipped = [i["session_id"] for i in getattr(session_manager, "skipped_registers", [])]
+                    if _skipped and _skipped != _skipped_told["ids"]:
+                        _skipped_told["ids"] = _skipped
+                        with reactive.isolate():
+                            _notify("⚠️ " + notice(f"{len(_skipped)} stored session folder(s) could not be used and were left out when this session was looked up ({', '.join(_skipped[:3])}"
+                                                   f"{', ...' if len(_skipped) > 3 else ''})", "open the Session Management panel: each is listed there with its reason and can be deleted"),
+                                    type="warning", duration=12)
                 except Exception as exc:
                     # the record could not be read or written: the view stays on the session it was on while the data and the recipe are the same (the steps are not taken away because of a disk error)
                     if cur.get("data_batch_hash") == new_dbh and _steps_recipe["id"] in (None, data_analysis_recipe_id):

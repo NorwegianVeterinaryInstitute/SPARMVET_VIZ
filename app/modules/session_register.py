@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
 
 # @deps
-# provides: constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
@@ -41,6 +41,11 @@ WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on a
 
 class LegacySessionError(ValueError):
     """A stored session file is refused: written by another version of the app (D-0312) or with keys from before the rename (ADR-091)."""
+
+
+class RegisterFolderMismatch(LegacySessionError):
+    """The id a register records is not the name of its folder (the folder was copied or renamed by hand). It is refused as a whole and never converted: every address of the session is
+    its folder name, so an id that points at no folder must never be handed out. PROVISIONAL (refuse, or adopt the folder name: an open choice for the owner)."""
 
 
 class StaleRegister(RuntimeError):
@@ -300,6 +305,11 @@ def read_register(session_dir: Path, label: str = "") -> dict | None:
     problem = session_format_problem(data, where) or legacy_session_problem(data, where)
     if problem:
         raise LegacySessionError(problem)
+    recorded = data.get("session_id")
+    if recorded != Path(session_dir).name:
+        raise RegisterFolderMismatch(
+            f"{where}: this session folder was copied or renamed by hand (the session inside is called {str(recorded)[:60]!r}), so it cannot be opened. "
+            "Delete it here, and keep the original folder under its own name.")      # PROVISIONAL wording
     return data
 
 
@@ -353,10 +363,11 @@ def update_register(session_dir: Path, change: Callable[[dict], object], *, crea
     raise last
 
 
-def find_registers(root: Path, recipe_id: str, main_data_hash: str) -> list[dict]:
+def find_registers(root: Path, recipe_id: str, main_data_hash: str, skipped: list | None = None) -> list[dict]:
     """The registers under `root` (the sessions folder) of this recipe on this main data, the one touched last first.
 
-    A folder that cannot be read, or that holds a file of another format, is skipped here (the session panel lists and names it).
+    A folder that cannot be read, that holds a file of another format or whose recorded id is not its folder name is never handed out. It is not skipped in silence: when `skipped` is a
+    list, each one is added to it as `{"session_id": folder name, "reason": plain line}` so that the caller can tell the user (the session panel lists them too).
     """
     found = []
     root = Path(root)
@@ -365,7 +376,9 @@ def find_registers(root: Path, recipe_id: str, main_data_hash: str) -> list[dict
     for path in root.glob(f"*/{REGISTER_FILE}"):
         try:
             register = read_register(path.parent)
-        except Exception:
+        except Exception as exc:
+            if skipped is not None:
+                skipped.append({"session_id": path.parent.name, "reason": str(exc) or type(exc).__name__})
             continue
         if register is None or register.get("data_analysis_recipe_id") != recipe_id:
             continue

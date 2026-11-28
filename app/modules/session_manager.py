@@ -265,6 +265,24 @@ def session_data_refusal(register: dict, current_files: dict | None) -> str | No
          "or start a new session on the data now loaded"])
 
 
+def save_data_refusal(register: dict, save: dict) -> str | None:
+    """The plain line that refuses a Restore of a SAVE whose own main data hash is not the register's, or None (review of S1, finding L2; D-0711).
+
+    Every save records the main data hash it was written on. A save file moved by hand between sessions, or edited, would put steps made on other data into a view that passed the
+    register's check; this compares the save with the register too. A save with no hash cannot be compared and is refused (steps are never put on data nobody checked). PROVISIONAL wording.
+    """
+    from app.modules.error_notice import notice
+    name = register.get("label") or register.get("session_id") or "this session"
+    want = (register.get("main_data") or {}).get("data_hash") or ""
+    got = save.get("main_data_hash") or ""
+    if got and got == want:
+        return None
+    when = str(save.get("saved_at") or "")[:16].replace("T", " ") or "an unknown time"
+    what = "does not record the data it was made on" if not got else f"was made on other data (data key {got[:8]}, the session's data key is {want[:8]})"
+    return notice(f"The save of {when} of session {name} {what}, so it was not restored: no audit step of it was put into this view",
+                  "delete this save file by hand (or the whole session), or restore from a copy of the session folder")
+
+
 def session_metadata_change(register: dict, current_files: dict | None) -> tuple[str, str] | None:
     """`(old, new)` short hashes of the metadata file when it differs between the register's current metadata version and the files now loaded, else None.
 
@@ -301,6 +319,7 @@ class SessionManager:
     def __init__(self, location_4: Path):
         self.root = Path(location_4) / self.SESSIONS_DIR
         self.writable = self._probe_writable()
+        self.skipped_registers: list = []
 
     def _probe_writable(self) -> bool:
         """True when the sessions folder can be made and a file written in it (a real write: mkdir alone passes on a read-only folder).
@@ -391,7 +410,9 @@ class SessionManager:
             if kept and kept.get("data_analysis_recipe_id") == recipe_id and (kept.get("main_data") or {}).get("data_hash") == data_hash:
                 register = kept
         if register is None:
-            found = sr.find_registers(self.root, recipe_id, data_hash)
+            skipped: list = []
+            found = sr.find_registers(self.root, recipe_id, data_hash, skipped)
+            self.skipped_registers = skipped      # the folders that were not used (unreadable, other format, copied by hand): the caller tells the user, never in silence
             if len(found) > 1:
                 # one session per recipe and main data (small point 3): more than one is an error state, told plainly, never a choice made in silence
                 names = ", ".join(f"{r.get('label') or r['session_id']} (last used {str(r.get('last_used') or '')[:10] or 'unknown'})" for r in found)

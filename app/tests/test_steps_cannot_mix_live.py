@@ -195,3 +195,36 @@ def test_every_event_and_audit_reserves_who_as_not_recorded(tmp_path, monkeypatc
     register = home.manager.read_register(sid)
     assert register["events"] and all(e["who"] == "not recorded" for e in register["events"])
     assert register["audits"][0]["who"] == "not recorded"
+
+
+def test_a_failed_registration_followed_by_a_success_keeps_the_steps_of_the_same_data(tmp_path, monkeypatch):
+    """Review of S1, L1: the record could not be written once (a disk error), steps were applied on the view with no session id, then the registration succeeded for the SAME recipe on
+    the SAME main data. The steps belong to that data: they stay, nothing is set aside and no notice says "data loaded before"."""
+    from app.modules.session_manager import SessionManager
+    home = Home(tmp_path, monkeypatch)
+    real = SessionManager.ensure_register
+    monkeypatch.setattr(SessionManager, "ensure_register", lambda self, *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    home.sync()
+    assert not _state(home).get("session_id"), "the control: the registration failed, the view has no session id"
+    _put_steps(home, "made while the record could not be written")
+    monkeypatch.setattr(SessionManager, "ensure_register", real)
+    home.sync()
+    state = _state(home)
+    assert state["session_id"], "the registration succeeded"
+    assert [n["reason"] for n in state["audit_pipeline"]] == ["made while the record could not be written"]
+    assert not [m for t, m in home.notes if "not applied" in m], home.notes
+
+
+def test_a_failed_registration_followed_by_a_success_on_other_data_still_sets_the_steps_aside(tmp_path, monkeypatch):
+    """The control of the fix above: other main data is another session, with or without a session id before."""
+    from app.modules.session_manager import SessionManager
+    home = Home(tmp_path, monkeypatch)
+    real = SessionManager.ensure_register
+    monkeypatch.setattr(SessionManager, "ensure_register", lambda self, *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    home.sync()
+    _put_steps(home, "old data")
+    monkeypatch.setattr(SessionManager, "ensure_register", real)
+    _change_data(home)
+    home.sync()
+    assert _state(home)["audit_pipeline"] == []
+    assert any("not applied to the data now loaded" in m for t, m in home.notes if t == "warning"), home.notes

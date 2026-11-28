@@ -4,6 +4,13 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-11-28] - S4: the register records its data (source, moment, events, found on disk) (branch `task/register-s4-data-records`; design `.claude/design/session_register.md` section 9b)
+
+- 🔑 Each main file and each metadata version of a register records its `source` (`recipe_path`, `uploaded`, `pipeline`, `bundle`) and the moment recorded (`recorded_at`, a metadata version's `added`); the name, date, size and hash were recorded by S1. The fields are optional: the session format number stays 7 and an S1 file opens.
+- New events: `restore` (restored or refused), `export`, `data_kept` (a bundle import's data, kept in the folder of that import) and `found_on_disk`. `SessionManager.add_event` writes them; `who` stays "not recorded".
+- A data file changed by hand since a session was saved opens another session and is told once by name and date first (short hash after); the event is in the new session, the earlier one is not touched. A Data Import upload notes its own name and hash (`home_state["data_intake"]`) and is recorded as `uploaded`; a refused Apply records nothing.
+- The metadata notice at Restore names the files by name and date before the hash.
+
 ## [2026-11-28] - S1: a session is a register with a stable id; steps cannot mix across datasets; session format number 7 (branch `task/register-s1`; channel blocks M721 to M727; design `.claude/design/session_register.md`)
 
 - 🔑 ⚠️ **A session is a register** (`_sessions/<session_id>/session.json`, `app/modules/session_register.py`): a stable id made once (not a key of the recipe hash and the data hash), the recipe, ONE main dataset (other main data is another session), the metadata versions, the audits (a list; each with `audit_of` and the data it was made on) and the events. The saves are `audits/<audit id>/t3_<time>.json`, written by the register id and the audit id. `compute_session_key`, `restore_t1t2`, `write_assembly_ghost`, `read_assembly_ghost`, the assembly record and `LEGACY_RECORD_NOTICE` are removed. `SessionKeyExists` is `SessionIdExists`; the keys `session_key` and `data_batch_hash` of the session files are `session_id` and `main_data_hash`.

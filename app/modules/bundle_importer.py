@@ -2,7 +2,7 @@
 
 # @deps
 # provides: function:import_bundle, function:read_effective_run, class:ImportResult, class:LegResult, class:BundleImportError
-# consumes: app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/cache_keys.py (engine_fingerprint), app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe, ADR-077), app/modules/session_manager.py (SessionManager), app/modules/orchestrator.py (DataOrchestrator.get_source_files — the file read is the file hashed), app/src/bootloader.py (get_imports_dir)
+# consumes: app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/cache_keys.py (engine_fingerprint), app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe, ADR-077), app/modules/session_manager.py (SessionManager), app/modules/orchestrator.py (DataOrchestrator.get_source_files — the file read is the file hashed), app/src/bootloader.py (get_imports_dir), app/modules/session_register.py (SOURCE_BUNDLE, EVENT_DATA_KEPT: S4, the source and the event of an imported bundle's data)
 # consumed_by: app/handlers/export_handlers.py (define_export_server — Import control in the Export panel), app/tests/test_bundle_importer.py
 # note: the import makes the register of the imported recipe on the bundle's data (SessionManager.ensure_register, S1)
 # doc: .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/reproducible_export_design.md

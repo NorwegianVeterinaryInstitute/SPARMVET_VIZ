@@ -11,6 +11,11 @@
 - **documents:** `.claude/design/spaces/BLUEPRINT.md`, `.claude/knowledge/blueprint_architect_ux_spec.md`
 - **consumed_by:** `.claude/knowledge/architecture_decisions.md`
 
+## `.claude/knowledge/test_quality_register.md`
+- **Role:** `meta`
+- **provides:** `rule:test_quality_register`
+- **consumed_by:** `ruff.toml`
+
 ## `.claude/rules/rules_agent_channel.md`
 - **Role:** `meta`
 - **provides:** `rule:agent_channel`
@@ -119,7 +124,7 @@
 ## `app/handlers/export_handlers.py`
 - **Role:** `ref`
 - **provides:** `constant:EXPORT_READY_TEXTS`, `constant:EXPORT_PANEL_FIELDS`, `constant:EXPORT_WATCHED_FIELDS`, `function:define_export_server`, `function:tables_no_plot_reads`, `output:system_tools_ui`, `output:export_bundle_download`, `output:import_bundle_report`, `function:_build_methods_section`
-- **consumes:** `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen)`, `app/modules/export_fields_store.py (D-0288`, `D-0291`, `D-0296: the Export fields remembered per session`, `in memory only; defaults D-0294)`, `app/modules/error_notice.py (notice — VERIF-FIX-2)`, `app/modules/session_manager.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py`, `app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe`, `place_step_records`, `place_words`, `plots_below)`, `libs/utils/src/utils/recipe_tiers.py (plot_targets`, `schema_bodies: the tables no plot reads`, `D-0457)`, `app/modules/cache_keys.py (canonical_hash`, `engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table`, `the same function the orchestrator uses`, `D-0240; tier2_steps`, `tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads)`, `app/modules/bundle_importer.py (import_bundle`, `BundleImportError — REPRO-IMPORT-1)`, `app/modules/plot_seeds.py (SEED-HOLDS-1)`, `app/modules/plot_issue_reporter.py (plot_warning_text — D-0269)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269)`, `polars`, `shiny`, `app/modules/audit_add.py (verification_sentences: README.txt and report.qmd say how many places of an added step were user verified`, `FLOW-2)`, `app/modules/id_check_run.py (run_id_checks`, `export_log_text: id_log.yaml of the bundle`, `D-0575`, `D-0582)`, `libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library`, `D-0237)`, `app/modules/engine_record.py (engine_record`, `failed_plot_record: the `engines` part of effective_run.yaml`, `D-0248)`
+- **consumes:** `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen)`, `app/modules/export_fields_store.py (D-0288`, `D-0291`, `D-0296: the Export fields remembered per session`, `in memory only; defaults D-0294)`, `app/modules/error_notice.py (notice — VERIF-FIX-2)`, `app/modules/session_manager.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py`, `app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe`, `place_step_records`, `place_words`, `plots_below)`, `libs/utils/src/utils/recipe_tiers.py (plot_targets`, `schema_bodies: the tables no plot reads`, `D-0457)`, `app/modules/cache_keys.py (canonical_hash`, `engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table`, `the same function the orchestrator uses`, `D-0240; tier2_steps`, `tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads)`, `app/modules/bundle_importer.py (import_bundle`, `BundleImportError — REPRO-IMPORT-1)`, `app/modules/plot_seeds.py (SEED-HOLDS-1)`, `app/modules/plot_issue_reporter.py (plot_warning_text — D-0269)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269)`, `polars`, `shiny`, `app/modules/session_manager.py (add_event: the event export`, `S4)`, `app/modules/audit_add.py (verification_sentences: README.txt and report.qmd say how many places of an added step were user verified`, `FLOW-2)`, `app/modules/id_check_run.py (run_id_checks`, `export_log_text: id_log.yaml of the bundle`, `D-0575`, `D-0582)`, `libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library`, `D-0237)`, `app/modules/engine_record.py (engine_record`, `failed_plot_record: the `engines` part of effective_run.yaml`, `D-0248)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-051`, `.claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text)`, `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/design/export_specification.md`, `.claude/design/reproducible_export_design.md`
 
@@ -181,7 +186,7 @@
 ## `app/handlers/session_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_session_server`, `effect:_sync_panel_inputs (the panel reads only the session key and the apply count)`, `output:session_management_ui`, `output:session_export_active`, `effect:_handle_delete_one_confirmed (D-0378)`
-- **consumes:** `app.src.bootloader (get_session_import_limits — D-0283)`, `shiny`, `app.modules.error_notice (notice`, `issue_entry — VERIF-FIX-2)`, `app.modules.plot_issue_reporter (make_issue_reporter)`, `pathlib`, `app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1)`, `app.modules.session_manager (normalise_audit_steps`, `split_key_drops`, `key_drop_notice`, `session_id_collisions`, `session_input_id_parts)`
+- **consumes:** `app.src.bootloader (get_session_import_limits — D-0283)`, `shiny`, `app.modules.error_notice (notice`, `issue_entry — VERIF-FIX-2)`, `app.modules.plot_issue_reporter (make_issue_reporter)`, `pathlib`, `app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1)`, `app.modules.session_manager (normalise_audit_steps`, `split_key_drops`, `key_drop_notice`, `session_id_collisions`, `session_input_id_parts)`, `app.modules.session_manager (session_metadata_words`, `S4: the metadata change in the user's words; add_event: the event restore)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-051`, `.claude/knowledge/architecture_decisions.md#ADR-097`
 
@@ -293,7 +298,7 @@
 ## `app/modules/bundle_importer.py`
 - **Role:** `ref`
 - **provides:** `function:import_bundle`, `function:read_effective_run`, `class:ImportResult`, `class:LegResult`, `class:BundleImportError`
-- **consumes:** `app/modules/error_notice.py (notice — VERIF-FIX-2)`, `app/modules/cache_keys.py (engine_fingerprint)`, `app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe`, `ADR-077)`, `app/modules/session_manager.py (SessionManager)`, `app/modules/orchestrator.py (DataOrchestrator.get_source_files — the file read is the file hashed)`, `app/src/bootloader.py (get_imports_dir)`
+- **consumes:** `app/modules/error_notice.py (notice — VERIF-FIX-2)`, `app/modules/cache_keys.py (engine_fingerprint)`, `app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe`, `ADR-077)`, `app/modules/session_manager.py (SessionManager)`, `app/modules/orchestrator.py (DataOrchestrator.get_source_files — the file read is the file hashed)`, `app/src/bootloader.py (get_imports_dir)`, `app/modules/session_register.py (SOURCE_BUNDLE`, `EVENT_DATA_KEPT: S4`, `the source and the event of an imported bundle's data)`
 - **consumed_by:** `app/handlers/export_handlers.py (define_export_server — Import control in the Export panel)`, `app/tests/test_bundle_importer.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/design/reproducible_export_design.md`
 
@@ -319,7 +324,7 @@
 
 ## `app/modules/data_import_check.py`
 - **Role:** `ref`
-- **provides:** `function:apply_import`, `function:check_candidates`, `function:store_all`, `function:refresh_replaced`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`, `constant:IMPORTED_REFUSAL`, `constant:BY_DATASET_ID_REFUSAL`
+- **provides:** `function:intake_of`, `function:apply_import`, `function:check_candidates`, `function:store_all`, `function:refresh_replaced`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`, `constant:IMPORTED_REFUSAL`, `constant:BY_DATASET_ID_REFUSAL`
 - **consumes:** `libs/ingestion/src/ingestion/ingestor.py (ingest_file`, `file_kind)`, `app/modules/orchestrator.py (dataset_schemas`, `file_place`, `import_data_dir`, `discover_by_dataset_id)`
 - **consumed_by:** `app/handlers/data_import_handlers.py`, `app/tests/test_data_import_check.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#9`, `.claude/design/recipe_format_spec.md (DEC24`, `DEC25)`, `D-0034`, `D-0050`
@@ -493,16 +498,16 @@
 
 ## `app/modules/session_manager.py`
 - **Role:** `ref`
-- **provides:** `function:session_recipe_refusal (D-0317)`, `function:session_data_refusal (G1)`, `function:save_data_refusal`, `function:session_metadata_change`, `class:SessionManager`, `typedef:AuditStep`, `function:make_audit_step`, `function:normalise_audit_steps`, `function:extract_primary_keys`, `function:split_key_drops`, `function:key_drop_notice`, `class:SessionImportLimits`, `function:session_import_limits_from (D-0283)`, `function:session_input_id_part`, `function:session_input_id_parts (two listed sessions never share a button)`, `exception:SessionImportRefused`, `exception:SessionIdExists (D-0281)`
+- **provides:** `function:found_on_disk_notice`, `function:found_on_disk_detail`, `function:session_metadata_words`, `function:data_source_of`, `function:session_recipe_refusal (D-0317)`, `function:session_data_refusal (G1)`, `function:save_data_refusal`, `function:session_metadata_change`, `class:SessionManager`, `typedef:AuditStep`, `function:make_audit_step`, `function:normalise_audit_steps`, `function:extract_primary_keys`, `function:split_key_drops`, `function:key_drop_notice`, `class:SessionImportLimits`, `function:session_import_limits_from (D-0283)`, `function:session_input_id_part`, `function:session_input_id_parts (two listed sessions never share a button)`, `exception:SessionImportRefused`, `exception:SessionIdExists (D-0281)`
 - **consumes:** `app/modules/session_register.py (SESSION_FORMAT_VERSION`, `LegacySessionError`, `session_format_problem and the register functions)`, `app/modules/error_notice.py (notice — VERIF-FIX-2`, `lazy)`, `libs/utils/src/utils/na_choice.py`, `stdlib (hashlib`, `json`, `re`, `shutil`, `zipfile`, `pathlib`, `datetime`, `uuid)`, `app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of`, `dataset_file_hashes: the one reading of the data files for the keys`, `ADR-101)`, `libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2`, `read as the engine runs them`, `D-0250: the warning of a filter on a key)`, `libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place`, `D-0358`, `D-0297)`
 - **consumed_by:** `app/src/bootloader.py (limits)`, `app/tests/test_session_import_safety.py`, `app/src/server.py`, `app/handlers/home_theater.py`, `app/handlers/audit_stack.py`, `app/handlers/session_handlers.py`, `app/handlers/filter_and_audit_handlers.py (make_audit_step)`, `app/modules/bundle_importer.py (LegacySessionError)`
 - **doc:** `.claude/rules/ui_implementation_contract.md#12d`, `.claude/knowledge/architecture_decisions.md#ADR-097`
 
 ## `app/modules/session_register.py`
 - **Role:** `ref`
-- **provides:** `constant:SESSION_FORMAT_VERSION`, `constant:REGISTER_FILE`, `exception:LegacySessionError`, `exception:RegisterFolderMismatch`, `exception:StaleRegister`, `function:session_format_problem (D-0312)`, `function:new_session_id`, `function:new_register`, `function:read_register`, `function:write_register`, `function:update_register`, `function:find_registers`, `function:main_data_hash_of`, `function:describe_files`, `function:data_problem`, `function:start_audit`, `function:add_event`
+- **provides:** `constant:SOURCES`, `constant:EVENT_RESTORE`, `constant:EVENT_EXPORT`, `constant:EVENT_DATA_KEPT`, `constant:EVENT_FOUND_ON_DISK`, `function:source_words`, `function:file_words`, `function:registers_of_recipe`, `function:found_on_disk`, `constant:SESSION_FORMAT_VERSION`, `constant:REGISTER_FILE`, `exception:LegacySessionError`, `exception:RegisterFolderMismatch`, `exception:StaleRegister`, `function:session_format_problem (D-0312)`, `function:new_session_id`, `function:new_register`, `function:read_register`, `function:write_register`, `function:update_register`, `function:find_registers`, `function:main_data_hash_of`, `function:describe_files`, `function:data_problem`, `function:start_audit`, `function:add_event`
 - **consumes:** `app/modules/cache_keys.py (batch_hash_of: the hash of the data files`, `ADR-101)`, `libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)`
-- **consumed_by:** `app/modules/session_manager.py`, `app/modules/audit_session_save.py`, `app/handlers/home_theater.py`, `app/handlers/session_handlers.py`, `app/modules/bundle_importer.py`, `app/tests/test_session_register.py`
+- **consumed_by:** `app/modules/session_manager.py`, `app/modules/audit_session_save.py`, `app/handlers/home_theater.py`, `app/handlers/session_handlers.py`, `app/modules/bundle_importer.py`, `app/tests/test_session_data_records.py`, `app/tests/test_session_register.py`
 - **doc:** `.claude/design/session_register.md`, `.claude/rules/ui_implementation_contract.md#12d`, `.claude/knowledge/decision_ledger.md (D-0312)`
 
 ## `app/modules/sidebar_open_panels.py`
@@ -852,6 +857,13 @@
 ## `app/tests/test_removed_audit_step_type.py`
 - **Role:** `info`
 - **consumes:** `app/modules/renamed_keys.py`, `app/modules/audit_places.py`, `app/modules/session_manager.py`, `app/modules/bundle_importer.py`, `libs/blueprint_arch/src/blueprint_arch/t3_translator.py`
+
+## `app/tests/test_session_data_records.py`
+- **Role:** `info`
+- **provides:** `test:session_data_records`
+- **consumes:** `app/modules/session_register.py`, `app/modules/session_manager.py`, `app/modules/data_import_check.py`, `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`, `app/handlers/data_import_handlers.py`, `app/handlers/home_theater.py`
+- **consumed_by:** `CI`
+- **doc:** `.claude/design/session_register.md#2`
 
 ## `app/tests/test_session_id_collisions.py`
 - **Role:** `info`

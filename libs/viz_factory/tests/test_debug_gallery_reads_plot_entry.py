@@ -39,3 +39,21 @@ def test_gallery_renders_plots_read_from_plot_entries(tmp_path):
     assert rendered == 3 and failed == 0, gallery.stdout
     pngs = list(out_root.rglob("*.png"))
     assert len(pngs) == rendered
+
+
+ALL_PLOTS_RECIPE = PROJECT_ROOT / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
+
+
+@pytest.mark.skipif(not ALL_PLOTS_RECIPE.exists(), reason="shipped ST22 demo recipe not present")
+def test_gallery_renders_every_plot_including_those_on_source_tables(tmp_path):
+    """The 17 plots of the 1_ recipe: 13 read joins, 4 read a source table directly (ResFinder, QA_year_types, QA_aggregated_no_key)."""
+    tmp_root = tmp_path / "assembled"
+    out_root = tmp_path / "plots"
+    assembled = _run([str(ASSEMBLER), "--data-analysis-recipe", str(ALL_PLOTS_RECIPE), "--tmp", str(tmp_root)])
+    assert assembled.returncode == 0, assembled.stdout + assembled.stderr
+    gallery = _run([str(GALLERY), "--data-analysis-recipe", str(ALL_PLOTS_RECIPE),
+                    "--tmp", str(tmp_root), "--output_root", str(out_root)])
+    found = SUMMARY.search(gallery.stdout)
+    assert found, gallery.stdout
+    rendered, total, failed = map(int, found.groups())
+    assert total == 17 and rendered == 17 and failed == 0, gallery.stdout

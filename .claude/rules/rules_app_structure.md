@@ -91,7 +91,7 @@ app/
 
 1. **Imports** of modules, handlers, and libraries.
 2. **Module initialisation**: `WrangleStudio(session.id)`, `TestLabStudio()`, `DataOrchestrator(...)`, `VizFactory(...)`.
-3. **Shared reactive state** (`reactive.Value`): `anchor_path`, `snapshot_steps`, `gallery_refresh_trigger`, `current_app_features`, and the HOME view state `home_mode` (Exploration or Audit), `data_view` (Source, T1, T2, T3) and `source_table` (D-0016, D-0310; built 2026-11-20, slice B).
+3. **Shared reactive state** (`reactive.Value`): `anchor_path`, `snapshot_steps`, `current_app_features`, and the HOME view state `home_mode` (Exploration or Audit), `data_view` (Source, T1, T2, T3) and `source_table` (D-0016, D-0310; built 2026-11-20, slice B).
 4. **Shared reactive calcs** (`@reactive.Calc`): `active_collection_id`, `active_cfg`, `tier1_anchor`. These are shared because multiple handlers depend on them. (`tier_reference` and `tier3_leaf` were removed 2026-11-06: they fed outputs that no UI mounted; the tables of each view are resolved in `home_theater.py` and the orchestrator; there is no "My view" any more, D-0179.)
 5. **Shared utility functions**: `_safe_input`, `_apply_tier2_transforms`. These are pure helpers used by multiple handlers.
 6. **Five `define_server(...)` delegation calls** — one per handler module, in dependency order.

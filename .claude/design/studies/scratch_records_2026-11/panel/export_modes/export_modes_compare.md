@@ -8,7 +8,7 @@ Labels: **read** = I read it at file:line. **ran** = I ran it and saw the output
 ## 1. What the user gets in the zip today (ran)
 
 I ran the real export generator (headless, no browser) on the shipped recipe `1_test_data_ST22_dummy`, scope global, 17 plots.
-Driver: `tmpAI/panel/export_modes/run_four.py` (uses `tmpAI/panel/verification/scratch4b/drive.py`). The zips and their unpacked files are in `tmpAI/panel/export_modes/` (`x/<case>/`).
+Driver: `.claude/design/studies/scratch_records_2026-11/panel/export_modes/run_four.py` (uses `.claude/design/studies/scratch_records_2026-11/panel/verification/scratch4b/drive.py`). The zips and their unpacked files are in `tmpAI/panel/export_modes/` (`x/<case>/`).
 The audited case has three steps on the plot `mlst_bar`: keep two sources, drop the column `scheme`, remove one sequence type. Each has a reason.
 "Box off" is the box "Also include a reproducibility/reimport bundle" unticked. "Box on" is ticked.
 

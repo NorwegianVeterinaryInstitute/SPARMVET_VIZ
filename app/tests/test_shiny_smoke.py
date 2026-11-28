@@ -20,6 +20,7 @@ The `qa` app features is recommended for CI (ghost_save OFF = deterministic).
 """
 
 import os
+import re
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
@@ -702,9 +703,13 @@ class TestSessionListRefresh:
         (session_groups_accordion, 📁 {id}) — expand the group our seeded session
         belongs to before looking for its Delete button."""
         page.wait_for_selector("#session_groups_accordion", timeout=10_000)
-        group_header = page.locator("#session_groups_accordion").get_by_text(f"📁 {label}", exact=False).first
-        group_header.click()
-        _wait_shiny(page)
+        item = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(".accordion-button", has_text=f"📁 {label}")).first
+        expect(item).to_be_visible(timeout=10_000)
+        # Open the group only when it is closed: a click on an open group closes it (the panel is drawn again when the list changes, and a group may be open when the helper arrives).
+        if "collapsed" in (item.locator(".accordion-button").get_attribute("class") or ""):
+            item.locator(".accordion-button").click()
+            _wait_shiny(page)
+        expect(item.locator(".accordion-collapse")).to_have_class(re.compile(r"\bshow\b"), timeout=10_000)
         _wait_session_groups_open(page, label)
 
     def test_delete_one_session_refreshes_without_reload(self, page: Page, shiny_app: ShinyAppProc, tmp_path):
@@ -770,7 +775,9 @@ class TestSessionListRefresh:
         sm = self._make_session_manager()
         key = self._seed_session(sm, tmp_path, "hom50_label")
         try:
-            assert sm.get_session_label(key) == ""  # fresh session, never labelled
+            # D-0724: a session has a useful default label that the user can edit (recipe id and the main data files with their dates), so a fresh session is not unlabelled
+            default_label = sm.get_session_label(key)
+            assert default_label.startswith("hom50_label: hom50_label.tsv"), f"the default label is not the decided one: {default_label!r}"
 
             page.goto(shiny_app.url)
             page.wait_for_selector("#nav_accordion", timeout=15_000)
@@ -790,6 +797,7 @@ class TestSessionListRefresh:
             # The label is written by the server after the blur reaches it: poll the file (a flake found 2026-11-14,
             # `_wait_shiny` can return before the server has started on the event).
             expected = "ST22 outbreak analysis, dataset batch Jan2025"
+            assert expected != default_label
             for _ in range(50):
                 if sm.get_session_label(key) == expected:
                     break

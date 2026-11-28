@@ -89,9 +89,9 @@ def _running(work: Path, with_broken: bool):
     (recipes / "t.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
     problems = validate_data_analysis_recipe(recipes / "t.yaml")
     assert not problems, f"the staged recipe is refused by the load gate: {problems}"
-    locations = {"raw_data": str(work), "data_analysis_recipes": str(recipes), "cache": str(work / "cache"),
+    locations = {"raw_data": str(work), "data_analysis_recipes": str(recipes),
                  "user_data": str(work / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
-    for key in ("cache", "user_data"):
+    for key in ("user_data",):
         Path(locations[key]).mkdir(exist_ok=True)
     deployment = work / "deployment.yaml"
     deployment.write_text(yaml.safe_dump({"deployment_type": "filesystem", "locations": locations,

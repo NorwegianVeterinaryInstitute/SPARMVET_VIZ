@@ -95,14 +95,17 @@ def test_failure_kind_says_whose_fault_it_is(error, kind):
 
 def test_the_machine_is_found_under_the_engines_own_error():
     """The engine wraps what Polars raised when it wrote a table into its own error: the chain is read, not only the error on top."""
-    try:
+    def the_engine_wraps_the_disk_error():
         try:
             raise OSError(errno.ENOSPC, "No space left on device")
         except OSError as inner:
             raise TransformationError("The tier 2 of the table 'C' cannot be built") from inner
-    except TransformationError as wrapped:
-        assert isinstance(wrapped, build_failure.RECIPE_FAULT_TYPES), "on its own that error says the recipe"
-        assert failure_kind(wrapped) == MACHINE, "but its cause is the disk"
+
+    with pytest.raises(TransformationError, match="The tier 2 of the table 'C' cannot be built") as raised:
+        the_engine_wraps_the_disk_error()
+    wrapped = raised.value
+    assert isinstance(wrapped, build_failure.RECIPE_FAULT_TYPES), "on its own that error says the recipe"
+    assert failure_kind(wrapped) == MACHINE, "but its cause is the disk"
 
 
 def test_the_list_of_the_recipe_fault_types_is_one_tuple_and_names_the_engines_and_checkers_errors():

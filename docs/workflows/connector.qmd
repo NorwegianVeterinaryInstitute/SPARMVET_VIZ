@@ -72,7 +72,6 @@ project_root: "/data/pipeline/amr/"    # absolute base; all locations resolve un
 locations:
   raw_data:      "inputs/"       # Location 1 — raw files (TSV, Excel, VCF); read-only
   data_analysis_recipes:     "data_analysis_recipes/"    # Location 2 — YAML data analysis recipes and step lists; read-only
-  cache:  "parquet/"      # Location 3 — Tier 1/2 Parquet caches; written by engine
   user_data: "sessions/"     # Location 4 — exports, session saves, T3 artifacts; user-writable
   gallery:       "gallery/"      # Location 5 — gallery assets; read-only
 ```
@@ -122,20 +121,18 @@ irida:
 
 # The Five Locations in Detail
 
-Every deployment defines the same five named locations. All are relative to `project_root`.
+Every deployment defines the same four named locations. All are relative to `project_root`.
 
 | Key | Name | Written by | Read by | Notes |
 |---|---|---|---|---|
 | `raw_data` | Location 1 | Pipeline / admin / user upload | DataIngestor | Never modified by the app except via Data Ingestion feature |
 | `data_analysis_recipes` | Location 2 | Admin / developer | DataOrchestrator, DataAnalysisRecipeNavigator | Contains master YAML and all `!include` fragments |
-| `cache` | Location 3 | DataOrchestrator (engine) | VizFactory, all tier reads | Created automatically on first run; deleted on data analysis recipe change (cache invalidation) |
 | `user_data` | Location 4 | App (exports, saves) + user | Session restore, bundle download | Must be writable by app process; user has access to this location in Galaxy/IRIDA |
 | `gallery` | Location 5 | Admin / `refresh_gallery.py` | GalleryViewer | Read-only from app; indexed by `gallery_index.json` |
 
 **Permission model:**
 - Locations 1, 2, 5: read-only for the app. Written by the pipeline or admin before deployment.
-- Location 3: read-write by the app engine. Contains computed caches — safe to delete (will be rebuilt).
-- Location 4: read-write by the app. Contains user work — do not delete without user consent.
+- Location 4: read-write by the app, which builds its own folder `SPARMVET-VIZ_APP` in it (the stored tables in `tables/` are safe to delete: they are rebuilt). Contains user work — do not delete without user consent.
 
 ---
 
@@ -256,7 +253,6 @@ deployment_type: filesystem
 locations:
   raw_data: "assets/test_data/"
   data_analysis_recipes: "config/data_analysis_recipes/pipelines/"
-  cache: "tmp/UI_TEST/parquet_data/"
   user_data: "tmp/UI_TEST/user/"
   gallery: "assets/gallery_data/"
 ```

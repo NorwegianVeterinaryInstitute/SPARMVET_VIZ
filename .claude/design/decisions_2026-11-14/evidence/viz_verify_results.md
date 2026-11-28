@@ -1,4 +1,4 @@
-# Verify results (2026-11-14, branch feat/recipe-format-1). Scripts: tmpAI/panel/viz/verify/q1.py, q2.py
+# Verify results (2026-11-14, branch feat/recipe-format-1). Scripts: .claude/design/studies/scratch_records_2026-11/panel/viz/verify/q1.py, q2.py
 
 ## 1. Full catalogues at HOME/Blueprint (RUN, q1.py)
 Ran check_recipe_file with HOME catalogues ({actions, components}, as validator.py:111-112) and FULL (plus

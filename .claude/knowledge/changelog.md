@@ -4,6 +4,11 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-11-28] - S2: ONE app-owned folder `SPARMVET-VIZ_APP` in the user's place; the `cache` location key removed (branch `task/register-s2-app-root`; D-0720, D-0731, M742)
+
+- ⚠️ **The folders moved.** Everything the app writes in `locations.user_data` is now under `<user_data>/SPARMVET-VIZ_APP/`, built at start (only what is missing; nothing overwritten or deleted; a plain stop when something is in the way): `anchors` -> `tables`, `audit_anchors` -> `audit_tables`, `_sessions` -> `sessions`, `_id_logs` -> `logs/id_logs` (the logs of the app are in `logs/`, D-0748), `_imports` -> `imports`, `_blueprint_drafts` -> `blueprint_drafts`, `audit_trial` -> `audit_trial`, plus `recipes` (empty) and a README. Nothing is migrated: the old folders stay where they were, unread.
+- ⚠️ **The location `cache` is removed** from the deployment files, templates and docs; a deployment that lists it (or `curated_data`) is refused at start. `app/modules/app_root.py` is new; `Bootloader.get_app_root()` and `get_app_folder(key)` are the one path authority for these folders. `SessionManager.SESSIONS_DIR` and `id_check_run.ID_LOG_FOLDER` are gone.
+
 ## [2026-11-28] - Session import: the same recipe on the same main data is the same session (D-0743, D-0742)
 
 - A session zip whose recipe and main data equal a stored session is refused with a plain line (`SessionSameRegister`); "keep both" is not offered for it, so an import can no longer make two sessions of one recipe and data. The ask "replace / keep both / cancel" stays for a zip with the same key and other data.

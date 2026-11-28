@@ -4,7 +4,7 @@ Correction to the brief: the assembler does NOT cast join keys to String. `data_
 
 **Legitimate non-string keys in other fields (external knowledge, not checked here).** Time series keyed by date. Events keyed by timestamp. A boolean flag as a group key. Integer ids and composite keys, for example (date, station).
 
-**Runs** (`/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/tmpAI/panel/key_types/k.py`):
+**Runs** (`/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/design/studies/scratch_records_2026-11/panel/key_types/k.py`):
 - **Date vs Datetime:** the join raises SchemaError, so it is loud and not silent.
 - **Date vs String:** Date compared to a string raises InvalidOperationError. An audit row filter whose value is typed by the user, as text in the YAML or JSON session, would fail or need a parse step per type.
 - **Date to String:** `2026-01-02`. A Datetime gives `2026-01-02 00:00:00.000000`. A tz-aware Datetime gives `+02:00`. Two sources in different formats (`02/01/2026` vs `2026-1-3`) only join after an explicit parse; the engine does none.

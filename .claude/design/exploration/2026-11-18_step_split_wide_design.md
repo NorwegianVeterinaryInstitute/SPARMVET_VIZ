@@ -23,7 +23,7 @@ The prototype scripts and their outputs are in `.claude/design/studies/scratch_r
 | `07_tidyr_choices_in_polars.py` | Which tidyverse choices can be written with pure Polars | `07_tidyr_choices_in_polars.out` |
 | `08_top_n_other_chain.py` | The existing `step_top_n_other` against an explicit chain | `08_top_n_other_chain.out` |
 
-Run them from the project folder, for example `PYTHONPATH=.claude/design/studies/scratch_records_2026-11/panel/wide_split ./.venv/bin/python tmpAI/panel/wide_split/03_equality_real_data.py`. Polars 1.40.1.
+Run them from the project folder, for example `PYTHONPATH=.claude/design/studies/scratch_records_2026-11/panel/wide_split ./.venv/bin/python .claude/design/studies/scratch_records_2026-11/panel/wide_split/03_equality_real_data.py`. Polars 1.40.1.
 
 ## The decisions this note works from
 

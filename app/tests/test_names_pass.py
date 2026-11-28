@@ -185,7 +185,7 @@ _COUNT = [0]
 
 def _boot(tmp_path, monkeypatch, branding=None, extra=None, features="qa"):
     locations = {}
-    for k in ("raw_data", "data_analysis_recipes", "cache", "user_data", "gallery"):
+    for k in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
         (tmp_path / k).mkdir(exist_ok=True)
         locations[k] = str(tmp_path / k)
     body = {"deployment_type": "filesystem", "default_app_features": features, "locations": locations}

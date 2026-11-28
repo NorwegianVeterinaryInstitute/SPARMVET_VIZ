@@ -1,4 +1,4 @@
-ARCHITECT / SECURITY-DEPLOYMENT VIEWPOINT, engines round. Recommendation only; nothing decided or built. Labels: V-read, V-run, R-reasoned. Tags: DECIDED / CONFIRM / OPEN / MINE. Scratch: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/tmpAI/panel/engines/architect/probe.R
+ARCHITECT / SECURITY-DEPLOYMENT VIEWPOINT, engines round. Recommendation only; nothing decided or built. Labels: V-read, V-run, R-reasoned. Tags: DECIDED / CONFIRM / OPEN / MINE. Scratch: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/design/studies/scratch_records_2026-11/panel/engines/architect/probe.R
 
 ## 1. Present state (five sentences)
 1. `data_engine` and `plot_engine` are required top-level keys (DEC05, recipe_format_spec.md:92, :226-227; D-0029, D-0033 DECIDED). Each has exactly one legal value (libs/utils/src/utils/engines.py:21-25). Both are checked at load (recipe_check.py:218-221, T06). `plot_engine` alone is read at draw time, where it only refuses an unbuilt engine (viz_factory.py:113-126, V8). `data_engine` is read by writers and the checker only, so Polars is not switched by the key (V-read, scout plus my grep).

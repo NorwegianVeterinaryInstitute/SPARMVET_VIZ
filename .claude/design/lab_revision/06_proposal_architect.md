@@ -247,4 +247,4 @@ What an audit or test would NOT catch in this plan: the Shiny upload names (use 
 - I did not read all of `H` again: the `except Exception` defaults at `H:~408-424` are read at those lines; the rest is from step 1.
 - The test functions were not run (no suite, by the brief).
 
-Scratch scripts: `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/tmpAI/panel/lab_step4/arch_check1.py` to `arch_check5.py`, `simple_data.tsv`.
+Scratch scripts: `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/design/studies/scratch_records_2026-11/panel/lab_step4/arch_check1.py` to `arch_check5.py`, `simple_data.tsv`.

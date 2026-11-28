@@ -235,6 +235,39 @@ def test_each_gallery_example_has_no_error_in_the_gallery_profile(path):
     assert [p.text(path.parent.name) for p in result.errors] == []
 
 
+def _as_the_app_runs_it(path: Path, work: Path) -> Path:
+    """A Gallery recipe as the app opens it: a copy named <example id>.yaml (the id of an example is its folder name, GP04; `gallery_examples._build` does the same)."""
+    work.mkdir(parents=True, exist_ok=True)
+    target = work / f"{path.parent.name}.yaml"
+    shutil.copyfile(path, target)
+    return target
+
+
+def gallery_errors(path: Path, check: str, work: Path):
+    """The errors of one check of one Gallery example, run on its copy named by the example id, through the functions the walk of the shipped recipes uses."""
+    return run_check(check, _as_the_app_runs_it(path, work))
+
+
+@pytest.mark.parametrize("check", ("recipe_check", "validate", "data_check"))
+@pytest.mark.parametrize("path", GALLERY_RECIPES, ids=lambda p: p.parent.name)
+def test_each_gallery_example_follows_the_spec_as_the_app_runs_it(path, check, tmp_path):
+    errors = gallery_errors(path, check, tmp_path)
+    assert errors == [], f"{rel(path)}: {check}: " + "\n".join(errors)
+
+
+def test_a_gallery_example_with_a_broken_key_is_reported(tmp_path):
+    source = GALLERY / "bar_simple" / GALLERY_RECIPE
+    bundle = tmp_path / "bar_simple"
+    bundle.mkdir()
+    text = source.read_text()
+    assert gallery_errors(source, "recipe_check", tmp_path / "ok") == []
+    broken = bundle / GALLERY_RECIPE
+    broken.write_text(text.replace("  ui_label:", "  ui_title:", 1))
+    assert text != broken.read_text()
+    errors = gallery_errors(broken, "recipe_check", tmp_path / "bad")
+    assert errors, "a Gallery example with a key of the old form must fail the recipe check"
+
+
 def test_every_declared_refusal_names_a_recipe_that_exists_and_says_why():
     assert len(REFUSALS) >= 2
     for (path, check), entry in REFUSALS.items():

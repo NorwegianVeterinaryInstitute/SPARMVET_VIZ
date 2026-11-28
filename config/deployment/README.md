@@ -35,18 +35,17 @@ The active level is logged at startup: `[Bootloader] Deployment resolved at leve
 
 ## Creating a New Deployment
 
-Copy `templates/deployment_template.yaml`, fill in your paths and deployment type, and place it at the appropriate level. The five required location keys are:
+Copy `templates/deployment_template.yaml`, fill in your paths and deployment type, and place it at the appropriate level. The four required location keys are:
 
 ```yaml
 locations:
   raw_data:      "..."   # read-only input files
   data_analysis_recipes:     "..."   # YAML data analysis recipes and step lists
-  cache:  "..."   # Parquet caches (app writes here)
-  user_data: "..."   # exports, saves, T3 artifacts (user-writable)
+  user_data: "..."   # user-writable: the app builds its own folder SPARMVET-VIZ_APP here (sessions, stored tables, logs)
   gallery:       "..."   # gallery assets (read-only)
 ```
 
-All location paths are relative to `project_root` (if set), otherwise relative to CWD.
+The key `cache` is removed (D-0731): a deployment file that lists it is refused at start with one plain line. All location paths are relative to `project_root` (if set), otherwise relative to CWD.
 
 ## The demo deployment of December 2026
 
@@ -56,7 +55,7 @@ All location paths are relative to `project_root` (if set), otherwise relative t
 PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/demo/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000
 ```
 
-Not built yet: the key for the place that receives the browser upload and the upload off unless declared (D-0439, D-0440), the write test at start, `locations.logs`, the app-owned subfolder `SPARMVET-VIZ_APP`, the store of uploads by hash. Until the store is built an upload overwrites the data file at the recipe's own `source.path`: a recipe of the owner should declare its data path under `USER_DIRECTORY/`, not under `assets/test_data/`. A recipe whose data is missing is rejected at start. Its test: `app/tests/test_demo_deployment_file.py`.
+Not built yet: the key for the place that receives the browser upload and the upload off unless declared (D-0439, D-0440), the write test at start, `locations.logs` (it does not fit under the app folder as built: see the design page), the store of uploads by hash. Until the store is built an upload overwrites the data file at the recipe's own `source.path`: a recipe of the owner should declare its data path under `USER_DIRECTORY/`, not under `assets/test_data/`. A recipe whose data is missing is rejected at start. Its test: `app/tests/test_demo_deployment_file.py`.
 
 ## Branding and the name of a deployment
 

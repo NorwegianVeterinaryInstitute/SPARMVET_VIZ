@@ -1,0 +1,82 @@
+# Done items kept in tasks.md (not archived)
+
+- TEST-ORDER-1 | line 32 | DECISION FOR, unconfirmed, sub[ ]
+- EXPORT-FILTER-VALUE-1 | line 41 | not merged
+- OPERATORS-SCREENS-1 | line 49 | not merged, \bOPEN\b, awaiting, not built
+- POLARS-ACTIONS-2 | line 50 | in review, Open for Eve
+- CLEANUP-COUNTS-1 | line 53 | Open for Eve
+- GALLERY-FLAGS-1 | line 55 | waits? for, \bnot run\b
+- TEST-FLAKY-1 | line 138 | waits? for, DECISION FOR, sub[ ]
+- GALLERY-SUBMIT-SCHEMA-1 | line 172 | \bnot run\b
+- GALLERY-RIGOR-1 | line 209 | waits? for, not built, DECISION FOR, sub[ ]
+- WRITERS-W8-1 | line 214 | sub[ ]
+- ID-RECON-STEPS-1 | line 216 | DECISION FOR, sub[ ]
+- RETEST-REPLACE-1 | line 218 | NOT run
+- IMPORT-PATH-1 | line 221 | STOPPED, nothing built, \bWAITS\b
+- JOIN-KEY-TYPES-1 | line 226 | DECISION FOR, Open for Eve, sub[ ]
+- JOIN-PREVIEW-STRICT-1 | line 230 | DECISION FOR, sub[ ]
+- CHECKER-JOIN-KEYS-1 | line 233 | DECISION FOR, sub[ ]
+- SMOKE-RACE-2 | line 239 | waits? for
+- SMOKE-FLAKE-1 | line 244 | waits? for
+- CONTRACT-REMOVE-1 | line 245 | \bnot yet\b, \bheld\b
+- DATA-NA-ISOLATION-1 | line 253 | \bpartly\b
+- BP-VALIDATE-1 | line 260 | blocked
+- TESTLAB-REVIEW-1 | line 352 | not pushed, \bremains\b, wanted
+- S2-1 | line 371 | \bOPEN\b
+- S2-1, order of audit steps | line 401 | in review
+- CATEG-1-MIGRATE, migration of the shipped Categorical fields | line 447 | stays open
+- AUDIT-PLOT-COMPONENTS-1, audit of the plot components and impact of the rename | line 448 | waits? for
+- SELF-JOIN-WARN-1 | line 471 | waits? for
+- DEMO-JOIN-1 | line 477 | waits? for, not pushed
+- VERIF-FIX-2 | line 482 | not pushed
+- HOME-DATA-IMPORT-FORMAT-CHECK | line 496 | PROVISIONAL
+- HOME-SMOKE-PREVIEW-FILTER-FAILS | line 502 | \bnot yet\b, \bWAITS\b
+- RESTORE-LOOP-1 | line 507 | waits? for
+- APPLY-BLOCKED-1 | line 508 | blocked
+- SAMPLE-ID-TYPE-1 | line 549 | \bOWED\b, OWED
+- FORMULA-ELEMENT-FIELD | line 620 | Open for Eve
+- VIZ-GALLERY-INIT | line 622 | \bto do\b
+- DOC-WORKTREE-SECTION | line 623 | \bto do\b
+- THEME-SNIPPETS-DESIGN | line 624 | waits? for, nothing built
+- VALIDATE-INTERPRETER | line 628 | \bnot run\b
+- EXPORT-PANEL-KEEPS-FIELDS-1 | line 629 | PROVISIONAL, not pushed
+- HOME-RECIPE-SWITCH-CHECK-1 | line 670 | waits? for, in review, Open for Eve
+- POLARS-CATCH-PLAN-1 | line 681 | waits? for, \bto do\b
+- NONFINITE-REACH-REPORT-1 | line 682 | \bto do\b
+- AXIS-TEXT-PANEL-1 | line 687 | \bOPEN\b, waits? for
+- BLUEPRINT-REVIEW-1 | line 691 | not pushed, \bremains\b
+- EXPORT-FIELDS-PER-SESSION-1 | line 698 | not decided
+- EXPORT-PANEL-SIMPLIFY-1 | line 699 | \bWAITS\b
+- FLAKY-APPLY-BLOCKED-TEST-1 | line 744 | blocked
+- FILTER-FORM-RESET-1 | line 745 | \bheld\b
+- FLAKY-BROWSER-UNDER-PARALLEL-1 | line 772 | waits? for, blocked
+- AUDIT-SLICE-A2-NAVIGATOR-ON-GRAPH | line 805 | PROVISIONAL, follow-up
+- AUDIT-SLICE-A4-TIER3-READER | line 819 | PROVISIONAL
+- AUDIT-RUN-NESTED-FOLDERS-1 | line 833 | \bOPEN\b
+- AUDIT-SLICE-B-WAITS-FOR-THE-OWNER | line 834 | \bWAITS\b
+- OLD-SESSION-FILES-REMOVED | line 845 | \bheld\b
+- AUDIT-SLICE-C1 | line 850 | PROVISIONAL
+- GALLERY-PICTURE-CURRENT | line 891 | PROVISIONAL, stays open
+- [RULE-OF-PLACES-1] | line 951 | \bOpen:
+- [USER-FOLDER-NOT-WRITABLE-WARNS] | line 952 | wanted
+- [BIG-MOVE-DRY-RUN-1] | line 953 | \bOpen:, \bNext:
+- LINEAGE-DATA-FUNCTION | line 964 | not pushed
+- JOIN-META-LEFT-ENFORCED | line 965 | not pushed
+- METADATA-DECLARED-RULE | line 966 | \bheld\b, not pushed
+- LINEAGE-VIEW-G | line 967 | not pushed
+- ENGINE-STAGE-0 | line 999 | PROVISIONAL, not done, follow-up
+- HOME-FILTER-VALUE-LOST-ON-REDRAW | line 1003 | PROVISIONAL, not done, not pushed, in review
+- HOME-FILTER-BETWEEN-NEEDS-BOTH-VALUES | line 1004 | not decided
+- HOME-LEFT-PANEL-CLOSES-ON-LATE-REDRAW | line 1006 | waits? for, not decided, still open
+- GATE-GAP-BROWSER-TEST-INTERMITTENT | line 1011 | not done
+- RESULT-ID-TWICE-NOT-REFUSED | line 1012 | PROVISIONAL
+- LINEAGE-DESIGN-QUESTIONS-REVIEW | line 1041 | \bOPEN\b, still open, \bNext:
+- AUDIT-DROP-UNCERTAIN-ALLOWED | line 1043 | PROVISIONAL, \bWAITS\b, to start, OWED
+- HOME-PREVIEW-ROWS-AND-HIDDEN-COLUMNS | line 1051 | PROVISIONAL
+- HOME-ALL-ROWS-SWITCH-FOLDS-PANEL | line 1052 | PROVISIONAL
+- GALLERY-NAME-FROM-UI-LABEL | line 1063 | PROVISIONAL, owner.s choice
+- GALLERY-DEAD-LINKS | line 1064 | PARTLY, owner.s choice
+- FRAME-PANEL-WIDTHS | line 1069 | \bOPEN\b, PROVISIONAL
+- FILTER-WHOLE-NUMBER-VALUE | line 1073 | \bOpen:, owner.s choice
+- HOME-AUDIT-CONTROLS-SCOPED | line 1074 | \bOpen:, owner.s choice
+- BLUEPRINT-REVIEW-1 | line 1103 | \bremains\b

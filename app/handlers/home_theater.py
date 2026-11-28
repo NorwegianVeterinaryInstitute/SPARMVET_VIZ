@@ -348,7 +348,7 @@ def define_server(input, output, session, *,
             return tier1_anchor()
         target_ds = spec.get("target_dataset")
         if target_ds:
-            anchor_dir = bootloader.get_location("user_data") / "anchors"
+            anchor_dir = bootloader.get_app_folder("tables")
             out_path = anchor_dir / f"{target_ds}.parquet"
             data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
             # ADR-089: never reuse an anchor by file name. The orchestrator checks the chained
@@ -545,7 +545,7 @@ def define_server(input, output, session, *,
 
     def _the_place_audit() -> PlaceAudit:
         if not _place_audit:
-            _place_audit.append(PlaceAudit(orchestrator, bootloader.get_location("user_data") / "anchors", bootloader.get_location("user_data") / "audit_anchors"))
+            _place_audit.append(PlaceAudit(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_tables")))
         return _place_audit[0]
 
     def _committed_place_nodes() -> list[dict]:
@@ -614,7 +614,7 @@ def define_server(input, output, session, *,
     def _the_trial() -> PlaceTrial:
         """The `PlaceTrial` of this browser session (made on first use): its folder is `<user data>/audit_trial/<token>`, a sibling of the audit folder and never inside it."""
         if not _trial_holder:
-            _trial_holder.append(PlaceTrial(orchestrator, _the_place_audit(), bootloader.get_location("user_data") / TRIAL_FOLDER))
+            _trial_holder.append(PlaceTrial(orchestrator, _the_place_audit(), bootloader.get_app_folder("audit_trial")))
         return _trial_holder[0]
 
     def _trial_table_reader(table: str, tier: str):
@@ -694,7 +694,7 @@ def define_server(input, output, session, *,
             data_refresh_trigger.get()
         recipe_id = _open_recipe_id()
         keys = _data_analysis_recipe_keys()
-        anchors = bootloader.get_location("user_data") / "anchors"
+        anchors = bootloader.get_app_folder("tables")
         nodes = _committed_place_nodes()
         plans = _recipe_plans() if nodes else None
         audit = _the_place_audit()
@@ -816,7 +816,7 @@ def define_server(input, output, session, *,
             target_ds = spec["target_dataset"]
             if data_refresh_trigger is not None:
                 data_refresh_trigger.get()
-            anchor_dir = bootloader.get_location("user_data") / "anchors"
+            anchor_dir = bootloader.get_app_folder("tables")
             data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
             if chosen == "T3":
                 plot_id = _plot_id_of(spec)
@@ -852,7 +852,7 @@ def define_server(input, output, session, *,
             keys = _data_analysis_recipe_keys()
             base = stored_table_identity(
                 shown.tier, shown.table, _open_recipe_id(), keys.tier1_key_of(shown.table),
-                bootloader.get_location("user_data") / "anchors" / f"{shown.table}.parquet", _unstored_builds[0],
+                bootloader.get_app_folder("tables") / f"{shown.table}.parquet", _unstored_builds[0],
                 keys.plot_key_of(shown.shown_plot) if shown.tier == "T3" and shown.shown_plot is not None else None, keys.tier2_key_of(shown.table))
             return None if base is None else (base, shown.place, repr(nodes_signature(_committed_place_nodes())))
         # Nothing is asked of the recipe or the keys until there is a plot to identify: with no plot (zero usable recipes) there is no table, so no
@@ -868,7 +868,7 @@ def define_server(input, output, session, *,
             return None if table is None else source_table_identity(data_analysis_recipe_id, table, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
         return stored_table_identity(
             tier, target_ds, data_analysis_recipe_id, keys.tier1_key_of(target_ds),
-            bootloader.get_location("user_data") / "anchors" / f"{target_ds}.parquet", _unstored_builds[0],
+            bootloader.get_app_folder("tables") / f"{target_ds}.parquet", _unstored_builds[0],
             keys.plot_key_of(plot_id) if tier == "T3" and plot_id is not None else None, keys.tier2_key_of(target_ds))
 
     def _spec_discrete_axes(spec: dict | None) -> tuple[set[str], set[str]]:
@@ -1392,7 +1392,7 @@ def define_server(input, output, session, *,
             data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
             coll_id = active_collection_id()
             # ADR-024: Materialize to persistent session location
-            anchor_dir = bootloader.get_location("user_data") / "anchors"
+            anchor_dir = bootloader.get_app_folder("tables")
             if not anchor_dir.exists():
                 anchor_dir.mkdir(parents=True, exist_ok=True)
             out_path = anchor_dir / f"{coll_id}.parquet"
@@ -1962,7 +1962,7 @@ def define_server(input, output, session, *,
         opening_state.get()   # the opening stores the first table: look again when it finished
         try:
             coll_id = active_collection_id()
-            anchor_dir = bootloader.get_location("user_data") / "anchors"
+            anchor_dir = bootloader.get_app_folder("tables")
             out_path = anchor_dir / f"{coll_id}.parquet"
             if out_path.exists():
                 new_val = str(out_path)

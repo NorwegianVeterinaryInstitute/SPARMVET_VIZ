@@ -19,7 +19,7 @@ from utils.deployment_error import DeploymentError, exit_if_errors
 from .base import BaseConnector
 
 # Paths that must exist on disk before the app can start.
-# cache and user_data are written by the app at runtime — created on demand.
+# user_data is written by the app at runtime: the app builds its own folder in it at start (app/modules/app_root.py).
 _REQUIRED_TO_EXIST = ("raw_data", "data_analysis_recipes", "gallery")
 _REF = "ADR-048 — deployment 'locations:' block"
 
@@ -34,7 +34,7 @@ class FilesystemConnector(BaseConnector):
 
     def resolve_paths(self) -> Dict[str, Path]:
         """
-        Resolve all five location keys to Path objects.
+        Resolve all the location keys to Path objects.
 
         project_root (if present) is prepended to any relative location path.
         """

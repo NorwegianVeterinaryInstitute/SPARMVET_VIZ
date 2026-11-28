@@ -69,7 +69,6 @@ def main():
         "locations": {
             "raw_data":     "assets/test_data/",
             "data_analysis_recipes":    "config/data_analysis_recipes/pipelines/",
-            "cache": "tmp/UI_TEST/parquet_data/",
             "user_data": "tmp/UI_TEST/user/",
             "gallery":      "assets/gallery_data/",
         },

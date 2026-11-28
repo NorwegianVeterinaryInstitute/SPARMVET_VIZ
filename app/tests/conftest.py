@@ -30,7 +30,7 @@ def _own_state_deployment() -> None:
     seeded and deleted sessions in the one `tmp/UI_TEST/user/` of the local deployment, so a delete-all of one file emptied
     the sessions of another).
 
-    The local deployment is copied with `user_data` and `cache` under `tmpAI/browser_state/<worker>/`; the in-process
+    The local deployment is copied with `user_data` under `tmpAI/browser_state/<worker>/`; the in-process
     bootloader of the tests and the app they start (it inherits the variable) read the same file, so a test that seeds
     sessions through `bootloader.get_location("user_data")` still seeds what its app reads. Runs at import, before any
     test module imports the bootloader. A caller that sets SPARMVET_DEPLOYMENT keeps its own; one inherited from the xdist controller (marked by
@@ -44,10 +44,8 @@ def _own_state_deployment() -> None:
     worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
     folder = REPO / "tmpAI" / "browser_state" / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
-    (folder / "cache").mkdir(parents=True, exist_ok=True)
     config = yaml.safe_load((REPO / "config" / "deployment" / "local" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
-    config["locations"]["cache"] = str(folder / "cache")
     deployment = folder / "deployment.yaml"
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     os.environ["SPARMVET_DEPLOYMENT"] = str(deployment)
@@ -80,6 +78,36 @@ def _app_runs_this_checkouts_sources():
     mp.setenv("PYTHONPATH", app_env()["PYTHONPATH"])
     yield
     mp.undo()
+
+
+def _empty_sessions_folder() -> list[str]:
+    """Remove the session folders of this test process's own user data (`tmpAI/browser_state/<worker>/user/SPARMVET-VIZ_APP/sessions`); returns the names removed.
+
+    A session is a register of one recipe on one main data, so a leftover of an earlier module (a test that seeded one on the real data and did not delete it, or a run that was killed) makes a
+    second session of the same recipe and data, and the session tests then fail on the leftovers and not on the code (found by the final review of S1, 2026-11-28). Test scratch only: the folder
+    belongs to the test deployment generated above, never to a real one.
+    """
+    import shutil
+    from app.src.bootloader import bootloader
+    root = bootloader.get_app_folder("sessions")
+    removed = []
+    if root.is_dir():
+        assert (REPO / "tmpAI" / "browser_state") in root.parents, f"refusing to empty a sessions folder outside tmpAI/browser_state: {root}"
+        for child in sorted(root.iterdir()):
+            removed.append(child.name)
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
+    return removed
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _browser_module_starts_and_ends_with_no_sessions(request):
+    """A module that starts the app (`shiny_app`) starts from an empty sessions folder and leaves it empty, so that no session test depends on the leftovers of another."""
+    uses_app = any("shiny_app" in item.fixturenames for item in request.session.items if getattr(item, "module", None) is request.module)
+    if uses_app:
+        _empty_sessions_folder()
+    yield
+    if uses_app:
+        _empty_sessions_folder()
 
 
 shiny_app = create_app_fixture(str(APP_PATH), scope="module")

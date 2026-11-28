@@ -83,6 +83,9 @@ class Bootloader:
     def get_location(self, key):
         return self.folder
 
+    def get_app_folder(self, key):
+        return self.folder
+
 
 class Input:
     """`input.<name>()` for the reactive inputs and `.get` for safe_input."""

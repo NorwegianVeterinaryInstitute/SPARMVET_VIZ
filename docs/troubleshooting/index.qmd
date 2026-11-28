@@ -135,8 +135,9 @@ missing quotes around keys that look like YAML booleans (`on`, `yes`, `true`).
 
 **Problem:** Deployment is missing required location keys: `[<keys>]`.
 
-The five required keys are: `raw_data`, `data_analysis_recipes`, `cache`,
-`user_data`, `gallery`.
+The four required keys are: `raw_data`, `data_analysis_recipes`,
+`user_data`, `gallery`. The key `cache` was removed (the app keeps its stored tables in its own folder
+`SPARMVET-VIZ_APP` inside `user_data`): a deployment file that still lists it stops at start; delete that line.
 
 **Fix:** Add the missing keys to the `locations:` block in your deployment.
 Paths may be absolute or relative to `project_root` (if set).
@@ -146,7 +147,6 @@ Reference: `config/deployment/local/local.yaml`.
 locations:
   raw_data: data/raw
   data_analysis_recipes: config/data_analysis_recipes/pipelines
-  cache: data/curated
   user_data: data/sessions
   gallery: assets/gallery_data
 ```

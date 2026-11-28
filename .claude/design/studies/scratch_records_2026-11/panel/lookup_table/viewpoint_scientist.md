@@ -1,4 +1,4 @@
-Verdict: I do not oppose the design, but it needs the additions below. I ran the real join (Polars, rebuilding VF_gene with the recipe's split and strip steps) on assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv and assets/ref_data/Virulence_genes_APEC/Virulence_genes_APEC.tsv. I did not run the app. Script: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/tmpAI/panel/lookup_table/a.py
+Verdict: I do not oppose the design, but it needs the additions below. I ran the real join (Polars, rebuilding VF_gene with the recipe's split and strip steps) on assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv and assets/ref_data/Virulence_genes_APEC/Virulence_genes_APEC.tsv. I did not run the app. Script: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/design/studies/scratch_records_2026-11/panel/lookup_table/a.py
 
 (a) What I ran
 - The lookup has 11 rows with 11 unique keys, not 10.

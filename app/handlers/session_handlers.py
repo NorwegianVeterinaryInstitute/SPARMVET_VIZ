@@ -381,7 +381,7 @@ def define_session_server(input, output, session, *,
     # ── Phase 25-G: Active-session export (.zip) ─────────────────────────────
     @render.download(filename=lambda: _active_session_export_filename())
     async def session_export_active():
-        """Zip the active session's own folder (its register and its saves, not the data) → bytes."""
+        """Zip the active session directory (SPARMVET-VIZ_APP/sessions/{session_id}/) → bytes."""
         if session_manager is None or home_state is None:
             yield b""
             return

@@ -24,6 +24,7 @@ import pytest
 from shiny import reactive, render, ui
 
 import app.handlers.home_theater as home_theater
+from app.modules.app_root import app_folder
 from app.modules.audit_session_save import save_audit_session
 from app.modules.session_manager import SessionManager
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
@@ -62,6 +63,7 @@ class Home:
         self.bootloader = mock.MagicMock()
         self.bootloader.get_location.side_effect = (
             lambda key: self.world.data_analysis_recipes_dir if key == "data_analysis_recipes" else self.world.root / "user")
+        self.bootloader.get_app_folder.side_effect = lambda key: app_folder(self.world.root / "user", key)
         self.bootloader.get_default_data_analysis_recipe_or_none.return_value = "tiny"
         self.bootloader.is_enabled.side_effect = lambda flag: flag in ("t3_sandbox_enabled", "interactivity_enabled")   # Audit mode exists (Reshuffle belongs to it, D-0341)
         self.orchestrator = self.world.orch

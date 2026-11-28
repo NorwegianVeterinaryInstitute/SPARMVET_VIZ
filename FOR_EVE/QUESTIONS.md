@@ -1,10 +1,20 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-28 (first fill, from the older lists).
+Owner: the coordinator. Last refreshed: 2026-11-28 evening (Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
 How a question is written: what it is, why it matters, the options with pros and cons, the coordinator's recommendation (a recommendation, not a decision), and what waits for the answer. Until you answer, the build goes on with the recommendation and marks it PROVISIONAL.
+
+## Answered on 2026-11-28 (recorded in the ledger; ids are not reused)
+- Q-001 hand-copied session folder: refused, the sessions subfolder is the app's, document it: D-0742.
+- Q-002 "keep both" on an equal session import: refused, reuse or delete first, document it: D-0743.
+- Q-003 hash of a stored file at every read: no (checked at upload and the integrity of the file system is the deployment's job): D-0744 (replaces the proposal D-0730).
+- Q-004 a table with zero rows: valid, warn in plain words, document it: D-0745.
+- Q-005 the two upload refusals: both lifted, with thorough tests: D-0746.
+- Q-006 exact duplicate rows in the demo recipe: remove in the recipe as a visible step, and a new control for exact duplicates in input files: D-0747.
+- Q-033 where the logs go: `SPARMVET-VIZ_APP/logs`, in the exports too: D-0748.
+- Q-035 three parked branches: delete trial/path-check and trial/axis-text; carry the facet fix first, then delete task/audit-slice1-effects-log: D-0749.
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -15,69 +25,33 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 6 (Q-001 to Q-006), HOME = 13 (Q-007 to Q-019), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 31.
+Counts: group 1 = 2 (Q-036, Q-037), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2 (Q-030, Q-031). Total 28.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-### Q-001. A session folder copied or renamed by hand
-- **What.** The session register (slice S1, branch `task/register-s1`) records an id inside `session.json`. If you copy or rename the folder by hand, the id inside no longer equals the folder name.
-- **Why it matters.** You decided that a hand-copied folder is allowed (D-0729). The app must then do something sensible, and the next slices (S2 app root, S5 store) build on it.
+### Q-036. Rows that look doubled after a join in the demo (not in the input files)
+- **What.** The cause is found. No row is an exact duplicate in the input files, and none is one before the last select. The rows become identical at the select that drops the columns that told them apart. `ST22_Anchor`: 14 rows = 7 pairs, all sample 87128979, which has two ResFinder hits for blaTEM-1B / trimethoprim: contig00016 (identity 95.805, overlap 92.581) and contig00038 (identity 98.401, overlap 76.717). Each pair meets 7 virulence genes (hlyF, ompT, tsh, iss, iroN, iucC, iutA). The dropping step is `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml:48-49`; contig, start and end are not even declared in `ResFinder_input_fields.yaml`, so the table cannot publish them. `Plasmid_Profile_Joint`: 4 rows = 2 pairs. Sample 99275906 has IncY AP005147 on contig00027 and contig00022; sample 58753373 has IncFII(pHN7A8) AP009242 on contig00045 and contig00016. They are dropped at `2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml:29-30`.
+- **Why it matters.** Each pair is two real hits. A count per row counts them as two, and a count per sample and gene counts them as two too. Whether the figure should count hits or genes is a science choice, and nothing should hide a real second hit.
 - **Options.**
-  - a. Refuse (built, PROVISIONAL): the session shows as a red card "copied or renamed by hand ... cannot be opened", with a Delete button; the original folder stays normal. Pro: nothing is guessed, no two folders can claim one id. Con: a renamed folder is lost to the app until you rename it back.
-  - b. Adopt the folder name as the id. Pro: a renamed folder simply works. Con: a copied folder then has two sessions with the same content; the app must choose which is "the" session for the same recipe and data (D-0723 says one register).
-- **Recommendation.** a, because a copy would otherwise make two registers for one recipe and data, against D-0723. Reason: refusing loses nothing (the original is intact).
-- **Waits for it.** Merge of S1; the wording of the card is PROVISIONAL.
+  - 1. Keep one row per hit and publish the distinguishing columns (identity and overlap, and contig if it is declared) in the last select. Pro: nothing hidden or lost; the rows are visibly different. Con: a wider table; the plot still counts hits unless it says so.
+  - 2. Count per sample and gene with a visible step before the select. Pro: one row per sample and gene; the bar says what it counts. Con: the table becomes a count and loses identity and overlap per hit; the bar of sample 87128979 in `virulence_bar` goes 28 -> 14.
+  - 3. Remove the duplicates after the select. Pro: tiny. Con: it hides real hits as if they were data errors, and goes against D-0747. Not recommended.
+- **Recommendation.** 1. Reason: the repeats are real hits, and option 1 hides nothing. Choose 2 only if you want "genes per sample".
+- **Waits for it.** The walk of the demo case. Evidence: `tmpAI/reports/demo-duplicates-redo_builder.md`, `tmp/2026-11-28/demo_duplicates/before_after.md`.
+- 2026-11-28: Eve: the cause must be found (likely a column that told the rows apart is removed after the join); a builder is finding it; the question will then say the cause and how to treat it (D-0752, task JOIN-DUPLICATES-CAUSE).
 
-### Q-002. "Keep both" when importing a session zip that equals a stored session
-- **What.** Importing a session zip with the same recipe and the same main data as a stored session, with "keep both", makes a second register for the same recipe and data.
-- **Why it matters.** D-0723 says the same recipe and the same main data reopen the SAME register. With two, the next load raises "duplicate sessions": audit steps cannot be saved until one is deleted. Not changed in S1.
+### Q-037. The demo recipe has a step that only hid bad data: remove it?
+- **What.** The last step of the VirulenceFinder tier 1 is a `polars_unique` (remove exact repeated rows), `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml`, last step. The input file had 331 exact repeated rows; they are now removed from the data file itself (D-0751; branch `task/demo-duplicate-rows`, not merged). On the clean file the step changes nothing: every table is equal with and without it. On the old file without it, ST22_Anchor grew from 617 to 911 rows, AR1_MLST_Serotype_Virulence from 342 to 493 and QA_fanout_exhibit from 1731 to 2339. So the step only compensated for bad data, and the recipe is outdated (D-0753).
+- **Why it matters.** The step names a repeat as if it were normal work. It also hides any future exact duplicate in the input, which D-0747 calls a data error.
 - **Options.**
-  - a. Refuse "keep both" when recipe and main data are equal; the user chooses replace or cancel. Pro: follows D-0723, no duplicate state. Con: one less option for the user.
-  - b. Accept duplicates and let the user pick the open one. Pro: nothing refused. Con: against D-0723; two sessions that look the same.
-  - c. Keep as built (duplicates, a plain line says which one to delete). Pro: no work. Con: steps cannot be saved until the user acts.
-- **Recommendation.** a. Reason: it is the only option that keeps the one-register rule.
-- **Waits for it.** Merge of S1 (the builder lists it as open) and slice S8 (upload of other main data).
+  - a. Remove the step. Pro: the recipe states only real work; a future duplicate in the input is caught by the coming duplicate control (task INPUT-EXACT-DUPLICATES-CHECK), with the rows named, not hidden. Con: until that control is built, a duplicated input would double counts silently.
+  - b. Keep it as a guard. Pro: counts stay right if bad data comes back. Con: it hides duplicates silently, which your rule wants named.
+- **Recommendation.** a, after the duplicate control is built, so that nothing is ever hidden or doubled silently.
+- **Waits for it.** Nothing for the demo. Evidence: `tmp/2026-11-28/demo_duplicates/before_after.md`, `tmpAI/reports/demo-duplicates-redo_builder.md`.
 
-### Q-003. Is the hash of a stored file checked every time it is read?
-- **What.** The review session proposed that the hash of a stored data file is verified at every read. It is recorded PROVISIONAL (D-0730): it is the agent's proposal, you did not object, and it is not decided until you confirm.
-- **Why it matters.** The store (S4, S5) copies uploaded files by hash. If a file in the store is changed by hand (D-0729 allows deleting; nothing stops editing), a session would silently use other data.
-- **Options.**
-  - a. Verify at every read. Pro: a changed file is always caught and named. Con: a hash of a big file at every read costs time.
-  - b. Verify at upload and at Restore only. Pro: cheap. Con: a change between is missed during a running session.
-  - c. Never verify. Pro: simplest. Con: a silent change of data under an audit; against "nothing changes a result silently".
-- **Recommendation.** a, with the hash read from the store index first and the file hashed only when its size or date differs. Reason: protects the audit without a full hash each time.
-- **Waits for it.** Slices S4 and S5 (keep and bring back the data; the store).
-
-### Q-004. Is a table that is empty on purpose ever valid?
-- **What.** A data file that reads as zero rows (header only). Should the app refuse it, or only warn?
-- **Why it matters.** The split of the checks (D2, "the data check at upload", D-0698) must say what happens to such a file. A table with zero rows empties every table joined with an inner join and shows nothing, with no word.
-- **Options.**
-  - a. Never valid: refuse at upload and at start, with the file named. Pro: no silent empty plot. Con: a legitimate "no hit" result file (for example no resistance genes) cannot be loaded.
-  - b. Valid: accept, warn in plain words ("this table has no rows"). Pro: real "no result" files work. Con: the user must read the warning.
-- **Recommendation.** b, with the warning also in the id log, because "no hit" is a real scientific result; refusing would force people to fake a row. Reason: the software informs and the user decides.
-- **Waits for it.** Slice D2 (data check at upload); the guardrail gap page `.claude/design/home_guardrail_gaps.md`.
-
-### Q-005. Do the two upload refusals stay, now that the app keeps its own copy of uploaded data?
-- **What.** Data Import today refuses (1) a deployment whose data is delivered by a pipeline (`data_lookup: by_dataset_id`), and (2) a recipe imported from a bundle. Both were chosen by agents, not by you. They were made because the old upload overwrote the recipe's data file in place with no copy.
-- **Why it matters.** You decided since: the app copies an uploaded file into its own subfolder with an index (D-0720), records name, date and hash (D-0699), never changes the user's own files (D-0720, D-0729). With that the reason for both refusals may be gone. S4 and S8 build the upload.
-- **Options.**
-  - a. Keep both refusals. Pro: no change; pipeline-delivered data cannot be replaced from the screen. Con: a bundle recipe could never take other data, although "another dataset = a new session" (D-0712) now covers it.
-  - b. Lift both: the upload goes into the app's own copy, so no original is touched. Pro: consistent with D-0712 and D-0720. Con: a deployment that wants "no upload at all" must say so in its configuration (upload is already off unless the deployment declares a receiving place, D-0440).
-  - c. Keep the first, lift the second. Pro: a pipeline deployment stays read-only. Con: two rules.
-- **Recommendation.** c; the first follows D-0440 (upload is off without a declared place), the second is no longer needed.
-- **Waits for it.** S4 and S8.
-
-### Q-006. The demo recipe has exact duplicate rows in four tables
-- **What.** In the demo recipe: 14 rows in `ST22_Anchor` (ResFinder gene hits listed twice for one sample), 256 in `QA_fanout_exhibit`, 2 in `QA_AMR_per_sample`, 4 in `Plasmid_Profile_Joint`. The plot `virulence_bar` counts the 14. Task ST22-DUPLICATE-ROWS-1; no decision exists.
-- **Why it matters.** It changes a plotted number in the demo, and the walk of your demo case (step 5) will show it.
-- **Options.**
-  - a. Remove them in the ResFinder wrangling (a visible step; changes the recipe). Pro: the plot is right and the step shows why. Con: it is your recipe's science; the duplicates may be real (two hits).
-  - b. Keep them and say so in the plot description. Pro: no data change. Con: the figure still counts twice.
-  - c. Leave as is. Pro: nothing to do. Con: a silent wrong count.
-- **Recommendation.** a for `ST22_Anchor` only if you confirm the two hits are the same hit; otherwise b. The other three tables are test tables ("QA_"): leave them. Reason: only you know whether a repeated gene hit is real.
-- **Waits for it.** The walk of the demo case (DEMO_SEQUENCE step 5).
+(Section 1 holds two open questions: Q-036 and Q-037; the rest are answered, see the list at the top.)
 
 ---
 
@@ -112,6 +86,7 @@ Counts: group 1 = 6 (Q-001 to Q-006), HOME = 13 (Q-007 to Q-019), GALLERY = 6 (Q
   - c. Nothing in the app; the guide tells the recipe maker to use the join's own uniqueness option (not verified).
 - **Recommendation.** a, for the metadata only (a data table may rightly hold many rows per id). Reason: it informs and the user decides.
 - **Waits for it.** Not urgent for the demo; the metadata update (D-0714).
+- **Changed 2026-11-28 (D-0747).** The new control for exact duplicate rows in input files catches a metadata row that repeats over all columns, but not the same id with different values; this question is about the second case and stays open.
 
 ### Q-010. Filters when you switch between T1 and T2 of a table that has no tier-2 steps
 - **What.** D-0311 says exploration filters are cleared when the viewed tier changes. D-0506 (later) says the filter belongs to the table: the same table keeps its filter. With no tier-2 steps, T1 and T2 are the same table.
@@ -214,6 +189,16 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 - **Recommendation.** a. For the expiry, give a date or say "Phase 40" is fine.
 - **Waits for it.** The audit log build (D-0679).
 
+### Q-034. A data file changed by hand: where is it written down?
+- **What.** Slice S4 (the records of a session's data; built on a branch, not merged) tells you once, when you open a recipe whose data file differs from what an earlier session of the same recipe recorded, that the file was changed by hand. The data is opened as another session, and the earlier session's steps are not applied. The event "found on disk" is written only in the new session.
+- **Why it matters.** The earlier session must stay exactly as it was saved (blocks M722 and M727). Whoever reopens the earlier session does not see that its file was later replaced.
+- **Options.**
+  - a. Only in the new session, as built. Pro: the earlier session stays untouched. Con: reopening the earlier session shows no sign that its file was replaced.
+  - b. Also in the earlier session. Pro: the earlier session tells its own story. Con: the earlier session is changed after it was saved; a test of S1 checks that it is not.
+- **Recommendation.** a, because the earlier session must stay untouched. The session panel can still show that a later session exists on other data (slice S3).
+- **Waits for it.** Nothing for the demo. S3 if you choose b.
+- **Changed 2026-11-28 (D-0742, D-0744).** You decided that a change by hand is not the app's to guarantee (the integrity of the file system is the deployment's job; a changed file is uploaded again and makes a new session). The question stays only for the note "found on disk": which session carries it.
+
 ---
 
 ## 3. GALLERY
@@ -295,6 +280,7 @@ These are the builder's choices; nothing waits for them; you may change them.
 
 | What | Today |
 |---|---|
+| Folder of the logs | built on the S2 branch (commit ff7d9ec7) as `SPARMVET-VIZ_APP/logs/id_logs/`; the folder `logs` is D-0748 (the id logs now, the audit log later, also in the exports); the subfolder `id_logs` is the builder's choice |
 | Name of the folder of stored data | `data_hashed/` inside `SPARMVET-VIZ_APP/` (the name `SPARMVET-VIZ_APP` is decided) |
 | Id of a session | `s_<date>T<time>_<6 hex>` |
 | Default session label | built from the recipe name and date, at most 120 characters |

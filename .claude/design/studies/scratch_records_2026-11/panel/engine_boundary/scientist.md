@@ -1,6 +1,6 @@
 # Engine boundary: scientist and data scientist viewpoint (2026-11-21)
 
-Labels: RUN = I ran it (scratch: `tmpAI/panel/engine_boundary/scientist_scratch/e1.py`, `e2.py`, `e3.py`; Polars 1.40.1, pandas 3.0.2, numpy 2.4.4, plotnine 0.15.4, matplotlib 3.10.9; load 3.6 to 4.1). READ = file:line. REASONED = inferred. I did not run the app, only the libraries.
+Labels: RUN = I ran it (scratch: `.claude/design/studies/scratch_records_2026-11/panel/engine_boundary/scientist_scratch/e1.py`, `e2.py`, `e3.py`; Polars 1.40.1, pandas 3.0.2, numpy 2.4.4, plotnine 0.15.4, matplotlib 3.10.9; load 3.6 to 4.1). READ = file:line. REASONED = inferred. I did not run the app, only the libraries.
 
 ## 8-line summary for the owner
 1. Silent today: between Polars and plotnine, null and NaN become one value (both NaN in pandas). plotnine then drops those rows and says "Removed 2 rows" only as a Python warning (RUN e3). I found no place in app/ or libs/viz_factory that shows this to the user (READ: grep, only `checked_plot.py:202` touches warnings, and it silences them). Not sure; to be checked.

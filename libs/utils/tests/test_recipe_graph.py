@@ -374,6 +374,22 @@ def test_the_columns_a_plot_uses():
     assert graph.plot_columns("p") == ("id", "a", "b", "c")       # mapping values, facet_by, filters: in that order, once each
 
 
+def test_the_columns_a_plot_uses_include_its_facet_layers():
+    layers = [{"name": "geom_bar", "params": {}},
+              {"name": "facet_wrap", "params": {"facets": "~ w1 + w2"}},
+              {"name": "facet_grid", "params": {"rows": "g1", "cols": ["g2"]}},
+              {"name": "labs", "params": {"title": "g3"}}]
+    entry = plot("A", mapping={"x": "id"}, layers=layers)
+    graph = build_graph(recipe({"A": schema(["id", "w1", "w2", "g1", "g2", "g3"])}, plots={"p": entry}))
+    assert graph.plot_columns("p") == ("id", "w1", "w2", "g1", "g2")     # facet layers read; a title is not a column
+
+
+def test_a_facet_formula_with_both_sides_names_both_columns():
+    entry = plot("A", mapping={"x": "id"}, layers=[{"name": "facet_grid", "params": {"facets": "g1 ~ g2"}}])
+    graph = build_graph(recipe({"A": schema(["id", "g1", "g2"])}, plots={"p": entry}))
+    assert graph.plot_columns("p") == ("id", "g1", "g2")
+
+
 # ---------------------------------------------------------------- key families and T1 definitions ------------
 
 def test_key_families_link_the_declared_keys_through_the_join_columns():

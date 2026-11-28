@@ -1,7 +1,7 @@
 # Wording options: "primary key", "entity key", "join key", and `sample_id` as the example
 
 Date: 2026-11-18. Status: options for Eve. Nothing was rewritten and nothing is decided. Request: M271 task 5 (Eve: "docs we need to rework to make data agnostic with sample_id as example - for primary key a bit unsure"). Items 6a and 6d of the earlier wording questions stay HELD.
-Labels: VERIFIED (file:line, or the count script `tmpAI/panel/key_types/count_words.py`, which I ran), REASONED (my inference).
+Labels: VERIFIED (file:line, or the count script `.claude/design/studies/scratch_records_2026-11/panel/key_types/count_words.py`, which I ran), REASONED (my inference).
 Terms: a **key** is a column that matches rows of two tables. A **recipe** is the YAML file that says how data becomes plots. The **checker** is `libs/utils/src/utils/recipe_check.py`.
 Counting method: all text files of `app`, `docs`, `libs`, `config`, `assets`, `.claude/rules`, `CLAUDE.md`, without `docs/_site` (generated), `build`, `.venv`, tests and worktrees. A count is a number of matches, not of lines.
 

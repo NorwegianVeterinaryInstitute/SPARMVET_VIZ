@@ -19,6 +19,7 @@ import polars as pl
 from shiny import reactive, render, ui
 
 import app.handlers.home_theater as home_theater
+from app.modules.app_root import app_folder
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_tier3_reader import Tier3World
@@ -131,6 +132,7 @@ class Home:
         bootloader = mock.MagicMock()
         bootloader.get_location.side_effect = (
             lambda key: world.data_analysis_recipes_dir if key == "data_analysis_recipes" else world.root / "user")
+        bootloader.get_app_folder.side_effect = lambda key: app_folder(world.root / "user", key)
         bootloader.get_default_data_analysis_recipe_or_none.return_value = recipe
         bootloader.get_default_data_analysis_recipe.return_value = recipe
         bootloader.is_enabled.side_effect = lambda flag: flag in self.flags

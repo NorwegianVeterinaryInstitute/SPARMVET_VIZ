@@ -2,7 +2,7 @@
 
 Branch `feat/recipe-format-1`, HEAD `46fa84da`. Read-only on the repository: nothing under `config/`, `libs/`, `app/` changed. The only files edited are the two lists under `tmpAI/panel/round7/` (part b), with copies of the originals in `tmpAI/panel/audit_model/orig/`.
 Labels: RUN = I ran it, with the real engine (`DataOrchestrator` on a forked copy of the recipe, real actions `modif_filter`); the plot T3 step is applied with the same real action on the plot's T2 table, because the engine has no reader of a plot's tier-3 list (`libs/utils/src/utils/recipe_check.py:46`, `:900`).
-Scripts and outputs: `tmpAI/panel/audit_model/` (`common.py`, `engine.py`, `s0` to `s11`, outputs in `out/`). Re-run: `source tmpAI/panel/audit_model/env.sh; ./.venv/bin/python tmpAI/panel/audit_model/s3.py`.
+Scripts and outputs: `tmpAI/panel/audit_model/` (`common.py`, `engine.py`, `s0` to `s11`, outputs in `out/`). Re-run: `source .claude/design/studies/scratch_records_2026-11/panel/audit_model/env.sh; ./.venv/bin/python .claude/design/studies/scratch_records_2026-11/panel/audit_model/s3.py`.
 Her words from M188 are quoted as "relayed, 2026-11-16".
 
 ## 0. The results that do NOT fit her model (read these first)

@@ -4,12 +4,12 @@ When HOME opens a recipe it makes the three checks of the ids (`DataOrchestrator
 findings in plain words. Everything here is a warning: nothing refuses a recipe and nothing stops the opening. The log is written automatically ("automatic, no
 user"); the button "I have read this" is in HOME (`app/handlers/id_warning_handlers.py`, `app/modules/id_warning.py`; it calls `utils.id_log.record_read`).
 
-The folder of the log is `<user_data>/_id_logs` (next to `_sessions`). When it cannot be written the opening goes on, the text of the entry is printed to the
+The folder of the log is `<user_data>/SPARMVET-VIZ_APP/logs/id_logs` (inside the `logs` folder of the app folder, D-0748). When it cannot be written the opening goes on, the text of the entry is printed to the
 console and returned (`IdCheckRun.log_text`), so that the export and a warning can show it (the pattern of `SessionManager`, D-0581).
 
 # @deps
-# provides: function:run_id_checks, function:id_log_folder, function:export_log_text, class:IdCheckRun, constant:ID_LOG_FOLDER
-# consumes: app/modules/orchestrator.py (id_report), libs/utils/src/utils/id_completion.py (report_lines), libs/utils/src/utils/id_log.py (build_entry, write_entry, read_log, entry_text, log_path)
+# provides: function:run_id_checks, function:id_log_folder, function:export_log_text, class:IdCheckRun
+# consumes: app/modules/app_root.py (app_folder), app/modules/orchestrator.py (id_report), libs/utils/src/utils/id_completion.py (report_lines), libs/utils/src/utils/id_log.py (build_entry, write_entry, read_log, entry_text, log_path)
 # consumed_by: app/handlers/opening_handlers.py, app/handlers/export_handlers.py, app/modules/id_warning.py, app/tests/test_id_checks_log.py
 # doc: .claude/knowledge/decision_ledger.md (D-0575, D-0576, D-0581, D-0582, D-0592), .claude/rules/rules_data_analysis_recipe_structure.md#11
 # @end_deps
@@ -20,10 +20,10 @@ from typing import Any, Optional
 
 import yaml
 
+from app.modules.app_root import app_folder
 from utils.id_completion import IdReport, report_lines
 from utils.id_log import AUTOMATIC, CHECKS, LogOutcome, build_entry, log_path, read_log, write_entry
 
-ID_LOG_FOLDER = "_id_logs"
 
 
 @dataclass(frozen=True)
@@ -50,8 +50,8 @@ class IdCheckRun:
 
 
 def id_log_folder(user_data: Path) -> Path:
-    """The folder of the logs of the ids: `<user_data>/_id_logs`."""
-    return Path(user_data) / ID_LOG_FOLDER
+    """The folder of the logs of the ids: `<user_data>/SPARMVET-VIZ_APP/logs/id_logs`."""
+    return app_folder(user_data, "id_logs")
 
 
 def run_id_checks(orchestrator, recipe_id: str, raw: dict, keys: Any, user_data: Path, when: Optional[str] = None, write: bool = True) -> IdCheckRun:

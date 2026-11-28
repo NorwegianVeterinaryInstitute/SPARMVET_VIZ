@@ -20,9 +20,6 @@ locations:
   # Location 2: Pipeline Data Analysis Recipe definitions
   data_analysis_recipes: "config/data_analysis_recipes/pipelines/"
   
-  # Location 3: Curated Anchors & Views (Tiers 1 & 2 Parquet)
-  cache: "tmp/UI_TEST/parquet_data/"
-  
   # Location 4: User specific artifacts, sessions, and Tier 3 outputs
   user_data: "tmp/UI_TEST/user/"
   

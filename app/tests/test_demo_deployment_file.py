@@ -16,7 +16,7 @@ from app.src.bootloader import Bootloader
 
 REPO = Path(__file__).resolve().parents[2]
 DEMO = REPO / "config" / "deployment" / "demo" / "202612_demo_deployment.yaml"
-LOCATIONS = {"raw_data", "data_analysis_recipes", "cache", "user_data", "gallery"}
+LOCATIONS = {"raw_data", "data_analysis_recipes", "user_data", "gallery"}
 
 
 @pytest.fixture(autouse=True)
@@ -39,11 +39,11 @@ def _known_top_level_keys():
 
 
 def _copy_with_temp_places(tmp_path, text=None):
-    """A copy of the demo file whose user directory and cache are in tmp_path (nothing of the repository's USER_DIRECTORY is touched)."""
+    """A copy of the demo file whose user directory is in tmp_path (nothing of the repository's USER_DIRECTORY is touched)."""
     user = tmp_path / "user"
     user.mkdir(exist_ok=True)
     text = DEMO.read_text() if text is None else text
-    text = text.replace('"USER_DIRECTORY/"', f'"{user}/"').replace('"tmp/DEMO_202612/cache/"', f'"{tmp_path / "cache"}/"')
+    text = text.replace('"USER_DIRECTORY/"', f'"{user}/"')
     copy = tmp_path / "demo.yaml"
     copy.write_text(text)
     return copy, user

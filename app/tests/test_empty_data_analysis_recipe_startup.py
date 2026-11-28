@@ -31,7 +31,7 @@ def _empty_deployment(tmp_path) -> Path:
     on disk at all, no default_data_analysis_recipe named."""
     root = tmp_path / "data"
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "cache", "user_data", "gallery"):
+    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     body = {

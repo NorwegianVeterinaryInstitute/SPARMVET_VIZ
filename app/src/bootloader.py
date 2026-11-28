@@ -1,6 +1,6 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate), attr:data_analysis_recipe_advices (J12/J13, never reject), method:reject_after_opening (a recipe that fails when it is opened is rejected like the gate rejects one, D-0326/D-0327), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe_or_none, attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: yaml, os, pathlib, typing, dataclasses, connector (get_connector), app.modules.cache_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, validate_data_analysis_recipe_data, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
+# consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), app.modules.cache_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, validate_data_analysis_recipe_data, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -35,6 +35,7 @@ from app.modules.data_analysis_recipe_validator import (
 )
 from app.modules.cache_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
+from app.modules.app_root import AppRootError, app_folder, app_root, build_app_root
 from app.modules.renamed_keys import (
     renamed_app_features_key_errors,
     renamed_deployment_key_errors,
@@ -165,6 +166,20 @@ class Bootloader:
         # Validate required location keys
         self._validate_deployment()
 
+        # 1b. The app's own folder in the user's place (session register slice S2, M742): built here, once, creating only what is missing.
+        try:
+            self.app_root_report = build_app_root(self.get_location("user_data"))
+        except AppRootError as error:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=str(error),
+                location=f"locations.user_data in {self.deployment_path}",
+                fix="Free the place named in the line above (a file where the app needs a folder), or name another directory as locations.user_data.",
+                who="operator",
+                reference="D-0720",
+            )])
+        print(f"[Bootloader] {self.app_root_report.text()}")
+
         # 2. App features logic — resolution order: kwarg > env var > deployment default_app_features > error
         self.app_features = (
             self._app_features_kwarg
@@ -211,15 +226,15 @@ class Bootloader:
         # 5. Stored tables: a writer killed in the middle leaves a hidden temporary file the size of a table (STALE-KEY-STORE-1).
         # Leftovers older than a short age are removed; a recent file may be a write in progress by another process.
         from transformer.anchor import remove_orphan_temporaries, remove_tables_of_other_version
-        anchors = self.get_location("user_data") / "anchors"
+        anchors = self.get_app_folder("tables")
         for removed in remove_orphan_temporaries(anchors):
-            print(f"[Bootloader] Removed the leftover temporary file of a killed writer: anchors/{removed}")
+            print(f"[Bootloader] Removed the leftover temporary file of a killed writer: tables/{removed}")
 
         # 5b. Tried audit steps (the review of a step before it is applied): the trial folders are scratch, never read after a restart; a process killed in the middle leaves them here.
         # Scratch only: whatever goes wrong here (an unreadable folder, a link, an import) must never stop the start.
         try:
             from app.modules.audit_trial import TRIAL_FOLDER, clean_trials
-            for removed in clean_trials(self.get_location("user_data") / TRIAL_FOLDER):
+            for removed in clean_trials(self.get_app_folder("audit_trial")):
                 print(f"[Bootloader] Removed the leftover trial folder of an audit step that was tried: {TRIAL_FOLDER}/{removed}")
         except Exception as error:
             print(f"[Bootloader] The leftover trial folders of tried audit steps could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
@@ -231,7 +246,7 @@ class Bootloader:
         old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION)
         if old_tables:
             print(f"[Bootloader] Removed {len(old_tables)} stored table(s) of another cache version (they are rebuilt when a recipe "
-                  f"is opened): {', '.join('anchors/' + name for name in old_tables)}")
+                  f"is opened): {', '.join('tables/' + name for name in old_tables)}")
             self._stored_tables_notice = STORED_TABLES_REBUILT_NOTICE
 
     def take_stored_tables_notice(self) -> str | None:
@@ -364,7 +379,7 @@ class Bootloader:
                 reference=_BOOT_REF,
             ))
         exit_if_errors(errors)
-        required = {"raw_data", "data_analysis_recipes", "cache", "user_data", "gallery"}
+        required = {"raw_data", "data_analysis_recipes", "user_data", "gallery"}
         missing = required - set(self._resolved_locations.keys())
         if missing:
             exit_if_errors([DeploymentError(
@@ -376,7 +391,7 @@ class Bootloader:
                 location=str(self.deployment_path),
                 fix=(
                     f"Add the missing keys to the 'locations:' block in {self.deployment_path}. "
-                    f"Required keys: raw_data, data analysis recipes, cache, user_data, gallery. "
+                    f"Required keys: raw_data, data_analysis_recipes, user_data, gallery. "
                     f"See config/deployment/local/local.yaml for reference values."
                 ),
                 who="operator",
@@ -873,12 +888,20 @@ class Bootloader:
             raise KeyError(f"Location key '{key}' not defined in connector.")
         return self._resolved_locations[key]
 
+    def get_app_root(self) -> Path:
+        """The app's own folder in the user's place: `<user_data>/SPARMVET-VIZ_APP` (built at start; `app/modules/app_root.py`)."""
+        return app_root(self.get_location("user_data"))
+
+    def get_app_folder(self, key: str) -> Path:
+        """One named folder of the app's own folder (`app_root.FOLDERS`): the ONE place every writer asks for its folder."""
+        return app_folder(self.get_location("user_data"), key)
+
     def get_imports_dir(self) -> Path:
-        """The folder of the recipes imported from reproducibility bundles: `<user_data>/_imports/<recipe id>/data/`.
+        """The folder of the recipes imported from reproducibility bundles: `<app folder>/imports/<recipe id>/data/`.
 
         One folder per import (bundle_importer.py); the orchestrator finds the data of an imported recipe there.
         """
-        return Path(self.get_location("user_data")) / "_imports"
+        return self.get_app_folder("imports")
 
     # Features that default TRUE when not declared in an app features file.
     # Everything else defaults False (opt-in).

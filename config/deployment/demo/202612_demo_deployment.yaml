@@ -25,8 +25,6 @@
 #     governed by the app features flags (import_helper_enabled, data_ingestion_enabled).
 #   - the write test at start and its switch (D-0440).
 #   - locations.logs, the place of the audit log.
-#   - the app-owned subfolder SPARMVET-VIZ_APP inside the user directory (created at start, only
-#     what is missing): today the app writes at the ROOT of user_data (anchors/, _sessions/, ...).
 #   - the store of uploaded files by hash.
 #   - a recipe without its data is REJECTED at start by the data check, until the split of the
 #     checks is built.
@@ -39,12 +37,9 @@ locations:
   raw_data: "assets/test_data/"
   data_analysis_recipes: "config/data_analysis_recipes/pipelines/"
 
-  # Still required by the loader today; decided to be removed (D-0731).
-  cache: "tmp/DEMO_202612/cache/"
-
   # The simulated user directory (git-ignored, at the repository root), relative path as the
-  # spec requires. Created on demand by the app; sessions, exports and stored tables are written
-  # at its root today.
+  # spec requires. The app builds ONE folder in it at start, SPARMVET-VIZ_APP (only what is
+  # missing), and writes there everything it keeps: sessions, stored tables, logs, imports.
   user_data: "USER_DIRECTORY/"
 
   gallery: "assets/gallery_data/"

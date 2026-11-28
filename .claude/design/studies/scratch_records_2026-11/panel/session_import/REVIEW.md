@@ -36,4 +36,4 @@ Choices for her: (a) the numbers 1 MB zip, 10 MB unpacked (departure from the li
 
 ## Not checked
 Restore, Delete and list of a kept copy in the browser (panel broken by finding 1); a copy that was imported with the fix; replace of the ACTIVE session while its audit panel is open (the audit panel kept its steps; not examined further); Shiny's upload temp copy cleanup; Windows paths; the "Export Active Session" size check (not in this task); a full suite; the formatted docs page (not rendered).
-Left behind: the scratch store of the worktree (`tmp/UI_TEST/user/_sessions`) was emptied by the test; the scratch files are under the session scratchpad and `tmpAI/panel/session_import/review_browser.py`.
+Left behind: the scratch store of the worktree (`tmp/UI_TEST/user/_sessions`) was emptied by the test; the scratch files are under the session scratchpad and `.claude/design/studies/scratch_records_2026-11/panel/session_import/review_browser.py`.

@@ -31,7 +31,7 @@ def _deployment(tmp_path, name="dep.yaml", recipe=None, **extra):
     """Write a deployment file whose five locations are real folders under tmp_path."""
     root = tmp_path / name.replace(".yaml", "_data")
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "cache", "user_data", "gallery"):
+    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     body = {"deployment_type": "filesystem", "locations": locations}
@@ -210,16 +210,16 @@ def test_home_and_variables_are_expanded_in_deployment_paths(tmp_path, monkeypat
     dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
     body = yaml.safe_load(dep.read_text())
     monkeypatch.setenv("MY_DATA", str(root))
-    body["locations"]["cache"] = "${MY_DATA}/cache"
+    body["locations"]["user_data"] = "${MY_DATA}/user"
     dep.write_text(yaml.safe_dump(body))
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
-    assert str(Bootloader().get_location("cache")) == str(root / "cache")
+    assert str(Bootloader().get_location("user_data")) == str(root / "user")
 
 
 def test_an_unset_variable_in_a_path_stops_the_app(tmp_path, monkeypatch, capsys):
     dep, _ = _deployment(tmp_path, **{"default_app_features": "qa"})
     body = yaml.safe_load(dep.read_text())
-    body["locations"]["cache"] = "${NOT_SET_ANYWHERE}/cache"
+    body["locations"]["user_data"] = "${NOT_SET_ANYWHERE}/user"
     dep.write_text(yaml.safe_dump(body))
     monkeypatch.delenv("NOT_SET_ANYWHERE", raising=False)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
@@ -320,7 +320,7 @@ def test_retired_flag_stops_the_app_and_says_what_to_use(tmp_path, monkeypatch, 
     assert f"'{retired}'" in err and "retired" in err and "blueprint_enabled" in err
 
 
-@pytest.mark.parametrize("old, new", [("curated_data", "cache"), ("user_sessions", "user_data"),
+@pytest.mark.parametrize("old, new", [("user_sessions", "user_data"),
                                       ("manifests", "data_analysis_recipes")])
 def test_old_location_key_stops_the_app_and_names_the_new_one(tmp_path, monkeypatch, capsys, old, new):
     dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
@@ -364,3 +364,37 @@ def test_data_lookup_defaults_to_data_analysis_recipe_paths(tmp_path, monkeypatc
     dep, _ = _deployment(tmp_path, **{"default_app_features": "qa"})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     assert Bootloader().data_lookup == "data_analysis_recipe_paths"
+
+
+def test_the_start_builds_the_app_folder_and_a_second_start_changes_nothing(tmp_path, monkeypatch):
+    dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    first = Bootloader()
+    app_dir = root / "user_data" / "SPARMVET-VIZ_APP"
+    assert first.get_app_root() == app_dir and (app_dir / "README.txt").is_file() and (app_dir / "tables").is_dir()
+    assert first.get_app_folder("sessions") == app_dir / "sessions" and first.get_imports_dir() == app_dir / "imports"
+    (app_dir / "sessions" / "keep.txt").write_text("mine")
+    Bootloader()
+    assert (app_dir / "sessions" / "keep.txt").read_text() == "mine"
+
+
+def test_a_file_in_the_way_of_the_app_folder_stops_the_start_with_one_line(tmp_path, monkeypatch, capsys):
+    dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
+    (root / "user_data" / "SPARMVET-VIZ_APP").write_text("a file")
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    with pytest.raises(SystemExit):
+        Bootloader()
+    err = capsys.readouterr().err
+    assert "is a file, but the app needs a folder" in err
+    assert (root / "user_data" / "SPARMVET-VIZ_APP").read_text() == "a file"
+
+
+def test_a_deployment_that_still_lists_cache_stops_the_start_and_says_what_to_do(tmp_path, monkeypatch, capsys):
+    dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
+    body = yaml.safe_load(dep.read_text())
+    body["locations"]["cache"] = str(root / "cache")
+    dep.write_text(yaml.safe_dump(body))
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    with pytest.raises(SystemExit):
+        Bootloader()
+    assert "the location `cache` is removed: delete this line" in capsys.readouterr().err

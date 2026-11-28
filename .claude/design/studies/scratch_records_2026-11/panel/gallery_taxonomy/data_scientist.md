@@ -1,6 +1,6 @@
 # Gallery taxonomy review: data scientist viewpoint (2026-11-21)
 
-Labels: RUN (scratch script `tmpAI/panel/gallery_taxonomy/data_scientist_scratch/derive.py`), READ (file:line), REASONED.
+Labels: RUN (scratch script `.claude/design/studies/scratch_records_2026-11/panel/gallery_taxonomy/data_scientist_scratch/derive.py`), READ (file:line), REASONED.
 
 ## Summary (6 lines)
 1. Derive from the recipe what it states (layers, geoms, facets, mapped columns and their declared types, position, number of layers); let the author type only what the recipe cannot say (the question, the chart-type name, the data shape "one row per observation / already summarised").

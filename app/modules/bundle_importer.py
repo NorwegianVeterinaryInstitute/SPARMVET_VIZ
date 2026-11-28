@@ -14,9 +14,9 @@ Two-Category Law (ADR-045): Pure Python — no Shiny imports. Safe to use from t
 CLI scripts, and server code.
 
 File-based only (ADR-093): this writes a new recipe file into the recipes directory,
-the data files of the bundle into a folder of their own (`<user_data>/_imports/<recipe id>/data/<dataset id>.<ext>`,
+the data files of the bundle into a folder of their own (`<app folder>/imports/<recipe id>/data/<dataset id>.<ext>`,
 found there by dataset id like production data, IMPORT-PATH-1: the recipe's own paths are not touched) and a new
-session ghost under _sessions/ — it never injects bundle content into a live
+session under sessions/ — it never injects bundle content into a live
 wrangle_studio/home_state object. The imported recipe only becomes selectable after the
 app is reloaded (Bootloader resolves available_data_analysis_recipes once per process,
 ADR-094) — Import is honest about that rather than pretending to update it live.

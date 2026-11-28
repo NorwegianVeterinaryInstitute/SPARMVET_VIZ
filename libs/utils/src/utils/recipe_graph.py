@@ -62,7 +62,7 @@ If deleted: nothing runs yet; the rebuild of those callers needs it.
 
 # @deps
 # provides: function:build_graph, function:source_tables_of_plot, function:source_tables_of_table, function:key_candidates_for, function:key_candidate_sources, class:RecipeGraph, class:RecipeGraphError, class:GraphProblem, class:Node, class:ColumnInfo, method:RecipeGraph.declared_entity_keys
-# consumes: libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/step_effects.py (effect_of, for the key candidates)
+# consumes: libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/step_effects.py (effect_of, for the key candidates), libs/utils/src/utils/plot_text_check.py (facet_variables, facet_variable_problems, FACET_PARAMETERS)
 # consumed_by: libs/utils/tests/test_recipe_graph.py, libs/utils/tests/test_key_candidates.py (key_candidates_for), libs/utils/src/utils/lineage_walk.py (declared_entity_keys, key_family_of, lineage_forward, plot_columns), libs/utils/src/utils/declared_plans.py (column_info, parents), libs/utils/src/utils/key_drop.py (build_graph), app/tests/test_read_source.py (source_tables_of_plot: the source tables that feed a plot, for the Source view of HOME, D-0310)
 # doc: .claude/knowledge/architecture_decisions.md#adr-099, .claude/knowledge/architecture_decisions.md#adr-101, .claude/design/home_stage2_mechanism_spec.md (sections 1 to 3, P3), .claude/design/home_audit_steps.md (D1, 5a points 3, 8, 18)
 # @end_deps
@@ -73,6 +73,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from utils import action_names, join_keys, recipe_tiers, step_effects, ui_schema
+from utils.plot_text_check import FACET_PARAMETERS, facet_variable_problems, facet_variables
 
 ColumnsProvider = Callable[[str], Optional[Sequence[str]]]
 
@@ -144,6 +145,21 @@ def _as_names(value: Any) -> List[str]:
     if isinstance(value, str):
         return [value]
     return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def _facet_layer_columns(layer: dict) -> List[str]:
+    """The columns a facet layer names in `facets`, `rows` and `cols` (a name, a list of names, or a formula such as `~a + b`, `a ~ b`).
+
+    A facet text that is not a plain column name is refused by `facet_variable_problems` and is not read as a column."""
+    component = layer.get("name") if isinstance(layer.get("name"), str) else ""
+    params = layer.get("params") if isinstance(layer.get("params"), dict) else {}
+    names: List[str] = []
+    if component.startswith("facet_"):
+        for key in FACET_PARAMETERS:
+            if key in params:
+                refused = set(facet_variable_problems(params[key]))
+                names.extend(piece for piece in facet_variables(params[key]) if isinstance(piece, str) and piece not in refused)
+    return names
 
 
 class RecipeGraph:
@@ -379,9 +395,10 @@ class RecipeGraph:
         return tuple(name for name in first if name in set(second))
 
     def plot_columns(self, plot_id: str) -> Tuple[str, ...]:
-        """The columns the plot entry names: the values of `mapping`, `facet_by` and the columns of `filters`, once each, in that order.
+        """The columns the plot entry names: the values of `mapping`, `facet_by`, the columns of `filters`, then the columns of the facet
+        layers (`facets`, `rows`, `cols`), once each, in that order.
 
-        Columns named inside a layer's own parameters are not read."""
+        Columns named inside the parameters of other layers are not read."""
         entry = self._plot_entries[plot_id]
         names: List[str] = []
         mapping = entry.get("mapping")
@@ -392,6 +409,10 @@ class RecipeGraph:
         for item in filters if isinstance(filters, list) else []:
             if isinstance(item, dict) and isinstance(item.get("column"), str):
                 names.append(item["column"])
+        layers = entry.get("layers")
+        for layer in layers if isinstance(layers, list) else []:
+            if isinstance(layer, dict):
+                names.extend(_facet_layer_columns(layer))
         return tuple(dict.fromkeys(names))
 
     # ------------------------------------------------------------------ key families

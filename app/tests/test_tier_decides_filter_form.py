@@ -201,10 +201,9 @@ def staged_app():
     (recipes / "t.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
     problems = validate_data_analysis_recipe(recipes / "t.yaml")
     assert not problems, f"the staged recipe is refused by the load gate: {problems}"
-    locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes), "cache": str(WORK / "cache"),
+    locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
-    for key in ("cache", "user_data"):
-        Path(locations[key]).mkdir(exist_ok=True)
+    Path(locations["user_data"]).mkdir(exist_ok=True)
     deployment = WORK / "deployment.yaml"
     deployment.write_text(yaml.safe_dump({"deployment_type": "filesystem", "locations": locations,
                                           "default_data_analysis_recipe": "t", "default_app_features": "qa"}), encoding="utf-8")

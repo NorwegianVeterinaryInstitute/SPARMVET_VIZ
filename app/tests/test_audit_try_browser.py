@@ -198,7 +198,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     wait_preview_rows(page, tables["plot"].height, timeout=60_000)
     before_figure = figure(page)
     build_condition(page, "identity", "lt", tables["threshold"])
-    audit_files, session_files = listing(user_data() / "audit_anchors"), listing(user_data() / "_sessions")
+    audit_files, session_files = listing(user_data() / "SPARMVET-VIZ_APP" / "audit_tables"), listing(user_data() / "SPARMVET-VIZ_APP" / "sessions")
     press_try(page)
     panel = page.locator(PANEL)
     expect(panel).to_be_visible(timeout=60_000)
@@ -223,7 +223,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     expect(page.locator(f"#plot_badge_{PLOT}")).not_to_contain_text("TRIAL", timeout=30_000)
     wait_figure(page, lambda h: h == before_figure, "after Discard the figure is the one it was")
     assert trial_files() == [], "Discard empties the trial's folder"
-    assert listing(user_data() / "audit_anchors") == audit_files and listing(user_data() / "_sessions") == session_files, "a trial wrote nothing to the audit folder or to a session"
+    assert listing(user_data() / "SPARMVET-VIZ_APP" / "audit_tables") == audit_files and listing(user_data() / "SPARMVET-VIZ_APP" / "sessions") == session_files, "a trial wrote nothing to the audit folder or to a session"
     assert "Discard" not in notices(page), "her own Discard says nothing"
 
 
@@ -410,7 +410,7 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     page = ready
     enter_audit(page)
     build_condition(page, "identity", "lt", tables["threshold"])
-    audit_files, session_files = listing(user_data() / "audit_anchors"), listing(user_data() / "_sessions")
+    audit_files, session_files = listing(user_data() / "SPARMVET-VIZ_APP" / "audit_tables"), listing(user_data() / "SPARMVET-VIZ_APP" / "sessions")
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     wait_preview_rows(page, tables["kept_plot"], timeout=60_000)
@@ -431,8 +431,8 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     assert len(z.read(plot_file).decode().strip().splitlines()) - 1 == tables["plot"].height, "the data file of the plot is the original table: the trial is not in it"
     table_file = next(n for n in names if n.endswith("/ResFinder/T1_data.tsv"))
     assert len(z.read(table_file).decode().strip().splitlines()) - 1 == tables["resfinder"].height, "the table file is the original table"
-    assert listing(user_data() / "audit_anchors") == audit_files, "the audit folder is byte for byte what it was"
-    assert listing(user_data() / "_sessions") == session_files, "no session file was written"
+    assert listing(user_data() / "SPARMVET-VIZ_APP" / "audit_tables") == audit_files, "the audit folder is byte for byte what it was"
+    assert listing(user_data() / "SPARMVET-VIZ_APP" / "sessions") == session_files, "no session file was written"
     page.locator("#trial_discard").click()
     wait_shiny(page)
 

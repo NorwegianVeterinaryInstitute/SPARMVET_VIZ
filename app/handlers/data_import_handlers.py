@@ -273,7 +273,7 @@ def define_data_import_server(input, output, session, *,
         )
 
         data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
-        anchor_dir = bootloader.get_location("user_data") / "anchors"
+        anchor_dir = bootloader.get_app_folder("tables")
 
         # The check is the ingestion's own read of each file, for its dataset, at the place the orchestrator reads
         # (app/modules/data_import_check.py); every file is checked before any is written.

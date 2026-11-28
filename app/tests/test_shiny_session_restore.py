@@ -212,8 +212,10 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         page.locator(saved_button).click()
         _notices(page, "5 second restore of the same session", "Session restored", 1, already=before)
         _free(page, "5 second restore of the same session")
-        # S1: after the first restore the view is ON that session, so the step added in 3 was saved INTO it: the second restore puts back what the session now holds (both steps)
-        _wait_reasons(page, "5 the second restore puts back what the session holds: its saved step and the one added after the first restore", [SAVED_REASON, new_reason])
+        # Ghost save is OFF under the `qa` app features (config/app_features/qa.yaml: "tests that need ghost-save invoke write_t3_ghost explicitly"), so the step added in 3 was never saved and a
+        # second restore puts back only what the session holds. That a step added after a restore IS saved into the restored session (by its register id) is pinned headless:
+        # app/tests/test_save_after_restore_goes_into_restored_session.py.
+        _wait_reasons(page, "5 the second restore puts back what the session holds (ghost save is off in qa: only its saved step)", [SAVED_REASON])
     finally:
         for key in (key_saved, key_empty):
             sm.delete_session(key)

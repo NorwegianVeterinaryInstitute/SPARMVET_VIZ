@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-28 evening (Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-28 evening (Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -25,24 +25,33 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 1 (Q-036), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2 (Q-030, Q-031). Total 27.
+Counts: group 1 = 2 (Q-036, Q-037), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2 (Q-030, Q-031). Total 28.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
 ### Q-036. Rows that look doubled after a join in the demo (not in the input files)
-- **What.** The rule D-0747 removes rows that are identical over all columns of an INPUT file. The check found only one such file: VirulenceFinder (331 extra rows of 1315). The recipe already removes them, now as a visible step at the start; no figure changed. Two joined tables still show doubled rows that are NOT input duplicates: `ST22_Anchor` (14 rows, 7 extra: sample 87128979 has two ResFinder hits for blaTEM-1B, on contigs 00016 and 00038; they differ only in columns the table does not publish) and `Plasmid_Profile_Joint` (4 rows: samples 99275906 and 58753373, PlasmidFinder rows that differ in Contig, Start and End).
-- **Why it matters.** A count per row counts two hits of one gene on two contigs as two. Whether that is right is a science choice.
+- **What.** The cause is found. No row is an exact duplicate in the input files, and none is one before the last select. The rows become identical at the select that drops the columns that told them apart. `ST22_Anchor`: 14 rows = 7 pairs, all sample 87128979, which has two ResFinder hits for blaTEM-1B / trimethoprim: contig00016 (identity 95.805, overlap 92.581) and contig00038 (identity 98.401, overlap 76.717). Each pair meets 7 virulence genes (hlyF, ompT, tsh, iss, iroN, iucC, iutA). The dropping step is `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml:48-49`; contig, start and end are not even declared in `ResFinder_input_fields.yaml`, so the table cannot publish them. `Plasmid_Profile_Joint`: 4 rows = 2 pairs. Sample 99275906 has IncY AP005147 on contig00027 and contig00022; sample 58753373 has IncFII(pHN7A8) AP009242 on contig00045 and contig00016. They are dropped at `2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml:29-30`.
+- **Why it matters.** Each pair is two real hits. A count per row counts them as two, and a count per sample and gene counts them as two too. Whether the figure should count hits or genes is a science choice, and nothing should hide a real second hit.
 - **Options.**
-  - a. Keep as is: one row per hit. Pro: nothing hidden, the table is the data. Con: a count per sample and gene counts twice.
-  - b. Count per sample and gene in the recipe, as a visible step. Pro: the figure counts genes, not hits. Con: the contig information is dropped from that table.
-  - c. Publish the contig column, so the two rows are visibly different. Pro: transparent. Con: a wider table.
-- **Recommendation.** c, or a. Only you know whether the figure should count hits or genes; nothing should hide a real second hit.
-- **Waits for it.** The walk of the demo case. Evidence: `tmpAI/reports/demo-duplicates_builder.md`, `tmp/2026-11-28/demo_duplicates/before_after.md`.
+  - 1. Keep one row per hit and publish the distinguishing columns (identity and overlap, and contig if it is declared) in the last select. Pro: nothing hidden or lost; the rows are visibly different. Con: a wider table; the plot still counts hits unless it says so.
+  - 2. Count per sample and gene with a visible step before the select. Pro: one row per sample and gene; the bar says what it counts. Con: the table becomes a count and loses identity and overlap per hit; the bar of sample 87128979 in `virulence_bar` goes 28 -> 14.
+  - 3. Remove the duplicates after the select. Pro: tiny. Con: it hides real hits as if they were data errors, and goes against D-0747. Not recommended.
+- **Recommendation.** 1. Reason: the repeats are real hits, and option 1 hides nothing. Choose 2 only if you want "genes per sample".
+- **Waits for it.** The walk of the demo case. Evidence: `tmpAI/reports/demo-duplicates-redo_builder.md`, `tmp/2026-11-28/demo_duplicates/before_after.md`.
 - 2026-11-28: Eve: the cause must be found (likely a column that told the rows apart is removed after the join); a builder is finding it; the question will then say the cause and how to treat it (D-0752, task JOIN-DUPLICATES-CAUSE).
 
-(Section 1 holds one open question; the rest are answered, see the list at the top.)
+### Q-037. The demo recipe has a step that only hid bad data: remove it?
+- **What.** The last step of the VirulenceFinder tier 1 is a `polars_unique` (remove exact repeated rows), `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml`, last step. The input file had 331 exact repeated rows; they are now removed from the data file itself (D-0751; branch `task/demo-duplicate-rows`, not merged). On the clean file the step changes nothing: every table is equal with and without it. On the old file without it, ST22_Anchor grew from 617 to 911 rows, AR1_MLST_Serotype_Virulence from 342 to 493 and QA_fanout_exhibit from 1731 to 2339. So the step only compensated for bad data, and the recipe is outdated (D-0753).
+- **Why it matters.** The step names a repeat as if it were normal work. It also hides any future exact duplicate in the input, which D-0747 calls a data error.
+- **Options.**
+  - a. Remove the step. Pro: the recipe states only real work; a future duplicate in the input is caught by the coming duplicate control (task INPUT-EXACT-DUPLICATES-CHECK), with the rows named, not hidden. Con: until that control is built, a duplicated input would double counts silently.
+  - b. Keep it as a guard. Pro: counts stay right if bad data comes back. Con: it hides duplicates silently, which your rule wants named.
+- **Recommendation.** a, after the duplicate control is built, so that nothing is ever hidden or doubled silently.
+- **Waits for it.** Nothing for the demo. Evidence: `tmp/2026-11-28/demo_duplicates/before_after.md`, `tmpAI/reports/demo-duplicates-redo_builder.md`.
+
+(Section 1 holds two open questions: Q-036 and Q-037; the rest are answered, see the list at the top.)
 
 ---
 

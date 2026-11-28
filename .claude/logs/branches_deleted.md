@@ -104,3 +104,5 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - trial/path-check f9f066bd "trial(path-check): file-type layer also judges the uploaded file name"; its tmpAI/path_trial copied to tmpAI/trash_2026-11-28/path-check/. Restore: git branch trial/path-check f9f066bd
 - trial/axis-text 0fb0b61e "chore(trial): build the axis text record of today's behaviour from the author's layers only"; evidence on dev in tmpAI/panel/axis_text/. Restore: git branch trial/axis-text 0fb0b61e
 - task/debug-gallery-spec-key 30d9b969, merged into dev (7bbb1d3d), removed 2026-11-28 (D-0738). Restore: git branch task/debug-gallery-spec-key 30d9b969
+- task/register-s1 5795ae3a, merged into dev (d8c95ec4), worktree ../SPARMVET_VIZ_wt_lineage_look and branch removed 2026-11-28 (D-0738). Restore: git branch task/register-s1 5795ae3a
+- task/demo-duplicate-rows da90b90a, merged into dev (2959a998), worktree .claude/worktrees/demo-duplicates and branch removed 2026-11-28 (D-0738). Restore: git branch task/demo-duplicate-rows da90b90a

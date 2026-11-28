@@ -81,7 +81,7 @@ def _app_runs_this_checkouts_sources():
 
 
 def _empty_sessions_folder() -> list[str]:
-    """Remove the session folders of this test process's own user data (`tmpAI/browser_state/<worker>/user/_sessions`); returns the names removed.
+    """Remove the session folders of this test process's own user data (`tmpAI/browser_state/<worker>/user/SPARMVET-VIZ_APP/sessions`); returns the names removed.
 
     A session is a register of one recipe on one main data, so a leftover of an earlier module (a test that seeded one on the real data and did not delete it, or a run that was killed) makes a
     second session of the same recipe and data, and the session tests then fail on the leftovers and not on the code (found by the final review of S1, 2026-11-28). Test scratch only: the folder
@@ -89,7 +89,7 @@ def _empty_sessions_folder() -> list[str]:
     """
     import shutil
     from app.src.bootloader import bootloader
-    root = Path(bootloader.get_location("user_data")) / "_sessions"
+    root = bootloader.get_app_folder("sessions")
     removed = []
     if root.is_dir():
         assert (REPO / "tmpAI" / "browser_state") in root.parents, f"refusing to empty a sessions folder outside tmpAI/browser_state: {root}"

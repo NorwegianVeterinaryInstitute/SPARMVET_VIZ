@@ -1,6 +1,6 @@
 """A column that is entirely "not recorded" is kept as missing, and only an explicit step removes it (DATA-NA-ISOLATION-1).
 
-Eve 2026-11-14: `metadata_isolation_method` holds `NA` in all 1315 rows of the delivered VirulenceFinder file because
+Eve 2026-11-14: `metadata_isolation_method` holds `NA` in all 984 rows of the delivered VirulenceFinder file (the 331 exact repeated lines were removed from the file, D-0751; it had 1315) because
 the user did not record it. `NA` there means "not recorded", an inconclusive answer that must be kept as missing, not
 guessed and not dropped silently. The recipe may drop the column with a `polars_drop` step: this is the real-data test
 of that step.
@@ -34,8 +34,8 @@ def _ingest(null_values):
 
 def test_the_all_na_column_is_read_as_missing_and_kept():
     df = _ingest(["NA"])
-    assert COLUMN in df.columns and df.height == 1315
-    assert df[COLUMN].null_count() == 1315
+    assert COLUMN in df.columns and df.height == 984
+    assert df[COLUMN].null_count() == 984
 
 
 def test_without_na_in_the_missing_values_the_text_is_kept_as_it_is():
@@ -46,7 +46,7 @@ def test_without_na_in_the_missing_values_the_text_is_kept_as_it_is():
 def test_an_explicit_drop_step_removes_the_column_and_nothing_else():
     lf, _ = DataIngestor(str(FILE.parent)).ingest("VirulenceFinder", _schema(["NA"]))
     out = DataWrangler().run(lf, [{"action": "polars_drop", "columns": [COLUMN], "strict": True}]).collect()
-    assert out.columns == ["sample_id"] and out.height == 1315
+    assert out.columns == ["sample_id"] and out.height == 984
 
 
 def test_the_recipe_can_say_that_na_is_missing_for_this_field_only():
@@ -55,4 +55,4 @@ def test_the_recipe_can_say_that_na_is_missing_for_this_field_only():
     schema["input_fields"][COLUMN] = {"type": "String", "null_values": ["NA"]}
     lf, _ = DataIngestor(str(FILE.parent)).ingest("VirulenceFinder", schema)
     df = lf.collect()
-    assert df[COLUMN].null_count() == 1315
+    assert df[COLUMN].null_count() == 984

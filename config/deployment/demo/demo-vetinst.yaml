@@ -13,7 +13,6 @@ default_data_analysis_recipe: "1_test_data_ST22_dummy"
 locations:
   raw_data: "assets/test_data/"
   data_analysis_recipes: "config/data_analysis_recipes/pipelines/"
-  cache: "tmp/DEMO/parquet_data/"
   user_data: "tmp/DEMO/user/"
   gallery: "assets/gallery_data/"
 

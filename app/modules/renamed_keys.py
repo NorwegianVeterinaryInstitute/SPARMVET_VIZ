@@ -35,9 +35,14 @@ RENAMED_BANNER_KEYS = {
 
 # keys of the locations block of a deployment file: old -> new
 RENAMED_LOCATION_KEYS = {
-    "curated_data": "cache",
     "user_sessions": "user_data",
     "manifests": "data_analysis_recipes",
+}
+
+# keys removed from the locations block of a deployment file: old -> what to know now (D-0731, session register slice S2)
+REMOVED_LOCATION_KEYS = {
+    "cache": "the location `cache` is removed: delete this line; the stored tables are kept in the app's own folder under the user's place",
+    "curated_data": "the location `cache` is removed: delete this line; the stored tables are kept in the app's own folder under the user's place",
 }
 
 # top-level keys of an app features file: old -> new
@@ -154,6 +159,17 @@ def renamed_deployment_key_errors(config: dict, where: str) -> list[DeploymentEr
             reference=_REF,
         )
         for old, new in RENAMED_LOCATION_KEYS.items()
+        if old in (config.get("locations") or {})
+    ] + [
+        DeploymentError(
+            component="Bootloader",
+            problem=f"The location '{old}' was removed: {why}.",
+            location=f"locations.{old} in {where}",
+            fix=f"Delete the line '{old}' from the locations block of {where}.",
+            who="operator",
+            reference=_REF,
+        )
+        for old, why in REMOVED_LOCATION_KEYS.items()
         if old in (config.get("locations") or {})
     ]
 

@@ -125,7 +125,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
                     bar.set(tables_done + plots_done, message=progress_text(recipe_id, tables_done, tables_total, plots_done, plots_total))
 
                 result = run_opening(
-                    orchestrator, recipe_id, loaded.raw, keys, bootloader.get_location("user_data") / "anchors",
+                    orchestrator, recipe_id, loaded.raw, keys, bootloader.get_app_folder("tables"),
                     draw=(lambda plot_id, table: None) if already else (lambda plot_id, table: draw_plot_proof(viz_factory, loaded.raw, plot_id, table)),
                     progress=progress, plan=plan)
         except Exception as error:   # a fault of the opening itself, not of the recipe: HOME goes on and builds as it did, and says so

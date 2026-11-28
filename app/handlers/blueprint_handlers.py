@@ -351,7 +351,7 @@ def define_server(input, output, session, *,
 
     # BP-AUTOSAVE-1: data analysis recipe-draft ghost save
     _ghost_enabled = bootloader.get_automation_setting("ghost_save", "enabled") is not False
-    _draft_dir = bootloader.get_location("user_data") / "_blueprint_drafts"
+    _draft_dir = bootloader.get_app_folder("blueprint_drafts")
     _draft_save_time: reactive.Value[str] = reactive.Value("")
 
     @reactive.Effect
@@ -701,7 +701,7 @@ def define_server(input, output, session, *,
                     wrangle_studio.active_downstream.set(out_fields)
 
                     try:
-                        anchor_dir = bootloader.get_location("user_data") / "anchors"
+                        anchor_dir = bootloader.get_app_folder("tables")
                         anchor_dir.mkdir(parents=True, exist_ok=True)
                         out_p = anchor_dir / f"{schema_id}.parquet"
                         bp_data_analysis_recipe_id = Path(master_path).stem
@@ -738,7 +738,7 @@ def define_server(input, output, session, *,
 
                     if target_ds:
                         try:
-                            anchor_dir = bootloader.get_location("user_data") / "anchors"
+                            anchor_dir = bootloader.get_app_folder("tables")
                             anchor_dir.mkdir(parents=True, exist_ok=True)
                             out_p = anchor_dir / f"{target_ds}.parquet"
                             bp_data_analysis_recipe_id = Path(master_path).stem
@@ -849,7 +849,7 @@ def define_server(input, output, session, *,
                 wrangle_studio.active_downstream.set(out_f)
                 wrangle_studio.active_fields.set({"input": {}, "output": out_f})
                 try:
-                    anchor_dir = bootloader.get_location("user_data") / "anchors"
+                    anchor_dir = bootloader.get_app_folder("tables")
                     anchor_dir.mkdir(parents=True, exist_ok=True)
                     out_p = anchor_dir / f"{selected}.parquet"
                     bp_data_analysis_recipe_id = Path(master_path).stem
@@ -876,7 +876,7 @@ def define_server(input, output, session, *,
                 wrangle_studio.active_viz_id.set(schema_id)
                 if plot_target_ds:
                     try:
-                        anchor_dir = bootloader.get_location("user_data") / "anchors"
+                        anchor_dir = bootloader.get_app_folder("tables")
                         anchor_dir.mkdir(parents=True, exist_ok=True)
                         out_p = anchor_dir / f"{plot_target_ds}.parquet"
                         bp_data_analysis_recipe_id = Path(master_path).stem
@@ -2114,7 +2114,7 @@ def define_server(input, output, session, *,
 
     def _jd_materialise(data_analysis_recipe_id, ingredient_id):
         """Materialise an ingredient (Tier 1) and return (LazyFrame, {column: dtype name}), types as they are."""
-        anchor_dir = bootloader.get_location("user_data") / "anchors"
+        anchor_dir = bootloader.get_app_folder("tables")
         anchor_dir.mkdir(parents=True, exist_ok=True)
         out_p = anchor_dir / f"_jd_{ingredient_id}.parquet"
         orchestrator.materialize_tier1(

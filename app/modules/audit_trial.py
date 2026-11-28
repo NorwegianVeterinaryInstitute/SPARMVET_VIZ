@@ -5,7 +5,7 @@ computed (a TRIAL); applying REUSES the tables the trial computed. This file is 
 it reads `PlaceTrial.trial_table` and `PlaceTrial.trial_plot`, which match `audit_place_view.Readers`.
 
 WHAT A TRIAL IS. The audit copy of the recipe made from the APPLIED steps plus the TRIED step appended LAST in its place's list (a swapped order changes the key). It is run by
-`audit_run.run_audit` into a folder of its own, `<user data>/audit_trial/<token>`, a sibling of the audit folder (`audit_anchors`) and never inside it or inside the original's
+`audit_run.run_audit` into a folder of its own, `<app folder>/audit_trial/<token>`, a sibling of the audit folder (`audit_tables`) and never inside it or inside the original's
 folder. WHY its own folder and its own `PlaceAudit`: `AuditRun.audited_frames` and `audited_table_lazy` read the stored file of a table with no key check, and the audit folder holds
 one file per table; a trial that shared the folder could let the export or an audited view read a tried table. With its own folder and its own instance nothing that reads the audit
 folder can reach a tried table (proved byte for byte in `app/tests/test_audit_trial.py`). One folder PER SESSION (a token): two browser tabs on one recipe and one set of data have
@@ -46,7 +46,7 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 
 # @deps
 # provides: class:PlaceTrial, class:TrialResult, class:PlaceEffect, class:ReachItem, class:TrialRefused, function:clean_trials, function:new_token, function:with_applied_at, constant:TRIAL_FOLDER, constant:TRIAL_REASON, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, row_count, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/modules/orchestrator.py (TIER1_KEY_META, TIER2_KEY_META, tier2_path_for), app/modules/cache_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, row_count, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/modules/orchestrator.py (TIER1_KEY_META, TIER2_KEY_META, tier2_path_for), app/modules/cache_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/tests/test_audit_trial.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/home_audit_what_is_true_now.md, .claude/rules/rules_data_engine.md
 # @end_deps
@@ -67,11 +67,12 @@ from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.cache_keys import load_data_analysis_recipe, loaded_from_resolved
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier2_path_for
 from transformer.anchor import read_anchor_if_key
+from app.modules.app_root import FOLDERS
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph, build_graph
 
-# The folder (beside `audit_anchors`, under the user's data) that holds the trials, one sub-folder per `PlaceTrial` (a token).
-TRIAL_FOLDER = "audit_trial"
+# The folder (beside `audit_tables`, in the app folder) that holds the trials, one sub-folder per `PlaceTrial` (a token).
+TRIAL_FOLDER = FOLDERS["audit_trial"]
 # The reason a tried step carries inside the trial copy only (`add_step` refuses an empty one). Never written to a session or an export. PROVISIONAL words.
 TRIAL_REASON = "Trial: this step is being tried. It is not applied, not saved and not exported."
 # The two tags of what a step reaches. PROVISIONAL words.

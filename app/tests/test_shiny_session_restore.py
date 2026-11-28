@@ -32,33 +32,28 @@ OPEN_RECIPE = "1_test_data_ST22_dummy"   # the recipe the browser opens (`_load_
 OTHER_RECIPE = "restore_other_recipe"
 
 
-def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE):
-    """A session of the OPEN recipe (its real recipe key, a data batch of its own so that its key is its own) or, with another
-    `recipe_id`, of another recipe (D-0317: its Restore is refused). With or without a saved audit step."""
+def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_data: bool = False, tmp_path=None):
+    """A session of the OPEN recipe on the REAL data of that recipe (the one the app reopens: a session is one recipe on one main data, so at most ONE such session is seeded), or, with
+    `other_data` (a file of its own under `tmp_path`), a session of the open recipe made on other main data (its Restore is refused, G1), or, with another `recipe_id`, of another recipe
+    (D-0317: its Restore is refused). With or without a saved audit step."""
     import hashlib
     from pathlib import Path
     from app.modules.session_manager import SessionManager, make_audit_step
     from app.src.bootloader import bootloader
+    from app.tests.real_data_identity import real_files, seed_register
     if recipe_id == OPEN_RECIPE:
         msig = SessionManager.compute_data_analysis_recipe_sha256(Path(bootloader.discovered_data_analysis_recipes[OPEN_RECIPE]))
     else:
         msig = hashlib.sha256(recipe_id.encode()).hexdigest()
-    if recipe_id == OPEN_RECIPE:
-        # G1 guard (2026-11-28): the Restore needs the data the session was made on, so the session carries the REAL data of the open recipe. Two seeded sessions
-        # of one recipe and one data would share a key, and the app's own record of the open view is that key too, so the recipe hash is made up per label:
-        # the key is its own (the Restore then also shows the recipe-version warning, which these tests do not count).
-        from app.tests.real_data_identity import data_identity
-        dbh, real_files = data_identity(OPEN_RECIPE)
-        msig = hashlib.sha256(f"seed recipe {label}".encode()).hexdigest()
+    if recipe_id == OPEN_RECIPE and not other_data:
+        files = real_files(OPEN_RECIPE)
     else:
-        dbh, real_files = hashlib.sha256(f"seed batch {label}".encode()).hexdigest(), {}
-    key = SessionManager.compute_session_key(msig, dbh)
-    sm.write_assembly_ghost(key, recipe_id, msig, dbh, real_files, {}, label=label)
-    if with_step:
-        step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"},
-                               SAVED_REASON, place="T3:mlst_bar")
-        sm.write_t3_ghost(key, recipe_id, msig, dbh, audit_steps=[step])
-    return key
+        own = Path(tmp_path) / f"{label}.tsv"
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_text(f"a\tb\n{label}\t2\n")
+        files = {"seed_table": {"path": str(own), "sha256": hashlib.sha256(own.read_bytes()).hexdigest()}}
+    steps = [make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T3:mlst_bar")] if with_step else None
+    return seed_register(sm, recipe_id, msig, files, label=label, steps=steps)
 
 
 # A notice stays on the screen for a few seconds and then goes, so a read of "how many are on the screen now" depends on when it is
@@ -139,13 +134,13 @@ def _wait_reasons(page: Page, step: str, expected: list[str], timeout: int = 15_
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
                     reason="Session Management panel only present for interactive app features files")
-def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: ShinyAppProc):
+def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: ShinyAppProc, tmp_path):
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
     sm = SessionManager(bootloader.get_location("user_data"))
     key_saved = _seed(sm, "restore_once_saved", with_step=True)
-    key_empty = _seed(sm, "restore_once_empty", with_step=False)
-    safe = lambda key: key.replace(":", "_")   # noqa: E731
+    key_empty = _seed(sm, "restore_once_empty", with_step=False, other_data=True, tmp_path=tmp_path)      # S1: one session per recipe and data; this one is on other data
+    safe = lambda key: key   # noqa: E731
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
         page.evaluate(_RECORD_NOTICES)
@@ -174,12 +169,12 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot shown: MLST Bar", timeout=15_000)
         expect(page.locator("#home_groups_nav")).to_have_count(0)
 
-        # 2. Restore the session that has no save: one notice, nothing restored, the steps of the view are unchanged
+        # 2. Restore the session made on other data: one notice (refused), nothing restored, the steps of the view are unchanged
         _show_card(page, "restore_once_empty", f"#session_restore_{safe(key_empty)}")
         page.locator(f"#session_restore_{safe(key_empty)}").click()
-        _notices(page, "2 restore of the session with no save", "no saved audit steps", 1)
-        _free(page, "2 restore of the session with no save")
-        _wait_reasons(page, "2 the steps of the view are unchanged by a restore with nothing to restore", [SAVED_REASON])
+        _notices(page, "2 restore of the session on other data", "was made on other data", 1)
+        _free(page, "2 restore of the session on other data")
+        _wait_reasons(page, "2 the steps of the view are unchanged by a restore that is refused", [SAVED_REASON])
 
         # 3. A step added after the restore must still be there seconds later: a repeated restore would put the saved steps back
         _wait_for_fb_col_option(page, "year")
@@ -217,7 +212,8 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         page.locator(saved_button).click()
         _notices(page, "5 second restore of the same session", "Session restored", 1, already=before)
         _free(page, "5 second restore of the same session")
-        _wait_reasons(page, "5 the second restore puts back the saved steps (and only them)", [SAVED_REASON])
+        # S1: after the first restore the view is ON that session, so the step added in 3 was saved INTO it: the second restore puts back what the session now holds (both steps)
+        _wait_reasons(page, "5 the second restore puts back what the session holds: its saved step and the one added after the first restore", [SAVED_REASON, new_reason])
     finally:
         for key in (key_saved, key_empty):
             sm.delete_session(key)
@@ -225,14 +221,14 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
                     reason="Session Management panel only present for interactive app features files")
-def test_restore_of_a_session_of_another_recipe_is_refused_once_and_applies_nothing(page: Page, shiny_app: ShinyAppProc):
+def test_restore_of_a_session_of_another_recipe_is_refused_once_and_applies_nothing(page: Page, shiny_app: ShinyAppProc, tmp_path):
     """D-0317: one click on Restore of a session saved against another recipe shows the refusal line once, no 'Session restored',
     and the audit steps of the view are what they were."""
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
     sm = SessionManager(bootloader.get_location("user_data"))
-    key_other = _seed(sm, "restore_refused", with_step=True, recipe_id=OTHER_RECIPE)
-    button = f"#session_restore_{key_other.replace(':', '_')}"
+    key_other = _seed(sm, "restore_refused", with_step=True, recipe_id=OTHER_RECIPE, tmp_path=tmp_path)
+    button = f"#session_restore_{key_other}"
     try:
         if page.url.startswith("http"):
             page.reload()   # the page is shared by the module: a fresh session draws the list with the session just written
@@ -264,22 +260,11 @@ def test_restore_of_a_session_of_another_recipe_is_refused_once_and_applies_noth
 def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(page: Page, shiny_app: ShinyAppProc, tmp_path):
     """G1 guard (Eve 2026-11-28): a session of the open recipe whose data differ from the data on disk: Restore is refused once, the message names both sets of data,
     no step reaches the view, and the table shown is the table that was shown."""
-    import hashlib
-    from app.modules.session_manager import SessionManager, make_audit_step
+    from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
-    from app.tests.real_data_identity import data_identity
     sm = SessionManager(bootloader.get_location("user_data"))
-    now_hash, now_files = data_identity(OPEN_RECIPE)
-    other = tmp_path / "other_summary.tsv"
-    other.write_text("a\tb\n1\t2\n")
-    table = next(iter(now_files))
-    msig = hashlib.sha256(b"seed recipe restore_other_data").hexdigest()
-    old_hash = hashlib.sha256(b"seed batch restore_other_data").hexdigest()
-    key = SessionManager.compute_session_key(msig, old_hash)
-    sm.write_assembly_ghost(key, OPEN_RECIPE, msig, old_hash, {table: other}, {}, label="restore_other_data")
-    sm.write_t3_ghost(key, OPEN_RECIPE, msig, old_hash, audit_steps=[make_audit_step(
-        "filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T3:mlst_bar")])
-    button = f"#session_restore_{key.replace(':', '_')}"
+    key = _seed(sm, "restore_other_data", with_step=True, other_data=True, tmp_path=tmp_path)
+    button = f"#session_restore_{key}"
     try:
         if page.url.startswith("http"):
             page.reload()
@@ -297,7 +282,11 @@ def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(
         _notices(page, "refused restore on other data", "was made on other data", 1)
         _free(page, "refused restore on other data")
         text = " ".join(t for t in page.evaluate("() => window.__seenNotices") if "other data" in t)
-        assert old_hash[:8] in text and now_hash[:8] in text and "other_summary.tsv" in text, text
+        from app.modules.session_register import main_data_hash_of
+        from app.tests.real_data_identity import real_files
+        old_hash = sm.read_register(key)["main_data"]["data_hash"]
+        now_hash = main_data_hash_of(real_files(OPEN_RECIPE))
+        assert old_hash[:8] in text and now_hash[:8] in text and "restore_other_data.tsv" in text, text
         assert _seen(page, "Session restored") == 0, "a refused session was reported as restored"
         assert _reasons(page) == [] and SAVED_REASON not in _reasons(page), "a step of the other data reached the view"
         assert page.locator("#home_data_preview_badge").inner_text() == badge_before, "the table shown changed"

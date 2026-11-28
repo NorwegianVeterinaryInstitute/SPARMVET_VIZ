@@ -688,10 +688,7 @@ class TestSessionListRefresh:
         data = tmp_path / f"{label}.tsv"
         data.write_text("a\tb\n1\t2\n")
         msig = SessionManager.compute_data_analysis_recipe_sha256(recipe)
-        dbh = SessionManager.compute_data_batch_hash({"d": data})
-        key = SessionManager.compute_session_key(msig, dbh)
-        sm.write_assembly_ghost(key, label, msig, dbh, {"d": str(data)}, {})
-        return key
+        return sm.ensure_register(label, msig, {"d": {"path": str(data), "sha256": SessionManager.compute_data_batch_hash({"d": data})}})["session_id"]
 
     def _home_loaded(self, page: Page) -> None:
         """Wait until HOME has drawn its plot area (the plot's accordion is on the page) and Shiny is idle. The Session Management panel is drawn again whenever `home_state` changes, and the

@@ -53,13 +53,13 @@ def _the_test_process_bootloader_is_started_before_any_trial():
 def newest_session_steps() -> list:
     """The audit steps of the newest session file written in the user's folder (ghost save on), [] when there is none."""
     root = user_data() / "_sessions"
-    files = sorted(root.glob("*/t3_*.json"), key=lambda p: p.stat().st_mtime_ns) if root.is_dir() else []
+    files = sorted(root.glob("*/audits/*/t3_*.json"), key=lambda p: p.stat().st_mtime_ns) if root.is_dir() else []
     return json.loads(files[-1].read_text())["audit_pipeline"] if files else []
 
 
 def session_file_count() -> int:
     root = user_data() / "_sessions"
-    return len(list(root.glob("*/t3_*.json"))) if root.is_dir() else 0
+    return len(list(root.glob("*/audits/*/t3_*.json"))) if root.is_dir() else 0
 
 
 def mark(page: Page, index: int = 0):
@@ -235,9 +235,9 @@ def test_a_restore_brings_back_an_added_step_with_its_mark_and_not_a_removed_one
     from app.modules.session_manager import session_input_id_parts
     from app.src.bootloader import bootloader
     manager = SessionManager(bootloader.get_location("user_data"))
-    newest = sorted((user_data() / "_sessions").glob("*/t3_*.json"), key=lambda p: p.stat().st_mtime_ns)[-1]
-    key = json.loads(newest.read_text())["session_key"]
-    safe = session_input_id_parts([s["session_key"] for s in manager.list_all_sessions()])[key]
+    newest = sorted((user_data() / "_sessions").glob("*/audits/*/t3_*.json"), key=lambda p: p.stat().st_mtime_ns)[-1]
+    key = json.loads(newest.read_text())["session_id"]
+    safe = session_input_id_parts([s["session_id"] for s in manager.list_all_sessions()])[key]
     if not page.locator(f"#session_restore_{safe}").is_visible():
         page.locator("#nav_accordion").get_by_text("Session Management").first.click()
         wait_shiny(page)

@@ -43,7 +43,9 @@ def test_other_main_data_is_refused_and_names_the_table_that_differs_on_both_sid
     other = data_files(tmp_path / "second", main="sample_id\tgene\nS9\tmecA\n")
     text = session_data_refusal(register, other)            # MUTATION G1a fails here
     assert text and "was made on other data" in text and "not restored" in text
-    assert f"amr (amr.tsv, {files['amr']['sha256'][:8]})" in text and f"amr (amr.tsv, {other['amr']['sha256'][:8]})" in text, text
+    assert f"amr (amr.tsv, " in text and f", hash {files['amr']['sha256'][:8]})" in text and f", hash {other['amr']['sha256'][:8]})" in text, text
+    assert text.index("amr.tsv") < text.index(files['amr']['sha256'][:8]), "the name first, the short hash after it"
+    assert len(__import__("re").findall(r"amr \(amr\.tsv, \d{4}-\d\d-\d\d, hash ", text)) == 2, "the date is there on both sides"
     assert "metadata_schema" not in text, "a table that did not change is not listed"
     assert ". Suggestion: upload the same data files again" in text and "start a new session" in text
     assert "carry" not in text.lower(), "nothing promises a later feature"
@@ -54,7 +56,7 @@ def test_a_table_added_or_missing_is_refused_and_named(tmp_path):
     without = {k: v for k, v in files.items() if k != "amr"}
     assert "amr (" in session_data_refusal(register, without) and "no such file" in session_data_refusal(register, without)
     more = {**files, "extra": {"path": "/x/extra.tsv", "sha256": "9" * 64}}
-    assert "extra (extra.tsv, 99999999)" in session_data_refusal(register, more)
+    assert "extra (extra.tsv, no date, hash 99999999)" in session_data_refusal(register, more)
 
 
 def test_a_comparison_that_cannot_be_made_is_refused(tmp_path):

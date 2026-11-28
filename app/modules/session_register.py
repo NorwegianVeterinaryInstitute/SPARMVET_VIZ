@@ -131,8 +131,29 @@ def _metadata_record(version_id: str, record: dict, now: str) -> dict:
     return {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256")}}
 
 
-def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: str = "", session_id: str | None = None, now: str | None = None) -> dict:
-    """A new register for `recipe_id` on the data files `files` (`{table: {"path", "sha256"}}`). Revision 0: the first write makes it 1."""
+LABEL_MAX = 120      # PROVISIONAL: the longest default label
+
+
+def default_label(recipe_name: str, main_files: Mapping) -> str:
+    """The default label of a new session, built from what the user knows: the recipe's name as shown and the names and dates of the main data files (small point 4; PROVISIONAL form).
+
+    `main_files` is the register's `main_data.files` (`{table: {"original_name", "date", ...}}`). Nothing else is added: no species or dataset information is invented (the recipe may show it
+    in its name). Cut to `LABEL_MAX` characters with "..." The user edits it in the session panel."""
+    names = ", ".join(f"{rec.get('original_name') or table} ({rec.get('date') or 'no date'})" for table, rec in sorted(main_files.items()))
+    text = f"{recipe_name}: {names}" if names else str(recipe_name)
+    return text if len(text) <= LABEL_MAX else text[:LABEL_MAX - 3] + "..."
+
+
+def audit_display_name(register: dict, audit: dict) -> str:
+    """The name of an audit on screen: its own `name` when the user gave one, else "Audit of <session label>" (small point 4). Derived at display, never stored twice."""
+    return audit.get("name") or f"Audit of {register.get('label') or register.get('session_id')}"
+
+
+def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: str | None = None, session_id: str | None = None, now: str | None = None,
+                 recipe_name: str | None = None) -> dict:
+    """A new register for `recipe_id` on the data files `files` (`{table: {"path", "sha256"}}`). Revision 0: the first write makes it 1.
+
+    `label` None: the default label (`default_label` of `recipe_name`, else the recipe id, and the main files); "" is a label the user chose to leave empty."""
     now = now or now_iso()
     described = describe_files(files)
     main = {t: {**described[t], "stored": False} for t in main_tables(described)}      # `stored`: a copy is kept in the app's store (not built: slice of the store, so it is False)
@@ -142,7 +163,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "revision": 0,
         "created_at": now,
         "last_used": now,
-        "label": label,
+        "label": "",
         "data_analysis_recipe_id": recipe_id,
         "data_analysis_recipe_sha256": recipe_sha256,
         "recipe_sha256_seen": [recipe_sha256] if recipe_sha256 else [],
@@ -156,6 +177,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
     if METADATA_ID in described:
         register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now))
         register["current_metadata_version"] = "m1"
+    register["label"] = default_label(recipe_name or recipe_id, main) if label is None else label
     add_event(register, "created", now, metadata_version=register["current_metadata_version"])
     return register
 
@@ -209,7 +231,7 @@ def start_audit(register: dict, now: str | None = None, name: str | None = None)
     audits = register.setdefault("audits", [])
     audit = {
         "id": f"a{len(audits) + 1}",
-        "name": name or f"Audit {len(audits) + 1}",
+        "name": name,      # None: shown as "Audit of <session label>" (`audit_display_name`)
         "audit_of": register["session_id"],
         "main_data_hash": register["main_data"]["data_hash"],
         "metadata_version": register.get("current_metadata_version"),

@@ -42,9 +42,7 @@ def _seed(tmp_path):
     data = tmp_path / f"{LABEL}.tsv"
     data.write_text("a\tb\n1\t2\n")
     msig = SessionManager.compute_data_analysis_recipe_sha256(recipe)
-    dbh = SessionManager.compute_data_batch_hash({"d": data})
-    key = SessionManager.compute_session_key(msig, dbh)
-    manager.write_assembly_ghost(key, LABEL, msig, dbh, {"d": str(data)}, {})
+    key = manager.ensure_register(LABEL, msig, {"d": {"path": str(data), "sha256": SessionManager.compute_data_batch_hash({"d": data})}})["session_id"]
     return manager, key
 
 

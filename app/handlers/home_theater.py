@@ -2032,7 +2032,8 @@ def define_server(input, output, session, *,
             new_session_id, register = "", None
             if new_msig and new_dbh and session_manager is not None:
                 try:
-                    register = session_manager.ensure_register(data_analysis_recipe_id, new_msig, new_data_files, prefer=cur.get("session_id") or None)
+                    register = session_manager.ensure_register(data_analysis_recipe_id, new_msig, new_data_files, prefer=cur.get("session_id") or None,
+                                                           recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None))
                     new_session_id = (register or {}).get("session_id", "")
                     _provenance_told["record"] = None
                 except Exception as exc:

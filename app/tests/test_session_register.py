@@ -123,7 +123,12 @@ def test_the_audit_links_to_its_original_session_and_to_its_data(tmp_path):
     audit = sr.start_audit(reg)
     assert audit["audit_of"] == reg["session_id"]
     assert audit["main_data_hash"] == reg["main_data"]["data_hash"] and audit["metadata_version"] == "m1"
-    assert reg["current_audit"] == audit["id"] == "a1" and audit["saves"] == [] and audit["name"]
+    assert reg["current_audit"] == audit["id"] == "a1" and audit["saves"] == [] and audit["name"] is None
+    assert sr.audit_display_name(reg, audit) == f"Audit of {reg['label']}", "the name is derived at display, not stored twice"
+    reg["label"] = "my run"
+    assert sr.audit_display_name(reg, audit) == "Audit of my run"
+    audit["name"] = "Strict"
+    assert sr.audit_display_name(reg, audit) == "Strict"
     assert reg["events"][-1]["kind"] == "audit_started"
 
 
@@ -175,3 +180,19 @@ def test_data_problem_does_not_trust_an_edited_record(tmp_path):
     reg2 = sr.new_register("rec", "r", files)
     reg2["main_data"]["data_hash"] = "f" * 64                                  # the overall hash was edited
     assert sr.data_problem(reg2, files)["reason"] == "record"
+
+
+def test_a_new_register_gets_a_default_label_from_what_the_user_knows(tmp_path):
+    files = _files(tmp_path)
+    reg = sr.new_register("cgmlst_demo", "r", files, recipe_name="cgMLST demo")
+    assert reg["label"].startswith("cgMLST demo: main.tsv (") and ", " not in reg["label"], "the recipe's name and the main data file with its date; the metadata is not data"
+    assert sr.new_register("cgmlst_demo", "r", files)["label"].startswith("cgmlst_demo: main.tsv"), "the recipe id when no name is given"
+    assert sr.new_register("rec", "r", files, label="")["label"] == "", "a label the user left empty stays empty"
+    assert sr.new_register("rec", "r", files, label="mine")["label"] == "mine"
+
+
+def test_the_default_label_is_cut_and_invents_nothing(tmp_path):
+    long = {f"t{i}": {"original_name": f"a_very_long_file_name_{i}.tsv", "date": "2026-11-28"} for i in range(10)}
+    text = sr.default_label("recipe", long)
+    assert len(text) == sr.LABEL_MAX and text.endswith("...")
+    assert sr.default_label("recipe", {}) == "recipe"

@@ -249,11 +249,13 @@ def session_data_refusal(register: dict, current_files: dict | None) -> str | No
         shown = []
         for table in problem["tables"]:
             info = entries.get(table)
-            what = "no such file" if not info else f"{info.get('original_name') or Path(str(info.get('path') or '?')).name}, {str(info.get('sha256') or '?')[:8]}"
+            # the name and the date first, the short hash after them: the user knows his files by name and date, never by a hash
+            what = "no such file" if not info else (f"{info.get('original_name') or Path(str(info.get('path') or '?')).name}, {info.get('date') or 'no date'}, "
+                                                    f"hash {str(info.get('sha256') or '?')[:8]}")
             shown.append(f"{table} ({what})")
         return "; ".join(shown) or "no per-file record"
 
-    now_main = {t: current_files[t] for t in problem["tables"] if t in (current_files or {}) and t != METADATA_ID}
+    now_main = sr.describe_files({t: current_files[t] for t in problem["tables"] if t in (current_files or {}) and t != METADATA_ID})
     when = str(register.get("created_at") or "")[:10] or "an earlier day"
     return notice(
         f"Session {name} was made on other data, so it was not restored: no audit step and nothing else of it was put into this view. "
@@ -373,7 +375,7 @@ class SessionManager:
             d.mkdir(parents=True, exist_ok=True)
         return d
 
-    def ensure_register(self, recipe_id: str, recipe_sha256: str, files: dict, *, prefer: str | None = None) -> dict | None:
+    def ensure_register(self, recipe_id: str, recipe_sha256: str, files: dict, *, prefer: str | None = None, recipe_name: str | None = None) -> dict | None:
         """The register of this recipe on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
 
         A session is the recipe on ONE main dataset (M727): the register is looked up by the recipe id and the hash of the main data, never by a content key; other main data is another
@@ -396,7 +398,7 @@ class SessionManager:
                 raise DuplicateSessions(f"More than one session of the recipe {recipe_id} on this data is stored: {names}. Delete the ones you do not need in the Session Management panel.")
             register = found[0] if found else None
         if register is None:
-            register = sr.new_register(recipe_id, recipe_sha256, files)
+            register = sr.new_register(recipe_id, recipe_sha256, files, recipe_name=recipe_name)
             return sr.write_register(self.root / register["session_id"], register)
 
         def change(reg: dict) -> bool:

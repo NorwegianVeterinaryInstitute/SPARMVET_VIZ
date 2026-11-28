@@ -306,7 +306,7 @@ def define_session_server(input, output, session, *,
     _waiting_import: dict = {}
 
     def _finish_import(on_exists: str | None, zip_bytes: bytes) -> None:
-        from app.modules.session_manager import SessionIdExists
+        from app.modules.session_manager import SessionIdExists, SessionSameRegister
         try:
             restored_key = session_manager.import_session_zip(
                 zip_bytes, limits=bootloader.get_session_import_limits(), on_exists=on_exists)
@@ -325,6 +325,10 @@ def define_session_server(input, output, session, *,
                     ui.input_action_button("session_import_replace", "Replace", class_="btn btn-outline-danger btn-sm"),
                 ),
             ))
+            return
+        except SessionSameRegister as exc:
+            # D-0743: the same recipe on the same main data is the SAME session; no keep-both, no replace (the user reuses it, or deletes it first)
+            _notify(f"❌ {exc.text}", type="error", duration=20)
             return
         except Exception as e:
             _notify(f"❌ Import failed: {e}", type="error", duration=12)

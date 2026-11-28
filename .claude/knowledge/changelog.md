@@ -4,6 +4,11 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-11-28] - Session import: the same recipe on the same main data is the same session (D-0743, D-0742)
+
+- A session zip whose recipe and main data equal a stored session is refused with a plain line (`SessionSameRegister`); "keep both" is not offered for it, so an import can no longer make two sessions of one recipe and data. The ask "replace / keep both / cancel" stays for a zip with the same key and other data.
+- The user docs and `current_limits.md` say that the sessions folder belongs to the app (a session folder touched, copied or renamed by hand stops working); sessions move only by export and import.
+
 ## [2026-11-28] - S4: the register records its data (source, moment, events, found on disk) (branch `task/register-s4-data-records`; design `.claude/design/session_register.md` section 9b)
 
 - 🔑 Each main file and each metadata version of a register records its `source` (`recipe_path`, `uploaded`, `pipeline`, `bundle`) and the moment recorded (`recorded_at`, a metadata version's `added`); the name, date, size and hash were recorded by S1. The fields are optional: the session format number stays 7 and an S1 file opens.

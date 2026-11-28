@@ -575,7 +575,7 @@ Accessible from the **Session Management** accordion panel in the left sidebar (
 **Per-session actions:**
 - **Restore** — restores the newest save of the session's audit (§12d); refused when the session was made on other main data or belongs to another recipe. (The picker of older saves and "Start fresh T3" are not built.)
 - **Export session** — downloads the full `_sessions/{session_id}/` directory (the register `session.json` and its saves) as a `.zip` for archiving or sharing. Includes the register and all saves (no data bytes).
-- **Import session** — accepts a `.zip` exported by another user or machine. Validates the session id and the format number, registers in the local `_sessions/` store (an older format is refused, D-0312).
+- **Import session** — accepts a `.zip` exported by another user or machine. A zip of a recipe and main data that a stored session already has is refused with a plain line naming the stored session (D-0743: use it, or delete it and import again); the choice replace / keep both / cancel is asked only for a zip with the key of a stored session and other data. Validates the session id and the format number, registers in the local `_sessions/` store (an older format is refused, D-0312).
 - **Delete session** — removes the session directory and all its ghosts. Confirmation required.
 
 T3 ghost is never written on intermediate filter edits — only on apply (D-0302). Restoring a T3 ghost triggers the T1/T2 restore logic first (steps 1–6 above) to ensure the Parquet base is valid before applying T3 nodes.

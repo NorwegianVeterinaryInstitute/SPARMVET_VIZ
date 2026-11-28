@@ -784,6 +784,11 @@ class SessionManager:
                             f"The zip was refused and nothing was written: the session folder '{_shown(session_id)}' "
                             f"would look the same on the screen as the stored session '{_shown(other.name)}'. "
                             "Rename the folder inside the zip.")
+            for name in assembly_files:
+                zipped = json.loads(zf.read(name))
+                same = self._stored_register_equal_to(zipped)
+                if same is not None:
+                    raise SessionSameRegister(same, zipped)
             target = self.root / session_id
             if target.exists() and on_exists is None:
                 raise SessionIdExists(session_id)
@@ -818,6 +823,15 @@ class SessionManager:
                 return session_id
             finally:
                 shutil.rmtree(work, ignore_errors=True)
+
+    def _stored_register_equal_to(self, zipped: dict) -> dict | None:
+        """D-0743: the stored register with the same recipe and the same main data as the register of an imported zip, or None. A folder that cannot be read is not a match."""
+        recipe_id = zipped.get("data_analysis_recipe_id")
+        data_hash = (zipped.get("main_data") or {}).get("data_hash")
+        if not recipe_id or not data_hash:
+            return None
+        found = sr.find_registers(self.root, recipe_id, data_hash)
+        return found[0] if found else None
 
     # ------------------------------------------------------------------
     # 22-A-14: Delete session
@@ -908,6 +922,22 @@ class SessionIdExists(Exception):
     def __init__(self, session_id: str):
         super().__init__(f"A session with the id {session_id} already exists.")
         self.session_id = session_id
+
+
+class SessionSameRegister(SessionImportRefused):
+    """D-0743: the zip holds a session of a recipe and main data that a stored session already has. Nothing was written; "keep both" is not offered for this case.
+
+    `stored` is the stored register; `incoming` the register of the zip. `text` is the plain line (wording PROVISIONAL): the stored session by its label, its data names and dates first and
+    the short hash after, and what the user can do."""
+
+    def __init__(self, stored: dict, incoming: dict):
+        files = (stored.get("main_data") or {}).get("files") or {}
+        data = "; ".join(sr.file_words(files[t]) for t in sorted(files)) or "no data files recorded"
+        self.stored_session_id = stored.get("session_id")
+        self.text = (f"The zip was refused and nothing was written: you already have a session for this recipe on this data: "
+                     f"\"{stored.get('label') or stored.get('session_id')}\" (data: {data}). "
+                     "Use that session, or delete it in the Session Management panel and import the zip again.")
+        super().__init__(self.text)
 
 
 @dataclass(frozen=True)

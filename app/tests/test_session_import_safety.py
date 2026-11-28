@@ -15,6 +15,7 @@ Mutation index (grep "MUTATION"; each seen failing):
   MUTATION M6  the limit is not read from the deployment file (the default is always used)
   MUTATION M7  the handler imports straight away when the key exists (no question)
   MUTATION M8  cancel does not clear the waiting zip / writes it
+  MUTATION M9  an import of the same recipe on the same main data is not refused (D-0743)
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_import_safety.py -q
 
@@ -47,21 +48,23 @@ from app.modules.session_manager import (
     SessionImportRefused,
     SessionIdExists,
     SessionManager,
+    SessionSameRegister,
     session_import_limits_from,
 )
 from app.tests.test_session_errors_visible import FakeInput
 
 KEY = "s_20261128T100215_aaaaaa"
+OTHER = "sample_id\tgene\nS2\tmecA\n"      # other main data than the default of `_session_zip`
 BIG = SessionImportLimits(max_zip_bytes=10**7, max_unpacked_bytes=10**8, where="the test")
 
 
-def _session_zip(label="first", key=KEY):
+def _session_zip(label="first", key=KEY, main="sample_id\tgene\nS1\tblaZ\n", recipe_id="tiny"):
     """A real session zip made by a real manager on a scratch folder (the export path of the app)."""
     import tempfile
     from pathlib import Path
     with tempfile.TemporaryDirectory() as td:
         sm = SessionManager(Path(td))
-        write_register(sm, key, data_files(Path(sm.root.parent) / "data"), label=label)
+        write_register(sm, key, data_files(Path(sm.root.parent) / "data", main=main), label=label, recipe_id=recipe_id)
         sm.write_t3_ghost(key, [], {})
         return sm.export_session_zip(key)
 
@@ -97,7 +100,7 @@ def test_a_zip_whose_key_exists_writes_nothing_before_the_choice(sm):
     sm.import_session_zip(_session_zip("original"), limits=BIG)
     before = _tree(sm.root)
     with pytest.raises(SessionIdExists) as err:
-        sm.import_session_zip(_session_zip("incoming"), limits=BIG)
+        sm.import_session_zip(_session_zip("incoming", main=OTHER), limits=BIG)
     assert err.value.session_id == KEY
     assert _tree(sm.root) == before, "nothing may change before the user chooses"
     assert not [p for p in sm.root.iterdir() if p.name.startswith(".")], "no temporary folder left"
@@ -105,14 +108,14 @@ def test_a_zip_whose_key_exists_writes_nothing_before_the_choice(sm):
 
 def test_replace_replaces(sm):
     sm.import_session_zip(_session_zip("original"), limits=BIG)
-    assert sm.import_session_zip(_session_zip("incoming"), limits=BIG, on_exists="replace") == KEY
+    assert sm.import_session_zip(_session_zip("incoming", main=OTHER), limits=BIG, on_exists="replace") == KEY
     assert sm.read_register(KEY)["label"] == "incoming"
     assert [p.name for p in sm.root.iterdir()] == [KEY], "no backup or temporary folder left"
 
 
 def test_keep_both_stores_a_second_session_under_another_key_and_lists_both(sm):
     sm.import_session_zip(_session_zip("original"), limits=BIG)
-    new_key = sm.import_session_zip(_session_zip("incoming"), limits=BIG, on_exists="keep_both")
+    new_key = sm.import_session_zip(_session_zip("incoming", main=OTHER), limits=BIG, on_exists="keep_both")
     assert new_key != KEY and new_key.startswith(KEY)
     assert sm.read_register(KEY)["label"] == "original", "the first session is untouched"
     copy = sm.read_register(new_key)
@@ -126,8 +129,8 @@ def test_keep_both_stores_a_second_session_under_another_key_and_lists_both(sm):
 
 def test_two_keep_both_imports_do_not_collide(sm):
     sm.import_session_zip(_session_zip(), limits=BIG)
-    a = sm.import_session_zip(_session_zip(), limits=BIG, on_exists="keep_both")
-    b = sm.import_session_zip(_session_zip(), limits=BIG, on_exists="keep_both")
+    a = sm.import_session_zip(_session_zip(main=OTHER), limits=BIG, on_exists="keep_both")
+    b = sm.import_session_zip(_session_zip(main="sample_id\tgene\nS3\tmecA\n"), limits=BIG, on_exists="keep_both")
     assert len({KEY, a, b}) == 3
 
 
@@ -137,6 +140,41 @@ def test_an_unknown_choice_is_refused_and_writes_nothing(sm):
     with pytest.raises(ValueError, match=r"on_exists must be None, 'replace' or 'keep_both', not 'overwrite'"):
         sm.import_session_zip(_session_zip(), limits=BIG, on_exists="overwrite")
     assert _tree(sm.root) == before
+
+
+# --------------------------------------------------------------------------- the same register (D-0743)
+
+def test_a_zip_of_a_session_the_user_already_has_is_refused_with_a_plain_line(sm):
+    """D-0743: same recipe and same main data = the same session. MUTATION M9 (the same-register check is skipped) fails here."""
+    sm.import_session_zip(_session_zip("original"), limits=BIG)
+    before = _tree(sm.root)
+    for choice in (None, "keep_both", "replace"):
+        with pytest.raises(SessionSameRegister) as err:
+            sm.import_session_zip(_session_zip("incoming"), limits=BIG, on_exists=choice)
+        text = str(err.value)
+        assert "already have a session" in text and '"original"' in text and "amr.tsv" in text and "delete it" in text, text
+        assert text.index("amr.tsv") < text.index("hash"), "the data name and date come before the short hash"
+        assert err.value.stored_session_id == KEY
+    assert _tree(sm.root) == before, "nothing is written, no copy, no temporary folder"
+
+
+def test_the_same_recipe_on_other_main_data_makes_its_own_register(sm):
+    sm.import_session_zip(_session_zip("original"), limits=BIG)
+    other_key = "s_20261128T110000_bbbbbb"
+    assert sm.import_session_zip(_session_zip("other data", key=other_key, main=OTHER), limits=BIG) == other_key
+    assert {s["session_id"] for s in sm.list_all_sessions()} == {KEY, other_key}
+
+
+def test_another_recipe_on_the_same_main_data_makes_its_own_register(sm):
+    sm.import_session_zip(_session_zip("original"), limits=BIG)
+    other_key = "s_20261128T110000_cccccc"
+    assert sm.import_session_zip(_session_zip("other recipe", key=other_key, recipe_id="other_recipe"), limits=BIG) == other_key
+
+
+def test_the_handler_tells_the_user_and_offers_no_keep_both(tmp_path):
+    """The handler turns the refusal into one error notice and opens no question (no Keep both button)."""
+    src = Path(session_handlers.__file__).read_text()
+    assert "except SessionSameRegister as exc:" in src and "exc.text" in src
 
 
 # --------------------------------------------------------------------------- member names
@@ -315,7 +353,7 @@ def test_the_screen_asks_when_the_key_exists_and_writes_nothing(tmp_path, monkey
     assert screen.manager.read_register(KEY)["label"] == "original"
     screen.notes.clear()
     before = _tree(screen.manager.root)
-    screen.upload_zip(_session_zip("incoming"))
+    screen.upload_zip(_session_zip("incoming", main=OTHER))
     assert _tree(screen.manager.root) == before
     assert len(screen.modals) == 1
     assert "A session with this key already exists. Replace it, keep both, or cancel?" in screen.modals[0]
@@ -326,7 +364,7 @@ def test_the_screen_asks_when_the_key_exists_and_writes_nothing(tmp_path, monkey
 def test_the_screen_replace_keep_and_cancel(tmp_path, monkeypatch):
     screen = Screen(tmp_path, monkeypatch)
     screen.upload_zip(_session_zip("original"))
-    screen.upload_zip(_session_zip("incoming"))
+    screen.upload_zip(_session_zip("incoming", main=OTHER))
     screen.input.values["session_import_replace"] = 1
     screen.run("_handle_import_replace")
     assert screen.manager.read_register(KEY)["label"] == "incoming"
@@ -343,7 +381,7 @@ def test_cancel_leaves_the_store_byte_identical_and_forgets_the_zip(tmp_path, mo
     """MUTATION M8 fails here."""
     screen = Screen(tmp_path, monkeypatch)
     screen.upload_zip(_session_zip("original"))
-    screen.upload_zip(_session_zip("incoming"))
+    screen.upload_zip(_session_zip("incoming", main=OTHER))
     before = _tree(screen.manager.root)
     screen.run("_handle_import_cancel")
     assert _tree(screen.manager.root) == before
@@ -363,3 +401,22 @@ def test_the_screen_refusal_is_told_in_words(tmp_path, monkeypatch):
     errors = screen.texts("error")
     assert len(errors) == 1 and "session_import.max_zip_mb" in errors[0], screen.notes
     assert not list(screen.manager.root.rglob("*"))
+
+
+def test_the_docs_say_the_sessions_folder_belongs_to_the_app():
+    """D-0742: the user docs and the limits page say that a session folder touched by hand stops working."""
+    root = Path(__file__).resolve().parents[2]
+    for rel in ("docs/deployment/deployment_guide.qmd", ".claude/design/current_limits.md"):
+        text = (root / rel).read_text()
+        assert "copied or renamed by hand" in text or "copied, renamed or edited by hand" in text or "touched, copied or renamed by hand" in text, rel
+
+
+def test_the_screen_refuses_the_same_register_with_one_notice_and_no_question(tmp_path, monkeypatch):
+    """What the user sees for a session she already has: one error notice naming the stored session, no modal, nothing written."""
+    screen = Screen(tmp_path, monkeypatch)
+    screen.upload_zip(_session_zip("original"))
+    before = _tree(screen.manager.root)
+    screen.upload_zip(_session_zip("incoming"))
+    assert _tree(screen.manager.root) == before
+    assert any("already have a session" in t for t in screen.texts("error")), screen.notes
+    assert screen.modals == [], "no question: no Keep both, no Replace"

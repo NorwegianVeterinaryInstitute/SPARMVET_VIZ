@@ -191,7 +191,7 @@ def test_a_shortcode_a_script_and_a_front_matter_break_show_as_text_and_do_nothi
     page = (folder / "report.html").read_text(encoding="utf-8")
     assert "<script>window.pwned=1</script>" not in page
     flat = re.sub(r"\s+", " ", _text_of(folder / "report.html"))
-    assert "{{< meta title >}}" in flat.replace("​", "") and "{{< include /etc/hostname >}}" in flat.replace("​", "")
+    assert "{{< meta title >}}" in flat.replace("\u200b", "") and "{{< include /etc/hostname >}}" in flat.replace("\u200b", "")
     assert "Real title" in page
 
 

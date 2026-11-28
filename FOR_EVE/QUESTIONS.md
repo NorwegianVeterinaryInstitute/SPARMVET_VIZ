@@ -1,10 +1,19 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-28 (first fill, from the older lists).
+Owner: the coordinator. Last refreshed: 2026-11-28 (her answers of Q-001 to Q-006 and Q-033 recorded in the ledger).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
 How a question is written: what it is, why it matters, the options with pros and cons, the coordinator's recommendation (a recommendation, not a decision), and what waits for the answer. Until you answer, the build goes on with the recommendation and marks it PROVISIONAL.
+
+## Answered on 2026-11-28 (recorded in the ledger; ids are not reused)
+- Q-001 hand-copied session folder: refused, the sessions subfolder is the app's, document it: D-0742.
+- Q-002 "keep both" on an equal session import: refused, reuse or delete first, document it: D-0743.
+- Q-003 hash of a stored file at every read: no (checked at upload and the integrity of the file system is the deployment's job): D-0744 (replaces the proposal D-0730).
+- Q-004 a table with zero rows: valid, warn in plain words, document it: D-0745.
+- Q-005 the two upload refusals: both lifted, with thorough tests: D-0746.
+- Q-006 exact duplicate rows in the demo recipe: remove in the recipe as a visible step, and a new control for exact duplicates in input files: D-0747.
+- Q-033 where the logs go: `SPARMVET-VIZ_APP/logs`, in the exports too: D-0748.
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -15,78 +24,13 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 7 (Q-001 to Q-006, Q-033), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 33.
+Counts: group 1 = 0 (none open), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2. Total 26.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-### Q-001. A session folder copied or renamed by hand
-- **What.** The session register (slice S1, branch `task/register-s1`) records an id inside `session.json`. If you copy or rename the folder by hand, the id inside no longer equals the folder name.
-- **Why it matters.** You decided that a hand-copied folder is allowed (D-0729). The app must then do something sensible, and the next slices (S2 app root, S5 store) build on it.
-- **Options.**
-  - a. Refuse (built, PROVISIONAL): the session shows as a red card "copied or renamed by hand ... cannot be opened", with a Delete button; the original folder stays normal. Pro: nothing is guessed, no two folders can claim one id. Con: a renamed folder is lost to the app until you rename it back.
-  - b. Adopt the folder name as the id. Pro: a renamed folder simply works. Con: a copied folder then has two sessions with the same content; the app must choose which is "the" session for the same recipe and data (D-0723 says one register).
-- **Recommendation.** a, because a copy would otherwise make two registers for one recipe and data, against D-0723. Reason: refusing loses nothing (the original is intact).
-- **Waits for it.** Merge of S1; the wording of the card is PROVISIONAL.
-
-### Q-002. "Keep both" when importing a session zip that equals a stored session
-- **What.** Importing a session zip with the same recipe and the same main data as a stored session, with "keep both", makes a second register for the same recipe and data.
-- **Why it matters.** D-0723 says the same recipe and the same main data reopen the SAME register. With two, the next load raises "duplicate sessions": audit steps cannot be saved until one is deleted. Not changed in S1.
-- **Options.**
-  - a. Refuse "keep both" when recipe and main data are equal; the user chooses replace or cancel. Pro: follows D-0723, no duplicate state. Con: one less option for the user.
-  - b. Accept duplicates and let the user pick the open one. Pro: nothing refused. Con: against D-0723; two sessions that look the same.
-  - c. Keep as built (duplicates, a plain line says which one to delete). Pro: no work. Con: steps cannot be saved until the user acts.
-- **Recommendation.** a. Reason: it is the only option that keeps the one-register rule.
-- **Waits for it.** Merge of S1 (the builder lists it as open) and slice S8 (upload of other main data).
-
-### Q-003. Is the hash of a stored file checked every time it is read?
-- **What.** The review session proposed that the hash of a stored data file is verified at every read. It is recorded PROVISIONAL (D-0730): it is the agent's proposal, you did not object, and it is not decided until you confirm.
-- **Why it matters.** The store (S4, S5) copies uploaded files by hash. If a file in the store is changed by hand (D-0729 allows deleting; nothing stops editing), a session would silently use other data.
-- **Options.**
-  - a. Verify at every read. Pro: a changed file is always caught and named. Con: a hash of a big file at every read costs time.
-  - b. Verify at upload and at Restore only. Pro: cheap. Con: a change between is missed during a running session.
-  - c. Never verify. Pro: simplest. Con: a silent change of data under an audit; against "nothing changes a result silently".
-- **Recommendation.** a, with the hash read from the store index first and the file hashed only when its size or date differs. Reason: protects the audit without a full hash each time.
-- **Waits for it.** Slices S4 and S5 (keep and bring back the data; the store).
-
-### Q-004. Is a table that is empty on purpose ever valid?
-- **What.** A data file that reads as zero rows (header only). Should the app refuse it, or only warn?
-- **Why it matters.** The split of the checks (D2, "the data check at upload", D-0698) must say what happens to such a file. A table with zero rows empties every table joined with an inner join and shows nothing, with no word.
-- **Options.**
-  - a. Never valid: refuse at upload and at start, with the file named. Pro: no silent empty plot. Con: a legitimate "no hit" result file (for example no resistance genes) cannot be loaded.
-  - b. Valid: accept, warn in plain words ("this table has no rows"). Pro: real "no result" files work. Con: the user must read the warning.
-- **Recommendation.** b, with the warning also in the id log, because "no hit" is a real scientific result; refusing would force people to fake a row. Reason: the software informs and the user decides.
-- **Waits for it.** Slice D2 (data check at upload); the guardrail gap page `.claude/design/home_guardrail_gaps.md`.
-
-### Q-005. Do the two upload refusals stay, now that the app keeps its own copy of uploaded data?
-- **What.** Data Import today refuses (1) a deployment whose data is delivered by a pipeline (`data_lookup: by_dataset_id`), and (2) a recipe imported from a bundle. Both were chosen by agents, not by you. They were made because the old upload overwrote the recipe's data file in place with no copy.
-- **Why it matters.** You decided since: the app copies an uploaded file into its own subfolder with an index (D-0720), records name, date and hash (D-0699), never changes the user's own files (D-0720, D-0729). With that the reason for both refusals may be gone. S4 and S8 build the upload.
-- **Options.**
-  - a. Keep both refusals. Pro: no change; pipeline-delivered data cannot be replaced from the screen. Con: a bundle recipe could never take other data, although "another dataset = a new session" (D-0712) now covers it.
-  - b. Lift both: the upload goes into the app's own copy, so no original is touched. Pro: consistent with D-0712 and D-0720. Con: a deployment that wants "no upload at all" must say so in its configuration (upload is already off unless the deployment declares a receiving place, D-0440).
-  - c. Keep the first, lift the second. Pro: a pipeline deployment stays read-only. Con: two rules.
-- **Recommendation.** c; the first follows D-0440 (upload is off without a declared place), the second is no longer needed.
-- **Waits for it.** S4 and S8.
-
-### Q-006. The demo recipe has exact duplicate rows in four tables
-- **What.** In the demo recipe: 14 rows in `ST22_Anchor` (ResFinder gene hits listed twice for one sample), 256 in `QA_fanout_exhibit`, 2 in `QA_AMR_per_sample`, 4 in `Plasmid_Profile_Joint`. The plot `virulence_bar` counts the 14. Task ST22-DUPLICATE-ROWS-1; no decision exists.
-- **Why it matters.** It changes a plotted number in the demo, and the walk of your demo case (step 5) will show it.
-- **Options.**
-  - a. Remove them in the ResFinder wrangling (a visible step; changes the recipe). Pro: the plot is right and the step shows why. Con: it is your recipe's science; the duplicates may be real (two hits).
-  - b. Keep them and say so in the plot description. Pro: no data change. Con: the figure still counts twice.
-  - c. Leave as is. Pro: nothing to do. Con: a silent wrong count.
-- **Recommendation.** a for `ST22_Anchor` only if you confirm the two hits are the same hit; otherwise b. The other three tables are test tables ("QA_"): leave them. Reason: only you know whether a repeated gene hit is real.
-- **Waits for it.** The walk of the demo case (DEMO_SEQUENCE step 5).
-
-### Q-033. Where do the logs go when a deployment sets `locations.logs`?
-- **What.** The deployment key `locations.logs` (decided, D-0685: the place for the audit log and the id logs; required for a shared deployment) is not built. Slice S2 now puts the id logs always in `SPARMVET-VIZ_APP/id_logs`. A location key is a free path the deployment writes, so it cannot simply be a place under the app folder.
-- **Why it matters.** Where the logs sit decides whether one shared place collects every user's logs (D-0685), or whether each user's logs stay in the app folder.
-- **Options.**
-  - a. `logs` is the deployment's own path: when it is set, the id logs and the audit log go there, outside the app folder; when it is not set they stay in `SPARMVET-VIZ_APP/id_logs`. Pro: a shared deployment can collect every user's logs in one place, as D-0685 wants; a single user changes nothing. Con: two places to look.
-  - b. Drop the key and keep every log in the app folder. Pro: one place. Con: reopens D-0685; a shared deployment loses its central place.
-- **Recommendation.** a, because it keeps D-0685 as decided and changes nothing for a single user.
-- **Waits for it.** The audit log job; not the demo.
+(None open: all answered on 2026-11-28, see the list at the top.)
 
 ---
 
@@ -121,6 +65,7 @@ Counts: group 1 = 7 (Q-001 to Q-006, Q-033), HOME = 14 (Q-007 to Q-019, Q-034), 
   - c. Nothing in the app; the guide tells the recipe maker to use the join's own uniqueness option (not verified).
 - **Recommendation.** a, for the metadata only (a data table may rightly hold many rows per id). Reason: it informs and the user decides.
 - **Waits for it.** Not urgent for the demo; the metadata update (D-0714).
+- **Changed 2026-11-28 (D-0747).** The new control for exact duplicate rows in input files catches a metadata row that repeats over all columns, but not the same id with different values; this question is about the second case and stays open.
 
 ### Q-010. Filters when you switch between T1 and T2 of a table that has no tier-2 steps
 - **What.** D-0311 says exploration filters are cleared when the viewed tier changes. D-0506 (later) says the filter belongs to the table: the same table keeps its filter. With no tier-2 steps, T1 and T2 are the same table.
@@ -231,6 +176,7 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
   - b. Also in the earlier session. Pro: the earlier session tells its own story. Con: the earlier session is changed after it was saved; a test of S1 checks that it is not.
 - **Recommendation.** a, because the earlier session must stay untouched. The session panel can still show that a later session exists on other data (slice S3).
 - **Waits for it.** Nothing for the demo. S3 if you choose b.
+- **Changed 2026-11-28 (D-0742, D-0744).** You decided that a change by hand is not the app's to guarantee (the integrity of the file system is the deployment's job; a changed file is uploaded again and makes a new session). The question stays only for the note "found on disk": which session carries it.
 
 ---
 
@@ -313,6 +259,7 @@ These are the builder's choices; nothing waits for them; you may change them.
 
 | What | Today |
 |---|---|
+| Folder of the logs | built `SPARMVET-VIZ_APP/id_logs/`; D-0748 says a `logs` directory in the app folder (the id logs and later the audit log), also in the exports; the exact name `logs` follows D-0748, the subfolder layout is the builder's |
 | Name of the folder of stored data | `data_hashed/` inside `SPARMVET-VIZ_APP/` (the name `SPARMVET-VIZ_APP` is decided) |
 | Id of a session | `s_<date>T<time>_<6 hex>` |
 | Default session label | built from the recipe name and date, at most 120 characters |

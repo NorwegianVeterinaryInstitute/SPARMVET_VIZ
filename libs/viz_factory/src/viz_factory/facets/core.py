@@ -48,7 +48,7 @@ def _facet_before(p: ggplot, component: str, setting: str, grid_only: bool):
     if grid_only and not isinstance(facet, facet_grid):
         raise CannotAct(
             f"{component} changes the {setting} of a facet_grid, and the facet written before it is a facet_wrap, which has no {setting}",
-            f"use facet_grid instead of facet_wrap")
+            "use facet_grid instead of facet_wrap")
     return copy.copy(facet)
 
 

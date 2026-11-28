@@ -111,7 +111,7 @@ Rule: `ruff check libs app --select PT011 --isolated` (not in the gate of `ruff.
 |---|---|
 | PT011 before | 52 (in 35 files) |
 | PT011 after | 4 (all four are the sites that stay: the UNSURE B017 sites, listed below) |
-| Sites changed | 48 in 33 files (17 in `app/tests`, 16 in `libs/*/tests`) |
+| Sites changed | 48 calls in 33 files (17 files in `app/tests`, 16 files in `libs/*/tests`) |
 
 How each match was found: a scratch pytest plugin (`tmpAI/cline/probe_pt011.py`, not in git) recorded the real type and message of every `pytest.raises` while the 34 files ran (the 35 files minus the browser file `test_export_ready_button.py`; 1508 passed, 8 xfailed). For each site the code that raises the message was read to choose the stable part. Proof that each match can fail: in every changed file the first added `match=` was broken once (`ZZZ` inserted), the file was run and failed, then restored (33 of 33 files; `test_mutate_formula.py` was broken by hand because its match is a parameter).
 

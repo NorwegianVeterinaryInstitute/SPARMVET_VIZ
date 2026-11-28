@@ -4,6 +4,8 @@ All links are relative: click them in VS Code. Last updated 2026-11-28. When a s
 
 ## 1. Start here
 - [Cheatsheet: the words you type](CHEATSHEET.md)
+- [How to run a coordinator session, and which model](HOW_TO_COORDINATE.md)
+- [Order of work for the demo, and where the coordinator stops](DEMO_SEQUENCE.md)
 - [What is true now for HOME and the audit](../.claude/design/home_audit_what_is_true_now.md)
 - [Coordinator state, one screen](../tmpAI/coordinator/STATE_NOW.md)
 

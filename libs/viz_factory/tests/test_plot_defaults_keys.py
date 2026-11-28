@@ -44,7 +44,7 @@ def test_a_removed_key_is_refused_with_its_name_and_a_remedy(key):
 
 @pytest.mark.parametrize("key", REMOVED)
 def test_a_removed_key_stops_a_render_too(key):
-    with pytest.raises(Exception) as raised:
+    with pytest.raises(Exception, match=rf"plot_defaults\.{key} was removed from the recipe format") as raised:
         render({key: "x"})
     assert key in str(raised.value) or key in str(getattr(raised.value, "tip", ""))
 

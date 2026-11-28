@@ -33,6 +33,7 @@ from shiny import reactive
 import app.handlers.opening_handlers as handlers
 import app.modules.opening_build as opening_build
 from app.handlers.opening_handlers import ProvenDrawings, define_server, opening_waits
+from app.modules.app_root import app_folder
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import rejected_recipe_text
 from app.modules.engine_registry import PlotEngines
@@ -89,6 +90,7 @@ class Opening:
         if bootloader is None:
             self.bootloader.available_data_analysis_recipes = {name: "x" for name in available}
             self.bootloader.get_location.return_value = world.root / "user"
+            self.bootloader.get_app_folder.side_effect = lambda key: app_folder(world.root / "user", key)
             self.bootloader.data_analysis_recipe_gate_version = 0
         self.state = reactive.Value(state or {})
         self.gate_version = reactive.Value(0)
@@ -231,7 +233,7 @@ def gate(tmp_path, monkeypatch):
     monkeypatch.chdir(REPO)
     root = tmp_path / "dep"
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "cache", "user_data", "gallery"):
+    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     (tmp_path / "dep.yaml").write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "qa",

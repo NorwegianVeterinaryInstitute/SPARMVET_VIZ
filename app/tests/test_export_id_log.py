@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
-from app.modules.id_check_run import ID_LOG_FOLDER
+from app.modules.id_check_run import id_log_folder
 from app.tests.test_export_unread_tables import Wide, _export, _members, _zip
 
 
@@ -49,7 +49,7 @@ def test_the_entry_of_the_export_carries_the_fingerprints_of_the_export(tmp_path
 def test_the_export_writes_nothing_into_the_user_folder(tmp_path, monkeypatch):
     world = Wide(tmp_path)
     _export(world, monkeypatch)
-    assert not (world.root / "user" / ID_LOG_FOLDER).exists()
+    assert not (id_log_folder(world.root / "user")).exists()
 
 
 def test_the_entries_of_the_user_folder_are_in_the_export_log(tmp_path, monkeypatch):

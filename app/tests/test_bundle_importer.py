@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from app.modules.app_root import app_folder
 from app.modules.bundle_importer import BundleImportError, import_bundle, read_effective_run
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, engine_fingerprint, load_data_analysis_recipe
 from app.modules.session_manager import SessionManager
@@ -78,8 +79,11 @@ class _FakeBootloader:
     def get_location(self, key: str) -> Path:
         return {"raw_data": self._raw_data_dir, "user_data": self._user_data_dir}[key]
 
+    def get_app_folder(self, key: str) -> Path:
+        return app_folder(self._user_data_dir, key)
+
     def get_imports_dir(self) -> Path:
-        return self._user_data_dir / "_imports"
+        return self.get_app_folder("imports")
 
 
 def _build_bundle(tmp_path: Path, *, recipe_id="tiny", tamper_data=False,
@@ -203,7 +207,7 @@ def test_import_writes_recipe_and_session(tmp_path):
     assert "plots" not in written      # ConfigManager-internal mirror never persisted
     assert "joins" in written
 
-    session_dir = bl.get_location("user_data") / "_sessions" / result.session_id
+    session_dir = bl.get_app_folder("sessions") / result.session_id
     assert (session_dir / "session.json").exists()
 
     assert set(result.legs.keys()) == {"data", "engine", "recipe", "t3_steps"}
@@ -229,7 +233,7 @@ def test_the_data_of_an_import_is_stored_by_dataset_id_in_its_own_folder(tmp_pat
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    data_dir = tmp_path / "user_data" / "_imports" / result.recipe_id / "data"
+    data_dir = tmp_path / "user_data" / "SPARMVET-VIZ_APP" / "imports" / result.recipe_id / "data"
     assert [p.name for p in data_dir.iterdir()] == ["T.tsv"]
     assert (data_dir / "T.tsv").read_text().startswith("sample_id\tgroup")
 
@@ -296,7 +300,7 @@ def test_two_imports_of_the_same_bundle_stay_apart(tmp_path):
     assert first.recipe_id != second.recipe_id
     assert first.imported_recipe_path != second.imported_recipe_path
     for r in (first, second):
-        assert (tmp_path / "user_data" / "_imports" / r.recipe_id / "data" / "T.tsv").read_text().startswith("sample_id")
+        assert (tmp_path / "user_data" / "SPARMVET-VIZ_APP" / "imports" / r.recipe_id / "data" / "T.tsv").read_text().startswith("sample_id")
     assert first.legs["data"].status == second.legs["data"].status == "match"
 
 
@@ -446,11 +450,11 @@ def test_an_older_session_folder_does_not_stop_the_import_and_is_not_touched(tmp
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     key = "aaaaaaaaaaaa:bbbbbbbbbbbb"
-    sessions = bl.get_location("user_data") / "_sessions" / key
+    sessions = bl.get_app_folder("sessions") / key
     sessions.mkdir(parents=True)
     old = sessions / "assembly.json"
     old.write_text(json.dumps({"session_key": key, "data_analysis_recipe_id": "x", "label": "mine"}))   # no format number
     old_bytes = old.read_bytes()
     result = import_bundle(zb, bootloader=bl)
-    assert result.session_id != key and (bl.get_location("user_data") / "_sessions" / result.session_id / "session.json").exists()
+    assert result.session_id != key and (bl.get_app_folder("sessions") / result.session_id / "session.json").exists()
     assert old.read_bytes() == old_bytes

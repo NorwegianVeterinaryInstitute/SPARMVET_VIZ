@@ -20,7 +20,7 @@ import pytest
 import yaml
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
-from app.modules.id_check_run import ID_LOG_FOLDER, export_log_text, id_log_folder, run_id_checks
+from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, NOT_IN_ORIGINAL, quiet, world
 from utils.id_log import AUTOMATIC, log_path, read_log, record_read
@@ -45,7 +45,7 @@ def demo_run(user_data, loud=False, **kw):
 
 def test_the_log_is_written_in_a_folder_of_the_user_folder_with_the_numbers_and_the_unmatched_ids(tmp_path):
     run, keys, _ = demo_run(tmp_path)
-    folder = tmp_path / ID_LOG_FOLDER
+    folder = id_log_folder(tmp_path)
     assert id_log_folder(tmp_path) == folder and run.outcome.written and run.outcome.new and run.outcome.path == log_path(folder, DEMO)
     entry = read_log(run.outcome.path)["entries"][0]
     assert entry["who"] == AUTOMATIC and entry["when"] == WHEN and entry["kind"] == "checks"
@@ -146,4 +146,4 @@ def test_the_export_does_not_write_into_the_user_folder(tmp_path):
     run, keys, _ = demo_run(tmp_path, write=False)
     assert run.outcome is None and run.report is not None
     export_log_text(tmp_path, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
-    assert not (tmp_path / ID_LOG_FOLDER).exists()
+    assert not (id_log_folder(tmp_path)).exists()

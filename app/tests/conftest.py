@@ -30,7 +30,7 @@ def _own_state_deployment() -> None:
     seeded and deleted sessions in the one `tmp/UI_TEST/user/` of the local deployment, so a delete-all of one file emptied
     the sessions of another).
 
-    The local deployment is copied with `user_data` and `cache` under `tmpAI/browser_state/<worker>/`; the in-process
+    The local deployment is copied with `user_data` under `tmpAI/browser_state/<worker>/`; the in-process
     bootloader of the tests and the app they start (it inherits the variable) read the same file, so a test that seeds
     sessions through `bootloader.get_location("user_data")` still seeds what its app reads. Runs at import, before any
     test module imports the bootloader. A caller that sets SPARMVET_DEPLOYMENT keeps its own; one inherited from the xdist controller (marked by
@@ -44,10 +44,8 @@ def _own_state_deployment() -> None:
     worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
     folder = REPO / "tmpAI" / "browser_state" / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
-    (folder / "cache").mkdir(parents=True, exist_ok=True)
     config = yaml.safe_load((REPO / "config" / "deployment" / "local" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
-    config["locations"]["cache"] = str(folder / "cache")
     deployment = folder / "deployment.yaml"
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     os.environ["SPARMVET_DEPLOYMENT"] = str(deployment)

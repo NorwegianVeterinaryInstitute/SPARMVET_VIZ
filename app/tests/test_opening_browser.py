@@ -43,7 +43,7 @@ BUILT_LINES = ("materialize_tier1 DONE", "recomputed from Tier 1", "computed fro
 
 
 def anchors_of(work: Path) -> Path:
-    return work / "user" / "anchors"
+    return work / "user" / "SPARMVET-VIZ_APP" / "tables"
 
 
 def store_state(work: Path) -> dict:

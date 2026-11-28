@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-28 (her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-28 evening (Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -14,6 +14,7 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-005 the two upload refusals: both lifted, with thorough tests: D-0746.
 - Q-006 exact duplicate rows in the demo recipe: remove in the recipe as a visible step, and a new control for exact duplicates in input files: D-0747.
 - Q-033 where the logs go: `SPARMVET-VIZ_APP/logs`, in the exports too: D-0748.
+- Q-035 three parked branches: delete trial/path-check and trial/axis-text; carry the facet fix first, then delete task/audit-slice1-effects-log: D-0749.
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -24,7 +25,7 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 1 (Q-036), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 3 (Q-030, Q-031, Q-035). Total 28.
+Counts: group 1 = 1 (Q-036), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 2 (Q-030, Q-031). Total 27.
 
 ---
 
@@ -39,6 +40,7 @@ Counts: group 1 = 1 (Q-036), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-0
   - c. Publish the contig column, so the two rows are visibly different. Pro: transparent. Con: a wider table.
 - **Recommendation.** c, or a. Only you know whether the figure should count hits or genes; nothing should hide a real second hit.
 - **Waits for it.** The walk of the demo case. Evidence: `tmpAI/reports/demo-duplicates_builder.md`, `tmp/2026-11-28/demo_duplicates/before_after.md`.
+- 2026-11-28: Eve: the cause must be found (likely a column that told the rows apart is removed after the join); a builder is finding it; the question will then say the cause and how to treat it (D-0752, task JOIN-DUPLICATES-CAUSE).
 
 (Section 1 holds one open question; the rest are answered, see the list at the top.)
 
@@ -306,13 +308,3 @@ From `.claude/knowledge/test_quality_register.md` (section 4). The ruff gate lis
 | Changed pictures in the Gallery: eight were to be accepted or rejected one by one | look at them in your Gallery test | (D-0401, D-0732: no picture changes without your yes per example) |
 
 (The section is one question with five lines to answer by exception; ids Q-031.)
-
-### Q-035. Three old parked branches: keep or delete?
-- **What.** Three branches left by earlier coordinators are neither clearly needed nor clearly obsolete. Each can be restored from its hash (`tmpAI/BRANCHES_DELETED.md` holds the restore commands for what was removed on 2026-11-28).
-  1. `task/audit-slice1-effects-log`: its effects log is replaced by later decisions (the audit log, D-0689), but it holds one fix that is not on dev. The columns of a plot (`RecipeGraph.plot_columns`, `libs/utils/src/utils/recipe_graph.py:381-395`) count only the mapping, `facet_by` and the filters; the branch also counts the columns named by its facet layers (`recipe_graph.py:409` on the branch).
-  2. `trial/path-check`: a trial for an open question (the path use cases; nothing to build, `tasks.md` PATH-USE-CASES-STUDY-1). Its results stay in `tmpAI/`.
-  3. `trial/axis-text`: a trial for an open question (axis text). Its evidence is already on dev in `tmpAI/panel/axis_text/`.
-  Kept and not in this question: `task/one-python` (D-0263 needs it), `task/blueprint-duplicate-id` (held with BLUEPRINT), `task/plot-id-across-recipes` (waits for the dated-copies answer), `trial/formula-d` (waits for the formula task). Removed on 2026-11-28 by your order: the worktree `SPARMVET_VIZ_wt_records`, the branch `study/whole-picture-goals` (its one file kept in `tmpAI/trash_2026-11-28/`) and the branch `trial/stat-function-polars` (its copies kept in `tmpAI/trash_2026-11-28/`).
-- **Options.** For each branch: keep, or delete (restorable from its hash).
-- **Recommendation.** Delete 2 and 3 now (their evidence is on dev). For 1, carry the facet fix as a small task with a test (`PLOT-COLUMNS-FACET-LAYERS` in `tasks.md`), then delete the branch.
-- **Waits for it.** Nothing. Housekeeping; the parked-branches task `PARKED-BRANCHES-KEEP-OR-DELETE` waits for this answer.

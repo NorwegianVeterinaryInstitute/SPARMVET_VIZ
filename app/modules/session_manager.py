@@ -627,7 +627,7 @@ class SessionManager:
 
     def import_session_zip(self, zip_bytes: bytes, *, limits: "SessionImportLimits | None" = None,
                            on_exists: str | None = None) -> str:
-        """Unpack a session zip into _sessions/. Returns the session id it is stored under.
+        """Unpack a session zip into SPARMVET-VIZ_APP/sessions/. Returns the session id it is stored under.
 
         Order (D-0281, D-0283): the file size, then every member name, then the declared unpacked size, then the
         content, are checked BEFORE anything is written. A key that already exists is never written over silently:

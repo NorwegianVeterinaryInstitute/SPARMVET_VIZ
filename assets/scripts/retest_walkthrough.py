@@ -30,6 +30,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from app.modules.app_root import app_folder
 from utils import action_names
 
 REPO = Path(__file__).resolve().parents[2]
@@ -37,7 +38,8 @@ RETEST_TIER2 = REPO / "config/data_analysis_recipes/retest/retest_tier2.yaml"
 BROKEN = REPO / "config/data_analysis_recipes/retest/retest_broken_header.yaml"
 BAD_SELECT = REPO / "config/data_analysis_recipes/retest/retest_bad_select_column.yaml"
 SAMPLES = REPO / "assets/test_data/retest/samples.tsv"
-ANCHORS = REPO / "tmp/RETEST/user/anchors"
+# The stored tables live in the app folder of the retest deployment (user_data tmp/RETEST/user/); the path comes from the one function.
+ANCHORS = app_folder(REPO / "tmp/RETEST/user", "tables")
 results = []
 
 # The lines of retest_tier2.yaml that the edits of RT-04 and RT-05 look for (they carry the EDIT HERE marks).
@@ -183,7 +185,9 @@ def main() -> int:
             open_data_analysis_recipe(page, url, "retest_tier2")
             raw5 = rows(page, "T1")
             check("RT-05 step moved to tier 1: Raw shows 8 rows", raw5 == 8, f"raw={raw5}")
-            check("RT-05 the stored tier 2 file is gone", not (ANCHORS / "Result__T2.parquet").exists())
+            # The folder and the tier 1 file must exist, else "gone" would pass because the script looks in the wrong place.
+            check("RT-05 the stored tier 2 file is gone",
+                  ANCHORS.is_dir() and (ANCHORS / "Result.parquet").exists() and not (ANCHORS / "Result__T2.parquet").exists())
 
             # RT-06
             RETEST_TIER2.write_text(originals[RETEST_TIER2], encoding="utf-8")

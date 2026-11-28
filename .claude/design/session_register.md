@@ -38,7 +38,7 @@
 
 ## 2. The register file (as S1 writes it: a real example, hashes shortened; RAN on 2026-11-28)
 
-One file per session, `<user data>/_sessions/<session id>/session.json` (JSON). The saves of the audit steps are files beside it, `audits/<audit id>/t3_<time>.json`.
+One file per session, `<user data>/SPARMVET-VIZ_APP/sessions/<session id>/session.json` (JSON). The saves of the audit steps are files beside it, `audits/<audit id>/t3_<time>.json`.
 
 ```json
 {

@@ -40,9 +40,9 @@ class BaseConnector(ABC):
     @abstractmethod
     def resolve_paths(self) -> Dict[str, Path]:
         """
-        Return the five canonical location paths for this deployment.
+        Return the four canonical location paths for this deployment.
 
-        Keys (all required): raw_data, data analysis recipes, cache, user_data, gallery.
+        Keys (all required): raw_data, data analysis recipes, user_data, gallery (a `cache` key is removed, D-0731; the app writes under user_data/SPARMVET-VIZ_APP).
         Values are absolute or CWD-relative Path objects — never raw strings.
         """
 

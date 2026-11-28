@@ -25,7 +25,7 @@ It edits the TEXT at the positions the YAML parser reports (`yaml.compose` marks
 loader; I did the same so that every comment, blank line and `!include` line stays and a file with nothing to change is not touched.
 The plan is built in memory (an overlay of texts); the caller writes (`--apply`) or only prints (`--check`). Every text change is
 checked to still parse as YAML (a result that does not parse is refused as a fault of the tool). A second, independent check is the
-oracle in `tmpAI/engine_keys/step2_3_tools/oracle2.py`: it edits the loaded DATA of the old recipe (git HEAD before the migration) and compares
+oracle in `.claude/design/studies/scratch_records_2026-11/engine_keys/step2_3_tools/oracle2.py`: it edits the loaded DATA of the old recipe (git HEAD before the migration) and compares
 with the loaded data of the new files: **54 recipes compared, 0 differ** (ran). The same idea is a test (`expected_new` in the test file).
 
 Modes: `--check` (default; nothing written) and `--apply`. Exit code: check 0 nothing to change / 1 would change; apply 0; 2 when
@@ -64,7 +64,7 @@ f. Theme (D-0258). Rule applied: when at least one plot of the recipe has no com
    (`plot_config_resolver.py:117-122,308-318`, read), "partial" is the answer of `viz_factory.plot_config_resolver.is_partial_theme` (the
    script imports it; the library takes it as a parameter). Per-plot writing is never needed. The built-in is NOT removed from the code.
 
-## Summary of the run (`tmpAI/engine_keys/migration_output.txt`; `--check` before: `migration_check_before.txt`; `--check` after: `migration_check_after.txt`)
+## Summary of the run (`.claude/design/studies/scratch_records_2026-11/engine_keys/migration_output.txt`; `--check` before: `migration_check_before.txt`; `--check` after: `migration_check_after.txt`)
 
 | what | count |
 |---|---|
@@ -113,13 +113,13 @@ The test `app/tests/test_resfinder_abromics_fragment.py` lists exactly these (an
 
 ## The checker over everything (ran)
 
-`tmpAI/engine_keys/step2_3_tools/check_all.py`: `check_recipe_file` with the app catalogs (`checker_catalogs()`): **20 recipes (16 under config, 4 equality) and 34 bundles (profile gallery): no problem at all**. The second run of the tool (`--check`): "nothing to change". A tier-3 example is written as a COMMENT in `left_join_lesson.yaml` (D-0237 item 6), because the checker refuses a real tier3 today (P05, the engine does not read it yet).
+`.claude/design/studies/scratch_records_2026-11/engine_keys/step2_3_tools/check_all.py`: `check_recipe_file` with the app catalogs (`checker_catalogs()`): **20 recipes (16 under config, 4 equality) and 34 bundles (profile gallery): no problem at all**. The second run of the tool (`--check`): "nothing to change". A tier-3 example is written as a COMMENT in `left_join_lesson.yaml` (D-0237 item 6), because the checker refuses a real tier3 today (P05, the engine does not read it yet).
 
 ## Tests
 
 - `libs/utils/tests/test_engine_keys_migration.py`: 68 tests, `app/tests/test_migrate_recipe_engine_keys.py`: 9 tests: all pass (ran). Each rule a to g, the second run, byte-identical files, comments kept, shared fragment, two-tier fragment, one-tier fragment, quoted include, only-tier2 fragment, join fragment, the title cases (no labs, labs without title, labs in flow style, other labs title, quoted title, title in a plot file, labs in `plot_defaults`, no layers), the dead keys with old values, the theme cases (none, in defaults, in one plot, partial theme, complete theme layer, comment above `analysis_groups`, other keys in defaults), the pending label places by the table, lone files of unknown/known kind, orphans (default and flag), `--check` writes nothing, exit codes, the real plot library's answer for a partial theme, and the independent data-level expectation on a recipe with every rule.
 - `libs/utils/tests` all: 2064 passed (ran, after the `config_loader` fix and its test).
-- Break-once (ran, `tmpAI/engine_keys/step2_3_tools/breakonce2.py`): 23 breakages of the code, each made one at a time and restored; each made at least one named test fail: tail dropped from a tier; tier1 not added; split overwrites a file; shared fragment rewritten again; entry key order reversed; plot file content not written; group label not renamed; pending info label always renamed; title pair kept; labs title kept when present; ui_title not written; dead keys not removed; old value not printed; partial theme counted as complete; theme written although `plot_defaults` has one; untouched files reported as changed; lone unknown file silently skipped; include quotes dropped; shared plot file guard off; orphans not listed; orphan flag ignored; script `--check` writes; script exit code of check always 0. Also for `config_loader`: the `steps` key put back made `test_a_tier_file_that_holds_only_steps_is_not_unnested_into_a_bare_list` fail.
+- Break-once (ran, `.claude/design/studies/scratch_records_2026-11/engine_keys/step2_3_tools/breakonce2.py`): 23 breakages of the code, each made one at a time and restored; each made at least one named test fail: tail dropped from a tier; tier1 not added; split overwrites a file; shared fragment rewritten again; entry key order reversed; plot file content not written; group label not renamed; pending info label always renamed; title pair kept; labs title kept when present; ui_title not written; dead keys not removed; old value not printed; partial theme counted as complete; theme written although `plot_defaults` has one; untouched files reported as changed; lone unknown file silently skipped; include quotes dropped; shared plot file guard off; orphans not listed; orphan flag ignored; script `--check` writes; script exit code of check always 0. Also for `config_loader`: the `steps` key put back made `test_a_tier_file_that_holds_only_steps_is_not_unnested_into_a_bare_list` fail.
 
 ## A bug found while running the picture check (fixed, `b55fc55c`)
 
@@ -134,7 +134,7 @@ Proved (ran):
 - The load path works as far as `ConfigManager` and the load gate: `test_recipe_pictures` reaches the draw step, and the picture check starts.
 
 NOT proved: that the pictures are identical. The picture check (the command of step 1, `--allow-outside-checkout`, because of the finding below) gave
-`error-changed: 45, identical: 5, missing: 1, new: 1`, output in `tmpAI/engine_keys/picture_check_step3_output.txt` and `picture_check_step3/`. All 45 errors are readers of the old shape, none is a picture difference:
+`error-changed: 45, identical: 5, missing: 1, new: 1`, output in `.claude/design/studies/scratch_records_2026-11/engine_keys/picture_check_step3_output.txt` and `picture_check_step3/`. All 45 errors are readers of the old shape, none is a picture difference:
 - 34 plots: `no table for collection ...: TransformationError: No step list and no ingredients — cannot assemble`: `app/modules/orchestrator.py:296` reads `collection_spec.get("steps", [])` (a join's old container) and `:138` reads `ds_schema.get("wrangling")`; the error is raised at `orchestrator.py:290`.
 - 11 plots: `VisualizationError: ... 'ui_label' is not a key of a plot spec` (and `description`...): `libs/viz_factory/src/viz_factory/viz_factory.py:210-224`. `viz_factory.py:210` reads `data_analysis_recipe.get('plots')`, which `ConfigManager` builds from the entries; the entry now holds `ui_label`, `ui_title`, `description`, `taxonomy` that the factory refuses (`unknown_spec_keys`, `viz_factory.py:219-224`). The entry's app-side keys must not reach the factory.
 - the title/labs equivalence and the theme equivalence are therefore still only read from the code, not drawn.
@@ -148,7 +148,7 @@ The picture check shows `retest_bad_select_column` as "new: drawn now; the store
 
 `libs/viz_gallery/src/viz_gallery/__init__.py` exists on `dev` (commit `ca1a2246`, D-0234, merged after this branch started) and not on this branch. In this checkout `viz_gallery` is a namespace package and the editable install of the main folder (`.venv/.../__editable__.viz_gallery-0.1.0.pth`) wins: the libraries tests of `libs/viz_gallery` (and `gallery_manager.py:201`, `taxonomy.py`) run the MAIN folder's code, and `recipe_pictures.py` (part A) STOPS with its plain message. I did not merge `dev` (instruction). Needs a decision: merge dev into the branch, or cherry-pick that one commit, before step 4.
 
-## What is red now, and why (ran; lists in `tmpAI/engine_keys/red_after_step3_app.txt`)
+## What is red now, and why (ran; lists in `.claude/design/studies/scratch_records_2026-11/engine_keys/red_after_step3_app.txt`)
 
 `app/tests` without the browser files (`test_shiny_*`, `test_export_download`, `test_every_app_features_starts`): **451 failed, 67 errors, 2748 passed** (12 min 40 s).
 `libs/viz_gallery` + `libs/blueprint_arch` tests: 24 failed, 441 passed. Other libraries (ran): `libs/utils` 2064 passed; `libs/transformer` 1 failed, 2246 passed (`test_debug_assembler.py::test_a_shipped_pipeline_recipe_is_assembled_for_every_join`: the runner `libs/transformer/tests/debug_assembler.py` reads the join's old `steps`; the assembler says "No step list"); `libs/viz_factory` 2252 passed, 27 xfailed; `libs/connector` 27, `libs/ingestion` 59, `libs/id_reconciliation` 81 (+3 xfailed), `libs/test_lab` 103: all passed.

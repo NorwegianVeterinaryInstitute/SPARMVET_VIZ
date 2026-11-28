@@ -261,7 +261,7 @@ The eleven readings of version 5 (10 to 12, 16, 18 to 22, 24, 25; "accept all, o
 
 ## 7. WHERE THE DETAIL IS, AND WHAT TO CHECK
 
-The index at the top of this file holds the status of every study file; this section only points to it. Outside the folder: `.claude/knowledge/demo_deliberate_oddities.md` (the demo's oddities, six rows of "why it is there"); the dry-run report (scratch, `tmp/`; rewrite it with the script); `tmpAI/coordinator/STATE_2026-11-23_evening.md` (scratch: the held list).
+The index at the top of this file holds the status of every study file; this section only points to it. Outside the folder: `.claude/knowledge/demo_deliberate_oddities.md` (the demo's oddities, six rows of "why it is there"); the dry-run report (scratch, `tmp/`; rewrite it with the script); `.claude/design/studies/scratch_records_2026-11/coordinator/STATE_2026-11-23_evening.md` (scratch: the held list).
 
 **To check (two sources disagree, or an item is not settled; nothing is picked):**
 1. **Line 11 of the `demo_abromics` metadata file (two quote marks).** The dry-run report, section 6, says the cell is `""` "read as empty". `demo_deliberate_oddities.md` row 1 says it is not one of the listed marks and "whether it is read as missing was not run". Both are stated here; not run.

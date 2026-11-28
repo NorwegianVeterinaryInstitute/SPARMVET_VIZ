@@ -3,7 +3,7 @@
 VERDICT: MERGE AFTER A NAMED FIX (three small points, none changes behaviour; the code and the two texts are right).
 
 ## Verified
-- Browser (worktree, app features developer; port 8741): Gallery has 34 examples. Three examples opened (density_2d_bin, area_simple, bar_simple): each has an R Graph Gallery link with target="_blank" rel="noopener noreferrer". Clicking it opened a NEW tab (context had 2 pages); the app page kept its URL and its example select (1 element). No console error or page error in the whole run. Script: tmpAI/panel/gallery_check/gf_run/f1.py.
+- Browser (worktree, app features developer; port 8741): Gallery has 34 examples. Three examples opened (density_2d_bin, area_simple, bar_simple): each has an R Graph Gallery link with target="_blank" rel="noopener noreferrer". Clicking it opened a NEW tab (context had 2 pages); the app page kept its URL and its example select (1 element). No console error or page error in the whole run. Script: .claude/design/studies/scratch_records_2026-11/panel/gallery_check/gf_run/f1.py.
 - GitHub button: exists under developer, standalone and qa (a.btn with href https://github.com/evezeyl/SPARMVET_VIZ, visible, in the row under the workspace tab pills, left). Code: app/handlers/home_theater.py:1575-1587, built in sidebar_nav_ui, no flag gate. The address is NOT from the deployment: it is the constant `_GITHUB_REPO_URL` (home_theater.py:68), Eve's fork, written in the code.
 - Internal anchor and relative link are untouched (test + code, gallery_listing.py external_links_new_tab).
 - home_theater.py: the diff has ONE changed line (1945, the card text). Confirmed.

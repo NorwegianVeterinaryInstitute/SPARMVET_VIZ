@@ -1,4 +1,4 @@
-# copied unchanged on 2026-11-21 from tmpAI/panel/lab_step4/arch_check3.py of the main tree (not in git; written 2026-11-21 night by a step 4 viewpoint of this review); a probe, not a decision
+# copied unchanged on 2026-11-21 from .claude/design/studies/scratch_records_2026-11/panel/lab_step4/arch_check3.py of the main tree (not in git; written 2026-11-21 night by a step 4 viewpoint of this review); a probe, not a decision
 from utils.recipe_loader import load_recipe
 from pathlib import Path
 p = Path("config/data_analysis_recipes/templates/simple_template.yaml")

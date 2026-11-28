@@ -147,7 +147,9 @@ Notes on the matches:
 
 `app/tests/test_export_ready_button.py:222` and `:249` (Playwright; listed by `assets/scripts/list_browser_tests.py --browser`). They are also UNSURE for B017 (section 4). No other PT011 site is in a browser file (checked against the list of 60 browser files).
 
-### 6d. PT017 and PT012 (counted and listed, not fixed)
+### 6d. PT017 and PT012 (counted and listed; FIXED later by section 7b)
+
+Update (merge of `task/cline-unused-vars`): the 4 sites below are now fixed: `test_opening_failures.py:104-105` (PT017, now `pytest.raises(TransformationError, match=...)`), `test_lineage_drop.py:516` (PT017, message asserted after the `except` block), `test_import_test_files.py:96` (PT012, `scan_csv` moved out of the block). Details in section 7b.
 
 | File:line | Rule | What is wrong |
 |---|---|---|
@@ -161,7 +163,54 @@ Notes on the matches:
 2. `app/tests/test_export_ready_button.py:222` and `:249` (browser): left for a builder with a browser, at the next browser run.
 3. `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py:499` (strict xfail pin): stays as it is; the right exception depends on a future fix.
 4. PT011 into the gate of `ruff.toml`: NOT now; wait until the UNSURE sites are decided. `ruff.toml` is not edited.
-5. PT017 (3 sites) and PT012 (1 site): a next task, to be started later in a new chat. Not fixed now.
+5. PT017 (3 sites) and PT012 (1 site): a next task (done: see section 7b), to be started later in a new chat. Not fixed now.
 6. The 8 weak messages (section 6b): parked; they need a decided owner and a design in the source code. Not a Cline task; the code is not touched.
 
 Not checked: browser tests (not run); the full suite (the reviewer runs it); whether the 8 `xfail` of the probed files still fail for the same reason.
+
+## 7. Unused variables and raises blocks in tests (task `cline-unused-vars`, 2026-11-28)
+
+Branch `task/cline-unused-vars`, built on `task/cline-ruff-gate`; not merged when written. Method: `ruff check libs app --select F841,PT017,PT012 --isolated`; every hit read; changed files run before and after; one mutation per changed file (break the guarded thing, see FAIL, restore).
+
+**Counts, before and after** (same command):
+
+| Rule | Before, tests | After, tests | Before, source | After, source |
+|---|---|---|---|---|
+| F841 | 15 | 2 (`test_ui_scenarios.py:38` is fixed on another branch, `debug_audit.py:86` is UNSURE) | 11 | 11 (not part of this task) |
+| PT017 | 3 | 0 | 0 | 0 |
+| PT012 | 1 | 0 | 0 | 0 |
+
+`ruff check libs app` (the gate) still reports 0 findings. No browser test file was edited: the 15 files named below were checked against `assets/scripts/list_browser_tests.py --browser` by grep, none is on it.
+
+### 7a. F841 in tests (15)
+
+| File:line (before) | What it was | What I did | Forgotten check? | Commit |
+|---|---|---|---|---|
+| `app/tests/debug_session_flow.py:104`, `:105` | `g1`, `g2`: paths returned by `write_t3_ghost`; the next lines read the ghosts with `list_t3_ghosts` | GENUINELY UNUSED: plain calls (the file is written: side effect) | no | `bb785c39` |
+| `app/tests/test_session_manager.py:235`, `:236` | `p1`, `p2`: same, in `test_write_list_t3_ghosts` | GENUINELY UNUSED: plain calls | no | `bb785c39` |
+| `app/tests/test_plan_composer.py:214` | `loaded = loaded_from_resolved(...)` in `test_a_join_step_that_cannot_be_planned_fails_the_join_and_what_reads_it`; the test uses `loaded_plain` and `raw` | GENUINELY UNUSED: line removed (it only builds a value) | no | `bb785c39` |
+| `app/tests/test_plan_composer.py:379` | `body` in the helper `audit_recipe_with` (not a test); only `holder` is used | GENUINELY UNUSED: line removed | no | `bb785c39` |
+| `app/tests/test_session_unreadable_files_told.py:139` | `older = _save(...)`: the save must exist so the restore has an older save; its path is never needed | GENUINELY UNUSED: plain call `_save(...)` (writes the file) | no | `bb785c39` |
+| `libs/blueprint_arch/tests/test_structure_passed_once.py:26` | `tree = navigator.recipe_structure_of_file(path)` in the helper `plot_ids`, which reads the YAML itself and never used `tree` | GENUINELY UNUSED: line removed. Both users of `plot_ids` still pass; the loader-count test calls `plot_ids` before it patches the loader | no | `bb785c39` |
+| `libs/utils/tests/test_formula_reads_no_outside_data.py:154` | `classes = _classes()` in the helper `_allowed_members`, which never reads it | GENUINELY UNUSED: line removed | no | `bb785c39` |
+| `libs/viz_factory/tests/debug_bulk_sync.py:29`, `libs/viz_gallery/tests/debug_gallery_ui_logic.py:76` | `args = parser.parse_args()`, never read (debug scripts, not pytest tests) | `parser.parse_args()` kept for its side effect (it rejects bad arguments and serves `--help`) | no | `bb785c39` |
+| `libs/test_lab/tests/test_anonymiser.py:129` | `meta_anon` (anonymous id to original id) was built and never used; `test_same_id_same_anon_across_files` (same id, same anonymous id, across files) compared only two SETS of anonymous ids, so a wrong mapping with the same ids would pass | **FORGOTTEN CHECK.** `meta_anon` is now built from the combined mapping table (`anon_sample_id` and `original_sample_id`; the old zip paired the metadata file's anonymous ids with the mapping's originals, which only matches when both are in the same order), and the test asserts that each file's anonymous ids lead back to `S001, S002, S003` (real values, shown by running). Mutation: reversing the ids in `_apply_mapping` made the test FAIL; restored | **yes** | `0518b9a3` |
+| `libs/utils/tests/test_engine_keys_migration.py:857` | `result = run([tmp_path])` in `test_a_tier_file_of_the_new_shape_that_nothing_includes_is_not_reported`: the second run was checked, the first never | **FORGOTTEN CHECK** (the name says "is not reported": the first run is the one that could report it). Added: the first run has no refusal and no event for the orphan file (`orphan = write(...)` is kept for it). Mutation: an extra event for a `tier` file made the new line and the second-run test FAIL; restored | **yes** | `7df426e0` |
+| `app/tests/test_ui_scenarios.py:38` | `bad_mapping` in `test_negative_scenarios_adr034` | not touched: the test is rewritten on branch `task/cline-small-fixes` (it calls `VizFactory.render`; `bad_mapping` is gone there). Editing it here would conflict | see 5c | other branch |
+| `libs/viz_factory/tests/debug_audit.py:86` | `has_png` computed from the `tmp/` listing, never used; the `issues` list checks registration and the YAML test file only | UNSURE: left as it is (7d) | unknown | none |
+
+### 7b. PT017 and PT012 (4 sites)
+
+| File:line (before) | What it was | What I did | Commit |
+|---|---|---|---|
+| `app/tests/test_opening_failures.py:104`, `:105` (PT017) | `test_the_machine_is_found_under_the_engines_own_error`: both asserts sat in `except TransformationError as wrapped`, so the test passed if nothing was raised | `with pytest.raises(TransformationError, match="The tier 2 of the table 'C' cannot be built") as raised:` around a local function that raises the wrapped error; the two asserts run on `raised.value` after the block. Mutation: the function returns without raising: FAIL, restored | `46c90250` |
+| `libs/utils/tests/test_lineage_drop.py:516` (PT017) | `test_L029_...`: the assert on the message of `AuditCopyError` sat in the `except` block; the test compares whether the gate raises with whether the walk refuses, so "does not raise" is a valid outcome there | `pytest.raises` does NOT fit (both outcomes are expected). The message is stored in the except block; the assert runs after it, when the gate refused. Mutation: changed the refusal text at `utils/key_drop.py:141`: FAIL at the moved assert, restored | `46c90250` |
+| `app/tests/test_import_test_files.py:96` (PT012) | `pl.scan_csv(...)` and `apply_declared(...)` both in `pytest.raises(Exception)` | `pl.scan_csv` is lazy and does not raise on its own (verified by running); only `apply_declared` raises (`IngestionError`, verified). `scan_csv` moved out of the block. Mutation: scan a valid file: FAIL (`DID NOT RAISE`), restored. `pytest.raises(Exception)` stays: PT011 for that line is task `cline-pt011-match` | `46c90250` |
+
+### 7c. Source F841 (11), for a builder, NOT edited here
+
+`app/handlers/blueprint_handlers.py:2234` (`left_ing`), `app/handlers/data_import_handlers.py:81` (`cfg`), `app/handlers/export_handlers.py:1070` (`groups`), `app/handlers/home_theater.py:1333` (`p`), `app/handlers/home_theater.py:1870` (`exc`, the only one ruff can fix), `app/handlers/test_lab_handlers.py:981` (`sheets`), `:992` (`df`), `app/modules/data_analysis_recipe_validator.py:540` (`columns`), `app/modules/sidebar_validator.py:173` (`gate`), `app/src/server.py:127` (`gallery_refresh_trigger`), `libs/utils/src/utils/engine_keys_migration.py:523` (`value`). Listed only, not read for intent: an unused `gate` or `columns` may be a check that was meant.
+
+### 7d. UNSURE, one question each
+
+- `libs/viz_factory/tests/debug_audit.py:86` (`has_png`): should this audit report a component marked done that has no PNG in `tmp/`, or was the PNG check dropped on purpose? Left as it is.

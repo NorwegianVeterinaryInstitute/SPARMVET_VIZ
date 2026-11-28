@@ -9,7 +9,7 @@ Status: step 4a is DONE and committed (nothing uncommitted). What is not done is
 ed543caf merge dev; 6ec6a805 transformer `DataWrangler.tier_steps` (replaces `_resolve_tier`) + 68 pair fixtures + debug scripts; 2e609e3a viz_factory (entry keys, no title seed, no built-in theme) + `utils.recipe_check.plot_keys` + spec key `entry_keys`; b4975b63 orchestrator, validator + guard, server, gallery_examples, viz_gallery writer, golden_baseline, retest_walkthrough, `test_gate_reads_every_step.py`; bda106c6 tests of app/ adapted.
 
 ## THE PROOF (command of the step 1 report, no --allow-outside-checkout, PYTHONHASHSEED=0)
-Result `identical: 51, PICTURES IDENTICAL` (output `tmpAI/engine_keys/picture_check_step4a_output.txt`, pictures `picture_check_step4a/`). The 51 baseline entries are: 41 drawn (pixel-identical), 4 errors (same error text), 6 rejected recipes (same reason; `retest_bad_select_column` is rejected again for its real reason: `unable to find column "phenotype"`; before this step it passed the gate). No plot differed, so no tool fix was needed (the rewrite tool is unchanged).
+Result `identical: 51, PICTURES IDENTICAL` (output `.claude/design/studies/scratch_records_2026-11/engine_keys/picture_check_step4a_output.txt`, pictures `picture_check_step4a/`). The 51 baseline entries are: 41 drawn (pixel-identical), 4 errors (same error text), 6 rejected recipes (same reason; `retest_bad_select_column` is rejected again for its real reason: `unable to find column "phenotype"`; before this step it passed the gate). No plot differed, so no tool fix was needed (the rewrite tool is unchanged).
 Sensitivity (break once): theme line removed from `3_test_no_joins` -> `different: 1 (213804 pixels)`; restored.
 - Golden baseline `--check app/tests/golden/baseline.json`: `result-identical`.
 - Gallery previews: `identical: 34; size only: 0; differs: 0; new: 0; error: 0`.
@@ -25,7 +25,7 @@ Sensitivity (break once): theme line removed from `3_test_no_joins` -> `differen
 ## Tests (ran)
 - libs: utils 2098, transformer 2256, viz_factory 2266 passed + 27 xfailed, viz_gallery 70 passed + 1 skipped, ingestion 59, connector 27, id_reconciliation 81 + 3 xfailed, test_lab 103: all green.
 - `libs/blueprint_arch`: 17 red (as allowed): test_agent_tools 1, test_branch_plan 8, test_lineage_nav 5, test_t3_translator 3 (writers/readers of `wrangling`, `spec`, `steps`).
-- `app/tests` without browser files: 30 failed, 3273 passed, 4 skipped, 1 xfailed (`tmpAI/engine_keys/red_after_step4a_app.txt`, ids in `red_after_step4a_app_ids.txt`). Red (all need a writer or HOME code of 4b/4c):
+- `app/tests` without browser files: 30 failed, 3273 passed, 4 skipped, 1 xfailed (`.claude/design/studies/scratch_records_2026-11/engine_keys/red_after_step4a_app.txt`, ids in `red_after_step4a_app_ids.txt`). Red (all need a writer or HOME code of 4b/4c):
   - test_writers_emit_format_one 14: fork of an export (`libs/blueprint_arch/.../t3_translator.py` `build_mode2_recipe`), Blueprint branch (`branch_plan`, navigator), the scaffold script `assets/scripts/create_data_analysis_recipe.py:166,187` (writes group `label` and `wrangling`).
   - test_step_order 13: all use `build_mode2_recipe` (the fork), already adapted to the new shape.
   - test_scripts_need_the_app_path 1: same scaffold script.

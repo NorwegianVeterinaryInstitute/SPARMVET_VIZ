@@ -1,6 +1,6 @@
 These rule sentences are out of date since the merge of the recipe change; do not follow them blindly; the code and `recipe_format_spec.md` are right until the rule text is changed with the owner's yes.
 
-Source of the list: `tmpAI/engine_keys/RULE_SENTENCES_for_eve_2026-11-19.md` (R1 to R45); the held-back text is in `tmpAI/engine_keys/RULE_FILES_branch_vs_dev_FINAL.diff`. One line each: rule file, section, what the rule says now (old), what the code does (new).
+Source of the list: `tmpAI/engine_keys/RULE_SENTENCES_for_eve_2026-11-19.md` (R1 to R45); the held-back text is in `.claude/design/studies/scratch_records_2026-11/engine_keys/RULE_FILES_branch_vs_dev_FINAL.diff`. One line each: rule file, section, what the rule says now (old), what the code does (new).
 
 ## rules_agent_role_bioscientist.md
 - R1, 3-A: example shows `wrangling:` with `tier1:` / `tier2:` inside; code: `tier1:` and `tier2:` are keys of their own, each with `steps:`; no `wrangling:` container.

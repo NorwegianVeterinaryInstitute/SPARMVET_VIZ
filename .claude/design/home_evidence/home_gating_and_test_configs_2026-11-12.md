@@ -8,7 +8,7 @@
 
 **Written for:** Eve, to review in one place. **Written:** 2026-11-12, after your answers of the same day. **Status:** problem, alternatives with pros and cons, and my recommendation for each. Nothing here is decided and nothing was built or changed in code, configuration or diagrams.
 **Method and words:** as in `home_audit_forensics_2026-11-12.md` (evidence: **verified** / **reasoned** / **not verified**; status: **DECIDED**, **CONFIRM**, **OPEN**, **MINE**). Points of view: **S** scientist who publishes, **DS** data scientist, **Dev** developer, **QA** checker, **Ops** operator, **N** novice user.
-**Scripts (scratch, not committed):** `tmpAI/architect/flag_combinations.py` (the 32 combinations through the real validator), `tmpAI/architect/scan.py`.
+**Scripts (scratch, not committed):** `.claude/design/studies/scratch_records_2026-11/architect/flag_combinations.py` (the 32 combinations through the real validator), `.claude/design/studies/scratch_records_2026-11/architect/scan.py`.
 **The order I judge every option by:** (1) does it keep the science sound (nothing can change a plot, the data or an export without an audit step, a reason and a record); (2) does it follow what you decided; (3) can it be tested automatically; (4) cost. The demo is not a criterion (your answer).
 
 ## 1. Your answers of 2026-11-12, and how I read them

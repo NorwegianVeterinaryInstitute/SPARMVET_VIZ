@@ -141,7 +141,7 @@ def test_the_notices_of_a_restore_are_told_once_per_click(tmp_path, monkeypatch)
     """MUTATION U7 fails here: the effect re-runs while the click count stays above zero; the same notice of the same click
     is not told again, a new click tells it again."""
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
-    older = _save(screen.manager, "older")
+    _save(screen.manager, "older")
     newest = _save(screen.manager, "newest")
     newest.write_text("{ not json")
     with reactive.isolate():

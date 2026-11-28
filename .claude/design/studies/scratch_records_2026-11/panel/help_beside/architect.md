@@ -1,6 +1,6 @@
 # Architect viewpoint: help that stays open beside the screen (2026-11-21)
 
-Labels: RUN = measured by me (scratch: tmpAI/panel/help_beside/architect_scratch/run.py, out.json, screenshots oc_*.png; the app was started on port 8767 and stopped); RUN_FACTS = the scout's measures; READ = file:line; REASONED = deduced. "Reconsiders" lines are information only.
+Labels: RUN = measured by me (scratch: .claude/design/studies/scratch_records_2026-11/panel/help_beside/architect_scratch/run.py, out.json, screenshots oc_*.png; the app was started on port 8767 and stopped); RUN_FACTS = the scout's measures; READ = file:line; REASONED = deduced. "Reconsiders" lines are information only.
 
 ## Summary (6 lines)
 1. Recommended: option 6 with the long text in option 2. A small "i" mark opens a click popover with the short meaning and a "Read more" link; "Read more" and the "?" button open one side drawer that does not block the page, and its text follows the user space.

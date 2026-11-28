@@ -1,6 +1,6 @@
 # Recipe versions: scientist and data scientist view (2026-11-20)
 
-Labels: READ (file:line), RAN (scratch `tmpAI/panel/recipe_versions/scientist/h.py`), INFERRED.
+Labels: READ (file:line), RAN (scratch `.claude/design/studies/scratch_records_2026-11/panel/recipe_versions/scientist/h.py`), INFERRED.
 
 ## 0. Flagged first (silent or weakening reproducibility)
 1. TODAY a session saved on an edited recipe only warns and opens (READ `app/handlers/session_handlers.py:557-564`). The audit steps then apply to a recipe they were not made on, and the warning wording ("may not match columns") does not say that. D-0362 already decides the refusal; until built, this is a live silent risk.

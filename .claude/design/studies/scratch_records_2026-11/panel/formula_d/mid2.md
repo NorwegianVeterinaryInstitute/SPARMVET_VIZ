@@ -1,7 +1,7 @@
 
 ## A3. The 60 hostile lines through today's check on this `dev` (RAN: `a3_b3_hostile.py`, `a3_b3_table.json`)
 
-The lines are read from `tmpAI/panel/formula_safety/hostile.py` (not retyped). Only the expression is built; nothing is collected. The numbers are the position in that file, from 1.
+The lines are read from `.claude/design/studies/scratch_records_2026-11/panel/formula_safety/hostile.py` (not retyped). Only the expression is built; nothing is collected. The numbers are the position in that file, from 1.
 
 Result: 54 REFUSED, 6 ACCEPTED. Since the earlier report (8 accepted) the three lines about `pl.Object` (D-0230), `shuffle` and `sample` (D-0278, D-0279) are refused.
 

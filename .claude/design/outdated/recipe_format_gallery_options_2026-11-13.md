@@ -9,7 +9,7 @@
 
 ## 0. In short
 
-- **It works** (verified by running, `tmpAI/recipe_format/gallery_poc.py`, scratch): all 34 examples written as standard recipes build and render through the app's own path (ConfigManager, DataOrchestrator, VizFactory: the call HOME makes). 22 previews are pixel-identical; 10 differ only in size (800x600 committed, 960x600 today); 2 differ by jitter (0.9 % and 2.6 % of the pixels, reasoned). Taxonomy values of all 34 are already inside the cheat sheet.
+- **It works** (verified by running, `.claude/design/studies/scratch_records_2026-11/recipe_format/gallery_poc.py`, scratch): all 34 examples written as standard recipes build and render through the app's own path (ConfigManager, DataOrchestrator, VizFactory: the call HOME makes). 22 previews are pixel-identical; 10 differ only in size (800x600 committed, 960x600 today); 2 differ by jitter (0.9 % and 2.6 % of the pixels, reasoned). Taxonomy values of all 34 are already inside the cheat sheet.
 - **What is wrong will be fixed** (section 3): 8 findings, each has a package and a test.
 - **Recommended design:** an example is a standard recipe (with `format_version`) checked in a `gallery` profile; the plot carries a **required** `taxonomy` (family, pattern, difficulty, show, sample size), `geom` is derived; the allowed terms live **in the specification**, which becomes a data file, so the checker, the filter panels, the index, the docs and the migration tool read one place.
 - **Decide now** (they shape the spec file and the checker that #76 builds first): D1, D2, D3 and the key name. D4 to D7 can wait until the gallery work starts.

@@ -4,7 +4,7 @@
 
 **Written for:** Eve (decisions) and the recipe session (the policy goes into the spec). Eve asked on 2026-11-13: stay aligned with Polars; check which action names already mean something else in Polars; actions that do several steps at once will go; what is the whitelist; Blueprint is not touched now but what changes must be recorded.
 
-**Evidence labels.** VERIFIED = run by a probe (`tmpAI/architect/polars_names_probe.py`, `polars_wraps_probe.py`, `polars_names_bodies.py`). READ = the body of the action was read (25 of 67 actions: the ones named below). NOT READ = judged from the name only; each package reads the body before it changes the action. Counts of recipes are files that contain the word (`grep -l` in `config/data_analysis_recipes` and `assets/gallery_data`), comments included.
+**Evidence labels.** VERIFIED = run by a probe (`.claude/design/studies/scratch_records_2026-11/architect/polars_names_probe.py`, `polars_wraps_probe.py`, `polars_names_bodies.py`). READ = the body of the action was read (25 of 67 actions: the ones named below). NOT READ = judged from the name only; each package reads the body before it changes the action. Counts of recipes are files that contain the word (`grep -l` in `config/data_analysis_recipes` and `assets/gallery_data`), comments included.
 
 ## 1. The whitelist
 
@@ -113,7 +113,7 @@ Reason for the order: a rename made before the action is strict would move the s
 | O10 (formulas) | she wants a **security check**: that a bad recipe cannot do bad things (section 13). |
 | Working mode | the two sessions may discuss up to 10 rounds, then present to Eve. |
 
-## 10. Classification of the 67 actions (VERIFIED: every body read through `tmpAI/architect/actions_digest.py`, output `actions_digest.txt`; the column `polars` is the registry field Eve accepted)
+## 10. Classification of the 67 actions (VERIFIED: every body read through `.claude/design/studies/scratch_records_2026-11/architect/actions_digest.py`, output `actions_digest.txt`; the column `polars` is the registry field Eve accepted)
 
 Counts: **13 plainly Polars**, **10 Polars name but different behaviour**, **26 our own name for one Polars call**, **14 several steps**, **4 duplicates**.
 
@@ -168,7 +168,7 @@ Whatever the scheme, the registry field `polars` is added, and it is shown in Bl
 - Nobody noticed because `generate_previews.py` does not run wrangling (no `wrangling`, `DataAssembler` or `materialize` in it) and `test_gallery_bundle.py` checks only the bundle files and the index. So the gallery recipes are never checked as recipes: the same silent failure Eve wants gone.
 - Proposed (tasks GALLERY-RIGOR-1): run the same recipe checker (profile `gallery`) over every gallery recipe at index rebuild and in a test; fix `beeswarm_sina` (a real `filter_gt`, after checking that the preview image is unchanged, or removal of the dead block).
 
-## 13. Missing values in the three filter paths (informational; probe `tmpAI/architect/missing_values_filters_probe.py`)
+## 13. Missing values in the three filter paths (informational; probe `.claude/design/studies/scratch_records_2026-11/architect/missing_values_filters_probe.py`)
 
 Frame: id 1 (A, 1.0), id 2 (B, 2.0), id 3 (missing, missing), id 4 (A, NaN). The filter actions, the HOME/audit filter rows (`_apply_filter_rows`) and the VizFactory `filters` give the **same rows** in all nine cases (`!=`, `not in`, `==`, `>`, `<`, `in`, range, on text and numbers):
 

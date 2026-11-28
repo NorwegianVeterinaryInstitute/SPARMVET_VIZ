@@ -26,7 +26,7 @@ def main():
     parser.add_argument("--test-suite", default=str(project_root /
                         "libs/viz_factory/tests/viz_factory_integrity_suite.py"), help="Path to integrity suite")
 
-    args = parser.parse_args()
+    parser.parse_args()
 
     print(f"--- 🔄 Starting Task Synchronization ---")
     # This is a placeholder for the logic that would run the suite and parse the report

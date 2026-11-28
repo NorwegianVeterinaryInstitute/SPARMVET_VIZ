@@ -1,4 +1,4 @@
-# copied unchanged on 2026-11-21 from tmpAI/panel/lab_step4/sci_probe3.py of the main tree (not in git; written 2026-11-21 night by a step 4 viewpoint of this review); a probe, not a decision
+# copied unchanged on 2026-11-21 from .claude/design/studies/scratch_records_2026-11/panel/lab_step4/sci_probe3.py of the main tree (not in git; written 2026-11-21 night by a step 4 viewpoint of this review); a probe, not a decision
 from id_reconciliation.core import IDReconciliationEngine
 e=IDReconciliationEngine()
 ref=["ISO-12","ISO-12","ISO 7","S1","ISO-101","ISO-1","Sample_A12"]

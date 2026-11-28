@@ -1,6 +1,6 @@
 # Gallery verification, STATISTICIAN viewpoint (the project has no separate statistician agent; I answer the statistician's question: is this the right plot and the right computation for what the page and the name claim, with these data?)
 
-Labels: RUN = executed (scripts in tmpAI/panel/gallery_verify/statistician_scratch/a.py, b.py, c.py), READ = file read, SEEN = preview_plot.png looked at, REASONED = my inference. Nothing in the repository was changed.
+Labels: RUN = executed (scripts in .claude/design/studies/scratch_records_2026-11/panel/gallery_verify/statistician_scratch/a.py, b.py, c.py), READ = file read, SEEN = preview_plot.png looked at, REASONED = my inference. Nothing in the repository was changed.
 Common fact (RUN b.py, c.py): in the REC_nnn examples (tested on density_simple, histogram_simple, violin_simple, boxplot_simple; the others have the same id pattern and range, READ) the "MIC" or "growth" column is random numbers, near uniform on 0 to 127 (KS test against uniform p 0.20 to 0.82: density_simple, histogram_simple, violin_simple, boxplot_simple), not a MIC series (0.06 to 64 in 2-fold steps). Column species and amr_class are independent of the value. Every comparison between groups in these examples is a comparison of noise; the page must not invite a biological reading.
 
 ## Per example

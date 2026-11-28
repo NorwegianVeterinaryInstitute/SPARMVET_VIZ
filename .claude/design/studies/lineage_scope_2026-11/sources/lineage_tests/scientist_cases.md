@@ -1,6 +1,6 @@
 # Test cases for the audit dialog lineage walk: scientist and data scientist viewpoint
 
-Sources read: ledger D-0022, D-0194, D-0195, D-0197, D-0198, D-0202, D-0203, D-0297, D-0316, D-0318, D-0322, D-0325, D-0332, D-0337, D-0344, D-0346, D-0347; `tmpAI/panel/column_tracking/FACTS.md`. Evidence class: the Polars behaviours quoted in section 0 were RUN (`tmpAI/panel/lineage_tests/scientist/chk.py`); everything else is reasoned from the ledger and is a specification of expected results, not a reading of the code under test (I did not read the walk's code: it does not exist yet).
+Sources read: ledger D-0022, D-0194, D-0195, D-0197, D-0198, D-0202, D-0203, D-0297, D-0316, D-0318, D-0322, D-0325, D-0332, D-0337, D-0344, D-0346, D-0347; `tmpAI/panel/column_tracking/FACTS.md`. Evidence class: the Polars behaviours quoted in section 0 were RUN (`.claude/design/studies/scratch_records_2026-11/panel/lineage_tests/scientist/chk.py`); everything else is reasoned from the ledger and is a specification of expected results, not a reading of the code under test (I did not read the walk's code: it does not exist yet).
 
 ## 0. Facts the cases rely on (verified by running Polars)
 

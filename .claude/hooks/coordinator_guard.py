@@ -94,6 +94,48 @@ WORK_COMMAND = re.compile(
 )
 
 
+# Words before the program that do not change what runs.
+_WRAPPERS = {"env", "time", "nohup", "sudo", "command", "exec", "nice", "timeout", "stdbuf"}
+# Programs that start another command line: the old text search (WORK_COMMAND) stays the fallback for these.
+_SHELLS = {"bash", "sh", "zsh", "dash", "eval", "xargs", "watch", "script"}
+_WORK_SCRIPT = re.compile(r"(run_audits|audit_.+|debug_.+|build_dep_graph|generate_previews|refresh_gallery)(\.py|\.sh)?$")
+
+
+def _program_is_work(tokens: list, raw: str) -> bool:
+    """True when the program of one command is work for a worker (a word in a branch name or a path is not a program)."""
+    i = 0
+    while i < len(tokens):
+        t = tokens[i]
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=\S*", t) or t in _WRAPPERS or (i > 0 and re.fullmatch(r"-?[0-9.]+[smhd]?", t)):
+            i += 1
+            continue
+        break
+    if i >= len(tokens):
+        return False
+    name = tokens[i].rsplit("/", 1)[-1]
+    args = tokens[i + 1:]
+    if name in ("pytest", "py.test", "ruff", "playwright") or re.fullmatch(r"python[0-9.]*", name):
+        return True
+    if (name == "quarto" and "render" in args) or (name == "shiny" and "run" in args) or (name in ("pip", "pip3") and "install" in args):
+        return True
+    if name == "uv" and args[:1] and args[0] in ("pip", "sync", "run"):
+        return True
+    if name in _SHELLS:
+        return bool(WORK_COMMAND.search(raw))
+    return bool(_WORK_SCRIPT.match(name)) or name.endswith(".py")
+
+
+def runs_work(command: str) -> bool:
+    """Work that belongs to a worker: suites, audits, the app, renders, scripts, installs. Decided by the program of each
+    command of the line, so `git log task/x-ruff-gate` is not refused for a word in a branch name (Eve, 2026-11-28)."""
+    text = _strip_quotes_and_heredocs(command)
+    for segment in re.split(r"\n|;|&&|\|\||\||&|`|\$\(|\(|\)", text):
+        tokens = segment.split()
+        if tokens and _program_is_work(tokens, command):
+            return True
+    return False
+
+
 def _strip_quotes_and_heredocs(command: str) -> str:
     """Remove heredoc bodies and quoted text so a message such as 'a -> b' is not read as a redirect."""
     command = re.sub(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", " ", command, flags=re.S)
@@ -357,7 +399,7 @@ def main() -> int:
 
     if tool == "Bash":
         command = str(tool_input.get("command") or "")
-        if WORK_COMMAND.search(command):
+        if runs_work(command):
             return refuse(
                 "Coordinator mode: tests, audits, scripts and renders are run by a worker "
                 "(reviewer for suites and audits, builder for scripts). Bash here is for git. "

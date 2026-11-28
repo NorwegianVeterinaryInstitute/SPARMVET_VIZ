@@ -155,4 +155,13 @@ Notes on the matches:
 | `libs/utils/tests/test_lineage_drop.py:516` | PT017 | `assert "is read as a join key by" in str(error)` inside `except AuditCopyError as error:`, in a loop (read at lines 509-516); a missing error is caught only by the later `gate_refuses == (x.refusal is not None)` assert, not by the message check |
 | `app/tests/test_import_test_files.py:96` | PT012 | `pytest.raises(Exception)` wraps two statements (`pl.scan_csv(...)` and `apply_declared(...)`); either may raise. The message (read: `values that do not fit the declared type ... 'total_reads' ... 'abc'`) comes from `apply_declared`; the `match=` added in this section now pins the message of `apply_declared`, so an error of the other statement would have another text and fail (reasoned) |
 
+### 6e. Decisions of Eve, 2026-11-28 (answers to the report of this task)
+
+1. `app/tests/test_data_import_check.py:436` (ComputeError or IngestionError): stays UNSURE; a builder reads the engine later and decides which one error it should give. Not touched.
+2. `app/tests/test_export_ready_button.py:222` and `:249` (browser): left for a builder with a browser, at the next browser run.
+3. `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py:499` (strict xfail pin): stays as it is; the right exception depends on a future fix.
+4. PT011 into the gate of `ruff.toml`: NOT now; wait until the UNSURE sites are decided. `ruff.toml` is not edited.
+5. PT017 (3 sites) and PT012 (1 site): a next task, to be started later in a new chat. Not fixed now.
+6. The 8 weak messages (section 6b): parked; they need a decided owner and a design in the source code. Not a Cline task; the code is not touched.
+
 Not checked: browser tests (not run); the full suite (the reviewer runs it); whether the 8 `xfail` of the probed files still fail for the same reason.

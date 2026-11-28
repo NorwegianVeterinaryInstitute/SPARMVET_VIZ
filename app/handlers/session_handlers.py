@@ -37,6 +37,11 @@ from app.src.bootloader import bootloader
 from app.modules.plan_composer import PlanComposerBug
 
 
+def _size_text(n: int) -> str:
+    """The size of a session's data in plain units (PROVISIONAL words)."""
+    return f"{n / 1_048_576:.1f} MB" if n >= 1_048_576 else f"{max(n, 0) / 1024:.0f} KB" if n >= 1024 else f"{n} bytes"
+
+
 _NOT_READ = object()   # a box of the screen that could not be read (does not exist yet, or failed)
 
 
@@ -225,7 +230,13 @@ def define_session_server(input, output, session, *,
                             ui.tags.small(f"Folder: {sk}", class_="text-danger d-block", style="font-size:0.7em;")
                             if sk in clashing else ui.div(),
                             ui.tags.small(
-                                f"Data: {batch_short} · {t3_count} save(s)",
+                                f"Data: {', '.join(s.get('data_names') or []) or batch_short} · {_size_text(s.get('data_size', 0))}",
+                                class_="text-muted d-block",
+                                style="font-size:0.7em;",
+                            ),
+                            ui.tags.small(
+                                (f"Audit: {s.get('steps', 0)} step(s), saved {t3_count} time(s)" if t3_count else "Audit: none yet")
+                                + (f" · last used {s['last_used'][:10]}" if s.get("last_used") else ""),
                                 class_="text-muted d-block",
                                 style="font-size:0.7em;",
                             ),

@@ -36,6 +36,7 @@ SESSION_FORMAT_VERSION = 7
 REGISTER_FILE = "session.json"
 AUDITS_DIR = "audits"
 _ID_RE = re.compile(r"[A-Za-z0-9_]+")
+WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on an audit while the app has no input for initials (small point 3)
 
 
 class LegacySessionError(ValueError):
@@ -119,9 +120,9 @@ def describe_files(files: Mapping) -> dict:
 # ----------------------------------------------------------------------------------------------------------------------
 
 def add_event(register: dict, kind: str, now: str | None = None, **fields) -> dict:
-    """Append one event (append only). `who` is always null until the audit log is built (D-0677). Returns the event."""
+    """Append one event (append only). `who` is reserved: "not recorded" until initials are typed once per session (then "typed in the app, not checked"; the audit log is D-0677). Returns the event."""
     events = register.setdefault("events", [])
-    event = {"id": f"e{len(events) + 1}", "at": now or now_iso(), "who": None, "kind": kind, **fields}
+    event = {"id": f"e{len(events) + 1}", "at": now or now_iso(), "who": WHO_NOT_RECORDED, "kind": kind, **fields}
     events.append(event)
     return event
 
@@ -213,6 +214,7 @@ def start_audit(register: dict, now: str | None = None, name: str | None = None)
         "main_data_hash": register["main_data"]["data_hash"],
         "metadata_version": register.get("current_metadata_version"),
         "started": now,
+        "who": WHO_NOT_RECORDED,
         "closed": None,
         "saves": [],
         "set_aside": [],

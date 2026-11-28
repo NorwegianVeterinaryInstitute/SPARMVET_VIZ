@@ -141,3 +141,57 @@ def test_an_edited_recipe_of_the_same_name_is_recorded_in_the_same_session(tmp_p
     assert state["session_id"] == first and state["audit_pipeline"]
     register = home.manager.read_register(first)
     assert register["data_analysis_recipe_sha256"] == "e" * 64 and register["events"][-1]["kind"] == "recipe_change"
+
+
+# --- small point 3: the same recipe on the same main data reopens the same session, and the app says so once --------------------------------------
+
+def _reopened(home):
+    return [m for t, m in home.notes if "was reopened" in m]
+
+
+def test_a_session_with_saved_steps_is_reopened_and_told_once(tmp_path, monkeypatch):
+    first = Home(tmp_path, monkeypatch)
+    first.sync()
+    sid = _state(first)["session_id"]
+    _put_steps(first, "saved")
+    save_audit_session(_state(first), first.manager)
+    assert _reopened(first) == [], "a new session is not a reopened one"
+    again = Home(tmp_path, monkeypatch)                      # a new page on the same recipe and data: the user folder holds the session
+    again.sync()
+    again.sync()
+    again.sync()
+    assert _state(again)["session_id"] == sid and len(again.manager.list_all_sessions()) == 1
+    (text,) = _reopened(again)
+    assert "delete this session" in text and "restore them" in text, text
+
+
+def test_a_session_with_no_saved_steps_is_reopened_without_a_notice(tmp_path, monkeypatch):
+    first = Home(tmp_path, monkeypatch)
+    first.sync()
+    again = Home(tmp_path, monkeypatch)
+    again.sync()
+    assert _reopened(again) == [] and _state(again)["session_id"] == _state(first)["session_id"]
+
+
+def test_more_than_one_session_of_the_same_recipe_and_data_is_an_error_told_plainly(tmp_path, monkeypatch):
+    first = Home(tmp_path, monkeypatch)
+    first.sync()
+    sid = _state(first)["session_id"]
+    from app.tests.register_seed import write_register
+    reg = first.manager.read_register(sid)
+    write_register(first.manager, "s_20261128T100299_dddddd", {t: {"path": r["original_name"], "sha256": r["sha256"]} for t, r in reg["main_data"]["files"].items()}, recipe_id=reg["data_analysis_recipe_id"])
+    again = Home(tmp_path, monkeypatch)
+    again.sync()
+    errors = again.texts("error")
+    assert len(errors) == 1 and "More than one session" in errors[0] and "Delete the ones you do not need" in errors[0], again.notes
+
+
+def test_every_event_and_audit_reserves_who_as_not_recorded(tmp_path, monkeypatch):
+    home = Home(tmp_path, monkeypatch)
+    home.sync()
+    sid = _state(home)["session_id"]
+    _put_steps(home, "x")
+    save_audit_session(_state(home), home.manager)
+    register = home.manager.read_register(sid)
+    assert register["events"] and all(e["who"] == "not recorded" for e in register["events"])
+    assert register["audits"][0]["who"] == "not recorded"

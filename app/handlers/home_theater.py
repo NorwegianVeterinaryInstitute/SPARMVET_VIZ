@@ -2029,7 +2029,7 @@ def define_server(input, output, session, *,
                     _notify("⚠️ " + notice_after_data_change(view_dbh, new_dbh), type="warning", duration=12)
             # The session of this recipe on this main data (S1, M727): found, or made; the folder is named by a stable id, never by a key made of hashes. Other main data is another session.
             # A change of the recipe hash or of the metadata file is recorded in the register; nothing else of it changes.
-            new_session_id = ""
+            new_session_id, register = "", None
             if new_msig and new_dbh and session_manager is not None:
                 try:
                     register = session_manager.ensure_register(data_analysis_recipe_id, new_msig, new_data_files, prefer=cur.get("session_id") or None)
@@ -2048,6 +2048,14 @@ def define_server(input, output, session, *,
             if target != cur:
                 home_state.set(target)
             _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id)
+            # Small point 3: the same recipe on the same main data REOPENS the same session. Told ONCE, when the view arrives at it (an opening, or a change of the data back to data it knew),
+            # and only when the session holds saved audit steps; not at every sync. PROVISIONAL words.
+            if new_session_id and new_session_id != (cur.get("session_id") or "") and register is not None:
+                saved = sum(len(a.get("saves") or []) for a in register.get("audits") or [])
+                if saved:
+                    with reactive.isolate():
+                        _notify("This recipe on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session Management panel. "
+                                "To start a fresh session, delete this session there and load the data again.", type="message", duration=15)
             _provenance_told["keys"] = None
         except Exception as exc:
             with reactive.isolate():

@@ -390,6 +390,10 @@ class SessionManager:
                 register = kept
         if register is None:
             found = sr.find_registers(self.root, recipe_id, data_hash)
+            if len(found) > 1:
+                # one session per recipe and main data (small point 3): more than one is an error state, told plainly, never a choice made in silence
+                names = ", ".join(f"{r.get('label') or r['session_id']} (last used {str(r.get('last_used') or '')[:10] or 'unknown'})" for r in found)
+                raise DuplicateSessions(f"More than one session of the recipe {recipe_id} on this data is stored: {names}. Delete the ones you do not need in the Session Management panel.")
             register = found[0] if found else None
         if register is None:
             register = sr.new_register(recipe_id, recipe_sha256, files)
@@ -552,8 +556,14 @@ class SessionManager:
                 t3_ghosts, skipped = self.scan_t3_ghosts(folder.name)
                 unreadable += [{"session_id": folder.name, "name": item["name"], "reason": item["reason"], "kind": "save"} for item in skipped]
                 latest_t3 = t3_ghosts[0].get("saved_at", "") if t3_ghosts else ""
+                steps = len({n.get("id") for n in (t3_ghosts[0].get("audit_pipeline") or [])}) if t3_ghosts else 0
+                files = (register.get("main_data") or {}).get("files") or {}
                 sessions.append({
                     "session_id": register.get("session_id", folder.name),
+                    "data_names": [f"{rec.get('original_name') or table} ({rec.get('date') or 'no date'})" for table, rec in sorted(files.items())],
+                    "data_size": sum(int(rec.get("size") or 0) for rec in files.values()),
+                    "steps": steps,
+                    "last_used": register.get("last_used", ""),
                     "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
                     "data_analysis_recipe_sha256": register.get("data_analysis_recipe_sha256", ""),
                     "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
@@ -781,6 +791,10 @@ _SESSION_IMPORT_KEYS = ("max_zip_mb", "max_unpacked_mb")
 
 class SessionImportRefused(ValueError):
     """The zip was refused before anything was written; the text is for the user (D-0050)."""
+
+
+class DuplicateSessions(RuntimeError):
+    """More than one stored session holds the same recipe and the same main data (an imported copy kept beside the original): the app does not choose between them."""
 
 
 class SessionIdExists(Exception):

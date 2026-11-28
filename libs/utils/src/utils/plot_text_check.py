@@ -23,7 +23,6 @@ variable must then be a column, exactly).
 import re
 from typing import Any, Iterable, List, Optional, Tuple
 
-from utils.formula_check import smoother_formula_problems
 
 # One source of the refusal of a function curve written as text (D-0273, D-0274; PROVISIONAL wording, Eve may reword).
 # The check and the drawing both read these two names.
@@ -145,6 +144,9 @@ def layer_text_problems(component: str, params: Any, columns: Optional[Iterable[
         return []
     problems: List[TextProblem] = []
     if "formula" in params:
+        # imported here: formula_check imports Polars, and the recipe graph and the lineage walk read the facet functions of this
+        # module and must import no Polars (test_L076); only a smoother formula needs it
+        from utils.formula_check import smoother_formula_problems
         for message in smoother_formula_problems(params["formula"]):
             what, suggestion = _split(message)
             problems.append(("formula", f"the formula {params['formula']!r} is refused: {what}" if isinstance(params["formula"], str)

@@ -11,6 +11,11 @@
 - **documents:** `.claude/design/spaces/BLUEPRINT.md`, `.claude/knowledge/blueprint_architect_ux_spec.md`
 - **consumed_by:** `.claude/knowledge/architecture_decisions.md`
 
+## `.claude/knowledge/test_quality_register.md`
+- **Role:** `meta`
+- **provides:** `rule:test_quality_register`
+- **consumed_by:** `ruff.toml`
+
 ## `.claude/rules/rules_agent_channel.md`
 - **Role:** `meta`
 - **provides:** `rule:agent_channel`

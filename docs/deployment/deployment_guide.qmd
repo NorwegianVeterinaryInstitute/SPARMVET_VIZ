@@ -46,7 +46,6 @@ project_root: "/data/sparmvet/amr_pipeline/"
 locations:
   raw_data:      "inputs/"
   data_analysis_recipes:     "data_analysis_recipes/"
-  cache:  "parquet/"
   user_data: "sessions/"
   gallery:       "gallery/"
 
@@ -70,7 +69,6 @@ project_root: "/tmp/sparmvet_irida_cache/"
 locations:
   raw_data:      "inputs/"
   data_analysis_recipes:     "data_analysis_recipes/"
-  cache:  "parquet/"
   user_data: "sessions/"
   gallery:       "gallery/"
 
@@ -212,16 +210,15 @@ This isolation means that a bug in one pipeline's data or data analysis recipe c
 
 ---
 
-# 5. The Five Data Locations
+# 5. The Four Data Locations
 
-Every deployment defines the same five locations. All paths are relative to `project_root`.
+Every deployment defines the same four locations. All paths are relative to `project_root`.
 
 | Key | Purpose | Typical subdirectory |
 |---|---|---|
 | `raw_data` | Raw input files (TSV, Excel, VCF) before ingestion | `inputs/` |
 | `data_analysis_recipes` | Pipeline YAML data analysis recipes and wrangling steps | `data_analysis_recipes/` |
-| `cache` | Tier 1 and Tier 2 Parquet caches (computed by the engine) | `parquet/` |
-| `user_data` | User exports (zip bundles), session saves, Tier 3 artifacts | `sessions/` |
+| `user_data` | The user's place. The app builds ONE folder in it, `SPARMVET-VIZ_APP` (sessions, stored tables, logs, imports) and writes nothing else | `sessions/` |
 | `gallery` | Pre-rendered gallery examples and YAML example clones | `gallery/` |
 
 `cache` and `user_data` are written by the app. The others are read-only from the app's perspective (the pipeline or admin populates them). Ensure filesystem permissions reflect this.
@@ -260,7 +257,7 @@ These two settings are **orthogonal**: a `pipeline-static` app features can poin
 For any deployment context, an admin must:
 
 1. **Write the deployment file** — copy the template, fill in paths, set `deployment_type`, `default_data_analysis_recipe`, and `default_app_features`.
-2. **Ensure data directories exist** — create the five location paths under `project_root` and set appropriate permissions.
+2. **Ensure data directories exist** — create the four location paths under `project_root` and set appropriate permissions.
 3. **Place the initial data analysis recipe** — put the pipeline YAML data analysis recipe(s) in `locations.data_analysis_recipes`.
 4. **For IRIDA**: ensure `SPARMVET_IRIDA_TOKEN` is injected at container launch by IRIDA; do not put tokens in the deployment file.
 5. **For Galaxy**: bundle the deployment file inside the Docker image (or mount it), and reference it in the tool XML wrapper.

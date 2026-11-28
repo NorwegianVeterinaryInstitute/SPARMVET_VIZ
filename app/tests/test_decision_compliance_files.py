@@ -88,8 +88,11 @@ FILES_WITH_THE_RULE = ["CLAUDE.md", ".claude/workflows/agent_dispatch_howto.md",
                        ".claude/rules/rules_agent_channel.md", ".claude/agents/coordinator.md", ".claude/agents/builder.md",
                        ".claude/agents/builder-opus.md", ".claude/agents/reviewer.md", ".claude/agents/scribe.md", ".claude/agents/scout.md"]
 # the files where the limit is about a brief or a report (her point 2) and the files where it is about the handoff or the channel (D-0160)
-HER_154 = ["CLAUDE.md", ".claude/workflows/agent_dispatch_howto.md", ".claude/workflows/decision_compliance.md", ".claude/agents/coordinator.md",
-           ".claude/agents/builder.md", ".claude/agents/builder-opus.md", ".claude/agents/reviewer.md", ".claude/agents/scribe.md", ".claude/agents/scout.md"]
+HER_154 = ["CLAUDE.md", ".claude/workflows/agent_dispatch_howto.md", ".claude/workflows/decision_compliance.md", ".claude/agents/coordinator.md"]
+# the worker agent files carry the rule reformulated with its number (Eve, 2026-11-28: no verbatim quotes of her in every file)
+WORKER_154 = [".claude/agents/builder.md", ".claude/agents/builder-opus.md", ".claude/agents/reviewer.md", ".claude/agents/scribe.md",
+              ".claude/agents/scout.md"]
+WORKER_154_SENTENCE = "Stay concise, do not sacrifice clarity (D-0154)."
 HER_160 = ["CLAUDE.md", ".claude/workflows/decision_compliance.md", ".claude/rules/rules_agent_channel.md"]
 
 
@@ -107,6 +110,8 @@ def test_the_rule_is_her_words_with_their_number_in_every_file_that_used_to_stat
     for rel in HER_154:
         text = read(rel)
         assert HER_WORDS_154 in text and "D-0154" in text, rel
+    for rel in WORKER_154:
+        assert WORKER_154_SENTENCE in read(rel), rel
     for rel in HER_160:
         text = read(rel)
         assert HER_WORDS_160 in text and "D-0160" in text, rel

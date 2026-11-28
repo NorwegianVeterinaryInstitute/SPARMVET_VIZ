@@ -36,6 +36,8 @@ Written 2026-11-28 by task `cline-ruff-gate` (builder Cline), on branch `task/cl
 | `libs/utils/tests/test_pipeline_error.py:73` | same | `FrozenInstanceError` | `face55ef` |
 | `libs/utils/tests/test_table_compare.py:490` | same | `FrozenInstanceError` | `face55ef` |
 | `libs/viz_factory/tests/test_component_engine_field.py:77` | same | `ComponentParameterError` | `face55ef` |
+| `libs/viz_factory/src/viz_factory/scales/__init__.py:1` (was a star import with `# noqa: F403`; row moved from the noqa section, decision D1 of Eve, 2026-11-28) | star import of `core`, as a noqa row | `from viz_factory.scales import core`, the form of `geoms`, `themes`, `facets`; no noqa. `core.py` still runs, 191 components registered before and after (script `tmpAI/cline/scales_names.py`); the 136 names that left the namespace are read by no file | `edf082b2` |
+| `app/tests/test_ui_scenarios.py:33` `test_negative_scenarios_adr034` (row moved from 5c, decision D2 of Eve, 2026-11-28) | asserted only that a typo column is absent from a DataFrame built in the test | calls `VizFactory().render` with `y` mapped to the typo `growt` and asserts the exact `VisualizationError` message, the tip `write 'growth' (the closest column)`, the no-close-match tip, and that the right name draws (ADR-034, `rules_verification_testing.md` section 7). Break tests: no close-match search and no column check each made it fail | `33277330` |
 
 Also in stage 1 (not test faults): `libs/utils/src/utils/recipe_check.py:1091` loop variable renamed, F402 (`d79656ce`); `app/tests/test_export_report_texts.py:194` zero-width space written as `\u200b`, PLE2515 (`b4f9237a`).
 
@@ -50,7 +52,6 @@ B023 (closure in a loop): in each row the closure is called in the same loop ite
 | `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py:450`, `:451`, `:452`, `:453`, `:454`, `:457`, `:458` | B023 | `call` is defined and called twice inside the same iteration |
 | `app/handlers/export_handlers.py:1456` | F821 | `"pl.DataFrame"` is a string annotation of a local variable, never evaluated (module has `from __future__ import annotations`) |
 | `libs/utils/tests/test_formula_reads_no_outside_data.py:211`, `:214`, `:215`, `:216`, `:217`, `:221` | F821 | names inside string annotations of the stand-in class `FutureExpr`; the test reads that text on purpose |
-| `libs/viz_factory/src/viz_factory/scales/__init__.py:1` | F403 | **new in this task: stage 1 did not select F403.** `from viz_factory.scales.core import *` runs `core.py`, which registers the scale components; `scales` is imported for that effect (`test_deco2_components.py:25`, `viz_factory_integrity_suite.py:27`). The sibling packages `geoms`, `themes`, `facets` write `from viz_factory.<x> import core`. Question for Eve: replace the star import by `from viz_factory.scales import core`? |
 
 Count: the 24 judged in stage 1 are 15 B023 hits (11 lines) and 9 F821 hits (7 lines); the F403 line is a 25th hit, judged here.
 
@@ -92,7 +93,6 @@ Scan script: `tmpAI/cline/find_fake_tests.py` (read-only, `--help` explains it; 
 
 | File:line | What looks weak | Status |
 |---|---|---|
-| `app/tests/test_ui_scenarios.py:33` `test_negative_scenarios_adr034` | has assertions (so the scan did not list it), but they only check that a typo column name is not in a DataFrame built inside the test; no library code is called, so the ADR-034 "heuristic" it names is not tested | **confirmed: tests nothing of the app** (read at lines 33-47) |
 | `libs/connector/tests/test_connectors.py:137`, `:194` | `fetch_data()` is a no-op and the test only calls it | to be checked: is "must not raise" enough, or compare state before and after |
 | `app/tests/test_shiny_smoke_blueprint.py:402` `test_save_internal_does_not_crash` | clicks a hidden button by JS and checks only that no error text appears; it does not check that anything was saved | to be checked (browser test) |
 

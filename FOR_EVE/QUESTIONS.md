@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added; earlier: her answers of 2026-11-29 recorded: Q-036 and Q-037 answered and removed from this list, D-0757 to D-0759; Q-038 answered in the ledger, D-0760 to D-0765, its text still to be rewritten; Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input, not numbered; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added; earlier: her answers of 2026-11-29 recorded: Q-036 and Q-037 answered and removed from this list, D-0757 to D-0759; Q-038 answered in the ledger, D-0760 to D-0765, its text still to be rewritten; Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -17,6 +17,7 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-035 three parked branches: delete trial/path-check and trial/axis-text; carry the facet fix first, then delete task/audit-slice1-effects-log: D-0749.
 - Q-036 rows that look doubled after a join (the hit steps before the join are missing): best hit per sample and gene before the join (identity above 90, overlap above 80), and identity and overlap shown after the join: D-0757, D-0758.
 - Q-037 the VirulenceFinder `polars_unique` step: removed: D-0759.
+- Q-038 the recipe with a bug (option a), the named default recipe with a bug (option b), the data checked only when the user chooses a recipe and its data: D-0766 to D-0768; the rule for rules overwritten by a decision: D-0769.
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -27,44 +28,23 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 1 (Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 29.
+Counts: group 1 = 0, HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 28.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-### Q-038. Two points your answer leaves open: a recipe with a bug, and a named default recipe
-- **What is now decided (D-0760 to D-0765), for your check.** A recipe is never removed from the list because of its data. A missing file means the recipe waits for it: it is listed and, when chosen, says which file it needs. A wrong file (a column missing, a value that cannot take its type) is reported as a problem of the FILE, saying what is wrong with it and where to look. It is not reported as "recipe refused". HOME no longer opens a recipe by itself when its data appears. The empty choice "Choose a data analysis recipe" is always in the selector, so the user can always go back to it. The D1 + D2 branch will be changed to this.
-- **Open point 1. A recipe with a bug.** Its structure check fails, an included file is missing, there is a YAML error, or a plot cannot be drawn at opening. Such a recipe cannot work until it is fixed. It is not a data problem.
-  - a. As today (ADR-094): it is not in the list. It is shown under the selector with its reason and the contact person. Pro: built and tested; nobody chooses a recipe that cannot open. Con: an exception to "a recipe stays in the list".
-  - b. It stays in the list, marked "has an error". Choosing it shows the error and the contact, and the user goes back to the empty choice. Pro: one rule for all recipes. Con: a choice that always fails; a small change.
-  - Recommendation: a. The rule "never removed" was about data. A bug is shown, with its reason, at the same place.
-- **Open point 2. A recipe named by the deployment as the default, which has a bug.**
-  - a. As today: HOME opens the first recipe that works instead. Con: it silently opens a recipe other than the one named.
-  - b. HOME opens on the empty choice and shows the error of the named recipe. Pro: nothing opens that nobody chose; matches "back to the empty choice".
-  - c. The app does not start (as today when the selector is hidden). Con: one broken recipe stops everything.
-  - Recommendation: b. When the selector is hidden, c stays (there is no other choice for the user).
-- **Open point 3 (small).** The data check runs every 2 seconds and opened a recipe when its data appeared. That opening is removed (D-0762). Recommendation: remove the 2-second check too. The data is then checked when the user chooses a recipe and its data. Say if you want the list to update by itself when a file appears.
-- **Waits for it.** The change of the D1 + D2 branch, its full browser run and its merge, then S5. The rewording of ADR-094 and of the rule page (section 11a) follows your answer.
-
-
-(Section 1 holds one open question: Q-038.)
+(Section 1 is empty.) 
 
 ---
 
 ## 2. HOME
 
 ### Q-007. Where the form that builds a filter condition lives (step bar)
-- **What.** The step bar (above the preview title) holds "Try", the places, the mark, the reason and "Add to audit pipeline". The form that builds the condition (column, operator, value, "+ Add") could not be moved into it: it stays in the Filters panel on the left. Moving it at each mode switch made the browser report duplicate elements.
-- **Why it matters.** D-0663 says the bar carries the condition. As built, you build the condition on the left and try it in the bar.
-- **Options.**
-  - a. Leave as built. Pro: works, tested. Con: two places for one step.
-  - b. One form in the bar in BOTH modes; the Filters panel says one line. Pro: one place; cleanest. Con: changes Exploration (its form moves above the table).
-  - c. A two-step mount at each mode switch. Pro: keeps both screens as they are. Con: about one more session, slower at the switch, risk for the typed value.
-- **Recommendation.** a, use it in your manual test, then choose; b is cleanest if you accept the change in Exploration.
-- **Waits for it.** Nothing builds on it; your manual test.
-
-@eve: Cant we have all in the left panel instead (was build like that before) - That would allow to work in both modes. With gating of what is activated when in audit mode only and depending if we are active in the audit panel? The try would be eg. try audit?   
+- **Your proposal (recorded 2026-11-29, not numbered: a proposal waiting for your confirmation is not a decision; listed in the ledger's "Asked, not decided").** Everything that creates an audit step goes back into the left Filters panel, as before the step bar: the condition form in both modes; in Audit mode only, the button "Try audit", the places, the "User verified" marks, the reason and "Add to audit pipeline". The step bar above the table is removed.
+- **What it changes.** Pro: one place for the whole step; the form is mounted once, so the duplicate-element problem of the step bar is gone; Exploration keeps its form where it is. Con: the left panel is narrow (17 % of the window, 190 to 340 px, wider if you drag it): the list of places and the reason box will be narrow, and the result of a trial is far from the table it changes. It replaces the step bar of D-0663, so the step bar is removed. The band that says what is shown can stay above the table, as information only.
+- **Recommendation.** Yes: build it, with the band kept above the table and the column drop tried from the same panel.
+- **Answer needed.** Yes or no, and whether the band stays above the table.   
 
 ### Q-008. One plot id, how widely unique? Two versions of one recipe side by side
 - **What.** A plot id is unique across the recipes of a deployment, enforced (D-0534). A saved recipe carries its date and old dated recipes stay beside the new one (D-0390, D-0393). Two versions of one recipe repeat every plot id, and the audit recipe of an export repeats its original's ids.
@@ -75,6 +55,10 @@ Counts: group 1 = 1 (Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-0
   - c. Decide it inside the open study of where recipes are saved (D-0394); until then a.
 - **Recommendation.** c, and keep the stricter test. Reason: one decision for names, places and ids.
 - **Waits for it.** Merge of the plot-id check into the app.
+
+**2026-11-29.** Your questions are recorded (in the ledger's "Asked, not decided" list, no number yet: a question is not a decision). A study now explains, in plain words, where a plot id is fixed today and why it must be unique, and gives options, including ids fixed at the session level. The answer will come here.   
+
+
 
 ### Q-009. A duplicated id in the metadata doubles rows without a word
 - **What.** The metadata is joined onto a data table with a left join. If the metadata holds the same id twice, every row of that id is doubled (measured: 3 rows became 5). The id checks look for missing ids only.

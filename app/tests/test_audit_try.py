@@ -53,7 +53,7 @@ def test_all_the_places_chosen_when_the_place_shown_is_among_them_in_the_order_c
 
 def test_a_selection_that_does_not_hold_the_place_shown_is_refused_in_the_words_of_show_your_selection_first(world):
     places, problem = trial_places("T1:ResFinder", ["T1:MLST"], world.graph, world.lineage)
-    assert places == () and problem.startswith("Show your selection first") and problem.endswith("Nothing was tried."), problem
+    assert places == () and problem.startswith("First clicked shown, 1 other place not shown. Select individually to show.") and problem.endswith("Nothing was tried."), problem
 
 
 def test_two_places_on_one_path_the_metadata_and_nothing_shown_are_refused_in_plain_words(world):
@@ -172,11 +172,11 @@ def test_a_step_that_cannot_run_shows_its_plain_error_and_nothing_else(world, tm
 
 # -- the words of the three states and of Compare ----------------------------------------------------------------------
 def test_the_three_states_are_told_in_words_and_compare_beside_a_trial_says_which_pane_is_which():
-    assert TRIAL_WORDS == STATE_WORDS[TRIAL] and "Not applied, not saved, not exported" in TRIAL_WORDS
+    assert TRIAL_WORDS == STATE_WORDS[TRIAL] and "Nothing applied, saved, nor exported" in TRIAL_WORDS
     assert compare_right_label() == TRIAL_WORDS
     assert compare_left_label(True, False) == "Before this step: your applied steps"
     assert "no earlier step" in compare_left_label(False, False) and "same as the original" in compare_left_label(False, False)
-    assert compare_left_label(True, True) == compare_left_label(False, True) == "Original (as read)"
+    assert compare_left_label(True, True) == compare_left_label(False, True) == "Original Recipe"
     assert band_trial_line("original", True) == NOT_CHANGED == band_trial_line("audited", True)
     assert band_trial_line(TRIAL, True) == "" and band_trial_line("original", False) == ""
 

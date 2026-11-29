@@ -9,7 +9,7 @@ This module holds the small decisions around that, so that they can be tested wi
 
 - `request_to_show(requested, chosen, graph, lineage)`: which place a "Show" or a "Show selection" shows, or why nothing is shown (`ShowOutcome`). A stale id, the metadata, a place that cannot be chosen
   never raises: it is a plain sentence (the same refusals as `audit_place_view.viewed`).
-- `others_chosen(chosen, shown_place)`: how many chosen places are not the one shown (the band says "N other places chosen, not shown").
+- `others_chosen(chosen, shown_place)`: how many chosen places are not the one shown (the band says "First clicked shown, N other places not shown. Select individually to show.").
 - `band_lines(...)`: the words of the band above the preview.
 - `open_subtab_of(viewed)`: the open plot of Audit mode (the plot shown, "" while a table is shown), `plot_area_title(name)` and `table_shown_lines(name, plots)`: the words of the plot area; `table_shown_in_panel(place)` and `unlisted_pending_line(...)`: what the right panel needs.
 - `selection_problem(chosen, shown_place)`: "Show your selection first" when the places chosen do not include the place shown (item 9 of the brief; PROVISIONAL, see the handler for where it is asked).
@@ -20,7 +20,7 @@ order of the clicks).
 Consumed by: app/handlers/lineage_handlers.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/audit_stack.py, app/tests/test_audit_shown.py. If deleted: HOME's Audit mode has no shown item.
 
 # @deps
-# provides: function:request_to_show, function:others_chosen, function:band_lines, function:selection_problem, function:open_subtab_of, function:table_shown_in_panel, function:plot_area_title, function:table_shown_lines, class:ShowOutcome, constant:CHOOSE_FIRST, constant:SHOW_SELECTION_FIRST
+# provides: function:request_to_show, function:others_chosen, function:band_lines, function:selection_problem, function:open_subtab_of, function:table_shown_in_panel, function:plot_area_title, function:table_shown_lines, class:ShowOutcome, constant:CHOOSE_FIRST
 # consumes: app/modules/audit_place_view.py (viewed, TableFacts), libs/utils/src/utils/lineage_data.py (Lineage), libs/utils/src/utils/recipe_graph.py (RecipeGraph)
 # consumed_by: app/handlers/lineage_handlers.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/audit_stack.py, app/tests/test_audit_shown.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0653, D-0654, D-0655, D-0657)
@@ -36,8 +36,6 @@ from utils.lineage_data import Lineage
 from utils.recipe_graph import RecipeGraph
 
 CHOOSE_FIRST = "Choose a place in Path of the data first. Nothing was shown."
-SHOW_SELECTION_FIRST = ("Show your selection first: the place you chose is not the table shown, and the condition was built on the table shown. "
-                        "Press Show beside the place, then build the condition on it. Nothing was tried.")
 
 
 @dataclass(frozen=True)
@@ -92,16 +90,16 @@ def band_lines(name: str, facts: TableFacts, others: int = 0, from_open_plot: Op
 
 
 def _others_words(n: int) -> str:
-    return f"{n} other place{'' if n == 1 else 's'} chosen, not shown."
+    return f"First clicked shown, {n} other place{'' if n == 1 else 's'} not shown. Select individually to show."
 
 
 def selection_problem(chosen: Sequence[str], shown_place: Optional[str]) -> Optional[str]:
-    """None when the places chosen are consistent with the place shown (nothing chosen, or the shown place is among them); else `SHOW_SELECTION_FIRST`. A condition is built on the table
+    """None when the places chosen are consistent with the place shown (nothing chosen, or the shown place is among them); else the band wording (D-0803: "First clicked shown, N other places not shown. Select individually to show.") and "Nothing was tried.". A condition is built on the table
     shown, so a confirmation that names other places than the one shown asks the user to show them first (PROVISIONAL, the design page's recommendation (a): D-0655 point 5)."""
     chosen = [c for c in dict.fromkeys(chosen) if c]
     if not chosen or shown_place in chosen:
         return None
-    return SHOW_SELECTION_FIRST
+    return f"{_others_words(len([c for c in chosen if c != shown_place]))} Nothing was tried."
 
 
 

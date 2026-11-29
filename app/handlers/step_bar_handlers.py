@@ -4,7 +4,7 @@ Two-Category Law (ADR-045): this module holds @render.* only. The words and the 
 `app/handlers/trial_handlers.py`; the form of a condition stays in the Filters panel (`app/handlers/filter_and_audit_handlers.py`; see "WHY THE FORM STAYS" below).
 
 WHAT THE USER SEES (Audit mode only). A bar with the data preview, in a region labelled "Create an audit step", in the order the user meets it:
-  1. what it acts on: the band `shown_band_ui`, mounted by the bar (the item shown with its tag as the lineage writes it, its state original / audited / TRIAL, "N other places chosen, not shown" with their names on hover);
+  1. what it acts on: the band `shown_band_ui`, mounted by the bar (the item shown with its tag as the lineage writes it, its state original / audited / TRIAL, "First clicked shown, N other places not shown. Select individually to show." with their names on hover);
   2. the plain switch "Step to create": Condition on rows | Drop columns (one kind at a time, D-0672);
   3. the step being built, in words: for a condition, the staged rows (built in the Filters panel of the left column); for a drop, the columns deselected in the column chooser, named;
   4. the button Try, with the one plain line that says why it is off when it is off;

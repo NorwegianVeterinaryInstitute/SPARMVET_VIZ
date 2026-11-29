@@ -19,10 +19,10 @@ What a person does and sees, on the demo `1_test_data_ST22_dummy`:
 - "Table to view" exists in Exploration with its own choice, is absent in Audit mode, and Exploration keeps its choice;
 - Path of the data is open when Audit mode is entered; with nothing shown the band names the open plot's Result data (T3);
 - a choice changes nothing (band, title, preview rows, columns); the chosen place is listed with Show; Show changes all of them, and the column chooser and the filter form hold that table's columns;
-- two places in two graphs: "Show selection" shows the first clicked and the band says "1 other place chosen, not shown"; clicking in the other order shows the other;
+- two places in two graphs: "Show selection" shows the first clicked and the band says "First clicked shown, 1 other place not shown"; clicking in the other order shows the other;
 - a table no plot reads says so; a plot node shows its Result data (there are no plot tabs in Audit mode, slice 3b: `test_audit_one_plot_browser.py`);
 - a staged condition survives showing the same table again and is cleared, with a notice, when another table is shown;
-- a selection that is not the table shown is refused at "Try" of the Filters panel with "Show your selection first", and nothing is tried;
+- a selection that is not the table shown is refused at "Try" of the Filters panel with "Select individually to show", and nothing is tried;
 - leaving Audit mode forgets the shown item; entering it again shows the open plot's table;
 - pipeline-exploration-simple (no audit): no band, no lineage, the data choice is there.
 
@@ -156,7 +156,7 @@ def test_path_of_the_data_is_open_on_entering_audit_and_nothing_shown_means_the_
     wait_preview_rows(page, tables["amr_heatmap"].height, timeout=60_000)
     expect(_line(page, "T3:amr_heatmap")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
     expect(_line(page, "T3:amr_heatmap").locator(".spv-lin-shown")).to_have_text("shown")
-    assert "Original (as read)" in _band(page)
+    assert "Original Recipe" in _band(page)
 
 
 @NEEDS_AUDIT
@@ -169,7 +169,7 @@ def test_choosing_changes_nothing_and_show_changes_the_preview_the_title_the_cho
     _wait_shiny(page)
     page.wait_for_timeout(1500)
     assert (_band(page).split("\n")[0], _title(page), preview_rows(page)) == before, "choosing only stages: what is shown does not change"
-    assert _band(page).endswith("1 other place chosen, not shown."), "the band only says that a place is chosen and not shown"
+    assert _band(page).endswith("1 other place not shown. Select individually to show."), "the band only says that a place is chosen and not shown"
     assert _chooser_columns(page) == tables["amr_heatmap"].columns
     staged = page.locator("#lineage_root .spv-lin-staged-line")
     expect(staged).to_have_count(1)
@@ -179,7 +179,7 @@ def test_choosing_changes_nothing_and_show_changes_the_preview_the_title_the_cho
     page.locator("#lineage_root .spv-lin-show[data-place='T1:ResFinder']").click()
     _wait_shiny(page)
     expect(page.locator("#shown_band_ui")).to_contain_text("Shown: ResFinder: Table, T1", timeout=30_000)
-    assert "Original (as read)" in _band(page) and "No audit step has been added yet" in _band(page)
+    assert "Original Recipe" in _band(page) and "No audit step has been added yet" in _band(page)
     expect(page.locator("#home_data_preview_title")).to_contain_text("ResFinder: Table, T1", timeout=15_000)
     wait_preview_rows(page, tables["ResFinder"].height, timeout=60_000)
     _wait_columns(page, tables["ResFinder"].columns)
@@ -226,7 +226,7 @@ def test_show_selection_shows_the_first_place_clicked_and_counts_the_others(read
         expect(page.locator("#lineage_root .spv-lin-staged-line")).to_have_count(2)
         names = page.eval_on_selector_all("#lineage_root .spv-lin-staged-line .spv-lin-staged-name", "els => els.map(e => e.textContent)")
         assert names[0] == page.evaluate("(id) => JSON.parse(document.querySelector('#lineage_root script').textContent).nodes.find(n => n.id === id).line", order[0]), "the list keeps the order of the clicks"
-        expect(page.locator("#shown_band_ui")).to_contain_text("chosen, not shown", timeout=15_000)      # the server has the choice (it says how many places are staged)
+        expect(page.locator("#shown_band_ui")).to_contain_text("other place", timeout=15_000)      # the server has the choice (it says how many places are staged)
         page.locator("#lineage_root .spv-lin-showsel").click()
         _wait_shiny(page)
         first_name = page.evaluate("(id) => JSON.parse(document.querySelector('#lineage_root script').textContent).nodes.find(n => n.id === id).line", order[0])
@@ -235,7 +235,7 @@ def test_show_selection_shows_the_first_place_clicked_and_counts_the_others(read
         except AssertionError:
             notes = page.locator("#shiny-notification-panel").inner_text() if page.locator("#shiny-notification-panel").count() else ""
             raise AssertionError(f"order {order}, the band says {_band(page)!r}, the notices say {notes!r}")
-        expect(page.locator("#shown_band_ui")).to_contain_text("1 other place chosen, not shown.")
+        expect(page.locator("#shown_band_ui")).to_contain_text("First clicked shown, 1 other place not shown. Select individually to show.")
         expect(_line(page, order[0])).to_have_class(re.compile(r"\bshown\b"))
         expect(_line(page, order[1])).not_to_have_class(re.compile(r"\bshown\b"))
 
@@ -275,7 +275,7 @@ def test_a_selection_that_is_not_the_table_shown_is_refused_at_try(ready: Page, 
     page.evaluate("() => document.querySelectorAll('#shiny-notification-panel .shiny-notification-close').forEach(b => b.click())")
     page.locator("#step_try").click()
     _wait_shiny(page)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Show your selection first", timeout=15_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Select individually to show", timeout=15_000)
     assert page.locator(".spv-trial-panel").count() == 0, "no trial is made"
     assert _staged_rows(page) == 1, "the condition is kept: nothing was tried"
     page.evaluate("() => document.querySelectorAll('#shiny-notification-panel .shiny-notification-close').forEach(b => b.click())")

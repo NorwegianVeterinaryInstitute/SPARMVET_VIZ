@@ -12,7 +12,7 @@ and for the last test `SPARMVET_DATA_ANALYSIS_RECIPE=1_test_data_ST22_dummy SPAR
 What a person does and sees, on the demo `1_test_data_ST22_dummy` (Audit mode):
 - tries a condition at ResFinder (tier 1), sees the mark "User verified" under the place and "0 of 1 place user verified"; "Add to audit pipeline" is disabled and one line says why; ticking the mark
   and typing the reason keep the trial and the mark; with a reason the button is enabled; Add writes the step: one notice, the trial is gone (its folder empty), the right panel lists the step with
-  "Written at ResFinder: Table, T1" and "User verified", the table shown says "Audited: your applied steps" and has the rows an independent count gives, the plot built from it equals a fresh audit
+  "Written at ResFinder: Table, T1" and "User verified", the table shown says "Audited: Steps applied to Recipe" and has the rows an independent count gives, the plot built from it equals a fresh audit
   copy with the step appended; the session file (ghost save on) holds the step with its mark and its reason; the bin removes it and the session file no longer holds it;
 - two places chosen, one marked: the step is written at BOTH (D-0669), the cards say "User verified" and "not marked as verified";
 - a double click adds the step once; changing the condition ends the trial and the marks start again at zero; a Restore of the session brings the added step back with its mark, and does NOT bring back
@@ -118,7 +118,7 @@ def test_add_after_the_mark_and_the_reason_writes_the_step_and_it_equals_a_fresh
     expect(page.locator(CARDS)).not_to_contain_text("PENDING")
     assert page.locator("#audit_pending_badge_ui").count() == 0 and page.locator(".audit-pending-badge").count() == 0, "FLOW-3: there is no Pending badge any more"
     wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Audited: your applied steps")
+    expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied to Recipe")
     expect(page.locator("#shown_band_ui")).not_to_contain_text("TRIAL")
     audited = world.audit().table_lazy(RECIPE, "ResFinder", "T1", [world.node(place="T1:ResFinder", params={"column": "identity", "op": "lt", "value": tables["threshold"], "na": "remove", "dtype": "Float64"})], world.plans)
     assert audited.collect().height == tables["kept_resfinder"], "the table shown equals a fresh computation of the audit copy with the step appended"

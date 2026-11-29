@@ -1967,7 +1967,7 @@ def define_server(input, output, session, *,
             lines = lines + (extra,)
         # the names of the other places chosen are the hover text of the line that counts them (information; the rule "Show your selection first" stays)
         others_names = ", ".join(_place_name(c) for c in dict.fromkeys(chosen) if c != shown.place) if others else ""
-        spans = [ui.tags.span(line, class_="spv-shown-band-line", title=others_names) if (others_names and "chosen, not shown" in line) else ui.tags.span(line, class_="spv-shown-band-line") for line in lines]
+        spans = [ui.tags.span(line, class_="spv-shown-band-line", title=others_names) if (others_names and "other place" in line) else ui.tags.span(line, class_="spv-shown-band-line") for line in lines]
         return ui.div(*spans, class_="spv-shown-band" + (" spv-shown-band-trial" if facts.state == TRIAL else ""), role="status")
 
     @output

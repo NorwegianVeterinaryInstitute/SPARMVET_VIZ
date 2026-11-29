@@ -443,8 +443,8 @@ def with_trial(readers, trial_table=None, trial_plot=None):
 
 
 def test_the_words_of_the_three_states_are_the_proposed_ones_and_use_the_owners_names():
-    assert STATE_WORDS == {"original": "Original (as read)", "audited": "Audited: your applied steps",
-                           "trial": "TRIAL: with the step you are trying. Not applied, not saved, not exported."}
+    assert STATE_WORDS == {"original": "Original Recipe", "audited": "Audited: Steps applied to Recipe",
+                           "trial": "TRIAL: Nothing applied, saved, nor exported."}
     for text in STATE_WORDS.values():
         assert "plot data" not in text.lower() and "plot's table" not in text.lower()
 
@@ -457,11 +457,11 @@ def test_a_table_place_shows_the_three_states_original_audited_and_trial(world):
     trial = lambda t, tier: (asked.append((t, tier)), tried)[1]
     # no applied step, no trial reader: the original
     frame, facts = table_for(shown, readers_of(world, []))
-    assert facts.state == "original" and facts.words == "Original (as read)" and frame.collect().equals(original)
+    assert facts.state == "original" and facts.words == "Original Recipe" and frame.collect().equals(original)
     # an applied step: audited
     nodes = [world.node(place="T1:ResFinder", value=world.victim)]
     frame, facts = table_for(shown, readers_of(world, nodes))
-    assert facts.state == "audited" and facts.words == "Audited: your applied steps" and world.victim not in frame.collect()["sample_id"].to_list()
+    assert facts.state == "audited" and facts.words == "Audited: Steps applied to Recipe" and world.victim not in frame.collect()["sample_id"].to_list()
     # a trial reader that answers: the trial wins over the audited table, with or without an applied step
     for committed in ([], nodes):
         frame, facts = table_for(shown, with_trial(readers_of(world, committed), trial_table=trial))

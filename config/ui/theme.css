@@ -1314,6 +1314,12 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 /* ── 30. HOME mode row and Compare line (slice 1, 2026-11-26; PROVISIONAL) ──── */
 /* The row beside the recipe title: the title is cut with an ellipsis before the control ever wraps; the control stays at the right, also when the title is hidden. */
 .view-title-banner.spv-mode-row { padding: 8px 14px; margin-bottom: 8px; }
+/* MODE-ROW-REDRAW-1: the row is its own output above the theater, so the slot carries the 10px the theater container gives its content, and the container gives up its top 10px */
+.spv-mode-row-slot { padding: 10px 10px 0; box-sizing: border-box; }
+.theater-container-main.spv-below-mode-row { padding-top: 0 !important; }
+.spv-mode-row-line > #home_mode_title_ui { flex: 1 1 0; min-width: 0; }
+.spv-mode-row-line > #home_mode_title_ui .banner-title { display: block; }
+.spv-mode-row .spv-mode-row-line > #home_mode { margin-left: auto !important; }
 .spv-mode-row-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; }
 .spv-mode-row .banner-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 0; }
 .spv-mode-row-line > span:empty { flex: 1 1 0; }

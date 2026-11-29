@@ -4,29 +4,28 @@ Run (qa app features):
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_mode_row_redraw_browser.py -q
 
 # @deps
-# consumes: app/handlers/home_theater.py (the mode control `home_mode` is mounted inside the output `dynamic_tabs`; `_track_view_inputs`), app/tests/browser_view.py
+# consumes: app/handlers/home_theater.py (the output home_mode_row_ui holds the mode control; dynamic_tabs does not; `_track_view_inputs`), app/tests/browser_view.py, app/tests/test_shiny_data_import.py
 # doc: .claude/rules/ui_implementation_contract.md#14
 # @end_deps
 
 What a person sees on a slow machine: they click Audit, the page shows Audit for a moment, then jumps back to Exploration. The cause (ui_implementation_contract.md
-section 14, R4): the radio is mounted by `dynamic_tabs`, which reads the mode isolated. When that output is drawn from the server's old mode and the page applies it
-after the click, the new radio reports "exploration" and `_track_view_inputs` writes it back.
+section 14, R4): the control was mounted by `dynamic_tabs`, which reads the mode isolated. When that output is drawn from the server's old mode and the page applies it
+after the click, the new radio reports "exploration" and `_track_view_inputs` writes it back. The control is now mounted by `home_mode_row_ui`, which is drawn only when
+the row appears or goes, not when the theater is drawn again.
 
-The test makes the order deterministic: the server messages of a recipe change (a redraw of `dynamic_tabs` computed with the mode still Exploration) are held back,
-the click on Audit is made on the page that is still showing the old redraw, and then the held messages are let through in their order.
+The test makes the order deterministic: the server messages that follow an import of the recipe's own data file (a redraw of the theater computed with the mode still
+Exploration) are held back, the click on Audit is made on the page that still shows the old theater, and then the held messages are let through in their order.
 """
-import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401
-from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _wait_shiny
+from app.tests.test_shiny_data_import import OWN_FILE, _open_data_import
+from app.tests.test_shiny_smoke import _wait_shiny
 
-OTHER_RECIPE = "3_test_no_joins"
 
-
-@pytest.mark.xfail(strict=True, reason="MODE-ROW-REDRAW-1: the mode radio is mounted inside dynamic_tabs; the fix waits for the owner's choice of option")
-def test_a_click_on_audit_survives_a_redraw_computed_before_the_click(page: Page, shiny_app: ShinyAppProc):
+def test_a_click_on_audit_survives_a_redraw_of_the_theater_computed_before_the_click(page: Page, shiny_app: ShinyAppProc):
+    original = OWN_FILE.read_bytes()
     state = {"hold": False, "ws": None}
     held: list = []
 
@@ -43,26 +42,33 @@ def test_a_click_on_audit_survives_a_redraw_computed_before_the_click(page: Page
         server.on_message(from_server)
         state["ws"] = ws
 
-    page.route_web_socket("**/websocket/", handler)
-    _load_data_analysis_recipe(page, shiny_app.url)
-    page.wait_for_selector("#data_view", timeout=60_000)
-    _wait_shiny(page, 120_000)
-    page.wait_for_timeout(2_500)
+    try:
+        page.route_web_socket("**/websocket/", handler)
+        _open_data_import(page, shiny_app.url)
+        page.wait_for_selector("#data_view", timeout=60_000)
+        _wait_shiny(page, 120_000)
+        page.wait_for_timeout(2_500)
 
-    state["hold"] = True
-    page.locator("#data_analysis_recipe_id").select_option(OTHER_RECIPE)
-    for _ in range(240):                    # the redraw of the theater for the other recipe has been computed when its radio is in a held message
-        if any("name=\\\"home_mode\\\"" in m for m in held):
-            break
-        page.wait_for_timeout(500)
-    else:
-        raise AssertionError("the redraw of the theater never came: the test cannot say anything")
-    page.locator("#home_mode label:has(input[value=audit])").first.click()       # the page still shows the old redraw; the server takes this click next
-    page.wait_for_timeout(4_000)
+        page.set_input_files("#data_import_multi_upload", str(OWN_FILE))        # the recipe's own file, written back unchanged: the data refresh draws the theater again
+        page.wait_for_selector("#data_import_assign_0", timeout=15_000)
+        page.select_option("#data_import_assign_0", "metadata_schema")
+        _wait_shiny(page)
+        state["hold"] = True
+        page.locator("#data_import_apply").click()
+        for _ in range(240):                    # the redraw has been computed when the server has sent the value of dynamic_tabs
+            if any('"dynamic_tabs": {' in m for m in held):
+                break
+            page.wait_for_timeout(500)
+        else:
+            raise AssertionError("the redraw of the theater never came: the test cannot say anything")
+        page.locator("#home_mode label:has(input[value=audit])").first.click()       # the page still shows the old theater; the server takes this click next
+        page.wait_for_timeout(4_000)
 
-    state["hold"] = False
-    for message in held:                    # the server's messages, in the order the server sent them: the stale redraw first, then what the click caused
-        state["ws"].send(message)
-    page.wait_for_timeout(10_000)
-    _wait_shiny(page, 60_000)
-    expect(page.locator("#home_mode input[value=audit]")).to_be_checked()
+        state["hold"] = False
+        for message in held:                    # the server's messages, in the order the server sent them: the redraw first, then what the click caused
+            state["ws"].send(message)
+        page.wait_for_timeout(10_000)
+        _wait_shiny(page, 60_000)
+        expect(page.locator("#home_mode input[value=audit]")).to_be_checked()
+    finally:
+        OWN_FILE.write_bytes(original)

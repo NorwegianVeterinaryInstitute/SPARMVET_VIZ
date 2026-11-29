@@ -35,7 +35,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_view_inputs, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
+# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_view_inputs, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), app/modules/lineage_view.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/wrangle_studio.py, app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
@@ -1317,27 +1317,10 @@ def define_server(input, output, session, *,
     for _p_id, _spec in _all_group_plot_ids:
         _make_plot_cell_handler(_p_id)
 
-    # 3. Reactive Tab Components (Discovery Architecture)
-    @render.ui
-    def dynamic_tabs():
-        """
-        Routes to WrangleStudio, TestLab, Gallery, or the Unified Home Theater.
-        ADR-043 / Phase 21-A: 'Analysis Theater / Viz' nav mode eliminated.
-        Home renders exclusively from data analysis recipe analysis_groups.
-        """
-        active_sidebar = safe_input(input, "sidebar_nav", "Home")
-        p = current_app_features.get()
-
-        # 1. Module Routing (ADR-031 Compliance)
-        if active_sidebar == frame_widths.BLUEPRINT:
-            return ui.div(wrangle_studio.render_ui(), class_="theater-container-main")
-        if active_sidebar == "Test Lab":
-            if dev_studio is None:
-                return ui.div()
-            return ui.div(dev_studio.render_ui(), class_="theater-container-main")
-        if active_sidebar == "Gallery":
-            return ui.div(gallery_viewer.render_explorer_ui(), class_="theater-container-main")
-
+    # 2b. The gate of the HOME theater, shared by `dynamic_tabs` and the mode row (MODE-ROW-REDRAW-1). Returns None when HOME can show its theater, else the
+    # alert that stands in its place. Only HOME reads it (a hidden user space computes nothing of HOME, `blueprint_is_open`).
+    @reactive.Calc
+    def _home_gate():
         # issue #38: Home has nothing to run without at least one usable data analysis recipe
         # (ADR-094's explicitly-deferred all-rejected / zero-recipes case). Point the user at
         # whichever authoring workspaces this deployment actually enables, instead of either
@@ -1429,33 +1412,50 @@ def define_server(input, output, session, *,
 
         except Exception as e:
             return ui.div(ui.markdown(f"**Data Assembly Failed**: {e}"), class_="alert alert-danger")
+        lf_full.collect_schema().names()      # the stored table can be read (a failure here was never the alert above)
+        return None
 
-        # Discover columns (retained for future filter scoping in Phase 21-F)
-        all_cols = lf_full.collect_schema().names()  # noqa: F841
+    def _mode_row_exists() -> bool:
+        """True when this app has the mode control at all: the audit is on (a fact of the app features file, fixed for the session)."""
+        return bootloader.is_enabled("interactivity_enabled") and _audit_available()
 
-        cfg = active_cfg()
+    def _recipe_title_text() -> str:
+        """The recipe banner text: info.ui_label (the file name when there is none), hidden by branding.show_recipe_name: false in the deployment file
+        (D-0410, D-0470, D-0474). It reads nothing from the app features file and not info.subtitle (D-0482)."""
+        return recipe_banner_title(active_cfg().raw_config.get("info"), _open_recipe_id(), bootloader.show_recipe_name())
 
-        # --- the recipe banner: info.ui_label (the file name when there is none), hidden by branding.show_recipe_name: false in the
-        # deployment file (D-0410, D-0470, D-0474). It reads nothing from the app features file and not info.subtitle (D-0482).
-        _title_text = recipe_banner_title(cfg.raw_config.get("info"), data_analysis_recipe_id, bootloader.show_recipe_name())
+    # The mode row exists while HOME shows its theater (MODE-ROW-REDRAW-1). It is its own output above `dynamic_tabs`: the radio is mounted by an output that is
+    # drawn again only when the row appears or goes, never by what redraws the theater (section 14 R4). The value is written by an effect with an equality guard (R3).
+    _mode_row_shown = reactive.Value(False)
 
-        # --- The mode row (slice 1, 2026-11-26, PROVISIONAL words): with the audit on, the title and the mode control "Exploration | Audit" sit in a
-        # row of their own that exists also when the deployment hides the recipe name (the row then holds the toggle alone). Without the audit
-        # (no `t3_sandbox_enabled`, or no interactivity) there is no toggle and the banner is the title alone, as it was.
-        # HOM-08: the current mode is read isolated, so that a rebuild of this output (a workspace switch) does not forget it.
+    @reactive.Effect
+    def _sync_mode_row_shown():
+        shown = False
+        if _mode_row_exists() and _active_space.get() == frame_widths.HOME:
+            shown = _home_gate() is None
+        with reactive.isolate():
+            if _mode_row_shown.get() != shown:
+                _mode_row_shown.set(shown)
+
+    @output
+    @render.ui
+    def home_mode_row_ui():
+        """The row at the level of the recipe title: the title (its own output) and the control "Exploration | Audit", then the caption. It reads only whether the row
+        exists; the mode is read isolated (HOM-08), so a click on the control never draws it again."""
+        if not _mode_row_shown.get():
+            return ui.div()
         with reactive.isolate():
             _cur_mode = home_mode.get()
-        _title_span = ui.tags.span(_title_text, class_="banner-title", title=_title_text) if _title_text else None
-        if bootloader.is_enabled("interactivity_enabled") and _audit_available():
-            mode_choices = {
-                "exploration": ui.HTML('<span title="Exploration: one plot, the Result. Filters change the table you view, never the plot. '
-                                       'Nothing here is saved or exported.">Exploration</span>'),
-                "audit": ui.HTML('<span title="Audit: filters and column drops become audit steps with a reason. They change the plot, '
-                                 'are saved with the session and are exported.">Audit</span>'),
-            }
-            home_title_banner = ui.div(
+        mode_choices = {
+            "exploration": ui.HTML('<span title="Exploration: one plot, the Result. Filters change the table you view, never the plot. '
+                                   'Nothing here is saved or exported.">Exploration</span>'),
+            "audit": ui.HTML('<span title="Audit: filters and column drops become audit steps with a reason. They change the plot, '
+                             'are saved with the session and are exported.">Audit</span>'),
+        }
+        return ui.div(
+            ui.div(
                 ui.div(
-                    _title_span if _title_span is not None else ui.span(),
+                    ui.output_ui("home_mode_title_ui"),
                     ui.input_radio_buttons(
                         "home_mode", label=ui.span("Mode", class_="visually-hidden"), choices=mode_choices,
                         selected=_cur_mode if _cur_mode in mode_choices else "exploration", inline=True),
@@ -1463,10 +1463,56 @@ def define_server(input, output, session, *,
                 ),
                 ui.output_ui("mode_caption_ui"),
                 class_="view-title-banner spv-mode-row",
-            )
-        elif _title_span is not None:
+            ),
+            class_="spv-mode-row-slot",
+        )
+
+    @output
+    @render.ui
+    def home_mode_title_ui():
+        """The recipe title inside the mode row; a change of recipe draws this output only, never the control beside it. Empty when the deployment hides the name."""
+        text = _recipe_title_text() if _mode_row_shown.get() else ""
+        return ui.tags.span(text, class_="banner-title", title=text) if text else ui.span()
+
+    # 3. Reactive Tab Components (Discovery Architecture)
+    @render.ui
+    def dynamic_tabs():
+        """
+        Routes to WrangleStudio, TestLab, Gallery, or the Unified Home Theater.
+        ADR-043 / Phase 21-A: 'Analysis Theater / Viz' nav mode eliminated.
+        Home renders exclusively from data analysis recipe analysis_groups.
+        """
+        active_sidebar = safe_input(input, "sidebar_nav", "Home")
+        p = current_app_features.get()
+
+        # 1. Module Routing (ADR-031 Compliance)
+        if active_sidebar == frame_widths.BLUEPRINT:
+            return ui.div(wrangle_studio.render_ui(), class_="theater-container-main")
+        if active_sidebar == "Test Lab":
+            if dev_studio is None:
+                return ui.div()
+            return ui.div(dev_studio.render_ui(), class_="theater-container-main")
+        if active_sidebar == "Gallery":
+            return ui.div(gallery_viewer.render_explorer_ui(), class_="theater-container-main")
+
+        # The gate (what stands in the place of the theater when HOME has nothing to show) is `_home_gate`: the same reads, in a calc that the mode row
+        # reads too, so that the row and the theater agree on when they exist (MODE-ROW-REDRAW-1).
+        blocked = _home_gate()
+        if blocked is not None:
+            return blocked
+
+        cfg = active_cfg()
+
+        # --- The recipe banner. With the audit on, the title and the mode control "Exploration | Audit" are the mode row (slice 1, 2026-11-26): it is NOT drawn here but by
+        # `home_mode_row_ui`, above this output, so that a redraw of the theater never replaces the control while a click on it is on its way (MODE-ROW-REDRAW-1, section 14 R4).
+        # Without the audit (no `t3_sandbox_enabled`, or no interactivity) there is no control and the banner is the title alone, as it was.
+        _has_mode_row = _mode_row_exists()
+        _title_text = _recipe_title_text()
+        if _has_mode_row:
+            home_title_banner = None
+        elif _title_text:
             home_title_banner = ui.div(
-                _title_span,
+                ui.tags.span(_title_text, class_="banner-title", title=_title_text),
                 class_="view-title-banner",
                 style="margin-bottom: 8px;",
             )
@@ -1518,7 +1564,7 @@ def define_server(input, output, session, *,
             ui.output_ui("lineage_panel_ui"),
             ui.output_ui("home_plots_area_ui"),
             data_preview_section,
-            class_="theater-container-main"
+            class_="theater-container-main spv-below-mode-row" if _has_mode_row else "theater-container-main"
         )
 
     def _exploration_tabs_ui(cfg):

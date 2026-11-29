@@ -1624,12 +1624,18 @@ def define_export_server(input, output, session, *,
             # ── The AUDIT RECIPE (D-0622, D-0535; PROVISIONAL form): an export made in Audit mode holds the original recipe with every audit step at its place and its reason, as an ordinary
             # recipe that the app opens and runs on its own (`audit_recipe/<id>_audited.yaml`, one file with the includes resolved, the same data references as the original). Written with no tick,
             # as the audited table files are (D-0619). A step that cannot be written as an action stops this part with a notice and an ERROR.txt, never left out.
+            def _plans_of_original():
+                """The engine's plan book of the ORIGINAL recipe, for the rule of a key drop that the export re-checks (the same check as Add): built when a step needs it, nothing stored."""
+                from app.modules.cache_keys import load_data_analysis_recipe as _load_recipe
+                from app.modules.plan_composer import compose_plan_book as _compose
+                return _compose(orchestrator, data_analysis_recipe_id, _load_recipe(orchestrator.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"))
+
             audit_recipe_file = ""
             audit_recipe_failed = False
             if _audit_now and _place_nodes_all:
                 try:
                     import yaml as _yaml_audit
-                    _audit_recipe = audit_recipe_of(cfg.raw_config, _place_nodes_all, data_analysis_recipe_id, now.strftime("%Y-%m-%d"))
+                    _audit_recipe = audit_recipe_of(cfg.raw_config, _place_nodes_all, data_analysis_recipe_id, now.strftime("%Y-%m-%d"), _plans_of_original())
                     _audit_recipe = bake_plot_seeds(_audit_recipe, _plot_seeds)
                     audit_recipe_file = f"audit_recipe/{_audit_recipe['id']}.yaml"
                     zf.writestr(f"{bundle_dir}/{audit_recipe_file}", _yaml_audit.safe_dump(_audit_recipe, sort_keys=False, allow_unicode=True))
@@ -1657,7 +1663,7 @@ def define_export_server(input, output, session, *,
 
                     # every audit step goes into the steps of its own place (the tier 1 or tier 2 of a table, the tier 3 of a plot), so that the recipe alone, run by the engine
                     # with no audit machinery, builds the audited tables and plots; a step that cannot be written as an action stops the part (below), it is never left out
-                    mode2_cfg = bake_place_steps(cfg.raw_config, _place_nodes_all)
+                    mode2_cfg = bake_place_steps(cfg.raw_config, _place_nodes_all, _plans_of_original())
                     # SEED-HOLDS-1: the seed each plot was exported with is written into this recipe, so the
                     # re-run draws the same arrangement (the recipe is the scientific document).
                     mode2_cfg = bake_plot_seeds(mode2_cfg, _plot_seeds)

@@ -19,7 +19,8 @@ import polars as pl
 import pytest
 import yaml
 
-from app.modules.audit_places import bake_place_steps, place_step_records, place_words
+from utils.audit_copy import AuditCopyError
+from app.modules.audit_places import audit_recipe_of, bake_place_steps, place_step_records, place_words
 from app.modules.audit_view import PlaceAudit
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
@@ -75,8 +76,39 @@ def test_a_baked_recipe_holds_the_step_at_the_end_of_the_tier_and_changes_nothin
 
 
 def test_a_step_at_a_table_the_recipe_does_not_have_is_refused(world):
-    with pytest.raises(KeyError):
-        bake_place_steps(world["loaded"].raw, [node(place="T1:no_such_table")])
+    with pytest.raises(AuditCopyError, match="no_such_table"):
+        bake_place_steps(world["loaded"].raw, [node(place="T1:no_such_table")], world["plans"])
+
+
+# ------------------------------------------------------------------ the export re-checks every step as "Add to audit pipeline" did
+def _meta_name(raw):
+    return "metadata_schema"
+
+
+def _bad_steps(world):
+    drop_key = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop the key", place="T1:ResFinder", started_from="subtab_amr_heatmap")
+    return {
+        "join key drop": (drop_key, "sample_id"),
+        "step at the metadata": (node(place="T1:metadata_schema", column="Year", op="gt", value=1), "metadata"),
+        "empty reason": (node(reason=""), "reason"),
+        "table gone": (node(place="T1:no_such_table"), "no_such_table"),
+    }
+
+
+@pytest.mark.parametrize("case", ["join key drop", "step at the metadata", "empty reason", "table gone"])
+def test_a_defective_step_is_refused_by_both_written_recipes_with_its_id_and_place(world, case):
+    bad, word = _bad_steps(world)[case]
+    for write in (lambda n: bake_place_steps(world["loaded"].raw, n, world["plans"]),
+                  lambda n: audit_recipe_of(world["loaded"].raw, n, RECIPE_ID, "2026-11-29", world["plans"])):
+        with pytest.raises(AuditCopyError) as err:
+            write([node(), bad])
+        assert bad["id"] in str(err.value) and word in str(err.value), str(err.value)
+
+
+def test_a_valid_list_is_still_written(world):
+    nodes = [node()]
+    assert bake_place_steps(world["loaded"].raw, nodes, world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["column"] == "identity"
+    assert audit_recipe_of(world["loaded"].raw, nodes, RECIPE_ID, "2026-11-29", world["plans"])["id"] == f"{RECIPE_ID}_audited"
 
 
 def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_audit_copy(world, tmp_path):

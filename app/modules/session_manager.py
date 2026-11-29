@@ -33,7 +33,7 @@ import re
 import shutil
 import uuid
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypedDict
@@ -358,9 +358,11 @@ def _not_a_mapping_line(where: str, data) -> str:
 @dataclass
 class DeletedCopies:
     """What a deletion of sessions did to the app's store (S5, D-0722): the copies deleted (the ones only those sessions used) and those that could not be deleted,
-    each `(place in the store, reason)`. A copy another session uses is never in either list."""
+    each `(place in the store, reason)`. A copy another session uses is never in either list. `unreadable` names the session folders whose register could not be
+    read: while there is one, no copy is deleted (the stored files are kept, F1 of the S5 review)."""
     deleted: list
     failed: list
+    unreadable: list = field(default_factory=list)
 
 
 class SessionsNotWritable(RuntimeError):
@@ -889,9 +891,15 @@ class SessionManager:
         (another tab) stays."""
         candidates = [c.rel for c in self.stored_files_only_of(session_ids)]
         delete_folders()
-        deleted, failed = data_store.remove_unreferenced(self.root, self.store_root, candidates)
+        deleted, failed, unreadable = data_store.remove_unreferenced(self.root, self.store_root, candidates)
         self.write_store_index()
-        return DeletedCopies(deleted, failed)
+        return DeletedCopies(deleted, failed, unreadable)
+
+    def unreadable_session_folders(self) -> list[str]:
+        """The session folders whose register cannot be read now (while there is one, no stored copy is deleted)."""
+        if not self.root.is_dir():
+            return []
+        return data_store.references(self.root)[2]
 
     def delete_session(self, session_id: str) -> DeletedCopies | None:
         """Remove the entire session directory and the copies in the app's store that only this session used (S5, D-0722). Returns what was done to the store."""

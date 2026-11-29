@@ -453,14 +453,22 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     assert [f for f in after if f not in session_files] == [], "no new session file was written"
     for f in app_dir("sessions").rglob("*.json"):
         assert "trial" not in f.read_text().lower(), f"{f.name} mentions a trial"
-    for f, text in register_texts().items():
+    registers_after = register_texts()
+    assert set(registers_after) == set(registers_before), (f"the export created or removed a session register: before {sorted(registers_before)}, after {sorted(registers_after)}")
+    changed = 0
+    for f, text in registers_after.items():
         before, now = json.loads(registers_before[f]), json.loads(text)
         assert now["events"][:len(before["events"])] == before["events"], "events are only appended"
         added = now["events"][len(before["events"]):]
-        assert all(e["kind"] == "export" for e in added), f"only export events may be added by this test, got {added}"
+        if text == registers_before[f]:
+            assert added == [], f"register {f} is unchanged but has new events"
+            continue
+        changed += 1
+        assert len(added) == 1 and added[0]["kind"] == "export", f"a register the export changed must get exactly one export event, got {added}"
         moved = {k for k in now if now[k] != before.get(k)}
         assert moved <= {"revision", "last_used", "events"}, f"the register changed beyond revision, last_used and the export event: {moved}"
         assert now["audits"] == before["audits"] and now["current_audit"] == before["current_audit"], "no audit was started by a trial"
+    assert changed == 1, f"the export records itself in exactly one session register, {changed} changed"
     page.locator("#trial_discard").click()
     wait_shiny(page)
 

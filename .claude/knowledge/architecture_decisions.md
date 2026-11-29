@@ -4608,7 +4608,7 @@ A real gap made this concrete, not hypothetical: *"the user might not be able to
    **Closed (issue #38, 2026-11-09):** `get_default_data_analysis_recipe()` itself is kept
    exactly as described above (still raises `FileNotFoundError` — some test and call sites
    rely on that). What changed is that nothing in the session-startup path is allowed to call
-   it unguarded any more: `Bootloader.get_default_data_analysis_recipe_or_none()` is the new
+   it unguarded any more: `Bootloader.get_default_data_analysis_recipe()` (one method that returns None) is the new
    non-raising sibling, and the two places that actually ran it eagerly, outside any
    `@render`/`@reactive` error boundary — `home_theater.py`'s eager `reactive.Value(...)` at
    session init, and the always-on `_sync_session_provenance` effect — now use it. `active_cfg()`

@@ -477,7 +477,7 @@ def define_server(input, output, session, *,
     def _current_view_key():
         """The view key of the view on screen (`view_key`: recipe, mode, data choice, source table, the table the open plot reads); None without an open recipe. The ONE
         definition: the clearing effect, the rows an exploration filter is stamped with and the preview all read it."""
-        recipe_id = safe_input(input, "data_analysis_recipe_id", None)
+        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), None)   # "" (the prompt) is no recipe
         if recipe_id is None:
             return None
         if _in_audit():
@@ -1814,7 +1814,7 @@ def define_server(input, output, session, *,
     @reactive.Effect
     def _forget_shown_item():
         mode = safe_input(input, "home_mode", None)      # the control the user moves, not `home_mode`: see below
-        recipe = safe_input(input, "data_analysis_recipe_id", None)
+        recipe = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), None)   # "" (the prompt) is no recipe
         with reactive.isolate():
             changed = _shown_recipe["id"] is not None and recipe is not None and recipe != _shown_recipe["id"]
             if recipe is not None:

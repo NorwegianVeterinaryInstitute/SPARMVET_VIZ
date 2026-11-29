@@ -175,7 +175,7 @@ def server(input, output, session):
     @reactive.Calc
     def tier1_anchor():
         """Scans the physical Parquet anchor (Predicate Pushdown ready)."""
-        data_analysis_recipe_id = _safe_input(input, "data_analysis_recipe_id", "default")
+        data_analysis_recipe_id = recipe_choice(_safe_input(input, "data_analysis_recipe_id", None), "default") or "default"   # "" (the prompt) is no recipe
         coll_id = active_collection_id()
         cached_lf = bootloader.get_cached_asset(
             data_analysis_recipe_id, coll_id, "anchor", "lf")

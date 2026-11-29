@@ -20,7 +20,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import set_mode, show_place, show_plot, wait_shiny
+from app.tests.browser_view import open_plot, set_mode, show_place, show_plot, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_lineage_view_browser import _open_panel
 from app.tests.test_shiny_smoke import (
@@ -73,9 +73,7 @@ def test_the_group_stays_open_when_a_plot_tab_is_clicked_and_when_items_are_show
         _plot_area_drawn(page)
         _open_group(page)
         # Exploration: a click on another plot tab writes home_state (the open plot)
-        page.locator(".nav-link:has-text('AMR')").first.click()
-        wait_shiny(page)
-        page.locator("[id^='subtabs_'] .nav-link:has-text('AMR Heatmap')").first.click()
+        open_plot(page, "amr_heatmap")
         wait_shiny(page)
         assert _group_is_open(page), "a click on a plot tab closed the session group"
         # Audit mode: the Show of another plot and of a table writes home_state too

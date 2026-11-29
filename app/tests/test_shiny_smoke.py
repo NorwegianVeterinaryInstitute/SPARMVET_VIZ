@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import preview_rows, set_mode, set_view, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import open_plot, preview_rows, set_mode, set_view, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -65,7 +65,8 @@ def _open_app(page: Page, base_url: str) -> None:
     never came). The first render must be over before the test chooses.
     """
     page.goto(base_url)
-    page.wait_for_selector("#data_analysis_recipe_id", timeout=20_000)
+    # the default recipe opens before the page is drawn (every table built, every plot drawn once, D-0326): about 30 s for the demo recipe
+    page.wait_for_selector("#data_analysis_recipe_id", timeout=OPENING_WAIT_MS)
     _wait_shiny(page, 60_000)
 
 
@@ -152,18 +153,10 @@ def _navigate_to_mlst_plot(page: Page) -> None:
     Plot tab: "MLST Bar" (from p_id.replace("_"," ").title() in dynamic_tabs).
     If navigation fails the caller should skip — this is dataset-specific.
     """
-    # Group tab label comes from data analysis recipe description field (home_theater.py L709)
-    # Use :has-text for emoji-containing labels (role matching can fail on emoji)
-    amr_tab = page.locator(".nav-link:has-text('AMR')")
-    if amr_tab.count() == 0:
-        pytest.skip("AMR group tab not found in active data analysis recipe")
-    amr_tab.first.click()
-    _wait_shiny(page)
-    # Plot tab label = p_id.replace("_"," ").title() when no explicit label
-    mlst_tab = page.locator(".nav-link:has-text('MLST Bar')")
-    if mlst_tab.count() > 0:
-        mlst_tab.first.click()
-        _wait_shiny(page)
+    # open the plot by its id, whatever the order of the groups (RECIPES-CONSOLIDATE-ST22)
+    if page.locator("a.nav-link[data-value='subtab_mlst_bar']").count() == 0:
+        pytest.skip("MLST Bar plot not found in active data analysis recipe")
+    open_plot(page, "mlst_bar")
 
 
 def _no_render_error(page: Page) -> None:

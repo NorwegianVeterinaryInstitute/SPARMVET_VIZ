@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (her answers of 2026-11-29 recorded: Q-036 and Q-037 answered and removed from this list, D-0757 to D-0759; Q-038 answered in the ledger, D-0760 to D-0765, its text still to be rewritten; Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added; earlier: her answers of 2026-11-29 recorded: Q-036 and Q-037 answered and removed from this list, D-0757 to D-0759; Q-038 answered in the ledger, D-0760 to D-0765, its text still to be rewritten; Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -27,52 +27,29 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 1 (Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 3 (Q-030, Q-031, Q-039). Total 28.
+Counts: group 1 = 1 (Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 29.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-### Q-038. Which data problems make a recipe wait for its data, and which refuse it?
-- **What.** With the split of the checks (D1, built on branch `task/d1-d2-checks-split`, not merged), a recipe whose structure is right is listed even when its data is not usable. It shows what is missing and opens by itself when the data appears (about 2 seconds, no restart). As built, EVERY data problem makes it wait: a missing file, and also a value that does not fit its type, or a wrong column, each with its reason. Only a recipe that cannot be loaded at all (a missing include, a YAML error) or fails its structure check is removed from the list.
-- **Why it matters.** It decides whether a recipe can disappear from the list because of its data, and whether a wrong file is shown as an error at once.
-- **What the review found.**
-  - A wrong column, a wrong type or a bad value is a fault in the recipe or in the file. A restart does not cure it, and neither does waiting. Only a corrected file does.
-  - As built, such a recipe shows the sentence "HOME opens the recipe by itself when the data is found", which is misleading in that case.
-  - It also shows a yellow note instead of the red "not available" with its contact.
-  - The rule (ADR-094, the recipe rules section 11a) still says that a recipe whose data check fails is refused. Option (a) changes that rule; option (b) keeps it.
-  - The two broken test recipes the tester uses (a wrong column, a broken header) are now listed and waiting instead of refused with their reason, and their test fails.
-- **Options.**
-  - a. As built: every data problem waits, with its reason. Pro: a recipe never disappears because of its data; the user sees why. Con: a recipe with broken data stays in the list until it is fixed.
-  - b. Only a MISSING file waits; a file that is there but wrong (bad value, wrong type) refuses the recipe with its reason, as before. Pro: a wrong file is flagged as an error at once. Con: a recipe refused for a bad file comes back by itself only if the 2-second check also watches the files of refused recipes. This is a small addition, and it would be built with (b).
-- **Recommendation (changed after the review).** b. A missing file is the normal case before an upload, and waiting is right for it. A wrong file is an error that waiting does not cure: showing it at once as an error, with its reason and contact, tells the user the truth. It also keeps the rule that is already decided (ADR-094). The earlier recommendation was a.
-- **Waits for it.** The merge of D1 + D2. It is built as (a); (b) would be a small change. The other findings of the review are being fixed now; this answer is the last thing before the merge.
+### Q-038. Two points your answer leaves open: a recipe with a bug, and a named default recipe
+- **What is now decided (D-0760 to D-0765), for your check.** A recipe is never removed from the list because of its data. A missing file means the recipe waits for it: it is listed and, when chosen, says which file it needs. A wrong file (a column missing, a value that cannot take its type) is reported as a problem of the FILE, saying what is wrong with it and where to look. It is not reported as "recipe refused". HOME no longer opens a recipe by itself when its data appears. The empty choice "Choose a data analysis recipe" is always in the selector, so the user can always go back to it. The D1 + D2 branch will be changed to this.
+- **Open point 1. A recipe with a bug.** Its structure check fails, an included file is missing, there is a YAML error, or a plot cannot be drawn at opening. Such a recipe cannot work until it is fixed. It is not a data problem.
+  - a. As today (ADR-094): it is not in the list. It is shown under the selector with its reason and the contact person. Pro: built and tested; nobody chooses a recipe that cannot open. Con: an exception to "a recipe stays in the list".
+  - b. It stays in the list, marked "has an error". Choosing it shows the error and the contact, and the user goes back to the empty choice. Pro: one rule for all recipes. Con: a choice that always fails; a small change.
+  - Recommendation: a. The rule "never removed" was about data. A bug is shown, with its reason, at the same place.
+- **Open point 2. A recipe named by the deployment as the default, which has a bug.**
+  - a. As today: HOME opens the first recipe that works instead. Con: it silently opens a recipe other than the one named.
+  - b. HOME opens on the empty choice and shows the error of the named recipe. Pro: nothing opens that nobody chose; matches "back to the empty choice".
+  - c. The app does not start (as today when the selector is hidden). Con: one broken recipe stops everything.
+  - Recommendation: b. When the selector is hidden, c stays (there is no other choice for the user).
+- **Open point 3 (small).** The data check runs every 2 seconds and opened a recipe when its data appeared. That opening is removed (D-0762). Recommendation: remove the 2-second check too. The data is then checked when the user chooses a recipe and its data. Say if you want the list to update by itself when a file appears.
+- **Waits for it.** The change of the D1 + D2 branch, its full browser run and its merge, then S5. The rewording of ADR-094 and of the rule page (section 11a) follows your answer.
 
 
-@eve: The recipes should not be removed from the list. The problem is that now the recipes we are using for testing are not correctly tested. Because they have been added on the flight to see how it could work and for some tests. The recipes for production need to be proprely tested for edge cases. 
+(Section 1 holds one open question: Q-038.)
 
-For that we will need to find a solution - We will have to find out what wrong can come from the file vs what wrong can come the recipe. But eg. files are text : the types is determined at import by the recipe. But eg. if convertion of a string to number fails its likely because: 1. missing data are not processed correctly (lack of indication in the recipe) OR the recipe cannot convert to the correct type eg. a string that is not convertible to a number. Moreover, the data given in the recipe is essentially a default data that is used for testing (avoiding to have to reload data manually), in production this will 1. either be the data passed by a static deployement (we might have to modify how the data is provided by static deployement) 2. be no default data: the user will have to choose the data. 
-So what we do is: 
-
-1. The recipe stays in the list (we assume that recipes are correct). We add to our task list a question to have options for: how do we test a recipe before sending to production. While still in development if we have problem with a recipe / data - we inspect why. 
-2. "HOME opens the recipe by itself when the data is found" is no longer true - this decision has been removed/supperseeded. Home open - user choose a recipe - then choose the data (if default data then it opens the default data - for now because of development/demo needs) 
-3.  "ADR-094"  formulation is not good. The upload of the data does not fullfill the requirements of the recipe is refused. Here we need to think - the data input columns are not present, the types cannot be converted. -> this could mean user chose wrong file. We need to scope this correctly. The ID checks have a fallback and there is a warning so it should not be blocking at data upload. A note: Most original data is expeced to be produced by pipelines and thus standardized BUT metadata is often done manually by users (who do not necessarily know good practices and can miss errors - so we need good pointers for what to fix).
-
-So technically it is not the recipe that is refused - but the file that is refused. 
-Missing files must be provided so the recipe can work. A note: a file with header and now rows can mean something (but this case should be already covered) - eg case where no AMR genes were detected - in the recipe we explain what missing missed and the match id process allows add ids to make the recipe work and indicate that it means "non detected" or equivalent.
-
-Waiting for a file upload is normal. A wrong file upload must be reported - whith what is wrong. 
-
-
-**Other choices of D1 + D2, PROVISIONAL, for your information (no answer needed unless you disagree):**
-- The data check runs at start and when the 2-second poll sees a data file change. It is not tied to an upload yet (the upload slices are not built).
-- A named default recipe that fails its structure check falls through to the first available one when the selector is visible (as ADR-094 already did).
-- The user can go back to the empty choice "Choose a data analysis recipe".
-- All the words on screen are provisional.
-
-(Section 1 holds three open questions: Q-036, Q-037 and Q-038; the rest are answered, see the list at the top.)
-
-@eve: "default recipe that fails its structure check" see above - we need a better formulation. The recipe is a code : either there is a bug in the recipe or there is a problem with the file at upload. We will ways to distinguish what is what. (eg. Recipes must follow current recipe specifications, but that is not enough to make them production ready). So its more when a user choose a recipe and a file upload fail, the user must be able to go back to the empty choice and choose another data analysis recipe.  
 ---
 
 ## 2. HOME
@@ -87,7 +64,7 @@ Waiting for a file upload is normal. A wrong file upload must be reported - whit
 - **Recommendation.** a, use it in your manual test, then choose; b is cleanest if you accept the change in Exploration.
 - **Waits for it.** Nothing builds on it; your manual test.
 
-@eve: cant we have all in the left panel instead (was build like that before) - 
+@eve: Cant we have all in the left panel instead (was build like that before) - That would allow to work in both modes. With gating of what is activated when in audit mode only and depending if we are active in the audit panel? The try would be eg. try audit?   
 
 ### Q-008. One plot id, how widely unique? Two versions of one recipe side by side
 - **What.** A plot id is unique across the recipes of a deployment, enforced (D-0534). A saved recipe carries its date and old dated recipes stay beside the new one (D-0390, D-0393). Two versions of one recipe repeat every plot id, and the audit recipe of an export repeats its original's ids.
@@ -353,5 +330,12 @@ Options:
 Recommendation: (a). It is the simplest, and it is what is built. Choose (b) or (c) only if a server-wide log place is needed.
 
 Waits for it: the audit log build (AUDIT-LOG-DESIGN-AND-BUILD) and the deployment study. The id logs stay in the app folder either way.
+
+### Q-040. Limits of the test machine: confirm the rules
+- **What.** The new page `.claude/workflows/eve-test-env.md` (2026-11-29) records the machine: 12 threads, 30 GiB of RAM but the 8 GiB swap almost full, and a load of about 3 at rest (VS Code and Brave). It proposes rules: three weights of task (light, medium, heavy); at most one heavy task at a time on the whole machine (full test suite, browser tests, a running app); start a heavy task only when the load is below 6 and memory is free; note the load when a browser test fails.
+- **Why it matters.** Too many heavy checks at once probably caused the flaky browser tests.
+- **Options.** a. Confirm the rules and thresholds as written. b. Change the numbers. c. Also tighten the written rule "load below 10" for the headless suite (rules_verification_testing.md section 8) to 6.
+- **Recommendation.** a and c. Until you answer, the coordinator follows the page (PROVISIONAL).
+- **Waits for it.** Nothing; the coordinator applies it now.
 
 @eve:

@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -50,15 +50,19 @@ Counts: group 1 = 0 (nothing open), HOME = 9 (Q-007, Q-014 to Q-019, Q-034, Q-04
 
 ## 2. HOME
 
-### Q-007. Where the form that builds a filter condition lives (step bar)
-- **Your correction (2026-11-29, recorded in the ledger's "Asked, not decided").** The list of places stays in the central panel. Only the buttons (try, send to audit) move to the left panel. Buttons are told apart from information that needs the central panel.
-- **The duplicate problem, in plain words.** The form that builds a condition (column, operator, value, "+ Add") was placed in two spots: the Filters panel in Exploration and the step bar in Audit mode. Each field of a form has a fixed name in the page. At the switch between the two modes the browser had the new copy before the old one was gone, so it held two fields with the same name and reported an error. Buttons and information can sit anywhere, as long as each is placed once.
-- **What your layout means.** Left Filters panel: the condition form (both modes), and in Audit mode the buttons "Try audit" and "Add to audit pipeline". Central panel, above the table: the band saying what is shown, and after "Try audit" the list of places with what each loses, the "User verified" marks and the summary. The column drop: the columns are chosen in the chooser above the table (central), tried with the same button on the left.
-- **Answer needed.** Where the reason box goes: a. on the left next to "Add to audit pipeline" (the button is enabled only with a reason); b. in the central panel with the places. Recommendation: a.
-
-@eve: I think we had the reason box in the right panel before it was showing the audit steps and the recipe - can you also verify what the right panel does now ? And we had the apply option showing after the reason was register which wrote the audit step as validated.
-
-**2026-11-29.** Being checked: what the right panel shows today, and where the reason box and Apply were before the step bar. The answer comes here. 
+### Q-007. Where the reason box and "Add to audit pipeline" go
+- **Your questions, answered.**
+  - What the right panel does today: in Exploration it is empty and closed. In Audit mode it shows "My Adjustments" for the plot or table shown: the recipe's own tier-2 steps, then one card per added audit step (where it is written, "User verified" or not, the step in words, its reason as text, a bin to remove it). Code: `app/handlers/audit_stack.py:262-370`; `app/handlers/home_theater.py:2984-2988`.
+  - Your memory is right: before 27 November the right panel held "pending" cards, each with its own reason box, and a separate Apply applied them all. Your decision D-0672 ("it need to be sequential") replaced that with one step at a time.
+  - "Add to audit pipeline" now does what Apply did, for one step: it writes the step as applied (with its date) and saves the session; it is enabled only when a reason is written. The only extra mark is "User verified" (advice, it blocks nothing).
+- **Your layout so far (correction of 2026-11-29).** Left Filters panel: the condition form (both modes) and, in Audit mode, the button "Try audit". Centre: the band saying what is shown, and after "Try audit" the list of places with what each loses and the "User verified" marks. The step bar above the table goes.
+- **Open: where the reason box and "Add to audit pipeline" go.**
+  - a. Left, under "Try audit". Pro: all buttons in one place. Con: the reason is far from the list of steps it joins; the left panel is narrow.
+  - b. Right panel: after "Try audit", a draft card appears at the top of "My Adjustments" with the reason box and the Add button; once added it becomes a normal card there. Pro: like before; the eye goes left (build, try), centre (check places), right (give the reason, add), and the step stays where it was added. Con: three areas for one step.
+  - c. Centre, under the list of places. Pro: the reason next to what you checked. Con: the centre gets longer above the table.
+  - Each field is placed once in every option, so the duplicate problem does not come back.
+- **Recommendation.** b.
+- **Waits for it.** The rebuild of the audit step entry (after the demo merges). 
 
 **Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
 

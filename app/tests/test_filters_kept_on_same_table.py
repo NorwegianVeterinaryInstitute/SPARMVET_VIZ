@@ -19,8 +19,8 @@ from shiny.run import ShinyAppProc
 from app.tests.browser_view import set_view
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import (
-    A, _choose_column_firmly, _choose_operator, _count_settled, _count_settled_below, _fresh, _row_count, _stage_sample_filter)
-from app.tests.test_shiny_smoke import _open_filters_panel, _wait_shiny
+    A, _choose_column_firmly, _choose_operator, _count_settled, _count_settled_below, _row_count, _stage_sample_filter)
+from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _choose_recipe, _open_filters_panel, _wait_shiny
 
 GROUP = "AMR and"
 SAME_TABLE_A, SAME_TABLE_B, OTHER_TABLE = "MLST Bar", "Year Distribution", "Virulence Bar"
@@ -35,8 +35,21 @@ def _open_plot_tab(page: Page, plot: str) -> None:
     _wait_shiny(page, 30_000)
 
 
+def _open_and_choose(page: Page, url: str) -> None:
+    """Open the app and choose the recipe, with the waits of an OPENING (D-0326) on both steps.
+
+    The app opens the named default recipe by itself (every table built, every plot drawn once) before the selector and the tabs are usable; the 20 s of the shared
+    `_fresh` were too short when the machine was busy (nightly run of 2026-11-29: the selector was not visible after 20 s, in both tests of this file)."""
+    page.goto(url)
+    page.wait_for_selector("#data_analysis_recipe_id", timeout=OPENING_WAIT_MS)
+    _wait_shiny(page, OPENING_WAIT_MS)
+    _choose_recipe(page, A)
+    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=OPENING_WAIT_MS)
+    _wait_shiny(page, OPENING_WAIT_MS)
+
+
 def _start(page: Page, url: str) -> None:
-    _fresh(page, url, A)
+    _open_and_choose(page, url)
     group = page.locator(f".nav-link:has-text('{GROUP}')").first
     group.click()
     _open_plot_tab(page, SAME_TABLE_A)

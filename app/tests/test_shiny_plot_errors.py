@@ -240,6 +240,9 @@ def test_the_export_panel_opens_and_the_bundle_says_the_plot_was_not_drawn(page:
         _wait_shiny(page)
     expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
     page.locator("#export_user_name").fill("autotest")
+    # the click must land on the settled link: no accordion still opening, no redraw of the panel under it
+    page.wait_for_function("() => !document.querySelector('#nav_accordion .accordion-collapse.collapsing')", timeout=10_000)
+    _wait_shiny(page, 30_000)
     with page.expect_download(timeout=120_000) as info:
         page.locator("#export_bundle_download").click()
     z = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))

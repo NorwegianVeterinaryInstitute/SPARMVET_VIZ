@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (scribe, fifth batch: Q-014 answered and removed (D-0784); Q-043 added to section 1; Q-007 mechanic D-0782 and D-0783, point c open; Q-019 D-0785; Q-034 parked D-0786; scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -28,6 +28,10 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-009 a duplicated id in the metadata: refused at the data check, the duplicated ids and their lines named, the user uploads a corrected file; no case found that breaks it: D-0775.
 - Q-041 samples with no hit above the thresholds: option b (a sample keeps a "no hit above threshold" line, Not detected): D-0776; the filters of `Detailed_summary` take the D-0757 values: D-0777.
 - Q-013 the re-base before an audit export: obsolete, no answer needed (D-0712, D-0662).
+- Q-014 the export re-runs the checks of Add (built, not merged: branch task/export-recheck): D-0784.
+- Q-007 the mechanic of the study (points a and b; only added steps are recorded): D-0782, D-0783. Point c (how a removal finds the other places) stays open.
+- Q-019 the direction (audit steps and logs follow the current recipe specification; renaming; old session files removed; a refusal rule): D-0785. The strategy for older files is a study.
+- Q-034 parked until the session behaviour is built and tested: D-0786.
 - Q-015 one ordered list of a table's steps: the place is selected in the centre and its recipe and audit steps are shown per tier: D-0779 (answers it).
 - Q-016 a column drop at every tier, scoped by the place selected, with a warning: D-0781.
 - Q-007 the reason box and "Add to audit pipeline": right panel (b): D-0778; the right panel per tier and the one-place-at-a-time rule: D-0779, D-0780; the mechanic of "User verified" and "Add" is open (see Q-007).
@@ -41,47 +45,34 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 0 (nothing open), HOME = 7 (Q-007, Q-014, Q-017 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 21.
+Counts: group 1 = 1 (Q-043), HOME = 6 (Q-007, Q-017 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 21.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-(Nothing open in this section: Q-041 is answered, see the list above.)
+### Q-043. How the demo figures show a sample with no hit above the thresholds
+- **What.** Your rule is built on branch `task/demo-best-hit` (b74eafd6, not merged; D-0757, D-0776, D-0777): the 12 samples with no ResFinder hit above identity 90 / overlap 80 are back in every count, with one line "no hit above threshold" (wording PROVISIONAL); the 4 samples absent from the file keep the app's line "Not Found". Multi-resistance is again counted over 38 samples (8 multi-resistant). Numbers: `.claude/worktrees/demo-best-hit/tmp/2026-11-29/demo_best_hit/before_after.md`.
+- **Three things the figures now do that you should judge.**
+  - a. `amr_heatmap` puts every empty gene under one tile "NOT DETECTED": the 12 "no hit above threshold" samples and the 4 "Not Found" samples share it, so the figure cannot tell "tested, nothing above threshold" from "not in the ResFinder file". Options: keep one tile; or two tiles ("no hit above threshold", "not in file"). Recommendation: two tiles.
+  - b. The bar plots of recipe 2 count rows, so a "no hit above threshold" line adds one to the bar of its sample as if it were a hit. Options: count only detected hits (a not-detected sample shows 0); or keep counting rows. Recommendation: count only detected hits; a bar of hits must not count a line that says there is none.
+  - c. Recipe 2's hit tables had no status column; the builder added one (`status`: Detected / no hit above threshold) to both hit tables and to the last select of both joins. Confirm. Recommendation: yes.
+- **Waits for it.** The merge of the demo recipe change (it also closes the doubled rows of #67 except its "virulence count", which still counts rows: checked before closing).
 
 ---
 
 ## 2. HOME
 
-### Q-007. How "User verified" and "Add to audit pipeline" work together (one place at a time)
-- **Decided already (D-0778 to D-0781).** Build and "Try audit" on the left; the places in the centre; the reason and Add in the right panel, which shows the recipe steps per tier with the audit steps at their place. A step is written after its reason, one place at a time; removal one place at a time.
-- **The study** (user, architect and scientist viewpoints: `tmpAI/panel/audit_entry_redesign/`) agrees on one mechanic:
-  1. **One decision, one reason.** You type the reason once; it belongs to the decision (one id) and is written as the comment of the step at each place. A place may get an optional extra note. (Different reasons per place would really be two decisions.)
-  2. **Each place: "Confirm and add".** One button per place does both: it records that you checked the table at that place (User verified, with the time) and writes the step there. The separate tick goes away. The other places stay pending and unchanged.
-  3. **After each Add the trial of the remaining places is recomputed** on the new state (the first place is now audited), and the panel says so.
-  4. **A counter is always visible:** "Step 'remove sample X': written at 2 of 4 places. Still pending: T2 ResFinder, T3 AMR heatmap. Nothing is written at a pending place." Leaving with places pending asks once: "2 places have no step. Leave them out?"
-  5. **The export** lists for each decision the places written and not written, with the rows before and after at each, and flags a decision applied at only some places (the figures would then disagree on the number of samples without a word).
-  6. **Removal per place**, logged under the decision ("Remove at T1 only. T2 keeps this step until you remove it there.").
-- **Three small points to confirm.**
-  - a. The right panel follows the item SHOWN in the centre (not the set of chosen places: changing that set ends a trial). Recommendation: yes.
-  - b. Column drops at every tier (D-0781): a warning when nothing later uses the column; a refusal when a later join, step or plot needs it, or when the app cannot follow the column (after an unpivot), because Try catches an error but not a silently different table. This keeps the refusal of join-key drops of D-0460 (which replaced D-0449). Recommendation: yes.
-  - c. The reason is written as the `comment` of the step in the audit recipe (as built), not as a separate `audit_comment` key in a separate `audit_steps` list (the earlier idea of D-0329 and D-0332, never merged). Recommendation: keep as built, the comment.
-- **Recommendation.** The mechanic 1 to 6, and yes to a, b, c.
-- **Superseded when you say yes:** D-0669 (all places at once), the ticks of D-0670 (its log entry stays), the step bar of D-0663, the "all copies" removal of D-0314.
-- **Not decided, later:** whether "tried, not added" places are written in the audit log (the log is not built, D-0478). A staged step is not saved in the session.
-- **Being fixed regardless:** the export will re-run the checks of Add before it writes the audit recipe (see Q-014).
-- **Waits for it.** The build of the new audit entry (after the demo merges). 
+### Q-007. Removing an audit step that is written at several places
+- **Decided (ledger numbers).** The mechanic of the study, points a and b (D-0782, D-0783); only added steps are recorded.
+- **Your question.** Can the user get a helper to remove a step written at several places; should it use the comment or an `audit_comment` field?
+- **Proposal.** The helper uses the step id, not the comment. The app already writes an id on every audit step in the audit recipe, `audit_<8 hex>_<k>`: the 8 hex characters are the decision, `<k>` the place (DEC18, `libs/utils/src/utils/audit_copy.py`). So the app can always find the other places of a decision, also in an audit recipe read back from a file. In the right panel a step card says "This decision is also written at: T2 ResFinder, T3 AMR heatmap" with "Remove here" and "Remove at the other places too"; the second goes through the places one at a time (D-0780), each with its own "Remove" and the counter "removed at 1 of 3 places". The reason stays the step's `comment` (free text for the reader); no `audit_comment` field is needed. To be verified when built: that the id survives every writer (the audit recipe, the reproducibility recipe, the session file).
+- **Answer needed.** Yes to the proposal, or the `audit_comment` field instead.
+
+
 
  
-
- 
- 
-
-
-**Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
-
-### Q-014. The export when an audit step cannot be written as a recipe step
-**Answer to your question (2026-11-29).** In the normal flow it cannot happen: "Add to audit pipeline" runs the same checks that writing the audit recipe needs, so a step that could not be written is refused at Add, with its reason, before anything is saved (`app/modules/audit_trial.py:368`, `libs/utils/src/utils/audit_copy.py:214-234`). It can only come from an old, edited or damaged session file, or a recipe changed after the step was accepted. A gap was found: the export did not re-run those checks (`app/handlers/export_handlers.py:1632, :1660`); it is being fixed so that such a step is named and refused, never written. **Question left:** none, unless you want the whole export stopped in that case instead of only the audit recipe part (today: the part stops with ERROR.txt and the rest of the bundle is complete; recommendation: keep it). 
+ **Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
 
 ### Q-017. Choices of the new Audit flow built on a recommendation: judge them on screen
 These were built PROVISIONAL and nothing waits for them; they are for your manual test. Answer by exception: say which you want changed.
@@ -140,6 +131,8 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 - **Recommendation.** a. For the expiry, give a date or say "Phase 40" is fine.
 - **Waits for it.** The audit log build (D-0679).
 
+**2026-11-29.** Your direction is recorded (D-0785). A study (architect and developer viewpoints, with best practice from other software) proposes the strategy for files of older releases and specifications; it comes here.  
+
 ### Q-034. A data file changed by hand: where is it written down?
 - **What.** Slice S4 (the records of a session's data; built on a branch, not merged) tells you once, when you open a recipe whose data file differs from what an earlier session of the same recipe recorded, that the file was changed by hand. The data is opened as another session, and the earlier session's steps are not applied. The event "found on disk" is written only in the new session.
 - **Why it matters.** The earlier session must stay exactly as it was saved (blocks M722 and M727). Whoever reopens the earlier session does not see that its file was later replaced.
@@ -150,6 +143,7 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 - **Waits for it.** Nothing for the demo. S3 if you choose b.
 - **Changed 2026-11-28 (D-0742, D-0744).** You decided that a change by hand is not the app's to guarantee (the integrity of the file system is the deployment's job; a changed file is uploaded again and makes a new session). The question stays only for the note "found on disk": which session carries it.
 
+**2026-11-29.** Parked until the session behaviour is built and tested (D-0786). 
 ---
 
 ### Q-042. Four small choices left by the new recipe gate (D1 + D2)

@@ -2,10 +2,12 @@
 
 ## OPEN STATE 2026-11-29, latest (read first; records update of this block)
 
-- NIGHTLY RUN FAILED: the first nightly browser run on dev (7f0e02eb, 61 files, 8321 s) failed 2 files: test_filters_kept_on_same_table.py (timeouts on #data_analysis_recipe_id) and test_home_actions_build_nothing.py (check() on an already checked radio). MERGES STOP until fixed (D-0798). NIGHTLY-FIX-1 `[sonnet/medium]` in build, branch task/nightly-fix-1 (tasks.md).
+- MERGES OPEN AGAIN: NIGHTLY-FIX-1 merged fee756c6 (the two nightly failures of 2026-11-29 from run 7f0e02eb: hardening of two tests; the failures could not be reproduced; the cause behind file 2 is MODE-ROW-REDRAW-1).
 - TEST-SELECTION merged as 7f0e02eb (done; its local branch is already gone).
 - RECIPE-INTEGRATION FIXES in build (RECIPES-CONSOLIDATE-ST22 part 1, same worktree): 2 headless guards (test_shipped_recipes_pass_the_checker.py); 39 browser files with new failures (tests assume the plot is in the first group tab); the equality oracle misses the ResFinder identity threshold. Science itself checked: 1 of 42 recomputed independently, correct.
-- S5 UNDER REVIEW: worktree .claude/worktrees/register-s5, head 69ba491d.
+- S5 MERGED aed76158 (review: 15498 headless passed; 61 browser files, 480 passed, 0 failed). Open from its review: S5-F1-UNREADABLE (before the demo); F3/F4 after the demo.
+- IN BUILD: RECIPE-INTEGRATION fixes (above); MODE-ROW-REDRAW-1 (mode row outside dynamic_tabs, before the demo); S5-F1-UNREADABLE (before the demo).
+- Eve's open question Q-044 is F2 of the S5 review: after a reload the upload comes back only by Restore.
 - NEXT after these: layout B part 2 (D-0801), then the 9 before-demo tasks from Eve's answers.
 
 ## OPEN STATE 2026-11-29, after the export-recheck merge (earlier block)

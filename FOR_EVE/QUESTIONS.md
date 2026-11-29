@@ -1,8 +1,10 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (her answers of 2026-11-29 recorded: Q-036 and Q-037 answered and removed from this list, D-0757 to D-0759; Q-038 answered in the ledger, D-0760 to D-0765, its text still to be rewritten; Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
+
+**When Eve is answering, no agent writes in this file.** Agents write here only after she says she is done ("process those"), and the coordinator tells her when the file is free again (2026-11-29: a save of hers was refused because a scribe wrote at the same time).
 
 How a question is written: what it is, why it matters, the options with pros and cons, the coordinator's recommendation (a recommendation, not a decision), and what waits for the answer. Until you answer, the build goes on with the recommendation and marks it PROVISIONAL.
 
@@ -13,10 +15,19 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-004 a table with zero rows: valid, warn in plain words, document it: D-0745.
 - Q-005 the two upload refusals: both lifted, with thorough tests: D-0746.
 - Q-006 exact duplicate rows in the demo recipe: remove in the recipe as a visible step, and a new control for exact duplicates in input files: D-0747.
+- Q-008 plot ids: the stored files of a plot belong to their recipe, plot ids may be shared between recipes, hazards tested first: D-0771 (replaces D-0534).
+- Q-010 exploration filters when the data choice changes between T1 and T2 of a table with no tier-2 steps: cleared, as built: D-0772 (confirms D-0311).
+- Q-011 a metadata table that no joined table uses: refused in HOME, allowed in BLUEPRINT while a recipe is built: D-0773 (supersedes the NOT decided of D-0637).
+- Q-012 comparisons on dates, times and durations: kept as built, the unit list may be reduced after testing: D-0774.
 - Q-033 where the logs go: `SPARMVET-VIZ_APP/logs`, in the exports too: D-0748.
 - Q-035 three parked branches: delete trial/path-check and trial/axis-text; carry the facet fix first, then delete task/audit-slice1-effects-log: D-0749.
 - Q-036 rows that look doubled after a join (the hit steps before the join are missing): best hit per sample and gene before the join (identity above 90, overlap above 80), and identity and overlap shown after the join: D-0757, D-0758.
 - Q-037 the VirulenceFinder `polars_unique` step: removed: D-0759.
+- Q-038 the recipe with a bug (option a), the named default recipe with a bug (option b), the data checked only when the user chooses a recipe and its data: D-0766 to D-0768; the rule for rules overwritten by a decision: D-0769.
+- Section 1 (`.claude/outdated/` must not be read as active information): D-0770.
+- Q-009 a duplicated id in the metadata: refused at the data check, the duplicated ids and their lines named, the user uploads a corrected file; no case found that breaks it: D-0775.
+- Q-041 samples with no hit above the thresholds: option b (a sample keeps a "no hit above threshold" line, Not detected): D-0776; the filters of `Detailed_summary` take the D-0757 values: D-0777.
+- Q-013 the re-base before an audit export: obsolete, no answer needed (D-0712, D-0662).
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -27,125 +38,40 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 1 (Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 3 (Q-030, Q-031, Q-039). Total 28.
+Counts: group 1 = 0 (nothing open), HOME = 9 (Q-007, Q-014 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 23.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-### Q-038. Which data problems make a recipe wait for its data, and which refuse it?
-- **What.** With the split of the checks (D1, built on branch `task/d1-d2-checks-split`, not merged), a recipe whose structure is right is listed even when its data is not usable. It shows what is missing and opens by itself when the data appears (about 2 seconds, no restart). As built, EVERY data problem makes it wait: a missing file, and also a value that does not fit its type, or a wrong column, each with its reason. Only a recipe that cannot be loaded at all (a missing include, a YAML error) or fails its structure check is removed from the list.
-- **Why it matters.** It decides whether a recipe can disappear from the list because of its data, and whether a wrong file is shown as an error at once.
-- **What the review found.**
-  - A wrong column, a wrong type or a bad value is a fault in the recipe or in the file. A restart does not cure it, and neither does waiting. Only a corrected file does.
-  - As built, such a recipe shows the sentence "HOME opens the recipe by itself when the data is found", which is misleading in that case.
-  - It also shows a yellow note instead of the red "not available" with its contact.
-  - The rule (ADR-094, the recipe rules section 11a) still says that a recipe whose data check fails is refused. Option (a) changes that rule; option (b) keeps it.
-  - The two broken test recipes the tester uses (a wrong column, a broken header) are now listed and waiting instead of refused with their reason, and their test fails.
-- **Options.**
-  - a. As built: every data problem waits, with its reason. Pro: a recipe never disappears because of its data; the user sees why. Con: a recipe with broken data stays in the list until it is fixed.
-  - b. Only a MISSING file waits; a file that is there but wrong (bad value, wrong type) refuses the recipe with its reason, as before. Pro: a wrong file is flagged as an error at once. Con: a recipe refused for a bad file comes back by itself only if the 2-second check also watches the files of refused recipes. This is a small addition, and it would be built with (b).
-- **Recommendation (changed after the review).** b. A missing file is the normal case before an upload, and waiting is right for it. A wrong file is an error that waiting does not cure: showing it at once as an error, with its reason and contact, tells the user the truth. It also keeps the rule that is already decided (ADR-094). The earlier recommendation was a.
-- **Waits for it.** The merge of D1 + D2. It is built as (a); (b) would be a small change. The other findings of the review are being fixed now; this answer is the last thing before the merge.
+(Nothing open in this section: Q-041 is answered, see the list above.)
 
-
-@eve: The recipes should not be removed from the list. The problem is that now the recipes we are using for testing are not correctly tested. Because they have been added on the flight to see how it could work and for some tests. The recipes for production need to be proprely tested for edge cases. 
-
-For that we will need to find a solution - We will have to find out what wrong can come from the file vs what wrong can come the recipe. But eg. files are text : the types is determined at import by the recipe. But eg. if convertion of a string to number fails its likely because: 1. missing data are not processed correctly (lack of indication in the recipe) OR the recipe cannot convert to the correct type eg. a string that is not convertible to a number. Moreover, the data given in the recipe is essentially a default data that is used for testing (avoiding to have to reload data manually), in production this will 1. either be the data passed by a static deployement (we might have to modify how the data is provided by static deployement) 2. be no default data: the user will have to choose the data. 
-So what we do is: 
-
-1. The recipe stays in the list (we assume that recipes are correct). We add to our task list a question to have options for: how do we test a recipe before sending to production. While still in development if we have problem with a recipe / data - we inspect why. 
-2. "HOME opens the recipe by itself when the data is found" is no longer true - this decision has been removed/supperseeded. Home open - user choose a recipe - then choose the data (if default data then it opens the default data - for now because of development/demo needs) 
-3.  "ADR-094"  formulation is not good. The upload of the data does not fullfill the requirements of the recipe is refused. Here we need to think - the data input columns are not present, the types cannot be converted. -> this could mean user chose wrong file. We need to scope this correctly. The ID checks have a fallback and there is a warning so it should not be blocking at data upload. A note: Most original data is expeced to be produced by pipelines and thus standardized BUT metadata is often done manually by users (who do not necessarily know good practices and can miss errors - so we need good pointers for what to fix).
-
-So technically it is not the recipe that is refused - but the file that is refused. 
-Missing files must be provided so the recipe can work. A note: a file with header and now rows can mean something (but this case should be already covered) - eg case where no AMR genes were detected - in the recipe we explain what missing missed and the match id process allows add ids to make the recipe work and indicate that it means "non detected" or equivalent.
-
-Waiting for a file upload is normal. A wrong file upload must be reported - whith what is wrong. 
-
-
-**Other choices of D1 + D2, PROVISIONAL, for your information (no answer needed unless you disagree):**
-- The data check runs at start and when the 2-second poll sees a data file change. It is not tied to an upload yet (the upload slices are not built).
-- A named default recipe that fails its structure check falls through to the first available one when the selector is visible (as ADR-094 already did).
-- The user can go back to the empty choice "Choose a data analysis recipe".
-- All the words on screen are provisional.
-
-(Section 1 holds three open questions: Q-036, Q-037 and Q-038; the rest are answered, see the list at the top.)
-
-@eve: "default recipe that fails its structure check" see above - we need a better formulation. The recipe is a code : either there is a bug in the recipe or there is a problem with the file at upload. We will ways to distinguish what is what. (eg. Recipes must follow current recipe specifications, but that is not enough to make them production ready). So its more when a user choose a recipe and a file upload fail, the user must be able to go back to the empty choice and choose another data analysis recipe.  
 ---
 
 ## 2. HOME
 
 ### Q-007. Where the form that builds a filter condition lives (step bar)
-- **What.** The step bar (above the preview title) holds "Try", the places, the mark, the reason and "Add to audit pipeline". The form that builds the condition (column, operator, value, "+ Add") could not be moved into it: it stays in the Filters panel on the left. Moving it at each mode switch made the browser report duplicate elements.
-- **Why it matters.** D-0663 says the bar carries the condition. As built, you build the condition on the left and try it in the bar.
-- **Options.**
-  - a. Leave as built. Pro: works, tested. Con: two places for one step.
-  - b. One form in the bar in BOTH modes; the Filters panel says one line. Pro: one place; cleanest. Con: changes Exploration (its form moves above the table).
-  - c. A two-step mount at each mode switch. Pro: keeps both screens as they are. Con: about one more session, slower at the switch, risk for the typed value.
-- **Recommendation.** a, use it in your manual test, then choose; b is cleanest if you accept the change in Exploration.
-- **Waits for it.** Nothing builds on it; your manual test.
+- **Your correction (2026-11-29, recorded in the ledger's "Asked, not decided").** The list of places stays in the central panel. Only the buttons (try, send to audit) move to the left panel. Buttons are told apart from information that needs the central panel.
+- **The duplicate problem, in plain words.** The form that builds a condition (column, operator, value, "+ Add") was placed in two spots: the Filters panel in Exploration and the step bar in Audit mode. Each field of a form has a fixed name in the page. At the switch between the two modes the browser had the new copy before the old one was gone, so it held two fields with the same name and reported an error. Buttons and information can sit anywhere, as long as each is placed once.
+- **What your layout means.** Left Filters panel: the condition form (both modes), and in Audit mode the buttons "Try audit" and "Add to audit pipeline". Central panel, above the table: the band saying what is shown, and after "Try audit" the list of places with what each loses, the "User verified" marks and the summary. The column drop: the columns are chosen in the chooser above the table (central), tried with the same button on the left.
+- **Answer needed.** Where the reason box goes: a. on the left next to "Add to audit pipeline" (the button is enabled only with a reason); b. in the central panel with the places. Recommendation: a.
 
-@eve: cant we have all in the left panel instead (was build like that before) - 
+@eve: I think we had the reason box in the right panel before it was showing the audit steps and the recipe - can you also verify what the right panel does now ? And we had the apply option showing after the reason was register which wrote the audit step as validated.
 
-### Q-008. One plot id, how widely unique? Two versions of one recipe side by side
-- **What.** A plot id is unique across the recipes of a deployment, enforced (D-0534). A saved recipe carries its date and old dated recipes stay beside the new one (D-0390, D-0393). Two versions of one recipe repeat every plot id, and the audit recipe of an export repeats its original's ids.
-- **Why it matters.** The app-side check is on a parked branch because of this clash. The automatic test is stricter than your decision (unique across all recipe folders, not per deployment).
-- **Options.**
-  - a. Refuse: of two recipes with the same plot ids in one deployment the second is left out with a plain reason. Pro: D-0534 as written. Con: dated versions cannot sit side by side.
-  - b. Versions of one recipe are exempt (same name before the date, or an audit recipe that names its original). Pro: D-0390 works. Con: a rule to define and test; first verify the app can hold two recipes with the same plot ids.
-  - c. Decide it inside the open study of where recipes are saved (D-0394); until then a.
-- **Recommendation.** c, and keep the stricter test. Reason: one decision for names, places and ids.
-- **Waits for it.** Merge of the plot-id check into the app.
+**2026-11-29.** Being checked: what the right panel shows today, and where the reason box and Apply were before the step bar. The answer comes here. 
 
-### Q-009. A duplicated id in the metadata doubles rows without a word
-- **What.** The metadata is joined onto a data table with a left join. If the metadata holds the same id twice, every row of that id is doubled (measured: 3 rows became 5). The id checks look for missing ids only.
-- **Why it matters.** It changes a result silently. The demo is safe (42 lines, 42 distinct ids). A person who uploads a corrected metadata file (D-0714 allows updates) may introduce it.
-- **Options.**
-  - a. A warning in the red id block and the id log: "the metadata holds N ids more than once"; nothing is blocked (follows D-0581). Pro: visible, never blocks. Con: the user must read it.
-  - b. The data check refuses the recipe. Pro: no doubled rows. Con: blocks, against "nothing blocks".
-  - c. Nothing in the app; the guide tells the recipe maker to use the join's own uniqueness option (not verified).
-- **Recommendation.** a, for the metadata only (a data table may rightly hold many rows per id). Reason: it informs and the user decides.
-- **Waits for it.** Not urgent for the demo; the metadata update (D-0714).
-- **Changed 2026-11-28 (D-0747).** The new control for exact duplicate rows in input files catches a metadata row that repeats over all columns, but not the same id with different values; this question is about the second case and stays open.
-
-### Q-010. Filters when you switch between T1 and T2 of a table that has no tier-2 steps
-- **What.** D-0311 says exploration filters are cleared when the viewed tier changes. D-0506 (later) says the filter belongs to the table: the same table keeps its filter. With no tier-2 steps, T1 and T2 are the same table.
-- **Why it matters.** Today they are cleared with a notice; your later words suggest keeping them.
-- **Options.** a. Keep the filters (follows the later line). b. Clear as built (one rule for every change of the data choice).
-- **Recommendation.** a. Reason: the later decision, and the tables are the same.
-- **Waits for it.** A small fix.
-
-### Q-011. A metadata table that no joined table uses at all
-- **What.** Refused today only when the recipe has no data table, or when a joined table lists the metadata without joining it. Declared and never used: allowed, not decided (D-0637 says "NOT decided").
-- **Options.** a. Refuse. b. Allow.
-- **Recommendation.** a, by your own argument of D-0637 (no join, no reason to declare it). No shipped recipe does it.
-- **Waits for it.** A recipe-check rule.
-
-### Q-012. Comparisons on dates, times and durations in a filter
-- **What.** "Greater", "smaller" and "between" are offered on numbers, dates, dates with time, times of day and durations; not on text, categories or true/false. For the four date and time kinds this was an agent's choice. A duration is typed as a number and one of eight units (weeks down to nanoseconds), also an agent's choice.
-- **Options.** a. Keep as built. b. Offer comparisons on numbers only. c. Change the units list.
-- **Recommendation.** a (a date without "before" and "after" is of little use); judge the duration units in your test.
-- **Waits for it.** Your manual test.
-
-### Q-013. The re-base before an audit export
-- **What.** Two decided lines (D-0088): the export of an audit is refused until the user re-bases after the original changed, and a broken step blocks the export. Nothing builds it, and the place model (D-0662, D-0675) changes its shape.
-- **Why it matters.** The trial already shows a step that cannot run, and the export already refuses when a step cannot be written.
-- **Options.** a. Keep as decided and build it in the new flow. b. Replace it by the two checks that exist. c. Decide after the demo.
-- **Recommendation.** c. Reason: with "other data = a new session" (D-0712) the original cannot change under an audit any more, so most of the case may be gone.
-- **Waits for it.** The export of an audit.
+**Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
 
 ### Q-014. The export when an audit step cannot be written as a recipe step
-- **What.** The builder chose: the export refuses (nothing is exported) when an audit step cannot be written as a recipe step.
-- **Options.** a. Refuse (as built). b. Leave that plot out and name it.
-- **Recommendation.** a. Reason: a bundle that silently lacks a plot is not what the user validated.
+- **What.** When an audit step cannot be written as a recipe step (rare: an unknown step type, a missing reason, a key drop, `audit_places.py:106-119`), the export today stops only the part that needs it: `audit_recipe/ERROR.txt` (or the reproducibility part's ERROR.txt) and a notice. The rest of the bundle is complete (`export_handlers.py:1626-1642, :1659`).
+- **Options.** a. Keep as built: the part stops with its reason; the rest is exported. b. Stop the whole export.
+- **Recommendation.** a. Reason: the user sees the reason, and nothing is exported that pretends to be the audited result.
 - **Waits for it.** Nothing.
 
-### Q-015. One ordered list of all steps of a table, still wanted?
-- **What.** A list that shows the recipe steps and the audit steps of a table together, with the insertion point visible and counts per table, was asked for before the lineage panel and "My adjustments" existed.
-- **Options.** a. Still wanted: build it. b. The lineage panel and the list of adjustments cover it.
-- **Recommendation.** Ask after you have used the new flow (not before).
+### Q-015. Is one ordered list of all steps of a table still wanted?
+- **What.** The panel "Path of the data" (the lineage) and the right panel "My Adjustments" now exist. Earlier you asked for one list that shows the recipe steps and the audit steps of a table together, with the place of each audit step.
+- **Question.** Do the lineage panel and the right panel cover that list, or is one ordered list still wanted?
+- **Recommendation.** Decide after your manual test.
 - **Waits for it.** Nothing.
 
 ### Q-016. A column drop is tried and added only at a plot's Result data (T3)
@@ -220,6 +146,22 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 - **Recommendation.** a, because the earlier session must stay untouched. The session panel can still show that a later session exists on other data (slice S3).
 - **Waits for it.** Nothing for the demo. S3 if you choose b.
 - **Changed 2026-11-28 (D-0742, D-0744).** You decided that a change by hand is not the app's to guarantee (the integrity of the file system is the deployment's job; a changed file is uploaded again and makes a new session). The question stays only for the note "found on disk": which session carries it.
+
+---
+
+### Q-042. Four small choices left by the new recipe gate (D1 + D2)
+Your decisions D-0765 to D-0768 are built. These four points follow from them.
+
+- **a. A recipe bug reported as a file problem.** A step that cannot run (for example, selecting a column that does not exist) is reported today as a problem of the FILE, with "if the file is right, the recipe may need a change". The app cannot yet tell the two apart (D-0765; study RECIPE-PRODUCTION-TESTING-STUDY). Keep this wording until the study? Recommendation: yes.
+- **b. A "Check again" button.** With no periodic check (D-0768), a file changed on disk, or a recipe saved in BLUEPRINT by another session, is seen only when you choose a recipe or change user space. Choosing the same recipe again does nothing. Add a "Check again" button? Recommendation: yes, small.
+- **c. The open recipe disappears after a BLUEPRINT save** (it no longer passes its structure check). HOME today moves to the first recipe that works, with a notice. Go to the empty choice instead, as for a named default (D-0767)? Recommendation: the empty choice.
+- **d. Plots that failed at opening.** Today: a toast, the Alerts log, and each plot's own error. Add a lasting line above the plots that lists them? Recommendation: yes.
+
+Two smaller points:
+- **Contradiction to confirm.** D-0581 says the id checks only warn and never block; D-0775 refuses a metadata file with duplicated ids. The coordinator reads D-0775 as an intended exception for duplicated ids only. Correct?
+- **CLAUDE.md.** Add one line in its section 3 saying that `.claude/outdated/` is an archive, not current rules (D-0770)? Today this is said in the archive's README and in two rule pages; a CLAUDE.md line reaches every session. Recommendation: yes.
+
+- **Waits for it.** Nothing; the build goes on with the recommendations (PROVISIONAL).
 
 ---
 
@@ -353,5 +295,14 @@ Options:
 Recommendation: (a). It is the simplest, and it is what is built. Choose (b) or (c) only if a server-wide log place is needed.
 
 Waits for it: the audit log build (AUDIT-LOG-DESIGN-AND-BUILD) and the deployment study. The id logs stay in the app folder either way.
+
+**2026-11-29.** The review found that D-0748 answers where the logs go. What remains is D-0685's rule that the app refuses to start without a logs setting; that rule is not built.
+
+### Q-040. Limits of the test machine: confirm the rules
+- **What.** The new page `.claude/workflows/eve-test-env.md` (2026-11-29) records the machine: 12 threads, 30 GiB of RAM but the 8 GiB swap almost full, and a load of about 3 at rest (VS Code and Brave). It proposes rules: three weights of task (light, medium, heavy); at most one heavy task at a time on the whole machine (full test suite, browser tests, a running app); start a heavy task only when the load is below 6 and memory is free; note the load when a browser test fails.
+- **Why it matters.** Too many heavy checks at once probably caused the flaky browser tests.
+- **Options.** a. Confirm the rules and thresholds as written. b. Change the numbers. c. Also tighten the written rule "load below 10" for the headless suite (rules_verification_testing.md section 8) to 6.
+- **Recommendation.** a and c. Until you answer, the coordinator follows the page (PROVISIONAL).
+- **Waits for it.** Nothing; the coordinator applies it now.
 
 @eve:

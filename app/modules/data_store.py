@@ -167,11 +167,16 @@ def files_only_used_by(sessions_root: Path, store_root: Path, session_ids: Itera
     return [_copy_of(store_root, rel, names.get(rel, "")) for rel in sorted(used) if used[rel] and used[rel] <= gone]
 
 
-def remove_unreferenced(sessions_root: Path, store_root: Path, candidates: Iterable[str]) -> tuple[list[str], list[tuple[str, str]]]:
-    """Delete the copies of `candidates` (store places) that no session refers to NOW; returns `(deleted, [(place, reason)] that could not be deleted)`.
+def remove_unreferenced(sessions_root: Path, store_root: Path, candidates: Iterable[str]) -> tuple[list[str], list[tuple[str, str]], list[str]]:
+    """Delete the copies of `candidates` (store places) that no session refers to NOW; returns `(deleted, [(place, reason)] that could not be deleted, the session
+    folders whose register could not be read)`.
 
-    Called after the sessions were deleted, so the references are read again: a copy that another session started to use in between (another tab) stays."""
-    used, _, _ = references(sessions_root)
+    Called after the sessions were deleted, so the references are read again: a copy that another session started to use in between (another tab) stays.
+    While any register cannot be read, NOTHING is deleted: what that session uses is not known, and an uploaded file must never be lost for it (the caller says
+    so and names the folders)."""
+    used, _, unreadable = references(sessions_root)
+    if unreadable:
+        return [], [], unreadable
     deleted, failed = [], []
     for rel in sorted(set(candidates)):
         if used.get(rel):
@@ -187,7 +192,7 @@ def remove_unreferenced(sessions_root: Path, store_root: Path, candidates: Itera
                 pass
         except (OSError, ValueError) as exc:
             failed.append((rel, str(exc)))
-    return deleted, failed
+    return deleted, failed, []
 
 
 def session_files_of_register(register: Mapping, store_root: Path) -> dict[str, SessionFile]:

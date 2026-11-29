@@ -515,6 +515,13 @@ def define_session_server(input, output, session, *,
             _notify("⚠️ " + notice("The session was deleted, but the app could not delete its kept copies of " + "; ".join(f"{rel} ({why})" for rel, why in failed),
                                    "check that the app's data folder can be written; the copies stay there and are listed in its index"), type="warning", duration=12)
 
+    def _tell_copies_kept(unreadable) -> None:
+        if unreadable:
+            _notify("⚠️ " + notice("The kept data files were not deleted: the record of " + ", ".join(str(u)[:24] for u in unreadable) + " could not be read, so the app does not know "
+                                   "which files that session still needs",
+                                   "open or delete the session folder(s) named above in the app's sessions folder; the files stay in the app's data folder until then"),
+                    type="warning", duration=14)
+
     def _ask_delete_one(sk: str) -> None:
         _delete_asked["sk"] = sk
         try:
@@ -560,6 +567,7 @@ def define_session_server(input, output, session, *,
         _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} kept data file(s) deleted with it)" if n_copies else ""), type="message", duration=4)
         if removed is not None:
             _tell_copies_not_deleted(removed.failed)
+            _tell_copies_kept(removed.unreadable)
             _forget_deleted_copies(removed.deleted)
 
     # HOM-54: confirm-before-destroy, same ui.modal/modal_button/modal_show/modal_remove
@@ -620,6 +628,8 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
         _notify(f"🗑 Deleted {n} session(s).", type="message", duration=4)
+        if before:
+            _tell_copies_kept(session_manager.unreadable_session_folders())
         _forget_deleted_copies({rel for rel in before if not (session_manager.store_root / rel).exists()})
 
     def _tell_skipped_saves(skipped_saves: list[dict], restored: dict | None) -> None:

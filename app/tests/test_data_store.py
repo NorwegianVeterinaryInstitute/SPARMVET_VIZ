@@ -351,8 +351,41 @@ def test_a_copy_another_session_starts_using_between_the_question_and_the_deleti
     assert asked == [copy.rel]
     _session_on(sm, tmp_path, "x_again", "sample_id\tgene\nS1\tmecA\n", recipe="other")      # another tab uses the same bytes now
     shutil.rmtree(sm.root / a["session_id"])
-    deleted, failed = data_store.remove_unreferenced(sm.root, sm.store_root, asked)
-    assert deleted == [] and copy.path.exists()
+    deleted, failed, unreadable = data_store.remove_unreferenced(sm.root, sm.store_root, asked)
+    assert deleted == [] and copy.path.exists() and unreadable == []
+
+
+def _break_register(sm: SessionManager, session_id: str) -> None:
+    (sm.root / session_id / sr.REGISTER_FILE).write_text("{ not a register", encoding="utf-8")
+
+
+def test_a_copy_an_unreadable_session_may_still_need_is_kept_and_the_folder_is_named(tmp_path):
+    sm = SessionManager(tmp_path / "user")
+    a, copy = _session_on(sm, tmp_path, "s1", "sample_id\tgene\nS1\tmecA\n")
+    b, same = _session_on(sm, tmp_path, "s2", "sample_id\tgene\nS1\tmecA\n", recipe="other")
+    assert same.path == copy.path
+    _break_register(sm, b["session_id"])
+    removed = sm.delete_session(a["session_id"])
+    assert copy.path.exists()                                    # the unreadable session may still need it
+    assert not (sm.root / a["session_id"]).exists()              # the folder itself is deleted as before
+    assert removed.deleted == [] and removed.unreadable == [b["session_id"]]
+
+
+def test_the_cleanup_deletes_nothing_while_a_register_is_unreadable(tmp_path):
+    sm = SessionManager(tmp_path / "user")
+    a, copy = _session_on(sm, tmp_path, "c1", "sample_id\tgene\nS1\tmecA\n")
+    b, _ = _session_on(sm, tmp_path, "c2", "sample_id\tgene\nS2\tmecA\n")
+    shutil.rmtree(sm.root / a["session_id"])
+    _break_register(sm, b["session_id"])
+    deleted, failed, unreadable = data_store.remove_unreferenced(sm.root, sm.store_root, [copy.rel])
+    assert deleted == [] and copy.path.exists() and unreadable == [b["session_id"]]
+
+
+def test_with_every_register_readable_the_copy_is_deleted_and_nothing_is_unreadable(tmp_path):
+    sm = SessionManager(tmp_path / "user")
+    a, copy = _session_on(sm, tmp_path, "r1", "sample_id\tgene\nS1\tmecA\n")
+    removed = sm.delete_session(a["session_id"])
+    assert removed.deleted == [copy.rel] and not copy.path.exists() and removed.unreadable == []
 
 
 def test_the_index_lists_every_copy_and_a_copy_no_session_uses(tmp_path):

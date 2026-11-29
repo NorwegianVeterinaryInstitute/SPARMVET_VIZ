@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -28,6 +28,9 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-009 a duplicated id in the metadata: refused at the data check, the duplicated ids and their lines named, the user uploads a corrected file; no case found that breaks it: D-0775.
 - Q-041 samples with no hit above the thresholds: option b (a sample keeps a "no hit above threshold" line, Not detected): D-0776; the filters of `Detailed_summary` take the D-0757 values: D-0777.
 - Q-013 the re-base before an audit export: obsolete, no answer needed (D-0712, D-0662).
+- Q-015 one ordered list of a table's steps: the place is selected in the centre and its recipe and audit steps are shown per tier: D-0779 (answers it).
+- Q-016 a column drop at every tier, scoped by the place selected, with a warning: D-0781.
+- Q-007 the reason box and "Add to audit pipeline": right panel (b): D-0778; the right panel per tier and the one-place-at-a-time rule: D-0779, D-0780; the mechanic of "User verified" and "Add" is open (see Q-007).
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -38,7 +41,7 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 0 (nothing open), HOME = 9 (Q-007, Q-014 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 23.
+Counts: group 1 = 0 (nothing open), HOME = 7 (Q-007, Q-014, Q-017 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 21.
 
 ---
 
@@ -51,18 +54,13 @@ Counts: group 1 = 0 (nothing open), HOME = 9 (Q-007, Q-014 to Q-019, Q-034, Q-04
 ## 2. HOME
 
 ### Q-007. Where the reason box and "Add to audit pipeline" go
-- **Your questions, answered.**
-  - What the right panel does today: in Exploration it is empty and closed. In Audit mode it shows "My Adjustments" for the plot or table shown: the recipe's own tier-2 steps, then one card per added audit step (where it is written, "User verified" or not, the step in words, its reason as text, a bin to remove it). Code: `app/handlers/audit_stack.py:262-370`; `app/handlers/home_theater.py:2984-2988`.
-  - Your memory is right: before 27 November the right panel held "pending" cards, each with its own reason box, and a separate Apply applied them all. Your decision D-0672 ("it need to be sequential") replaced that with one step at a time.
-  - "Add to audit pipeline" now does what Apply did, for one step: it writes the step as applied (with its date) and saves the session; it is enabled only when a reason is written. The only extra mark is "User verified" (advice, it blocks nothing).
-- **Your layout so far (correction of 2026-11-29).** Left Filters panel: the condition form (both modes) and, in Audit mode, the button "Try audit". Centre: the band saying what is shown, and after "Try audit" the list of places with what each loses and the "User verified" marks. The step bar above the table goes.
-- **Open: where the reason box and "Add to audit pipeline" go.**
-  - a. Left, under "Try audit". Pro: all buttons in one place. Con: the reason is far from the list of steps it joins; the left panel is narrow.
-  - b. Right panel: after "Try audit", a draft card appears at the top of "My Adjustments" with the reason box and the Add button; once added it becomes a normal card there. Pro: like before; the eye goes left (build, try), centre (check places), right (give the reason, add), and the step stays where it was added. Con: three areas for one step.
-  - c. Centre, under the list of places. Pro: the reason next to what you checked. Con: the centre gets longer above the table.
-  - Each field is placed once in every option, so the duplicate problem does not come back.
-- **Recommendation.** b.
-- **Waits for it.** The rebuild of the audit step entry (after the demo merges). 
+**2026-11-29.** Recorded: b (right panel); the right panel shows all recipe steps per tier with the audit steps at their place, following the central selection; one place validated and removed at a time. Open: how "User verified" and "Add to audit pipeline" work together. A study (user, architect and scientist viewpoints) proposes the mechanic; the answer comes here. 
+
+ 
+
+ 
+ 
+
 
 **Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
 
@@ -72,17 +70,7 @@ Counts: group 1 = 0 (nothing open), HOME = 9 (Q-007, Q-014 to Q-019, Q-034, Q-04
 - **Recommendation.** a. Reason: the user sees the reason, and nothing is exported that pretends to be the audited result.
 - **Waits for it.** Nothing.
 
-### Q-015. Is one ordered list of all steps of a table still wanted?
-- **What.** The panel "Path of the data" (the lineage) and the right panel "My Adjustments" now exist. Earlier you asked for one list that shows the recipe steps and the audit steps of a table together, with the place of each audit step.
-- **Question.** Do the lineage panel and the right panel cover that list, or is one ordered list still wanted?
-- **Recommendation.** Decide after your manual test.
-- **Waits for it.** Nothing.
-
-### Q-016. A column drop is tried and added only at a plot's Result data (T3)
-- **What.** A column drop works like a condition but only at a plot's Result data (T3), as before. A row of the limits page says so.
-- **Options.** a. T3 only for now. b. Every place at once (needs the walk of a dropped column through later joins, D-0358, D-0371, D-0449).
-- **Recommendation.** a for the demo; b after it. Reason: b carries the risk of a wrong table.
-- **Waits for it.** After the demo.
+**2026-11-29.** Your question (how can an accepted step fail to be written as a recipe step?) is being checked in the code; the answer and the use cases come here. 
 
 ### Q-017. Choices of the new Audit flow built on a recommendation: judge them on screen
 These were built PROVISIONAL and nothing waits for them; they are for your manual test. Answer by exception: say which you want changed.

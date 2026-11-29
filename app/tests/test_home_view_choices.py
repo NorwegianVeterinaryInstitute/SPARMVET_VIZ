@@ -252,9 +252,9 @@ def test_the_mode_switch_exists_only_with_the_audit_flag(world, monkeypatch):
     from unittest import mock
     for flags, expected in ((AUDIT, True), (("interactivity_enabled",), False), (("interactivity_enabled", "comparison_mode_enabled"), False)):
         home = Home(world, monkeypatch, flags=flags)
-        text = _strip(home)
-        assert ('id="home_mode"' in text) is expected, flags
-        assert 'id="data_view"' in text, "the data choice exists whenever the strip does"
+        assert ('id="home_mode"' in _mode_row(home)) is expected, flags
+        assert 'id="home_mode"' not in html(home.outputs["dynamic_tabs"]()), "the control is not drawn by the theater any more (MODE-ROW-REDRAW-1)"
+        assert 'id="data_view"' in _strip(home), "the data choice exists whenever the strip does"
 
 
 def _decisions(*nodes: tuple) -> dict:
@@ -285,8 +285,12 @@ def test_the_audited_pane_ignores_a_step_at_a_table_the_plot_is_not_built_from(w
 
 
 def _mode_row(home: Home) -> str:
-    """The recipe banner and the mode row, the first element of what `dynamic_tabs` draws."""
+    """The recipe banner and the mode row. With the audit on they are the outputs `home_mode_row_ui` and `home_mode_title_ui` (above `dynamic_tabs`,
+    MODE-ROW-REDRAW-1; the effect `_sync_mode_row_shown` says the row exists); without the audit, the first element of what `dynamic_tabs` draws."""
     with reactive.isolate():
+        home.effects["_sync_mode_row_shown"]()
+        if "home_mode_row_ui" in home.outputs and html(home.outputs["home_mode_row_ui"]()).count("spv-mode-row"):
+            return html(home.outputs["home_mode_row_ui"]()) + html(home.outputs["home_mode_title_ui"]())
         tree = home.outputs["dynamic_tabs"]()
     return html(tree.children[0])
 

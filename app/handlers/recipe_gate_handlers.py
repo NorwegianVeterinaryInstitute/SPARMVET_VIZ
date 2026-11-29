@@ -1,16 +1,17 @@
 """
 @deps
 provides: function:define_server (HOME's load gate follower, GATE-GAP-1), function:tell_tables_rebuilt, function:follow_gate, function:gate_notes
-consumes: the shared reactive.Value shown_recipe (made by server.py, also written by app/handlers/opening_handlers.py), app/src/bootloader.py (take_stored_tables_notice: the one-time notice of the cache version, recheck_changed_data_analysis_recipes, data_analysis_recipe_gate_version, available/rejected recipes), app/modules/data_analysis_recipe_validator.py (home_advice_entries)
+consumes: the shared reactive.Value shown_recipe (made by server.py, also written by app/handlers/opening_handlers.py), app/src/bootloader.py (take_stored_tables_notice: the one-time notice of the cache version, recheck_changed_data_analysis_recipes, data_analysis_recipe_gate_version, data_status, available/rejected recipes), app/modules/data_analysis_recipe_validator.py (home_advice_entries)
 consumed_by: app/src/server.py
 doc: .claude/rules/rules_data_analysis_recipe_structure.md#11, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/rules/ui_implementation_contract.md#14
 @end_deps
 
 HOME follows the load gate while the app runs (GATE-GAP-1).
 
-The gate (ADR-094) is re-run for a recipe whose files changed (`Bootloader.recheck_changed_data_analysis_recipes`). This handler
-polls it for the session, publishes the gate version (`recipe_gate_version`, read by `active_cfg` and the theater), keeps the
-recipe selector in step with it and draws the notes under the selector (what is unavailable and why, advices).
+The gate (ADR-094) is re-run for a recipe whose files changed (`Bootloader.recheck_changed_data_analysis_recipes`). There is no periodic check
+(D-0768): this handler runs it when the user chooses a recipe or enters HOME, publishes the gate version (`recipe_gate_version`, read by
+`active_cfg` and the theater), keeps the recipe selector in step with it and draws the notes under the selector (what is unavailable and why,
+advices, the warnings of the data of the chosen recipe). The data of a recipe is checked when it is chosen (`Bootloader.data_status`).
 
 The selector is updated, never rebuilt (`ui_implementation_contract.md` section 14, R4): rebuilding a widget the user is using
 wipes what the user just did.
@@ -22,10 +23,8 @@ from shiny import reactive, render, ui
 from app.modules.data_analysis_recipe_validator import home_advice_entries
 from app.modules.notification_utils import make_notifier
 
-POLL_SECONDS = 2
 
-
-def follow_gate(available, current, remembered):
+def follow_gate(available, current, remembered, keep_empty=False):
     """What the recipe selector becomes when the gate changed: (choices, selected, switched).
 
     `current` is the value of the selector now (None when it is not on the page), `remembered` the last value it had. When
@@ -36,19 +35,21 @@ def follow_gate(available, current, remembered):
     previous = current or remembered
     if current in choices:
         return choices, current, None
+    if keep_empty and (current == "" or (current is None and not remembered)):
+        return choices, "", None     # D2, D-0765: the prompt is a choice, the gate never moves the user off it, and never picks for a user who has chosen nothing
     selected = choices[0] if choices else None
     switched = (previous, selected) if previous and previous not in choices and selected else None
     return choices, selected, switched
 
 
-def follow_step(available, current, remembered, notice):
-    """One poll of the gate: (choices, selected, notice, announce).
+def follow_step(available, current, remembered, notice, keep_empty=False):
+    """One check of the gate: (choices, selected, notice, announce).
 
     `notice` is (the recipe that was left, the recipe shown instead) or None. It is set when the gate drops the open recipe and
-    it stays, over any number of later polls, until the recipe passes its checks again, a newer replacement takes its place, or
+    it stays, over any number of later checks, until the recipe passes its checks again, a newer replacement takes its place, or
     the user picks a recipe (`notice_after_pick`): the user is informed and never silently switched (ADR-104). `announce` is True
     when the notice is new, so that it is written once to the Alerts log."""
-    choices, selected, switched = follow_gate(available, current, remembered)
+    choices, selected, switched = follow_gate(available, current, remembered, keep_empty)
     if switched:
         return choices, selected, switched, switched != notice
     if notice and notice[0] in choices:
@@ -61,14 +62,14 @@ def notice_after_pick(notice, previous, value, available):
 
     Three kinds of change:
     - the recipe the selector held was dropped by the gate and the selector now holds another (the sidebar was built again
-      from the new list before the poll saw the change, for example on the way back from Blueprint): that is a replacement
+      from the new list before the check saw the change, for example on the way back from Blueprint): that is a replacement
       nobody announced yet, so it becomes the notice (and is announced) unless it already is;
     - the change the app makes itself (to the replacement), or a selector built again: the notice stays and, if the selector
       came back on another recipe, names the one that is open now;
     - a change away from the replacement: the user's own pick, the notice goes."""
-    if value is None:
+    if not value:       # None: off the page; "": the prompt of the selector (D2), a choice that replaces nothing
         return notice, False
-    if previous is not None and previous != value and previous not in available:
+    if previous and previous != value and previous not in available:
         new = (previous, value)
         return new, new != notice
     if not notice or value == notice[1]:
@@ -83,8 +84,10 @@ def gate_notes_text(switched):
     return f"'{switched[0]}' was open and no longer passes its checks: HOME shows '{switched[1]}' instead."
 
 
-def gate_notes(rejected, advices, switched):
-    """The notes under the selector: the recipe that was replaced, the recipes that are unavailable and why, the advices."""
+def gate_notes(rejected, advices, switched, warnings=None):
+    """The notes under the selector: the recipe that was replaced, the recipes that have a bug and why (D-0766), the warnings of the data of the
+    chosen recipe (a table with no rows, D-0745: `warnings` is {recipe: [sentences]}), the advices. A data problem is never told here: it is told in HOME's own area
+    for the recipe that was chosen (D-0760)."""
     blocks = []
     if switched:
         blocks.append(ui.tags.small(
@@ -92,7 +95,7 @@ def gate_notes(rejected, advices, switched):
             class_="d-block fw-bold", style="font-size: 0.72rem; color: #d62828;"))
     if rejected:
         blocks.append(ui.div(
-            ui.tags.small(f"{len(rejected)} recipe(s) unavailable — failed data or structure check:",
+            ui.tags.small(f"{len(rejected)} recipe(s) unavailable — a bug in the recipe (failed structure check):",
                           class_="text-muted d-block mt-2 mb-1", style="font-size: 0.68rem;"),
             *[ui.div(
                 ui.tags.div(name, style="font-size: 0.72rem; font-weight: 600; color: #d62828;"),
@@ -102,6 +105,15 @@ def gate_notes(rejected, advices, switched):
                             style="font-size: 0.68rem; color: #6c757d;"),
                 style="margin: 2px 0 6px 0; padding: 4px 6px; background: #ffe0e0; border-radius: 3px;")
               for name, r in sorted(rejected.items())],
+        ))
+    if warnings:
+        blocks.append(ui.div(
+            ui.tags.small("Warnings about the data:", class_="text-muted d-block mt-2 mb-1", style="font-size: 0.68rem;"),
+            *[ui.div(
+                ui.tags.div(name, style="font-size: 0.72rem; font-weight: 600;"),
+                *[ui.tags.div(text, style="font-size: 0.68rem;") for text in texts],
+                style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
+              for name, texts in sorted(warnings.items())],
         ))
     entries = home_advice_entries(advices)
     if entries:
@@ -120,10 +132,12 @@ def gate_notes(rejected, advices, switched):
 def usable_config(bootloader, recipe_id, load):
     """The parsed recipe for HOME's readers (`active_cfg`), or an empty stand-in when the recipe is not usable.
 
-    Not usable: it failed the load gate, or it is broken on disk since the last check (the next poll rejects it). Nothing is
+    Not usable: it failed the load gate (structure), its data is not usable (missing or refused file, told by HOME for the chosen recipe), or it is broken on disk since the last check. Nothing is
     computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state."""
     if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
         return SimpleNamespace(raw_config={})
+    if not bootloader.data_status(recipe_id).usable:
+        return SimpleNamespace(raw_config={})   # listed, but its data is not usable: nothing is read or built from it; HOME says what is missing or wrong
     try:
         return load(bootloader.get_location("data_analysis_recipes") / f"{recipe_id}.yaml").config
     except ValueError:
@@ -143,17 +157,24 @@ def tell_tables_rebuilt(bootloader, notify) -> bool:
 
 
 def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None):
-    """Registers the poll of the gate, the selector follower and the notes output. `recipe_gate_version` is a reactive.Value
+    """Registers the check of the gate (on a choice, never periodic), the selector follower and the notes output. `recipe_gate_version` is a reactive.Value
     created by server.py (shared state read by `active_cfg`); `notification_log` is the Alerts log. `shown_recipe` is the
     `reactive.Value` that holds the recipe HOME shows in this session (server.py): the selector writes it here, and the opening
     of a recipe writes it too (`opening_handlers`), because on the first screen the selector value has not reached the server
     when the opening refuses the recipe, and the notice still has to name the recipe that was left."""
     _notify = make_notifier(notification_log)
 
-    @reactive.poll(lambda: (bootloader.recheck_changed_data_analysis_recipes(),
-                            bootloader.data_analysis_recipe_gate_version)[1], POLL_SECONDS)
-    def _version():
-        return bootloader.data_analysis_recipe_gate_version
+    @reactive.Effect
+    def _check_gate():
+        """The explicit check (D-0768, no poll): when the user chooses a recipe or enters a user space, the recipes whose files changed are checked again
+        and the new gate version is published for the session (idempotent guard, section 14 R3)."""
+        safe_input(input, "data_analysis_recipe_id", None)
+        safe_input(input, "sidebar_nav", "Home")
+        bootloader.recheck_changed_data_analysis_recipes()
+        v = bootloader.data_analysis_recipe_gate_version
+        with reactive.isolate():
+            if recipe_gate_version.get() != v:
+                recipe_gate_version.set(v)
 
     @reactive.Effect
     def _tell_tables_rebuilt():
@@ -168,12 +189,10 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         v = safe_input(input, "data_analysis_recipe_id", None)
         if v is not None and v in bootloader.available_data_analysis_recipes:
             _remembered.set(v)
-
-    @reactive.Effect
-    def _publish_version():
-        v = _version()
-        if recipe_gate_version.get() != v:   # idempotent guard (ui_implementation_contract.md section 14, R3)
-            recipe_gate_version.set(v)
+        elif v == "":
+            with reactive.isolate():
+                if _remembered.get() is not None:   # idempotent guard (section 14, R3): the user went back to the empty choice (D-0765), HOME shows no recipe
+                    _remembered.set(None)
 
     _last_value = [None]                 # the selector's value at the previous change (plain state, not reactive)
 
@@ -185,12 +204,13 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
             remembered = _remembered.get()
             notice = _switched.get()
         choices, selected, new_notice, announce = follow_step(bootloader.available_data_analysis_recipes, current, remembered,
-                                                              notice)
+                                                              notice, keep_empty=True)
         if new_notice != notice:
             _switched.set(new_notice)
         if announce:
             _notify(gate_notes_text(new_notice), type="warning", duration=10)
-        ui.update_select("data_analysis_recipe_id", choices=choices, selected=selected)
+        ui.update_select("data_analysis_recipe_id", choices=bootloader.recipe_selector_choices(choices),
+                         selected=selected if selected is not None else "")
 
     @reactive.Effect
     def _user_picks():
@@ -208,7 +228,13 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
     @output
     @render.ui
     def recipe_gate_notes_ui():
-        """Reads only the gate version and the switched notice (never the selector it sits under: R4)."""
+        """Reads only the gate version, the recipe shown and the switched notice (never the selector it sits under: R4)."""
         recipe_gate_version.get()
+        shown = _remembered.get()
+        warnings = {}
+        if shown and shown in bootloader.available_data_analysis_recipes:
+            texts = list(bootloader.data_status(shown).warnings)
+            if texts:
+                warnings = {shown: texts}
         return gate_notes(bootloader.rejected_data_analysis_recipes,
-                          getattr(bootloader, "data_analysis_recipe_advices", {}), _switched.get())
+                          getattr(bootloader, "data_analysis_recipe_advices", {}), _switched.get(), warnings)

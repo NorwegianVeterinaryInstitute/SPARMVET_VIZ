@@ -20,6 +20,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 from shiny.types import SilentException
+from app.modules.recipe_start import recipe_choice
 from app.modules.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.session_manager import (
@@ -590,11 +591,9 @@ def define_session_server(input, output, session, *,
 
     def _open_recipe_id() -> str:
         """The id of the recipe open in this view: the recipe box, or the deployment's default when the box is hidden."""
-        value = safe_input(input, "data_analysis_recipe_id", "") if safe_input is not None else ""
-        if not value:
-            finder = getattr(bootloader, "get_default_data_analysis_recipe_or_none", None)
-            value = finder() if finder else ""
-        return value or ""
+        finder = getattr(bootloader, "get_default_data_analysis_recipe", None)
+        reported = safe_input(input, "data_analysis_recipe_id", None) if safe_input is not None else None
+        return recipe_choice(reported, finder() if finder else None) or ""
 
     def _record_restore(session_id: str, outcome: str, detail: str, **fields) -> None:
         """S4: the event `restore` in the register of the session, whether the Restore went through (`outcome` "restored") or was refused ("refused"); `detail` is one plain sentence.

@@ -249,60 +249,90 @@ Deployment palettes are defined in `config/palettes.yaml` and loaded by `bootloa
 
 ---
 
-## 11. Data analysis recipe Load Errors (ADR-087, extended by ADR-094)
+## 11. Data analysis recipe Load Errors (ADR-087; the HOME gate: ADR-107, which supersedes ADR-094 on it)
 
-> **Implementation status (2026-11-08):** HOME's automatic load gate (below) is implemented
-> and is how ADR-087's promise is actually kept today. `ConfigManager` itself is unchanged —
-> it still calls `exit_if_errors` (`sys.exit`) on a broken data analysis recipe. What changed
-> is that HOME never hands it one: every recipe is checked once at `Bootloader` startup, and a
-> recipe that fails never reaches `ConfigManager` through HOME's normal path. BLUEPRINT's own
-> recipe-load path is intentionally untouched — BLUEPRINT is meant to show you the error, not
-> hide it (see §11a).
+> **Implementation status (2026-11-29, ADR-107; built on branch `task/d1-d2-checks-split`, words PROVISIONAL):**
+> HOME checks the STRUCTURE of every recipe at start and the DATA of a recipe when the user
+> chooses it. A recipe with a bug is not in HOME's list; a problem of the data never removes a
+> recipe from the list: the file is refused, not the recipe (D-0760, D-0763). `ConfigManager`
+> itself is unchanged: it still calls `exit_if_errors` (`sys.exit`) on a broken recipe, and HOME
+> never hands it one. BLUEPRINT's own recipe-load path is intentionally untouched: BLUEPRINT is
+> meant to show you the error, not hide it (see section 11a). The old wording of this section:
+> `.claude/outdated/rules/rules_data_analysis_recipe_structure_section11_2026-11-29.md` (archive, not a rule).
 
-### 11a. HOME's automatic load gate (ADR-094) — different rule for HOME than for BLUEPRINT
+### 11a. HOME's recipe gate (ADR-107): the structure at start, the data when the recipe is chosen
 
-HOME and BLUEPRINT need opposite failure behaviour, not the same one: HOME runs an
-already-built recipe for a user who may not be able to fix it; BLUEPRINT is where errors are
-the expected, normal state while building one.
+HOME and BLUEPRINT need opposite failure behaviour: HOME runs an already-built recipe for a user
+who may not be able to fix it; BLUEPRINT is where errors are the expected, normal state while
+building one.
 
-- **HOME — automatic, blocking, no button to press.** `Bootloader` (module-level singleton,
-  created once per app process) runs `validate_data_analysis_recipe()` (structure) and
-  `validate_data_analysis_recipe_data()` (data vs. declared contract) against every discovered
-  recipe once at startup. A recipe that fails either check is excluded from
-  `bootloader.available_data_analysis_recipes` — it can never be selected, never becomes the
-  default — and recorded in `bootloader.rejected_data_analysis_recipes` with its problems and a
-  resolved contact. HOME's "Data analysis recipe Choice" panel shows rejected recipes beneath
-  the selector. The app never crashes because of a bad recipe; a bad recipe is simply not an
-  option, with a visible reason.
-- **BLUEPRINT — manual, advisory, unchanged.** The "Validate" action (`btn_bp_validate`,
-  BP-VALIDATE-1 / VALIDATE-UI-1) runs the same two checks on demand. Nothing is excluded or
-  blocked — BLUEPRINT's job is to help you see and fix the problem, not hide the recipe from you.
+- **The structure, once at start.** `Bootloader` (module-level singleton, created once per app
+  process) runs `validate_data_analysis_recipe()` (the recipe checker, then the engine's own load)
+  on every recipe file found at start (`Bootloader._apply_gate`). A recipe with a bug (its
+  structure check fails, an included file is missing, a YAML error) is not in
+  `bootloader.available_data_analysis_recipes`: it can never be selected and never opens by
+  default. It is recorded in `bootloader.rejected_data_analysis_recipes` with its problems and a
+  resolved contact, and HOME shows it beneath the selector (D-0766). The set of recipe files is
+  the one found at start: a new recipe file needs a restart.
+- **The data, when the user chooses the recipe, never by itself.** `Bootloader.data_status(name)`
+  runs the data check (`check_data_analysis_recipe_data`) when the recipe is chosen; there is no
+  check of the data at start and no periodic check (D-0768). The result is kept while the recipe
+  files and the data files keep their size and modification time. A recipe is never removed from
+  the list because of its data (D-0760).
+  - **A missing file waits, and is named** (D-0764). HOME shows the recipe as chosen, names each
+    missing file and its table, builds and reads nothing, and says to provide the file (upload it
+    in Data Import, or put it where the recipe expects it) and to choose the recipe again.
+  - **A wrong file is refused as a FILE** (D-0763): a file that is there and does not meet the
+    recipe (an input column missing, a value that does not take its declared type, a step that
+    cannot run on it) is named with its table, the engine's reason and pointers (check it against
+    the columns and types the recipe declares; a file made by hand often has a misspelt header or
+    a stray value; if the file is right, ask the contact). Missing or wrong is decided by whether
+    the file the app reads for the table exists (`_file_problem_kind`), not by the type of the error.
+  - **A table with no rows is valid**, with a plain warning beneath the selector (D-0745).
+  - The checks of the ids never block (section 13).
+- **A plot that cannot be drawn at opening** keeps the recipe in the list (D-0766): the opening
+  goes on with the other tables and plots, a notice names the plot and the reason and says it may
+  be a problem of the data file, and the plot shows its own error in its place
+  (`rules_data_engine.md`, "The opening of a recipe").
+- **The empty choice is always offered.** The first entry of the selector is "Choose a data
+  analysis recipe"; the user can go back to it from any recipe and choose another (D-0765). With
+  the selector visible and no recipe named, HOME opens on it (D-0741).
+- **The user chooses a recipe, then its data** (D-0762). When the recipe names its data and the
+  files are there, it opens on that data ("for now because of development/demo needs"). HOME never
+  opens a recipe by itself when its data appears.
+- **A named default** (`default_data_analysis_recipe`, or `SPARMVET_DATA_ANALYSIS_RECIPE` for one
+  run) **that has a bug**: selector visible: HOME opens on the empty choice and shows the error of
+  the named recipe; no other recipe is opened for the user (D-0767). Selector hidden: the app does
+  not start, and the message names the problems and the contact instead of suggesting a spelling
+  fix. A name that matches no recipe file stops the app, as before.
+- **Two recheck paths, both explicit** (`Bootloader.recheck_changed_data_analysis_recipes`, the
+  STRUCTURE of the recipes whose files changed): after a save in BLUEPRINT, and when the user
+  chooses a recipe or changes user space. A recipe a recheck finds broken leaves the list (shown
+  beneath the selector); a repaired one comes back. The data is read again when the recipe is
+  chosen.
+- **BLUEPRINT: manual, advisory.** The "Validate" action (`btn_bp_validate`, BP-VALIDATE-1 /
+  VALIDATE-UI-1) runs the structure check and the data check on demand. Nothing is excluded or
+  blocked: BLUEPRINT's job is to help you see and fix the problem.
 - **Contact resolution, two tiers, no fabrication.** `resolve_contact()`
-  (`data_analysis_recipe_validator.py`): the rejected recipe's own `info.contact` first, else
-  the deployment's `branding.contact` (`config/deployment/.../*.yaml`), else nothing shown.
-  `info.contact` is a recommended (not required) field in a recipe's `info:` block — the only
-  way a HOME user can reach a real contact when BLUEPRINT is not part of that deployment
+  (`data_analysis_recipe_validator.py`): the recipe's own `info.contact` first, else the
+  deployment's `branding.contact` (`config/deployment/.../*.yaml`), else nothing shown.
+  `info.contact` is a recommended (not required) field in a recipe's `info:` block: the only way a
+  HOME user can reach a real contact when BLUEPRINT is not part of that deployment
   (`blueprint_enabled: false`, e.g. `pipeline-static`, `pipeline-exploration-simple`).
-  `read_data_analysis_recipe_header(path)` reads `info.contact` via a bare `yaml.safe_load` —
-  no `ConfigManager`, no engine — so it survives a recipe broken badly enough to fail every
-  other check.
-- **The operator-named default gets the same gate, not a bypass.** If
-  `default_data_analysis_recipe` names a recipe that exists but fails the gate: selector
-  visible → HOME falls through to the first recipe that passes, never silently opens the broken
-  one; selector hidden (no escape hatch for the user) → still fatal at startup, same as a
-  genuine "not found" typo, but the message names the real cause and the contact instead of
-  suggesting a spelling fix.
-- **Scope boundary — closed (issue #38, 2026-11-09):** `get_default_data_analysis_recipe()`
-  itself still raises when literally every recipe fails the gate (unchanged exception type,
-  improved message) — but nothing in the startup path calls it unguarded any more.
-  `Bootloader.get_default_data_analysis_recipe_or_none()` and `bootloader.has_usable_data_analysis_recipe`
-  are the non-raising siblings; `active_cfg()` (`app/src/server.py`) returns an empty stand-in
-  instead of raising when there is no usable recipe, and `dynamic_tabs()`'s Home branch renders
-  a short "No data analysis recipes yet" message (pointing at Blueprint/Test Lab, whichever
-  this deployment enables) instead of reaching the assembly `try`. See ADR-094 point 6's
-  closure note for the full list of what changed.
-- **Pre-release deployment testing is a separate, earlier line of defense**, not replaced by
-  this gate — the gate is the second line, for drift after release.
+  `read_data_analysis_recipe_header(path)` reads `info.contact` via a bare `yaml.safe_load` (no
+  `ConfigManager`, no engine), so it survives a recipe broken badly enough to fail every other
+  check. The same contact is shown with a missing or refused data file.
+- **No recipe open (issue #38, D2, D-0741):** `Bootloader.get_default_data_analysis_recipe()`
+  does not raise: it returns the recipe HOME opens with, or None when none is chosen.
+  `bootloader.has_usable_data_analysis_recipe` says whether any recipe passed the structure check.
+  `active_cfg()` (`app/src/server.py`) returns an empty stand-in when no recipe is open, and HOME
+  shows a plain line instead of tabs: "No data analysis recipe is chosen yet. Choose one in the
+  list \"Data analysis recipe\" on the left." when recipes exist, and "No data analysis recipes
+  yet" (pointing at Blueprint/Test Lab, whichever this deployment enables) when none passed.
+- **Pre-release testing is a separate, earlier line of defence**, not replaced by this gate. How
+  a recipe is tested before production (edge cases) is a task to study (D-0761).
+- **Open (for the owner, ADR-107):** a recipe bug and a file problem cannot yet be told apart in
+  every case (D-0765): a step that cannot run on the data is told as a problem of the file.
 
 ### 11b. The underlying checks
 
@@ -317,9 +347,13 @@ the expected, normal state while building one.
 - `validate_data_analysis_recipe_data(path, raw_data_dir)` (same module) also reads the data
   files and reports a dataset that cannot be loaded (missing file, missing input column, a value
   that does not fit its type) and a wrangling step that cannot run on the declared types (issue #18).
-  `output_fields` no longer exists (D-0034; section 5).
+  `output_fields` no longer exists (D-0034; section 5). HOME runs this check (as
+  `check_data_analysis_recipe_data`, through `Bootloader.data_status`) when the user chooses a
+  recipe, never at start; its problems are told as a missing or a refused FILE and never remove
+  the recipe from the list (section 11a, ADR-107). BLUEPRINT's Validate runs it on demand.
   `app/tests/test_data_analysis_recipe_data_check.py` runs it on every shipped data analysis
-  recipe; `app/tests/test_data_analysis_recipe_load_gate.py` runs the full gate.
+  recipe; `app/tests/test_data_analysis_recipe_load_gate.py` and `app/tests/test_gate_split_d1.py`
+  run the gate.
 - **Where a recipe fails (DECIDED, not built; D-0338, D-0342):** one function turns the place of a problem (the table or join, the tier, the step) into the file and the line where it is written, also inside an included file, and every error that names a place uses it: the recipe check, the load gate, the build at opening, the writing of the audit file. Not decided (D-0342): the form of the sentence, whether the path of keys stays in the message, the guard when a file changed between the check and the message, and how a problem met only when the data is read names its place. The line shown when the check itself fails is kept as built, provisional (D-0338).
 - A dataset that the requested collection needs and that cannot be loaded makes
   `materialize_tier1` raise `IngestionError` naming the dataset and the reason. Before issue #18

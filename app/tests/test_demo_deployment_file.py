@@ -78,18 +78,20 @@ def test_its_recipe_folder_is_the_shipped_one():
     assert folder == REPO / "config" / "data_analysis_recipes" / "pipelines"  # every recipe there is checked by test_every_recipe_follows_the_spec.py
 
 
-def test_it_starts_with_no_default_recipe_and_opens_the_first_that_passes_the_gate(tmp_path, monkeypatch):
+def test_it_starts_with_no_default_recipe_and_opens_none_until_the_user_chooses(tmp_path, monkeypatch):
     copy, user = _copy_with_temp_places(tmp_path)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
     b = Bootloader()
     assert b.app_features == "developer"
     assert b.get_location("user_data") == user
     assert b.available_data_analysis_recipes
-    assert b.get_default_data_analysis_recipe_or_none() == list(b.available_data_analysis_recipes)[0]
+    assert b.get_default_data_analysis_recipe() is None          # D2: the selector is visible and nothing is named
+    assert b.recipe_named is False
+    assert list(b.recipe_selector_choices(["x"])) == ["", "x"]    # the empty choice with its prompt comes first
 
 
-def test_a_recipe_without_its_data_is_rejected_at_start_with_this_file(tmp_path, monkeypatch):
-    """KNOWN LIMIT, not a wish: until the checks are split, a recipe whose data is not there never reaches the selector."""
+def test_a_recipe_without_its_data_is_listed_and_its_missing_files_are_named_with_this_file(tmp_path, monkeypatch):
+    """D-0760, D-0764: the demo deployment holds a recipe whose data is uploaded during the demo; it must be selectable, not unlisted."""
     recipes = tmp_path / "recipes"
     recipes.mkdir()
     source = REPO / "config" / "data_analysis_recipes" / "pipelines"
@@ -105,9 +107,11 @@ def test_a_recipe_without_its_data_is_rejected_at_start_with_this_file(tmp_path,
     copy, _ = _copy_with_temp_places(tmp_path, text)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
     b = Bootloader()
-    assert b.available_data_analysis_recipes == {}
-    problems = b.rejected_data_analysis_recipes["1_test_data_ST22_dummy"]["problems"]
-    assert any("dataset cannot be loaded" in p for p in problems)
+    assert list(b.available_data_analysis_recipes) == ["1_test_data_ST22_dummy"]
+    assert b.rejected_data_analysis_recipes == {}
+    status = b.data_status("1_test_data_ST22_dummy")
+    assert status.missing and all("is not there" in p for p in status.missing) and status.wrong == ()
+    assert b.get_default_data_analysis_recipe() is None          # and HOME still opens with none chosen
 
 
 def test_a_retired_key_in_a_copy_is_refused(tmp_path, monkeypatch):

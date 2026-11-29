@@ -450,7 +450,7 @@ Shared sidebar configs live in `config/ui/sidebars/` and are referenced via `!in
 | `data_analysis_recipe_info` | — | any | Data analysis recipe title, description, dataset summary |
 | `test_lab_info` | — | test_lab | Test Lab's own Info panel — static placeholder text, never the open data analysis recipe's `info:` block (issue #33, 2026-11-08: Test Lab tools don't operate on an open recipe, so showing recipe content there is actively wrong, not just unused). Content TBD once Test Lab's own panels are finished. |
 | `deployment_info` | — | any | Branding: logo, contact, institution (params in template) |
-| `data_analysis_recipe_choice` | `data_analysis_recipe_selector.visible` | home | Data analysis recipe selector dropdown |
+| `data_analysis_recipe_choice` | `data_analysis_recipe_selector.visible` | home | Data analysis recipe selector dropdown. Its first entry is always the empty choice "Choose a data analysis recipe" (D-0765). Beneath it: the recipes with a bug (failed structure check), each with its reason and contact; the warnings of the data of the chosen recipe. The data is checked when a recipe is chosen; a missing or refused data FILE is told in the centre and never removes the recipe from the list (ADR-107; `rules_data_analysis_recipe_structure.md` section 11a) |
 | `filters` | `interactivity_enabled` | home | Row filter builder (§8) |
 | `data_import` | `metadata_ingestion_enabled` | home | Metadata upload + optional multi-file (§9/§10) |
 | `export` | `export_enabled` | home | Export bundle with 3-way scope toggle (§7.2) |

@@ -1,6 +1,6 @@
 """A failure of the machine is not a fault of the recipe (opening-build fixes, finding 4; D-0326, D-0327).
 
-The opening refuses a recipe only when the recipe or its data is at fault. A full disk, a folder that cannot be written, no memory, or a failure the app does not know
+The opening reports as problems only what the recipe or its data is at fault for, and refuses no recipe for it (D-0766). A full disk, a folder that cannot be written, no memory, or a failure the app does not know
 is not the recipe's: the opening stops, says so in plain words, refuses nothing (for any session), and the recipe opens when it is tried again after the machine is
 right. The list of the error types that are the recipe's is in ONE place: `build_failure.RECIPE_FAULT_TYPES` (PROVISIONAL), the machine's in `MACHINE_ERRNOS`.
 
@@ -10,12 +10,12 @@ What is proved, headless on a real world (`Tier3World`) and, for the handler, on
 - a read-only store folder, a store folder under a file, a store folder that cannot be made: the opening builds nothing, `stopped` says why, no problem is invented;
 - a missing store folder that can be made is made: the recipe opens;
 - no memory while a table is built, while a plot is drawn, and a disk full while a table is written (through the real orchestrator: the chain is read): stopped, not refused;
-- an error of an unknown type in a table build: stopped, not refused; a plot that cannot be drawn and a step that cannot be built still refuse;
-- the handler: stopped means status "error", `reject_after_opening` is NOT called, the gate does not move, the page is told; a fresh session after the machine is right opens the recipe;
+- an error of an unknown type in a table build: stopped, not refused; a plot that cannot be drawn and a step that cannot be built are still found as problems (they no longer refuse the recipe, D-0766);
+- the handler: stopped means status "error", the gate does not move and no recipe is rejected (since D-0766 nothing the opening finds rejects a recipe), the page is told; a fresh session after the machine is right opens the recipe;
   the recipe problems found before the stop are told.
 
 Mutation index (each seen failing): MUTATION M1 `failure_kind` returns RECIPE for everything -> the machine and unknown tests fail; MUTATION M2 `check_store` removed ->
-the store tests fail; MUTATION M3 the handler refuses when `stopped` -> the handler test fails.
+the store tests fail; MUTATION M3 the handler reports `stopped` as problems of the recipe (status "problems") -> the handler test fails.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_opening_failures.py -q
 """
@@ -188,7 +188,7 @@ def test_an_error_of_a_type_the_app_does_not_know_stops_the_opening_and_refuses_
     assert result.stopped and "could not finish the opening" in result.stopped and "not refused" in result.stopped and result.problems == []
 
 
-def test_a_fault_of_the_recipe_still_refuses_it(tmp_path):
+def test_a_fault_of_the_recipe_or_its_data_is_still_found_as_a_problem_of_the_opening(tmp_path):
     """MUTATION M1 (failure_kind says RECIPE for everything) would pass this one; the two tests above would not."""
     world = Tier3World(tmp_path, tier2=[{"action": "polars_drop", "columns": ["no_such_column"]}])
     result = opening_of(world, draw=real_draw(world))
@@ -222,13 +222,12 @@ def test_the_problems_found_before_the_stop_are_kept(tmp_path):
 
 
 def test_a_stopped_opening_refuses_nothing_tells_the_page_and_a_later_session_opens_the_recipe(tmp_path, monkeypatch):
-    """MUTATION M3: a handler that refuses when `stopped` hides the recipe from every session for a fault of the disk."""
+    """MUTATION M3: a handler that reads `stopped` as a problem of the recipe tells the user the recipe is at fault for a fault of the disk."""
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     opening = Opening(world, monkeypatch)
     with mock.patch.object(type(world.orch), "materialize_tier1", side_effect=MemoryError()):
         opening.run()
     assert opening.current()["status"] == "error"
-    opening.bootloader.reject_after_opening.assert_not_called()
     with reactive.isolate():
         assert opening.gate_version.get() == 0, "the gate did not move"
     errors = [text for kind, text in opening.notes if kind == "error"]
@@ -250,7 +249,6 @@ def test_a_stop_with_a_recipe_problem_found_before_it_tells_both_and_refuses_not
 
     monkeypatch.setattr(handlers, "draw_plot_proof", draw)
     opening.run()
-    opening.bootloader.reject_after_opening.assert_not_called()
     (text,) = [t for kind, t in opening.notes if kind == "error"]
     assert "not because of the recipe" in text and "1 problem(s) of the recipe were found" in text and "'p_steps'" in text
 

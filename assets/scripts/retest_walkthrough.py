@@ -3,8 +3,9 @@
 It starts the app with the retest deployment (tmp/RETEST is deleted first), then runs, in order:
 RT-01 load and row counts, RT-02 stored files, RT-03 reuse, RT-04 change one tier 2 step,
 RT-05 move the step to tier 1, RT-06 change the data, RT-07 export refused after a change,
-RT-30 renamed header and its fix, RT-31 select step with a misspelled column and its fix (both are refused by the
-load gate at startup and listed as unavailable; after the fix the app is restarted, because the gate runs once per start).
+RT-30 renamed header and its fix, RT-31 select step with a misspelled column and its fix (both recipes are listed,
+because their structure is right; when one is chosen, HOME reports a file problem and shows nothing; after the fix the
+recipe is chosen again, with no restart: the data is checked each time a recipe is chosen).
 It edits the retest files and puts them back afterwards, also on a failure.
 
 The edits are the functions `with_...` below: text in, text out, and an error when the text to change is not found.
@@ -213,26 +214,27 @@ def main() -> int:
                   len(only) == 1 and only[0].endswith("EXPORT_NOT_CREATED.txt"), str(only))
             SAMPLES.write_text(originals[SAMPLES], encoding="utf-8")
 
-            # RT-30 and RT-31: the load gate lists a recipe it refuses, with the reason
+            # RT-30 and RT-31: the recipe is listed; chosen, its file is reported as a problem (D-0760, D-0763)
             open_data_analysis_recipe(page, url, "retest_tier2")
-            body = page.inner_text("body")
-            check("RT-30 renamed header: the recipe is listed as unavailable, with the dataset and the column",
-                  "retest_broken_header" in body
-                  and "Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found" in body)
-            check("RT-31 select step with a misspelled column: listed as unavailable, with the message of the engine",
-                  "retest_bad_select_column" in body and 'unable to find column "phenotype"' in body)
             options = page.locator("#data_analysis_recipe_id option").evaluate_all("els => els.map(e => e.value)")
-            check("RT-30 and RT-31 a refused recipe cannot be selected",
-                  "retest_broken_header" not in options and "retest_bad_select_column" not in options, str(options))
+            check("RT-30 and RT-31 both recipes are listed (their structure is right)",
+                  "retest_broken_header" in options and "retest_bad_select_column" in options, str(options))
+            open_data_analysis_recipe(page, url, "retest_broken_header")
+            waiting = page.inner_text("#home_recipe_waiting_data")
+            check("RT-30 renamed header: reported as a problem of the file, with the dataset and the column",
+                  "Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found" in waiting, waiting[:300])
+            open_data_analysis_recipe(page, url, "retest_bad_select_column")
+            waiting = page.inner_text("#home_recipe_waiting_data")
+            check("RT-31 select step with a misspelled column: reported with the message of the engine",
+                  'unable to find column "phenotype"' in waiting, waiting[:300])
             BROKEN.write_text(with_header_fixed(originals[BROKEN]), encoding="utf-8")
             BAD_SELECT.write_text(with_select_column_fixed(originals[BAD_SELECT]), encoding="utf-8")
-            url = start_server()
-            open_data_analysis_recipe(page, url, "retest_tier2")
-            options = page.locator("#data_analysis_recipe_id option").evaluate_all("els => els.map(e => e.value)")
-            check("RT-30 after the fix and a restart the recipe is selectable", "retest_broken_header" in options,
-                  str(options))
-            check("RT-31 after the fix and a restart the recipe is selectable", "retest_bad_select_column" in options,
-                  str(options))
+            open_data_analysis_recipe(page, url, "retest_broken_header")
+            check("RT-30 after the fix, chosen again with no restart, the recipe shows its data",
+                  page.locator("#home_recipe_waiting_data").count() == 0)
+            open_data_analysis_recipe(page, url, "retest_bad_select_column")
+            check("RT-31 after the fix, chosen again with no restart, the recipe shows its data",
+                  page.locator("#home_recipe_waiting_data").count() == 0)
             browser.close()
     except Exception:
         srv.terminate()

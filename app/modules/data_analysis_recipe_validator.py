@@ -1,7 +1,7 @@
 # engine: python-polars (runs a plan on one row and catches Polars errors)
 """
 @deps
-provides: function:load_uploaded_recipe, function:load_config_or_problems, function:uploaded_recipe_report, function:validate_data_analysis_recipe, function:checker_problems, function:checker_advices, const:SHOWN_ADVICES, function:home_advice_entries, function:validate_advice_entries, function:engine_load_problems, function:checker_catalogs, function:validate_data_analysis_recipe_data, function:check_data_analysis_recipe_data (the problems and the three checks of the ids, warnings only), class:DataCheck, function:find_data_analysis_recipes, function:read_data_analysis_recipe_header, function:resolve_contact, function:rejected_recipe_text (GATE-GAP-1), class:DataAnalysisRecipeProblem
+provides: function:load_uploaded_recipe, function:load_config_or_problems, function:uploaded_recipe_report, function:validate_data_analysis_recipe, function:checker_problems, function:checker_advices, const:SHOWN_ADVICES, function:home_advice_entries, function:validate_advice_entries, function:engine_load_problems, function:checker_catalogs, function:validate_data_analysis_recipe_data, function:check_data_analysis_recipe_data (the problems and the three checks of the ids, warnings only), class:DataCheck, function:find_data_analysis_recipes, function:read_data_analysis_recipe_header, function:resolve_contact, function:rejected_recipe_text (GATE-GAP-1), function:data_status_of + class:DataStatus + function:data_status_text (D-0760, D-0763, D-0764), function:zero_rows_warning (D-0745), function:data_paths_of (the files the data of a recipe is expected in), class:DataAnalysisRecipeProblem
 consumes: libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_loader.py (load_recipe), libs/utils/src/utils/recipe_loader.py (check_recipe_file), libs/utils/src/utils/recipe_tiers.py (tier3_steps: the lookup `materialize_tier3` uses; the tier-3 steps count as read), libs/utils/src/utils/recipe_graph.py (build_graph: the graph the checker's column checks need, J08), libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS), libs/viz_factory/src/viz_factory/arguments.py (argument_catalog), app/modules/engine_registry.py (engine_tables: the `engine` field of every action and component, D-0238), app/modules/orchestrator.py
 consumed_by: app/tests/test_upload_load_never_exits.py, app/tests/test_upload_recipe_check.py, app/tests/test_data_analysis_recipe_validator.py, app/tests/test_data_analysis_recipe_data_check.py, app/tests/test_retest_data_analysis_recipes.py, app/handlers/blueprint_handlers.py (_handle_validate, BP-VALIDATE-1/VALIDATE-UI-1), app/src/bootloader.py (HOME load gate, ADR-094)
 doc: .claude/tasks/tasks.md (BP-VALIDATE-1, VALIDATE-UI-1), .claude/rules/rules_data_engine.md#3, .claude/knowledge/architecture_decisions.md#ADR-094
@@ -35,7 +35,7 @@ instead of stopping at the first one, and reports a missing include as a problem
 import difflib
 import io
 from contextlib import redirect_stderr
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator, Optional, Union
 
@@ -70,6 +70,11 @@ class DataAnalysisRecipeProblem:
     location: str
     problem: str
     tip: Optional[str] = None
+    # Set by the DATA check only (D-0763, D-0764): "missing_file" (the file is not there) or "wrong_file" (it is there and does not fit the recipe),
+    # with the table and the file it is about; None for every problem of the recipe itself.
+    kind: Optional[str] = None
+    table: Optional[str] = None
+    file: Optional[str] = None
 
     def __str__(self) -> str:
         return with_fix(f"{self.data_analysis_recipe}: {self.location}: {self.problem}", self.tip or "", label="Tip")
@@ -490,12 +495,59 @@ class DataCheck:
     problems: list
     ids: Optional[object] = None
     ids_error: Optional[str] = None
+    warnings: list = field(default_factory=list)   # plain sentences, never a refusal: a table with no rows (D-0745)
+
+
+def zero_rows_warning(table: str) -> str:
+    """The plain warning for a table with no rows (D-0745, her answer Q-004; PROVISIONAL words): accepted, never refused."""
+    return (f"The table '{table}' has no rows. An empty table is either empty on purpose or a wrong format that the checks did not catch: "
+            "look at the file before you trust a figure drawn from it.")
+
+
+def data_paths_of(path: Union[str, Path], raw_data_dir: Union[str, Path], data_lookup: str = "data_analysis_recipe_paths",
+                  imports_dir: Union[str, Path, None] = None) -> list[Path]:
+    """The files the data of a recipe is expected in (also those that do not exist yet), by the rule of the orchestrator (`file_place`), for the
+    bootloader to tell whether they changed since the last data check of a chosen recipe (D-0768: no periodic check). Empty when the recipe cannot be read."""
+    from app.modules.orchestrator import DataOrchestrator
+    path = Path(path)
+    try:
+        with redirect_stderr(io.StringIO()):
+            raw = ConfigManager(str(path)).raw_config
+        orchestrator = DataOrchestrator(path.parent, Path(raw_data_dir), data_lookup=data_lookup, imports_dir=imports_dir)
+        found: list[Path] = []
+        for section in _SCHEMA_SECTIONS:
+            for ds_id, spec in (raw.get(section) or {}).items():
+                if isinstance(spec, dict):
+                    place = orchestrator.file_place(path.stem, ds_id, spec)
+                    if place is not None:
+                        found.append(Path(place))
+        if isinstance(raw.get("metadata_schema"), dict):
+            place = orchestrator.file_place(path.stem, "metadata_schema", raw["metadata_schema"])
+            if place is not None:
+                found.append(Path(place))
+        return found
+    except (Exception, SystemExit):
+        return []
+
+
+def _file_problem_kind(orchestrator, recipe_id: str, ds_id: str, spec: dict) -> tuple[str, Optional[str]]:
+    """("missing_file" | "wrong_file", the file) for a table that could not be read: the file the orchestrator reads for it is not there, or it is there and does not fit.
+
+    Decided by looking at the place, not by the type of the error (D-0763, D-0764): a missing file is normal and waits for an upload, a file that is there and
+    refused is reported with what is wrong with it."""
+    try:
+        place = orchestrator.file_place(recipe_id, ds_id, spec)
+    except Exception:
+        return "wrong_file", None
+    if place is None or not Path(place).exists():
+        return "missing_file", (str(place) if place is not None else None)
+    return "wrong_file", str(place)
 
 
 def validate_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[str, Path],
                            data_lookup: str = "data_analysis_recipe_paths",
                            imports_dir: Union[str, Path, None] = None) -> list[DataAnalysisRecipeProblem]:
-    """The problems of `check_data_analysis_recipe_data`, alone: what refuses a recipe (HOME's gate and BLUEPRINT's Validate call this). The checks of the ids are
+    """The problems of `check_data_analysis_recipe_data`, alone: the problems of the data of a recipe (BLUEPRINT's Validate calls this; HOME's gate does not: it checks the structure, and the data when the recipe is chosen, `Bootloader.data_status`). The checks of the ids are
     not made here: they are warnings, and the opening of a recipe in HOME makes them once (`app/modules/id_check_run.py`)."""
     return check_data_analysis_recipe_data(path, raw_data_dir, data_lookup, imports_dir, with_ids=False).problems
 
@@ -534,12 +586,15 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
         schemas.append(("metadata_schema", "metadata_schema", raw["metadata_schema"]))
 
     problems: list[DataAnalysisRecipeProblem] = []
+    warnings: list[str] = []
     for location, ds_id, spec in schemas:
         try:
             frame = orchestrator.prepare_ingredient(ds_id, spec, recipe_id=path.stem, recipe=raw)
             columns = frame.collect_schema().names()
         except Exception as exc:
-            problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {exc}", getattr(exc, "tip", None)))
+            kind, file = _file_problem_kind(orchestrator, path.stem, ds_id, spec)
+            problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {exc}", getattr(exc, "tip", None),
+                                                      kind=kind, table=ds_id, file=file))
             continue
         # The steps this check runs are the tier-1 steps the engine reads (the same reader as `prepare_ingredient`): every step
         # written in the table, apart from its tier 2 (run when a plot reads the table), must have been among them (D-0050).
@@ -553,22 +608,25 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
         # of that run is a problem of the recipe or of its data and is reported (D-0050): a step that fails on the
         # values (a text cast to a number) would otherwise pass this check and fail when the recipe is built.
         try:
-            frame.head(1).collect()
+            if frame.head(1).collect().height == 0:
+                warnings.append(zero_rows_warning(ds_id))
         except (pl.exceptions.SchemaError, pl.exceptions.ColumnNotFoundError) as exc:
             problems.append(DataAnalysisRecipeProblem(
                 name, location, f"wrangling cannot run on this dataset: {exc}",
-                "Suggestion: compare the declared type of the column with what the wrangling step expects (a text step needs a String column, not a Categorical one)."))
+                "Suggestion: compare the declared type of the column with what the wrangling step expects (a text step needs a String column, not a Categorical one).",
+                kind="wrong_file", table=ds_id, file=_file_problem_kind(orchestrator, path.stem, ds_id, spec)[1]))
         except pl.exceptions.PolarsError as exc:
             problems.append(DataAnalysisRecipeProblem(
                 name, location, f"wrangling cannot run on this dataset: {exc}",
-                "Suggestion: look at the wrangling step that the message names and at the values of the column it reads, then change the step or correct the data."))
+                "Suggestion: look at the wrangling step that the message names and at the values of the column it reads, then change the step or correct the data.",
+                kind="wrong_file", table=ds_id, file=_file_problem_kind(orchestrator, path.stem, ds_id, spec)[1]))
     # The checks of the ids (D-0581, D-0590): warnings only. A table that could not be read is already a problem above; the checks need every table that takes part.
     ids, ids_error = None, None
     try:
         ids = orchestrator.id_report(path.stem, raw) if with_ids else None
     except Exception as exc:   # the checks never refuse a recipe: what stops them is said (a table that cannot be read is also a problem above)
         ids_error = f"the checks of the ids could not be made: {exc}"
-    return DataCheck(problems, ids, ids_error)
+    return DataCheck(problems, ids, ids_error, warnings)
 
 
 def read_data_analysis_recipe_header(path: Union[str, Path]) -> Optional[dict]:
@@ -632,19 +690,78 @@ def export_contact_readme_line(record: dict) -> str:
     return f"Contact          : {text} (from the {record['contact_source']})"
 
 
+@dataclass(frozen=True)
+class DataStatus:
+    """What the check of the data of ONE recipe found, in plain sentences for HOME (D-0760, D-0763, D-0764; the words are PROVISIONAL).
+
+    The recipe is never removed from the list for any of it: `missing` names the files the recipe needs that are not there (normal: the user provides
+    them), `wrong` names the files that are there and are refused with what is wrong (the file is refused, not the recipe), `warnings` are the
+    plain sentences that refuse nothing (a table with no rows, D-0745). `other` holds a problem the check could not place on a file."""
+    missing: tuple = ()
+    wrong: tuple = ()
+    other: tuple = ()
+    warnings: tuple = ()
+
+    @property
+    def usable(self) -> bool:
+        return not (self.missing or self.wrong or self.other)
+
+
+def missing_file_text(problem: "DataAnalysisRecipeProblem") -> str:
+    """The sentence for a file the recipe needs and that is not there (PROVISIONAL words)."""
+    where = f"'{problem.file}'" if problem.file else "its place (the recipe does not say where)"
+    return f"The file {where} is needed for the table '{problem.table}' and is not there."
+
+
+def wrong_file_text(problem: "DataAnalysisRecipeProblem") -> str:
+    """The sentence for a file that is there and does not fit the recipe: which file, what is wrong, where to look (PROVISIONAL words).
+
+    The engine's own message is kept (it names the column that was expected and not found, or the value and the column that does not take its type)."""
+    detail = problem.problem.removeprefix("dataset cannot be loaded: ")
+    file = f"'{Path(problem.file).name}'" if problem.file else "the file"
+    tip = f" {problem.tip}" if problem.tip and str(problem.tip) not in detail else ""
+    return (f"The file {file} (table '{problem.table}') is refused: {detail}{tip} "
+            "Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. "
+            "If the file is right, the recipe may need a change: ask the contact below.")
+
+
+def data_status_of(check: "DataCheck") -> DataStatus:
+    """Sort the problems of a data check into missing files, wrong files and the rest; the warnings come along."""
+    missing, wrong, other = [], [], []
+    for problem in check.problems:
+        if problem.kind == "missing_file":
+            missing.append(missing_file_text(problem))
+        elif problem.kind == "wrong_file":
+            wrong.append(wrong_file_text(problem))
+        else:
+            other.append(str(problem))
+    return DataStatus(tuple(missing), tuple(wrong), tuple(other), tuple(check.warnings))
+
+
+def data_status_text(name: str, status: DataStatus, contact: Optional[str] = None) -> str:
+    """What HOME says for a chosen recipe whose data is not usable: which files are missing and which are refused and why (PROVISIONAL words).
+
+    It never says the recipe is refused or not available: the recipe is fine, the data is what is missing or wrong (D-0760, D-0763)."""
+    parts = []
+    if status.missing:
+        parts.append("Missing: " + " ".join(status.missing) + " Provide the file (upload it in Data Import, or put it where the recipe expects it), then choose the recipe again.")
+    if status.wrong:
+        parts.append("Refused: " + " ".join(status.wrong))
+    if status.other:
+        parts.append("Not usable: " + "; ".join(status.other))
+    contact = contact or "not configured for this deployment"
+    return (f"The data analysis recipe '{name}' is chosen, but its data is not usable yet, so nothing is shown. " + " ".join(parts)
+            + f" Choosing the empty choice and another recipe is always possible. Contact: {contact}.")
+
+
 def rejected_recipe_text(name: str, record: dict) -> str:
-    """What HOME says when the recipe it was showing no longer passes the gate (GATE-GAP-1): which one, why, who to ask.
+    """What HOME says for a recipe that has a bug and is not in the list (GATE-GAP-1, D-0766, D-0767): which one, why, who to ask.
 
     `record` is an entry of `bootloader.rejected_data_analysis_recipes`. At most three problems are listed."""
     problems = [str(p) for p in record.get("problems", [])]
     shown = "; ".join(problems[:3]) or "see Validate in Blueprint"
     more = f" (and {len(problems) - 3} more)" if len(problems) > 3 else ""
     contact = record.get("contact") or "not configured for this deployment"
-    if record.get("when") == "opening":
-        # PROVISIONAL wording (D-0326, D-0327): the recipe passed its checks and failed when it was opened
-        return (f"The data analysis recipe '{name}' passes its checks but could not be opened: building its tables or drawing its plots failed, "
-                f"so HOME does not use it. Problems: {shown}{more}. Fix the recipe or its data; HOME tries it again when one of its files changes. "
-                f"Contact: {contact}.")
-    return (f"The data analysis recipe '{name}' failed its checks after its files changed, so HOME does not use it. "
+    return (f"The data analysis recipe '{name}' failed its checks, so HOME does not use it. "
             f"Problems: {shown}{more}. Open it in Blueprint, fix it and save; HOME takes it back when it passes. "
             f"Contact: {contact}.")

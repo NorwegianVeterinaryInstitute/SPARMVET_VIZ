@@ -61,6 +61,10 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
     log = tmp_path / "server.log"
     port = _free_port()
     env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=deployment)
+    if deployment == LOCAL:
+        # D2 (D-0741): the local deployment names no recipe and its selector is visible, so HOME opens on the empty choice and builds nothing; this test is about
+        # the Home that is built, so the run names the recipe (the empty choice has its own browser test: test_home_no_recipe_at_start_browser.py)
+        env["SPARMVET_DATA_ANALYSIS_RECIPE"] = "1_test_data_ST22_dummy"
     with open(log, "w") as out:
         proc = subprocess.Popen(app_command(port),
                                 cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)

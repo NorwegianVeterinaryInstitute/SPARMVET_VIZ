@@ -1,7 +1,7 @@
 """
 @deps
 provides: function:define_server (HOME's opening of a recipe: build, store, draw once, progress; writes the shared shown_recipe), function:opening_waits, function:opening_cover_text, function:cover_ui, constant:COVER_ID (the cover of the screen while a recipe opens, HOME-WALK A), function:ProvenDrawings
-consumes: app/modules/id_check_run.py (run_id_checks: the checks of the ids and their log, at the opening; id_log_folder), app/modules/opening_build.py (build_plan, run_opening, draw_plot_proof, opening_signature, progress_text), app/src/bootloader.py (reject_after_opening, available_data_analysis_recipes, data_analysis_recipe_gate_version), app/modules/cache_keys.py (load_data_analysis_recipe), app/modules/data_change_notice.py (inputs_changed_during_build_notice); notify (the Alerts notifier) and shown_recipe (a reactive.Value of server.py, read by recipe_gate_handlers) are handed in
+consumes: app/modules/id_check_run.py (run_id_checks: the checks of the ids and their log, at the opening; id_log_folder), app/modules/opening_build.py (build_plan, run_opening, draw_plot_proof, opening_signature, progress_text), app/src/bootloader.py (data_status, available_data_analysis_recipes, data_analysis_recipe_gate_version), app/modules/cache_keys.py (load_data_analysis_recipe), app/modules/data_change_notice.py (inputs_changed_during_build_notice); notify (the Alerts notifier) and shown_recipe (a reactive.Value of server.py, read by recipe_gate_handlers) are handed in
 consumed_by: app/handlers/home_theater.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/ui_implementation_contract.md#14, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
@@ -9,7 +9,8 @@ doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-033
 HOME opens a recipe (opening-build, D-0326): the first selection, a change of recipe, a restored session, a change of the data.
 
 One effect, no render: it builds and stores every table, draws every plot once, shows a progress line while it works, and says what it found. A recipe that cannot be
-built or drawn is refused through the load gate (`Bootloader.reject_after_opening`) with a plain reason, and HOME falls back as it does for a recipe that fails the gate.
+built or drawn does NOT make the recipe a bug (D-0766): it may be a problem of the data, so the recipe stays in the list, the plot (or table) and the reason are told in plain words,
+and the other plots open if they can. A recipe whose data is not usable (a file missing or refused) is not opened at all: HOME says which file (`dynamic_tabs`, D-0760).
 Nothing here writes from a render (`ui_implementation_contract.md` section 14): the effect writes `opening_state` with an equality guard, and the theater reads it.
 
 Rules this file keeps:
@@ -24,6 +25,7 @@ import threading
 
 from shiny import reactive, ui
 
+from app.modules.recipe_start import recipe_choice
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice
 from app.modules.id_check_run import id_log_folder, run_id_checks
@@ -82,10 +84,10 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
     """Registers the effect that opens the recipe HOME shows.
 
     `view_keys`: HOME's calc of the keys of the open recipe (computed once per project state). `recipe_gate_version`: server.py's shared value, read by
-    `active_cfg`; it is moved here when a recipe is refused so that HOME falls back at once, not at the next poll of the gate. `opening_state`: a
+    `active_cfg`; this effect reads it so that it runs again when the gate changed. `opening_state`: a
     `reactive.Value({})` made by the caller and read by the theater; `notify(text, type=, duration=)`: the Alerts notifier. `shown_recipe`: the
     `reactive.Value` of the recipe HOME shows in this session (server.py); the effect writes the recipe it opens before it builds, so that the gate follower
-    can name it when the opening refuses it on the first screen, when the selector value has not reached the server (the notice "no longer passes its checks").
+    can name it on the first screen, when the selector value has not reached the server.
     `id_run_state`: the `reactive.Value` that holds what the checks of the ids found for the recipe HOME shows (read by `id_warning_handlers`, the red warning);
     this effect writes it, with an equality guard, once per opening."""
     memory = proven if proven is not None else PROVEN
@@ -95,9 +97,11 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         recipe_gate_version.get()
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return
-        recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe_or_none())
+        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
             return
+        if not bootloader.data_status(recipe_id).usable:
+            return   # a file is missing or refused (D-0760): HOME says which, nothing is built or read; the data is checked again when the user chooses the recipe again (D-0768)
         try:
             keys = view_keys()
             loaded = load_data_analysis_recipe(orchestrator.data_analysis_recipes_dir / f"{recipe_id}.yaml")
@@ -147,12 +151,12 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
                 found = (f" Before it stopped, {len(result.problems)} problem(s) of the recipe were found; the first: {result.problems[0]}" if result.problems else "")
                 notify(result.stopped + found, type="error", duration=30)
             elif result.problems:
-                status = "refused"
-                bootloader.reject_after_opening(recipe_id, result.problems, data_files=orchestrator.get_source_files(recipe_id).values())
-                if recipe_gate_version.get() != bootloader.data_analysis_recipe_gate_version:   # idempotent guard (section 14, R3)
-                    recipe_gate_version.set(bootloader.data_analysis_recipe_gate_version)
-                notify(f"The data analysis recipe '{recipe_id}' could not be opened: {result.problems[0]}"
-                       + (f" (and {len(result.problems) - 1} more)" if len(result.problems) > 1 else ""), type="error", duration=30)
+                # D-0766: not a refusal of the recipe. A plot that cannot be drawn may be a problem of the data, so the recipe stays listed and the report names
+                # the plot and the reason; the plots that can be drawn open as they do (the theater shows the error of one that cannot, in its own place).
+                status = "problems"
+                notify(f"The data analysis recipe '{recipe_id}' opened with {len(result.problems)} problem(s): {result.problems[0]}"
+                       + (f" (and {len(result.problems) - 1} more)" if len(result.problems) > 1 else "")
+                       + " This may be a problem of the data file and not of the recipe: look at the data first.", type="error", duration=30)
             else:
                 memory.add(signature)
         # The three checks of the ids and their log (D-0581, D-0582): written automatically, warnings only, never a refusal and never a stop. What they found is
@@ -163,4 +167,4 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
                 if (id_run_state.get() or {}).get("signature") != signature:   # idempotent guard (section 14, R3)
                     id_run_state.set({"signature": signature, "recipe_id": recipe_id, "recipe_sha256": keys.data_analysis_recipe_sha256,
                                       "data_batch_hash": keys.data_batch_hash, "folder": id_log_folder(bootloader.get_location("user_data")), "run": id_run})
-        opening_state.set({"signature": signature, "status": status})
+        opening_state.set({"signature": signature, "status": status, "problems": list(result.problems) if result is not None else []})

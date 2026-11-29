@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from shiny import reactive, render, ui
 
+from app.modules.recipe_start import recipe_choice
 from app.modules.id_warning import ids_differ, log_place_text, mark_read, quiet_line, read_status, warning_lines
 
 WARNING_ID = "id_warning_ui"
@@ -44,7 +45,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         state = id_run_state.get()
         if not state:
             return None
-        current = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe_or_none())
+        current = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         return state if state["recipe_id"] == current else None
 
     def _status(state):

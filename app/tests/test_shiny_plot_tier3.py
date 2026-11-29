@@ -229,14 +229,16 @@ def test_every_plot_is_drawn_from_its_own_table_in_exploration_in_audit_mode_and
     assert np.asarray(left[KEPT]).shape == np.asarray(left[FULL]).shape
 
 
-def test_a_tier3_step_that_fails_on_the_values_refuses_the_recipe_at_the_opening_and_names_the_plot_and_the_step(page: Page, broken_app):
-    """D-0327: a recipe whose plot cannot be built is refused when it is opened, with a plain reason. Before the opening existed the failure showed in the data
-    preview of that plot; after it, no recipe that fails reaches a view, so the reason is shown where HOME says the recipe is not used (here the only recipe)."""
-    page.goto(broken_app)
-    page.wait_for_selector("#sidebar_nav", timeout=60_000)
-    _wait_shiny(page, 240_000)
-    theater = page.locator("#dynamic_tabs")
-    expect(theater).to_contain_text("could not be opened", timeout=60_000)
-    expect(theater).to_contain_text(f"'{BROKEN}'", timeout=10_000)
-    expect(theater).to_contain_text("step 1", timeout=10_000)
-    expect(page.locator(".nav-link:has-text('TG')")).to_have_count(0)   # no plot of this recipe is shown: nothing of it is used
+def test_a_tier3_step_that_fails_on_the_values_keeps_the_recipe_listed_and_the_report_names_the_plot_and_the_step(page: Page, broken_app):
+    """D-0766 (it replaces the refusal of D-0327 at the opening): a plot that cannot be drawn may be a problem of the data, so the recipe stays in the list and
+    HOME shows it; the report names the plot and the step, and the other plots open. MUTATION: an opening that rejects the recipe again removes it from the
+    selector and this fails."""
+    _open_app(page, broken_app)
+    toast = page.locator(".shiny-notification").filter(has_text=f"'{BROKEN}'")
+    expect(toast).to_have_count(1, timeout=240_000)                      # the report names the plot ...
+    expect(toast).to_contain_text("step 1", timeout=10_000)              # ... and the step
+    expect(toast).to_contain_text("problem of the data file")            # and says it may be the data, not the recipe
+    options = page.evaluate("() => Array.from(document.querySelectorAll('#data_analysis_recipe_id option')).map(o => o.value)")
+    assert "t" in options, "the recipe is still in the list"
+    assert page.evaluate("() => document.querySelector('#data_analysis_recipe_id').value") == "t", "HOME stays on the recipe"
+    expect(page.locator(".nav-link:has-text('TG')").first).to_be_visible(timeout=30_000)   # the recipe is used: its group is shown

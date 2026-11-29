@@ -83,7 +83,7 @@ Flag first, even if all viewpoints like the option: anything that changes a resu
 ## 7. Where it is not enforced
 
 - `.claude/agents/*.md` fixes each worker's model and tools; the settings fix the default model and refuse `Agent(model:fable)`.
-- The guard hook (only for a session in coordinator mode) refuses: Edit/Write outside `tmpAI/`; Bash commands that run test suites, audits, scripts, the app or renders (git stays allowed, because the coordinator merges); starting an agent that would run on Fable (any agent that is neither a named worker nor called with `model: haiku` or `sonnet`, a `fork`, or a named worker called with another model such as opus); starting any agent except `scout`, `scribe` and the `panel-*` agents (a general agent included) with a brief that has no "Decisions" block of ledger lines that are DECIDED and taken by EVE (`D-0156`, `D-0159`) and no `NONE-CHECKED: <path>` line (the path is a scout's report saved by the coordinator or a scribe under `tmpAI/`, `D-0155`). The block may follow the heading after empty lines (`D-0157`); a ledger that is missing or unreadable refuses the call (`D-0158`). The form and an example are in `.claude/workflows/decision_compliance.md` section 6.
+- The guard hook (only for a session in coordinator mode) refuses: Edit/Write outside `tmpAI/`; Bash commands that run test suites, audits, scripts, the app or renders (git stays allowed, because the coordinator merges); starting an agent that would run on Fable (any agent that is neither a named worker nor called with `model: haiku` or `sonnet`, a `fork`, or a named worker called with another model such as opus). It does not check a brief for decisions (Eve, 2026-11-29, `D-0791`).
 - Not enforced by any tool: "do not read big files" and "do not do work in a Bash command the hook does not know". Those are rules: if the coordinator does it anyway, tell it to delegate.
 - There is no `.claude/models` folder in Claude Code; the model is a line in each agent file.
 
@@ -91,15 +91,9 @@ Flag first, even if all viewpoints like the option: anything that changes a resu
 
 - **When the full test suite runs (Eve, 2026-11-28; reformulated by the review session, channel block M741).** A builder runs only the tests of its brief plus the lint check, to save quota and credits. The coordinator decides, for each build, when a `reviewer` runs the full headless suite on the branch: early when the next build depends on this one and would suffer from the missing check, otherwise later. In every case it runs at least once on the branch before the merge to `dev`, and the fixes it calls for are made before the merge, not after. A merge to `dev` needs a complete run. The reviewer also runs the browser tests where the change touches the app (`rules_verification_testing.md` section 8).
 
-## 8. The "Decisions" block of a brief (Eve, 2026-11-16: point 5 = A, `D-0164`; her addition `D-0165`; point 6 = C, `D-0166`)
+## 8. Briefs do not quote decisions (Eve, 2026-11-29, `D-0791`)
 
-**[ADDED by an agent, not Eve's words]** The wording of this section is an agent's; the decisions are hers and are named by number. The full definition is in `.claude/workflows/decision_compliance.md` section 6.
-
-- **Who needs it.** Every agent the coordinator starts, except `scout`, `scribe` and the `panel-*` agents (`D-0156`), a general agent included.
-- **What it holds.** A line `Decisions`, then one list item per decision: its number, then words of THAT ledger line between quotation marks (a contiguous piece of its decision or of her words, at least 12 characters; `...` marks a cut). Only lines that are DECIDED and taken by EVE can be quoted (`D-0159`). Example: `- D-0050: "No silent error that is the rule."`. A bare number, a number on the heading line, and words of another line are refused (`D-0166`).
-- **`NONE-CHECKED: <path>`.** The line says that no decision applies and none is needed (wording of the review session, M158, not Eve's words); the path is the saved report of the scout that checked (a regular file inside the project, saved by the coordinator or a scribe under `tmpAI/`, `D-0155`). Her addition (`D-0165`): "no decisions that to be reported when one needed". So, **where no decision exists and one is needed, that is an open point: it goes to the numbered list for her and is not hidden behind `NONE-CHECKED`.**
-- **Who checks what.** The hook checks the form; the reviewer checks the content (rule E, checkpoint 3 of `decision_compliance.md`).
-- **When the hook refuses.** The refusal names the number and says what to add; it shows the start of the ledger line. The ledger is read first: a missing or unreadable ledger refuses the call, also with a valid `NONE-CHECKED` line (`D-0158`).
+**[ADDED by an agent, not Eve's words]** The section "The Decisions block of a brief" is removed. A brief names the task, the files and the governing rule files; the agent reads `.claude/workflows/decision_compliance.md`, checks `.claude/knowledge/decision_ledger.md` for what is decided about its task and follows it. Where no decision exists and one is needed, that is an open point for Eve (`D-0165`). The reviewer checks the diff against the ledger. Old text: `.claude/outdated/.claude/workflows/agent_dispatch_howto_2026-11-29.md`.
 
 ## 8. New session or compact? (written 2026-11-25 for Eve; a rule of thumb from practice, not measured)
 

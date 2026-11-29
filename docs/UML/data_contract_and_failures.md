@@ -4,7 +4,8 @@ Written for the person running an analysis, not for a developer. It answers the 
 scientist actually asks: "how do I know the plot in front of me is built from the data I think it
 is, in the shape the recipe expects?" Backed by `REQ-VIZ-DATA-02` in `REQ-CORE`
 (`.claude/design/uml_model_plan.md` section 3); see `quality_goals.md` section 3 for the sibling
-goal about stale results. ADR-094 is the decision behind this page.
+goal about stale results. ADR-107 (2026-11-29, which supersedes ADR-094 on HOME's check) is the
+decision behind this page.
 
 ## The two different things "my data is wrong" can mean
 
@@ -16,32 +17,48 @@ goal about stale results. ADR-094 is the decision behind this page.
    has text in that column. This is specific to the file you loaded today.
 
 Both are checked by the same two functions everywhere in the app — but **HOME and BLUEPRINT use
-them differently, on purpose**, because the two spaces have opposite jobs (ADR-094).
+them differently, on purpose**, because the two spaces have opposite jobs (ADR-107).
 
-## HOME: automatic, before you ever see a broken recipe
+## HOME: the recipe is checked at start, your data when you choose the recipe
 
 HOME is where you run an already-built recipe. You likely did not write it, and in some
-deployments there is no BLUEPRINT at all to fix it in. So HOME's check is not a button — it runs
-by itself:
+deployments there is no BLUEPRINT at all to fix it in. So HOME's checks are not a button — they
+run by themselves, at two moments:
 
-- Once, when the app starts (not per session, not per click), every recipe the app can find is
-  checked: structure, then data-vs-contract.
-- A recipe that fails either check **never appears in HOME's recipe selector** and can never be
-  the one that opens automatically. It is simply not an option.
-- The "Data analysis recipe Choice" panel in the left sidebar shows, beneath the selector, which
+- **When the app starts, the recipe itself** (its structure) is checked, for every recipe the app
+  can find. A recipe with a bug (a step or key the app does not know, an included file that is
+  missing, a YAML error) **never appears in HOME's recipe selector** and never opens by itself.
+  The "Data analysis recipe Choice" panel in the left sidebar shows, beneath the selector, which
   recipes were left out and why — the problem, and who to contact about it.
-- **The app never crashes because of a bad recipe.** Excluding it is not treated as a fatal
-  error; everything that did pass the check works normally.
+- **When you choose a recipe, your data** is checked against what the recipe expects. A problem
+  of the data never removes the recipe from the list: it is the **file** that is refused, not the
+  recipe.
+  - A file the recipe needs and that is not there yet is normal: HOME names the file and its
+    table and shows nothing. Provide the file (upload it in Data Import, or put it where the
+    recipe expects it), then choose the recipe again.
+  - A file that is there but does not fit (a column missing, a value that does not fit the
+    column's type) is refused, and HOME says which file, what is wrong, and where to look: a file
+    made by hand often has a misspelt header or a stray value. If the file is right, the recipe
+    may need a change: ask the contact.
+  - A table with no rows is accepted, with a warning: either it is empty on purpose, or its format
+    is wrong in a way the checks did not catch, so look at the file.
+- **The empty choice is always there.** The first entry of the selector is "Choose a data
+  analysis recipe"; you can go back to it from any recipe and choose another one.
+- **Nothing opens by itself and nothing is checked in the background.** If you add or fix a data
+  file while a recipe is chosen, choose the recipe again (or reload the page) to have it read.
+- **The app never crashes because of a bad recipe or a bad file.** Everything that passes works
+  normally.
 
 This is deliberately stricter than BLUEPRINT. You cannot "run anyway and see what happens" in
-HOME — a recipe that fails the check is not run at all, not run with a warning.
+HOME — a recipe with a bug is not offered, and a recipe whose data does not fit draws nothing
+until the file is right.
 
 ## BLUEPRINT: manual, because errors are the normal state while building
 
 BLUEPRINT is the IDE for building and editing recipes. While you are building one, it being
 broken is expected, not exceptional — the whole point is to see what is wrong and fix it. So
 BLUEPRINT's left sidebar has a **Validate** panel with a button, "Run validation", that you press
-when you want to check. It runs the same two checks as HOME's automatic gate and shows one
+when you want to check. It runs the same two checks as HOME (the recipe and the data) and shows one
 combined result:
 
 - **Recipe structure** (four rows: parse errors, invalid action names, invalid component names,
@@ -68,9 +85,9 @@ recipe is not finished yet.
 ## If a recipe fails and there is nobody to fix it
 
 Some deployments have no BLUEPRINT at all (`blueprint_enabled: false` — a static or
-exploration-only deployment). If the one recipe such a deployment names fails the check, a HOME
-user genuinely cannot fix it themselves. For that case the rejection message names a contact,
-resolved in two steps:
+exploration-only deployment). If a recipe such a deployment offers has a bug, or its data file is
+refused, a HOME user may not be able to fix it themselves. For that case the message names a
+contact, resolved in two steps:
 
 1. The recipe's own `info.contact` field, if the recipe author set one.
 2. Otherwise the deployment's own `branding.contact` field.
@@ -84,10 +101,18 @@ deployment testing, before any user sees it, is still the first and better line 
 gate is the second line, for drift after release — a data file that changes shape on disk, a
 recipe hand-edited on the server after the fact.
 
+**If the deployment names the recipe that opens** and that recipe has a bug: when the selector is
+shown, HOME opens on the empty choice and shows the error of that recipe (no other recipe is
+opened for you); when the selector is hidden (a static page), the app does not start and the
+message says what failed and whom to contact.
+
 ## What happens if a recipe gets past both checks and still goes wrong while running
 
-Passing the load gate does not mean nothing can go wrong — a file can disappear between the check
-and the moment a plot actually renders, for instance. When that happens during an active HOME
+Passing the checks does not mean nothing can go wrong — a file can disappear between the check
+and the moment a plot actually renders, for instance. When a recipe opens, every plot is drawn
+once; a plot that cannot be drawn does **not** remove the recipe (it may be a problem of the data
+file, not of the recipe): a notice names the plot and the reason, the other plots open, and the
+plot shows its own error in its place. When that happens during an active HOME
 session, the failure is now captured into the session's own "Processing Issues" log (visible in the
 right sidebar) with what broke and which component it was, instead of only a plain red error on
 the plot itself. This is a first, partial step — not every kind of runtime failure is covered yet
@@ -108,8 +133,8 @@ mismatched column name, with nothing checking at all?
 
 An earlier version of this page said that a wrong `input_fields` or `output_fields` name was dropped
 without any message. That is no longer true: a wrong `input_fields` name is reported (and `output_fields`
-no longer exists), so a plot cannot quietly be built without the field you thought it used. HOME's gate still runs automatically, so nobody has to
-remember to press a button.
+no longer exists), so a plot cannot quietly be built without the field you thought it used. HOME's checks still run by themselves (the recipe
+at start, your data when you choose the recipe), so nobody has to remember to press a button.
 
 ## How this relates to reproducibility
 
@@ -122,10 +147,9 @@ wrong — the two checks exist for different failure modes and neither one cover
 
 ## What is still open
 
-- If literally every recipe in a deployment fails the gate, the app still stops with an error at
-  startup rather than showing a polished empty state — a real, separate, larger piece of work for
-  later. The common case this page describes — some recipes valid, some not — is fully safe today;
-  this is about the rare, all-fail edge.
+- The app cannot yet tell a bug of the recipe from a problem of the data file in every case: a
+  step that cannot run on your data (for example one that keeps a column that does not exist) is
+  told as a problem of the file. If the file is right, ask the contact.
 - Runtime capture ("What happens if a recipe gets past both checks" above) is wired for the most
   common path (a plot's underlying data failing to materialize) but not yet for every kind of
   mid-session failure (a plot component itself failing to render, a T3 audit-apply failing, an

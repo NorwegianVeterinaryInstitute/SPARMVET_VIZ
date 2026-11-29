@@ -287,28 +287,27 @@ def test_a_recipe_whose_plots_all_draw_opens_and_stays_available(gate, tmp_path,
     assert version == 0 and notes == []
 
 
-def test_a_recipe_with_a_plot_that_cannot_be_drawn_is_refused_through_the_gate_with_a_plain_reason(gate, tmp_path, monkeypatch):
-    """MUTATION H1: without `reject_after_opening` the recipe stays available."""
+def test_a_recipe_with_a_plot_that_cannot_be_drawn_stays_listed_and_the_report_names_the_plot_and_the_reason(gate, tmp_path, monkeypatch):
+    """D-0766: a plot that cannot be drawn at opening may be a problem of the data, so it does not make the recipe a bug.
+    MUTATION H1: an opening that rejects the recipe (the old `reject_after_opening`) takes it out of the list and this fails."""
     gate.set_plot_column("no_such_column")
     gate.boot.recheck_changed_data_analysis_recipes()
-    assert "tiny" in gate.boot.available_data_analysis_recipes, "the load gate passes it: the data check does not draw the plots"
+    assert "tiny" in gate.boot.available_data_analysis_recipes, "the load gate passes it: the check of the structure does not draw the plots"
     run, notes = real_opening(gate, tmp_path, monkeypatch)
     before = gate.boot.data_analysis_recipe_gate_version
     state, version = run()
-    assert state["status"] == "refused"
-    assert "tiny" not in gate.boot.available_data_analysis_recipes
-    record = gate.boot.rejected_data_analysis_recipes["tiny"]
-    assert record["when"] == "opening" and record["contact"] == "lab@example.org"
-    assert len(record["problems"]) == 1 and "'p'" in record["problems"][0] and "no_such_column" in record["problems"][0]
-    assert gate.boot.data_analysis_recipe_gate_version == before + 1 and version == before + 1, "the gate moved and the shared value with it"
-    assert any(kind == "error" and "could not be opened" in text and "'p'" in text for kind, text in notes)
-    text = rejected_recipe_text("tiny", record)
-    assert "could not be opened" in text and "'p'" in text and "lab@example.org" in text and "after its files changed" not in text
+    assert state["status"] == "problems"
+    assert "tiny" in gate.boot.available_data_analysis_recipes and "tiny" not in gate.boot.rejected_data_analysis_recipes
+    assert gate.boot.data_analysis_recipe_gate_version == before and version == 0, "the listing did not move"
+    assert len(state["problems"]) == 1 and "'p'" in state["problems"][0] and "no_such_column" in state["problems"][0]
+    (text,) = [text for kind, text in notes if kind == "error"]
+    assert "'p'" in text and "no_such_column" in text and "problem of the data file" in text
+    assert "refused" not in text and "not available" not in text
 
 
-def test_a_recipe_refused_on_the_first_screen_is_named_in_the_fall_back_notice(gate, tmp_path, monkeypatch):
-    """The first screen: the selector value has not reached the server (`current` None) and nothing was remembered. The opening writes the recipe it opens into the
-    shared `shown_recipe`, so the follower names it. MUTATION F1: an opening that does not write it leaves the notice empty (the recipe is switched silently)."""
+def test_a_recipe_with_a_problem_at_opening_is_still_the_recipe_shown_and_is_not_dropped_by_the_selector(gate, tmp_path, monkeypatch):
+    """The opening writes the recipe it opens into the shared `shown_recipe`, also when it found problems, and the follower of the gate keeps it
+    (no fall-back to another recipe, D-0766). MUTATION F1: an opening that does not write it leaves nothing remembered."""
     from app.handlers.recipe_gate_handlers import follow_step
     gate.set_plot_column("no_such_column")
     gate.boot.recheck_changed_data_analysis_recipes()
@@ -316,52 +315,40 @@ def test_a_recipe_refused_on_the_first_screen_is_named_in_the_fall_back_notice(g
     with reactive.isolate():
         assert run.shown.get() is None, "first screen: nothing remembered yet"
     state, _ = run()
-    assert state["status"] == "refused"
+    assert state["status"] == "problems"
     with reactive.isolate():
         remembered = run.shown.get()
     assert remembered == "tiny"
-    choices, selected, notice, announce = follow_step(["other"], None, remembered, None)
-    assert (choices, selected, notice, announce) == (["other"], "other", ("tiny", "other"), True)
+    choices, selected, notice, announce = follow_step(list(gate.boot.available_data_analysis_recipes), "tiny", remembered, None)
+    assert (choices, selected, notice, announce) == (["tiny"], "tiny", None, False)
 
 
-def test_a_refused_recipe_comes_back_when_its_files_change_and_is_refused_again_if_it_still_fails(gate, tmp_path, monkeypatch):
+def test_a_recipe_whose_plot_is_fixed_opens_ready_and_other_plots_open_meanwhile(gate, tmp_path, monkeypatch):
     gate.set_plot_column("no_such_column")
     gate.boot.recheck_changed_data_analysis_recipes()
     run, _ = real_opening(gate, tmp_path, monkeypatch)
-    run()
-    assert gate.boot.recheck_changed_data_analysis_recipes() == [], "nothing changed: it stays refused"
+    state, _ = run()
+    assert state["status"] == "problems" and "tiny" in gate.boot.available_data_analysis_recipes
     gate.set_plot_column("other_missing_column")
     assert gate.boot.recheck_changed_data_analysis_recipes() == ["tiny"] and "tiny" in gate.boot.available_data_analysis_recipes
     state, _ = run()
-    assert state["status"] == "refused" and "other_missing_column" in gate.boot.rejected_data_analysis_recipes["tiny"]["problems"][0]
+    assert state["status"] == "problems" and "other_missing_column" in state["problems"][0]
     gate.set_plot_column("a")
     gate.boot.recheck_changed_data_analysis_recipes()
     state, _ = run()
-    assert state["status"] == "ready" and "tiny" in gate.boot.available_data_analysis_recipes
+    assert state["status"] == "ready" and state["problems"] == [] and "tiny" in gate.boot.available_data_analysis_recipes
 
 
-def test_a_recipe_refused_for_its_data_comes_back_when_the_data_file_changes(gate, tmp_path, monkeypatch):
-    """The data files are watched by size and modification time (never read by the poll): a fixed data file brings the recipe back to the gate."""
-    gate.set_plot_column("no_such_column")
-    gate.boot.recheck_changed_data_analysis_recipes()
-    run, _ = real_opening(gate, tmp_path, monkeypatch)
-    run()
-    assert "tiny" in gate.boot.rejected_data_analysis_recipes
-    assert gate.boot.recheck_changed_data_analysis_recipes() == []
-    gate.data.write_text("a\nx\ny\nx\nz\n")
-    assert gate.boot.recheck_changed_data_analysis_recipes() == ["tiny"], "the data file changed: the gate looks at the recipe again"
+def test_a_recipe_whose_data_is_not_usable_is_not_opened_and_nothing_is_built(gate, tmp_path, monkeypatch):
+    """D-0760, D-0763: a missing or refused file stops the opening of that recipe only (HOME says which file); the recipe stays listed."""
+    gate.data.unlink()
+    run, notes = real_opening(gate, tmp_path, monkeypatch)
+    state, version = run()
+    assert state == {} and notes == []
     assert "tiny" in gate.boot.available_data_analysis_recipes and "tiny" not in gate.boot.rejected_data_analysis_recipes
-
-
-def test_reject_after_opening_ignores_a_name_that_is_not_a_recipe_and_replaces_the_dictionaries(gate):
-    before_available, before_rejected = gate.boot.available_data_analysis_recipes, gate.boot.rejected_data_analysis_recipes
-    gate.boot.reject_after_opening("no_such_recipe", ["x"])
-    assert gate.boot.available_data_analysis_recipes is before_available and gate.boot.data_analysis_recipe_gate_version == 0
-    gate.boot.reject_after_opening("tiny", ["problem one", "problem two"])
-    assert before_available == {"tiny": str(gate.path)}, "other sessions that read the old dictionary are not changed under their hands"
-    assert gate.boot.rejected_data_analysis_recipes is not before_rejected and gate.boot.rejected_data_analysis_recipes["tiny"]["problems"] == ["problem one", "problem two"]
-
-
+    gate.data.write_text("a\nx\ny\nx\n")
+    state, _ = run()
+    assert state["status"] == "ready", "the data is checked again when the recipe is chosen again: the file is there now"
 
 
 def test_the_cover_is_sent_at_once_before_the_build_and_removed_after_the_flush(tmp_path, monkeypatch):

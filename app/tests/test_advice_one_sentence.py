@@ -91,7 +91,6 @@ class _Gate:
 @pytest.mark.parametrize("code", sorted(RECIPES))
 def test_homes_gate_note_has_one_period_before_suggestion(tmp_path, monkeypatch, code):
     monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path: [])
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe_data", lambda *a, **k: [])
     problems, advices, contact = Bootloader._gate_one(_Gate(), str(written(tmp_path, code)))
     assert problems == [] and contact is None
     mine = [text for text in advices if text.startswith(f"[{code}]")]
@@ -112,7 +111,6 @@ def test_blueprints_validate_entry_has_one_period_before_suggestion(tmp_path, co
 @pytest.mark.parametrize("code", sorted(RECIPES))
 def test_home_and_blueprint_show_the_same_string(tmp_path, monkeypatch, code):
     monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path: [])
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe_data", lambda *a, **k: [])
     path = written(tmp_path, code)
     home = Bootloader._gate_one(_Gate(), str(path))[1]
     blueprint = [text for _, text in validate_advice_entries([{"location": a.location, "problem": a.problem, "tip": a.tip} for a in checker_advices(path)])]
@@ -122,7 +120,6 @@ def test_home_and_blueprint_show_the_same_string(tmp_path, monkeypatch, code):
 def test_the_anti_case_word_for_word_on_the_three_readers(tmp_path, monkeypatch):
     """The anti-join of a table with itself, as each reader shows it."""
     monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path: [])
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe_data", lambda *a, **k: [])
     path = written(tmp_path, "J12")
     what = ("[J12] The join of 'A' with itself on the same key ['a'] with how 'anti' keeps only the rows whose key is missing, "
             "because a missing key never matches. If no row has a missing key, the result is empty. ")

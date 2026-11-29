@@ -48,6 +48,9 @@ def test_the_join_preview_names_come_from_join_designer():
     assert {"check_join_keys", "compute_key_match", "build_join_step", "parse_join_step"} <= imported
 
 
+CHECK_NAMES = ("validate_data_analysis_recipe_data", "check_data_analysis_recipe_data", "data_paths_of")
+
+
 def test_every_app_caller_of_the_data_check_passes_imports_dir():
     """An imported recipe keeps its data in its own import folder (IMPORT-PATH-1, 2026-11-14). A caller of
     validate_data_analysis_recipe_data in app/handlers or app/src that omits imports_dir checks another file
@@ -61,10 +64,10 @@ def test_every_app_caller_of_the_data_check_passes_imports_dir():
                     continue
                 func = node.func
                 name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
-                if name == "validate_data_analysis_recipe_data":
+                if name in CHECK_NAMES:
                     found += 1
-                    assert any(k.arg == "imports_dir" for k in node.keywords), (
-                        f"{source.name}:{node.lineno} calls validate_data_analysis_recipe_data without imports_dir")
+                    assert any(k.arg == "imports_dir" for k in node.keywords) or name == "data_paths_of" and len(node.args) >= 4, (
+                        f"{source.name}:{node.lineno} calls {name} without imports_dir")
     assert found >= 2  # Blueprint's Validate and HOME's gate
 
 

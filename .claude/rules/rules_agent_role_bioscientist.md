@@ -113,7 +113,7 @@ tier2:
 
 A tier is its own key, with an optional `data_engine` and `steps` (D-0250); in a file it is included as `tier1: !include <file>`.
 
-**Strict import**: an `input_fields` slug that does not match a column of the source TSV makes the dataset fail to load, with a message that names it (D-0034, DEC24; built: the load gate and the data check report it). Before writing wrangling steps that reference a field, verify the column name exists in the actual TSV file. Use `head -1 <tsv_file>` to inspect the raw headers.
+**Strict import**: an `input_fields` slug that does not match a column of the source TSV makes the dataset fail to load, with a message that names it (D-0034, DEC24; built: the data check reports it when the recipe is chosen in HOME, as a refused FILE, and BLUEPRINT's Validate reports it; the recipe stays in HOME's list, ADR-107, D-0763). Before writing wrangling steps that reference a field, verify the column name exists in the actual TSV file. Use `head -1 <tsv_file>` to inspect the raw headers.
 
 ### 3-B. Assembly steps (in `assembly/<name>.yaml`)
 

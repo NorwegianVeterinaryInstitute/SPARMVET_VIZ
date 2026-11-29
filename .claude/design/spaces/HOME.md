@@ -67,7 +67,7 @@ The processing steps are split into these stages in a way that can look arbitrar
 
 | Functionality | What the user can do | Status |
 |---|---|---|
-| **Select data analysis recipe** | choose a recipe that passed the load gate; rejected recipes are listed with the reason | built |
+| **Select data analysis recipe** | the empty choice is always first; choose a recipe that passed the structure check (a recipe with a bug is listed beneath the selector with its reason and contact); the data is checked when the recipe is chosen: a missing file is named and waits, a wrong file is refused as a file, never the recipe (ADR-107) | built on branch `task/d1-d2-checks-split` (2026-11-29) |
 | **Navigate** | analysis groups and plots | built |
 | **Inspect** | the data of one stage (Source, T1, T2 or T3), first rows, column selector (preview only), row counts, notices | built (2026-11-20) |
 | **Preview filters** | change the table to look at it; never saved, never a plot | built (2026-11-20), per `home_preview_filters.md` |
@@ -93,7 +93,7 @@ The processing steps are split into these stages in a way that can look arbitrar
 - **Recipe-driven:** every change comes from the recipe or from a recorded audit step; structural changes go to BLUEPRINT.
 - **Original data and recipe never change** (S1); same data, recipe and steps give the same figure and export (S4); what you see is what is exported (S6).
 - **Engines are declared** (`data_engine: python-polars`, `plot_engine: python-plotnine`, required, unknown = failure) so a later integration of another language is a declared choice (`home_audit_steps.md` 5a point 21).
-- **Fail instead of warn:** everything written in a recipe is executed or the recipe is rejected with the reason; HOME rejects at the load gate, BLUEPRINT reports and never blocks building.
+- **Fail instead of warn:** everything written in a recipe is executed or it fails with the reason; nothing is drawn silently wrong. In HOME a recipe with a bug (structure check) is not in the list; a problem met with the data is told as a missing or refused FILE when the recipe is chosen, and nothing is built from it; a plot that cannot be drawn at opening shows its error in its place and the recipe stays listed (ADR-107). BLUEPRINT reports and never blocks building. Telling a recipe bug from a file problem in every case is open (D-0765).
 - **Data-agnostic:** no field-specific word in the code or in fixed texts; the name of the entity and the examples come from the recipe and the help (W7).
 - **Positive inclusion** (ADR-071): a feature that is off is absent, not greyed; the configuration file only switches functionalities on or off, the design is the same in every configuration.
 - **Gating:** audit mode needs the sandbox flag plus export, comparison and sessions; comparison needs audit; Import has its own flag. The configuration stage is last (`CONFIG-REVIEW-1`): `pipeline-static` (no interaction), `pipeline-simple-exploration` (Exploration only), `pipeline-exploration-advanced` (Exploration and audit, no Test Lab, Blueprint or Gallery), `developer` (everything).

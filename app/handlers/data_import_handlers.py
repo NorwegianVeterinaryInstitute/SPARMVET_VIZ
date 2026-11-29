@@ -36,6 +36,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 
+from app.modules.recipe_start import recipe_choice
 from app.modules.data_import_check import Candidate, apply_import, intake_of, refresh_replaced
 from app.src.bootloader import bootloader
 
@@ -83,7 +84,7 @@ def define_data_import_server(input, output, session, *,
     @render.ui
     def data_import_ui():
         cfg = active_cfg()  # subscribe to data analysis recipe switches
-        data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         testing_mode = bootloader.get_testing_mode()
         by_dataset_id = bootloader.data_lookup == "by_dataset_id"
 
@@ -272,7 +273,7 @@ def define_data_import_server(input, output, session, *,
             type="message", duration=8,
         )
 
-        data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         anchor_dir = bootloader.get_app_folder("tables")
 
         # The check is the ingestion's own read of each file, for its dataset, at the place the orchestrator reads

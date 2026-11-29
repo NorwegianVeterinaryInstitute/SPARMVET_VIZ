@@ -37,7 +37,12 @@ def test_shipped_deployment_starts_with_no_other_setting(path, monkeypatch):
         monkeypatch.setenv("SPARMVET_APP_FEATURES", "pipeline-static")
     b = Bootloader()
     assert b.app_features_path.exists()
-    assert b.get_default_data_analysis_recipe() in b.available_data_analysis_recipes
+    named = yaml.safe_load(path.read_text()).get("default_data_analysis_recipe")
+    if named:
+        assert b.get_default_data_analysis_recipe() == named and named in b.available_data_analysis_recipes
+    else:
+        # D2 (D-0741): a deployment that names no recipe and shows the selector opens with none chosen (the user chooses)
+        assert b.get_default_data_analysis_recipe() is None
     branding = yaml.safe_load(path.read_text()).get("branding") or {}
     if branding.get("theme_css"):
         assert Path(branding["theme_css"]).exists()

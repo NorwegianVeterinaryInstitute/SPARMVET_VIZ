@@ -15,10 +15,10 @@ What opening does, in order (`build_plan`, ONE function: a later piece that need
 3. the Tier 3 table of every plot that has tier-3 steps of its own (D-0343; a plot without them reads its Tier 2: T3 = T2, nothing extra);
 4. every plot drawn once, from its table, with the code HOME draws it with (D-0335): the proof that it draws. The picture is not stored.
 
-A step that cannot be built, or a plot that cannot be drawn, refuses the recipe with a plain reason that names the table, tier and step or the plot
-(D-0326, D-0327): `OpeningResult.problems`. The caller decides what a refusal does (HOME shows the recipe like one that failed the load gate).
+A step that cannot be built, or a plot that cannot be drawn, is reported with a plain reason that names the table, tier and step or the plot
+(D-0326, D-0327, D-0766): `OpeningResult.problems`. The caller reports them (HOME keeps the recipe listed and names the plot and the reason).
 
-Only a fault of the RECIPE or its data refuses it. A failure of the machine or the store (no space, no right, no memory, a store folder that cannot be used) and a
+Only a fault of the RECIPE or its data is reported as a problem. A failure of the machine or the store (no space, no right, no memory, a store folder that cannot be used) and a
 failure the app does not know are not the recipe's fault: the opening stops, says so in `OpeningResult.stopped`, and refuses nothing (`build_failure.failure_kind`).
 A later opening with equal keys builds nothing: each table is read from its stored file while its key matches (the orchestrator's own rule).
 
@@ -119,7 +119,7 @@ def large_plot_warning(plot_id: str, rows: int, limit: int) -> str:
 
 @dataclass
 class OpeningResult:
-    """What the opening found. `problems` are plain sentences about the RECIPE or its data: a recipe with one is refused. `warnings` do not refuse.
+    """What the opening found. `problems` are plain sentences about the RECIPE or its data (a plot that cannot be drawn is named with its reason): they are reported, the recipe is not refused for them (D-0766). `warnings` do not refuse.
     `inputs_changed` are the orchestrator's notices (a table built while its inputs changed was returned and not stored). `stopped` is a plain sentence when
     the opening could not finish for a reason that is not the recipe's (the machine or the store failed, or a failure the app does not know): nothing is
     refused for it, and the problems found before it stopped are still in `problems` for the caller to tell."""

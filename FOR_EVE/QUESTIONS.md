@@ -35,7 +35,7 @@ Counts: group 1 = 0, HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
 (Section 1 is empty.) 
-
+@
 ---
 
 ## 2. HOME
@@ -46,15 +46,17 @@ Counts: group 1 = 0, HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-
 - **Recommendation.** Yes: build it, with the band kept above the table and the column drop tried from the same panel.
 - **Answer needed.** Yes or no, and whether the band stays above the table.   
 
-### Q-008. One plot id, how widely unique? Two versions of one recipe side by side
-- **What.** A plot id is unique across the recipes of a deployment, enforced (D-0534). A saved recipe carries its date and old dated recipes stay beside the new one (D-0390, D-0393). Two versions of one recipe repeat every plot id, and the audit recipe of an export repeats its original's ids.
-- **Why it matters.** The app-side check is on a parked branch because of this clash. The automatic test is stricter than your decision (unique across all recipe folders, not per deployment).
-- **Options.**
-  - a. Refuse: of two recipes with the same plot ids in one deployment the second is left out with a plain reason. Pro: D-0534 as written. Con: dated versions cannot sit side by side.
-  - b. Versions of one recipe are exempt (same name before the date, or an audit recipe that names its original). Pro: D-0390 works. Con: a rule to define and test; first verify the app can hold two recipes with the same plot ids.
-  - c. Decide it inside the open study of where recipes are saved (D-0394); until then a.
-- **Recommendation.** c, and keep the stricter test. Reason: one decision for names, places and ids.
-- **Waits for it.** Merge of the plot-id check into the app.
+### Q-008. Plot ids: where they are fixed, and can two recipes share them?
+- **Your question.** Where is a plot id fixed, and should it be fixed per session so that recipes can be copied, partly reused, adapted, and have an audit copy?
+- **The problem, in plain words.** A plot id is the name the recipe author writes for a plot. The picture is always right today: HOME opens one recipe at a time, and each plot is drawn from the recipe that is open. Audit steps are set aside when you change recipe, so they do not leak. What can go wrong is on disk: the stored table of a plot is a file named after the table and the plot id, in one folder shared by all recipes. Two recipes with the same table name and plot id overwrite each other's file. The app notices, because each file carries a key of its content, and builds the table again, so nothing wrong is shown; it only costs time. A second hazard, not yet tested: when a recipe opens, the app deletes stored plot tables of the same table that this recipe does not use, and they may belong to another recipe. A duplicated id inside ONE recipe is already refused.
+- **Options** (study: `tmpAI/panel/plot_id_scope/architect.md`; facts: `tmpAI/reports/plot-id-scope_scout.md`).
+  - a. Keep the rule that a plot id is unique across the recipes of a deployment (D-0534) and enforce it at start. Pro: small. Con: copying or adapting a recipe forces renaming every plot; the audit copy needs an exemption; the deletion hazard stays.
+  - b. Make the stored files belong to their recipe: the recipe id goes into the file name and into the clean-up at opening. Plot ids stay as the author wrote them, and two recipes may use the same ones. Pro: fixes the real hazard; copies, reused parts and the audit copy need nothing special. Con: two identical recipes no longer share stored tables (each builds its own); a one-time clean-up of old files. Replaces D-0534.
+  - c. An index of ids per session, audit ids like `<plot id>_<audit id>`. Pro: matches your idea. Con: a second list beside the copy of the recipe the session keeps (D-0721), which can disagree with it; renaming the plots of the audit copy breaks the names of its places and export files; does not fix the file hazard. Most work.
+  - d. b, plus a notice (not a refusal) when another recipe uses the same plot id.
+- **Recommendation.** b (or d if you want the notice). The session keeps its copy of the recipe anyway, so the ids are already fixed per session by that copy; what needs fixing is only the shared stored files.
+- **Answer needed.** May D-0534 (unique across recipes) be replaced by b or d?
+- **Waits for it.** A test that shows the two hazards, then the change of the file names; the two parked branches on plot ids are retired after it.
 
 **2026-11-29.** Your questions are recorded (in the ledger's "Asked, not decided" list, no number yet: a question is not a decision). A study now explains, in plain words, where a plot id is fixed today and why it must be unique, and gives options, including ids fixed at the session level. The answer will come here.   
 

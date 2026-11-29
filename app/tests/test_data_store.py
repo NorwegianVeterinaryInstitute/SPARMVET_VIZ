@@ -16,6 +16,7 @@ Mutation index (each was made once and the named test failed; see the builder's 
   M4 Restore does not check the copies (`stored_data_problem` -> None) -> test_restore_with_a_copy_deleted_by_hand_is_refused_*
   M5 a missing copy falls back to the recipe's file                    -> test_a_copy_deleted_by_hand_is_told_plainly_*
   M6 a refused Restore keeps the session's mapping                     -> test_a_refused_restore_leaves_the_view_on_its_own_data
+  M7 the record of an upload is read without its recipe (all recipes) -> test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_store.py -q
 """
@@ -422,17 +423,23 @@ def test_restore_with_a_copy_changed_by_hand_is_refused(tmp_path, monkeypatch):
 
 
 def test_a_refused_restore_leaves_the_view_on_its_own_data(tmp_path, monkeypatch):
-    screen, view, trigger = _screen(tmp_path, monkeypatch, {RESTORE: 1})
-    _upload_session_as_key(screen, tmp_path)
-    mine, _ = put(screen.manager.store_root, _file(tmp_path / "mine", "mine.tsv", "sample_id\tgene\nS1\tX\n"), "mine.tsv", ".tsv")
+    """The session's copy is fine, but another main table it read at the recipe's place has changed since: refused AFTER the session's data were looked at, and the view
+    must read what it read before (its own upload), not the session's copy."""
+    extra = _file(tmp_path / "data", "extra.tsv", "sample_id\tx\nS1\t1\n")
+    view = TinyView({**data_files(tmp_path / "data"), "extra": {"path": str(extra)}}, tmp_path)
+    trigger = reactive.Value(0)
+    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, extra={"orchestrator": view, "data_refresh_trigger": trigger})
+    sm = screen.manager
+    copy, _ = put(sm.store_root, _file(tmp_path / "upload", "my_amr.tsv", "sample_id\tgene\nS7\tmecA\n"), "my_amr.tsv", ".tsv")
+    files = {**screen.files, "amr": {"path": str(copy.path), "sha256": copy.sha256}, "extra": {"path": str(extra), "sha256": _sha(extra.read_bytes())}}
+    shutil.rmtree(sm.root / KEY)
+    sr.write_register(sm.root / KEY, sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_intake({"amr": copy})))
+    extra.write_text("sample_id\tx\nS1\t2\n")                                       # the table read at the recipe's place changed since the session
+    mine, _ = put(sm.store_root, _file(tmp_path / "mine", "mine.tsv", "sample_id\tgene\nS1\tX\n"), "mine.tsv", ".tsv")
     view.set_session_files("tiny", {"amr": mine})
-    # make the session's MAIN data other than its copy: the register records another amr hash -> refused
-    reg = sr.read_register(screen.manager.root / KEY)
-    reg["main_data"]["files"]["amr"]["sha256"] = "1" * 64
-    reg["main_data"]["data_hash"] = sr.main_data_hash_of(reg["main_data"]["files"])
-    (screen.manager.root / KEY / sr.REGISTER_FILE).write_text(__import__("json").dumps(reg))
     screen.run("_handle_session_actions")
-    assert screen.texts("error"), screen.notes
+    errors = screen.texts("error")
+    assert len(errors) == 1 and "was made on other data" in errors[0] and "extra" in errors[0], screen.notes
     assert view.session_files("tiny") == {"amr": mine}                                   # MUTATION M6 fails here
     with reactive.isolate():
         assert trigger.get() == 0
@@ -468,3 +475,18 @@ def test_delete_of_a_session_with_no_copy_shows_no_list_of_copies(tmp_path, monk
     screen, view, _ = _screen(tmp_path, monkeypatch, {DELETE: 1})
     screen.delete_confirmed()
     assert "session_delete_copies" not in screen.modals[-1] and not (screen.manager.root / KEY).exists()
+
+
+def test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe(tmp_path):
+    """DATA-INTAKE-PER-RECIPE (finding F4 of the S4 review): the record of an upload was a table-keyed note in the view's state, not cleared on a recipe change; a table of
+    the same name and the same bytes in another recipe was then recorded as "uploaded". The record is now the mapping of ONE recipe (what HOME's sync hands the register)."""
+    sm = SessionManager(tmp_path / "user")
+    files = data_files(tmp_path / "data")
+    view = TinyView(files, tmp_path)
+    copy, _ = put(sm.store_root, Path(files["amr"]["path"]), "uploaded for tiny.tsv", ".tsv")      # the same bytes as the other recipe's amr
+    view.set_session_files("tiny", {"amr": copy})
+    other = sm.ensure_register("other", "b" * 64, files, intake=session_intake(view.session_files("other")) or None, source="recipe_path")
+    rec = other["main_data"]["files"]["amr"]
+    assert rec["source"] == "recipe_path" and rec["original_name"] == "amr.tsv" and rec["stored"] is False      # MUTATION M7 fails here
+    mine = sm.ensure_register("tiny", "a" * 64, files_now(view, "tiny"), intake=session_intake(view.session_files("tiny")), source="recipe_path")
+    assert mine["main_data"]["files"]["amr"]["source"] == "uploaded" and mine["main_data"]["files"]["amr"]["stored"] is True

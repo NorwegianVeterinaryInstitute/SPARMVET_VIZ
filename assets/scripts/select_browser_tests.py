@@ -15,9 +15,12 @@ Run it in the checkout that holds HEAD of the range (the branch's worktree befor
 
 THE METHOD. A coverage MAP is made by the nightly run on `dev` (`build_browser_map.py`): for every browser test file, the lines of each source file that the test process and
 the app process it started executed, and the data files they opened. The selection takes the OLD side of the diff (the map's coordinates) and asks, for each changed file:
-  - a Python file the map knows, changed in lines the map can place: the tests that executed the changed function (an innermost function BODY), or, for a change outside any
-    function body (module level, a class body, a decorator or signature line, a deleted file), the tests that executed the file at all. A change that leaves the syntax
-    tree unchanged (comments, blank lines, formatting) selects nothing. A file that has also changed since the map was made is placed at file level, because its line numbers are not the map's.
+  - a Python file the map knows, changed in lines the map can place: the tests that executed the changed function (a function body, or the signature of an undecorated
+    function); a changed module-level constant, the tests that executed a function whose body names it (`git grep -w` at BASE; a name used at module level, an `import ... as`,
+    or named nowhere else gives every test that ran the file); a NEW undecorated function, plain constant or import selects nothing (it does nothing until a changed line uses it,
+    and that line is its own change); any other change at module level, in a class body, at a decorator, or a deleted file selects every test that ran the file. A change that
+    leaves the syntax tree unchanged (comments, blank lines, formatting) selects nothing. A file that has also changed since the map was made is placed at file level, because
+    its line numbers are not the map's. What happens at import time (a name error, a registration) is the smoke set's and the headless suite's to catch.
   - a Python file the map does not know (a new file, or one no browser test ran): the tests that ran a file in the same folder (a file under a `tests` folder that no browser test ran cannot affect one).
   - a data file (recipe, app features, deployment, an asset): the tests that opened it, and the tests that opened a file that names it, and the tests whose source names it; when nothing
     is known about it, the WHOLE list. Documents (docs, .claude, README, .qmd, ...) affect no browser test and select nothing.

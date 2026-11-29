@@ -79,8 +79,8 @@ def world():
 def test_the_demo_has_one_dot_and_one_line_for_every_node_and_the_map_is_sound(world):
     lin, data = world
     ids = [n["id"] for n in data["nodes"]]
-    assert len(ids) == 51 and len(set(ids)) == 51 and ids == [n.id for n in lin.nodes]
-    assert len(data["groups"]) == 6 and sum(len(g["nodes"]) for g in data["groups"]) == 51, "every node is in the list once, under its independent graph"
+    assert len(ids) == 56 and len(set(ids)) == 56 and ids == [n.id for n in lin.nodes]   # 51 until RECIPES-CONSOLIDATE-ST22 (2026-11-29): -1 Detailed_summary, +3 tables (PlasmidFinder, its join, the look-up AMR_phenotype_reference), +3 plots
+    assert len(data["groups"]) == 6 and sum(len(g["nodes"]) for g in data["groups"]) == 56, "every node is in the list once, under its independent graph"
     pos = {i: tuple(p) for i, p in data["layouts"][""].items()}
     assert set(pos) == set(ids) and _no_shared_position(pos)
     for parent, child in data["edges"]:
@@ -93,10 +93,10 @@ def test_the_demo_has_one_dot_and_one_line_for_every_node_and_the_map_is_sound(w
 def test_the_words_of_the_nodes(world):
     lin, data = world
     by = {n["id"]: n for n in data["nodes"]}
-    assert sum(n["meta"] for n in data["nodes"]) == 11 and by["T1:ST22_Anchor"]["line"].endswith("[+ meta]") and "[+ meta]" not in by["T1:ResFinder"]["line"]
+    assert sum(n["meta"] for n in data["nodes"]) == 12 and by["T1:ST22_Anchor"]["line"].endswith("[+ meta]") and "[+ meta]" not in by["T1:ResFinder"]["line"]
     leaves = sorted(n["name"] for n in data["nodes"] if n["no_plot"])
-    assert leaves == sorted(["Quality_metrics", "Detailed_summary", "FastP_with_metadata", "Bracken_with_metadata", "ResFinder_with_metadata", "AR1_MLST_Serotype_Virulence"])
-    assert Counter(n["cls"] for n in data["nodes"]) == {"tier1": 21, "tier2": 7, "result": 23}
+    assert leaves == sorted(["Quality_metrics", "FastP_with_metadata", "Bracken_with_metadata", "AR1_MLST_Serotype_Virulence"])
+    assert Counter(n["cls"] for n in data["nodes"]) == {"tier1": 25, "tier2": 7, "result": 24}   # 24 = 20 plots + 4 tables no plot reads (it was 17 + 6)
     plot = next(n for n in data["nodes"] if n["kind"] == "T3")
     assert plot["choosable"] and plot["built_from"] == [] and plot["line"].endswith(": Result data, T3")
     assert all(n["line"] and n["detail"] and n["shown"] for n in data["nodes"])

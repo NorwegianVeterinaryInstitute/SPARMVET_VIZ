@@ -1,8 +1,8 @@
 """The option "remove from all the data" on the demo recipe and its real data (task AUDIT-REMOVE-FROM-ALL-DATA, step 1; D-0415 part B, D-0416): the engine builds the tables.
 
 The pure logic is `utils.remove_from_all` (tests of its own cases: `libs/utils/tests/test_remove_from_all.py`). Here the engine's plan is the input and the engine's build is
-the proof, on `1_test_data_ST22_dummy` (28 tables, 17 plots, `sample_id` declared the entity key in 11 schemas):
-- the option is offered, reaches 27 of the 28 tables at tier 1 (the 28th, `APEC_STEC_virulence_genes`, has no sample column and is not mentioned), among them the tables
+the proof, on `1_test_data_ST22_dummy` (30 tables, 20 plots, `sample_id` declared the entity key in 11 schemas; 28 tables and 17 plots until RECIPES-CONSOLIDATE-ST22, 2026-11-29):
+- the option is offered, reaches 27 of the 30 tables at tier 1 (the metadata is not a place; the two look-ups `APEC_STEC_virulence_genes` and `AMR_phenotype_reference` have no sample column and are not mentioned), among them the tables
   no plot reads (D-0416 point 1), and says the type of the key there;
 - the named case "resequenced sample": two sample ids are removed; they are in every reached table before and in none after, in every table built from them (tier 1 and tier 2
   files the engine stores), and the table that does not hold the key is byte for byte what it was;
@@ -35,6 +35,7 @@ PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
 RAW_DATA = ROOT / "assets" / "test_data"
 AUD = "1a2b3c4d"
 NO_KEY_TABLE = "APEC_STEC_virulence_genes"
+NO_KEY_TABLES = (NO_KEY_TABLE, "AMR_phenotype_reference")   # the two look-up tables have no sample column
 COMPUTES_ACROSS_SAMPLES = {("QA_aggregated_no_key", "T2"), ("QA_population_zscore", "T2")}
 
 
@@ -71,12 +72,13 @@ def demo(tmp_path_factory):
 def test_the_option_is_offered_and_reaches_every_table_that_holds_the_key_among_them_tables_no_plot_reads(demo):
     option, tables = demo.option, demo.graph.collections()
     assert option.offered and option.default_on is False and option.warning == rfa.WARNING
-    assert [p.table for p in option.places] == [t for t in tables if t not in (NO_KEY_TABLE, "metadata_schema")], "26 of 28 tables, in graph order (the metadata is not an audit place, D-0632)"
+    assert [p.table for p in option.places] == [t for t in tables if t not in (*NO_KEY_TABLES, "metadata_schema")], "27 of 30 tables, in graph order (the metadata is not an audit place, D-0632)"
     assert [(n.table, n.code) for n in option.not_reached] == [("metadata_schema", rfa.METADATA_LEFT_ALONE)], "only the metadata is named, as left alone; the table with no sample column is not mentioned"
     assert "left alone" in option.not_reached[0].reason.get("sentence") and "left join" in option.not_reached[0].reason.get("sentence")
     assert option.types == ("String",) and all(p.column == "sample_id" and p.tier == "T1" for p in option.places)
     no_plot = {p.table for p in option.places if not p.plots}
-    assert {"Quality_metrics", "Detailed_summary", "FastP_with_metadata", "Bracken_with_metadata", "ResFinder_with_metadata", "AR1_MLST_Serotype_Virulence"} <= no_plot
+    assert {"Quality_metrics", "FastP_with_metadata", "Bracken_with_metadata", "AR1_MLST_Serotype_Virulence"} <= no_plot
+    assert not {"ResFinder_with_metadata", "PlasmidFinder_with_metadata"} & no_plot, "the two joins are read by the plots that count samples now"
     assert all(p.plots == tuple(demo.graph.plots_reading(p.place)) for p in option.places)
 
 
@@ -147,8 +149,8 @@ def test_the_steps_are_one_per_reached_table_at_tier_1_in_the_audit_list_and_the
 
 
 def test_every_plot_that_reads_a_table_that_held_the_sample_is_affected(demo):
-    assert sorted(demo.run.affected_plots) == sorted(demo.graph.plots()), "the demo has a plot on every path from the sample: all 17"
-    assert len(demo.graph.plots()) == 17
+    assert sorted(demo.run.affected_plots) == sorted(demo.graph.plots()), "the demo has a plot on every path from the sample: all 20"
+    assert len(demo.graph.plots()) == 20
 
 
 def test_a_value_that_is_in_no_table_changes_no_row_and_affects_no_plot(demo, tmp_path):
@@ -193,9 +195,10 @@ def _entity_rows_per_plot(demo, audit_recipe, out_dir):
 
 def test_the_owners_case_the_entity_stays_in_exactly_the_three_quality_plots_only_when_six_places_are_unticked_measured(demo, tmp_path):
     places = [p.place for p in demo.option.places]
-    assert len(places) == 26 and all(f"T1:{t}" in places for t in QUALITY_PLACES_TO_UNTICK)
+    assert len(places) == 27 and all(f"T1:{t}" in places for t in QUALITY_PLACES_TO_UNTICK)
     _, before = _entity_rows_per_plot(demo, start_audit(demo.loaded.raw, AUD).recipe, tmp_path / "none")
-    assert sorted(k for k, n in before.items() if n == 0) == ["qa_aggregated_no_key"], "the entity is in 16 of the 17 plots (the 17th groups it away) before any removal: a test of nothing otherwise"
+    assert sorted(k for k, n in before.items() if n == 0) == ["multi_resistance_by_country", "multi_resistance_by_source", "plasmid_prevalence_by_country", "qa_aggregated_no_key"], \
+        "the entity is in 16 of the 20 plots (the 4 others group it away: they count samples per group and hold no sample id) before any removal: a test of nothing otherwise"
 
     def untick(tables):
         audit = start_audit(demo.loaded.raw, AUD)
@@ -205,12 +208,12 @@ def test_the_owners_case_the_entity_stays_in_exactly_the_three_quality_plots_onl
 
     # two places unticked (what the owner could expect to be enough): the entity is gone from every plot, because the source tables below are still ticked
     run2, two = _entity_rows_per_plot(demo, untick(QUALITY_PLACES_TO_UNTICK[:2]), tmp_path / "two")
-    assert {k for k, n in two.items() if n > 0} == set() and len(run2.affected_plots) == 17
+    assert {k for k, n in two.items() if n > 0} == set() and len(run2.affected_plots) == 20
     # six places unticked: the entity stays in exactly three plots
     run6, six = _entity_rows_per_plot(demo, untick(QUALITY_PLACES_TO_UNTICK), tmp_path / "six")
     stays = sorted(k for k, n in six.items() if n > 0)
     print("MEASURED six unticked: entity stays in", stays, "affected plots:", len(run6.affected_plots))
-    assert len(stays) == 3 and len(run6.affected_plots) == 14
+    assert len(stays) == 3 and len(run6.affected_plots) == 17
 
 
 def test_after_the_removal_the_entity_is_left_in_the_metadata_only_and_in_no_table_or_plot_built_from_the_data_tables_measured(demo, tmp_path):

@@ -18,16 +18,19 @@ steps:
     named_exprs:
       length_ratio: pl.col('hsp_len').cast(pl.Float64) / pl.col('total_len').cast(pl.Float64)
   - action: modif_filter
+    comment: "Identity above 90, the same value as the hit tables (D-0777; before: 90 or more)."
     column: identity
-    op: ge
+    op: gt
     value: 90
     na: remove
   - action: modif_filter
+    comment: "Overlap above 80, the same value as the hit tables (D-0777; before: 85 or more)."
     column: overlap
-    op: ge
-    value: 85
+    op: gt
+    value: 80
     na: remove
   - action: modif_filter
+    comment: "Length ratio (HSP length over total length) of 0.8 or more: kept as it was; no decision changes it. This table is read by no plot or table (outdated, D-0753)."
     column: length_ratio
     op: ge
     value: 0.8

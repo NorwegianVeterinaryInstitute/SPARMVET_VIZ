@@ -160,14 +160,13 @@ def built(work, recipe, collection, tier=1):
     return t1 if tier == 1 else quiet(orchestrator.materialize_tier2, recipe, collection, path, keys=keys).collect()
 
 
-@pytest.mark.parametrize("collection,t1_rows,t2_rows", [("ST22_Anchor", 476, 476), ("QA_AMR_per_sample", 45, 30), ("QA_fanout_exhibit", 1077, 30), ("QA_population_zscore", 42, 42)])
+@pytest.mark.parametrize("collection,t1_rows,t2_rows", [("ST22_Anchor", 476, 476), ("QA_AMR_per_sample", 57, 42), ("QA_fanout_exhibit", 1348, 42), ("QA_population_zscore", 42, 42)])
 def test_the_rewritten_demo_tables_keep_their_rows_and_all_42_entities(collection, t1_rows, t2_rows, tmp_path):
     t1, t2 = built(tmp_path, DEMO, collection, 1), built(tmp_path, DEMO, collection, 2)
     assert (t1.height, t2.height) == (t1_rows, t2_rows)
-    # D-0757: the ResFinder table keeps only the best hits (identity above 90, overlap above 80), so the three tables that start from ResFinder hold the 26 samples that
-    # keep a hit and the 4 added lines (30 entities); ST22_Anchor starts from FastP and keeps all 42.
-    entities = 42 if collection in ("ST22_Anchor", "QA_population_zscore") else 30
-    assert t1["sample_id"].n_unique() == entities and t2["sample_id"].n_unique() == entities
+    # D-0757, D-0776: the ResFinder table keeps only the best hits (identity above 90, overlap above 80) and one empty line for each of the 12 samples with no hit above
+    # threshold, so the tables that start from ResFinder hold all 42 entities again: 26 with a hit, 12 with no hit above threshold, 4 added lines.
+    assert t1["sample_id"].n_unique() == 42 and t2["sample_id"].n_unique() == 42
     assert t1["sample_id"].null_count() == 0
 
 
@@ -180,11 +179,11 @@ def test_the_demo_join_of_demo_abromics_is_27_rows_for_27_samples(tmp_path):
 def test_no_entity_of_the_demo_reads_detected_without_a_resfinder_line(tmp_path):
     anchor = built(tmp_path, DEMO, "ST22_Anchor")
     assert set(anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"Not Found"}
-    # D-0757: a sample whose ResFinder hits all fail the thresholds has no ResFinder line left, so the left join gives it no status (12 samples, 91 rows); it never reads Detected.
+    # D-0776: a sample whose ResFinder hits all fail the thresholds keeps one line with the status "no hit above threshold" (12 samples, 91 rows in the anchor); it never reads Detected.
     others = anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
-    assert set(others["status"].to_list()) == {"Detected", None}
-    assert others.filter(pl.col("status").is_null())["sample_id"].n_unique() == 12 and others.filter(pl.col("status").is_null()).height == 91
-    assert others.filter(pl.col("status").is_null())["gene"].null_count() == 91
+    assert set(others["status"].to_list()) == {"Detected", "no hit above threshold"}
+    no_hit = others.filter(pl.col("status") == "no hit above threshold")
+    assert no_hit["sample_id"].n_unique() == 12 and no_hit.height == 91 and no_hit["gene"].null_count() == 91
 
 
 # -- the marker kept by the first step of MLST and VirulenceFinder ---------------------------------------

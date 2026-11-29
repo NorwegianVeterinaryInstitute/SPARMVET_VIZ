@@ -21,7 +21,7 @@ Every case is a small recipe written to disk by `uncertain_drop_world.World` (no
 | c4 drop before an unpivot, a pivot after it (plot's own steps)            | T1:T         | yes       | PLAIN                                    | refused            |
 | d  a later formula, select, join on the column                            | T1:T         | no / yes  | PLAIN (the join: refused with the plan)  | written / refused  |
 | e  the steps the walk does not read (unpivot, str_split, explode, fill, describe, pivot) | T1:T | yes | PLAIN or INTENDED, per step              | refused            |
-| f  the shipped recipes: 8 places only blind, 16 uncertain with the plan   | T1:*         | yes       | refused with the plan / 8 INTENDED / 8 PLAIN | refused        |
+| f  the shipped recipes: 11 places only blind, 16 uncertain with the plan  | T1:*         | yes       | refused with the plan / 8 INTENDED / 8 PLAIN | refused        |
 | h  a same-named column of a join that changes meaning                    | T1:T         | yes       | MESSAGE (the refusal names it)           | refused            |
 | i  a formula that takes every column (pl.all())                          | T1:T         | yes / no  | SILENT                                   | refused / written  |
 | g  every INTENDED case: the other columns hold the same values            |              |           | asserted in each                         |                    |
@@ -400,11 +400,12 @@ def blind_only_places():
     return out
 
 
-def test_the_places_of_the_shipped_recipes_that_the_walk_cannot_follow_without_the_plan_are_eight_refused_blind_and_refused_as_join_keys_by_the_run(tmp_path):
-    """Case f, part 1: the five of the review of 2026-11-20 and three more of `1_Abromics_general_pipeline`. Blind, the gate refuses each as a column the app cannot follow; a copy that
+def test_the_places_of_the_shipped_recipes_that_the_walk_cannot_follow_without_the_plan_are_eleven_refused_blind_and_refused_as_join_keys_by_the_run(tmp_path):
+    """Case f, part 1: the five of the review of 2026-11-20, three more of `1_Abromics_general_pipeline` and, since the best hit of D-0776, three of the hit tables. Blind, the gate refuses each as a column the app cannot follow; a copy that
     holds it past the gate is refused by the run, which composes the plan and says the join that reads the key, before building anything: always a plain sentence, never a table."""
     places = blind_only_places()
-    assert len(places) == 8 and {r for r, _, _ in places} == {DEMO, ABROMICS, "1_Abromics_general_pipeline"}
+    # part 2 of the best hit (D-0776) took the number from 8 to 11: the hit tables read the sample id through a window and a row number, which the blind walk does not read (T1:amr_data and T1:plasmid_data of recipe 2 are in the list now)
+    assert len(places) == 11 and {r for r, _, _ in places} == {DEMO, ABROMICS, "1_Abromics_general_pipeline", "2_test_data_ST22_dummy"}
     for index, (recipe_id, place, column) in enumerate(places):
         orch, loaded, book, _ = uncertain_places(recipe_id, with_plan=False)
         audit = start_audit(loaded.raw, "1a2b3c4d")

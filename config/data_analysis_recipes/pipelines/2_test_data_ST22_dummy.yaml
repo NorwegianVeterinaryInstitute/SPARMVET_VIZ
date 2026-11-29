@@ -36,7 +36,7 @@ metadata_schema:
 data_schemas:
   amr_data:
     ui_label: "amr data"
-    description: "One row per resistance gene hit reported by ResFinder (a sample can have several); only the best hit per sample and gene is kept, and only with identity above 90 and overlap above 80 percent."
+    description: "One row per resistance gene hit reported by ResFinder (a sample can have several); only the best hit per sample and gene is kept, and only with identity above 90 and overlap above 80 percent; a sample whose hits are all below those thresholds keeps one line with the gene empty and the status \"no hit above threshold\"."
     source:
       type: "local_tsv"
       path: "assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv"
@@ -49,7 +49,7 @@ data_schemas:
     tier1: !include 2_test_data_ST22_dummy/wrangling/amr_data.yaml
   plasmid_data:
     ui_label: "plasmid data"
-    description: "One row per plasmid hit reported by PlasmidFinder (a sample can have several); only the best hit per sample and replicon is kept, and only with identity above 90 and overlap above 80 percent."
+    description: "One row per plasmid hit reported by PlasmidFinder (a sample can have several); only the best hit per sample and replicon is kept, and only with identity above 90 and overlap above 80 percent; a sample whose hits are all below those thresholds keeps one line with the replicon empty and the status \"no hit above threshold\"."
     source:
       type: "local_tsv"
       path: "assets/test_data/1_test_data_ST22_dummy/test_data_PlasmidFinder_20260307_105756.tsv"
@@ -64,14 +64,14 @@ data_schemas:
 joins:
   AMR_Profile_Joint:
     ui_label: "AMR Profile Joint"
-    description: "One row per resistance gene hit with the sample's source, year and country (left join with the metadata: a sample with no hit has no row), and the flag Multiresistant that is Yes when the hits of the sample name more than one distinct predicted phenotype (a drug, not a drug class; a missing phenotype is not counted, because missing here means that no resistance phenotype has been detected)."
+    description: "One row per resistance gene hit with the sample's source, year and country (left join with the metadata: a sample absent from the file has no row; a sample with only hits below the thresholds has one row with the gene empty), and the flag Multiresistant that is Yes when the hits of the sample name more than one distinct predicted phenotype (a drug, not a drug class; a missing phenotype is not counted, because missing here means that no resistance phenotype has been detected)."
     ingredients:
       - dataset_id: amr_data
       - dataset_id: metadata_schema
     tier1: !include 2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml
   Plasmid_Profile_Joint:
     ui_label: "Plasmid Profile Joint"
-    description: "One row per plasmid hit with the sample's source, year and country (left join with the metadata: a sample with no plasmid hit has no row), sorted by year, source and country."
+    description: "One row per plasmid hit with the sample's source, year and country (left join with the metadata: a sample absent from the file has no row; a sample with only hits below the thresholds has one row with the replicon empty), sorted by year, source and country."
     ingredients:
       - dataset_id: plasmid_data
       - dataset_id: metadata_schema

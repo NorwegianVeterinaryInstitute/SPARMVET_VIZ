@@ -88,11 +88,26 @@ def schema_table(name: str, files: dict[str, Path], null_values: list[str], comp
         # recipe (wrangling/amr_data.yaml and plasmid_data.yaml, D-0757): modif_filter identity gt 90, na: remove, then modif_filter overlap gt 80, na: remove
         #   keep identity > 90 and overlap > 80 (strictly greater); a missing value is removed (what a comparison does in Polars); a NaN is a number
         #   (docs: "A NaN is a number, not a missing value, and `na` does not touch it"), so NaN > 90 is true.
-        hits = hits.filter(pl.col("identity") > 90).filter(pl.col("overlap") > 80)
+        # D-0776, D-0777: a sample whose hits ALL fail the thresholds keeps ONE line (its first line in the file); the line the app adds for a sample
+        #   absent from the file has no gene and is no hit: it is dropped, as before. A hit is a line with a gene.
+        real = hits.filter(pl.col(gene).is_not_null()).with_row_index("_pos")
+        # a missing identity or overlap does not pass (what a comparison does in Polars: the line is removed)
+        passes = ((real["identity"] > 90) & (real["overlap"] > 80)).fill_null(False)
+        passing_samples = set(real.filter(passes)["sample_id"].to_list())
+        failing_samples = [s for s in real["sample_id"].unique(maintain_order=True).to_list() if s not in passing_samples]
+        first_of_failing = {int(real.filter(pl.col("sample_id").eq_missing(s))["_pos"].min()) for s in failing_samples}
+        # the kept lines stay in file order: the passing hits and the first line of each failing sample
+        keep = [bool(p) or (pos in first_of_failing) for p, pos in zip(passes.to_list(), real["_pos"].to_list())]
+        kept = real.filter(pl.Series(keep)).drop("_pos")
         # recipe: polars_sort by [identity, overlap], descending, maintain_order: true (best hit first, file order among ties); then polars_unique
         #   subset [sample_id, gene], keep first, maintain_order: true (the best hit of each sample and gene). Meaning: Polars sorts a NaN as the largest value.
-        hits = hits.sort(["identity", "overlap"], descending=True, maintain_order=True)
-        return hits.unique(subset=["sample_id", gene], keep="first", maintain_order=True)
+        kept = kept.sort(["identity", "overlap"], descending=True, maintain_order=True)
+        kept = kept.unique(subset=["sample_id", gene], keep="first", maintain_order=True)
+        # the status, and the empty line of a failing sample: gene, phenotype, identity, overlap and accession empty
+        failing = pl.col("sample_id").is_in(failing_samples, nulls_equal=True)
+        emptied = [c for c in (gene, "predicted_phenotype", "identity", "overlap", "accession") if c in kept.columns]
+        kept = kept.with_columns(status=pl.when(failing).then(pl.lit("no hit above threshold")).otherwise(pl.lit("Detected")))
+        return kept.with_columns([pl.when(failing).then(None).otherwise(pl.col(c)).alias(c) for c in emptied])
     raise KeyError(name)
 
 
@@ -141,7 +156,7 @@ def amr_join(amr: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
     t = _sort_year_source_country(t)
     # polars_select: the ten columns, in this order
     return t.select("Year", "Source", "Country", "gene", "predicted_phenotype_clean", "sample_id", "accession",
-                    "identity", "overlap", "Multiresistant")
+                    "identity", "overlap", "status", "Multiresistant")
 
 
 def plasmid_join(plasmid: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
@@ -152,7 +167,7 @@ def plasmid_join(plasmid: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
     t = _year_to_text(t)
     # Step 3: sort Year, Source, Country (stable)
     t = _sort_year_source_country(t)
-    return t.select("Year", "Source", "Country", "plasmid_name", "sample_id", "accession", "identity", "overlap")
+    return t.select("Year", "Source", "Country", "plasmid_name", "sample_id", "accession", "identity", "overlap", "status")
 
 
 def reference_table(name: str, files: dict[str, Path], null_values: list[str], complete: bool = False) -> pl.DataFrame:

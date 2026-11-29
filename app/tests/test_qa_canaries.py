@@ -80,23 +80,25 @@ def _best_hits(res: pl.DataFrame) -> pl.DataFrame:
 
 
 def test_amr_canary_keeps_samples_without_a_gene(stage):
-    """Since D-0757 the hit table keeps only the best hit per sample and gene with identity above 90 and overlap above 80, BEFORE it is joined. A sample of the file whose hits all
-    fail the thresholds has no ResFinder line left (it is not completed again: the completion reads the file), so it is not in this table; a sample with no line in the file
-    still gets its added line (0 genes)."""
+    """Since D-0757 the hit table keeps only the best hit per sample and gene with identity above 90 and overlap above 80, BEFORE it is joined. Since D-0776 a sample of
+    the file whose hits all fail the thresholds keeps ONE line with the gene empty and the status "no hit above threshold"; a sample with no line in the file still gets
+    its added line (0 genes). Both kinds have 0 genes."""
     res = _tsv("test_data_ResFinder_*.tsv")
     metadata = _tsv("test_metadata_*.tsv")
     best = _best_hits(res)
     in_file = set(res["sample_id"].cast(pl.String).to_list())
     added = {s for s in metadata["sample_id"].cast(pl.String).to_list() if s not in in_file}
     best_samples = set(best["sample_id"].to_list())
-    assert len(added) == 4 and len(best_samples) == 26
+    failing = in_file - best_samples
+    assert len(added) == 4 and len(best_samples) == 26 and len(failing) == 12
     per_sample = best.group_by("sample_id").len()
 
     tier1, tier2 = stage("QA_AMR_per_sample")
-    # T1 is long: one row per best hit, plus one empty-gene row for each sample with no line in the file.
-    assert tier1.height == best.height + len(added)
-    assert tier2.height == len(best_samples) + len(added), "a sample is missing, or one with only failing hits is still there"
-    assert tier2.filter(pl.col("n_amr_genes") == 0).height == len(added)
+    # T1 is long: one row per best hit, plus one empty-gene row for each sample with no hit above threshold and for each sample with no line in the file.
+    assert tier1.height == best.height + len(failing) + len(added)
+    assert tier2.height == len(best_samples) + len(failing) + len(added), "a sample is missing, or one with only failing hits was lost"
+    assert tier2.filter(pl.col("n_amr_genes") == 0).height == len(failing) + len(added)
+    assert set(tier2.filter(pl.col("n_amr_genes") == 0)["sample_id"].cast(pl.String).to_list()) == failing | added
     assert tier2["n_amr_genes"].sum() == best.height, "an empty gene was counted as a gene"
 
     compared = tier2.with_columns(pl.col("sample_id").cast(pl.String)).join(per_sample, on="sample_id", how="left")
@@ -135,7 +137,9 @@ def test_fanout_exhibit_multiplies_rows_as_documented(stage, raw_config):
     the check is built, change this test on purpose."""
     res_raw = _tsv("test_data_ResFinder_*.tsv")
     res = _best_hits(res_raw).group_by("sample_id").len().rename({"len": "n_res"})
-    in_table = set(res["sample_id"].to_list()) | {s for s in _tsv("test_metadata_*.tsv")["sample_id"].cast(pl.String).to_list() if s not in set(res_raw["sample_id"].cast(pl.String).to_list())}
+    # every sample of the file or of the metadata is in the table: a sample whose hits all fail has one empty line (D-0776), a sample absent from the file has its added line
+    in_file = set(res_raw["sample_id"].cast(pl.String).to_list())
+    in_table = in_file | set(_tsv("test_metadata_*.tsv")["sample_id"].cast(pl.String).to_list())
     spec = raw_config["data_schemas"]["VirulenceFinder"]
     with_stage = stage.orchestrator.prepare_ingredient("VirulenceFinder", spec, recipe=raw_config).collect()
     vir = with_stage.group_by("sample_id").len().rename({"len": "n_vir"})

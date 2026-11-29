@@ -292,14 +292,14 @@ the expected, normal state while building one.
   one; selector hidden (no escape hatch for the user) → still fatal at startup, same as a
   genuine "not found" typo, but the message names the real cause and the contact instead of
   suggesting a spelling fix.
-- **Scope boundary — closed (issue #38, 2026-11-09):** `get_default_data_analysis_recipe()`
-  itself still raises when literally every recipe fails the gate (unchanged exception type,
-  improved message) — but nothing in the startup path calls it unguarded any more.
-  `Bootloader.get_default_data_analysis_recipe()` (one method that returns None when no recipe is chosen) and `bootloader.has_usable_data_analysis_recipe`
-  are the non-raising ones; `active_cfg()` (`app/src/server.py`) returns an empty stand-in
-  instead of raising when there is no usable recipe, and `dynamic_tabs()`'s Home branch renders
-  a short "No data analysis recipes yet" message (pointing at Blueprint/Test Lab, whichever
-  this deployment enables) instead of reaching the assembly `try`. See ADR-094 point 6's
+- **Scope boundary — closed (issue #38, 2026-11-09; updated by D2, 2026-11-29, D-0741):**
+  `Bootloader.get_default_data_analysis_recipe()` no longer raises: it returns the name of the recipe
+  HOME opens with, or None when none is chosen (a visible selector and no recipe named; or no recipe
+  passed the gate). `bootloader.has_usable_data_analysis_recipe` says whether any recipe passed.
+  `active_cfg()` (`app/src/server.py`) returns an empty stand-in when no recipe is open, and HOME
+  shows a plain line instead of tabs: "No data analysis recipe is chosen yet. Choose one in the list
+  \"Data analysis recipe\" on the left." when recipes exist, and "No data analysis recipes yet"
+  (pointing at Blueprint/Test Lab, whichever this deployment enables) when none passed the gate. See ADR-094 point 6's
   closure note for the full list of what changed.
 - **Pre-release deployment testing is a separate, earlier line of defense**, not replaced by
   this gate — the gate is the second line, for drift after release.

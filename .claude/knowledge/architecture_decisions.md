@@ -4605,11 +4605,12 @@ A real gap made this concrete, not hypothetical: *"the user might not be able to
 5. **The operator-named default gets the same gate, with sharper error text, not a bypass.** If `default_data_analysis_recipe` / `SPARMVET_DATA_ANALYSIS_RECIPE` names a recipe that exists on disk but fails the gate: with the selector visible, HOME falls through to the first recipe that *does* pass (the user can pick differently) — it never silently opens the broken one. With the selector hidden (the exact case with no escape hatch), this is still fatal at startup, same severity as today's "name not found", but the message now says *what failed and who to contact* instead of suggesting a spelling mistake — because it is not one.
 6. **Scope boundary, stated plainly:** if literally every discovered recipe fails the gate, the app still raises at the point a recipe is needed (`get_default_data_analysis_recipe()`, unchanged exception type, improved message) rather than a new graceful empty-state screen. Building that empty state is a real, separate, larger piece of work (`home_theater.py` has no empty-state rendering path today, for this or for the pre-existing "zero recipes exist on disk at all" case) — out of scope here. The common case (some recipes valid, some not) is what this ADR makes safe; the degenerate all-fail case is unchanged from before, not worse.
 
-   **Closed (issue #38, 2026-11-09):** `get_default_data_analysis_recipe()` itself is kept
-   exactly as described above (still raises `FileNotFoundError` — some test and call sites
-   rely on that). What changed is that nothing in the session-startup path is allowed to call
-   it unguarded any more: `Bootloader.get_default_data_analysis_recipe()` (one method that returns None) is the new
-   non-raising sibling, and the two places that actually ran it eagerly, outside any
+   **Closed (issue #38, 2026-11-09):** `get_default_data_analysis_recipe()` itself no longer raises
+   since D2 (2026-11-29, D-0741): it returns None when no recipe is chosen (visible selector and
+   none named) or none passed the gate, and HOME then shows a plain "No data analysis recipe is
+   chosen yet" line (or the "No data analysis recipes yet" message when none passed). At the time
+   of issue #38 it raised `FileNotFoundError`, and the session-startup path was made safe: the two
+   places that ran it eagerly, outside any
    `@render`/`@reactive` error boundary — `home_theater.py`'s eager `reactive.Value(...)` at
    session init, and the always-on `_sync_session_provenance` effect — now use it. `active_cfg()`
    (`app/src/server.py`), read by every handler that touches the active recipe, now returns an

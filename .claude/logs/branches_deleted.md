@@ -112,3 +112,4 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/register-s2-app-root 88227e35, merged into dev (eb8fb315), worktree ../SPARMVET_VIZ_wt_s2_app_root and branch removed 2026-11-28 (D-0738). Restore: git branch task/register-s2-app-root 88227e35
 - task/register-s4-data-records 86a192cd, merged into dev (95e1451a, 2026-11-28), branch removed 2026-11-28 (D-0738). Restore: git branch task/register-s4-data-records 86a192cd
 - task/browser-tests-app-folder b92e138f, merged into dev (122e3810, 2026-11-29), worktree .claude/worktrees/browser-app-folder removed and branch removed 2026-11-29. Restore: git branch task/browser-tests-app-folder b92e138f
+- task/browser-flakes b0c133d4, merged into dev (958b7ae0, 2026-11-29), worktree .claude/worktrees/browser-flakes removed and branch removed 2026-11-29. Restore: git branch task/browser-flakes b0c133d4

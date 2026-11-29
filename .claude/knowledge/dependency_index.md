@@ -1074,29 +1074,6 @@
 - **consumes:** `libs/viz_factory/src/viz_factory/registry.py`
 - **doc:** `.claude/design/viz_rename_impact_2026-11-15.md`
 
-## `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml`
-- **Role:** `branch`
-- **provides:** `data analysis recipe:2_test_data_ST22_dummy`
-- **consumes:** `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml (via !include)`, `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml (via !include)`
-- **consumed_by:** `app/src/server.py (via bootloader)`, `libs/transformer/tests/debug_assembler.py`, `libs/viz_factory/tests/debug_gallery.py`
-- **doc:** `.claude/rules/rules_data_analysis_recipe_structure.md`
-
-## `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml`
-- **Role:** `branch`
-- **provides:** `assembly:AMR_Profile_Joint`
-- **consumes:** `action:mutate`, `action:join`, `action:cast`, `action:sort`, `dataset:amr_data`, `dataset:metadata_schema`
-- **include_parent:** `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml`
-- **consumed_by:** `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml`, `libs/transformer/tests/debug_assembler.py`
-- **doc:** `.claude/rules/rules_data_analysis_recipe_structure.md#7`
-
-## `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml`
-- **Role:** `branch`
-- **provides:** `assembly:Plasmid_Profile_Joint`
-- **consumes:** `action:join`, `action:cast`, `action:sort`, `dataset:plasmid_data`, `dataset:metadata_schema`
-- **include_parent:** `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml`
-- **consumed_by:** `config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml`, `libs/transformer/tests/debug_assembler.py`
-- **doc:** `.claude/rules/rules_data_analysis_recipe_structure.md#7`
-
 ## `libs/blueprint_arch/src/blueprint_arch/agent_adapter.py`
 - **Role:** `info`
 - **provides:** `class:AgentAdapter`, `class:ClaudeCliAdapter`, `class:DisabledAdapter`, `class:AgentResponse`, `class:Tool`, `function:make_adapter`
@@ -1890,7 +1867,7 @@
 ## `libs/viz_factory/tests/debug_gallery.py`
 - **Role:** `plot`
 - **provides:** `script:debug_gallery`
-- **consumes:** `libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet)`, `libs/viz_factory/src/viz_factory/viz_factory.py`
+- **consumes:** `libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet)`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/transformer/src/transformer/data_wrangler.py (runs the tier3 steps of a plot)`, `libs/utils/src/utils/recipe_tiers.py (tier3_steps)`
 - **consumed_by:** `config/data_analysis_recipes/pipelines/*/README.md`
 - **doc:** `.claude/rules/rules_agent_role_bioscientist.md#7`
 

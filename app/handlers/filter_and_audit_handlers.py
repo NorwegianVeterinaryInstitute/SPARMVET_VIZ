@@ -19,6 +19,7 @@ from __future__ import annotations
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-049, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/rules/ui_implementation_contract.md#8
 # @end_deps
 
+import asyncio
 import logging
 
 from shiny import reactive, render, ui
@@ -477,8 +478,18 @@ def define_filter_audit_server(input, output, session, *,
                 # PROVISIONAL (L10): a long list is served on demand while typing (at most 1000 matches of a search); the
                 # whole list in the page froze the dialog (10000 values 6.6 s, 30000 values 87 s). The note says that more values match.
                 # The choices are sent after the page has the box (on_flushed): the update of an input made in the same flush is lost.
-                session.on_flushed(
-                    lambda: ui.update_selectize("fb_value", choices=labels, selected=None, server=True, session=session), once=True)
+                # An input message queued in on_flushed leaves only at the NEXT reactive flush (py-shiny's `_request_flush` does nothing), and with no other
+                # activity none comes (the box then has no loader and the list never loads; found 2026-11-29 when the 2-second poll of the gate, which flushed by
+                # chance, was removed, D-0768). So the update asks for that flush itself, from a task of its own that waits for the lock of the current one.
+                async def _send_choices():
+                    ui.update_selectize("fb_value", choices=labels, selected=None, server=True, session=session)
+
+                    async def _flush_again():
+                        async with reactive.lock():
+                            await reactive.flush()
+                    asyncio.get_running_loop().create_task(_flush_again())
+
+                session.on_flushed(_send_choices, once=True)
                 return ui.div(
                     ui.input_selectize("fb_value", label=None, choices=[], selected=[], multiple=True,
                                        options={**options, "maxOptions": LIST_ON_DEMAND_FROM}),

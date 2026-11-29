@@ -123,10 +123,74 @@ def test_a_change_at_module_level_selects_every_test_that_ran_the_file(tmp_path)
     assert chosen(run(root, base, head, make_map(base))) == set(TESTS)
 
 
-def test_a_change_of_a_signature_is_not_a_body_change(tmp_path):
+def test_a_changed_constant_selects_the_tests_that_ran_a_function_that_names_it(tmp_path):
+    consts = "LIMIT = 3\nOTHER = 5\n\ndef use(x):\n    return x + LIMIT\n\ndef other(x):\n    return x + OTHER\n"
+    root, base = new_repo(tmp_path, {"app/modules/k.py": consts, "app/modules/n.py": "from app.modules.k import LIMIT\n\ndef far(x):\n    return LIMIT * x\n"})
+    data = make_map(base)
+    data["tests"][TESTS[0]]["files"]["app/modules/k.py"] = [[1, 2], [4, 5]]                # ran `use`
+    data["tests"][TESTS[1]]["files"]["app/modules/k.py"] = [[1, 2], [7, 8]]                # ran `other`
+    data["tests"][TESTS[2]]["files"]["app/modules/n.py"] = [[1, 1], [3, 4]]                # ran `far`, which names LIMIT through an import
+    data["tests"][TESTS[1]]["files"]["app/modules/n.py"] = [[1, 1]]                         # only imported it
+    res = run(root, base, commit(root, {"app/modules/k.py": consts.replace("LIMIT = 3", "LIMIT = 4")}), data)
+    assert chosen(res) == {TESTS[0], TESTS[2]}
+    git(root, "reset", "-q", "--hard", base)
+    assert chosen(run(root, base, commit(root, {"app/modules/k.py": consts.replace("OTHER = 5", "OTHER = 6")}), data)) == {TESTS[1]}
+
+
+def test_a_changed_constant_nothing_else_names_or_used_at_module_level_or_renamed_on_import_is_not_placed(tmp_path):
+    consts = "LIMIT = 3\nLONELY = 1\n\ndef use(x):\n    return x + LIMIT\n"
+    root, base = new_repo(tmp_path, {"app/modules/k.py": consts, "app/modules/n.py": "from app.modules.k import LIMIT as CAP\nDOUBLE = [CAP, CAP]\n\ndef far(x):\n    return CAP * x\n"})
+    data = make_map(base)
+    data["tests"][TESTS[0]]["files"]["app/modules/k.py"] = [[1, 2], [4, 5]]
+    data["tests"][TESTS[1]]["files"]["app/modules/k.py"] = [[1, 2]]
+    data["tests"][TESTS[2]]["files"]["app/modules/n.py"] = [[1, 2]]
+    res = run(root, base, commit(root, {"app/modules/k.py": consts.replace("LONELY = 1", "LONELY = 2")}), data)
+    assert chosen(res) == {TESTS[0], TESTS[1]}                                             # named nowhere else: every test that ran k.py
+    git(root, "reset", "-q", "--hard", base)
+    res = run(root, base, commit(root, {"app/modules/k.py": consts.replace("LIMIT = 3", "LIMIT = 4")}), data)
+    assert chosen(res) == {TESTS[0], TESTS[2]}                                             # `import ... as` is a module-level use of n.py
+
+
+def test_a_constant_named_in_a_comment_or_a_docstring_or_a_plain_import_is_not_used_there(tmp_path):
+    consts = "LIMIT = 3\n\ndef use(x):\n    return x + LIMIT\n"
+    other = '"""Uses LIMIT from k."""\n# consumes: k.py (LIMIT)\nfrom app.modules.k import LIMIT\n\ndef far(x):\n    return x\n'
+    root, base = new_repo(tmp_path, {"app/modules/k.py": consts, "app/modules/n.py": other})
+    data = make_map(base)
+    data["tests"][TESTS[0]]["files"]["app/modules/k.py"] = [[1, 1], [3, 4]]
+    data["tests"][TESTS[1]]["files"]["app/modules/n.py"] = [[1, 5]]
+    res = run(root, base, commit(root, {"app/modules/k.py": consts.replace("LIMIT = 3", "LIMIT = 4")}), data)
+    assert chosen(res) == {TESTS[0]}                                    # n.py names it only in a docstring, a comment and an import
+
+
+def test_a_new_constant_or_import_is_inert_but_a_call_or_a_clash_is_not(tmp_path):
+    root, base = new_repo(tmp_path)
+    for added, inert in (("NEW = 1\n", True), ("import json\n", True), ("from os import path as p\n", True), ("NEW = make()\n", False), ("X = 2\n", False),
+                         ("from os import *\n", False), ("NEW = 1\nOTHER = 2\n", True), ("NEW = {'a': 1}\nx = NEW['a']\n", True), ("class C:\n    pass\n", False), ("print(1)\n", False)):
+        head = commit(root, {"app/modules/m.py": MODULE.replace("\ndef a(x):", added + "\ndef a(x):")}, "n")
+        got = chosen(run(root, base, head, make_map(base)))
+        assert (got == set()) == inert, (added, got)
+        git(root, "reset", "-q", "--hard", base)
+
+
+def test_a_change_of_a_signature_is_placed_at_the_tests_that_ran_the_function(tmp_path):
     root, base = new_repo(tmp_path)
     head = commit(root, {"app/modules/m.py": MODULE.replace("def a(x):", "def a(x, z=0):")})
-    assert chosen(run(root, base, head, make_map(base))) == set(TESTS)
+    assert chosen(run(root, base, head, make_map(base))) == {TESTS[0]}
+    git(root, "reset", "-q", "--hard", base)
+    both = commit(root, {"app/modules/m.py": MODULE.replace("def a(x):\n    return x + 1", "def a(x, z=0):\n    return x + 5")})
+    assert chosen(run(root, base, both, make_map(base))) == {TESTS[0]}          # the header and the first body line in one hunk
+
+
+def test_a_change_at_a_decorator_or_a_class_body_selects_every_test_that_ran_the_file(tmp_path):
+    root, base = new_repo(tmp_path, {"app/modules/c.py": "import os\n\n@register\ndef f(x):\n    return x\n\nclass K:\n    LIMIT = 3\n\n    def g(self):\n        return self.LIMIT\n"})
+    data = make_map(base)
+    data["tests"][TESTS[0]]["files"]["app/modules/c.py"] = [[1, 5], [8, 11]]
+    data["tests"][TESTS[1]]["files"]["app/modules/c.py"] = [[1, 1]]
+    text = (root / "app/modules/c.py").read_text()
+    for new in (text.replace("@register", "@register(1)"), text.replace("LIMIT = 3", "LIMIT = 4"), text.replace("def f(x):", "def f(x, y=1):")):
+        head = commit(root, {"app/modules/c.py": new}, "c")
+        assert chosen(run(root, base, head, data)) == {TESTS[0], TESTS[1]}, new      # a decorated signature, a class attribute: not placed
+        git(root, "reset", "-q", "--hard", base)
 
 
 def test_a_change_of_comments_or_layout_selects_nothing(tmp_path):
@@ -259,6 +323,14 @@ def test_documents_select_nothing(tmp_path, path):
     assert not res.whole and chosen(res) == set()
 
 
+def test_a_file_named_like_a_root_file_deeper_in_the_tree_is_not_a_document(tmp_path):
+    root, base = new_repo(tmp_path, {"app/src/www/vendor/x/manifest.json": "{}\n", "assets/data/Makefile": "a\n"})
+    head = commit(root, {"app/src/www/vendor/x/manifest.json": '{"a": 1}\n'})
+    assert run(root, base, head, make_map(base)).whole                    # a vendored file of the web folder: the whole list
+    res = run(root, head, commit(root, {"assets/data/Makefile": "b\n"}, "again"), make_map(base))
+    assert res.whole and "assets/data/Makefile" in res.whole              # not the root Makefile: a data file nothing is known to open
+
+
 def test_a_markdown_file_the_app_reads_is_not_a_document(tmp_path):
     root, base = new_repo(tmp_path, {"assets/gallery_data/x/example_meta.md": "a\n"})
     data = make_map(base)
@@ -338,6 +410,7 @@ def test_insertions_are_reported_with_their_two_neighbours(tmp_path):
     root, base = new_repo(tmp_path)
     head = commit(root, {"app/modules/m.py": MODULE.replace("    y = x * 2\n", "    y = x * 2\n    z = 1\n")})
     assert [h[:2] for h in sel.hunks(root, base, head, "app/modules/m.py")] == [(8, 9)]
+    assert [h[4] for h in sel.hunks(root, base, head, "app/modules/m.py")] == [0]                # no old lines: a pure insertion
 
 
 # ---------------------------------------------------------------- the recorder

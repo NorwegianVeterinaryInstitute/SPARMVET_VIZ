@@ -32,6 +32,7 @@ Exit status: 0 (the list is printed), 2 (bad arguments or a range git cannot rea
 """
 import argparse
 import ast
+import functools
 import importlib.util
 import json
 import re
@@ -39,7 +40,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 HERE = Path(__file__).resolve().parent
 MAP_FORMAT = 1
@@ -60,8 +61,7 @@ SMOKE: Dict[str, str] = {
 }
 # Cannot affect a browser test: nothing is selected for them.
 IGNORED_PREFIXES = (".claude/", "docs/", "FOR_EVE/", "tmpAI/", "tmp/", ".github/")
-IGNORED_NAMES = {"README.md", "LICENSE", "tree.txt", "Makefile", ".gitignore", "SPARMVET_VIZ.code-workspace", "DEPLOYMENT_CHECKLIST.md", "ruff.toml", "manifest.json",
-                 "CLAUDE.md"}
+ROOT_IGNORED = {"LICENSE", "tree.txt", "Makefile", ".gitignore", "SPARMVET_VIZ.code-workspace", "DEPLOYMENT_CHECKLIST.md", "ruff.toml", "manifest.json", "CLAUDE.md"}   # files of the root only
 IGNORED_SUFFIXES = (".qmd",)
 
 
@@ -102,24 +102,32 @@ def changed_files(root: Path, base: str, head: Optional[str]) -> List[Tuple[str,
     return sorted((s[0], p) for s, p in found)
 
 
-def hunks(root: Path, base: str, head: Optional[str], path: str) -> List[Tuple[int, int, int, int]]:
-    """The changed places of a file as (old first, old last, new first, new count). A pure insertion after old line n has no old lines: it is reported as the lines n and n+1
-    (its two neighbours) and its new count is the number of lines inserted."""
+def hunks(root: Path, base: str, head: Optional[str], path: str) -> List[Tuple[int, int, int, int, int]]:
+    """The changed places of a file as (old first, old last, new first, new count, old count). A pure insertion (old count 0) after old line n has no old lines: it is
+    reported as the lines n and n+1 (its two neighbours)."""
     args = ["diff", "-U0", "--no-renames", base] + ([head] if head else []) + ["--", path]
-    out: List[Tuple[int, int, int, int]] = []
+    out: List[Tuple[int, int, int, int, int]] = []
     for m in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", git(root, *args), re.M):
         start, count = int(m.group(1)), int(m.group(2)) if m.group(2) is not None else 1
         new_start, new_count = int(m.group(3)), int(m.group(4)) if m.group(4) is not None else 1
-        out.append((start, start + count - 1, new_start, new_count) if count > 0 else (start, start + 1, new_start, new_count))
+        out.append((start, start + count - 1, new_start, new_count, count) if count > 0 else (start, start + 1, new_start, new_count, 0))
     return out
+
+
+@functools.lru_cache(maxsize=None)
+def working_text(root: str, path: str, limit: int = 2_000_000) -> Optional[str]:
+    """A file of the working tree as text, or None (missing, too large, not text); cached for the run of the script (`select` empties the cache first)."""
+    try:
+        full = Path(root) / path
+        return full.read_text(encoding="utf-8") if full.stat().st_size <= limit else None
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def file_at(root: Path, ref: Optional[str], path: str, limit: int = 2_000_000) -> Optional[str]:
     try:
         if ref is None:
-            if (root / path).stat().st_size > limit:
-                return None
-            return (root / path).read_text(encoding="utf-8")
+            return working_text(str(root), path, limit)
         return git(root, "show", f"{ref}:{path}")
     except (OSError, UnicodeDecodeError, GitError):
         return None
@@ -135,25 +143,62 @@ def same_syntax(old: Optional[str], new: Optional[str]) -> bool:
         return False
 
 
-def function_bodies(source: str) -> Optional[List[Tuple[int, int]]]:
-    """The (first, last) line of the BODY of every function and method, or None when the file does not parse. A signature and its decorators are not a body."""
+class Func(NamedTuple):
+    start: int           # the `def` line
+    body: int            # first line of the body
+    end: int             # last line
+    decorated: bool
+
+
+def functions(source: str) -> Optional[List[Func]]:
+    """Every function and method of a file (None when the file does not parse)."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return None
-    return [(n.body[0].lineno, n.end_lineno) for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.body]
+    return [Func(n.lineno, n.body[0].lineno, n.end_lineno, bool(n.decorator_list)) for n in ast.walk(tree)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.body]
 
 
-def scope_of(lines: Tuple[int, int], bodies: List[Tuple[int, int]]) -> Optional[Tuple[int, int]]:
-    """The innermost function body that holds ALL the changed lines, or None (the change is at module level, in a class body, a signature, or across functions)."""
-    inside = [b for b in bodies if b[0] <= lines[0] and lines[1] <= b[1]]
-    return min(inside, key=lambda b: b[1] - b[0]) if inside else None
+def function_of(funcs: List[Func], first: int, last: int) -> Optional[Func]:
+    """The innermost function that holds ALL the changed lines from its `def` line to its end, when the change is in its body, or in its signature and it has no decorator.
+    A decorator registers at import, so a change at a decorated function's signature is not placed here. None: module level, a class body, a decorator, or across functions."""
+    inside = [f for f in funcs if f.start <= first and last <= f.end]
+    if not inside:
+        return None
+    f = max(inside, key=lambda x: x.start)
+    return f if first >= f.body or not f.decorated else None
 
 
-def inert_new_functions(new_source: str, first: int, count: int) -> bool:
-    """True when the inserted lines (new file lines first .. first+count-1) are only whole, undecorated, module-level functions whose names nothing else in the file binds:
-    such a function does nothing until a CHANGED line calls it, and that line is its own hunk. A decorator, a class, a constant or a method is not inert (a decorator
-    registers at import, a method can override, a constant can shadow)."""
+def top_statements(source: str, first: int, last: int) -> Optional[List[ast.stmt]]:
+    """The module-level statements that touch the lines first..last (None when the file does not parse)."""
+    try:
+        return [n for n in ast.parse(source).body if n.end_lineno >= first and n.lineno <= last]
+    except SyntaxError:
+        return None
+
+
+def assigned_names(stmts: List[ast.stmt]) -> Optional[Set[str]]:
+    """The names a run of plain module-level assignments binds, or None when a statement is anything else (a call at module level, a class, a loop, an item assignment...)."""
+    names: Set[str] = set()
+    for n in stmts:
+        if not isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            return None
+        targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+        for t in targets:
+            for sub in ast.walk(t):
+                if isinstance(sub, (ast.Attribute, ast.Subscript, ast.Starred)):
+                    return None
+            names.update(sub.id for sub in ast.walk(t) if isinstance(sub, ast.Name))
+        if n.value is not None and any(isinstance(x, (ast.Call, ast.Await, ast.Yield, ast.YieldFrom, ast.NamedExpr)) for x in ast.walk(n.value)):
+            return None
+    return names or None
+
+
+def inert_new_definitions(new_source: str, first: int, count: int) -> bool:
+    """True when the inserted lines (new file lines first .. first+count-1) are only whole module-level statements that do nothing until a CHANGED line uses them: undecorated
+    functions, plain assignments of constants (no call), and absolute or relative imports of named things. Their names must be bound once in the new file (else a new binding
+    shadows an old one). A decorated function registers at import, a class or a method can override, a call has effects: none of those are inert."""
     try:
         tree = ast.parse(new_source)
     except SyntaxError:
@@ -173,9 +218,19 @@ def inert_new_functions(new_source: str, first: int, count: int) -> bool:
         for name in names:
             bound[name] = bound.get(name, 0) + 1
     for n in touched:
-        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) or n.decorator_list:
-            return False
-        if min([n.lineno] + [d.lineno for d in n.decorator_list]) < first or n.end_lineno > last or bound.get(n.name, 0) != 1:
+        if n.lineno < first or n.end_lineno > last:
+            return False    # the inserted lines are only a part of the statement
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if n.decorator_list or bound.get(n.name, 0) != 1:
+                return False
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            if any(al.name == "*" for al in n.names) or any(bound.get((al.asname or al.name).split(".")[0], 0) != 1 for al in n.names):
+                return False
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+            names = assigned_names([n])
+            if not names or any(bound.get(x, 0) != 1 for x in names):
+                return False
+        else:
             return False
     return True
 
@@ -256,8 +311,8 @@ class Result:
 
 def is_ignored(path: str) -> bool:
     name = PurePosixPath(path).name
-    return (path.startswith(IGNORED_PREFIXES) or name in IGNORED_NAMES or path.endswith(IGNORED_SUFFIXES)
-            or (name.endswith(".md") and not path.startswith(("app/", "config/", "assets/", "libs/viz_gallery/"))) or (path.startswith("libs/") and name == "README.md"))
+    return (path.startswith(IGNORED_PREFIXES) or path in ROOT_IGNORED or name == "README.md" or path.endswith(IGNORED_SUFFIXES)
+            or (name.endswith(".md") and not path.startswith(("app/", "config/", "assets/", "libs/viz_gallery/"))))
 
 
 def is_whole_list_file(path: str) -> bool:
@@ -285,8 +340,8 @@ def reference_tests(root: Path, mp: Map, path: str, browser: List[str]) -> List[
 
 def select(root: Path, base: str, head: Optional[str], mp: Optional[Map], browser: List[str], changes: List[Tuple[str, str]], drifted: Set[str]) -> Result:
     """The browser files a change can affect, with the reason of each (rules 2, 3 and the method of the module docstring). `mp` is a usable map (rule 1 is the caller's)."""
+    working_text.cache_clear()
     res = Result(browser)
-    changed_paths = {p for _, p in changes}
     for status, path in changes:
         if status != "D" and path in res.browser_set:
             res.add([path], f"the test file itself changed ({path})")
@@ -310,6 +365,45 @@ def select(root: Path, base: str, head: Optional[str], mp: Optional[Map], browse
     return res
 
 
+def _constant_users(root: Path, base: str, mp: Map, drifted: Set[str], path: str, names: Set[str], own: Tuple[int, int]) -> Tuple[Optional[Set[str]], List[str]]:
+    """Tests that can USE a changed module-level constant: those that ran a function body (anywhere in the map) in which its name appears (`git grep -w` at BASE, so it also
+    finds a string, a `module.NAME`, an `import NAME`'s uses); a use at module level (a comment or a docstring is none), an `import ... as`, and a file that also changed since the map give every test that ran that file.
+    None when nothing else names the constant (a lookup by `dir(module)` or `globals()` would not show): the caller then takes every test that ran the file."""
+    found: Set[str] = set()
+    why: List[str] = []
+    named = False
+    for name in sorted(names):
+        out = git(root, "grep", "-n", "-w", "-I", "-e", name, base, "--", "*.py", check=False)
+        for row in out.splitlines():
+            parts = row.split(":", 3)
+            if len(parts) < 4:
+                continue
+            _, file, line_no, text = parts
+            line_no = int(line_no)
+            if file not in mp.ran or (file == path and own[0] <= line_no <= own[1]):
+                continue
+            named = True
+            if file in drifted:
+                found.update(mp.ran[file])
+                why.append(f"{name} is named in {file}:{line_no}, a file that also changed since the map: every test that ran it")
+                continue
+            source = file_at(root, base, file)
+            funcs = functions(source) if source is not None else None
+            func = function_of(funcs, line_no, line_no) if funcs is not None else None
+            if func is not None:
+                found.update(mp.ran_lines(file, func.body, func.end))
+                continue
+            stmts = top_statements(source, line_no, line_no) if source is not None else None
+            if stmts is not None and not stmts:
+                continue        # a comment or a blank line between statements: no code
+            if stmts and all((isinstance(n, (ast.Import, ast.ImportFrom)) and not any(al.asname for al in n.names))
+                             or (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)) for n in stmts):
+                continue        # an import only binds the name (its uses are found as names in the functions); a docstring is text
+            found.update(mp.ran[file])
+            why.append(f"{name} is used at module level in {file}:{line_no}: every test that ran that file")
+    return (found if named else None), why
+
+
 def _select_python(root: Path, base: str, head: Optional[str], mp: Map, res: Result, status: str, path: str, drifted: Set[str]) -> None:
     is_test = "tests" in PurePosixPath(path).parts
     if path not in mp.ran:
@@ -326,23 +420,35 @@ def _select_python(root: Path, base: str, head: Optional[str], mp: Map, res: Res
     if status != "D" and same_syntax(old, new):
         res.notes.append(f"{path}: only comments or layout changed: nothing selected")
         return
-    bodies = function_bodies(old) if old is not None and status != "D" and path not in drifted else None
-    if bodies is None:
+    funcs = functions(old) if old is not None and status != "D" and path not in drifted else None
+    if funcs is None:
         why = "deleted" if status == "D" else ("it also changed since the map was made, so its line numbers are not the map's" if path in drifted else "its old text does not parse")
         res.add(mp.ran[path], f"{path}: {why}: every test that ran the file")
         if path in CORE_APP_FILES:
             res.everything(f"{path} could not be placed (a core file of the app that every browser test runs)")
         return
-    for first, last, new_first, new_count in hunks(root, base, head, path):
-        body = scope_of((first, last), bodies)
-        if body is not None:
-            res.add(mp.ran_lines(path, body[0], body[1]), f"{path} old lines {first}-{last} are in a function body ({body[0]}-{body[1]}): the tests that ran it")
-        elif last - first == 1 and new_count > 0 and new is not None and inert_new_functions(new, new_first, new_count):
-            res.notes.append(f"{path}: new function(s) at new lines {new_first}-{new_first + new_count - 1}: inert until a changed line calls them")
-        else:
-            if path in CORE_APP_FILES:
-                res.everything(f"{path} changed outside a function body (old lines {first}-{last}): every browser test runs it")
-            res.add(mp.ran[path], f"{path} old lines {first}-{last} are at module level, in a class body or a signature: every test that ran the file")
+    for first, last, new_first, new_count, old_count in hunks(root, base, head, path):
+        func = function_of(funcs, first, last)
+        if func is not None:
+            where = "a function body" if first >= func.body else "the signature of an undecorated function"
+            res.add(mp.ran_lines(path, func.body, func.end), f"{path} old lines {first}-{last} are in {where} ({func.body}-{func.end}): the tests that ran it")
+            continue
+        pure_insertion = old_count == 0
+        if pure_insertion and new is not None and inert_new_definitions(new, new_first, new_count):
+            res.notes.append(f"{path}: new function, constant or import at new lines {new_first}-{new_first + new_count - 1}: inert until a changed line uses it")
+            continue
+        stmts = top_statements(old, first, last)
+        names = assigned_names(stmts) if stmts and not pure_insertion else None
+        if names and path not in CORE_APP_FILES:
+            users, why = _constant_users(root, base, mp, drifted, path, names, (min(s.lineno for s in stmts), max(s.end_lineno for s in stmts)))
+            if users is not None:
+                res.add(sorted(users), f"{path} old lines {first}-{last} change the constant(s) {sorted(names)}: the tests that ran a function that names them")
+                for w in why:
+                    res.notes.append(f"{path}: {w}")
+                continue
+        if path in CORE_APP_FILES:
+            res.everything(f"{path} changed outside a function body (old lines {first}-{last}): every browser test runs it")
+        res.add(mp.ran[path], f"{path} old lines {first}-{last} are at module level, in a class body or a decorator: every test that ran the file")
 
 
 def _select_data(root: Path, mp: Map, res: Result, status: str, path: str, browser: List[str]) -> None:

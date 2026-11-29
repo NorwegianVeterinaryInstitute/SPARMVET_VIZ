@@ -207,7 +207,7 @@ class Bootloader:
             )])
         self.set_app_features(self.app_features)
 
-        # 3. Data analysis recipes folder (agnostic discovery) + HOME load gate (ADR-094).
+        # 3. Data analysis recipes folder (agnostic discovery) + HOME structure gate (ADR-107, which supersedes ADR-094 on the gate).
         # Every discovered recipe gets its STRUCTURE check once at startup (a recipe with a bug never reaches
         # HOME's selector or its default slot: it is reported, with a contact, and the app keeps running on the
         # recipes that pass). The DATA is checked when the user chooses a recipe (`data_status`), never at start
@@ -220,6 +220,7 @@ class Bootloader:
             self._validate_data_analysis_recipes(self._all_data_analysis_recipes)
         )
         self._gate_state = {name: self._watch(path) for name, path in self._all_data_analysis_recipes.items()}
+        self._recipe_scan_cache: dict[str, tuple] = {}   # recipe name -> (stat key of its files and folders, recipe files, content signature, data files): `_recipe_scan`
         self._data_status_cache: dict[str, tuple] = {}   # recipe name -> (signature of its files and data files, DataStatus): `data_status`
         self.default_data_analysis_recipe_name = self._resolve_default_data_analysis_recipe()
 
@@ -510,9 +511,8 @@ class Bootloader:
         path = self._all_data_analysis_recipes.get(name)
         if path is None or name not in self.available_data_analysis_recipes:
             return DataStatus()
-        recipe_files = self._recipe_files(path)
-        data_files = [str(p) for p in data_paths_of(path, self.get_location("raw_data"), self.data_lookup, self.get_imports_dir())]
-        signature = (files_signature(recipe_files), self._data_stat_signature(data_files))
+        _, recipe_signature, data_files = self._recipe_scan(name, path)
+        signature = (recipe_signature, self._data_stat_signature(data_files))
         held = self._data_status_cache.get(name)
         if held is not None and held[0] == signature:
             return held[1]
@@ -524,6 +524,35 @@ class Bootloader:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))
         self._data_status_cache = {**self._data_status_cache, name: (signature, status)}
         return status
+
+    def _recipe_scan(self, name: str, path: str) -> tuple[list[str], tuple, list[str]]:
+        """(recipe files, their content signature, the data files the recipe reads) of one recipe, cheap on repeated calls.
+
+        HOME asks `data_status` on every draw, and reading, parsing and hashing every recipe file each time is wasteful. The scan is kept
+        while only a `stat` of the recipe files and of the folders around them is unchanged (size, modification time, inode and change time:
+        the kernel sets the last two, so a copy that keeps the size and the modification time is still seen); any difference scans again."""
+        files = self._recipe_scan_cache.get(name)
+        if files is not None and files[0] == self._stat_key(files[1], self._recipe_dirs(path, files[1])):
+            return files[1], files[2], files[3]
+        recipe_files = self._recipe_files(path)
+        recipe_signature = files_signature(recipe_files)
+        data_files = [str(p) for p in data_paths_of(path, self.get_location("raw_data"), self.data_lookup, self.get_imports_dir())]
+        key = self._stat_key(recipe_files, self._recipe_dirs(path, recipe_files))
+        self._recipe_scan_cache = {**self._recipe_scan_cache, name: (key, recipe_files, recipe_signature, data_files)}
+        return recipe_files, recipe_signature, data_files
+
+    @staticmethod
+    def _recipe_dirs(path: str, recipe_files: list[str]) -> list[str]:
+        """The folders whose listing decides the recipe's files: those of the files, and every folder under the mirrored folder `<name>/`."""
+        dirs = {os.path.dirname(f) for f in recipe_files}
+        mirrored = Path(path).with_suffix("")
+        if mirrored.is_dir():
+            dirs.update(str(d) for d in [mirrored, *mirrored.rglob("*")] if d.is_dir())
+        return sorted(dirs)
+
+    @staticmethod
+    def _stat_key(files: list[str], dirs: list[str]) -> tuple:
+        return (Bootloader._data_stat_signature(files), Bootloader._data_stat_signature(dirs))
 
     def _validate_data_analysis_recipes(self, candidates: Dict[str, str]) -> tuple[Dict[str, str], Dict[str, dict]]:
         """HOME load gate (ADR-094, split by D1, answers of 2026-11-29): split discovered recipes into listed and rejected.
@@ -594,14 +623,18 @@ class Bootloader:
 
     @staticmethod
     def _data_stat_signature(paths) -> tuple:
-        """(path, size, modification time) of each data file: the data files themselves are never read to know whether they changed."""
+        """(path, size, modification time, inode, change time) of each file: the files themselves are never read to know whether they changed.
+
+        The change time and the inode are set by the kernel and cannot be set by a user, so a copy that keeps the size and the modification
+        time (`cp -p`, `touch -r`) is still seen. No hash of a data file at every read (D-0744: the integrity of the file system is the job
+        of the system the app runs on)."""
         found = []
         for path in sorted(str(p) for p in paths):
             try:
                 st = os.stat(path)
-                found.append((path, st.st_size, st.st_mtime_ns))
+                found.append((path, st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns))
             except OSError:
-                found.append((path, -1, -1))
+                found.append((path, -1, -1, -1, -1))
         return tuple(found)
 
     def get_session_import_limits(self):
@@ -618,7 +651,7 @@ class Bootloader:
 
         A named data analysis recipe that does not exist on disk at all, or a hidden selector
         with nothing named, is an operator mistake and stops the app (ADR-077, ADR-091) — same
-        as before. A named data analysis recipe that exists but failed the load gate (ADR-094)
+        as before. A named data analysis recipe that exists but failed the structure check of the gate (ADR-107)
         is different: the operator did not make a typo, the recipe's content is wrong. With the
         selector visible HOME opens on the empty choice and shows the error of the named recipe
         (D-0767: no other recipe is picked for the user); with the selector hidden there is no
@@ -642,14 +675,14 @@ class Bootloader:
                          f"Found: {sorted(self._all_data_analysis_recipes) or 'none'}."),
                     who="operator", reference=_BOOT_REF,
                 )])
-            # Exists on disk, but failed the load gate (ADR-094).
+            # Exists on disk, but failed the structure check of the gate (ADR-107).
             rejection = self.rejected_data_analysis_recipes.get(name, {})
             if not self.get_data_analysis_recipe_selector().get("visible", True):
                 exit_if_errors([DeploymentError(
                     component="Bootloader",
                     problem=f"The data analysis recipe '{name}' named by {source} failed validation.",
                     location=f"{source} ({self.data_analysis_recipes_dir / (name + '.yaml')})",
-                    fix=("Fix the recipe's structure or data, or point " + source + " at a different recipe. "
+                    fix=("Fix the recipe's structure, or point " + source + " at a different recipe. "
                          f"Problems: {'; '.join(rejection.get('problems', [])) or 'see validation output'}. "
                          f"Contact: {rejection.get('contact') or 'not configured for this deployment'}."),
                     who="operator", reference=_BOOT_REF,

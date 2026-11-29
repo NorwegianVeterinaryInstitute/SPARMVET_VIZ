@@ -547,7 +547,7 @@ def _file_problem_kind(orchestrator, recipe_id: str, ds_id: str, spec: dict) -> 
 def validate_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[str, Path],
                            data_lookup: str = "data_analysis_recipe_paths",
                            imports_dir: Union[str, Path, None] = None) -> list[DataAnalysisRecipeProblem]:
-    """The problems of `check_data_analysis_recipe_data`, alone: what refuses a recipe (HOME's gate and BLUEPRINT's Validate call this). The checks of the ids are
+    """The problems of `check_data_analysis_recipe_data`, alone: the problems of the data of a recipe (BLUEPRINT's Validate calls this; HOME's gate does not: it checks the structure, and the data when the recipe is chosen, `Bootloader.data_status`). The checks of the ids are
     not made here: they are warnings, and the opening of a recipe in HOME makes them once (`app/modules/id_check_run.py`)."""
     return check_data_analysis_recipe_data(path, raw_data_dir, data_lookup, imports_dir, with_ids=False).problems
 

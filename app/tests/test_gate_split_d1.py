@@ -214,3 +214,37 @@ def test_the_named_recipe_stays_the_recipe_of_home_after_the_gate_drops_it(tmp_p
     b.recheck_changed_data_analysis_recipes()
     assert "late" in b.rejected_data_analysis_recipes
     assert b.get_default_data_analysis_recipe() == "late"
+
+
+def test_a_replacement_with_the_same_size_and_modification_time_is_seen(tmp_path, monkeypatch, data_dir):
+    """`cp -p` and `touch -r` keep the size and the modification time; the inode and the change time (set by the kernel) still differ."""
+    data = data_dir / "A.tsv"
+    data.write_text("a\nx\n")
+    b, _ = _start(tmp_path, monkeypatch, data)
+    assert b.data_status("late").usable
+    before = data.stat()
+    other = data_dir / "other.tsv"
+    other.write_text("z\nx\n")                                       # same size, different content: the column 'a' is gone
+    assert other.stat().st_size == before.st_size
+    os.utime(other, ns=(before.st_atime_ns, before.st_mtime_ns))
+    os.replace(other, data)                                          # a new inode with the old size and the old modification time
+    assert data.stat().st_size == before.st_size and data.stat().st_mtime_ns == before.st_mtime_ns
+    assert not b.data_status("late").usable
+
+
+def test_asking_again_does_not_read_or_parse_the_recipe_again_until_a_file_changes(tmp_path, monkeypatch, data_dir):
+    import app.src.bootloader as module
+    data = data_dir / "A.tsv"
+    data.write_text("a\nx\n")
+    b, root = _start(tmp_path, monkeypatch, data)
+    b.data_status("late")
+    calls = []
+    real = module.data_paths_of
+    monkeypatch.setattr(module, "data_paths_of", lambda *a, **k: calls.append(1) or real(*a, **k))
+    for _ in range(5):
+        b.data_status("late")
+    assert calls == []
+    recipe = next((root / "data_analysis_recipes").glob("late.yaml"))
+    recipe.write_text(recipe.read_text() + "\n# edited\n")
+    b.data_status("late")
+    assert len(calls) == 1

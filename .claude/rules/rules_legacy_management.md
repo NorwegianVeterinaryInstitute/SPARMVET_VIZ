@@ -1,7 +1,7 @@
 ---
 trigger: always_on
 deps:
-  provides: [rule:legacy_management, rule:deprecation_markers, rule:historical_preservation]
+  provides: [rule:legacy_management, rule:deprecation_markers, rule:archive_of_superseded_content]
   documents: []
   consumed_by: [.claude/rules/workspace_standard.md]
 ---
@@ -9,10 +9,11 @@ deps:
 # Legacy & Deprecation Management (rules_legacy_management.md)
 
 **Authority:** @dasharch
-**Status:** ACTIVE — enforced immediately (2026-05-20).
+**Status:** ACTIVE — enforced immediately (2026-05-20); the Historical state was replaced by the archive on 2026-11-29 (D-0769, D-0770).
 
-**The core principle:** History is valuable. Confusion is not. Any content that is no longer
-active MUST be visibly marked so no agent or author mistakes archaeology for current practice.
+**The core principle:** History is valuable. Confusion is not. Content that is no longer active does not stay
+among the live rules: it is either marked as deprecated (still in the code, scheduled for removal) or moved to
+the archive `.claude/outdated/`, so that no agent or author mistakes old practice for current practice (D-0769, D-0770).
 
 **The quality standard:** This project promotes clarity, maintainability, and clean feature
 development above all else. Fuzzy shortcuts and half-finished deprecations are explicitly
@@ -26,20 +27,20 @@ The rule is: **do it properly or do not do it at all.**
 
 ---
 
-## 1. The Four Document States
+## 1. The Document States
 
-Every piece of content in rules, knowledge, docs, and code belongs to exactly one state.
+Every piece of live content in rules, knowledge, docs, and code belongs to exactly one state.
 If the state is not obvious from context, it must be declared explicitly.
 
 | State | In code? | Enforced? | Keep? | Marker required |
 |---|---|---|---|---|
 | **Active** | Yes | Yes | Yes | None — unmarked = active |
 | **Deprecated** | Yes | No (warns) | Yes, until task ships | `> DEPRECATED` banner + task ID |
-| **Historical** | No | No | Yes, indefinitely | `> HISTORICAL` banner |
+| **Archived** | No | No | In `.claude/outdated/`, recoverable through git | Moved there with a first line that says what replaced it (section 2b) |
 | **Tombstone** | No | No | Temporarily | `> REMOVED` banner + expiry phase |
 
 **Unmarked = Active.** If content has no marker, agents treat it as current and enforced.
-This means every non-active item MUST carry its marker — no exceptions.
+This means every deprecated or tombstoned item MUST carry its marker, and every item that is not active any more MUST be moved to the archive — no exceptions.
 
 ---
 
@@ -82,35 +83,21 @@ A deprecation with no removal task is **forbidden** — it becomes invisible deb
 
 ---
 
-### 2b. Historical
+### 2b. Archived (replaces the Historical state, D-0769, D-0770)
 
-Content that is no longer active but is kept because it explains *why* a decision was made,
-records a prior approach, or provides useful context for understanding the current design.
-Historical content is **never instructions** — it is documentation of the past.
+When a decision overwrites a rule, the **new rule is written where the old one was** and the **old wording is moved to the archive** `.claude/outdated/`
+(recoverable through git too), so that old rules do not interfere with the work. The archive is never read as current information
+(`.claude/outdated/README.md`).
 
-**In rule/knowledge `.md` files** — blockquote banner wrapping the historical section:
-
-```markdown
-> **HISTORICAL (superseded by ADR-083, 2026-05-20):**
-> The following describes the previous `factory_id` abstraction. It is no longer
-> active — kept here to explain the migration rationale.
->
-> [historical content follows, indented or in a fenced block]
-```
-
-**In ADR entries** — the ADR log already has date and decision context. Mark the
-*specific section* that describes a superseded approach:
-
-```markdown
-> **HISTORICAL:** This section describes the pre-ADR-083 plot authoring model.
-> Current authoring rules are in `rules_data_analysis_recipe_structure.md §8`.
-```
-
-**Rules for Historical content:**
-- Never contains instructions (no "you MUST", "always use", "the rule is")
-- Never contains code that should be copied into new work
-- Always links to the current active replacement
-- Has no expiry — historical context can be kept indefinitely
+- **Rule, knowledge, design and documentation files:** write the new text in place. Move the old wording of the changed sections to `.claude/outdated/`
+  (the mirror of the old path, or `.claude/outdated/rules/<file>_<subject>_<date>.md`, one file per source file and date). Its first line says what replaced it
+  (the decision, the date, the live file). No `> HISTORICAL` banner is left in the live file.
+- **The ADR log** (`architecture_decisions.md`) is a record of decisions, not a rule file: an entry stays where it is and is marked
+  `Superseded by ADR-N` on the entry and on the points that changed. The new decision is a new ADR.
+- **Code, YAML and scripts:** nothing is kept in the file; git history is the archive.
+- **Propagate** (D-0769): when a rule is overwritten, search for what still says the old thing (code comments, other rules, scripts, tests, documents) and fix
+  or report each one, so that contradictions are found and clarified.
+- Archived content is never copied back into new work.
 
 ---
 
@@ -128,26 +115,26 @@ encounter old data analysis recipes, scripts, or specs that reference the remove
 ```
 
 **Tombstone expiry:** After two major phases, tombstones are deleted. They are not
-permanent documentation — that role belongs to the ADR and Historical markers.
+permanent documentation — that role belongs to the ADR log and the archive.
 Add a tasks.md entry when creating a tombstone: `- [ ] Delete factory_id tombstone (Phase 35)`.
 
 ---
 
 ## 3. Where Each State Appears
 
-| Location | Active | Deprecated | Historical | Tombstone |
+| Location | Active | Deprecated | Archived (old wording) | Tombstone |
 |---|---|---|---|---|
-| `.claude/rules/*.md` | Yes | Yes (banner) | Yes (banner) | Yes (banner + expiry) |
-| `.claude/knowledge/architecture_decisions.md` | ADR context | ADR notes | ADR superseded sections | Rare |
-| `.claude/knowledge/*.md` | Yes | Yes (banner) | Yes (banner) | Yes (banner + expiry) |
-| `docs/appendix/*.yaml` | Yes | Yes (comment) | No — docs should stay current | Yes (comment + expiry) |
-| `libs/**/*.py` | Yes | Yes (comment + warning) | No — delete, use git history | No — delete |
-| `config/data_analysis_recipes/**/*.yaml` | Yes | No — migrate or delete | No — delete | No — delete |
-| `assets/scripts/*.py` | Yes | Yes (comment) | No — delete | No — delete |
-| `tasks.md` | Current tasks | Task for removal | No | No |
+| `.claude/rules/*.md` | Yes | Yes (banner) | No — moved to `.claude/outdated/` | Yes (banner + expiry) |
+| `.claude/knowledge/architecture_decisions.md` | ADR context | ADR notes | No — the entry stays, marked `Superseded by ADR-N` | Rare |
+| `.claude/knowledge/*.md` | Yes | Yes (banner) | No — moved to `.claude/outdated/` | Yes (banner + expiry) |
+| `docs/appendix/*.yaml` | Yes | Yes (comment) | No — moved to `.claude/outdated/docs/` | Yes (comment + expiry) |
+| `libs/**/*.py` | Yes | Yes (comment + warning) | No — delete, git history | No — delete |
+| `config/data_analysis_recipes/**/*.yaml` | Yes | No — migrate or delete | No — delete, git history | No — delete |
+| `assets/scripts/*.py` | Yes | Yes (comment) | No — delete, git history | No — delete |
+| `tasks.md` | Current tasks | Task for removal | No — archive files | No |
 
-**Python and YAML files do not get Historical markers.** For code, git history is the
-archive. Historical context belongs in ADR entries and knowledge files, not in source.
+**Python and YAML files keep no old wording.** For code, git history is the archive; the reasons
+for a past decision belong in the ADR log, not in source.
 
 ---
 
@@ -174,7 +161,7 @@ If the removal is gated on another task, document the gate in both places:
 # 1. Find "not supported" without a deprecation banner (likely unmarked deprecated)
 grep -rn "not supported\|no longer\|removed\|legacy" \
   .claude/rules/ .claude/knowledge/ docs/appendix/ \
-  | grep -v "DEPRECATED\|HISTORICAL\|REMOVED\|architecture_decisions"
+  | grep -v "DEPRECATED\|Superseded by\|REMOVED\|architecture_decisions"
 
 # 2. Find DEPRECATED markers with no task ID
 grep -rn "DEPRECATED" .claude/rules/ .claude/knowledge/ docs/ \
@@ -225,7 +212,7 @@ For each consumer found in Step 1, classify:
 | YAML data analysis recipe / config | Migrate to canonical form (use migration script if one exists) |
 | Test | Update or remove test; add test for the replacement behaviour |
 | User doc (README, .qmd) | Update to canonical form |
-| ADR | Mark section HISTORICAL if it described the deprecated approach |
+| ADR | Mark the entry (and the points that changed) `Superseded by ADR-N` |
 
 ### Step 3 — Migration path
 
@@ -251,7 +238,7 @@ the migration tool. No silent failures — the error must be actionable.
 Run this checklist across every location that referenced the deprecated item:
 
 - [ ] All `.claude/rules/*.md` files — no authoring examples, no active instructions
-- [ ] All `.claude/knowledge/*.md` files — historical sections marked HISTORICAL
+- [ ] All `.claude/knowledge/*.md` files — old wording moved to `.claude/outdated/`
 - [ ] All `docs/appendix/*.yaml` and `docs/appendix/*.qmd` files — canonical examples only
 - [ ] All `docs/**/*.qmd` user documentation — no deprecated patterns in tutorials
 - [ ] All `libs/*/README.md` files — function/class names up to date
@@ -262,7 +249,7 @@ Run this checklist across every location that referenced the deprecated item:
 
 If the deprecation represents a significant architectural decision:
 - Add or update an ADR entry confirming the removal is complete
-- Update the DEPRECATED marker in the relevant rule file to a REMOVED / HISTORICAL marker
+- Update the DEPRECATED marker in the relevant rule file to a REMOVED marker, and move any old wording of the rule to `.claude/outdated/` (section 2b)
 - Convert the tombstone text: explain what was removed and where to find the replacement
 
 ---

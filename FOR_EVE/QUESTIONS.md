@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (scribe, seventh batch: Q-007 answered (D-0790); Q-043 decided in part (D-0787 to D-0789), c and d with the review session (channel M744); scribe, sixth batch: Q-019 study block added and Q-043 point d added; scribe, fifth batch: Q-014 answered and removed (D-0784); Q-043 added to section 1; Q-007 mechanic D-0782 and D-0783, point c open; Q-019 D-0785; Q-034 parked D-0786; scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -28,6 +28,15 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-009 a duplicated id in the metadata: refused at the data check, the duplicated ids and their lines named, the user uploads a corrected file; no case found that breaks it: D-0775.
 - Q-041 samples with no hit above the thresholds: option b (a sample keeps a "no hit above threshold" line, Not detected): D-0776; the filters of `Detailed_summary` take the D-0757 values: D-0777.
 - Q-013 the re-base before an audit export: obsolete, no answer needed (D-0712, D-0662).
+- Q-014 the export re-runs the checks of Add (built, not merged: branch task/export-recheck): D-0784.
+- Q-007 the mechanic of the study (points a and b; only added steps are recorded): D-0782, D-0783. Point c (how a removal finds the other places) stays open.
+- Q-019 the direction (audit steps and logs follow the current recipe specification; renaming; old session files removed; a refusal rule): D-0785. The strategy for older files is a study.
+- Q-034 parked until the session behaviour is built and tested: D-0786.
+- Q-015 one ordered list of a table's steps: the place is selected in the centre and its recipe and audit steps are shown per tier: D-0779 (answers it).
+- Q-016 a column drop at every tier, scoped by the place selected, with a warning: D-0781.
+- Q-007 the reason box and "Add to audit pipeline": right panel (b): D-0778; the right panel per tier and the one-place-at-a-time rule: D-0779, D-0780; the mechanic of "User verified" and "Add" is open (see Q-007).
+- Q-007 point c, the removal helper finds the other places of a decision by the step id the app writes (`audit_<8 hex>_<k>`); the reason stays the step's `comment`; no `audit_comment` field: D-0790 (her answer "yes to the proposal", 2026-11-29).
+- Q-043 the wording "no hit", "Not Found" and "no hit" shown together, and bars counting only detected hits: D-0787 to D-0789 (points a, b; c and d are with the review session, channel M744).
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -38,47 +47,27 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 0 (nothing open), HOME = 9 (Q-007, Q-014 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 23.
+Counts: group 1 = 1 (Q-043), HOME = 5 (Q-017 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 20.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-(Nothing open in this section: Q-041 is answered, see the list above.)
+### Q-043. How the demo figures show a sample with no hit above the thresholds
+- **Decided 2026-11-29** (ledger D-0787, D-0788, D-0789): the line of a sample with no hit above the thresholds says "no hit"; "Not Found" (absent from the ResFinder file) and "no hit" are shown together (one category, for example one heatmap tile); the bar plots count only detected hits.
+- **Being reviewed with you through the review session** (channel M744): c, one ST22 recipe merged into the most complete and all recipes cleaned; d, the virulence genes (filters like the AMR genes, or one column with the list of genes).
+ 
+   
+ 
+ 
+
 
 ---
 
 ## 2. HOME
 
-### Q-007. Where the form that builds a filter condition lives (step bar)
-- **Your correction (2026-11-29, recorded in the ledger's "Asked, not decided").** The list of places stays in the central panel. Only the buttons (try, send to audit) move to the left panel. Buttons are told apart from information that needs the central panel.
-- **The duplicate problem, in plain words.** The form that builds a condition (column, operator, value, "+ Add") was placed in two spots: the Filters panel in Exploration and the step bar in Audit mode. Each field of a form has a fixed name in the page. At the switch between the two modes the browser had the new copy before the old one was gone, so it held two fields with the same name and reported an error. Buttons and information can sit anywhere, as long as each is placed once.
-- **What your layout means.** Left Filters panel: the condition form (both modes), and in Audit mode the buttons "Try audit" and "Add to audit pipeline". Central panel, above the table: the band saying what is shown, and after "Try audit" the list of places with what each loses, the "User verified" marks and the summary. The column drop: the columns are chosen in the chooser above the table (central), tried with the same button on the left.
-- **Answer needed.** Where the reason box goes: a. on the left next to "Add to audit pipeline" (the button is enabled only with a reason); b. in the central panel with the places. Recommendation: a.
-
-@eve: I think we had the reason box in the right panel before it was showing the audit steps and the recipe - can you also verify what the right panel does now ? And we had the apply option showing after the reason was register which wrote the audit step as validated.
-
-**2026-11-29.** Being checked: what the right panel shows today, and where the reason box and Apply were before the step bar. The answer comes here. 
-
-**Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
-
-### Q-014. The export when an audit step cannot be written as a recipe step
-- **What.** When an audit step cannot be written as a recipe step (rare: an unknown step type, a missing reason, a key drop, `audit_places.py:106-119`), the export today stops only the part that needs it: `audit_recipe/ERROR.txt` (or the reproducibility part's ERROR.txt) and a notice. The rest of the bundle is complete (`export_handlers.py:1626-1642, :1659`).
-- **Options.** a. Keep as built: the part stops with its reason; the rest is exported. b. Stop the whole export.
-- **Recommendation.** a. Reason: the user sees the reason, and nothing is exported that pretends to be the audited result.
-- **Waits for it.** Nothing.
-
-### Q-015. Is one ordered list of all steps of a table still wanted?
-- **What.** The panel "Path of the data" (the lineage) and the right panel "My Adjustments" now exist. Earlier you asked for one list that shows the recipe steps and the audit steps of a table together, with the place of each audit step.
-- **Question.** Do the lineage panel and the right panel cover that list, or is one ordered list still wanted?
-- **Recommendation.** Decide after your manual test.
-- **Waits for it.** Nothing.
-
-### Q-016. A column drop is tried and added only at a plot's Result data (T3)
-- **What.** A column drop works like a condition but only at a plot's Result data (T3), as before. A row of the limits page says so.
-- **Options.** a. T3 only for now. b. Every place at once (needs the walk of a dropped column through later joins, D-0358, D-0371, D-0449).
-- **Recommendation.** a for the demo; b after it. Reason: b carries the risk of a wrong table.
-- **Waits for it.** After the demo.
+ 
+ **Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
 
 ### Q-017. Choices of the new Audit flow built on a recommendation: judge them on screen
 These were built PROVISIONAL and nothing waits for them; they are for your manual test. Answer by exception: say which you want changed.
@@ -137,6 +126,17 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 - **Recommendation.** a. For the expiry, give a date or say "Phase 40" is fine.
 - **Waits for it.** The audit log build (D-0679).
 
+- **Study (2026-11-29).** Today: the session register and audit saves carry one format number (7) and any other is refused as a whole (D-0312); the export bundle carries no format number, only the app release (`effective_run.yaml`) and is not refused when old; recipes carry `spec_version: 1`, but format 1 was amended without raising the number (D-0236, D-0354, D-0469), so the number alone cannot tell an older recipe.
+- **Options.**
+  - a. One format number per kind of file; any other number is refused; the release note lists breaking changes. Simple; already decided for sessions. The user is not told why.
+  - b. As a, plus each file records the app release and the recipe format (and the recipe's hash) as information, and a refusal names both ("saved by release X with recipe format Y; this app reads format Z"). Plainer and auditable. Note: a gate on the release itself would refuse every file, because the release label changes at each commit; the format number stays the gate.
+  - c. A tool that converts old files (Galaxy, Jupyter, databases do this). Against D-0312 for sessions; it fits export bundles, which are records. Large effort.
+  - d. Move old files to a dated archive folder instead of deleting. Keeps the work; a second store with no owner and no end.
+- **Names.** Files are named after what they hold, not after the old tiers: `audit_steps.yaml` (was `t3_steps.yaml`), `audits/<id>/audit_<time>.json` (was `t3_<time>.json`); `session.json` stays. A rename raises the session format to 8; old names are refused, never read as well.
+- **Clean-up now.** Old session files are deleted through the session panel (list first, report after, as D-0312 says); recipes, data and exports are kept.
+- **Recommendation.** Now, in development: a, with the renames and format 8. Long term: b, plus a format number for export bundles, and c for bundles only (a new decision then).
+- **Answer needed.** Yes to the recommendation, or other options.  
+
 ### Q-034. A data file changed by hand: where is it written down?
 - **What.** Slice S4 (the records of a session's data; built on a branch, not merged) tells you once, when you open a recipe whose data file differs from what an earlier session of the same recipe recorded, that the file was changed by hand. The data is opened as another session, and the earlier session's steps are not applied. The event "found on disk" is written only in the new session.
 - **Why it matters.** The earlier session must stay exactly as it was saved (blocks M722 and M727). Whoever reopens the earlier session does not see that its file was later replaced.
@@ -147,6 +147,7 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 - **Waits for it.** Nothing for the demo. S3 if you choose b.
 - **Changed 2026-11-28 (D-0742, D-0744).** You decided that a change by hand is not the app's to guarantee (the integrity of the file system is the deployment's job; a changed file is uploaded again and makes a new session). The question stays only for the note "found on disk": which session carries it.
 
+**2026-11-29.** Parked until the session behaviour is built and tested (D-0786). 
 ---
 
 ### Q-042. Four small choices left by the new recipe gate (D1 + D2)

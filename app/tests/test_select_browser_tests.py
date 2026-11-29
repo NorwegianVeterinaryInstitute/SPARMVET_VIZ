@@ -1,0 +1,421 @@
+"""The selection of browser test files (`assets/scripts/select_browser_tests.py`) and the map recorder (`build_browser_map.py`, `selection_hook/sitecustomize.py`).
+
+# @deps
+# consumes: assets/scripts/select_browser_tests.py, assets/scripts/build_browser_map.py, assets/scripts/selection_hook/sitecustomize.py, assets/scripts/list_browser_tests.py
+# doc: .claude/rules/rules_verification_testing.md#8
+# @end_deps
+
+What is proved, on small made-up git repositories with a hand-written map (ledger D-0798; the rules are the module docstring of the script):
+- the method: a change inside a function body selects only the tests that ran that function; a change at module level, in a signature, in a deleted file or in a file that also
+  changed since the map was made selects every test that ran the file; a comment-only change selects nothing; a new plain function selects nothing (a changed call selects), a new
+  decorated function or class selects the file's tests;
+- the conservative rules: no map, a dirty map, an old map, a map of another format or of a commit that is not an ancestor give the WHOLE list; a changed browser test, a test not in the
+  map and a test that was not clean in the map run are selected; the core files of the app select the whole list outside a function body; `conftest.py`, `pyproject.toml`, the CSS and the
+  scripts of `www` select the whole list; a data file that nothing is known to read or name selects the whole list; documents select nothing; the smoke set is always in the list;
+- the recorder: the hook writes the data files a process opened (and not the ones it wrote, or Python files), line ranges are exact, the recorder refuses a dirty checkout and a
+  missing `coverage` with a plain message; a real run with `coverage` records the lines of a small program when `coverage` is installed.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_select_browser_tests.py -q
+"""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / "assets" / "scripts"
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+sel = load("select_browser_tests")
+bmap = load("build_browser_map")
+
+MODULE = """import os
+X = 1
+
+def a(x):
+    return x + 1
+
+def b(x):
+    y = x * 2
+    return y
+"""
+BROWSER = "def test_x(page):\n    pass\n"
+TESTS = ["app/tests/test_one_browser.py", "app/tests/test_two_browser.py", "app/tests/test_three_browser.py"]
+SMOKE_FILES = list(sel.SMOKE)
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(cwd, files, message="c"):
+    for name, text in files.items():
+        path = cwd / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    git(cwd, "add", "-A")
+    git(cwd, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", message)
+    return git(cwd, "rev-parse", "HEAD")
+
+
+def new_repo(tmp_path, extra=None):
+    root = tmp_path / "repo"
+    root.mkdir()
+    git(root, "init", "-q", "-b", "dev")
+    files = {"app/modules/m.py": MODULE, **{t: BROWSER for t in TESTS + SMOKE_FILES}, **(extra or {})}
+    return root, commit(root, files, "base")
+
+
+def rec(files=None, reads=(), status="passed"):
+    return {"status": status, "seconds": 1.0, "files": files or {}, "reads": list(reads)}
+
+
+def make_map(commit_id, tests=None, **over):
+    base_tests = {
+        TESTS[0]: rec({"app/modules/m.py": [[1, 5]]}),                     # runs the import, X and function a
+        TESTS[1]: rec({"app/modules/m.py": [[1, 2], [7, 9]]}),             # runs the import, X and function b
+        TESTS[2]: rec({"app/modules/m.py": [[1, 2]]}),                     # imports it only
+    }
+    for f in SMOKE_FILES:
+        base_tests[f] = rec()
+    data = {"format": 1, "commit": commit_id, "dirty": False, "created": datetime.now(timezone.utc).isoformat(timespec="seconds"), "partial": False,
+            "tests": tests if tests is not None else base_tests}
+    data.update(over)
+    return data
+
+
+def run(root, base, head, data, drifted=()):
+    changes = sel.changed_files(root, base, head)
+    browser = sorted(str(p) for p in load("list_browser_tests").classify(root)[0])
+    return sel.select(root, base, head, sel.Map(data) if data else None, browser, changes, set(drifted))
+
+
+def chosen(res):
+    return set(res.selected()) - set(SMOKE_FILES)
+
+
+# ---------------------------------------------------------------- the method
+
+def test_a_change_inside_a_function_body_selects_only_the_tests_that_ran_it(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/m.py": MODULE.replace("return x + 1", "return x + 2")})
+    assert chosen(run(root, base, head, make_map(base))) == {TESTS[0]}
+    head2 = commit(root, {"app/modules/m.py": MODULE.replace("return x + 1", "return x + 2").replace("y = x * 2", "y = x * 3")})
+    assert chosen(run(root, base, head2, make_map(base))) == {TESTS[0], TESTS[1]}
+
+
+def test_a_change_at_module_level_selects_every_test_that_ran_the_file(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/m.py": MODULE.replace("X = 1", "X = 2")})
+    assert chosen(run(root, base, head, make_map(base))) == set(TESTS)
+
+
+def test_a_change_of_a_signature_is_not_a_body_change(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/m.py": MODULE.replace("def a(x):", "def a(x, z=0):")})
+    assert chosen(run(root, base, head, make_map(base))) == set(TESTS)
+
+
+def test_a_change_of_comments_or_layout_selects_nothing(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/m.py": MODULE.replace("X = 1", "X = 1  # the first value\n\n").replace("y = x * 2", "y = (x *\n         2)")})
+    res = run(root, base, head, make_map(base))
+    assert chosen(res) == set() and any("only comments or layout" in n for n in res.notes)
+
+
+def test_a_changed_docstring_is_a_change(tmp_path):
+    root, base = new_repo(tmp_path, {"app/modules/d.py": 'def f():\n    """one"""\n    return 1\n'})
+    data = make_map(base)
+    data["tests"][TESTS[0]]["files"]["app/modules/d.py"] = [[1, 3]]
+    head = commit(root, {"app/modules/d.py": 'def f():\n    """two"""\n    return 1\n'})
+    assert chosen(run(root, base, head, data)) == {TESTS[0]}
+
+
+def test_a_new_plain_function_selects_nothing_but_a_decorated_one_or_a_class_selects_the_file(tmp_path):
+    root, base = new_repo(tmp_path)
+    plain = commit(root, {"app/modules/m.py": MODULE.replace("def b(x):", "def c(x):\n    return x\n\ndef b(x):")})
+    res = run(root, base, plain, make_map(base))
+    assert chosen(res) == set() and any("inert" in n for n in res.notes)
+    for added in ("@register\ndef c(x):\n    return x\n", "class C:\n    pass\n", "def a(x):\n    return 0\n"):
+        head = commit(root, {"app/modules/m.py": MODULE.replace("def b(x):", added + "\ndef b(x):")}, "again")
+        assert chosen(run(root, base, head, make_map(base))) == set(TESTS), added
+        git(root, "reset", "-q", "--hard", plain)
+
+
+def test_a_deleted_file_selects_every_test_that_ran_it(tmp_path):
+    root, base = new_repo(tmp_path)
+    git(root, "rm", "-q", "app/modules/m.py")
+    git(root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "rm")
+    assert chosen(run(root, base, git(root, "rev-parse", "HEAD"), make_map(base))) == set(TESTS)
+
+
+def test_a_file_that_also_changed_since_the_map_is_placed_at_file_level(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/m.py": MODULE.replace("return x + 1", "return x + 2")})
+    assert chosen(run(root, base, head, make_map(base), drifted={"app/modules/m.py"})) == set(TESTS)
+
+
+def test_a_file_the_map_does_not_know_selects_the_tests_that_ran_its_folder(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/new.py": "def f():\n    return 1\n"})
+    assert chosen(run(root, base, head, make_map(base))) == set(TESTS)
+    head2 = commit(root, {"libs/other/src/other/x.py": "def f():\n    return 1\n"})
+    res = run(root, head, head2, make_map(base))
+    assert chosen(res) == set() and any("nothing selected" in n for n in res.notes)
+
+
+def test_a_test_file_no_browser_test_ran_selects_nothing(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/tests/test_headless.py": "def test_a():\n    assert True\n", "libs/x/tests/conftest.py": "A = 1\n"})
+    assert chosen(run(root, base, head, make_map(base))) == set()
+
+
+# ---------------------------------------------------------------- the conservative rules
+
+def test_a_changed_browser_test_a_test_not_in_the_map_and_a_test_not_clean_in_the_map_are_selected(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {TESTS[2]: BROWSER + "# changed\n\ndef test_y(page):\n    pass\n"})
+    assert TESTS[2] in chosen(run(root, base, head, make_map(base)))
+    data = make_map(base)
+    del data["tests"][TESTS[1]]
+    data["tests"][TESTS[0]]["status"] = "exit 1"
+    head2 = commit(root, {"docs/x.md": "doc\n"})
+    res = run(root, head, head2, data)
+    assert chosen(res) == {TESTS[0], TESTS[1]}
+    assert "not in the map" in res.reasons[TESTS[1]][0] and "not clean" in res.reasons[TESTS[0]][0]
+
+
+@pytest.mark.parametrize("path", ["app/tests/conftest.py", "app/tests/subprocess_env.py", "pyproject.toml", "config/ui/theme.css", "app/src/www/step_bar.js", "app/src/www/vendor/x/y.css"])
+def test_the_files_that_every_browser_test_uses_select_the_whole_list(tmp_path, path):
+    root, base = new_repo(tmp_path, {path: "a\n"})
+    head = commit(root, {path: "b\n"})
+    res = run(root, base, head, make_map(base))
+    assert res.whole and set(res.selected()) == set(TESTS) | set(SMOKE_FILES)
+
+
+@pytest.mark.parametrize("path", sel.CORE_APP_FILES)
+def test_a_core_file_selects_the_whole_list_outside_a_function_body_and_is_placed_inside_one(tmp_path, path):
+    core = "import os\nVALUE = 1\n\ndef f(x):\n    return x + 1\n"
+    root, base = new_repo(tmp_path, {path: core})
+    data = make_map(base)
+    data["tests"][TESTS[0]]["files"][path] = [[1, 5]]
+    data["tests"][TESTS[1]]["files"][path] = [[1, 3]]
+    assert run(root, base, commit(root, {path: core.replace("VALUE = 1", "VALUE = 2")}), data).whole
+    git(root, "reset", "-q", "--hard", base)
+    res = run(root, base, commit(root, {path: core.replace("x + 1", "x + 3")}), data)
+    assert not res.whole and chosen(res) == {TESTS[0]}
+
+
+def test_a_data_file_is_tied_to_the_tests_that_opened_it_or_that_name_it(tmp_path):
+    root, base = new_repo(tmp_path, {"config/rec/a.yaml": "x: 1\n", "config/rec/b.yaml": "uses: data_b_file.tsv\n", "assets/data/data_b_file.tsv": "a\n1\n",
+                                     "app/tests/test_named_browser.py": "def test_x(page):\n    open('config/rec/special_name.yaml')\n"})
+    data = make_map(base, reads={})
+    data["tests"][TESTS[0]]["reads"] = ["config/rec/a.yaml"]
+    data["tests"][TESTS[1]]["reads"] = ["config/rec/b.yaml"]
+    data["tests"]["app/tests/test_named_browser.py"] = rec()
+    h1 = commit(root, {"config/rec/a.yaml": "x: 2\n"})
+    assert chosen(run(root, base, h1, data)) == {TESTS[0]}
+    git(root, "reset", "-q", "--hard", base)
+    h2 = commit(root, {"assets/data/data_b_file.tsv": "a\n2\n"})
+    assert chosen(run(root, base, h2, data)) == {TESTS[1]}                                       # a file that opened b.yaml names it
+    git(root, "reset", "-q", "--hard", base)
+    (root / "config/rec/special_name.yaml").write_text("n: 1\n")
+    git(root, "add", "-A")
+    h3 = commit(root, {"config/rec/special_name.yaml": "n: 2\n"})
+    assert "app/tests/test_named_browser.py" in chosen(run(root, base, h3, data))               # a test source names it
+
+
+def test_a_data_file_nothing_is_known_to_open_or_name_selects_the_whole_list(tmp_path):
+    root, base = new_repo(tmp_path, {"assets/data/lonely_unknown.tsv": "a\n1\n"})
+    res = run(root, base, commit(root, {"assets/data/lonely_unknown.tsv": "a\n2\n"}), make_map(base))
+    assert res.whole and "no browser test is known to open or name" in res.whole
+
+
+def test_a_new_data_file_selects_the_tests_that_opened_a_file_of_its_folder(tmp_path):
+    root, base = new_repo(tmp_path, {"config/rec/a.yaml": "x: 1\n"})
+    data = make_map(base)
+    data["tests"][TESTS[1]]["reads"] = ["config/rec/a.yaml"]
+    res = run(root, base, commit(root, {"config/rec/new_recipe.yaml": "y: 1\n"}), data)
+    assert not res.whole and chosen(res) == {TESTS[1]}
+
+
+@pytest.mark.parametrize("path", ["docs/guide/x.qmd", ".claude/rules/r.md", "README.md", "libs/utils/README.md", "FOR_EVE/note.md", "CLAUDE.md", "tmpAI/x.txt"])
+def test_documents_select_nothing(tmp_path, path):
+    root, base = new_repo(tmp_path)
+    res = run(root, base, commit(root, {path: "text\n"}), make_map(base))
+    assert not res.whole and chosen(res) == set()
+
+
+def test_a_markdown_file_the_app_reads_is_not_a_document(tmp_path):
+    root, base = new_repo(tmp_path, {"assets/gallery_data/x/example_meta.md": "a\n"})
+    data = make_map(base)
+    data["tests"][TESTS[2]]["reads"] = ["assets/gallery_data/x/example_meta.md"]
+    assert chosen(run(root, base, commit(root, {"assets/gallery_data/x/example_meta.md": "b\n"}), data)) == {TESTS[2]}
+
+
+# ---------------------------------------------------------------- the map is usable or the whole list
+
+@pytest.mark.parametrize("what", ["missing", "dirty", "format", "old", "unknown_commit", "not_ancestor"])
+def test_a_map_that_cannot_be_trusted_gives_the_whole_list_with_a_warning(tmp_path, capsys, what):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/m.py": MODULE.replace("return x + 1", "return x + 2")})
+    data = make_map(base)
+    if what == "dirty":
+        data["dirty"] = True
+    elif what == "format":
+        data["format"] = 99
+    elif what == "old":
+        data["created"] = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat(timespec="seconds")
+    elif what == "unknown_commit":
+        data["commit"] = "0" * 40
+    elif what == "not_ancestor":
+        git(root, "checkout", "-q", "-b", "other", base)
+        side = commit(root, {"side.txt": "s\n"}, "side")
+        git(root, "checkout", "-q", "dev")
+        data["commit"] = side
+    path = tmp_path / "map.json"
+    if what != "missing":
+        path.write_text(json.dumps(data))
+    assert sel.main(["--affected-by", f"{base}..{head}", "--project-root", str(root), "--map", str(path)]) == 0
+    out, err = capsys.readouterr()
+    listed = set(out.split())
+    assert "WARNING" in err and "WHOLE browser list" in err
+    assert listed == set(TESTS) | set(SMOKE_FILES)
+
+
+def test_a_usable_map_gives_the_selection_and_the_smoke_set(tmp_path, capsys):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/m.py": MODULE.replace("return x + 1", "return x + 2")})
+    path = tmp_path / "map.json"
+    path.write_text(json.dumps(make_map(base)))
+    assert sel.main(["--affected-by", f"{base}..{head}", "--project-root", str(root), "--map", str(path)]) == 0
+    out, err = capsys.readouterr()
+    assert set(out.split()) == {TESTS[0]} | set(SMOKE_FILES)
+    assert "smoke set" in err and "are in a function body" in err and f"selected {1 + len(SMOKE_FILES)} of {len(TESTS) + len(SMOKE_FILES)}" in err
+
+
+def test_the_smoke_set_is_present_even_when_nothing_changes_that_a_browser_test_runs(tmp_path, capsys):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"docs/a.md": "x\n"})
+    path = tmp_path / "map.json"
+    path.write_text(json.dumps(make_map(base)))
+    sel.main(["--affected-by", f"{base}..{head}", "--project-root", str(root), "--map", str(path)])
+    assert set(capsys.readouterr().out.split()) == set(SMOKE_FILES)
+    assert {"app/tests/test_shiny_smoke.py", "app/tests/test_every_app_features_starts.py", "app/tests/test_demo_walk_audit.py"} <= set(SMOKE_FILES)
+
+
+def test_a_range_git_cannot_read_is_refused(tmp_path, capsys):
+    root, base = new_repo(tmp_path)
+    assert sel.main(["--affected-by", "nonsense..alsonot", "--project-root", str(root)]) == 2
+    assert "git cannot read the range" in capsys.readouterr().err
+
+
+def test_the_working_tree_against_a_base_counts_uncommitted_and_new_files(tmp_path, capsys):
+    root, base = new_repo(tmp_path)
+    (root / "app/modules/m.py").write_text(MODULE.replace("return x + 1", "return x + 2"), encoding="utf-8")
+    (root / "app/modules/new_untracked.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    assert sel.changed_files(root, base, None) == [("A", "app/modules/new_untracked.py"), ("M", "app/modules/m.py")]
+    path = tmp_path / "map.json"
+    path.write_text(json.dumps(make_map(base)))
+    sel.main(["--affected-by", base, "--project-root", str(root), "--map", str(path)])
+    assert set(capsys.readouterr().out.split()) - set(SMOKE_FILES) == set(TESTS)
+
+
+def test_insertions_are_reported_with_their_two_neighbours(tmp_path):
+    root, base = new_repo(tmp_path)
+    head = commit(root, {"app/modules/m.py": MODULE.replace("    y = x * 2\n", "    y = x * 2\n    z = 1\n")})
+    assert [h[:2] for h in sel.hunks(root, base, head, "app/modules/m.py")] == [(8, 9)]
+
+
+# ---------------------------------------------------------------- the recorder
+
+def test_ranges_are_exact():
+    assert bmap.ranges({1, 2, 3, 7, 9, 10}) == [[1, 3], [7, 7], [9, 10]]
+    assert bmap.ranges(set()) == []
+
+
+def test_the_recorder_refuses_a_dirty_checkout_and_a_missing_coverage_package(tmp_path, capsys, monkeypatch):
+    root, base = new_repo(tmp_path)
+    (root / "app/modules/m.py").write_text(MODULE + "# edit\n", encoding="utf-8")
+    monkeypatch.setitem(sys.modules, "coverage", None)
+    assert bmap.main(["--project-root", str(root)]) == 2
+    assert "`coverage` is not installed" in capsys.readouterr().err
+    monkeypatch.delitem(sys.modules, "coverage")
+    if importlib.util.find_spec("coverage"):
+        assert bmap.main(["--project-root", str(root), "--map", str(tmp_path / "m.json")]) == 2
+        assert "uncommitted changes" in capsys.readouterr().err
+
+
+def test_the_hook_records_the_data_files_a_process_opened_and_not_the_others(tmp_path):
+    project = tmp_path / "project"
+    (project / "config").mkdir(parents=True)
+    (project / "config" / "read_me.yaml").write_text("a: 1\n")
+    (project / "tmpAI").mkdir()
+    (project / "tmpAI" / "scratch.txt").write_text("x")
+    out = tmp_path / "out"
+    program = ("import os\nos.chdir(%r)\nopen('config/read_me.yaml').read()\nopen('written.txt', 'w').write('w')\nopen('tmpAI/scratch.txt').read()\nimport json\n" % str(project))
+    env = {**os.environ, "PYTHONPATH": str(SCRIPTS / "selection_hook"), "SPARMVET_SELECTION_DIR": str(out), "SPARMVET_SELECTION_ROOT": str(project)}
+    subprocess.run([sys.executable, "-c", program], env=env, check=True)
+    assert bmap.read_reads(out) == ["config/read_me.yaml"]
+    assert len(bmap.recorded_pids(out)) == 1
+
+
+def test_the_hook_is_silent_and_writes_nothing_when_not_asked(tmp_path):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SPARMVET_SELECTION")}
+    env["PYTHONPATH"] = str(SCRIPTS / "selection_hook")
+    done = subprocess.run([sys.executable, "-c", "print('ok')"], env=env, capture_output=True, text=True, cwd=tmp_path)
+    assert done.stdout == "ok\n" and done.stderr == "" and not list(tmp_path.iterdir())
+
+
+@pytest.mark.skipif(importlib.util.find_spec("coverage") is None, reason="coverage is not installed here: uv pip install -e '.[test]'")
+def test_a_real_run_with_coverage_records_the_lines_a_program_ran(tmp_path):
+    project = tmp_path / "project"
+    (project / "app").mkdir(parents=True)
+    (project / "app" / "prog.py").write_text("def used():\n    return 1\n\ndef unused():\n    return 2\n\nused()\n")
+    out = tmp_path / "out"
+    out.mkdir()
+    bmap.write_rcfile(out / "cov.rc", project.resolve(), out / ".coverage")
+    env = {**os.environ, "PYTHONPATH": str(SCRIPTS / "selection_hook"), "SPARMVET_SELECTION_DIR": str(out), "SPARMVET_SELECTION_ROOT": str(project.resolve()),
+           "COVERAGE_PROCESS_START": str(out / "cov.rc")}
+    subprocess.run([sys.executable, str(project / "app" / "prog.py")], env=env, check=True, cwd=project)
+    assert bmap.read_coverage(out, project.resolve()) == {"app/prog.py": [[1, 2], [4, 4], [7, 7]]}
+
+
+def test_a_record_that_may_be_short_is_called_incomplete(tmp_path):
+    folder = tmp_path / "f"
+    folder.mkdir()
+    assert "hook did not run" in bmap.incomplete_reason(folder, [], [])
+    assert "did not end" in bmap.incomplete_reason(folder, [11, 12], [12])
+    (folder / ".coverage.host.pid11.abc").write_text("")
+    assert "[12] left no coverage data" in bmap.incomplete_reason(folder, [11, 12], [])
+    (folder / ".coverage.host.pid12.def").write_text("")
+    assert bmap.incomplete_reason(folder, [11, 12], []) is None
+
+
+def test_the_recorder_waits_for_a_process_that_ends_and_stops_one_that_will_not(tmp_path):
+    quick = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1)"])
+    assert bmap.wait_for_processes([quick.pid], seconds=20) == []
+    quick.wait()
+    stubborn = subprocess.Popen([sys.executable, "-c", "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('up', flush=True); time.sleep(60)"], stdout=subprocess.PIPE, text=True)
+    try:
+        stubborn.stdout.readline()
+        assert bmap.wait_for_processes([stubborn.pid], seconds=2) == [stubborn.pid]
+    finally:
+        stubborn.kill()
+        stubborn.wait()
+    polite = subprocess.Popen(["sleep", "60"])
+    assert bmap.wait_for_processes([polite.pid], seconds=4) == []        # told to end (SIGTERM) halfway, it ends
+    polite.wait()

@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+# @deps
+# provides: script:select_browser_tests
+# consumes: assets/scripts/list_browser_tests.py (the list of browser files), the map written by assets/scripts/build_browser_map.py, git
+# consumed_by: .claude/rules/rules_verification_testing.md (section 8), .claude/rules/rules_toolchain.md, .claude/workflows/agent_dispatch_howto.md, app/tests/test_select_browser_tests.py
+# doc: .claude/rules/rules_verification_testing.md#8
+# @end_deps
+"""select_browser_tests.py - which browser test files a change can affect (ledger D-0798: before a merge, the browser tests a script selects plus a fixed smoke set).
+
+  ./.venv/bin/python assets/scripts/select_browser_tests.py --affected-by dev..HEAD            # the files to run, one per line (stdout); the reasons go to stderr
+  PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest $(./.venv/bin/python assets/scripts/select_browser_tests.py --affected-by dev..HEAD 2>/dev/null) -q
+
+Run it in the checkout that holds HEAD of the range (the branch's worktree before a merge; `dev` after it). `--affected-by BASE` alone compares BASE with the working tree
+(uncommitted changes and new files count too).
+
+THE METHOD. A coverage MAP is made by the nightly run on `dev` (`build_browser_map.py`): for every browser test file, the lines of each source file that the test process and
+the app process it started executed, and the data files they opened. The selection takes the OLD side of the diff (the map's coordinates) and asks, for each changed file:
+  - a Python file the map knows, changed in lines the map can place: the tests that executed the changed function (an innermost function BODY), or, for a change outside any
+    function body (module level, a class body, a decorator or signature line, a deleted file), the tests that executed the file at all. A change that leaves the syntax
+    tree unchanged (comments, blank lines, formatting) selects nothing. A file that has also changed since the map was made is placed at file level, because its line numbers are not the map's.
+  - a Python file the map does not know (a new file, or one no browser test ran): the tests that ran a file in the same folder (a file under a `tests` folder that no browser test ran cannot affect one).
+  - a data file (recipe, app features, deployment, an asset): the tests that opened it, and the tests that opened a file that names it, and the tests whose source names it; when nothing
+    is known about it, the WHOLE list. Documents (docs, .claude, README, .qmd, ...) affect no browser test and select nothing.
+Conservative rules, in this order, all written here and tested:
+  1. No map, a map made from a dirty checkout, a map of another format, a map older than --max-age-days, a map whose commit is not an ancestor of BASE: the WHOLE list, with a warning.
+  2. A browser test file that changed, and a browser test file that is not in the map, or was not clean in the map run (it failed there: its record may be short): selected.
+  3. The WHOLE list for: `app/tests/conftest.py`, `app/tests/subprocess_env.py`, `pyproject.toml`, `config/ui/theme.css`, every file of `app/src/www/`, and a change of `app/src/ui.py`,
+     `app/src/server.py` or `app/src/bootloader.py` outside a function body (the core of the app that every browser test runs). A change inside a function body of those three files is placed by the map.
+  4. The SMOKE set, always (SMOKE below, with the reason of each).
+When in doubt the script selects more, never less. It cannot see what no browser test ran; the nightly full run on `dev` is the backstop (D-0798).
+Exit status: 0 (the list is printed), 2 (bad arguments or a range git cannot read).
+"""
+import argparse
+import ast
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path, PurePosixPath
+from typing import Dict, List, Optional, Set, Tuple
+
+HERE = Path(__file__).resolve().parent
+MAP_FORMAT = 1
+MAX_AGE_DAYS_DEFAULT = 7
+
+# The files that every run of the app starts with: a change is placed by the map only inside a function body (rule 3).
+CORE_APP_FILES = ("app/src/ui.py", "app/src/server.py", "app/src/bootloader.py")
+# A change of these selects the whole list (rule 3).
+WHOLE_LIST_FILES = ("app/tests/conftest.py", "app/tests/subprocess_env.py", "pyproject.toml", "config/ui/theme.css")
+WHOLE_LIST_PREFIXES = ("app/src/www/",)
+# Always run (rule 4), with the reason of each.
+SMOKE: Dict[str, str] = {
+    "app/tests/test_shiny_smoke.py": "the app starts, HOME renders, the filter form and the data preview work (named by Eve, D-0798)",
+    "app/tests/test_every_app_features_starts.py": "every shipped app features file starts the app and renders HOME (named by Eve, D-0798)",
+    "app/tests/test_demo_walk_audit.py": "the demo recipe walked in Audit mode from opening to export (named by Eve, D-0798)",
+    "app/tests/test_export_download.py": "a real export download: the one file that reads the whole path from data to the bundle the user keeps (proposed)",
+    "app/tests/test_opening_browser.py": "the opening of a recipe (build of every table, a proof draw of every plot) in the real app (proposed)",
+}
+# Cannot affect a browser test: nothing is selected for them.
+IGNORED_PREFIXES = (".claude/", "docs/", "FOR_EVE/", "tmpAI/", "tmp/", ".github/")
+IGNORED_NAMES = {"README.md", "LICENSE", "tree.txt", "Makefile", ".gitignore", "SPARMVET_VIZ.code-workspace", "DEPLOYMENT_CHECKLIST.md", "ruff.toml", "manifest.json",
+                 "CLAUDE.md"}
+IGNORED_SUFFIXES = (".qmd",)
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class GitError(Exception):
+    pass
+
+
+def git(root: Path, *args: str, check: bool = True) -> str:
+    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    if check and done.returncode != 0:
+        raise GitError(done.stderr.strip() or f"git {' '.join(args)} failed")
+    return done.stdout
+
+
+def default_map_path(root: Path) -> Path:
+    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").strip())
+    return common.parent / "tmpAI" / "test_selection" / "browser_map.json"
+
+
+# ---------------------------------------------------------------- the change
+
+def changed_files(root: Path, base: str, head: Optional[str]) -> List[Tuple[str, str]]:
+    """[(status, path)] of the change from `base` to `head`; `head` None means the working tree (tracked changes and untracked files). Status: A, M or D (renames are a D and an A)."""
+    args = ["diff", "--name-status", "--no-renames", "-z", base] + ([head] if head else [])
+    parts = git(root, *args).split("\0")
+    found = [(parts[i], parts[i + 1]) for i in range(0, len(parts) - 1, 2)]
+    if head is None:
+        untracked = [p for p in git(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0") if p]
+        found += [("A", p) for p in untracked]
+    return sorted((s[0], p) for s, p in found)
+
+
+def hunks(root: Path, base: str, head: Optional[str], path: str) -> List[Tuple[int, int, int, int]]:
+    """The changed places of a file as (old first, old last, new first, new count). A pure insertion after old line n has no old lines: it is reported as the lines n and n+1
+    (its two neighbours) and its new count is the number of lines inserted."""
+    args = ["diff", "-U0", "--no-renames", base] + ([head] if head else []) + ["--", path]
+    out: List[Tuple[int, int, int, int]] = []
+    for m in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", git(root, *args), re.M):
+        start, count = int(m.group(1)), int(m.group(2)) if m.group(2) is not None else 1
+        new_start, new_count = int(m.group(3)), int(m.group(4)) if m.group(4) is not None else 1
+        out.append((start, start + count - 1, new_start, new_count) if count > 0 else (start, start + 1, new_start, new_count))
+    return out
+
+
+def file_at(root: Path, ref: Optional[str], path: str, limit: int = 2_000_000) -> Optional[str]:
+    try:
+        if ref is None:
+            if (root / path).stat().st_size > limit:
+                return None
+            return (root / path).read_text(encoding="utf-8")
+        return git(root, "show", f"{ref}:{path}")
+    except (OSError, UnicodeDecodeError, GitError):
+        return None
+
+
+def same_syntax(old: Optional[str], new: Optional[str]) -> bool:
+    """True when both parse and have the same syntax tree: only comments, blank lines or layout changed (a docstring is part of the tree, so a changed docstring is a change)."""
+    if old is None or new is None:
+        return False
+    try:
+        return ast.dump(ast.parse(old)) == ast.dump(ast.parse(new))
+    except SyntaxError:
+        return False
+
+
+def function_bodies(source: str) -> Optional[List[Tuple[int, int]]]:
+    """The (first, last) line of the BODY of every function and method, or None when the file does not parse. A signature and its decorators are not a body."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    return [(n.body[0].lineno, n.end_lineno) for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.body]
+
+
+def scope_of(lines: Tuple[int, int], bodies: List[Tuple[int, int]]) -> Optional[Tuple[int, int]]:
+    """The innermost function body that holds ALL the changed lines, or None (the change is at module level, in a class body, a signature, or across functions)."""
+    inside = [b for b in bodies if b[0] <= lines[0] and lines[1] <= b[1]]
+    return min(inside, key=lambda b: b[1] - b[0]) if inside else None
+
+
+def inert_new_functions(new_source: str, first: int, count: int) -> bool:
+    """True when the inserted lines (new file lines first .. first+count-1) are only whole, undecorated, module-level functions whose names nothing else in the file binds:
+    such a function does nothing until a CHANGED line calls it, and that line is its own hunk. A decorator, a class, a constant or a method is not inert (a decorator
+    registers at import, a method can override, a constant can shadow)."""
+    try:
+        tree = ast.parse(new_source)
+    except SyntaxError:
+        return False
+    last = first + count - 1
+    touched = [n for n in tree.body if n.end_lineno >= first and n.lineno <= last]
+    if not touched:
+        return False        # the lines are blank or comments between statements
+    bound: Dict[str, int] = {}
+    for n in tree.body:         # every name a module-level statement binds (over-counted on purpose: a clash only makes the answer "not inert")
+        names = [n.name] if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else []
+        for sub in ast.walk(n):
+            if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Store):
+                names.append(sub.id)
+            elif isinstance(sub, (ast.Import, ast.ImportFrom)):
+                names += [(al.asname or al.name).split(".")[0] for al in sub.names]
+        for name in names:
+            bound[name] = bound.get(name, 0) + 1
+    for n in touched:
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) or n.decorator_list:
+            return False
+        if min([n.lineno] + [d.lineno for d in n.decorator_list]) < first or n.end_lineno > last or bound.get(n.name, 0) != 1:
+            return False
+    return True
+
+
+# ---------------------------------------------------------------- the map
+
+class Map:
+    def __init__(self, data: dict):
+        self.data = data
+        self.tests: Dict[str, dict] = data["tests"]
+        self.ran: Dict[str, List[str]] = {}         # source file -> tests that executed any line of it
+        for test, rec in self.tests.items():
+            for f in rec.get("files", {}):
+                self.ran.setdefault(f, []).append(test)
+        self.reads: Dict[str, List[str]] = {}       # data file -> tests that opened it
+        for test, rec in self.tests.items():
+            for f in rec.get("reads", ()):
+                self.reads.setdefault(f, []).append(test)
+
+    def ran_lines(self, path: str, first: int, last: int) -> List[str]:
+        """Tests that executed any line between `first` and `last` of `path`."""
+        out = []
+        for test in self.ran.get(path, ()):
+            for a, b in self.tests[test]["files"][path]:
+                if a <= last and first <= b:
+                    out.append(test)
+                    break
+        return out
+
+    def ran_folder(self, folder: str) -> List[str]:
+        return sorted({t for f, ts in self.ran.items() if str(PurePosixPath(f).parent) == folder for t in ts})
+
+    def read_folder(self, folder: str) -> List[str]:
+        return sorted({t for f, ts in self.reads.items() if str(PurePosixPath(f).parent) == folder for t in ts})
+
+
+def map_problem(data: Optional[dict], root: Path, base: str, max_age_days: int, now: Optional[datetime] = None) -> Optional[str]:
+    """Why the map cannot be used (rule 1), or None."""
+    if data is None:
+        return "there is no map"
+    if data.get("format") != MAP_FORMAT or "tests" not in data:
+        return f"the map has format {data.get('format')!r}, this script reads {MAP_FORMAT}"
+    if data.get("dirty"):
+        return "the map was made from a checkout with uncommitted changes (its lines belong to no commit)"
+    created = datetime.fromisoformat(data["created"])
+    if (now or datetime.now(timezone.utc)) - created > timedelta(days=max_age_days):
+        return f"the map is older than {max_age_days} days (made {data['created']})"
+    commit = data.get("commit", "")
+    if git(root, "cat-file", "-t", f"{commit}^{{commit}}", check=False).strip() != "commit":
+        return f"the map's commit {commit[:8]} is not in this repository"
+    if subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", commit, base], capture_output=True).returncode != 0:
+        return f"the map's commit {commit[:8]} is not an ancestor of {base} (the map is not of this line of work)"
+    return None
+
+
+# ---------------------------------------------------------------- the selection
+
+class Result:
+    def __init__(self, browser: List[str]):
+        self.browser = browser
+        self.browser_set: Set[str] = set(browser)
+        self.reasons: Dict[str, List[str]] = {}
+        self.whole: Optional[str] = None
+        self.notes: List[str] = []
+
+    def add(self, tests, why: str) -> None:
+        for t in tests:
+            if t in self.browser_set:
+                self.reasons.setdefault(t, []).append(why)
+
+    def everything(self, why: str) -> None:
+        if self.whole is None:
+            self.whole = why
+
+    def selected(self) -> List[str]:
+        return sorted(self.browser) if self.whole else sorted(self.reasons)
+
+
+def is_ignored(path: str) -> bool:
+    name = PurePosixPath(path).name
+    return (path.startswith(IGNORED_PREFIXES) or name in IGNORED_NAMES or path.endswith(IGNORED_SUFFIXES)
+            or (name.endswith(".md") and not path.startswith(("app/", "config/", "assets/", "libs/viz_gallery/"))) or (path.startswith("libs/") and name == "README.md"))
+
+
+def is_whole_list_file(path: str) -> bool:
+    return path in WHOLE_LIST_FILES or path.startswith(WHOLE_LIST_PREFIXES)
+
+
+def reference_tests(root: Path, mp: Map, path: str, browser: List[str]) -> List[str]:
+    """Tests tied to a data file by NAME: a test that opened a file whose text names it, and a test whose source names it. The base name must have 4 or more characters."""
+    name = PurePosixPath(path).name
+    if len(name) < 4:
+        return []
+    found: Set[str] = set()
+    for opened, tests in mp.reads.items():
+        if opened == path:
+            continue
+        text = file_at(root, None, opened)
+        if text and (path in text or name in text):
+            found.update(tests)
+    for test in browser:
+        text = file_at(root, None, test)
+        if text and (path in text or name in text):
+            found.add(test)
+    return sorted(found)
+
+
+def select(root: Path, base: str, head: Optional[str], mp: Optional[Map], browser: List[str], changes: List[Tuple[str, str]], drifted: Set[str]) -> Result:
+    """The browser files a change can affect, with the reason of each (rules 2, 3 and the method of the module docstring). `mp` is a usable map (rule 1 is the caller's)."""
+    res = Result(browser)
+    changed_paths = {p for _, p in changes}
+    for status, path in changes:
+        if status != "D" and path in res.browser_set:
+            res.add([path], f"the test file itself changed ({path})")
+    if mp is not None:
+        for test in browser:
+            rec = mp.tests.get(test)
+            if rec is None:
+                res.add([test], "not in the map (a new browser test, or the map is partial)")
+            elif rec.get("status") != "passed":
+                res.add([test], f"it was not clean in the map run ({rec.get('status')}): its record may be short")
+    for status, path in changes:
+        if is_whole_list_file(path):
+            res.everything(f"{path} changed: it affects every browser test and no map can place it")
+            continue
+        if is_ignored(path) or mp is None:
+            continue
+        if path.endswith(".py"):
+            _select_python(root, base, head, mp, res, status, path, drifted)
+        else:
+            _select_data(root, mp, res, status, path, browser)
+    return res
+
+
+def _select_python(root: Path, base: str, head: Optional[str], mp: Map, res: Result, status: str, path: str, drifted: Set[str]) -> None:
+    is_test = "tests" in PurePosixPath(path).parts
+    if path not in mp.ran:
+        if is_test:
+            return                  # a file of a `tests` folder that no browser test ran cannot affect one
+        folder = str(PurePosixPath(path).parent)
+        found = mp.ran_folder(folder)
+        res.add(found, f"{path} is not in the map ({'new' if status == 'A' else 'no browser test ran it'}): the tests that ran a file of {folder}/")
+        if not found:
+            res.notes.append(f"{path}: no browser test ran it or a file of its folder: nothing selected")
+        return
+    old = file_at(root, base, path)
+    new = file_at(root, head, path) if status != "D" else None
+    if status != "D" and same_syntax(old, new):
+        res.notes.append(f"{path}: only comments or layout changed: nothing selected")
+        return
+    bodies = function_bodies(old) if old is not None and status != "D" and path not in drifted else None
+    if bodies is None:
+        why = "deleted" if status == "D" else ("it also changed since the map was made, so its line numbers are not the map's" if path in drifted else "its old text does not parse")
+        res.add(mp.ran[path], f"{path}: {why}: every test that ran the file")
+        if path in CORE_APP_FILES:
+            res.everything(f"{path} could not be placed (a core file of the app that every browser test runs)")
+        return
+    for first, last, new_first, new_count in hunks(root, base, head, path):
+        body = scope_of((first, last), bodies)
+        if body is not None:
+            res.add(mp.ran_lines(path, body[0], body[1]), f"{path} old lines {first}-{last} are in a function body ({body[0]}-{body[1]}): the tests that ran it")
+        elif last - first == 1 and new_count > 0 and new is not None and inert_new_functions(new, new_first, new_count):
+            res.notes.append(f"{path}: new function(s) at new lines {new_first}-{new_first + new_count - 1}: inert until a changed line calls them")
+        else:
+            if path in CORE_APP_FILES:
+                res.everything(f"{path} changed outside a function body (old lines {first}-{last}): every browser test runs it")
+            res.add(mp.ran[path], f"{path} old lines {first}-{last} are at module level, in a class body or a signature: every test that ran the file")
+
+
+def _select_data(root: Path, mp: Map, res: Result, status: str, path: str, browser: List[str]) -> None:
+    tests = set(mp.reads.get(path, ()))
+    why = [f"{path} was opened by {len(tests)} test file(s)"] if tests else []
+    if status == "A":
+        near = mp.read_folder(str(PurePosixPath(path).parent))
+        if near:
+            tests.update(near)
+            why.append("new file: the tests that opened a file of its folder")
+    refs = reference_tests(root, mp, path, browser)
+    if refs:
+        tests.update(refs)
+        why.append(f"{len(refs)} test file(s) name it or open a file that names it")
+    if tests:
+        res.add(sorted(tests), f"{path}: " + "; ".join(why))
+    else:
+        res.everything(f"{path} is a data file that no browser test is known to open or name: nothing says it cannot matter")
+
+
+# ---------------------------------------------------------------- the command line
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--affected-by", required=True, metavar="BASE[..HEAD]",
+                        help="the change to judge: BASE..HEAD (two git refs), or BASE alone for the working tree against BASE; the checkout must hold HEAD")
+    parser.add_argument("--project-root", default=".", help="the checkout (default: the current folder)")
+    parser.add_argument("--map", help="the map (default: tmpAI/test_selection/browser_map.json of the main checkout)")
+    parser.add_argument("--max-age-days", type=int, default=MAX_AGE_DAYS_DEFAULT, help=f"a map older than this is not used (default {MAX_AGE_DAYS_DEFAULT})")
+    parser.add_argument("--no-smoke", action="store_true", help="leave the fixed smoke set out (for reading the reasons only; a merge check never uses it)")
+    args = parser.parse_args(argv)
+
+    root = Path(args.project_root).resolve()
+    spec = args.affected_by
+    base, _, head = spec.partition("..")
+    head = head or None
+    try:
+        git(root, "rev-parse", "--verify", f"{base}^{{commit}}")
+        if head:
+            git(root, "rev-parse", "--verify", f"{head}^{{commit}}")
+            checked_out = git(root, "rev-parse", "HEAD").strip()
+            if git(root, "rev-parse", head).strip() != checked_out:
+                print(f"warning: the checkout holds {checked_out[:8]}, not {head}: the list of browser files is read from the checkout", file=sys.stderr)
+        changes = changed_files(root, base, head)
+    except GitError as e:
+        print(f"git cannot read the range {spec}: {e}", file=sys.stderr)
+        return 2
+
+    browser = sorted(str(p) for p in _load("list_browser_tests").classify(root)[0])
+    map_path = Path(args.map) if args.map else default_map_path(root)
+    data = None
+    if map_path.is_file():
+        try:
+            data = json.loads(map_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+    problem = map_problem(data, root, base, args.max_age_days)
+    mp = None if problem else Map(data)
+    drifted: Set[str] = set()
+    if mp is not None:
+        drifted = {p for p in git(root, "diff", "--name-only", "--no-renames", "-z", data["commit"], base).split("\0") if p}
+
+    res = select(root, base, head, mp, browser, changes, drifted)
+    if problem:
+        res.everything(f"{problem}: the whole list (build the map: assets/scripts/build_browser_map.py)")
+        print(f"WARNING: {problem}. Selecting the WHOLE browser list.", file=sys.stderr)
+    chosen = set(res.selected())
+    if not args.no_smoke:
+        for f, why in SMOKE.items():
+            if f in browser:
+                res.reasons.setdefault(f, []).append(f"smoke set: {why}")
+                chosen.add(f)
+            else:
+                print(f"warning: the smoke file {f} is not a browser test file of this checkout", file=sys.stderr)
+    print("\n".join(sorted(chosen)))
+    if res.whole:
+        print(f"whole list: {res.whole}", file=sys.stderr)
+    for test in sorted(chosen):
+        for why in res.reasons.get(test, []) if not res.whole else []:
+            print(f"  {test}: {why}", file=sys.stderr)
+    for note in res.notes:
+        print(f"  note: {note}", file=sys.stderr)
+    print(f"selected {len(chosen)} of {len(browser)} browser files for {spec} ({len(changes)} changed files; map: {data['commit'][:8] if mp else 'not used'})", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,8 +1,10 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input, not numbered; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added; earlier: her answers of 2026-11-29 recorded: Q-036 and Q-037 answered and removed from this list, D-0757 to D-0759; Q-038 answered in the ledger, D-0760 to D-0765, its text still to be rewritten; Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
+
+**When Eve is answering, no agent writes in this file.** Agents write here only after she says she is done ("process those"), and the coordinator tells her when the file is free again (2026-11-29: a save of hers was refused because a scribe wrote at the same time).
 
 How a question is written: what it is, why it matters, the options with pros and cons, the coordinator's recommendation (a recommendation, not a decision), and what waits for the answer. Until you answer, the build goes on with the recommendation and marks it PROVISIONAL.
 
@@ -13,11 +15,16 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-004 a table with zero rows: valid, warn in plain words, document it: D-0745.
 - Q-005 the two upload refusals: both lifted, with thorough tests: D-0746.
 - Q-006 exact duplicate rows in the demo recipe: remove in the recipe as a visible step, and a new control for exact duplicates in input files: D-0747.
+- Q-008 plot ids: the stored files of a plot belong to their recipe, plot ids may be shared between recipes, hazards tested first: D-0771 (replaces D-0534).
+- Q-010 exploration filters when the data choice changes between T1 and T2 of a table with no tier-2 steps: cleared, as built: D-0772 (confirms D-0311).
+- Q-011 a metadata table that no joined table uses: refused in HOME, allowed in BLUEPRINT while a recipe is built: D-0773 (supersedes the NOT decided of D-0637).
+- Q-012 comparisons on dates, times and durations: kept as built, the unit list may be reduced after testing: D-0774.
 - Q-033 where the logs go: `SPARMVET-VIZ_APP/logs`, in the exports too: D-0748.
 - Q-035 three parked branches: delete trial/path-check and trial/axis-text; carry the facet fix first, then delete task/audit-slice1-effects-log: D-0749.
 - Q-036 rows that look doubled after a join (the hit steps before the join are missing): best hit per sample and gene before the join (identity above 90, overlap above 80), and identity and overlap shown after the join: D-0757, D-0758.
 - Q-037 the VirulenceFinder `polars_unique` step: removed: D-0759.
 - Q-038 the recipe with a bug (option a), the named default recipe with a bug (option b), the data checked only when the user chooses a recipe and its data: D-0766 to D-0768; the rule for rules overwritten by a decision: D-0769.
+- Section 1 (`.claude/outdated/` must not be read as active information): D-0770.
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -28,39 +35,23 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 0, HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 28.
+Counts: group 1 = 0, HOME = 10 (Q-007, Q-009, Q-013 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 24.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-(Section 1 is empty.) 
-@
+(Section 1 is empty.)
+
 ---
 
 ## 2. HOME
 
 ### Q-007. Where the form that builds a filter condition lives (step bar)
-- **Your proposal (recorded 2026-11-29, not numbered: a proposal waiting for your confirmation is not a decision; listed in the ledger's "Asked, not decided").** Everything that creates an audit step goes back into the left Filters panel, as before the step bar: the condition form in both modes; in Audit mode only, the button "Try audit", the places, the "User verified" marks, the reason and "Add to audit pipeline". The step bar above the table is removed.
-- **What it changes.** Pro: one place for the whole step; the form is mounted once, so the duplicate-element problem of the step bar is gone; Exploration keeps its form where it is. Con: the left panel is narrow (17 % of the window, 190 to 340 px, wider if you drag it): the list of places and the reason box will be narrow, and the result of a trial is far from the table it changes. It replaces the step bar of D-0663, so the step bar is removed. The band that says what is shown can stay above the table, as information only.
-- **Recommendation.** Yes: build it, with the band kept above the table and the column drop tried from the same panel.
-- **Answer needed.** Yes or no, and whether the band stays above the table.   
-
-### Q-008. Plot ids: where they are fixed, and can two recipes share them?
-- **Your question.** Where is a plot id fixed, and should it be fixed per session so that recipes can be copied, partly reused, adapted, and have an audit copy?
-- **The problem, in plain words.** A plot id is the name the recipe author writes for a plot. The picture is always right today: HOME opens one recipe at a time, and each plot is drawn from the recipe that is open. Audit steps are set aside when you change recipe, so they do not leak. What can go wrong is on disk: the stored table of a plot is a file named after the table and the plot id, in one folder shared by all recipes. Two recipes with the same table name and plot id overwrite each other's file. The app notices, because each file carries a key of its content, and builds the table again, so nothing wrong is shown; it only costs time. A second hazard, not yet tested: when a recipe opens, the app deletes stored plot tables of the same table that this recipe does not use, and they may belong to another recipe. A duplicated id inside ONE recipe is already refused.
-- **Options** (study: `tmpAI/panel/plot_id_scope/architect.md`; facts: `tmpAI/reports/plot-id-scope_scout.md`).
-  - a. Keep the rule that a plot id is unique across the recipes of a deployment (D-0534) and enforce it at start. Pro: small. Con: copying or adapting a recipe forces renaming every plot; the audit copy needs an exemption; the deletion hazard stays.
-  - b. Make the stored files belong to their recipe: the recipe id goes into the file name and into the clean-up at opening. Plot ids stay as the author wrote them, and two recipes may use the same ones. Pro: fixes the real hazard; copies, reused parts and the audit copy need nothing special. Con: two identical recipes no longer share stored tables (each builds its own); a one-time clean-up of old files. Replaces D-0534.
-  - c. An index of ids per session, audit ids like `<plot id>_<audit id>`. Pro: matches your idea. Con: a second list beside the copy of the recipe the session keeps (D-0721), which can disagree with it; renaming the plots of the audit copy breaks the names of its places and export files; does not fix the file hazard. Most work.
-  - d. b, plus a notice (not a refusal) when another recipe uses the same plot id.
-- **Recommendation.** b (or d if you want the notice). The session keeps its copy of the recipe anyway, so the ids are already fixed per session by that copy; what needs fixing is only the shared stored files.
-- **Answer needed.** May D-0534 (unique across recipes) be replaced by b or d?
-- **Waits for it.** A test that shows the two hazards, then the change of the file names; the two parked branches on plot ids are retired after it.
-
-**2026-11-29.** Your questions are recorded (in the ledger's "Asked, not decided" list, no number yet: a question is not a decision). A study now explains, in plain words, where a plot id is fixed today and why it must be unique, and gives options, including ids fixed at the session level. The answer will come here.   
-
-
+- **Your correction (2026-11-29, recorded in the ledger's "Asked, not decided").** The list of places stays in the central panel. Only the buttons (try, send to audit) move to the left panel. Buttons are told apart from information that needs the central panel.
+- **The duplicate problem, in plain words.** The form that builds a condition (column, operator, value, "+ Add") was placed in two spots: the Filters panel in Exploration and the step bar in Audit mode. Each field of a form has a fixed name in the page. At the switch between the two modes the browser had the new copy before the old one was gone, so it held two fields with the same name and reported an error. Buttons and information can sit anywhere, as long as each is placed once.
+- **What your layout means.** Left Filters panel: the condition form (both modes), and in Audit mode the buttons "Try audit" and "Add to audit pipeline". Central panel, above the table: the band saying what is shown, and after "Try audit" the list of places with what each loses, the "User verified" marks and the summary. The column drop: the columns are chosen in the chooser above the table (central), tried with the same button on the left.
+- **Answer needed.** Where the reason box goes: a. on the left next to "Add to audit pipeline" (the button is enabled only with a reason); b. in the central panel with the places. Recommendation: a.
 
 ### Q-009. A duplicated id in the metadata doubles rows without a word
 - **What.** The metadata is joined onto a data table with a left join. If the metadata holds the same id twice, every row of that id is doubled (measured: 3 rows became 5). The id checks look for missing ids only.
@@ -73,24 +64,7 @@ Counts: group 1 = 0, HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-
 - **Waits for it.** Not urgent for the demo; the metadata update (D-0714).
 - **Changed 2026-11-28 (D-0747).** The new control for exact duplicate rows in input files catches a metadata row that repeats over all columns, but not the same id with different values; this question is about the second case and stays open.
 
-### Q-010. Filters when you switch between T1 and T2 of a table that has no tier-2 steps
-- **What.** D-0311 says exploration filters are cleared when the viewed tier changes. D-0506 (later) says the filter belongs to the table: the same table keeps its filter. With no tier-2 steps, T1 and T2 are the same table.
-- **Why it matters.** Today they are cleared with a notice; your later words suggest keeping them.
-- **Options.** a. Keep the filters (follows the later line). b. Clear as built (one rule for every change of the data choice).
-- **Recommendation.** a. Reason: the later decision, and the tables are the same.
-- **Waits for it.** A small fix.
-
-### Q-011. A metadata table that no joined table uses at all
-- **What.** Refused today only when the recipe has no data table, or when a joined table lists the metadata without joining it. Declared and never used: allowed, not decided (D-0637 says "NOT decided").
-- **Options.** a. Refuse. b. Allow.
-- **Recommendation.** a, by your own argument of D-0637 (no join, no reason to declare it). No shipped recipe does it.
-- **Waits for it.** A recipe-check rule.
-
-### Q-012. Comparisons on dates, times and durations in a filter
-- **What.** "Greater", "smaller" and "between" are offered on numbers, dates, dates with time, times of day and durations; not on text, categories or true/false. For the four date and time kinds this was an agent's choice. A duration is typed as a number and one of eight units (weeks down to nanoseconds), also an agent's choice.
-- **Options.** a. Keep as built. b. Offer comparisons on numbers only. c. Change the units list.
-- **Recommendation.** a (a date without "before" and "after" is of little use); judge the duration units in your test.
-- **Waits for it.** Your manual test.
+**2026-11-29.** Your direction is recorded (refuse at the data check, name the ids and rows, the user uploads a corrected file). A scientist viewpoint is looking for cases where a metadata table rightly holds several rows per id; if none is found, it is applied.
 
 ### Q-013. The re-base before an audit export
 - **What.** Two decided lines (D-0088): the export of an audit is refused until the user re-bases after the original changed, and a broken step blocks the export. Nothing builds it, and the place model (D-0662, D-0675) changes its shape.
@@ -99,11 +73,15 @@ Counts: group 1 = 0, HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-
 - **Recommendation.** c. Reason: with "other data = a new session" (D-0712) the original cannot change under an audit any more, so most of the case may be gone.
 - **Waits for it.** The export of an audit.
 
+**2026-11-29.** You asked to adapt this to the current design (every audit step is written in the audit recipe; the original recipe is never changed). All old questions are being reviewed against the current design; the out-of-date ones will be removed or rewritten.
+
 ### Q-014. The export when an audit step cannot be written as a recipe step
 - **What.** The builder chose: the export refuses (nothing is exported) when an audit step cannot be written as a recipe step.
 - **Options.** a. Refuse (as built). b. Leave that plot out and name it.
 - **Recommendation.** a. Reason: a bundle that silently lacks a plot is not what the user validated.
 - **Waits for it.** Nothing.
+
+**2026-11-29.** You asked to adapt this to the current design (every audit step is written in the audit recipe; the original recipe is never changed). All old questions are being reviewed against the current design; the out-of-date ones will be removed or rewritten.
 
 ### Q-015. One ordered list of all steps of a table, still wanted?
 - **What.** A list that shows the recipe steps and the audit steps of a table together, with the insertion point visible and counts per table, was asked for before the lineage panel and "My adjustments" existed.

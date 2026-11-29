@@ -30,6 +30,8 @@ Command line instead of VS Code: `claude --agent coordinator` (the agent file re
 
 All agents follow `.claude/workflows/agent_principles.md` (verify, transparent and reproducible science, inform the user and do not choose for them, no half fixes or shims, tests that can fail, check what is decided). The viewpoints and the `reviewer` use the method of `.claude/workflows/design_review_personas.md`.
 
+Machine limits and how many heavy tasks may run at once: `.claude/workflows/eve-test-env.md`.
+
 ## 3. Which model and effort for which task
 
 The coordinator reads the tag of the task (CLAUDE.md section 2) and picks the worker and passes `effort`:

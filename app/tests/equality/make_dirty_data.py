@@ -1,30 +1,31 @@
-"""Make the deliberately dirty copy of the data of `2_test_data_ST22_dummy`, and the staged recipes that read it.
+"""Make the deliberately dirty copy of the data of `1_test_data_ST22_dummy` (the three files of the ResFinder, PlasmidFinder and metadata tables), and the staged recipes that read it.
 
-(EQUALITY-CHECK-1, PROVISIONAL.) The shipped test data is clean: the filters of the recipe remove no row, no value is
-missing, every sample id matches. This script writes small synthetic edits of the three shipped files that the recipe
-reads, so that the equality test (`test_recipe_equals_hand_written.py`) exercises what a real, messy data set does.
+(EQUALITY-CHECK-1, PROVISIONAL; re-pointed on 2026-11-29 from the dropped recipe `2_test_data_ST22_dummy` to the demo recipe.) The shipped test data is clean: the filters of the
+recipe remove few rows, no value is missing, every sample id matches. This script writes small synthetic edits of the three shipped files, so that the equality test
+(`test_recipe_equals_hand_written.py`) exercises what a real, messy data set does.
 
 It writes, under --out-dir (default `app/tests/equality`):
-  data/dirty/      the three files of the recipe with the defects listed in `data/dirty/EDITS.md`
+  data/dirty/      the three files with the defects listed in `data/dirty/EDITS.md`
   data/emptied/    the same three files, but the plasmid filter leaves no hit (every sample keeps one empty line, "no hit")
-  data/fractional_year/  the shipped values, except that one sample has Year 2023.5 (not a whole year)
-  recipes/         staged copies of the shipped recipe that read those files (the shipped recipe is not changed)
+  recipes/         staged recipes: the part of the shipped demo recipe that reads those files (the two tables ResFinder and PlasmidFinder, the metadata, the reference table,
+                   the two joins and the three plots), as ONE file with the fragments written in it, pointing at the staged data (the shipped recipe is not changed)
 
-Only the columns the recipe declares are written (the other columns, with the long sequences, are not read by the
-recipe). The edits are chosen with a fixed seed, so a second run gives the same bytes.
+Only the columns the recipe declares are written (the other columns, with the long sequences, are not read by the recipe). The edits are chosen with a fixed seed, so a second
+run gives the same bytes. Run with the repository's Python (`./.venv/bin/python`, `PYTHONPATH` as for the tests): the staging reads the recipe with `utils.recipe_loader`.
 
 Run:
   ./.venv/bin/python app/tests/equality/make_dirty_data.py            # writes the files
   ./.venv/bin/python app/tests/equality/make_dirty_data.py --help
 """
 import argparse
+import copy
 import csv
 import random
-import re
-import shutil
 from pathlib import Path
 
-RECIPE_ID = "2_test_data_ST22_dummy"
+import yaml
+
+RECIPE_ID = "1_test_data_ST22_dummy"
 SOURCE_DIR = "assets/test_data/1_test_data_ST22_dummy"
 FILES = {
     "metadata": "test_metadata_20260307_105756.tsv",
@@ -34,17 +35,21 @@ FILES = {
 # The columns the recipe declares (`original_name` of the input_fields), in the file's order.
 COLUMNS = {
     "metadata": ["sample_id", "Source", "Year", "Country"],
-    "amr": ["sample_id", "Gene", "Predicted Phenotype", "%Identity", "%Overlap", "Accession"],
+    "amr": ["sample_id", "Gene", "Predicted Phenotype", "%Identity", "%Overlap"],
     "plasmid": ["sample_id", "Plasmid", "%Identity", "%Overlap", "Accession"],
 }
 # Staged recipes: scenario name -> (recipe id, data folder, the recipe's null_values)
 SCENARIOS = {
-    "dirty": ("2_test_data_ST22_dummy_dirty", "dirty", '[""]'),
-    "emptied": ("2_test_data_ST22_dummy_emptied", "emptied", '[""]'),
-    "fractional_year": ("2_test_data_ST22_dummy_fractional_year", "fractional_year", '[""]'),
+    "dirty": (f"{RECIPE_ID}_dirty", "dirty", [""]),
+    "emptied": (f"{RECIPE_ID}_emptied", "emptied", [""]),
     # the shipped recipe's own rule (no text means missing) on the dirty data: an empty number cell cannot be read
-    "dirty_no_null_text": ("2_test_data_ST22_dummy_dirty_no_null_text", "dirty", "[]"),
+    "dirty_no_null_text": (f"{RECIPE_ID}_dirty_no_null_text", "dirty", []),
 }
+# The part of the shipped recipe that the equality check covers.
+KEEP_SCHEMAS = ("ResFinder", "PlasmidFinder")
+KEEP_ADDITIONAL = ("AMR_phenotype_reference",)
+KEEP_JOINS = ("ResFinder_with_metadata", "PlasmidFinder_with_metadata")
+KEEP_GROUPS = ("AMR_Insight", "Plasmid_Insight")
 
 
 def read_rows(path: Path, columns: list[str]) -> list[dict]:
@@ -113,6 +118,9 @@ def make_dirty(clean: dict[str, list[dict]], seed: int) -> tuple[dict[str, list[
     s_case = picker.sample("two phenotypes written in different case and with spaces (one class)", two_rows)
     s_null_phenotype = picker.sample("one of two phenotypes missing", two_rows)
     s_gone = picker.sample("only ResFinder row is below the identity threshold (sample gone from the table)", single)
+    s_three = picker.sample("three antimicrobial categories added (multi-resistant)", in_both)
+    s_unknown = picker.sample("two categories and two unknown[...] values added (not multi-resistant)", in_both)
+    s_not_in_table = picker.sample("a drug that is not in the reference table added", in_both)
 
     mrow = {r["sample_id"]: r for r in meta}
     mrow[s_country_missing]["Country"] = ""
@@ -131,7 +139,7 @@ def make_dirty(clean: dict[str, list[dict]], seed: int) -> tuple[dict[str, list[
     log.append("")
     log.append("## Rows (line number in the written file, header is line 1)")
     taken: set[int] = set()
-    protected = {s_case, s_null_phenotype, s_gone}
+    protected = {s_case, s_null_phenotype, s_gone, s_three, s_unknown, s_not_in_table}
     pick = row_picker(picker.rng, amr, taken, log, "ResFinder")
     free = lambda r: r["sample_id"] not in protected  # noqa: E731
     for index, row in enumerate(amr):
@@ -174,8 +182,18 @@ def make_dirty(clean: dict[str, list[dict]], seed: int) -> tuple[dict[str, list[
     pick("phenotype in capitals", free)["Predicted Phenotype"] = "SULFISOXAZOLE"
     for _ in range(2):
         amr.append({"sample_id": "99999991", "Gene": "sul1", "Predicted Phenotype": "ampicillin",
-                    "%Identity": "95", "%Overlap": "85", "Accession": "X02340"})
+                    "%Identity": "95", "%Overlap": "85"})
     log.append("- ResFinder: 2 rows appended for sample `99999991`, which is not in the metadata")
+    # the multi-resistance rule (at least 3 antimicrobial categories, Magiorakos 2012) needs cases of its own
+    for gene, phenotype in (("blaTEM-1B", "ampicillin"), ("tet(A)", "Tetracycline"), ("aac(3)-VIa", " GENTAMICIN ")):
+        amr.append({"sample_id": s_three, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "96", "%Overlap": "90"})
+    log.append(f"- ResFinder: 3 rows appended for sample `{s_three}`: ampicillin, Tetracycline and ` GENTAMICIN ` (three categories, so multi-resistant; the case and the spaces of the drug name do not matter)")
+    for gene, phenotype in (("sul1", "sulfisoxazole"), ("dfrA17", "trimethoprim"), ("qacE", "unknown[qacE_1_X68232]"), ("sitABCD", "unknown[sitABCD_1_AY598030]")):
+        amr.append({"sample_id": s_unknown, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "97", "%Overlap": "88"})
+    log.append(f"- ResFinder: 4 rows appended for sample `{s_unknown}`: sulfisoxazole, trimethoprim and two `unknown[...]` values (two categories and two non-detections: not multi-resistant)")
+    for gene, phenotype in (("aph(3')-Ia", "kanamycin"), ("tet(B)", "tetracycline"), ("ant(2'')-Ia", "Amikacin")):
+        amr.append({"sample_id": s_not_in_table, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "94", "%Overlap": "86"})
+    log.append(f"- ResFinder: 3 rows appended for sample `{s_not_in_table}`: kanamycin, tetracycline and Amikacin (a drug that is not in the reference table: two categories, one hit with no category)")
 
     # --- PlasmidFinder
     taken = set()
@@ -215,38 +233,42 @@ def make_dirty(clean: dict[str, list[dict]], seed: int) -> tuple[dict[str, list[
     return dirty, picker.log + log
 
 
-def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_values: str) -> None:
-    """Copy the shipped recipe and its folder, point it at the staged data, state `null_values: [""]`."""
-    shipped = repo / "config/data_analysis_recipes/pipelines"
+def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_values: list) -> None:
+    """Write the part of the shipped recipe that the equality check covers as ONE file, pointing at the staged data, with the tables' `null_values` as given.
+
+    The shipped recipe says `null_values: []` (no text is missing). A missing cell in a number column cannot be read without a null text, so most staged recipes say that the
+    empty text is a missing value (after the strip). Everything else is the shipped recipe: the `completion` blocks, the steps of every table, join and plot (fragments written in)."""
+    from utils.recipe_loader import load_recipe
+    shipped = repo / "config/data_analysis_recipes/pipelines" / f"{RECIPE_ID}.yaml"
+    raw, problems = load_recipe(shipped)
+    assert raw is not None and not problems, problems
+    rel_data = (out_dir / "data" / data_folder).relative_to(repo).as_posix()
+    staged = {k: copy.deepcopy(raw[k]) for k in ("spec_version", "data_engine", "plot_engine", "info", "plot_defaults")}
+    staged = {"id": new_id, **staged}
+    staged["info"]["ui_label"] = f"STAGED copy of {RECIPE_ID} for the equality check ({data_folder})"
+    staged["data_schemas"] = {name: copy.deepcopy(raw["data_schemas"][name]) for name in KEEP_SCHEMAS}
+    staged["additional_datasets_schemas"] = {name: copy.deepcopy(raw["additional_datasets_schemas"][name]) for name in KEEP_ADDITIONAL}
+    staged["metadata_schema"] = copy.deepcopy(raw["metadata_schema"])
+    staged["joins"] = {name: copy.deepcopy(raw["joins"][name]) for name in KEEP_JOINS}
+    staged["analysis_groups"] = {name: copy.deepcopy(raw["analysis_groups"][name]) for name in KEEP_GROUPS}
+    for table in (*staged["data_schemas"].values(), staged["metadata_schema"]):
+        old = SOURCE_DIR + "/"
+        assert table["source"]["path"].lstrip("./").startswith(old), table["source"]["path"]
+        table["source"]["path"] = rel_data + "/" + Path(table["source"]["path"]).name
+        table["null_values"] = list(null_values)
     target = out_dir / "recipes"
     target.mkdir(parents=True, exist_ok=True)
-    text = (shipped / f"{RECIPE_ID}.yaml").read_text(encoding="utf-8")
-    text = text.replace(f"id: {RECIPE_ID}", f"id: {new_id}")
-    text = text.replace(f"!include {RECIPE_ID}/", f"!include {new_id}/")
-    rel_data = (out_dir / "data" / data_folder).relative_to(repo).as_posix()
-    text = text.replace(SOURCE_DIR, rel_data)
-    # The shipped recipe says `null_values: []` (no text is missing). Missing cells in a number column cannot be read
-    # without a null text, so most staged recipes say that the empty text is a missing value (after the strip).
-    text = text.replace("null_values: []", f"null_values: {null_values}")
-    text = re.sub(r"# @deps.*?# @end_deps\n", "", text, flags=re.S)
-    (target / f"{new_id}.yaml").write_text(
-        f"# STAGED COPY of {RECIPE_ID}.yaml (EQUALITY-CHECK-1): reads app/tests/equality/data/{data_folder}; "
-        f"null_values is {null_values}.\n# Made by app/tests/equality/make_dirty_data.py. Do not edit by hand.\n" + text,
-        encoding="utf-8")
-    folder = target / new_id
-    if folder.exists():
-        shutil.rmtree(folder)
-    shutil.copytree(shipped / RECIPE_ID, folder, ignore=shutil.ignore_patterns("README.md"))
-    for path in folder.rglob("*.yaml"):
-        body = re.sub(r"# @deps.*?# @end_deps\n", "", path.read_text(encoding="utf-8"), flags=re.S)
-        path.write_text(body, encoding="utf-8")
+    header = (f"# STAGED COPY of the demo recipe {RECIPE_ID}.yaml (EQUALITY-CHECK-1): reads app/tests/equality/data/{data_folder}; null_values is {null_values}.\n"
+              "# Only the tables, joins and plots the equality check covers; every step is the shipped one (fragments written in).\n"
+              "# Made by app/tests/equality/make_dirty_data.py. Do not edit by hand.\n")
+    (target / f"{new_id}.yaml").write_text(header + yaml.safe_dump(staged, sort_keys=False, allow_unicode=True, width=10000), encoding="utf-8")
 
 
 def main() -> None:
     here = Path(__file__).resolve().parent
     repo = here.parents[2]
     parser = argparse.ArgumentParser(
-        description="Write the dirty and emptied copies of the data of 2_test_data_ST22_dummy and the staged recipes "
+        description="Write the dirty and emptied copies of the data of 1_test_data_ST22_dummy (ResFinder, PlasmidFinder, metadata) and the staged recipes "
                     "that read them (EQUALITY-CHECK-1). The shipped data and recipe are only read.",
         epilog="The result is committed; run again only to reproduce it (the same seed gives the same files).")
     parser.add_argument("--seed", type=int, default=20261115, help="seed of the random choice of rows (default 20261115)")
@@ -272,14 +294,6 @@ def main() -> None:
         "# Emptied data (generated by make_dirty_data.py)\n\nThe shipped values, declared columns only, except that\n"
         "every PlasmidFinder row has identity 50: the plasmid filter (identity > 90) leaves no hit: every sample keeps one line, empty, with the status \"no hit\" (D-0776).\n",
         encoding="utf-8")
-
-    fractional = {name: [dict(r) for r in rows] for name, rows in clean.items()}
-    fractional["metadata"][0]["Year"] = "2023.5"
-    for name, rows in fractional.items():
-        write_rows(out_dir / "data/fractional_year" / FILES[name], COLUMNS[name], rows)
-    (out_dir / "data/fractional_year/EDITS.md").write_text(
-        "# Fractional year (generated by make_dirty_data.py)\n\nThe shipped values, declared columns only, except that\n"
-        "the first metadata row (sample `%s`) has Year 2023.5.\n" % clean["metadata"][0]["sample_id"], encoding="utf-8")
 
     for new_id, folder, null_values in SCENARIOS.values():
         stage_recipe(repo, out_dir, new_id, folder, null_values)

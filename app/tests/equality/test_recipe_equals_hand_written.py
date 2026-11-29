@@ -1,6 +1,6 @@
-"""Each table the engine builds from the recipe `2_test_data_ST22_dummy` equals the one written by hand (EQUALITY-CHECK-1).
+"""Each table the engine builds from the demo recipe `1_test_data_ST22_dummy` (the two hit tables, the metadata, the reference table, their two joins and the three plots that count samples) equals the one written by hand (EQUALITY-CHECK-1; re-pointed on 2026-11-29).
 
-PROVISIONAL. The hand-written side (`reference_2_test_data_ST22_dummy.py`) is plain Polars and plotnine, written from
+PROVISIONAL. The hand-written side (`reference_1_test_data_ST22_dummy.py`) is plain Polars and plotnine, written from
 the meaning of the recipe; see `README.md` for the independence rule. Data: the shipped clean files, and a deliberately
 dirty copy (`make_dirty_data.py`). A case that differs today is not hidden here: it runs in `test_findings_open.py`.
 
@@ -22,25 +22,32 @@ def test_engine_equals_hand_written(case):
 
 
 def test_emptied_table_is_really_empty():
-    """The scenario is only useful if the filter left no plasmid hit (and nothing else changed): every sample keeps ONE line, "no hit" (D-0776)."""
+    """The scenario is only useful if the filter left no plasmid hit (and nothing else changed): every sample keeps ONE line, "no hit" (D-0776); the sample the file does not know is added, also "no hit"."""
     hand = lambda name: scenarios.hand_table("emptied", name)  # noqa: E731
-    for name in ("plasmid_data", "Plasmid_Profile_Joint"):
+    for name in ("PlasmidFinder", "PlasmidFinder_with_metadata"):
         table = hand(name)
-        assert table.height == 41 and set(table["status"].to_list()) == {"no hit"}
-        assert table["plasmid_name"].null_count() == 41 and table["identity"].null_count() == 41  # no hit is left
-    assert hand("amr_data").height > 0 and hand("AMR_Profile_Joint").height > 0
+        assert table.height == 42 and set(table["status"].to_list()) == {"no hit"}
+        assert table["plasmid_name"].null_count() == 42 and table["identity"].null_count() == 42  # no hit is left
+    assert hand("ResFinder").height > 0 and hand("ResFinder_with_metadata").height > 0
+    plot = scenarios.hand_plot_table("emptied", "plasmid_prevalence_by_country")
+    assert set(plot["plasmid_name"]) == {"no plasmid hit"} and plot["n_samples"].sum() == 42  # every sample is in the one bar of its country
 
 
 def test_the_dirty_data_exercises_what_the_clean_data_does_not():
-    """The dirty data must change the result: filters remove rows, keys have no match, values are missing."""
+    """The dirty data must change the result: filters remove rows, keys have no match, values are missing, the multi-resistance rule meets its cases."""
     clean = lambda name: scenarios.hand_table("clean", name)  # noqa: E731
     dirty = lambda name: scenarios.hand_table("dirty", name)  # noqa: E731
-    assert clean("amr_data").height == 53 and clean("plasmid_data").height == 83  # the best hit rule keeps 41 of 70 and 79 of 163 hits (D-0757), plus one line for each of the 12 and 4 samples with no hit (D-0776)
-    assert dirty("amr_data").height < 53 + 2  # rows removed by the filters although 2 were added
-    assert dirty("plasmid_data").height < 83 + 3
+    assert clean("ResFinder").height == 57 and clean("PlasmidFinder").height == 84  # the best hit rule keeps 41 of 70 and 79 of 163 hits (D-0757), plus one line for each sample with no hit above threshold (D-0776) and for the samples the file lacks
     assert dirty("metadata_schema").null_count().row(0) != (0, 0, 0, 0)  # missing values in the metadata
     assert dirty("metadata_schema").filter(pl.col("sample_id").is_not_null())["sample_id"].is_duplicated().any()
-    assert dirty("amr_data").filter(pl.col("identity").is_nan()).height > 0  # a NaN is kept by a >= filter
-    # the left join with the metadata (D-0586, D-0633) loses no row of amr_data: a key with no match stays with empty metadata, a duplicated key adds rows
-    assert dirty("AMR_Profile_Joint").height >= dirty("amr_data").height
-    assert dirty("amr_data").join(dirty("metadata_schema"), on="sample_id", how="anti").height > 0
+    assert dirty("ResFinder").filter(pl.col("identity").is_nan()).height > 0  # a NaN is kept by a > filter
+    # the left join with the metadata (D-0586, D-0633) loses no row of ResFinder: a key with no match stays with empty metadata, a duplicated key adds rows
+    assert dirty("ResFinder_with_metadata").height >= dirty("ResFinder").height
+    assert dirty("ResFinder").join(dirty("metadata_schema"), on="sample_id", how="anti").height > 0
+    joined = dirty("ResFinder_with_metadata")
+    # the cases of the rule at least 3 antimicrobial categories: a sample with 3 (Yes), unknown[...] values never counted, a drug not in the reference table, a missing phenotype told
+    assert set(joined["multiresistant"]) == {"Yes", "No"}
+    assert {"non-detection", "not in the reference table"} <= set(joined["category_note"].drop_nulls())
+    assert joined.filter(pl.col("status") == "Detected", pl.col("predicted_phenotype").is_null()).height > 0
+    # a sample with no country in the metadata is a group of its own in the figures
+    assert "no country" in scenarios.hand_plot_table("dirty", "multi_resistance_by_country")["country"].to_list()

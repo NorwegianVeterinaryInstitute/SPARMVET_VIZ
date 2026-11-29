@@ -50,6 +50,7 @@
 | worktree-agent-a5cd5eed54b99ce01 | a839f00fb0f7605e4fd20776ac00e6f30dc87b10 | docs(uml): note the wireframe creation blocker for next session | merged into dev |
 | task/remove-from-all-ticked | 95b6285e70b8dca0e25869f013d2d07badb8fa51 | fix(audit): say only what is true about the tables the user unticked in remove-from-all | superseded: tasks.md says the held branch is not to be merged; the ticked-places write is on dev (882983c6); restore with git branch <name> <hash> |
 | trial/default-ticks | 07b8a9f1c083e0f66331daa1ee3c1241ab8a0962 | feat(audit): remove from all the data writes only at the places the user left ticked | superseded: tasks.md says the held branch is not to be merged; the ticked-places write is on dev (882983c6); restore with git branch <name> <hash> |
+| task/test-selection | 7f0e02eb (merge commit on dev; branch tip not recorded) | merge: browser tests picked by what a change touches before a merge, the full list nightly (TEST-SELECTION, D-0798) | merged into dev 2026-11-29; local branch not found in .git/refs or packed-refs at the record (already gone; not deleted by this record) |
 task/lineage-panel-look (merged 0a6965ae)
 task/audit-place-reader (merged)
 task/records-2026-11-26 (merged)

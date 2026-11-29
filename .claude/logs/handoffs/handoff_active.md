@@ -1,6 +1,14 @@
 # Handoff: active state (last update 2026-11-29)
 
-## OPEN STATE 2026-11-29, after the export-recheck merge (the newest block, read first)
+## OPEN STATE 2026-11-29, latest (read first; records update of this block)
+
+- NIGHTLY RUN FAILED: the first nightly browser run on dev (7f0e02eb, 61 files, 8321 s) failed 2 files: test_filters_kept_on_same_table.py (timeouts on #data_analysis_recipe_id) and test_home_actions_build_nothing.py (check() on an already checked radio). MERGES STOP until fixed (D-0798). NIGHTLY-FIX-1 `[sonnet/medium]` in build, branch task/nightly-fix-1 (tasks.md).
+- TEST-SELECTION merged as 7f0e02eb (done; its local branch is already gone).
+- RECIPE-INTEGRATION FIXES in build (RECIPES-CONSOLIDATE-ST22 part 1, same worktree): 2 headless guards (test_shipped_recipes_pass_the_checker.py); 39 browser files with new failures (tests assume the plot is in the first group tab); the equality oracle misses the ResFinder identity threshold. Science itself checked: 1 of 42 recomputed independently, correct.
+- S5 UNDER REVIEW: worktree .claude/worktrees/register-s5, head 69ba491d.
+- NEXT after these: layout B part 2 (D-0801), then the 9 before-demo tasks from Eve's answers.
+
+## OPEN STATE 2026-11-29, after the export-recheck merge (earlier block)
 
 - MERGED on `dev` as `045a318b` (2026-11-29, not pushed; D-0784): EXPORT-RECHECK. Before the export writes the audit recipe and the reproducibility recipe it re-runs the checks of "Add to audit pipeline" on every committed step; a failing step gives `audit_recipe/ERROR.txt` and a notice, the rest of the bundle is written. `plans` is a required argument of `bake_place_steps` and `audit_recipe_of`. Controls: headless 15412 passed, 5 skipped, 31 xfailed; ruff clean; targeted browser set (11 export and audit files plus smoke) 114 passed, 5 skipped, 0 failed. Branch and worktree removed; logged in `.claude/logs/branches_deleted.md`.
 - RUNNING: recipe-integration (part 1: bring `dev` in, then review); test-selection (two fixes F1 and F2, then merge).

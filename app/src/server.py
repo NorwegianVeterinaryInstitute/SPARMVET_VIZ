@@ -99,7 +99,7 @@ def server(input, output, session):
         data_analysis_recipe_id = recipe_choice(_safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         # issue #38 and GATE-GAP-1: none, or a recipe that is not usable (it failed the load gate): an empty stand-in; every
         # caller only reads `.raw_config` and renders its own "nothing to show" state (recipe_gate_handlers.usable_config)
-        return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe)
+        return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, session_files=orchestrator.session_files(data_analysis_recipe_id))
 
     orchestrator = DataOrchestrator(
         data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
@@ -206,7 +206,8 @@ def server(input, output, session):
 
     # HOME follows the load gate: the check on a choice, the recipe selector and its notes (GATE-GAP-1)
     _define_recipe_gate_server(input, output, session, bootloader=bootloader, safe_input=_safe_input,
-                               recipe_gate_version=recipe_gate_version, notification_log=notification_log, shown_recipe=shown_recipe)
+                               recipe_gate_version=recipe_gate_version, notification_log=notification_log, shown_recipe=shown_recipe,
+                               session_files_of=orchestrator.session_files)
 
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
     from app.handlers.home_theater import define_server as _define_home_theater_server

@@ -17,6 +17,7 @@ Mutation index (each was made once and the named test failed; see the builder's 
   M5 a missing copy falls back to the recipe's file                    -> test_a_copy_deleted_by_hand_is_told_plainly_*
   M6 a refused Restore keeps the session's mapping                     -> test_a_refused_restore_leaves_the_view_on_its_own_data
   M7 the record of an upload is read without its recipe (all recipes) -> test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe
+  M8 the export records no `data_files`                              -> test_the_export_names_the_uploaded_file_*
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_store.py -q
 """
@@ -29,6 +30,7 @@ import shutil
 from pathlib import Path
 
 import polars as pl
+from types import SimpleNamespace
 import pytest
 from shiny import reactive
 
@@ -490,3 +492,42 @@ def test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe(tmp_path
     assert rec["source"] == "recipe_path" and rec["original_name"] == "amr.tsv" and rec["stored"] is False      # MUTATION M7 fails here
     mine = sm.ensure_register("tiny", "a" * 64, files_now(view, "tiny"), intake=session_intake(view.session_files("tiny")), source="recipe_path")
     assert mine["main_data"]["files"]["amr"]["source"] == "uploaded" and mine["main_data"]["files"]["amr"]["stored"] is True
+
+
+# -- the export says which data the figures came from (traceability; rules_verification_testing section 9, contract 7.2 rule 5) ----
+
+def test_the_export_names_the_uploaded_file_its_date_and_hash_and_that_it_was_read_from_the_apps_copy(tmp_path, monkeypatch):
+    """A table read from an upload is named in README.txt, report.qmd and effective_run.yaml by the name it was uploaded under, the day the app kept it and its
+    sha256 (the store path stays as a detail); a table read at its usual place by its file name, date and hash. MUTATION M8 (no `data_files`) fails here."""
+    import yaml
+    import zipfile
+    from app.tests.test_cache_chain import World as ExportWorld
+    from app.tests.test_export_download_path import _download_function, _run
+    world = ExportWorld(tmp_path / "w")
+    upload = _file(tmp_path / "up", "my upload v2.tsv", "sample_id\tgroup\ns1\tA\ns9\tB\n")
+    with contextlib.redirect_stdout(io.StringIO()):
+        out = apply_import(world.orch, "tiny", [Candidate("my upload v2.tsv", upload, "T")], tmp_path / "store")
+    assert out.ok, [v.error for v in out.verdicts]
+    copy = out.kept[0]
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch))[0]))
+    read = lambda suffix: archive.read(next(n for n in archive.namelist() if n.endswith(suffix))).decode()      # noqa: E731
+    run = yaml.safe_load(read("/effective_run.yaml"))
+    rec = run["data_files"]["T"]
+    assert rec["original_name"] == "my upload v2.tsv" and rec["sha256"] == copy.sha256 and rec["read_from"] == "app_copy_of_upload"
+    assert rec["date"] and rec["path"] == str(copy.path)
+    readme = read("/README.txt")
+    assert f"T: the uploaded file 'my upload v2.tsv', kept by the app on {rec['date']}, sha256 {copy.sha256}; read from the app's copy" in readme
+    report = read("/report.qmd")
+    assert "Data files read" in report and copy.sha256 in report and "kept by the app on" in report
+    assert world.data_file.read_text() == "sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\n"      # the recipe's file was never written
+
+
+def test_data_file_records_name_a_file_read_at_its_usual_place_and_a_file_that_is_not_there(tmp_path):
+    from app.handlers.export_handlers import data_file_lines, data_file_records
+    here = _file(tmp_path, "T.tsv", "a\n1\n")
+    records = data_file_records(SimpleNamespace(get_source_files=None), "r", {"T": str(here), "G": str(tmp_path / "gone.tsv")})
+    assert records["T"] == {"original_name": "T.tsv", "date": records["T"]["date"], "sha256": _sha(b"a\n1\n"), "read_from": "usual_place", "path": str(here)}
+    assert records["G"]["sha256"] is None and records["G"]["date"] is None
+    lines = data_file_lines(records)
+    assert lines[0].startswith("G: 'gone.tsv', last modified unknown (the file is not there), sha256 not readable") and lines[1].startswith("T: 'T.tsv', last modified ")

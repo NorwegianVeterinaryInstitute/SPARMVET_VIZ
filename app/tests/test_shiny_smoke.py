@@ -881,6 +881,10 @@ class TestViewBadges:
         _wait_shiny(page)
 
     def _choose(self, page: Page, group: str, value: str) -> None:
+        if group == "home_mode":
+            set_mode(page, value)   # waits for the control and for the server, and clicks again when a redraw undid the click
+            return
+        _wait_shiny(page)
         page.locator(f"#{group} input[value={value}]").check(force=True)
         _wait_shiny(page)
 

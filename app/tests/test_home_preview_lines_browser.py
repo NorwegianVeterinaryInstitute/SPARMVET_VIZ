@@ -76,17 +76,21 @@ def test_the_all_rows_switch_does_not_fold_the_data_panel(page: Page, shiny_app:
     """The switch sits in the header of the accordion panel; a click on it must change the switch only, never open or fold the panel."""
     _load_data_analysis_recipe(page, shiny_app.url)
     _open_data_panel(page)
+    _switch_all_rows(page, False)   # the page is shared by the tests of this module: start from a known state
+    _open_data_panel(page)
     for on in (True, False, True, False):
-        page.locator("#preview_all_rows").click(force=True)
-        page.wait_for_function("(on) => document.getElementById('preview_all_rows').checked === on", arg=on, timeout=10_000)
-        wait_shiny(page, 30_000)
-        page.wait_for_timeout(600)   # a folding animation takes about 350 ms
+        # a click made while the header is drawn again is lost (found in the full run 2026-11-28): wait for idle, click, wait for the state
+        _switch_all_rows(page, on)
+        # the panel must stay open: wait on a finished transition, never a fixed time
+        page.wait_for_function("() => !document.querySelector('#acc_home_data .accordion-collapse.collapsing')", timeout=10_000)
         expect(page.locator(ACC_BUTTON).first).to_have_attribute("aria-expanded", "true")
     # and the label text of the switch does the same
+    wait_shiny(page, 30_000)
     page.locator("label[for=preview_all_rows]").click()
-    page.wait_for_timeout(600)
+    page.wait_for_function("() => document.getElementById('preview_all_rows').checked", timeout=10_000)
+    page.wait_for_function("() => !document.querySelector('#acc_home_data .accordion-collapse.collapsing')", timeout=10_000)
     expect(page.locator(ACC_BUTTON).first).to_have_attribute("aria-expanded", "true")
-    assert page.locator("#preview_all_rows").is_checked()
+    wait_shiny(page, 30_000)
     page.locator("label[for=preview_all_rows]").click()   # leave it as found
     page.wait_for_function("() => !document.getElementById('preview_all_rows').checked", timeout=10_000)
     wait_shiny(page, 30_000)

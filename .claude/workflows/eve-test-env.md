@@ -29,7 +29,7 @@ Not measured yet: write throughput, RAM used by one browser test, the load durin
 
 - `.claude/rules/rules_verification_testing.md` section 8: headless `-n 4` at most, and only while the 1-minute load is below 10; browser tests one process at a time.
 - `CLAUDE.md` section 2.1: at most 3 agents at once, 5 for read-only work; one Fable agent at a time (quota).
-- Ledger D-0285: pytest-xdist only for tests that can run in parallel; no duplicate full runs; targeted runs per change; the full run before a merge or a push.
+- Ledger D-0285: pytest-xdist only for tests that can run in parallel; no duplicate full runs; targeted runs per change. The full run before a merge or a push is changed for the browser tests by D-0798 (section 6).
 
 ## 4. PROVISIONAL, proposed by the coordinator on 2026-11-29, waiting for Eve's confirmation
 
@@ -50,3 +50,9 @@ These are the rules the coordinator follows to decide how many tasks run at once
 - Confirm rules 1 to 6 of section 4.
 - Confirm the thresholds: load 6, and 2 GiB of swap or 8 GiB of RAM free.
 - Decide whether to tighten the "load below 10" of `rules_verification_testing.md` section 8 to the same value (6). This file does not change that rule.
+
+## 6. Browser tests before a merge and at night (Eve, 2026-11-29, ledger `D-0798`)
+
+- Before each merge: the full headless suite (about 12 min) and the browser files that `select_browser_tests.py` selects for the change plus the fixed smoke set. The full browser list (about 2 h) runs on `dev` once a night and before the demo; a failure found at night stops new merges until it is fixed. The aim is to find errors sooner without lowering the final quality.
+- **[ADDED by an agent, not Eve's words]** Weights (section 4, rule 1): the nightly run (`build_browser_map.py`) is ONE heavy task for the whole machine, as is the full headless suite; a selected browser run before a merge is heavy too (one process, never beside another browser run). The check of section 4, rule 3 (load below 6) applies to each. The coverage recording adds CPU time to a browser run (measured on one file: `tmpAI/reports/test-selection_builder.md`); the nightly is the only run that pays it, a pre-merge selected run does not record.
+- **[ADDED by an agent, not Eve's words]** A browser file that fails at night and passes alone is noted with the load at the time (section 4, rule 4) before it is called a flake; the first night's run is also the first map, and its failures are real findings until shown otherwise.

@@ -20,6 +20,8 @@ from app.modules.bundle_importer import BundleImportError, import_bundle, read_e
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, engine_fingerprint, load_data_analysis_recipe
 from app.modules.session_manager import SessionManager
 from app.modules.audit_places import bake_place_steps
+from utils.declared_plans import declared_plan_book
+from utils.recipe_graph import build_graph
 
 
 @pytest.fixture(autouse=True)
@@ -97,7 +99,7 @@ def _build_bundle(tmp_path: Path, *, recipe_id="tiny", tamper_data=False,
     original_recipe_path = _make_recipe(src_dir, recipe_id, data_path)
     loaded = load_data_analysis_recipe(original_recipe_path)
 
-    mode2_cfg = bake_place_steps(loaded.raw, [])
+    mode2_cfg = bake_place_steps(loaded.raw, [], declared_plan_book(build_graph(loaded.raw)))
 
     data_bytes = data_path.read_bytes()
     if tamper_data:

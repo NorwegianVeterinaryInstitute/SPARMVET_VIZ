@@ -249,7 +249,7 @@ def test_the_placeholder_reason_is_in_no_file_no_session_no_export_and_the_calle
     assert [n["reason"] for n in stored] == ["removed after the lab notebook"]
     records = place_step_records(world.graph, stored)                                           # what t3_steps.yaml, the README and the report hold
     assert TRIAL_REASON not in json.dumps(records) and records[0]["reason"] == "removed after the lab notebook"
-    assert TRIAL_REASON not in yaml.safe_dump(audit_recipe_of(world.loaded.raw, stored, RECIPE_ID, "2026-11-26"))
+    assert TRIAL_REASON not in yaml.safe_dump(audit_recipe_of(world.loaded.raw, stored, RECIPE_ID, "2026-11-26", world.plans))
     for folder in (trial.trial_root, audit.audit_dir, world.anchors):
         assert not any(needle in p.read_bytes() for p in folder.rglob("*") if p.is_file()), folder
 
@@ -477,7 +477,7 @@ def test_applied_at_is_the_moment_of_applying_and_the_export_reads_it_with_a_fal
     assert "applied_at" not in tried[0]                                                              # the caller's node is not changed
     record = place_step_records(world.graph, stored)[0]
     assert record["committed_at"] == "2026-11-26T11:30:00"
-    assert "2026-11-26" in recipe_tiers.collection_body(bake_place_steps(world.loaded.raw, stored), "ResFinder")["tier1"]["steps"][-1]["comment"]
+    assert "2026-11-26" in recipe_tiers.collection_body(bake_place_steps(world.loaded.raw, stored, world.plans), "ResFinder")["tier1"]["steps"][-1]["comment"]
     legacy = {k: v for k, v in stored[0].items() if k != "applied_at"}
     assert place_step_records(world.graph, [legacy])[0]["committed_at"] == "2020-01-01T08:00:00"      # a step stored before the key existed
     now = with_applied_at([tried[0]])[0]["applied_at"]

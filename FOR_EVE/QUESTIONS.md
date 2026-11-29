@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -26,6 +26,8 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-038 the recipe with a bug (option a), the named default recipe with a bug (option b), the data checked only when the user chooses a recipe and its data: D-0766 to D-0768; the rule for rules overwritten by a decision: D-0769.
 - Section 1 (`.claude/outdated/` must not be read as active information): D-0770.
 - Q-009 a duplicated id in the metadata: refused at the data check, the duplicated ids and their lines named, the user uploads a corrected file; no case found that breaks it: D-0775.
+- Q-041 samples with no hit above the thresholds: option b (a sample keeps a "no hit above threshold" line, Not detected): D-0776; the filters of `Detailed_summary` take the D-0757 values: D-0777.
+- Q-013 the re-base before an audit export: obsolete, no answer needed (D-0712, D-0662).
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -36,21 +38,13 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 1 (Q-041), HOME = 9 (Q-007, Q-013 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 24.
+Counts: group 1 = 0 (nothing open), HOME = 9 (Q-007, Q-014 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 23.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-### Q-041. Samples with no ResFinder hit above your thresholds disappear from the AMR figures
-- **What.** With your best-hit rule (D-0757: identity > 90, overlap > 80), 12 of the 38 samples of the demo's ResFinder file have every hit below the thresholds. After the filter they have no ResFinder line left. They vanish from `amr_heatmap` and the two QA ResFinder tables; in the joined anchor table their gene and status are empty (91 rows), not "Not Found". The multi-resistance plots now count 8 of 26 samples (before: 16 of 38). Branch `task/demo-best-hit`, not merged; numbers in `.claude/worktrees/demo-best-hit/tmp/2026-11-29/demo_best_hit/before_after.md`.
-- **Why it matters.** A sample that was tested and has no qualifying hit is a result ("not detected"). Dropping it changes the denominators of every percentage without a word.
-- **Options.**
-  - a. Leave it: such a sample is absent from the AMR figures.
-  - b. The recipe gives such a sample one line "no hit above threshold" (status Not detected), so it stays in every count and shows as not detected in the heatmap.
-  - c. The filter runs after the app completes the ids, so the sample gets the app's "missing in original table" line. Con: "missing" says the sample was not in the file, which is false here.
-- **Recommendation.** b. A tested sample with no qualifying hit is a real negative; keep it in the denominator and name it.
-- **Waits for it.** The merge of the demo recipe change.
+(Nothing open in this section: Q-041 is answered, see the list above.)
 
 ---
 
@@ -62,27 +56,22 @@ Counts: group 1 = 1 (Q-041), HOME = 9 (Q-007, Q-013 to Q-019, Q-034), GALLERY = 
 - **What your layout means.** Left Filters panel: the condition form (both modes), and in Audit mode the buttons "Try audit" and "Add to audit pipeline". Central panel, above the table: the band saying what is shown, and after "Try audit" the list of places with what each loses, the "User verified" marks and the summary. The column drop: the columns are chosen in the chooser above the table (central), tried with the same button on the left.
 - **Answer needed.** Where the reason box goes: a. on the left next to "Add to audit pipeline" (the button is enabled only with a reason); b. in the central panel with the places. Recommendation: a.
 
-### Q-013. The re-base before an audit export
-- **What.** Two decided lines (D-0088): the export of an audit is refused until the user re-bases after the original changed, and a broken step blocks the export. Nothing builds it, and the place model (D-0662, D-0675) changes its shape.
-- **Why it matters.** The trial already shows a step that cannot run, and the export already refuses when a step cannot be written.
-- **Options.** a. Keep as decided and build it in the new flow. b. Replace it by the two checks that exist. c. Decide after the demo.
-- **Recommendation.** c. Reason: with "other data = a new session" (D-0712) the original cannot change under an audit any more, so most of the case may be gone.
-- **Waits for it.** The export of an audit.
+@eve: I think we had the reason box in the right panel before it was showing the audit steps and the recipe - can you also verify what the right panel does now ? And we had the apply option showing after the reason was register which wrote the audit step as validated.
 
-**2026-11-29.** You asked to adapt this to the current design (every audit step is written in the audit recipe; the original recipe is never changed). All old questions are being reviewed against the current design; the out-of-date ones will be removed or rewritten.
+**2026-11-29.** Being checked: what the right panel shows today, and where the reason box and Apply were before the step bar. The answer comes here. 
+
+**Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
 
 ### Q-014. The export when an audit step cannot be written as a recipe step
-- **What.** The builder chose: the export refuses (nothing is exported) when an audit step cannot be written as a recipe step.
-- **Options.** a. Refuse (as built). b. Leave that plot out and name it.
-- **Recommendation.** a. Reason: a bundle that silently lacks a plot is not what the user validated.
+- **What.** When an audit step cannot be written as a recipe step (rare: an unknown step type, a missing reason, a key drop, `audit_places.py:106-119`), the export today stops only the part that needs it: `audit_recipe/ERROR.txt` (or the reproducibility part's ERROR.txt) and a notice. The rest of the bundle is complete (`export_handlers.py:1626-1642, :1659`).
+- **Options.** a. Keep as built: the part stops with its reason; the rest is exported. b. Stop the whole export.
+- **Recommendation.** a. Reason: the user sees the reason, and nothing is exported that pretends to be the audited result.
 - **Waits for it.** Nothing.
 
-**2026-11-29.** You asked to adapt this to the current design (every audit step is written in the audit recipe; the original recipe is never changed). All old questions are being reviewed against the current design; the out-of-date ones will be removed or rewritten.
-
-### Q-015. One ordered list of all steps of a table, still wanted?
-- **What.** A list that shows the recipe steps and the audit steps of a table together, with the insertion point visible and counts per table, was asked for before the lineage panel and "My adjustments" existed.
-- **Options.** a. Still wanted: build it. b. The lineage panel and the list of adjustments cover it.
-- **Recommendation.** Ask after you have used the new flow (not before).
+### Q-015. Is one ordered list of all steps of a table still wanted?
+- **What.** The panel "Path of the data" (the lineage) and the right panel "My Adjustments" now exist. Earlier you asked for one list that shows the recipe steps and the audit steps of a table together, with the place of each audit step.
+- **Question.** Do the lineage panel and the right panel cover that list, or is one ordered list still wanted?
+- **Recommendation.** Decide after your manual test.
 - **Waits for it.** Nothing.
 
 ### Q-016. A column drop is tried and added only at a plot's Result data (T3)
@@ -157,6 +146,22 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 - **Recommendation.** a, because the earlier session must stay untouched. The session panel can still show that a later session exists on other data (slice S3).
 - **Waits for it.** Nothing for the demo. S3 if you choose b.
 - **Changed 2026-11-28 (D-0742, D-0744).** You decided that a change by hand is not the app's to guarantee (the integrity of the file system is the deployment's job; a changed file is uploaded again and makes a new session). The question stays only for the note "found on disk": which session carries it.
+
+---
+
+### Q-042. Four small choices left by the new recipe gate (D1 + D2)
+Your decisions D-0765 to D-0768 are built. These four points follow from them.
+
+- **a. A recipe bug reported as a file problem.** A step that cannot run (for example, selecting a column that does not exist) is reported today as a problem of the FILE, with "if the file is right, the recipe may need a change". The app cannot yet tell the two apart (D-0765; study RECIPE-PRODUCTION-TESTING-STUDY). Keep this wording until the study? Recommendation: yes.
+- **b. A "Check again" button.** With no periodic check (D-0768), a file changed on disk, or a recipe saved in BLUEPRINT by another session, is seen only when you choose a recipe or change user space. Choosing the same recipe again does nothing. Add a "Check again" button? Recommendation: yes, small.
+- **c. The open recipe disappears after a BLUEPRINT save** (it no longer passes its structure check). HOME today moves to the first recipe that works, with a notice. Go to the empty choice instead, as for a named default (D-0767)? Recommendation: the empty choice.
+- **d. Plots that failed at opening.** Today: a toast, the Alerts log, and each plot's own error. Add a lasting line above the plots that lists them? Recommendation: yes.
+
+Two smaller points:
+- **Contradiction to confirm.** D-0581 says the id checks only warn and never block; D-0775 refuses a metadata file with duplicated ids. The coordinator reads D-0775 as an intended exception for duplicated ids only. Correct?
+- **CLAUDE.md.** Add one line in its section 3 saying that `.claude/outdated/` is an archive, not current rules (D-0770)? Today this is said in the archive's README and in two rule pages; a CLAUDE.md line reaches every session. Recommendation: yes.
+
+- **Waits for it.** Nothing; the build goes on with the recommendations (PROVISIONAL).
 
 ---
 
@@ -290,6 +295,8 @@ Options:
 Recommendation: (a). It is the simplest, and it is what is built. Choose (b) or (c) only if a server-wide log place is needed.
 
 Waits for it: the audit log build (AUDIT-LOG-DESIGN-AND-BUILD) and the deployment study. The id logs stay in the app folder either way.
+
+**2026-11-29.** The review found that D-0748 answers where the logs go. What remains is D-0685's rule that the app refuses to start without a logs setting; that rule is not built.
 
 ### Q-040. Limits of the test machine: confirm the rules
 - **What.** The new page `.claude/workflows/eve-test-env.md` (2026-11-29) records the machine: 12 threads, 30 GiB of RAM but the 8 GiB swap almost full, and a load of about 3 at rest (VS Code and Brave). It proposes rules: three weights of task (light, medium, heavy); at most one heavy task at a time on the whole machine (full test suite, browser tests, a running app); start a heavy task only when the load is below 6 and memory is free; note the load when a browser test fails.

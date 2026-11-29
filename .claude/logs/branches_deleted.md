@@ -122,3 +122,4 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 
 - task/nightly-fix-1, tip af84c843, merge fee756c6 (NIGHTLY-FIX-1, D-0798). Local branch and worktree deleted after the merge. Restore: git branch task/nightly-fix-1 af84c843
 - task/register-s5-store, tip 69ba491d, merge aed76158 (session slice S5, the store of uploaded files read by hash, D-0744). Local branch and worktree deleted after the merge. Restore: git branch task/register-s5-store 69ba491d
+- task/s5-f1-unreadable, tip d9f6a656, merge b337307c (S5-F1-UNREADABLE: no stored copy is deleted while a session register cannot be read). Deleted by the coordinator after the merge. Restore: git branch task/s5-f1-unreadable d9f6a656

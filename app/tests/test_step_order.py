@@ -371,14 +371,14 @@ def test_home_audit_step_runs_after_the_recipe_tier2(world, removed, oracle_afte
     assert_z_equals(world.table([exclusion("n1", [removed])]), oracle_after, "HOME audit data of qa_population_zscore")
 
 
-def test_the_export_writes_the_audit_steps_after_the_recipe_tier2_in_recorded_order(raw_config, removed, threshold):
+def test_the_export_writes_the_audit_steps_after_the_recipe_tier2_in_recorded_order(world, raw_config, removed, threshold):
     """The exported recipe keeps the lineage order: the join's own tier 2 is not touched (no fork of the join), and the audit steps are the plot's own
     `tier3.steps`, in the order they were recorded.
 
     Seen failing: reversing the node list given to `bake_place_steps`.
     """
     nodes = [exclusion("n1", [removed]), filter_row("n2", "n50", "ge", threshold)]
-    exported = bake_place_steps(raw_config, nodes)
+    exported = bake_place_steps(raw_config, nodes, world.plans)
     assert exported["joins"] == raw_config["joins"], "the join is not forked: the steps are the plot's own"
     plot = exported["analysis_groups"]["QA Canaries"]["plots"][ZPLOT]
     assert plot["target_dataset"] == ZSCORE
@@ -411,7 +411,7 @@ def test_the_exported_recipe_rerun_equals_the_audit_data(run_plot, world, raw_co
     _, tier2, _ = original
     home = plain(world.table(nodes))
 
-    exported = bake_place_steps(raw_config, nodes)
+    exported = bake_place_steps(raw_config, nodes, world.plans)
     assert ("tier3" in exported["analysis_groups"]["QA Canaries"]["plots"][ZPLOT]) == bool(nodes), "a plot with audit steps has them as its own tier 3, one without has none"
     rerun = plain(run_plot(exported, ZPLOT))
     expected = _zscore(raw_samples)
@@ -451,7 +451,7 @@ def test_rerun_equals_audit_data_for_a_threshold_on_an_integer_column(run_plot, 
     """
     nodes = [filter_row("n1", "L50", "ge", value, plot=L50PLOT)]
     home = world.table(nodes, L50PLOT)
-    rerun = run_plot(bake_place_steps(raw_config, nodes), L50PLOT)
+    rerun = run_plot(bake_place_steps(raw_config, nodes, world.plans), L50PLOT)
 
     quast = _tsv("test_data_Quast_*.tsv")
     expected = sorted(quast.filter(pl.col("L50") >= value)["sample_id"].cast(pl.String).to_list())
@@ -506,7 +506,7 @@ def _four_ways(world, run_plot, raw_config, nodes):
         return pl.read_csv(io.BytesIO(buffer.getvalue()), separator="\t", schema_overrides={"sample_id": pl.String})
     way("bundle", bundle)
 
-    way("rerun", lambda: run_plot(bake_place_steps(raw_config, nodes), ZPLOT))
+    way("rerun", lambda: run_plot(bake_place_steps(raw_config, nodes, world.plans), ZPLOT))
     return out
 
 

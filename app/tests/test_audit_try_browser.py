@@ -23,6 +23,7 @@ MUTATION F3 the trial folder is not emptied at Discard.
 """
 import hashlib
 import io
+import json
 import os
 import zipfile
 from pathlib import Path
@@ -109,6 +110,12 @@ def user_data() -> Path:
     from app.src.bootloader import bootloader
     return bootloader.get_location("user_data")
 
+
+def app_dir(key: str) -> Path:
+    """A folder of the app folder, asked of the app's own function so that a test cannot drift from where the app writes (S2)."""
+    from app.modules.app_root import app_folder
+    return app_folder(user_data(), key)
+
 @pytest.fixture(scope="module", autouse=True)
 def _the_test_process_bootloader_is_started_before_any_trial():
     """The first use of the Bootloader in THIS process removes every folder of `audit_trial` (its start-of-app clean-up, `audit_trial.clean_trials`), the live trial of the app under test included.
@@ -117,8 +124,13 @@ def _the_test_process_bootloader_is_started_before_any_trial():
 
 
 def trial_files() -> list:
-    root = user_data() / "audit_trial"
+    root = app_dir("audit_trial")
     return sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()) if root.is_dir() else []
+
+
+def register_texts() -> dict:
+    """The text of every session register (`session.json`) of the app folder, by session folder name."""
+    return {p.parent.name: p.read_text() for p in sorted(app_dir("sessions").glob("*/session.json"))}
 
 
 def listing(folder: Path) -> dict:
@@ -198,7 +210,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     wait_preview_rows(page, tables["plot"].height, timeout=60_000)
     before_figure = figure(page)
     build_condition(page, "identity", "lt", tables["threshold"])
-    audit_files, session_files = listing(user_data() / "SPARMVET-VIZ_APP" / "audit_tables"), listing(user_data() / "SPARMVET-VIZ_APP" / "sessions")
+    audit_files, session_files = listing(app_dir("audit_tables")), listing(app_dir("sessions"))
     press_try(page)
     panel = page.locator(PANEL)
     expect(panel).to_be_visible(timeout=60_000)
@@ -223,7 +235,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     expect(page.locator(f"#plot_badge_{PLOT}")).not_to_contain_text("TRIAL", timeout=30_000)
     wait_figure(page, lambda h: h == before_figure, "after Discard the figure is the one it was")
     assert trial_files() == [], "Discard empties the trial's folder"
-    assert listing(user_data() / "SPARMVET-VIZ_APP" / "audit_tables") == audit_files and listing(user_data() / "SPARMVET-VIZ_APP" / "sessions") == session_files, "a trial wrote nothing to the audit folder or to a session"
+    assert listing(app_dir("audit_tables")) == audit_files and listing(app_dir("sessions")) == session_files, "a trial wrote nothing to the audit folder or to a session"
     assert "Discard" not in notices(page), "her own Discard says nothing"
 
 
@@ -410,10 +422,12 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     page = ready
     enter_audit(page)
     build_condition(page, "identity", "lt", tables["threshold"])
-    audit_files, session_files = listing(user_data() / "SPARMVET-VIZ_APP" / "audit_tables"), listing(user_data() / "SPARMVET-VIZ_APP" / "sessions")
+    audit_files, session_files = listing(app_dir("audit_tables")), listing(app_dir("sessions"))
+    registers_before = register_texts()
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     wait_preview_rows(page, tables["kept_plot"], timeout=60_000)
+    assert register_texts() == registers_before and listing(app_dir("sessions")) == session_files, "a trial alone changes no session file, the register included"
     if not page.locator("#export_bundle_download").is_visible():
         page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()
         _wait_shiny(page)
@@ -431,8 +445,30 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     assert len(z.read(plot_file).decode().strip().splitlines()) - 1 == tables["plot"].height, "the data file of the plot is the original table: the trial is not in it"
     table_file = next(n for n in names if n.endswith("/ResFinder/T1_data.tsv"))
     assert len(z.read(table_file).decode().strip().splitlines()) - 1 == tables["resfinder"].height, "the table file is the original table"
-    assert listing(user_data() / "SPARMVET-VIZ_APP" / "audit_tables") == audit_files, "the audit folder is byte for byte what it was"
-    assert listing(user_data() / "SPARMVET-VIZ_APP" / "sessions") == session_files, "no session file was written"
+    assert listing(app_dir("audit_tables")) == audit_files, "the audit folder is byte for byte what it was"
+    # An export is a use of the session: the register records it (an "export" event, `revision` and `last_used` move). That is allowed and named here;
+    # what the trial rule protects is that nothing OF THE TRIAL is written: no save of audit steps, no trial text in any session file, and no other change of the register.
+    after = listing(app_dir("sessions"))
+    assert not [f for f in after if "/audits/" in f or f.endswith(".json") and "/t3_" in f], "a trial wrote a save of audit steps"
+    assert [f for f in after if f not in session_files] == [], "no new session file was written"
+    for f in app_dir("sessions").rglob("*.json"):
+        assert "trial" not in f.read_text().lower(), f"{f.name} mentions a trial"
+    registers_after = register_texts()
+    assert set(registers_after) == set(registers_before), (f"the export created or removed a session register: before {sorted(registers_before)}, after {sorted(registers_after)}")
+    changed = 0
+    for f, text in registers_after.items():
+        before, now = json.loads(registers_before[f]), json.loads(text)
+        assert now["events"][:len(before["events"])] == before["events"], "events are only appended"
+        added = now["events"][len(before["events"]):]
+        if text == registers_before[f]:
+            assert added == [], f"register {f} is unchanged but has new events"
+            continue
+        changed += 1
+        assert len(added) == 1 and added[0]["kind"] == "export", f"a register the export changed must get exactly one export event, got {added}"
+        moved = {k for k in now if now[k] != before.get(k)}
+        assert moved <= {"revision", "last_used", "events"}, f"the register changed beyond revision, last_used and the export event: {moved}"
+        assert now["audits"] == before["audits"] and now["current_audit"] == before["current_audit"], "no audit was started by a trial"
+    assert changed == 1, f"the export records itself in exactly one session register, {changed} changed"
     page.locator("#trial_discard").click()
     wait_shiny(page)
 

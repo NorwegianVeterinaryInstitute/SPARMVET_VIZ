@@ -1,12 +1,12 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (her answers of 2026-11-29 recorded: Q-036 and Q-037 answered and removed from this list, D-0757 to D-0759; Q-038 answered in the ledger, D-0760 to D-0765, its text still to be rewritten; Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
 How a question is written: what it is, why it matters, the options with pros and cons, the coordinator's recommendation (a recommendation, not a decision), and what waits for the answer. Until you answer, the build goes on with the recommendation and marks it PROVISIONAL.
 
-## Answered on 2026-11-28 (recorded in the ledger; ids are not reused)
+## Answered on 2026-11-28 and 2026-11-29 (recorded in the ledger; ids are not reused)
 - Q-001 hand-copied session folder: refused, the sessions subfolder is the app's, document it: D-0742.
 - Q-002 "keep both" on an equal session import: refused, reuse or delete first, document it: D-0743.
 - Q-003 hash of a stored file at every read: no (checked at upload and the integrity of the file system is the deployment's job): D-0744 (replaces the proposal D-0730).
@@ -15,6 +15,8 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-006 exact duplicate rows in the demo recipe: remove in the recipe as a visible step, and a new control for exact duplicates in input files: D-0747.
 - Q-033 where the logs go: `SPARMVET-VIZ_APP/logs`, in the exports too: D-0748.
 - Q-035 three parked branches: delete trial/path-check and trial/axis-text; carry the facet fix first, then delete task/audit-slice1-effects-log: D-0749.
+- Q-036 rows that look doubled after a join (the hit steps before the join are missing): best hit per sample and gene before the join (identity above 90, overlap above 80), and identity and overlap shown after the join: D-0757, D-0758.
+- Q-037 the VirulenceFinder `polars_unique` step: removed: D-0759.
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -25,31 +27,11 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 3 (Q-036, Q-037, Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 3 (Q-030, Q-031, Q-039). Total 30.
+Counts: group 1 = 1 (Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 3 (Q-030, Q-031, Q-039). Total 28.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
-
-### Q-036. Rows that look doubled after a join in the demo (not in the input files)
-- **What.** The cause is found. No row is an exact duplicate in the input files, and none is one before the last select. The rows become identical at the select that drops the columns that told them apart. `ST22_Anchor`: 14 rows = 7 pairs, all sample 87128979, which has two ResFinder hits for blaTEM-1B / trimethoprim: contig00016 (identity 95.805, overlap 92.581) and contig00038 (identity 98.401, overlap 76.717). Each pair meets 7 virulence genes (hlyF, ompT, tsh, iss, iroN, iucC, iutA). The dropping step is `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml:48-49`; contig, start and end are not even declared in `ResFinder_input_fields.yaml`, so the table cannot publish them. `Plasmid_Profile_Joint`: 4 rows = 2 pairs. Sample 99275906 has IncY AP005147 on contig00027 and contig00022; sample 58753373 has IncFII(pHN7A8) AP009242 on contig00045 and contig00016. They are dropped at `2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml:29-30`.
-- **Why it matters.** Each pair is two real hits. A count per row counts them as two, and a count per sample and gene counts them as two too. Whether the figure should count hits or genes is a science choice, and nothing should hide a real second hit.
-- **Options.**
-  - 1. Keep one row per hit and publish the distinguishing columns (identity and overlap, and contig if it is declared) in the last select. Pro: nothing hidden or lost; the rows are visibly different. Con: a wider table; the plot still counts hits unless it says so.
-  - 2. Count per sample and gene with a visible step before the select. Pro: one row per sample and gene; the bar says what it counts. Con: the table becomes a count and loses identity and overlap per hit; the bar of sample 87128979 in `virulence_bar` goes 28 -> 14.
-  - 3. Remove the duplicates after the select. Pro: tiny. Con: it hides real hits as if they were data errors, and goes against D-0747. Not recommended.
-- **Recommendation.** 1. Reason: the repeats are real hits, and option 1 hides nothing. Choose 2 only if you want "genes per sample".
-- **Waits for it.** The walk of the demo case. Evidence: `tmpAI/reports/demo-duplicates-redo_builder.md`, `tmp/2026-11-28/demo_duplicates/before_after.md`.
-- 2026-11-28: Eve: the cause must be found (likely a column that told the rows apart is removed after the join); a builder is finding it; the question will then say the cause and how to treat it (D-0752, task JOIN-DUPLICATES-CAUSE).
-
-### Q-037. The demo recipe has a step that only hid bad data: remove it?
-- **What.** The last step of the VirulenceFinder tier 1 is a `polars_unique` (remove exact repeated rows), `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml`, last step. The input file had 331 exact repeated rows; they are now removed from the data file itself (D-0751; branch `task/demo-duplicate-rows`, not merged). On the clean file the step changes nothing: every table is equal with and without it. On the old file without it, ST22_Anchor grew from 617 to 911 rows, AR1_MLST_Serotype_Virulence from 342 to 493 and QA_fanout_exhibit from 1731 to 2339. So the step only compensated for bad data, and the recipe is outdated (D-0753).
-- **Why it matters.** The step names a repeat as if it were normal work. It also hides any future exact duplicate in the input, which D-0747 calls a data error.
-- **Options.**
-  - a. Remove the step. Pro: the recipe states only real work; a future duplicate in the input is caught by the coming duplicate control (task INPUT-EXACT-DUPLICATES-CHECK), with the rows named, not hidden. Con: until that control is built, a duplicated input would double counts silently.
-  - b. Keep it as a guard. Pro: counts stay right if bad data comes back. Con: it hides duplicates silently, which your rule wants named.
-- **Recommendation.** a, after the duplicate control is built, so that nothing is ever hidden or doubled silently.
-- **Waits for it.** Nothing for the demo. Evidence: `tmp/2026-11-28/demo_duplicates/before_after.md`, `tmpAI/reports/demo-duplicates-redo_builder.md`.
 
 ### Q-038. Which data problems make a recipe wait for its data, and which refuse it?
 - **What.** With the split of the checks (D1, built on branch `task/d1-d2-checks-split`, not merged), a recipe whose structure is right is listed even when its data is not usable. It shows what is missing and opens by itself when the data appears (about 2 seconds, no restart). As built, EVERY data problem makes it wait: a missing file, and also a value that does not fit its type, or a wrong column, each with its reason. Only a recipe that cannot be loaded at all (a missing include, a YAML error) or fails its structure check is removed from the list.
@@ -66,6 +48,22 @@ Counts: group 1 = 3 (Q-036, Q-037, Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GA
 - **Recommendation (changed after the review).** b. A missing file is the normal case before an upload, and waiting is right for it. A wrong file is an error that waiting does not cure: showing it at once as an error, with its reason and contact, tells the user the truth. It also keeps the rule that is already decided (ADR-094). The earlier recommendation was a.
 - **Waits for it.** The merge of D1 + D2. It is built as (a); (b) would be a small change. The other findings of the review are being fixed now; this answer is the last thing before the merge.
 
+
+@eve: The recipes should not be removed from the list. The problem is that now the recipes we are using for testing are not correctly tested. Because they have been added on the flight to see how it could work and for some tests. The recipes for production need to be proprely tested for edge cases. 
+
+For that we will need to find a solution - We will have to find out what wrong can come from the file vs what wrong can come the recipe. But eg. files are text : the types is determined at import by the recipe. But eg. if convertion of a string to number fails its likely because: 1. missing data are not processed correctly (lack of indication in the recipe) OR the recipe cannot convert to the correct type eg. a string that is not convertible to a number. Moreover, the data given in the recipe is essentially a default data that is used for testing (avoiding to have to reload data manually), in production this will 1. either be the data passed by a static deployement (we might have to modify how the data is provided by static deployement) 2. be no default data: the user will have to choose the data. 
+So what we do is: 
+
+1. The recipe stays in the list (we assume that recipes are correct). We add to our task list a question to have options for: how do we test a recipe before sending to production. While still in development if we have problem with a recipe / data - we inspect why. 
+2. "HOME opens the recipe by itself when the data is found" is no longer true - this decision has been removed/supperseeded. Home open - user choose a recipe - then choose the data (if default data then it opens the default data - for now because of development/demo needs) 
+3.  "ADR-094"  formulation is not good. The upload of the data does not fullfill the requirements of the recipe is refused. Here we need to think - the data input columns are not present, the types cannot be converted. -> this could mean user chose wrong file. We need to scope this correctly. The ID checks have a fallback and there is a warning so it should not be blocking at data upload. A note: Most original data is expeced to be produced by pipelines and thus standardized BUT metadata is often done manually by users (who do not necessarily know good practices and can miss errors - so we need good pointers for what to fix).
+
+So technically it is not the recipe that is refused - but the file that is refused. 
+Missing files must be provided so the recipe can work. A note: a file with header and now rows can mean something (but this case should be already covered) - eg case where no AMR genes were detected - in the recipe we explain what missing missed and the match id process allows add ids to make the recipe work and indicate that it means "non detected" or equivalent.
+
+Waiting for a file upload is normal. A wrong file upload must be reported - whith what is wrong. 
+
+
 **Other choices of D1 + D2, PROVISIONAL, for your information (no answer needed unless you disagree):**
 - The data check runs at start and when the 2-second poll sees a data file change. It is not tied to an upload yet (the upload slices are not built).
 - A named default recipe that fails its structure check falls through to the first available one when the selector is visible (as ADR-094 already did).
@@ -74,6 +72,7 @@ Counts: group 1 = 3 (Q-036, Q-037, Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GA
 
 (Section 1 holds three open questions: Q-036, Q-037 and Q-038; the rest are answered, see the list at the top.)
 
+@eve: "default recipe that fails its structure check" see above - we need a better formulation. The recipe is a code : either there is a bug in the recipe or there is a problem with the file at upload. We will ways to distinguish what is what. (eg. Recipes must follow current recipe specifications, but that is not enough to make them production ready). So its more when a user choose a recipe and a file upload fail, the user must be able to go back to the empty choice and choose another data analysis recipe.  
 ---
 
 ## 2. HOME
@@ -87,6 +86,8 @@ Counts: group 1 = 3 (Q-036, Q-037, Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GA
   - c. A two-step mount at each mode switch. Pro: keeps both screens as they are. Con: about one more session, slower at the switch, risk for the typed value.
 - **Recommendation.** a, use it in your manual test, then choose; b is cleanest if you accept the change in Exploration.
 - **Waits for it.** Nothing builds on it; your manual test.
+
+@eve: cant we have all in the left panel instead (was build like that before) - 
 
 ### Q-008. One plot id, how widely unique? Two versions of one recipe side by side
 - **What.** A plot id is unique across the recipes of a deployment, enforced (D-0534). A saved recipe carries its date and old dated recipes stay beside the new one (D-0390, D-0393). Two versions of one recipe repeat every plot id, and the audit recipe of an export repeats its original's ids.

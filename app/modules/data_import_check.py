@@ -1,59 +1,43 @@
-"""Data Import check (HOME, Data Import panel): what a file must be to replace the data file of a dataset.
+"""Data Import check (HOME, Data Import panel): what a file must be to become the data of a dataset in this session, and where it is kept.
 
 What the HOME user needs: the panel must not accept a file that the next build cannot read, and must not refuse a file the engine
-reads (the file with the recipe's own headers). A file is accepted when BOTH hold: (1) its name has the format of the file that is
-stored (`.tsv` for a tab-separated dataset, `.parquet` for a Parquet one; this is a rule of the panel, by name, so a tab-separated
+reads (the file with the recipe's own headers). A file is accepted when BOTH hold: (1) its name has the format of the file the dataset
+is read from (`.tsv` for a tab-separated dataset, `.parquet` for a Parquet one; this is a rule of the panel, by name, so a tab-separated
 file named `.txt` or `.csv` is refused though the engine could read its content), and (2) the ingestion reads ALL of it for that
 dataset (`ingestion.ingestor.ingest_file`: one full read with the engine's own code: exact `original_name` headers, declared types,
 `strip`, `null_values`, every row, every declared column). The check is not a second copy of the content rule: it runs the ingestion's
-own read on the candidate, BEFORE anything is written, and it writes to the place the orchestrator reads (`DataOrchestrator.file_place`).
-When the replaced file is also the file of other tables of the recipe, every one of those tables must read it too. All files of one
-Apply are checked first and none is written unless every one passes.
+own read on the candidate, BEFORE anything is kept. When the dataset's file is also the file of other tables of the recipe, every one of
+those tables must read it too, and all of them read the upload. All files of one Apply are checked first and none is kept unless every one passes.
 
-Not decided, so not built (task DATA-IMPORT-OVERWRITE): the overwrite of the recipe's data file with no copy of the old one and
-no record of the original file name; this module keeps today's behaviour there (the file is replaced in place).
-PROVISIONAL (the coordinator's choices, not decisions of the owner): a recipe imported from a bundle is refused (`IMPORTED_REFUSAL`),
-and so is a deployment that finds its data files by table name (`BY_DATASET_ID_REFUSAL`).
+Where an accepted file goes (S5; D-0720, D-0744, D-0746): it is COPIED into the app's own store `data_hashed/` (`app/modules/data_store.py`),
+its hash taken once at that moment, and this view reads it from there (the orchestrator's per-session mapping). The recipe's own data file,
+the pipeline's folder and the folder of an imported bundle are NEVER written: the user's files are never replaced. So the two refusals of
+before are lifted (D-0746): a deployment whose data a pipeline delivers (`data_lookup: by_dataset_id`) and a recipe imported from a bundle
+take an upload like any other recipe.
 
 Two-Category Law (ADR-045): pure logic, no Shiny; the handler `app/handlers/data_import_handlers.py` only wires it.
-Consumed by: app/handlers/data_import_handlers.py. If deleted: the panel has no check and writes nothing.
+Consumed by: app/handlers/data_import_handlers.py. If deleted: the panel has no check and keeps nothing.
 """
 from __future__ import annotations
 
 # @deps
-# provides: function:intake_of, function:apply_import, function:check_candidates, function:store_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError, constant:IMPORTED_REFUSAL, constant:BY_DATASET_ID_REFUSAL
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file, file_kind), app/modules/orchestrator.py (dataset_schemas, file_place, import_data_dir, discover_by_dataset_id)
-# consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py
-# doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050
+# provides: function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
+# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file, file_kind, find_dataset_file), app/modules/orchestrator.py (dataset_schemas, file_place, import_data_dir, session_files, set_session_files), app/modules/data_store.py (put, SessionFile)
+# consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_data_store.py
+# doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746
 # @end_deps
 
-import os
-import shutil
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ingestion.ingestor import file_kind, ingest_file
+from app.modules import data_store
+from ingestion.ingestor import file_kind, find_dataset_file, ingest_file
 from utils.errors import SPARMVET_Error
 
 # The reason and the way out are joined by " — "; the panel shows them on two lines (`import_error_block`).
 SEPARATOR = " — "
-
-# PROVISIONAL (an agent's choice, not Eve's): the data of a recipe imported from a bundle is only what the bundle carried
-# (orchestrator `_read_source`), so Data Import does not write there. Options for the owner: (a) refuse, as now; (b) replace the
-# file in the import's data folder with the same overwrite rule as any dataset (it would no longer be what the bundle's hashes
-# verified); (c) store an upload in a place of its own that the orchestrator would then have to read, with a record of it.
-IMPORTED_REFUSAL = ("This recipe was imported from a bundle and reads its data from the folder of that import ({folder}); "
-                    "Data Import cannot replace it here.")
-IMPORTED_WAY_OUT = "The data of an import is only what its bundle carried. To use other data, import a bundle that holds it."
-
-# PROVISIONAL (the coordinator's choice, not a decision of the owner; task DATA-IMPORT-OVERWRITE waits for her): a deployment that finds its data
-# files by table name (`data_lookup: by_dataset_id`) delivers them from outside (a pipeline), and the panel would overwrite the real file with no
-# copy of it. Until the owner decides the overwrite, the panel writes nothing there. Options for the owner: keep this refusal; or allow the
-# overwrite and keep the old file and the name of the uploaded one (the open choice of DATA-IMPORT-OVERWRITE).
-BY_DATASET_ID_REFUSAL = "The data of this deployment is delivered by the pipeline and cannot be replaced from here."
-BY_DATASET_ID_WAY_OUT = "To use other data, ask the person who runs this deployment to supply it."
 
 # PROVISIONAL wording: the refusal of a file whose headers are not the ones the recipe reads. The reason is the ingestion's own first sentence;
 # the way out is written for the person who uploads (the ingestion's own text is written for the author of the recipe).
@@ -74,7 +58,8 @@ class Candidate:
 
 @dataclass(frozen=True)
 class Verdict:
-    """The check of one candidate: where it would be stored (`target`, None when there is none) and `error` ("" when the file is accepted)."""
+    """The check of one candidate: `target`, the usual place of the dataset's file (the recipe's path, the pipeline's folder or the import's folder: the format
+    of the table and the tables that share it are read from it; it is never written), None when there is none; and `error` ("" when the file is accepted)."""
     name: str
     ds_id: str
     tmp_path: Path
@@ -94,11 +79,11 @@ class Verdict:
 
 @dataclass(frozen=True)
 class ImportOutcome:
-    """The result of one Apply: a verdict per file, the places written (empty when any file was refused: nothing is written then),
-    the tables whose file was replaced (what the caller must refresh) and `write_error`, the plain message when a file could not be
-    written ("" otherwise; `written` then holds the places already replaced, which are not undone)."""
+    """The result of one Apply: a verdict per file, the copies kept in the store (`kept`, one per accepted file in the order of the verdicts; empty when any file
+    was refused or a copy could not be made: nothing is kept then), the tables that now read a kept copy (what the caller must refresh) and `write_error`, the
+    plain message when a copy could not be made ("" otherwise; nothing was kept then)."""
     verdicts: list[Verdict]
-    written: list[Path]
+    kept: list = field(default_factory=list)
     tables_written: list[str] = field(default_factory=list)
     write_error: str = ""
 
@@ -106,14 +91,14 @@ class ImportOutcome:
     def ok(self) -> bool:
         return all(v.ok for v in self.verdicts)
 
+    @property
+    def written(self) -> list[Path]:
+        """The files of the copies kept (in the app's store, never at the recipe's place)."""
+        return [k.path for k in self.kept]
+
 
 class DataImportWriteError(OSError):
-    """A file could not be written; the message says plainly which files are already replaced and which are not.
-    `replaced` holds the places already replaced (empty when nothing was)."""
-
-    def __init__(self, message: str, replaced: Iterable[Path] = ()):
-        super().__init__(message)
-        self.replaced = list(replaced)
+    """A copy could not be made in the store; nothing was kept (the copies made before it in the same Apply are removed again)."""
 
 
 def _say(message: str, way_out: str) -> str:
@@ -158,12 +143,22 @@ def _split(reason: str) -> tuple[str, str]:
     return message, way_out
 
 
+def _usual_place(orchestrator: Any, recipe_id: str, ds_id: str, schema: dict) -> Path | None:
+    """The usual place of a dataset's file: the recipe's path, the file a pipeline delivers in `raw_data` (`<dataset id>.tsv` when there is none yet), or the
+    file in the folder of an imported bundle (`<dataset id>.tsv` when there is none). The per-session mapping is not consulted: two tables share a file because
+    the RECIPE reads them from one place, not because two uploads happen to hold the same bytes. Nothing is ever written there. Raises what the lookup raises."""
+    imported = orchestrator.import_data_dir(recipe_id)
+    if imported is not None:
+        return find_dataset_file(imported, ds_id) or Path(imported) / f"{ds_id}.tsv"
+    return orchestrator.file_place(recipe_id, ds_id, schema)
+
+
 def _target_of(orchestrator: Any, recipe_id: str, ds_id: str, schemas: dict) -> Path | None:
-    """The place of a dataset's file, or None when it has none or cannot be told (the reason is given where the place is needed)."""
-    if ds_id not in schemas or orchestrator.discover_by_dataset_id:
+    """The usual place of a dataset's file (resolved), or None when it has none or cannot be told (the reason is given where the place is needed)."""
+    if ds_id not in schemas:
         return None
     try:
-        place = orchestrator.file_place(recipe_id, ds_id, schemas[ds_id])
+        place = _usual_place(orchestrator, recipe_id, ds_id, schemas[ds_id])
     except SPARMVET_Error:
         return None
     return place.resolve() if place is not None else None
@@ -172,11 +167,11 @@ def _target_of(orchestrator: Any, recipe_id: str, ds_id: str, schemas: dict) -> 
 def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate]) -> list[Verdict]:
     """Check every candidate before anything is written; one Verdict per candidate, in the same order.
 
-    A candidate is accepted when (1) it is assigned to a dataset of the recipe, (2) the recipe is not one imported from a bundle and the deployment
-    does not deliver its data by table name, (3) it has the format of the file the orchestrator reads for that dataset, (4) no other candidate of the
-    same Apply is assigned to that dataset or to another table that reads the same file, (5) the ingestion reads all of it for that dataset
-    (`ingest_file`: the exact `original_name` headers, the declared types, every row), and (6) every other table of the recipe that reads the same file
-    reads it too."""
+    A candidate is accepted when (1) it is assigned to a dataset of the recipe, (2) it has the format of the file the dataset is usually read from, (3) no
+    other candidate of the same Apply is assigned to that dataset or to another table that reads the same file, (4) the ingestion reads all of it for that
+    dataset (`ingest_file`: the exact `original_name` headers, the declared types, every row), and (5) every other table of the recipe that reads the same
+    file reads it too. Any recipe and any deployment: a recipe imported from a bundle and a deployment that finds its data by table name take an upload
+    too (D-0746), because nothing of theirs is written."""
     candidates = list(candidates)
     try:
         schemas = orchestrator.dataset_schemas(recipe_id)
@@ -204,15 +199,12 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     if assigned[c.ds_id] > 1:
         return refused(_say(f"More than one of the files is assigned to the dataset '{c.ds_id}'.", "Assign each dataset one file."))
     schema = schemas[c.ds_id]
-    if orchestrator.discover_by_dataset_id and orchestrator.import_data_dir(recipe_id) is None:
-        return refused(_say(BY_DATASET_ID_REFUSAL, BY_DATASET_ID_WAY_OUT))
     try:
-        target = orchestrator.file_place(recipe_id, c.ds_id, schema)
+        target = _usual_place(orchestrator, recipe_id, c.ds_id, schema)
     except SPARMVET_Error as exc:
         return refused(_reason(exc))
     if target is None:
-        folder = orchestrator.import_data_dir(recipe_id)
-        return refused(_say(IMPORTED_REFUSAL.format(folder=folder), IMPORTED_WAY_OUT))
+        return refused(_say(f"The place the dataset '{c.ds_id}' is read from cannot be told.", "Check the source of this dataset in the data analysis recipe."))
     wrong_format = _format_refusal(c.name, target)
     if wrong_format:
         return refused(wrong_format, target)
@@ -235,80 +227,61 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     return Verdict(c.name, c.ds_id, c.tmp_path, target, "", shared)
 
 
-def store_all(verdicts: Iterable[Verdict]) -> list[Path]:
-    """Write every accepted file to its place, only when every verdict is accepted; returns the places written.
+def keep_all(verdicts: Iterable[Verdict], store_root: Path) -> list:
+    """Keep a copy of every accepted file in the app's store, only when every verdict is accepted; returns the copies (`data_store.SessionFile`), in the order of
+    the verdicts.
 
-    Each file is first copied next to its place and the copies are put in place only when all copies exist, so a file that cannot
-    be copied (disk, permission) leaves every dataset as it was, and a copy that fails midway is removed. Today's overwrite is kept: the old file
-    is replaced in place (no copy of it, no record of the original name: task DATA-IMPORT-OVERWRITE waits for the owner). When a replace fails
-    after others succeeded, those stay replaced: the error names them and carries them in `replaced`."""
+    All or none: when a copy cannot be made (disk, permission), the copies made before it in this Apply are removed again (a copy that was already in the store
+    before, the same bytes uploaded earlier, is left as it was) and `DataImportWriteError` says that nothing was imported. Nothing is ever written at the
+    dataset's usual place. The format of a copy is the format of the table's usual file (`.tsv` or `.parquet`): the check made sure the upload has it."""
     verdicts = list(verdicts)
     if not verdicts:
         return []
     bad = [v.name for v in verdicts if not v.ok or v.target is None]
     if bad:
-        raise ValueError(f"store_all is only called when every file is accepted; not accepted: {bad}")
-    staged: list[tuple[Verdict, Path]] = []
+        raise ValueError(f"keep_all is only called when every file is accepted; not accepted: {bad}")
+    kept, made = [], []
+    current = verdicts[0]
     try:
         for v in verdicts:
-            v.target.parent.mkdir(parents=True, exist_ok=True)
-            stage = v.target.with_name(v.target.name + ".import-tmp")
-            staged.append((v, stage))          # listed before the copy: a copy that fails midway leaves a partial file that is removed below
-            shutil.copyfile(v.tmp_path, stage)
+            current = v
+            stored, new = data_store.put(store_root, v.tmp_path, v.name, ".parquet" if file_kind(v.target) == "parquet" else ".tsv")
+            kept.append(stored)
+            if new:
+                made.append(stored)
     except OSError as exc:
-        for _, stage in staged:
-            stage.unlink(missing_ok=True)
-        raise DataImportWriteError(f"Nothing was imported: could not write '{v.name}' to {v.target}: {exc}") from exc
-    done: list[Path] = []
-    try:
-        for v, stage in staged:
-            os.replace(stage, v.target)
-            done.append(v.target)
-    except OSError as exc:
-        for _, stage in staged:
-            stage.unlink(missing_ok=True)
-        replaced = ", ".join(str(p) for p in done) or "none"
-        raise DataImportWriteError(f"The import stopped at '{v.name}' ({v.target}): {exc}. Files already replaced: {replaced}.", done) from exc
-    return done
+        for stored in made:
+            stored.path.unlink(missing_ok=True)
+        raise DataImportWriteError(f"Nothing was imported: the app could not keep a copy of '{current.name}' in its data folder ({store_root}): {exc}") from exc
+    return kept
 
 
-def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate]) -> ImportOutcome:
-    """One Apply of the Data Import panel: check every file, and write them all only if every one is accepted.
+def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], store_root: Path) -> ImportOutcome:
+    """One Apply of the Data Import panel: check every file, keep them all in the store only if every one is accepted, and make this view read them.
 
-    A file that cannot be written does not raise: the outcome carries `write_error` (what is replaced and what is not) and the places
-    already replaced in `written`, with their tables in `tables_written`, so that the caller refreshes what changed."""
+    The per-session mapping of the recipe gets, for every table of each kept file (the assigned table and the tables that share its usual file), the copy
+    kept; the other tables of the mapping stay as they were. A copy that cannot be made does not raise: the outcome carries `write_error` and nothing is kept
+    or mapped."""
     verdicts = check_candidates(orchestrator, recipe_id, candidates)
     if not all(v.ok for v in verdicts):
-        return ImportOutcome(verdicts, [])
+        return ImportOutcome(verdicts)
     try:
-        written = store_all(verdicts)
-        error = ""
+        kept = keep_all(verdicts, store_root)
     except DataImportWriteError as exc:
-        written, error = exc.replaced, str(exc)
-    tables = [t for v in verdicts if v.target in written for t in v.tables]
-    return ImportOutcome(verdicts, written, tables, error)
-
-
-def intake_of(outcome: ImportOutcome) -> dict[str, dict]:
-    """What an Apply wrote, as the record of the data of a session needs it (S4): `{table: {"sha256", "original_name", "source": "uploaded"}}` for every table whose file was written.
-
-    The name is the name the user uploaded, the sha256 is read from the file as written (HOME uses an entry only while the file on disk still has that hash). A refused Apply wrote
-    nothing and gives `{}`: nothing is recorded for it. Recording only: where a file is written is decided by `apply_import`."""
-    from app.modules.cache_keys import dataset_file_hashes
-    from app.modules.session_register import SOURCE_UPLOADED
-    out: dict[str, dict] = {}
-    for verdict in outcome.verdicts:
-        if not verdict.ok or verdict.target not in outcome.written:
-            continue
-        sha = dataset_file_hashes({"f": verdict.target})["f"]
-        for table in verdict.tables:
-            out[table] = {"sha256": sha, "original_name": verdict.name, "source": SOURCE_UPLOADED}
-    return out
+        return ImportOutcome(verdicts, [], [], str(exc))
+    mapping = orchestrator.session_files(recipe_id)
+    tables: list[str] = []
+    for v, stored in zip(verdicts, kept):
+        for table in v.tables:
+            mapping[table] = stored
+            tables.append(table)
+    orchestrator.set_session_files(recipe_id, mapping)
+    return ImportOutcome(verdicts, kept, tables, "")
 
 
 def refresh_replaced(outcome: ImportOutcome, recipe_id: str, anchor_dir: Path, set_cached_asset: Callable[..., Any]) -> bool:
-    """Drop what the app kept of every table whose file was replaced (its stored anchor, its cached table), also when a later file of the
-    same Apply could not be written. Returns True when anything was replaced, i.e. when the plots must be refreshed."""
+    """Drop what the app kept of every table that now reads a new copy (its stored anchor, its cached table). Returns True when anything was kept, i.e. when the
+    plots must be refreshed."""
     for ds_id in outcome.tables_written:
         stored = anchor_dir / f"{ds_id}.parquet"
         if stored.exists():

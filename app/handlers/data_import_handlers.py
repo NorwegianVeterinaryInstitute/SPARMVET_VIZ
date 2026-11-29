@@ -27,7 +27,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_data_import_server, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui
-# consumes: app/modules/orchestrator.py, app/modules/data_import_check.py (the check and the write; refreshes every table of the files replaced), app/src/bootloader.py, shiny
+# consumes: app/modules/orchestrator.py (session_files: the copies this view reads), app/modules/data_import_check.py (the check, and the copy kept in the app's store, S5), app/src/bootloader.py (get_app_folder("data_hashed")), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-052
 # @end_deps
@@ -37,7 +37,7 @@ from pathlib import Path
 from shiny import reactive, render, ui
 
 from app.modules.recipe_start import recipe_choice
-from app.modules.data_import_check import Candidate, apply_import, intake_of, refresh_replaced
+from app.modules.data_import_check import Candidate, apply_import, refresh_replaced
 from app.src.bootloader import bootloader
 
 
@@ -69,8 +69,8 @@ def define_data_import_server(input, output, session, *,
     data_refresh_trigger : reactive.Value[int] | None
         Increment after a successful import to invalidate plot renders.
     home_state : reactive.Value[dict] | None
-        S4: after an Apply that passed the check, what was written is noted in `home_state["data_intake"]` (name as uploaded, hash, source "uploaded"); HOME's sync records it in the
-        register of the session. A refused Apply notes nothing.
+        Not read any more (S5): the record of an upload is the per-session mapping of the orchestrator (one per recipe), which HOME's sync reads. Kept in the
+        signature for the callers.
     """
     from app.modules.notification_utils import make_notifier
     _notify = make_notifier(notification_log)
@@ -108,17 +108,21 @@ def define_data_import_server(input, output, session, *,
             except Exception:
                 source_files = {}
 
+            kept = orchestrator.session_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
             if source_files:
+                # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the place in the store is not the user's file)
                 file_rows = [
                     ui.div(
                         ui.tags.small(
                             f"{ds_id}: ",
                             class_="text-muted fw-semibold spv-text-meta",
                         ),
-                        ui.tags.code(
+                        (ui.tags.span(f"your upload '{kept[ds_id].original_name}', kept by the app", class_="spv-text-meta spv-word-break")
+                         if ds_id in kept else
+                         ui.tags.code(
                             str(path),
                             class_="spv-text-meta spv-word-break",
-                        ),
+                        )),
                         class_="mb-1",
                     )
                     for ds_id, path in sorted(source_files.items())
@@ -156,7 +160,7 @@ def define_data_import_server(input, output, session, *,
             hint = (
                 "💡 Hold Ctrl (Windows/Linux) or ⌘ Cmd (Mac) to select multiple files."
                 if multi else
-                "Select a tab-separated (.tsv) file to replace the active data analysis recipe source."
+                "Select a tab-separated (.tsv) file to use as the data of this session (the app keeps a copy; your files are not changed)."
             )
             upload_blocks.append(
                 ui.div(
@@ -276,13 +280,13 @@ def define_data_import_server(input, output, session, *,
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         anchor_dir = bootloader.get_app_folder("tables")
 
-        # The check is the ingestion's own read of each file, for its dataset, at the place the orchestrator reads
-        # (app/modules/data_import_check.py); every file is checked before any is written.
+        # The check is the ingestion's own read of each file, for its dataset (app/modules/data_import_check.py); every file is checked before any is kept.
+        # S5: an accepted file is COPIED into the app's store and this view reads it from there; the recipe's own file is never written (D-0720).
         candidates = [
             Candidate(name=entry["name"], tmp_path=Path(entry["tmp_path"]), ds_id=safe_input(input, f"data_import_assign_{i}", ""))
             for i, entry in enumerate(pending)
         ]
-        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates)
+        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, bootloader.get_app_folder("data_hashed"))
         verdicts = outcome.verdicts
         updated = [dict(entry, ds_id=v.ds_id, error=v.error) for entry, v in zip(pending, verdicts)]
 
@@ -296,22 +300,20 @@ def define_data_import_server(input, output, session, *,
             )
             return
 
-        # S4: what was written is noted for the record of the session (the upload's own name and the hash of the file as written), before the refresh makes HOME look at the data again
-        if home_state is not None and outcome.written:
-            state = home_state.get()
-            home_state.set({**state, "data_intake": {**(state.get("data_intake") or {}), **intake_of(outcome)}})
-
-        # A file is replaced for every table that reads it, also when a later file could not be written: what changed is refreshed
-        if refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset) and data_refresh_trigger is not None:
-            data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-
         if outcome.write_error:
+            # nothing was kept: no table reads anything new
             _notify(f"⚠️ {outcome.write_error}", type="warning", duration=10)
             return
 
+        # Every table that now reads a kept copy is refreshed; HOME's sync reads the per-session mapping and records the upload in the session (S4, S5)
+        if refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset) and data_refresh_trigger is not None:
+            data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+
         _import_pending.set([])
-        names = "; ".join(f"{v.name} -> {', '.join(v.tables)} ({path})" for v, path in zip(verdicts, outcome.written))
+        # PROVISIONAL words (S5): what was kept, by name, and that the user's own files were not touched
+        names = "; ".join(f"{v.name} -> {', '.join(v.tables)}" for v in verdicts)
         _notify(
-            f"✅ {len(outcome.written)} file(s) imported — plots are refreshing now. {names}",
+            f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. Plots are refreshing now. {names}. "
+            "This data is a session of its own (Session Management panel).",
             type="success", duration=10,
         )

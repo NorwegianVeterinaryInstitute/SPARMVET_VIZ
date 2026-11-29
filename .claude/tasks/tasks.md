@@ -576,6 +576,29 @@ This queue is not "deferred": deferred means later, this queue means as soon as 
 
 - [ ] **USER-FUNCTIONS-EVALUATION-LATER-1** — deferred by Eve (D-0276, channel M291, "LATER but on the list"): evaluation of possible solutions for user-written functions (script file or extension module, named functions with parameters, compute in the data first), with pros and cons. Reopen when a recipe needs one. Starting material: the report approaches 5, 6, 7 and the "Functions as parameters" section.
 
+### From Eve's answers in FOR_EVE/QUESTIONS.md, 2026-11-29 (ledger D-0802 to D-0835; before the demo first)
+
+- [ ] **HOME-DEMO-WORDS-1** `[haiku/low]` — before the demo. Band of several chosen places: "First clicked shown, N other places not shown. Select individually to show" (D-0803); the state words "Original Recipe", "Audited: Steps applied to Recipe", "TRIAL: Nothing applied, saved, nor exported." (D-0807). Check the browser tests that read the old words.
+- [ ] **HOME-RIGHT-PANEL-OPEN-1** `[sonnet/medium]` — before the demo. The right panel "Pipeline Audit" opens at the table shown, with the steps written at that table or above it (D-0808). The accordion per tier place to see other written steps is after the demo (see HOME-PLACE-ACCORDION-1).
+- [ ] **HOME-NO-PLOT-NOTE-1** `[sonnet/low]` — before the demo. A table with plot data shows its plot; a table no plot is built from shows the text "No plot for this table" in the plot area (D-0809).
+- [ ] **HOME-FILTER-WORDS-1** `[sonnet/low]` — before the demo. Words of a filter on rows with no value: "rows with no <column> records are removed" / "... are kept" (D-0812 wording of Eve; `utils.filter_words`); align the tests.
+- [ ] **HOME-WHOLE-DECIMAL-1** `[sonnet/low]` — before the demo. A decimal column whose values are all whole numbers is shown as a whole number ("2024"); display only, stored values unchanged (D-0813).
+- [ ] **HOME-REMOVED-STEP-TEST-1** `[sonnet/medium]` — before the demo. Test that a removed applied step is absent from the audit recipe and that every calculation that depended on it is recomputed without it (D-0818; her words: "verify removed from the audit_recipe and that all calculations depending on it are tested"). The log mark of a removal is in AUDIT-LOG (HOME-AUDIT-LOG-MARK-1).
+- [ ] **HOME-SAME-STEP-WARN-1** `[sonnet/low]` — before the demo. The same step added a second time is accepted, but the trial shows a warning, not only "0 rows removed" (D-0820, Q-018 i).
+- [ ] **GALLERY-PLOTNINE-DECL-1** `[haiku/low]` — before the demo. Write the plotnine declaration in `libs/viz_gallery/pyproject.toml` (Eve authorised a builder, D-0835). A reviewer checks it.
+- [ ] **RECORD-CLAUDE-LINE-1** `[haiku/low]` — before the demo. One line in CLAUDE.md section 3: `.claude/outdated/` is an archive, not current rules (D-0829). CLAUDE.md is Eve's file: Eve makes the line (or says yes to an agent's edit).
+- [ ] **HOME-AUDIT-LOG-MARK-1** `[sonnet/medium]` — after the demo, with AUDIT-LOG-DESIGN-AND-BUILD. A removed applied step is marked in the audit log (D-0818). Also carries the renames of D-0823 (`audit_steps.yaml`, `audits/<id>/audit_<time>.json`, format 8, old names refused).
+- [ ] **HOME-CHOSEN-SEVERAL-1** `[sonnet/medium]` — after the demo. A way to show a chosen place when several are chosen (her "consider having a way to show", D-0804).
+- [ ] **HOME-JOIN-TAG-1** `[sonnet/medium]` — after the demo. Short tag for a joined table: "= A + B + meta" (D-0814, "would be nice").
+- [ ] **HOME-VALUE-SENTENCE-1** `[sonnet/low]` — after the demo. One sentence in the trial when a value computed earlier in the tier (z-score, mean, rank) still includes removed rows (D-0821).
+- [ ] **HOME-REMOVAL-AFTER-HEAD-1** `[sonnet/low]` — after the demo. One sentence when a removal comes after `head`, `sample` or `unique` and brings no other rows in (D-0822).
+- [ ] **HOME-PLACE-ACCORDION-1** `[sonnet/medium]` — after the demo. Accordion per tier place in the right panel, to view the steps written at other places (D-0808).
+- [ ] **HOME-TAG-EARLIER-SESSION-1** `[sonnet/medium]` — after the demo. Tag on an earlier session that its data file was changed by hand; Eve chose that the earlier session stays untouched (D-0825); the tag is decided after the demo (D-0827, Q-034).
+- [ ] **GALLERY-AXES-STUDY-1** `[opus/high]` — after the demo. Read the taxonomy study and decide the axes (D-0830, Q-020 a).
+- [ ] **GALLERY-CHART-TYPE-1** `[sonnet/medium]` — after the demo. Chart type words after the axes decision (D-0831, Q-021).
+- [ ] **GALLERY-INDEX-FILE-TEST-1** `[sonnet/low]` — after the demo. Verify whether the index file is rewritten when a Gallery folder is read-only, and add a test (D-0834, Q-024).
+- [ ] **RELEASE-FORMAT-NUMBER-1** `[opus/high]` — before the release and after the demo. Release versioning and a format number for export bundles (D-0824, Q-019 option b direction).
+
 ### Open proposals (not decided, nothing built)
 
 - [ ] **PROPOSAL-NAMED-THEMES-BLUEPRINT** — no tag, not decided. "Named default themes" picked by name, written once and reused, with a form in Blueprint beyond the copied block of D-0243 (M251 point 4; ledger section "Asked, not decided"). Her words: "if we want we create default themes and add those to the recipes" (M215).

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SHARED = (ROOT / ".claude/workflows/decision_compliance.md").read_text(encoding="utf-8")
 COORDINATOR = (ROOT / ".claude/agents/coordinator.md").read_text(encoding="utf-8")
 AGENT_FILES = sorted((ROOT / ".claude/agents").glob("*.md"))
-READ_LINE = "Read `.claude/workflows/agent_principles.md` and `.claude/workflows/decision_compliance.md` first; read the Decisions block of the brief."
+READ_LINE = "Read `.claude/workflows/agent_principles.md` and `.claude/workflows/decision_compliance.md` first; check what is decided (the ledger `.claude/knowledge/decision_ledger.md`) before you build."
 
 
 def goal_of_shared_file() -> str:
@@ -138,12 +138,16 @@ def test_the_panels_own_word_limit_is_not_part_of_this_decision():
         assert "250 words" in read(f".claude/agents/{name}.md"), name
 
 
-def test_the_files_say_who_is_gated_and_where_a_scouts_report_is_saved():
+def test_briefs_no_longer_quote_decisions_and_the_files_say_so():
+    # D-0791 (Eve, 2026-11-29): no Decisions block, no NONE-CHECKED line, no hook check of a brief
     claude = read("CLAUDE.md")
-    assert "Every agent except `scout`, `scribe` and the `panel-*` agents is gated" in claude and "`D-0159`" in claude
-    assert "saved under `tmpAI/`" in claude
-    assert "save it under `tmpAI/`" in COORDINATOR
-    assert "except `scout`, `scribe` and the `panel-*` agents" in read(".claude/workflows/agent_dispatch_howto.md")
+    assert "Briefs no longer quote decisions" in claude and "`D-0791`" in claude
+    for rel in ("CLAUDE.md", ".claude/workflows/decision_compliance.md", ".claude/workflows/agent_dispatch_howto.md",
+                ".claude/workflows/brief_templates.md", ".claude/agents/coordinator.md"):
+        text = read(rel)
+        assert "NONE-CHECKED: <path" not in text and "Decisions\n- D-" not in text, rel
+    assert "D-0791" in read(".claude/workflows/decision_compliance.md")
+    assert "D-0791" in COORDINATOR
 
 
 def test_the_scout_and_scribe_files_do_not_state_the_saving_of_a_scouts_report():
@@ -154,7 +158,7 @@ def test_the_scout_and_scribe_files_do_not_state_the_saving_of_a_scouts_report()
 
 
 def test_a_brief_still_holds_decided_facts_in_the_coordinator_file():
-    assert "goal, decided facts (ADR numbers), the \"Decisions\" block" in COORDINATOR
+    assert "goal, decided facts (ADR numbers), the governing rule files" in COORDINATOR
 
 
 def test_what_an_agent_added_to_the_handoff_and_channel_rules_is_marked_as_an_agents():
@@ -185,33 +189,14 @@ def test_the_rule_file_list_says_the_decision_is_hers_and_the_wording_an_agents(
     assert "the same commit as this row" not in " ".join(rows)
 
 
-# --- points 5 and 6 (D-0164, D-0165, D-0166) -------------------------------------------------------
+# --- the Decisions block is removed (D-0791) -------------------------------------------------------
 
-def test_none_checked_means_no_decision_applies_and_none_is_needed_with_her_addition_and_the_mark():
-    for rel in (".claude/workflows/decision_compliance.md", ".claude/workflows/agent_dispatch_howto.md"):
-        text = read(rel)
-        assert '"no decisions that to be reported when one needed"' in text, rel
-        assert "D-0165" in text and "no decision applies and none is needed" in text, rel
-        assert "open point" in text and "numbered list for her" in text, rel
-    assert "[ADDED by an agent, not Eve's words" in read(".claude/workflows/agent_dispatch_howto.md")
-    assert "So `NONE-CHECKED` says that no decision applies and none is needed" in read(".claude/workflows/decision_compliance.md")
-
-
-def test_the_howto_has_the_short_section_on_the_decisions_block():
-    text = read(".claude/workflows/agent_dispatch_howto.md")
-    section = text.split("## 8. The \"Decisions\" block of a brief", 1)[1]
-    for needed in ("D-0164", "D-0165", "D-0166", "`scout`, `scribe` and the `panel-*` agents", "NONE-CHECKED", "The hook checks the form; the reviewer checks the content"):
-        assert needed in section, needed
-
-
-def test_the_definition_of_quoted_words_is_written_with_its_minimums_and_the_hook_uses_the_same_numbers():
-    text = read(".claude/workflows/decision_compliance.md")
-    definition = text.split("**What \"quoted words that appear in that ledger line\" means", 1)[1].split("## 7.", 1)[0]
-    for needed in ("contiguous", "decision field or its evidence field", "`...`", "at least 12 characters", "each piece at least 4", "ignored", "upper and lower case",
-                   "runs of spaces", "heading line is no item", "builder's proposal", "A number that is not DECIDED"):
-        assert needed in definition, needed
-    hook = read(".claude/hooks/coordinator_guard.py")
-    assert "MIN_QUOTE = 12" in hook and "MIN_PIECE = 4" in hook
+def test_the_old_wording_of_the_block_is_kept_in_outdated():
+    for rel in (".claude/workflows/decision_compliance_2026-11-29.md", ".claude/workflows/agent_dispatch_howto_2026-11-29.md",
+                ".claude/workflows/brief_templates_2026-11-29.md", ".claude/agents/coordinator_2026-11-29.md"):
+        old = read(".claude/outdated/" + rel)
+        assert "D-0791" in old.split("\n", 1)[0], rel
+    assert "NONE-CHECKED" in read(".claude/outdated/.claude/workflows/decision_compliance_2026-11-29.md")
 
 
 def test_the_points_file_marks_all_nine_points_answered_with_their_numbers():
@@ -225,19 +210,10 @@ def test_the_points_file_marks_all_nine_points_answered_with_their_numbers():
 def test_sections_5_and_8_of_the_shared_file_list_the_additions_of_every_round():
     text = read(".claude/workflows/decision_compliance.md")
     eight = text.split("## 8. Added by the builder", 1)[1].split("## 9.", 1)[0]
-    for needed in ("first round after her answers", "D-0153", "fix round", "round 2", "D-0164", "agent_dispatch_howto.md` section 8"):
+    for needed in ("first round after her answers", "D-0153", "D-0791"):
         assert needed in eight, needed
     five = text.split("## 5. The ledger of decisions", 1)[1].split("## 6.", 1)[0]
     assert "DECIDED and taken by EVE" in five and "Asked, not decided" in five and "D-0161" in five
-
-
-def test_the_meaning_of_none_checked_is_marked_as_the_review_sessions_wording_everywhere_it_is_written():
-    mark = "(wording of the review session, M158, not Eve's words)"
-    assert mark in read(".claude/workflows/agent_dispatch_howto.md")
-    assert mark in read("CLAUDE.md")
-    assert mark in read(".claude/workflows/decision_compliance.md")
-    # the scout, scribe files and the reading A note are not presented as hers
-    assert "[ADDED by an agent, not Eve's words: reading A leaves the scout without a Write tool" in read(".claude/workflows/decision_compliance.md")
 
 
 def test_the_rule_file_list_does_not_name_commits_that_no_longer_exist_and_the_old_open_points_are_dated():

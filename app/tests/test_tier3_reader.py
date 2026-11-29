@@ -333,7 +333,9 @@ def test_every_plot_of_every_shipped_recipe_has_the_key_of_its_table_unless_it_h
     loaded = load_data_analysis_recipe(path)
     keys = data_analysis_recipe_keys(loaded, {})
     for plot_id, entry in plot_entries(loaded.raw).items():
-        if (Path(path).stem, plot_id) in SHIPPED_TIER3_PLOTS:
+        # the staged copies of the equality check (`<recipe>_dirty`, `_emptied`, `_dirty_no_null_text`) hold the same plots: they are read as the recipe they copy
+        recipe = Path(path).stem.removesuffix("_no_null_text").removesuffix("_dirty").removesuffix("_emptied")
+        if (recipe, plot_id) in SHIPPED_TIER3_PLOTS:
             assert tier3_steps(loaded.raw, plot_id) != [] and keys.plot_key_of(plot_id) != keys.tier2_key_of(entry["target_dataset"]), (path, plot_id)
             continue
         assert tier3_steps(loaded.raw, plot_id) == [], (path, plot_id)

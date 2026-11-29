@@ -1,9 +1,14 @@
-# Handoff: active state (last update 2026-11-28)
+# Handoff: active state (last update 2026-11-29)
 
-## OPEN STATE 2026-11-28 (coordinator session 728f05ae, Opus; the newest block)
+## OPEN STATE 2026-11-29 (the newest block, read first)
+
+- MERGED on `dev` as `bbe25ac3` (2026-11-29, not pushed): D1 and D2 (ADR-107; the recipe structure is checked at start, the data when the recipe is chosen; the 2-second poll is gone; a plot that fails keeps its recipe in the list; `app/modules/flush_now.py`). Tasks D1 and D2 marked done in `tasks.md` (HOME-DEMO-UPLOAD). Reviewer's controls before the merge: headless 15406 passed, 5 skipped, 31 xfailed; ruff clean; browser list (qa, one process) 481 passed, 10 skipped, 2 xfailed, zero failed.
+- NEXT, in this order: (1) `task/export-recheck` (a builder brings `dev` into it now; then review and the full runs); (2) `task/demo-best-hit` (waits for Eve on the multi-resistance plots, M747 point 3); (3) D3 to D6 of HOME-DEMO-UPLOAD, after the sessions options page.
+
+## OPEN STATE 2026-11-28 (coordinator session 728f05ae, Opus; the newest block before 2026-11-29)
 
 - 2026-11-28, new Opus coordinator session 728f05ae: Cline branches being merged one at a time (M738): stage 1 merged f7a44405, review and full headless run running; then the gate, pt011-match, small-fixes, safe-cleanups, unused-vars; then the cleanup of merged branches (M739 point 2); then S1 (`task/register-s1`) after `git merge dev`.
-- 2026-11-28 evening: merged S1 (d8c95ec4), duplicate rows (2959a998), debug_gallery (7bbb1d3d), Gallery test (b48e0f18), facet fix (6bf12e94); tmpAI permanent docs moved (004a77f0); S2 merged (eb8fb315); S4 in its final review; then the full browser run; then D1+D2.
+- 2026-11-28 evening: merged S1 (d8c95ec4), duplicate rows (2959a998), debug_gallery (7bbb1d3d), Gallery test (b48e0f18), facet fix (6bf12e94); tmpAI permanent docs moved (004a77f0); S2 merged (eb8fb315); S4 in its final review; then the full browser run; then D1+D2 (done 2026-11-29, `bbe25ac3`).
 
 ## READ THIS FIRST: what is true now about HOME, the audit and the lineage (2026-11-26)
 

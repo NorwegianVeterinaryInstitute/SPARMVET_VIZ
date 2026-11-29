@@ -20,6 +20,7 @@ Because the app accepts user-uploaded files, the Ingestion Layer acts as a secur
     - `.tsv`, `.csv`, `.xlsx` files are routed to `raw_data/`.
     - `.zip` bundles are introspected; if they contain `.yaml`, they are extracted to `data_analysis_recipes/`, otherwise to `raw_data/`.
 4. **Excel Normalization:** All `.xlsx` uploads are automatically converted to `.tsv` to maintain system consistency.
+5. **Your files are never replaced (Data Import panel of HOME):** a data file you upload there is checked in full, then the app KEEPS A COPY of it in its own folder (`SPARMVET-VIZ_APP/data_hashed/` in your user directory, named by the hash of its content) and your session reads that copy. The recipe's data file, the folder a pipeline fills and the folder of an imported bundle are never written. The session records the name you uploaded, its date and its hash; restoring the session later reads the copy again. A copy is deleted only when you delete the last session that uses it (the confirmation names it). Do not edit or delete the files in `data_hashed` by hand: a session whose copy is gone cannot be restored, and the app says which file is missing.
 
 ## Summary table of functions 
 

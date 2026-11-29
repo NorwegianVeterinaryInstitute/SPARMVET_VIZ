@@ -1,6 +1,6 @@
 # @deps
 # provides: constant:APP_ROOT_NAME, constant:FOLDERS, function:app_root, function:app_folder, function:build_app_root, class:AppRootError, class:AppRootReport
-# consumes: none (pure: pathlib only)
+# consumes: app/modules/data_store.py (STORE_README_TEXT: the README of `data_hashed`)
 # consumed_by: app/src/bootloader.py, app/modules/session_manager.py, app/modules/id_check_run.py, app/modules/audit_trial.py, app/tests/test_app_root.py
 # doc: .claude/design/session_register.md#5b, .claude/knowledge/decision_ledger.md (D-0720, D-0731, D-0739)
 # @end_deps
@@ -11,7 +11,7 @@ every writer asks `app_folder`. `build_app_root` makes the folder at start: it c
 created and what it found, and refuses with one plain line when something is in the way (a file where a folder is expected). The build at start is DECIDED
 (M742); the wording of the README and of the messages is PROVISIONAL.
 
-Not built here: `data_hashed` (the data store, slice S5). Headless, no Shiny.
+`data_hashed` is the store of the uploaded data files (slice S5, `app/modules/data_store.py`); its README is written at start like the app folder's. Headless, no Shiny.
 """
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,16 +31,25 @@ FOLDERS: Dict[str, str] = {
     "imports": "imports",
     "blueprint_drafts": "blueprint_drafts",
     "recipes": "recipes",
+    "data_hashed": "data_hashed",      # the copies of the uploaded data files, read by hash (S5; `app/modules/data_store.py`; the name PROVISIONAL)
 }
+
+
 
 README_TEXT = (
     "SPARMVET-VIZ app folder\n"
     "=======================\n\n"
     "This folder belongs to the SPARMVET-VIZ app. The app writes here everything it keeps for you: your sessions and their audit steps, the stored tables,\n"
-    "the logs (the logs of the ids in `logs/id_logs`), the data of imported bundles and your unsaved BLUEPRINT drafts. The app writes nothing else in your directory.\n\n"
+    "the logs (the logs of the ids in `logs/id_logs`), the copies of the data files you uploaded ('data_hashed', see its README), the data of imported bundles\n"
+    "and your unsaved BLUEPRINT drafts. The app writes nothing else in your directory.\n\n"
     "Please do not edit, rename or move the files in this folder by hand: the app reads them back and refuses what it cannot trust.\n"
     "You may copy the folder to keep a backup. The stored tables ('tables', 'audit_tables') can be deleted: the app builds them again.\n"
 )
+
+
+def _store_readme() -> str:
+    from app.modules.data_store import STORE_README_TEXT      # deferred: the store module is the owner of its text
+    return STORE_README_TEXT
 
 
 class AppRootError(RuntimeError):
@@ -105,15 +114,20 @@ def build_app_root(user_data) -> AppRootReport:
     _ensure_folder(root, "", report)
     for name in FOLDERS.values():
         _ensure_folder(root / name, name, report)
-    readme = root / README_NAME
+    _ensure_readme(root / README_NAME, README_NAME, README_TEXT, report)
+    _ensure_readme(root / FOLDERS["data_hashed"] / README_NAME, f"{FOLDERS['data_hashed']}/{README_NAME}", _store_readme(), report)
+    return report
+
+
+def _ensure_readme(readme: Path, label: str, text: str, report: AppRootReport) -> None:
+    """Write a README when it is missing; never overwrite one; refuse plainly when something else is in its place."""
     if readme.exists() or readme.is_symlink():
         if not readme.is_file():
             raise AppRootError(f"Cannot start: '{readme}' is not a file. Move or rename it, then start the app again.")
-        report.found.append(README_NAME)
-    else:
-        try:
-            readme.write_text(README_TEXT, encoding="utf-8")
-        except OSError as error:
-            raise AppRootError(f"Cannot start: the file '{readme}' cannot be written ({error.strerror or error}).") from error
-        report.created.append(README_NAME)
-    return report
+        report.found.append(label)
+        return
+    try:
+        readme.write_text(text, encoding="utf-8")
+    except OSError as error:
+        raise AppRootError(f"Cannot start: the file '{readme}' cannot be written ({error.strerror or error}).") from error
+    report.created.append(label)

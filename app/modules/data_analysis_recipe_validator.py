@@ -535,6 +535,16 @@ def _file_problem_kind(orchestrator, recipe_id: str, ds_id: str, spec: dict) -> 
 
     Decided by looking at the place, not by the type of the error (D-0763, D-0764): a missing file is normal and waits for an upload, a file that is there and
     refused is reported with what is wrong with it."""
+    from app.modules.orchestrator import StoredFileMissing
+    try:
+        orchestrator.locate_dataset_file(recipe_id, ds_id, spec)
+    except StoredFileMissing as gone:
+        return "missing_file", str(gone.stored.path)      # S5: the copy the app kept is gone (deleted outside the app)
+    except Exception:
+        pass
+    stored = orchestrator.session_files(recipe_id).get(ds_id)
+    if stored is not None:
+        return "wrong_file", str(stored.path)
     try:
         place = orchestrator.file_place(recipe_id, ds_id, spec)
     except Exception:
@@ -554,8 +564,11 @@ def validate_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Uni
 
 def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[str, Path],
                            data_lookup: str = "data_analysis_recipe_paths",
-                           imports_dir: Union[str, Path, None] = None, with_ids: bool = True) -> DataCheck:
+                           imports_dir: Union[str, Path, None] = None, with_ids: bool = True, session_files: Optional[dict] = None) -> DataCheck:
     """Read every dataset of the data analysis recipe and check its declared fields against the real columns, then make the three checks of the ids.
+
+    `session_files` (S5): the per-session mapping of a view (`{table: data_store.SessionFile}`): the tables of an upload are checked in the copy the app kept,
+    exactly as that view reads them; without it every table is read at its usual place.
 
     Unlike validate_data_analysis_recipe this reads the data files (issue #18). For each data schema it
     builds the dataset the way the app does (input contract, tier-1 wrangling) and reports:
@@ -577,6 +590,8 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
         return DataCheck([DataAnalysisRecipeProblem(name, "load", _load_error_text(captured.getvalue(), exc))])
 
     orchestrator = DataOrchestrator(path.parent, Path(raw_data_dir), data_lookup=data_lookup, imports_dir=imports_dir)
+    if session_files:
+        orchestrator.set_session_files(path.stem, session_files)
     schemas: list[tuple[str, str, dict]] = []
     for section in _SCHEMA_SECTIONS:
         entries = raw.get(section)

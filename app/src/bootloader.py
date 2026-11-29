@@ -221,7 +221,7 @@ class Bootloader:
         )
         self._gate_state = {name: self._watch(path) for name, path in self._all_data_analysis_recipes.items()}
         self._recipe_scan_cache: dict[str, tuple] = {}   # recipe name -> (stat key of its files and folders, recipe files, content signature, data files): `_recipe_scan`
-        self._data_status_cache: dict[str, tuple] = {}   # recipe name -> (signature of its files and data files, DataStatus): `data_status`
+        self._data_status_cache: dict[tuple, tuple] = {}   # (recipe name, the per-session mapping asked with) -> (signature of its files and data files, DataStatus): `data_status`
         self.default_data_analysis_recipe_name = self._resolve_default_data_analysis_recipe()
 
         # 4. Gallery check at start (DEC48, ADR-071): only when the Gallery is mounted. An example that fails is
@@ -503,26 +503,30 @@ class Bootloader:
         if found:
             advices[name] = found
 
-    def data_status(self, name: str) -> DataStatus:
+    def data_status(self, name: str, session_files: dict | None = None) -> DataStatus:
         """The data check of ONE recipe, made when the user chooses it (D-0768: no periodic check, nothing at start).
 
         The result is kept while the files of the recipe and its data files keep their size and modification time (only `stat` is read to know),
-        so HOME can ask on every draw. A recipe that is not listed has no data status (usable, empty): its own reason is shown instead."""
+        so HOME can ask on every draw. A recipe that is not listed has no data status (usable, empty): its own reason is shown instead.
+        `session_files` (S5): the per-session mapping of the view that asks (`DataOrchestrator.session_files`): the tables of an upload are checked in the copy
+        the app kept, as that view reads them, so a recipe whose own file is missing is usable in a view that uploaded it."""
         path = self._all_data_analysis_recipes.get(name)
         if path is None or name not in self.available_data_analysis_recipes:
             return DataStatus()
         _, recipe_signature, data_files = self._recipe_scan(name, path)
-        signature = (recipe_signature, self._data_stat_signature(data_files))
-        held = self._data_status_cache.get(name)
+        mapped = tuple(sorted((table, str(f.path)) for table, f in (session_files or {}).items()))
+        signature = (recipe_signature, self._data_stat_signature(data_files + [p for _, p in mapped]), mapped)
+        cache_key = (name, mapped)
+        held = self._data_status_cache.get(cache_key)
         if held is not None and held[0] == signature:
             return held[1]
         try:
             check = check_data_analysis_recipe_data(path, self.get_location("raw_data"), data_lookup=self.data_lookup,
-                                                    imports_dir=self.get_imports_dir(), with_ids=False)
+                                                    imports_dir=self.get_imports_dir(), with_ids=False, session_files=session_files or None)
             status = data_status_of(check)
         except Exception as e:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))
-        self._data_status_cache = {**self._data_status_cache, name: (signature, status)}
+        self._data_status_cache = {**self._data_status_cache, cache_key: (signature, status)}
         return status
 
     def _recipe_scan(self, name: str, path: str) -> tuple[list[str], tuple, list[str]]:

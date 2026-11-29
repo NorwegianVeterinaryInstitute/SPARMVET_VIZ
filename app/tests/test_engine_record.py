@@ -32,6 +32,7 @@ OLD_KEYS = {
     "containerized", "image_ref", "uv_lock_sha256", "git_commit", "release_version", "contact", "contact_source",
     "software_versions", "data_source_paths", "seeds_per_plot", "seed_source_per_plot", "seeds_per_layer",
     "seeds_added_to_recipe", "plot_warnings", "plot_warnings_unreadable",   # the last two: D-0269, dev
+    "data_files",      # S5: the data files read, by original name, date and hash (test_data_store.py)
 }
 
 

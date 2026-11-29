@@ -1,8 +1,8 @@
 # engine: python-polars (runs the tiers through the engine entry, types tables as LazyFrame and catches Polars errors)
 # @deps
-# provides: method:_ids_of (the ids of a table as read, kept by the bytes of its file and its declarations), constant:IDS_MEMO_LIMIT, method:id_report (the three checks of the ids, D-0581, D-0590), method:_completed (the completion of the ids at the read, D-0613), function:tier2_parts, function:tier3_parts, function:tier3_frames, class:JoinParts, method:ingredient_parts, method:join_parts (the engine, the steps and the assembler of a tier: read by the build and by the plan of every place), pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (stores the table of a plot with tier-3 steps by its key, D-0343), function:tier3_path_for, constant:TIER3_KEY_META, function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file, method:file_place (where Data Import writes a dataset file: the place locate_dataset_file reads), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
+# provides: method:_ids_of (the ids of a table as read, kept by the bytes of its file and its declarations), constant:IDS_MEMO_LIMIT, method:id_report (the three checks of the ids, D-0581, D-0590), method:_completed (the completion of the ids at the read, D-0613), function:tier2_parts, function:tier3_parts, function:tier3_frames, class:JoinParts, method:ingredient_parts, method:join_parts (the engine, the steps and the assembler of a tier: read by the build and by the plan of every place), pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (stores the table of a plot with tier-3 steps by its key, D-0343), function:tier3_path_for, constant:TIER3_KEY_META, function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies, exception:StoredFileMissing, method:file_place (the usual place of a dataset file, without the mapping: Data Import reads its format and the tables that share it), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
 # mirrors: libs/transformer/tests/debug_assembler.py
-# consumes: libs/utils/src/utils/id_completion.py (participants, complete_table, read_ids, build_report, plan_material), app/modules/cache_keys.py (canonical_hash: the key of the ids memo), app/modules/build_failure.py (the plain error of a build that failed: table, tier, step), libs/ingestion/src/ingestion/ingestor.py, libs/utils/src/utils/recipe_tiers.py (collection_body, audit_step_places), app/modules/engine_registry.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, app/modules/cache_keys.py (collection_tier2_key: the one place that makes the tier-2 key; ENGINE_CACHE_VERSION: the mark written into each stored table; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
+# consumes: app/modules/data_store.py (SessionFile: a table of the per-session mapping), libs/utils/src/utils/id_completion.py (participants, complete_table, read_ids, build_report, plan_material), app/modules/cache_keys.py (canonical_hash: the key of the ids memo), app/modules/build_failure.py (the plain error of a build that failed: table, tier, step), libs/ingestion/src/ingestion/ingestor.py, libs/utils/src/utils/recipe_tiers.py (collection_body, audit_step_places), app/modules/engine_registry.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, app/modules/cache_keys.py (collection_tier2_key: the one place that makes the tier-2 key; ENGINE_CACHE_VERSION: the mark written into each stored table; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
 # consumed_by: app/modules/plan_composer.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
 # doc: .claude/knowledge/dependency_index.md
 # @end_deps
@@ -19,6 +19,7 @@ from utils.id_completion import IdReport, Participant, TableIds, build_report, c
 from ingestion.ingestor import DataIngestor, find_dataset_file
 from transformer.anchor import read_anchor_if_key, write_anchor
 from app.modules.engine_registry import data_entry
+from app.modules.data_store import SessionFile
 from app.modules.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
 from utils.recipe_tiers import audit_step_places, collection_body, plot_entry
 from app.modules.cache_keys import (CACHE_VERSION_META, DataAnalysisRecipeKeys, canonical_hash, ENGINE_CACHE_VERSION, LoadedDataAnalysisRecipe, collection_tier2_key,
@@ -65,6 +66,18 @@ class JoinParts:
     ingredient_ids: list
     assembler: Any
     new_assembler: Callable[[], Any]
+
+
+class StoredFileMissing(IngestionError):
+    """A table of the per-session mapping whose copy in the app's store is gone (deleted outside the app). Told plainly wherever the table is read; the recipe's own
+    file is never read in its place (that would change the data of the session in silence). PROVISIONAL wording."""
+
+    def __init__(self, ds_id: str, stored: SessionFile):
+        self.ds_id, self.stored = ds_id, stored
+        super().__init__(
+            f"The data of the table '{ds_id}' in this session is the copy the app kept of the uploaded file '{stored.original_name or stored.rel}' "
+            f"(data_hashed/{stored.rel}), and that copy is no longer there: it was deleted outside the app.",
+            tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the recipe's own data.")
 
 
 @dataclass(frozen=True)
@@ -171,6 +184,34 @@ class DataOrchestrator:
         self.ingestor = DataIngestor(data_dir=str(raw_data_dir))
         # The ids of a table as read, kept by what decides them (the bytes of its file and its declarations of the ids): see `_ids_of`. In memory only.
         self._ids_memo: dict[tuple, TableIds] = {}
+        # THE PER-SESSION MAPPING (S5, `.claude/design/session_register.md` section 5; D-0720): {recipe id: {table: SessionFile}}, the tables this view reads from the
+        # app's store (`app/modules/data_store.py`) instead of their usual place. Set by an upload (Data Import, after its check) and by a Restore (from the register of
+        # the session); a table that is not in it is read as before. One orchestrator is made per browser session (`app/src/server.py`), so each view reads its own
+        # session's data: two tabs on one recipe with different uploads do not disturb each other. In memory only: a new page reads the recipe's own data until a
+        # session is restored.
+        self._session_files: dict[str, dict[str, SessionFile]] = {}
+
+    def session_files(self, data_analysis_recipe_id: str | None) -> dict[str, SessionFile]:
+        """{table: SessionFile} this view reads from the store for a recipe (a copy: changing it changes nothing)."""
+        return dict(self._session_files.get(data_analysis_recipe_id or "", {}))
+
+    def forget_copies(self, rels) -> list[str]:
+        """Drop from the mapping every table whose copy is one of `rels` (places in the store that were deleted with their session); returns the recipes whose
+        mapping changed. Such a table is read from its usual place again: the caller tells the user and refreshes the view."""
+        gone, changed = set(rels), []
+        for recipe_id, files in list(self._session_files.items()):
+            kept = {table: f for table, f in files.items() if f.rel not in gone}
+            if kept != files:
+                changed.append(recipe_id)
+                self.set_session_files(recipe_id, kept)
+        return changed
+
+    def set_session_files(self, data_analysis_recipe_id: str, files: dict[str, SessionFile] | None) -> None:
+        """Replace the whole mapping of a recipe (a Restore: the session's own data, nothing of the view before). Empty or None: the recipe is read from its usual places."""
+        if files:
+            self._session_files[data_analysis_recipe_id] = dict(files)
+        else:
+            self._session_files.pop(data_analysis_recipe_id, None)
 
     def import_data_dir(self, data_analysis_recipe_id: str | None) -> Path | None:
         """The data folder of a recipe that was imported from a bundle, or None for any other recipe."""
@@ -179,16 +220,25 @@ class DataOrchestrator:
         folder = self.imports_dir / data_analysis_recipe_id / IMPORT_DATA_FOLDER
         return folder if folder.is_dir() else None
 
-    def locate_dataset_file(self, data_analysis_recipe_id: str | None, ds_id: str, ds_schema: dict) -> Path | None:
+    def locate_dataset_file(self, data_analysis_recipe_id: str | None, ds_id: str, ds_schema: dict, *, session: bool = True) -> Path | None:
         """The ONE place that decides which file holds a dataset; reading and hashing both use the answer.
 
+        - a table of the per-session mapping (S5; `session` True, the default): the copy the app kept of the file uploaded for it (`data_hashed/`), whatever the
+          deployment and the recipe say; a copy that is gone raises `StoredFileMissing`, it is never replaced in silence by the recipe's own file;
         - a recipe imported from a bundle: `<dataset id>.tsv|.parquet` in the folder of that import; the recipe's own
           path and `raw_data` are never consulted (the data of an import is only what the bundle carried);
         - `data_lookup: by_dataset_id` (production): `<dataset id>.tsv|.parquet` in `raw_data`, the recipe's path ignored;
         - `data_lookup: data_analysis_recipe_paths` (development): the recipe's `source.path` when it names a file; a
           schema without a path is found by id in `raw_data`.
-        Returns None when there is no such file; raises IngestionError when one id has both a .tsv and a .parquet.
+        Returns None when there is no such file; raises IngestionError when one id has both a .tsv and a .parquet. `session` False: the usual place only (the
+        recipe's place, what `file_place` names).
         """
+        if session:
+            stored = self._session_files.get(data_analysis_recipe_id or "", {}).get(ds_id)
+            if stored is not None:
+                if not stored.path.is_file():
+                    raise StoredFileMissing(ds_id, stored)
+                return stored.path
         imported = self.import_data_dir(data_analysis_recipe_id)
         if imported is not None:
             return find_dataset_file(imported, ds_id)
@@ -205,15 +255,16 @@ class DataOrchestrator:
         return None
 
     def file_place(self, data_analysis_recipe_id: str | None, ds_id: str, ds_schema: dict) -> Path | None:
-        """Where the file of a dataset is, or where a file must be written so that `locate_dataset_file` finds it: the Data Import panel writes
-        exactly here, so what it writes is what the app reads (never a second rule for the place).
+        """The usual place of the file of a dataset: the file there, or where it is expected when there is none (the data check tells a missing file from a
+        wrong one by it; Data Import reads from it the format of the table and which tables share one file). The per-session mapping is NOT consulted: this
+        is the recipe's place, never a copy in the store. Nothing is ever written here (S5: an upload is kept in the store, D-0720).
 
         The file `locate_dataset_file` names when there is one; else the recipe's `source.path` (development lookup); else `<dataset id>.tsv` in
         `raw_data`. None for a recipe imported from a bundle: the data of an import is only what its bundle carried (see `_read_source`).
         Raises IngestionError when one id has both a .tsv and a .parquet."""
         if self.import_data_dir(data_analysis_recipe_id) is not None:
             return None
-        located = self.locate_dataset_file(data_analysis_recipe_id, ds_id, ds_schema)
+        located = self.locate_dataset_file(data_analysis_recipe_id, ds_id, ds_schema, session=False)
         if located is not None:
             return located
         return self._declared_path(ds_schema) or Path(self.raw_data_dir) / f"{ds_id}.tsv"

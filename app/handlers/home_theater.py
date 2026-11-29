@@ -1390,7 +1390,7 @@ def define_server(input, output, session, *,
 
         # D-0760, D-0763, D-0764: the recipe is fine; its data is not usable (a file is missing, or a file is refused): say which file and what is wrong, build and
         # read nothing. The data is checked now, when the recipe is chosen (D-0768); the user can go back to the empty choice and choose another recipe (D-0765).
-        _data = bootloader.data_status(_open_recipe)
+        _data = bootloader.data_status(_open_recipe, orchestrator.session_files(_open_recipe))      # S5: as this view reads it
         if not _data.usable:
             return ui.div(
                 ui.tags.h5("This data analysis recipe has no usable data yet", class_="mb-2"),
@@ -2022,15 +2022,16 @@ def define_server(input, output, session, *,
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not data_analysis_recipe_id:
             return
+        if data_refresh_trigger is not None:
+            data_refresh_trigger.get()      # S5: an upload or a Restore changes which files this view reads (the per-session mapping of the orchestrator): look again
         try:
             from app.modules.session_manager import SessionManager as _SM
-            from app.modules.session_manager import extract_primary_keys, data_source_of, found_on_disk_notice
-            source_files = orchestrator.get_source_files(data_analysis_recipe_id)
+            from app.modules.session_manager import extract_primary_keys, data_source_of, files_now, found_on_disk_notice
+            from app.modules.data_store import session_intake
             # One read of the data files gives both the batch hash and the per-file hashes the Restore compares (G1: a session is restored only on its own data).
-            from app.modules.cache_keys import batch_hash_of as _batch_hash_of, dataset_file_hashes as _file_hashes
-            _hashes = _file_hashes(source_files) if source_files else {}
-            new_dbh = _batch_hash_of(_hashes) if source_files else ""
-            new_data_files = {k: {"path": str(v), "sha256": _hashes[k]} for k, v in (source_files or {}).items()}
+            from app.modules.cache_keys import batch_hash_of as _batch_hash_of
+            new_data_files = files_now(orchestrator, data_analysis_recipe_id)
+            new_dbh = _batch_hash_of({k: v["sha256"] for k, v in new_data_files.items()}) if new_data_files else ""
             data_analysis_recipe_path = bootloader.get_location("data_analysis_recipes") / f"{data_analysis_recipe_id}.yaml"
             new_msig = _SM.compute_data_analysis_recipe_sha256(data_analysis_recipe_path) if data_analysis_recipe_path.exists() else ""
             new_pks = extract_primary_keys(active_cfg().raw_config)
@@ -2057,11 +2058,13 @@ def define_server(input, output, session, *,
             new_session_id, register = "", None
             if new_msig and new_dbh and session_manager is not None:
                 try:
-                    # S4: where the files came from, recorded in the register: opened at the recipe's place, delivered by a pipeline or carried by a bundle, unless Data Import noted an upload
-                    # (`data_intake`, used for a file only while the file on disk still has the hash noted at the Apply).
+                    # S4: where the files came from, recorded in the register: opened at the recipe's place, delivered by a pipeline or carried by a bundle, unless this view reads
+                    # a copy the app kept of an upload (S5: the per-session mapping of THIS recipe, used for a file only while the file read still has that hash; the record of
+                    # an upload therefore never labels a table of another recipe, finding F4 of the S4 review).
                     register = session_manager.ensure_register(data_analysis_recipe_id, new_msig, new_data_files, prefer=cur.get("session_id") or None,
                                                            recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None),
-                                                           source=data_source_of(orchestrator, data_analysis_recipe_id), intake=cur.get("data_intake") or None)
+                                                           source=data_source_of(orchestrator, data_analysis_recipe_id),
+                                                           intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None)
                     new_session_id = (register or {}).get("session_id", "")
                     if session_manager.found_on_disk:
                         # S4: a file at the recipe's place is not the one an earlier session was made on: said once, in the user's words (name and date first); the event is in the new session
@@ -3213,6 +3216,8 @@ def define_server(input, output, session, *,
         session_processing_issues=session_processing_issues,
         recipe_raw=_recipe_raw,
         recipe_plans=_recipe_plans,
+        orchestrator=orchestrator,
+        data_refresh_trigger=data_refresh_trigger,
     )
 
     # ── Phase 25-F: Data Import panel ────────────────────────────────────────

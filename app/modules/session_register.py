@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
 
 # @deps
-# provides: constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
@@ -121,8 +121,9 @@ def describe_files(files: Mapping, *, source: str | None = None, intake: Mapping
     Recorded per file: `original_name` (the name of the file on disk, or the name the user uploaded when `intake` says so), `date` (the day the file was LAST MODIFIED on disk, as found:
     for an uploaded file it is the day the app wrote it), `size`, `sha256`, `source` (see `SOURCES`; None when not known) and `recorded_at` (the MOMENT this record was made, UTC: not the file's date).
 
-    `intake` is what Data Import noted after an Apply that passed the check: `{table: {"sha256", "original_name", "source"}}`. It is used for a table only when the file now on disk still has
-    that sha256 (an upload that was changed again by hand is not labelled as an upload). A path that is not there gives no date and no size.
+    `intake` is what this view reads from the app's store (S5: the per-session mapping, `{table: {"sha256", "original_name", "source", "store_path"}}`). It is used for a table only when
+    the file read still has that sha256 (a copy changed by hand is not labelled as an upload); then the record also carries `store_path`, the place of the copy in the store. A path that is
+    not there gives no date and no size.
     """
     now = now or now_iso()
     out = {}
@@ -133,6 +134,8 @@ def describe_files(files: Mapping, *, source: str | None = None, intake: Mapping
         taken = bool(noted) and bool(sha) and noted.get("sha256") == sha
         rec: dict = {"original_name": (noted.get("original_name") if taken else None) or Path(str(entry.get("path") or "")).name, "date": None, "size": None, "sha256": sha,
                      "source": (noted.get("source") if taken else None) or source, "recorded_at": now}
+        if taken and noted.get("store_path"):
+            rec["store_path"] = noted["store_path"]
         path = entry.get("path")
         if path and Path(path).exists():
             stat = Path(path).stat()
@@ -162,7 +165,10 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
 
 
 def _metadata_record(version_id: str, record: dict, now: str) -> dict:
-    return {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256", "source")}}
+    out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256", "source")}, "stored": bool(record.get("store_path"))}
+    if record.get("store_path"):
+        out["store_path"] = record["store_path"]      # S5: the place of the copy the app kept of this version (`data_store`)
+    return out
 
 
 LABEL_MAX = 120      # PROVISIONAL: the longest default label
@@ -190,7 +196,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
     `label` None: the default label (`default_label` of `recipe_name`, else the recipe id, and the main files); "" is a label the user chose to leave empty."""
     now = now or now_iso()
     described = describe_files(files, source=source, intake=intake, now=now)
-    main = {t: {**described[t], "stored": False} for t in main_tables(described)}      # `stored`: a copy is kept in the app's store (not built: slice of the store, so it is False)
+    main = {t: {**described[t], "stored": bool(described[t].get("store_path"))} for t in main_tables(described)}      # `stored`: the session reads a copy the app kept (S5, `store_path`)
     register: dict = {
         "schema_version": SESSION_FORMAT_VERSION,
         "session_id": session_id or new_session_id(),
@@ -213,7 +219,39 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         register["current_metadata_version"] = "m1"
     register["label"] = default_label(recipe_name or recipe_id, main) if label is None else label
     add_event(register, "created", now, metadata_version=register["current_metadata_version"])
+    kept = [t for t, rec in main.items() if rec.get("stored")] + ([METADATA_ID] if (current_metadata(register) or {}).get("stored") else [])
+    if kept:
+        _event_data_kept(register, kept, now)
     return register
+
+
+def _event_data_kept(register: dict, tables: list[str], now: str | None = None) -> None:
+    """The event `data_kept` (S4 named it; S5 writes it for an upload): which tables the session reads from a copy the app kept, by name and date first."""
+    words = []
+    for table in tables:
+        rec = current_metadata(register) if table == METADATA_ID else ((register.get("main_data") or {}).get("files") or {}).get(table)
+        words.append(f"{table}: {file_words(rec)}")
+    add_event(register, EVENT_DATA_KEPT, now, tables=list(tables), detail="kept by the app: " + "; ".join(words))
+
+
+def note_stored(register: dict, intake: Mapping | None, now: str | None = None) -> list[str]:
+    """Record that the session now reads a copy the app kept of a file it already recorded with the SAME hash (the same bytes uploaded again: the session is
+    the same, M727, and from now on its data is kept). Returns the tables recorded; writes the event `data_kept` for them. A file of another hash is not this
+    session's data and is never recorded here."""
+    marked = []
+    for table, rec in ((register.get("main_data") or {}).get("files") or {}).items():
+        noted = (intake or {}).get(table) or {}
+        if not rec.get("stored") and noted.get("store_path") and noted.get("sha256") == rec.get("sha256"):
+            rec["stored"], rec["store_path"] = True, noted["store_path"]
+            marked.append(table)
+    meta = current_metadata(register)
+    noted = (intake or {}).get(METADATA_ID) or {}
+    if meta is not None and not meta.get("stored") and noted.get("store_path") and noted.get("sha256") == meta.get("sha256"):
+        meta["stored"], meta["store_path"] = True, noted["store_path"]
+        marked.append(METADATA_ID)
+    if marked:
+        _event_data_kept(register, marked, now)
+    return marked
 
 
 def current_metadata(register: dict) -> dict | None:

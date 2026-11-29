@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (Q-038 updated after the review; Q-039 added, the logs setting); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; a line added to Q-036; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -54,11 +54,17 @@ Counts: group 1 = 3 (Q-036, Q-037, Q-038), HOME = 14 (Q-007 to Q-019, Q-034), GA
 ### Q-038. Which data problems make a recipe wait for its data, and which refuse it?
 - **What.** With the split of the checks (D1, built on branch `task/d1-d2-checks-split`, not merged), a recipe whose structure is right is listed even when its data is not usable. It shows what is missing and opens by itself when the data appears (about 2 seconds, no restart). As built, EVERY data problem makes it wait: a missing file, and also a value that does not fit its type, or a wrong column, each with its reason. Only a recipe that cannot be loaded at all (a missing include, a YAML error) or fails its structure check is removed from the list.
 - **Why it matters.** It decides whether a recipe can disappear from the list because of its data, and whether a wrong file is shown as an error at once.
+- **What the review found.**
+  - A wrong column, a wrong type or a bad value is a fault in the recipe or in the file. A restart does not cure it, and neither does waiting. Only a corrected file does.
+  - As built, such a recipe shows the sentence "HOME opens the recipe by itself when the data is found", which is misleading in that case.
+  - It also shows a yellow note instead of the red "not available" with its contact.
+  - The rule (ADR-094, the recipe rules section 11a) still says that a recipe whose data check fails is refused. Option (a) changes that rule; option (b) keeps it.
+  - The two broken test recipes the tester uses (a wrong column, a broken header) are now listed and waiting instead of refused with their reason, and their test fails.
 - **Options.**
   - a. As built: every data problem waits, with its reason. Pro: a recipe never disappears because of its data; the user sees why. Con: a recipe with broken data stays in the list until it is fixed.
-  - b. Only a MISSING file waits; a file that is there but wrong (bad value, wrong type) refuses the recipe with its reason, as before. Pro: a wrong file is flagged as an error at once. Con: the recipe leaves the list until the file is fixed, and a later upload of a good file does not bring it back by itself unless the poll also covers that case.
-- **Recommendation.** a, because the data comes after the recipe (upload), and the empty state already says plainly what is wrong.
-- **Waits for it.** The merge of D1 + D2. It is built as (a); (b) would be a small change.
+  - b. Only a MISSING file waits; a file that is there but wrong (bad value, wrong type) refuses the recipe with its reason, as before. Pro: a wrong file is flagged as an error at once. Con: a recipe refused for a bad file comes back by itself only if the 2-second check also watches the files of refused recipes. This is a small addition, and it would be built with (b).
+- **Recommendation (changed after the review).** b. A missing file is the normal case before an upload, and waiting is right for it. A wrong file is an error that waiting does not cure: showing it at once as an error, with its reason and contact, tells the user the truth. It also keeps the rule that is already decided (ADR-094). The earlier recommendation was a.
+- **Waits for it.** The merge of D1 + D2. It is built as (a); (b) would be a small change. The other findings of the review are being fixed now; this answer is the last thing before the merge.
 
 **Other choices of D1 + D2, PROVISIONAL, for your information (no answer needed unless you disagree):**
 - The data check runs at start and when the 2-second poll sees a data file change. It is not tied to an upload yet (the upload slices are not built).

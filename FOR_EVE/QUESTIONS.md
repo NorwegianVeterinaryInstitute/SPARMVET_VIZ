@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (scribe, seventh batch: Q-007 answered (D-0790); Q-043 decided in part (D-0787 to D-0789), c and d with the review session (channel M744); scribe, sixth batch: Q-019 study block added and Q-043 point d added; scribe, fifth batch: Q-014 answered and removed (D-0784); Q-043 added to section 1; Q-007 mechanic D-0782 and D-0783, point c open; Q-019 D-0785; Q-034 parked D-0786; scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 evening (scribe: Q-043 closed; layout B recorded, D-0801); 2026-11-29 (scribe, seventh batch: Q-007 answered (D-0790); Q-043 decided in part (D-0787 to D-0789), c and d with the review session (channel M744); scribe, sixth batch: Q-019 study block added and Q-043 point d added; scribe, fifth batch: Q-014 answered and removed (D-0784); Q-043 added to section 1; Q-007 mechanic D-0782 and D-0783, point c open; Q-019 D-0785; Q-034 parked D-0786; scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -37,6 +37,8 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-007 the reason box and "Add to audit pipeline": right panel (b): D-0778; the right panel per tier and the one-place-at-a-time rule: D-0779, D-0780; the mechanic of "User verified" and "Add" is open (see Q-007).
 - Q-007 point c, the removal helper finds the other places of a decision by the step id the app writes (`audit_<8 hex>_<k>`); the reason stays the step's `comment`; no `audit_comment` field: D-0790 (her answer "yes to the proposal", 2026-11-29).
 - Q-043 the wording "no hit", "Not Found" and "no hit" shown together, and bars counting only detected hits: D-0787 to D-0789 (points a, b; c and d are with the review session, channel M744).
+- Q-043 a and b: D-0787, D-0788, D-0789; the counting of the multi-resistance plots (samples, 3 categories; replaces "bar plots count only detected hits"): D-0792 to D-0794. Q-043 c (recipes): decided through the review session, channel M745 to M752, and the layout D-0801. Q-043 d (virulence genes): postponed until after the demo: D-0797.
+- The layout of the demo and test data (channel M753): B, one set in `testing/`: D-0801.
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -47,15 +49,13 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 1 (Q-043), HOME = 5 (Q-017 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 20.
+Counts: group 1 = 0, HOME = 5 (Q-017 to Q-019, Q-034, Q-042), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 19.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-### Q-043. How the demo figures show a sample with no hit above the thresholds
-- **Decided 2026-11-29** (ledger D-0787, D-0788, D-0789): the line of a sample with no hit above the thresholds says "no hit"; "Not Found" (absent from the ResFinder file) and "no hit" are shown together (one category, for example one heatmap tile); the bar plots count only detected hits.
-- **Being reviewed with you through the review session** (channel M744): c, one ST22 recipe merged into the most complete and all recipes cleaned; d, the virulence genes (filters like the AMR genes, or one column with the list of genes).
+(none open: 2026-11-29)
  
    
  

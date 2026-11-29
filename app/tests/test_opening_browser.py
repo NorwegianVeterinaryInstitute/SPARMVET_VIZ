@@ -10,8 +10,8 @@ What a person sees, and is proved here:
   opening is done; the theater waits and then shows the plots;
 - after the opening every table is stored (files by key) and choosing another plot builds nothing: no file of the store is written and the server prints no build;
 - a second visit (a new page, the same app) builds nothing and draws nothing again;
-- a recipe with a plot that cannot be drawn is not used: the page falls back to the healthy recipe, says why, says that HOME switched (also when the refusal
-  comes on the very first screen), and the server did not crash.
+- a recipe with a plot that cannot be drawn stays in the list and stays the recipe HOME shows (D-0766: it may be a problem of the data, not a bug of the recipe);
+  the page names the plot and the reason, and the server did not crash.
 
 Flags: SPARMVET_APP_FEATURES=qa (`ghost_save` off), SPARMVET_DATA_ANALYSIS_RECIPE=the staged recipe, one app per test. NOT covered: the wording of the progress
 line in a narrow window, the memory and the time of a large recipe (measured in `tmpAI`, see the report), two sessions that open the same recipe at the same time,
@@ -110,22 +110,22 @@ def test_a_second_visit_builds_nothing_and_draws_nothing_again(page: Page, brows
         assert g.server_errors(log) == []
 
 
-def test_a_recipe_with_a_plot_that_cannot_be_drawn_is_not_used_and_the_page_says_why(page: Page, tmp_path):
+def test_a_recipe_with_a_plot_that_cannot_be_drawn_stays_listed_and_the_page_names_the_plot_and_the_reason(page: Page, tmp_path):
+    """D-0766. MUTATION: an opening that rejects the recipe again makes HOME fall back to the other recipe and this fails."""
     with g.running_app(tmp_path) as (url, log):
         plot = g.WORK / "recipes" / g.STAGE / "plots" / "MLST_counts_bar.yaml"
         plot.write_text(plot.read_text().replace("x: sequence_type", "x: no_such_column"))   # passes the load gate: the data check does not draw plots
         page.goto(url)
         page.wait_for_selector("#sidebar_nav", timeout=60_000)
         wait_shiny(page, 240_000)
-        page.wait_for_function(
-            f"() => document.querySelector('#data_analysis_recipe_id') && document.querySelector('#data_analysis_recipe_id').value === '{g.OTHER}'", timeout=240_000)
-        assert g.selector_value(page) == g.OTHER, "HOME fell back to the healthy recipe"
+        toast = page.locator(".shiny-notification").filter(has_text="Plot 'mlst_bar'")
+        expect(toast).to_have_count(1, timeout=240_000)                   # the report names the plot ...
+        expect(toast).to_contain_text("no_such_column")                     # ... and the reason (the column)
+        expect(toast).to_contain_text("problem of the data file")           # and says it may be the data, not the recipe
+        assert g.selector_value(page) == g.STAGE, "HOME stays on the recipe: it is not a bug of the recipe"
+        assert g.STAGE in g.selector_options(page) and g.OTHER in g.selector_options(page)
         notes = page.locator("#recipe_gate_notes_ui")
-        expect(notes).to_contain_text(g.STAGE, timeout=30_000)          # the recipe is listed with the ones HOME does not use
-        expect(notes).to_contain_text("Plot 'mlst_bar'", timeout=30_000)  # the reason names the plot
-        expect(notes).to_contain_text("no_such_column", timeout=30_000)   # and the column
-        # the user is told that HOME switched, never switched silently (ADR-104): the recipe that was open on the first screen is named
-        expect(notes).to_contain_text(f"'{g.STAGE}' was open and no longer passes its checks: HOME shows '{g.OTHER}' instead.", timeout=30_000)
+        expect(notes).not_to_contain_text("unavailable")
         assert g.server_errors(log) == []
 
 

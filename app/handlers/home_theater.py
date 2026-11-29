@@ -60,7 +60,7 @@ from app.modules.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice, notice_after_data_change
-from app.modules.data_analysis_recipe_validator import rejected_recipe_text, waiting_recipe_text
+from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, has_plot_steps, has_tier2_steps, plot_badge, view_badge
 from app.modules.opening_build import opening_signature, plot_render_recipe
@@ -1372,6 +1372,13 @@ def define_server(input, output, session, *,
         _open_recipe = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if _open_recipe is None:
             # D2 (D-0741): no recipe is chosen yet; nothing is built or read until the user chooses (PROVISIONAL words)
+            _named_failure = bootloader.named_recipe_failure()   # D-0767: the named recipe has a bug: its error is shown here, no other recipe is opened for the user
+            if _named_failure is not None:
+                return ui.div(
+                    ui.tags.h5("The data analysis recipe named for this deployment has a bug", class_="mb-2"),
+                    ui.tags.p(rejected_recipe_text(*_named_failure), id="home_named_recipe_failure"),
+                    ui.tags.p(NO_RECIPE_LINE, class_="mb-0"),
+                    class_="alert alert-warning m-3", id="home_no_recipe_chosen")
             return ui.div(ui.tags.p(NO_RECIPE_LINE, class_="mb-0"), class_="alert alert-info m-3", id="home_no_recipe_chosen")
         if _open_recipe in bootloader.rejected_data_analysis_recipes:
             return ui.div(
@@ -1380,16 +1387,18 @@ def define_server(input, output, session, *,
                 class_="alert alert-warning m-3",
             )
 
-        # D1 (D-0698): the recipe passes its structure check but its data is not usable yet: say what is missing, build and read nothing
-        if _open_recipe in bootloader.waiting_data_analysis_recipes:
+        # D-0760, D-0763, D-0764: the recipe is fine; its data is not usable (a file is missing, or a file is refused): say which file and what is wrong, build and
+        # read nothing. The data is checked now, when the recipe is chosen (D-0768); the user can go back to the empty choice and choose another recipe (D-0765).
+        _data = bootloader.data_status(_open_recipe)
+        if not _data.usable:
             return ui.div(
                 ui.tags.h5("This data analysis recipe has no usable data yet", class_="mb-2"),
-                ui.tags.p(waiting_recipe_text(_open_recipe, bootloader.waiting_data_analysis_recipes[_open_recipe]), id="home_recipe_waiting_data"),
+                ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe)), id="home_recipe_waiting_data"),
                 class_="alert alert-info m-3",
             )
 
         # D-0326: the tables of the recipe are built and stored by its opening (`opening_handlers`), in one place. This render waits for it and then only reads
-        # the stored tables; a recipe the opening refuses is rejected like one the gate rejects and is shown by the branches above.
+        # the stored tables; a plot the opening cannot draw is told by name with its reason (D-0766) and the recipe stays listed.
         try:
             _opening_signature = opening_signature(_open_recipe, _data_analysis_recipe_keys())
         except Exception:

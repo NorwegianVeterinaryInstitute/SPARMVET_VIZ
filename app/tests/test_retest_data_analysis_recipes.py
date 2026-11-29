@@ -214,9 +214,11 @@ def test_the_load_gate_refuses_the_two_broken_recipes_and_gives_the_reasons_of_t
 
     gate = Bootloader()
 
-    assert sorted(gate.available_data_analysis_recipes) == ["retest_tier2", "retest_top_n_other"]
-    assert sorted(gate.rejected_data_analysis_recipes) == ["retest_bad_select_column", "retest_broken_header"]
-    header = " ".join(gate.rejected_data_analysis_recipes["retest_broken_header"]["problems"])
-    assert "data_schemas.Genes: dataset cannot be loaded" in header and "predicted_phenotype" in header
-    select = " ".join(gate.rejected_data_analysis_recipes["retest_bad_select_column"]["problems"])
-    assert 'data_schemas.Genes: dataset cannot be loaded: unable to find column "phenotype"' in select
+    # D-0760, D-0763: a wrong column or a wrong header is a problem met with the DATA, so the recipes stay in the list; when one is chosen HOME reports the file
+    assert sorted(gate.available_data_analysis_recipes) == sorted(["retest_tier2", "retest_top_n_other", "retest_bad_select_column", "retest_broken_header"])
+    assert gate.rejected_data_analysis_recipes == {}
+    header = " ".join(gate.data_status("retest_broken_header").wrong)
+    assert "is refused" in header and "table 'Genes'" in header and "predicted_phenotype" in header
+    select = " ".join(gate.data_status("retest_bad_select_column").wrong)
+    assert "is refused" in select and 'unable to find column "phenotype"' in select
+    assert gate.data_status("retest_tier2").usable and gate.data_status("retest_top_n_other").usable

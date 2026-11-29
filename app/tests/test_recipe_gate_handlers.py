@@ -1,6 +1,7 @@
 """GATE-GAP-1: what HOME's recipe selector does when the load gate changes (pure parts; the browser tests run the whole)."""
 from types import SimpleNamespace
 
+from app.modules.data_analysis_recipe_validator import DataStatus
 from app.handlers.recipe_gate_handlers import follow_gate, follow_step, gate_notes, notice_after_pick, usable_config
 
 
@@ -39,7 +40,6 @@ def test_the_follower_remembers_into_the_value_the_opening_also_writes(monkeypat
     from app.handlers import recipe_gate_handlers as handlers
     effects = {}
     monkeypatch.setattr(handlers.reactive, "Effect", lambda fn: effects.setdefault(fn.__name__, fn) and fn)
-    monkeypatch.setattr(handlers.reactive, "poll", lambda *a, **k: (lambda fn: fn))
     monkeypatch.setattr(handlers, "render", SimpleNamespace(ui=lambda fn: fn))
     boot = SimpleNamespace(available_data_analysis_recipes={"A": 1}, data_analysis_recipe_gate_version=0)
     shown = reactive.Value(None)
@@ -47,6 +47,57 @@ def test_the_follower_remembers_into_the_value_the_opening_also_writes(monkeypat
     with reactive.isolate():
         effects["_remember_choice"]()
         assert shown.get() == "A"
+
+
+def _handlers_with(monkeypatch, boot, values):
+    """`define_server` over a fake bootloader and fake inputs: returns (the effects by name, the shown recipe, the shared gate version)."""
+    from shiny import reactive
+    from app.handlers import recipe_gate_handlers as handlers
+    effects = {}
+    monkeypatch.setattr(handlers.reactive, "Effect", lambda fn: effects.setdefault(fn.__name__, fn) and fn)
+    monkeypatch.setattr(handlers, "render", SimpleNamespace(ui=lambda fn: fn))
+    shown, version = reactive.Value(None), reactive.Value(0)
+    handlers.define_server(None, lambda fn: fn, None, bootloader=boot, safe_input=lambda i, k, d: values.get(k, d), recipe_gate_version=version, shown_recipe=shown)
+    return effects, shown, version
+
+
+def test_there_is_no_periodic_check_of_the_gate(monkeypatch):
+    """D-0768. MUTATION: putting `reactive.poll` back (the old 2-second poll) makes `define_server` call it and this fails."""
+    from app.handlers import recipe_gate_handlers as handlers
+    def refuse(*a, **k):
+        raise AssertionError("a periodic check was registered")
+    monkeypatch.setattr(handlers.reactive, "poll", refuse, raising=False)
+    boot = SimpleNamespace(available_data_analysis_recipes={"A": 1}, data_analysis_recipe_gate_version=0)
+    _handlers_with(monkeypatch, boot, {"data_analysis_recipe_id": "A"})
+    assert not hasattr(handlers, "POLL_SECONDS")
+
+
+def test_the_gate_is_checked_when_the_user_chooses_or_enters_and_the_version_is_published(monkeypatch):
+    from shiny import reactive
+    calls = []
+    boot = SimpleNamespace(available_data_analysis_recipes={"A": 1}, data_analysis_recipe_gate_version=3,
+                           recheck_changed_data_analysis_recipes=lambda: calls.append(1) or [])
+    effects, _, version = _handlers_with(monkeypatch, boot, {"data_analysis_recipe_id": "A"})
+    with reactive.isolate():
+        effects["_check_gate"]()
+        assert calls == [1] and version.get() == 3
+        boot.data_analysis_recipe_gate_version = 4
+        effects["_check_gate"]()
+        assert calls == [1, 1] and version.get() == 4
+
+
+def test_going_back_to_the_empty_choice_forgets_the_recipe_shown(monkeypatch):
+    """D-0765: the user chose nothing again, so HOME shows no recipe; the notes under the selector stop speaking of the earlier one."""
+    from shiny import reactive
+    boot = SimpleNamespace(available_data_analysis_recipes={"A": 1}, data_analysis_recipe_gate_version=0)
+    values = {"data_analysis_recipe_id": "A"}
+    effects, shown, _ = _handlers_with(monkeypatch, boot, values)
+    with reactive.isolate():
+        effects["_remember_choice"]()
+        assert shown.get() == "A"
+        values["data_analysis_recipe_id"] = ""
+        effects["_remember_choice"]()
+        assert shown.get() is None
 
 
 def test_the_notes_list_the_unavailable_recipes_the_reason_the_contact_and_the_replacement():
@@ -61,7 +112,7 @@ def test_the_notes_are_empty_when_everything_passes():
 
 
 def test_a_recipe_that_is_not_available_gives_an_empty_stand_in_and_is_never_read():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"))
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name: DataStatus())
     called = []
     for recipe in ("gone", None):
         assert usable_config(boot, recipe, lambda p: called.append(p)).raw_config == {}
@@ -69,7 +120,7 @@ def test_a_recipe_that_is_not_available_gives_an_empty_stand_in_and_is_never_rea
 
 
 def test_a_recipe_broken_since_the_last_check_gives_an_empty_stand_in():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"))
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name: DataStatus())
 
     def load(path):
         raise ValueError("cannot be loaded")
@@ -78,7 +129,7 @@ def test_a_recipe_broken_since_the_last_check_gives_an_empty_stand_in():
 
 
 def test_an_available_recipe_is_read():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"))
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name: DataStatus())
     assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1}))).raw_config == {"k": 1}
 
 
@@ -96,7 +147,7 @@ def _ticks(steps, notice=None):
 
 
 def test_the_notice_stays_over_later_polls_while_the_recipe_that_was_left_is_still_failing():
-    """The bug: the next poll saw the selector on a valid recipe and cleared the notice, so the reason showed for about 2 s."""
+    """The bug: the next check saw the selector on a valid recipe and cleared the notice, so the reason showed for about 2 s."""
     ticks = [(["b"], "x", "x"),          # the gate drops x: the selector moves to b
              (["b"], "b", "x"),          # a later version bump (another recipe changed), selector on b
              (["b", "c"], "b", "b"),
@@ -172,19 +223,27 @@ def test_d2_leaving_the_prompt_for_a_recipe_is_not_a_replacement():
     assert notice_after_pick(None, "a", "", {"a": "x"}) == (None, False)
 
 
-def test_d1_a_listed_recipe_whose_data_is_not_usable_yet_is_never_read():
-    """D1: the recipe is listed and chosen, but nothing is read from it: the stand-in is empty and the loader is not called."""
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, waiting_data_analysis_recipes={"ok": {"problems": ["x"]}},
+def test_d1_a_listed_recipe_whose_data_is_not_usable_is_never_read():
+    """The recipe is listed and chosen, but its data is missing or refused: nothing is read from it, the stand-in is empty and the loader is not called."""
+    status = {"ok": DataStatus(missing=("The file 'x' is needed for the table 'A' and is not there.",))}
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, data_status=lambda name: status[name],
                            get_location=lambda k: __import__("pathlib").Path("/x"))
     called = []
     assert usable_config(boot, "ok", lambda p: called.append(p)).raw_config == {}
     assert called == []
-    boot.waiting_data_analysis_recipes = {}            # its data is found: it is read as before
+    status["ok"] = DataStatus(wrong=("The file 'x' (table 'A') is refused: a column is not found.",))
+    assert usable_config(boot, "ok", lambda p: called.append(p)).raw_config == {} and called == []
+    status["ok"] = DataStatus()            # its data is found: it is read as before
     assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1}))).raw_config == {"k": 1}
 
 
-def test_d1_the_notes_name_the_waiting_recipes_and_the_warnings():
-    notes = str(gate_notes({}, {}, None, {"late": {"problems": ["dataset cannot be loaded: no file"]}}, {"empty": ["The table 'A' has no rows."]}))
-    assert "Waiting for data" in notes and "late" in notes and "dataset cannot be loaded" in notes
-    assert "Warnings about the data" in notes and "has no rows" in notes
+def test_d1_the_notes_name_the_warnings_of_the_data_and_never_tell_a_data_problem():
+    notes = str(gate_notes({}, {}, None, {"empty": ["The table 'A' has no rows."]}))
+    assert "Warnings about the data" in notes and "has no rows" in notes and "empty" in notes
     assert "Waiting for data" not in str(gate_notes({}, {}, None))
+    assert "opens by itself" not in notes
+
+
+def test_d2_the_prompt_is_kept_for_any_user_who_went_back_to_it_also_when_a_recipe_was_named():
+    """D-0765: the user can always go back to the empty choice and choose another recipe; the gate does not move them off it."""
+    assert follow_step(["a", "b"], "", "a", None, keep_empty=True) == (["a", "b"], "", None, False)

@@ -25,8 +25,8 @@ def initial_recipe(selector_visible: bool, run_name: str | None, deployment_reci
     """The recipe HOME opens with, or None for "no recipe chosen".
 
     - a recipe named by the run (`SPARMVET_DATA_ANALYSIS_RECIPE`), else by the deployment: that one, if it is available. A named recipe that
-      failed its structure check is not opened and not hidden behind another silently: with a visible selector the first available recipe opens
-      (ADR-094, unchanged: the notes under the selector say the named one is unavailable), with a hidden one the bootloader has stopped before;
+      failed its structure check is not opened and not replaced by another one (D-0767): with a visible selector HOME opens on the empty choice and shows
+      the error of the named recipe, with a hidden one the bootloader has stopped before;
     - nothing named and the selector visible: None (the user chooses);
     - nothing named and the selector hidden: the first available recipe (unchanged; the bootloader refuses this case before it gets here).
     """
@@ -35,7 +35,7 @@ def initial_recipe(selector_visible: bool, run_name: str | None, deployment_reci
     if named:
         if named in available:
             return named
-        return available[0] if selector_visible and available else None
+        return None   # D-0767: no other recipe is picked for the user
     if selector_visible:
         return None
     return available[0] if available else None

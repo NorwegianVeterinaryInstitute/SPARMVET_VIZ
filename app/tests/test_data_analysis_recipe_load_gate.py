@@ -54,7 +54,7 @@ def test_a_recipe_that_fails_structure_is_excluded_and_recorded(tmp_path, monkey
     assert any("analysis_groups" in p for p in b.rejected_data_analysis_recipes["broken"]["problems"])
 
 
-def test_a_recipe_whose_data_is_missing_is_listed_and_waits_for_its_data(tmp_path, monkeypatch):
+def test_a_recipe_whose_data_is_missing_is_listed_and_its_missing_file_is_named_when_it_is_chosen(tmp_path, monkeypatch):
     """The recipe is a valid format 1 recipe (the checker accepts it); only its data is wrong: the file is not there."""
     dep, root = _deployment(tmp_path)
     recipe = tiny_recipe("mismatched", data_path="./assets/test_data/tiny/does_not_exist.tsv")
@@ -63,12 +63,13 @@ def test_a_recipe_whose_data_is_missing_is_listed_and_waits_for_its_data(tmp_pat
 
     b = Bootloader()
 
-    # D1 (D-0698): the structure check alone decides the listing; the data check only says the recipe waits for its data
+    # D-0760, D-0764: the structure check alone decides the listing; the data of a recipe never removes it. What is missing is told when the recipe is chosen.
     assert "mismatched" in b.available_data_analysis_recipes
     assert "mismatched" not in b.rejected_data_analysis_recipes
-    problems = b.waiting_data_analysis_recipes["mismatched"]["problems"]
-    assert any("cannot be loaded" in p or "dataset" in p for p in problems)
-    assert not any("[" in p[:6] for p in problems)  # no checker code: the form was accepted, the data check said the data is not usable
+    status = b.data_status("mismatched")
+    (missing,) = status.missing
+    assert "does_not_exist.tsv" in missing and "is not there" in missing and status.wrong == ()
+    assert not any("[" in p[:6] for p in status.missing)  # no checker code: the form was accepted, the data check said the file is not there
 
 
 def test_a_recipe_in_an_old_form_is_excluded_with_the_code_and_the_fix_of_the_checker(tmp_path, monkeypatch):
@@ -121,9 +122,9 @@ def test_contact_resolution_is_none_when_nothing_is_configured(tmp_path, monkeyp
     assert b.rejected_data_analysis_recipes["broken"]["contact"] is None
 
 
-def test_rejected_default_falls_through_to_a_valid_recipe_when_selector_visible(tmp_path, monkeypatch):
+def test_rejected_default_opens_the_empty_choice_and_no_other_recipe_when_selector_visible(tmp_path, monkeypatch):
     """The operator named a default that exists but fails the gate; selector is visible
-    (the default here), so HOME must not crash and must not silently open the broken one."""
+    (the default here), so HOME must not crash, must not silently open the broken one and must not pick another recipe for the user (D-0767)."""
     dep, root = _deployment(tmp_path, default_data_analysis_recipe="broken")
     (root / "data_analysis_recipes" / "broken.yaml").write_text(_BROKEN_RECIPE.format(name="broken"))
     write_tiny(root / "data_analysis_recipes", tiny_recipe("good"))
@@ -132,7 +133,8 @@ def test_rejected_default_falls_through_to_a_valid_recipe_when_selector_visible(
     b = Bootloader()  # must not raise
 
     assert b.default_data_analysis_recipe_name is None
-    assert b.get_default_data_analysis_recipe() == "good"   # ADR-094 fall-through kept: a NAMED recipe that failed is not hidden by "no recipe chosen"
+    assert b.get_default_data_analysis_recipe() is None     # D-0767: the empty choice, not "good"
+    assert b.named_recipe_failure()[0] == "broken"          # HOME shows the error of the named recipe
 
 
 def test_rejected_default_is_fatal_when_selector_hidden(tmp_path, monkeypatch):

@@ -90,8 +90,8 @@ def test_it_starts_with_no_default_recipe_and_opens_none_until_the_user_chooses(
     assert list(b.recipe_selector_choices(["x"])) == ["", "x"]    # the empty choice with its prompt comes first
 
 
-def test_a_recipe_without_its_data_is_listed_and_waits_with_this_file(tmp_path, monkeypatch):
-    """D1 (D-0698): the demo deployment holds a recipe whose data is uploaded during the demo; it must be selectable, not unlisted."""
+def test_a_recipe_without_its_data_is_listed_and_its_missing_files_are_named_with_this_file(tmp_path, monkeypatch):
+    """D-0760, D-0764: the demo deployment holds a recipe whose data is uploaded during the demo; it must be selectable, not unlisted."""
     recipes = tmp_path / "recipes"
     recipes.mkdir()
     source = REPO / "config" / "data_analysis_recipes" / "pipelines"
@@ -109,8 +109,8 @@ def test_a_recipe_without_its_data_is_listed_and_waits_with_this_file(tmp_path, 
     b = Bootloader()
     assert list(b.available_data_analysis_recipes) == ["1_test_data_ST22_dummy"]
     assert b.rejected_data_analysis_recipes == {}
-    problems = b.waiting_data_analysis_recipes["1_test_data_ST22_dummy"]["problems"]
-    assert any("dataset cannot be loaded" in p for p in problems)
+    status = b.data_status("1_test_data_ST22_dummy")
+    assert status.missing and all("is not there" in p for p in status.missing) and status.wrong == ()
     assert b.get_default_data_analysis_recipe() is None          # and HOME still opens with none chosen
 
 

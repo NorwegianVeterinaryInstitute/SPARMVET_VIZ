@@ -201,7 +201,22 @@ def test_visible_selector_with_the_deployment_naming_a_recipe_opens_it(tmp_path,
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
     assert b.get_default_data_analysis_recipe() == "beta"
-    assert list(b.recipe_selector_choices(["alpha", "beta"])) == ["alpha", "beta"]   # no prompt when a recipe is named
+    assert list(b.recipe_selector_choices(["alpha", "beta"])) == ["", "alpha", "beta"]   # the empty choice is always there (D-0765): the user can go back to it
+    assert b.named_recipe_failure() is None
+
+
+def test_a_named_recipe_with_a_bug_opens_the_empty_choice_with_its_error_and_no_other_recipe(tmp_path, monkeypatch):
+    """D-0767: with the selector visible, a named recipe that has a bug is not replaced by another recipe; HOME opens on the empty choice and shows the error."""
+    dep, root = _deployment(tmp_path, **{"default_app_features": "qa", "default_data_analysis_recipe": "beta"})
+    write_tiny(root / "data_analysis_recipes", tiny_recipe("alpha"))
+    (root / "data_analysis_recipes" / "beta.yaml").write_text("id: beta\n")      # a recipe with a bug: its structure check fails
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    b = Bootloader()
+    assert "alpha" in b.available_data_analysis_recipes and "beta" in b.rejected_data_analysis_recipes
+    assert b.get_default_data_analysis_recipe() is None                              # not "alpha"
+    name, record = b.named_recipe_failure()
+    assert name == "beta" and record["problems"]
+    assert list(b.recipe_selector_choices(list(b.available_data_analysis_recipes)))[0] == ""
 
 
 def test_visible_selector_with_the_run_naming_a_recipe_opens_it_and_the_run_wins(tmp_path, monkeypatch):

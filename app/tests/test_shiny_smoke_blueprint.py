@@ -62,7 +62,7 @@ def _navigate_to_blueprint(page: Page, base_url: str) -> None:
         return
 
     page.goto(base_url)
-    page.wait_for_selector("#sidebar_nav", timeout=20_000)
+    page.wait_for_selector("#sidebar_nav", timeout=120_000)   # the default recipe opens first (about 30 s for the demo recipe, D-0326)
     _wait_shiny(page, timeout=60_000)  # first render over before clicking, as in test_shiny_smoke._open_app
 
     # Click the "Blueprint Architect" nav pill (value="Wrangle Studio")
@@ -113,7 +113,7 @@ class TestBlueprintNavigation:
     def test_wrangle_studio_nav_tab_exists(self, page: Page, shiny_app: ShinyAppProc):
         """The 'Blueprint Architect' tab is present in the sidebar nav."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=20_000)
+        page.wait_for_selector("#sidebar_nav", timeout=120_000)   # the default recipe opens first (about 30 s for the demo recipe, D-0326)
         expect(page.locator("#sidebar_nav").get_by_text("Blueprint Architect")).to_be_visible()
 
     @pytest.mark.skipif(
@@ -443,7 +443,10 @@ class TestBlueprintRoundTrip:
 
 def _tap_first_node_of_role(page: Page, role: str) -> str:
     """Fire the cytoscape `tap` (what the user's click fires) on the first TubeMap node of a role; returns its id."""
-    page.wait_for_function("() => window._cyInstance && window._cyInstance.nodes().length > 0", timeout=30_000)
+    # wait for a node of THIS role: a map left by an earlier test (another recipe) already has nodes, so "any node" is satisfied too early
+    page.wait_for_function(
+        "(role) => window._cyInstance && window._cyInstance.nodes().filter(function(x) { return x.data('role') === role; }).length > 0",
+        arg=role, timeout=60_000)
     node_id = page.evaluate(
         "(role) => { var n = window._cyInstance.nodes().filter(function(x) { return x.data('role') === role; });"
         " return n.length ? n[0].id() : null; }", role)
@@ -467,6 +470,7 @@ class TestBlueprintNodeClick:
     @pytest.mark.parametrize("role", ["branch", "plot"])
     def test_clicking_a_join_or_a_plot_node_loads_its_data_and_shows_no_error(self, page: Page, shiny_app: ShinyAppProc, role: str):
         _navigate_to_blueprint(page, shiny_app.url)
+        _select_recipe(page, _DEMO_RECIPE)       # the first recipe of the list is not always one with joins (3_test_no_joins has no join node)
         _tap_first_node_of_role(page, role)
         _wait_shiny(page, timeout=60_000)
         expect(page.locator("#architect_data_status_ui")).to_contain_text(re.compile(r"\d[\d,]* rows"), timeout=60_000)

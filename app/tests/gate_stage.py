@@ -37,6 +37,12 @@ def shipped_recipe_raw(recipe_id: str = "1_test_data_ST22_dummy") -> dict:
     return yaml.load((PIPELINES / f"{recipe_id}.yaml").read_text(encoding="utf-8"), _Loader)
 
 
+def shipped_plots_with_own_tier3(recipe_id: str = "1_test_data_ST22_dummy") -> list:
+    """The ids of the plots whose entry writes tier-3 steps: the only plots that have a `T3_data_<plot>.tsv` in an export that audited nothing (D-0623, D-0343)."""
+    return sorted(plot for group in shipped_recipe_raw(recipe_id)["analysis_groups"].values() for plot, entry in group["plots"].items()
+                  if (entry.get("tier3") or {}).get("steps"))
+
+
 def shipped_plot_count(recipe_id: str = "1_test_data_ST22_dummy") -> int:
     return sum(len(group["plots"]) for group in shipped_recipe_raw(recipe_id)["analysis_groups"].values())
 SOURCE = "1_test_data_ST22_dummy"

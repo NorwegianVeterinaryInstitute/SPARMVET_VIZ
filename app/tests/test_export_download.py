@@ -18,6 +18,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.tests import gate_stage
 from app.tests.browser_view import set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import (
@@ -158,7 +159,8 @@ def test_the_bundle_has_no_audited_content_when_no_step_was_audited(loaded):
     archive = _download(loaded)
     names = archive.namelist()
     t3_files = sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n)
-    assert t3_files == ["T3_data_amr_heatmap.tsv"], t3_files
+    own = [f"T3_data_{plot}.tsv" for plot in gate_stage.shipped_plots_with_own_tier3()]
+    assert "T3_data_amr_heatmap.tsv" in own and t3_files == sorted(own), (t3_files, own)
     assert not any("_audited" in n for n in names)
     assert not any(n.endswith("FILTERS.txt") for n in names)
     readme = archive.read(next(n for n in names if n.endswith("/README.txt"))).decode()
@@ -200,7 +202,7 @@ def test_exploration_filters_are_never_exported(loaded):
         after = _download(loaded)
         names = after.namelist()
         assert not any(n.endswith("FILTERS.txt") for n in names), "exploration filters were written to the bundle"
-        assert [n.rsplit("/", 1)[-1] for n in names if "T3_data" in n] == ["T3_data_amr_heatmap.tsv"], "T3 data written without an audited step, other than the plot with its own recipe tier-3 steps"
+        assert sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n) == sorted(f"T3_data_{p}.tsv" for p in gate_stage.shipped_plots_with_own_tier3()), "T3 data written without an audited step, other than the plot with its own recipe tier-3 steps"
         old, new = _plots(before), _plots(after)
         assert old.keys() == new.keys() and old
         for name in old:

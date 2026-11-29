@@ -304,7 +304,9 @@ def test_recipe_switch_with_a_column_chosen_logs_no_counts_error(page: Page):
             page.locator("#fb_col").select_option("year")
             _wait_shiny(page)
             _choose_recipe(page, B)
-            expect(page.locator("#filter_na_text_ui")).to_contain_text("Year", timeout=20_000)
+            # B (stress_test_master) has no `year` column: the form moves to B's own first column and names it, never the stale `year` of A
+            expect(page.locator("#filter_na_text_ui")).to_contain_text("sample_id", timeout=20_000)
+            expect(page.locator("#filter_na_text_ui")).not_to_contain_text("year")
             expect(page.locator("#filter_na_text_ui")).not_to_contain_text("could not be computed")
         finally:
             proc.terminate()

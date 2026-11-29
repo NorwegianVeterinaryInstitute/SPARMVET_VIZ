@@ -188,7 +188,7 @@ class TestStartup:
     def test_app_loads(self, page: Page, shiny_app: ShinyAppProc):
         """App responds and shows the project selector."""
         page.goto(shiny_app.url)
-        expect(page.locator("#data_analysis_recipe_id")).to_be_visible(timeout=15_000)
+        expect(page.locator("#data_analysis_recipe_id")).to_be_visible(timeout=OPENING_WAIT_MS)
 
     def test_no_startup_errors(self, page: Page, shiny_app: ShinyAppProc):
         """No Python traceback or render errors at startup."""

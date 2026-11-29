@@ -1,6 +1,12 @@
 # Handoff: active state (last update 2026-11-29)
 
-## OPEN STATE 2026-11-29 (the newest block, read first)
+## OPEN STATE 2026-11-29, after the export-recheck merge (the newest block, read first)
+
+- MERGED on `dev` as `045a318b` (2026-11-29, not pushed; D-0784): EXPORT-RECHECK. Before the export writes the audit recipe and the reproducibility recipe it re-runs the checks of "Add to audit pipeline" on every committed step; a failing step gives `audit_recipe/ERROR.txt` and a notice, the rest of the bundle is written. `plans` is a required argument of `bake_place_steps` and `audit_recipe_of`. Controls: headless 15412 passed, 5 skipped, 31 xfailed; ruff clean; targeted browser set (11 export and audit files plus smoke) 114 passed, 5 skipped, 0 failed. Branch and worktree removed; logged in `.claude/logs/branches_deleted.md`.
+- RUNNING: recipe-integration (part 1: bring `dev` in, then review); test-selection (two fixes F1 and F2, then merge).
+- NEXT, in this order: the first nightly full browser run with the coverage map (`assets/scripts/build_browser_map.py`); then SESSION-REGISTER-S5 (builder-opus, alone), then S3, S9, S10. Also waiting for merge: `task/demo-best-hit` (waits for Eve on the multi-resistance plots, M747 point 3).
+
+## OPEN STATE 2026-11-29 (earlier block, before the export-recheck merge)
 
 - MERGED on `dev` as `bbe25ac3` (2026-11-29, not pushed): D1 and D2 (ADR-107; the recipe structure is checked at start, the data when the recipe is chosen; the 2-second poll is gone; a plot that fails keeps its recipe in the list; `app/modules/flush_now.py`). Tasks D1 and D2 marked done in `tasks.md` (HOME-DEMO-UPLOAD). Reviewer's controls before the merge: headless 15406 passed, 5 skipped, 31 xfailed; ruff clean; browser list (qa, one process) 481 passed, 10 skipped, 2 xfailed, zero failed.
 - NEXT, in this order: (1) `task/export-recheck` (a builder brings `dev` into it now; then review and the full runs); (2) `task/demo-best-hit` (waits for Eve on the multi-resistance plots, M747 point 3); (3) D3 to D6 of HOME-DEMO-UPLOAD, after the sessions options page.

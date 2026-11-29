@@ -192,11 +192,11 @@ def steps_by_place_yaml(records: Iterable[dict]) -> List[Dict[str, Any]]:
     ]
 
 
-def bake_place_steps(raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None) -> dict:
+def bake_place_steps(raw: dict, nodes: Iterable[dict], plans: PlanBook) -> dict:
     """A deep copy of the recipe in which each node written at a place is a plain step at the END of that tier (`tier1.steps` or `tier2.steps` of its table, `tier3.steps` of its plot), so
     that the recipe alone, run by the engine with no audit machinery, builds the audited tables and plots (the reproducibility part of the export). The table or plot says so in its `comment`, with
     the ids of the audit steps (the reasons are in `t3_steps.yaml`). The argument is not changed; the loader's root-level `plots` mirror is left out. Raises what `audit_copy_for` raises (`AuditCopyError`: a defective step, a place the recipe does not have, the metadata, a join key dropped where a join reads it, a missing reason; `UntranslatableNode`).
-    `plans`: the engine's plan book of the ORIGINAL recipe, for the rule of a key drop."""
+    `plans`: REQUIRED, the engine's plan book of the ORIGINAL recipe, for the rule of a key drop (a caller without the engine passes `declared_plans.declared_plan_book(graph)` on purpose: names only, stricter)."""
     nodes = list(nodes)
     audit_copy_for(raw, nodes, plans)    # the same checks as "Add to audit pipeline" (one function, no second copy of the rules): a step of an old, edited or damaged session file is refused here, never written
     baked = copy.deepcopy(raw)
@@ -227,7 +227,7 @@ def _step_comment(node: dict) -> str:
     return f"Audit step {node.get('id')}" + (f", {when}" if when else "") + f": {node.get('reason', '')}"
 
 
-def audit_recipe_of(raw: dict, nodes: Iterable[dict], original_id: str, made_on: str, plans: Optional[PlanBook] = None) -> dict:
+def audit_recipe_of(raw: dict, nodes: Iterable[dict], original_id: str, made_on: str, plans: PlanBook) -> dict:
     """The AUDIT RECIPE of an export made in Audit mode (D-0622; PROVISIONAL form): the original recipe with every audit step at its place (`bake_place_steps`, each step carrying its
     reason), under the id `<original id>_audited` (the id equals the file name, ADR-092) and an `info` that says in plain words that it is the audit recipe of the original and names it in `info.audit_of`. It is an
     ordinary recipe of format 1: the app opens it and runs it like any recipe, with the same data references as the original, and running it gives the audited tables and plots.

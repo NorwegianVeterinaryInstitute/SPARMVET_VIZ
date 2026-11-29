@@ -81,7 +81,7 @@ def test_the_audit_recipe_run_alone_gives_every_audited_table_and_plot_table(wor
     originals, shown = home_audited(world, nodes)
     folder = tmp_path / "audit_recipe"
     folder.mkdir()
-    recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-11-24")
+    recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-11-24", world.plans)
     (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     clear_data_analysis_recipe_cache()
     alone = tables_and_plots(DataOrchestrator(folder, RAW), recipe["id"], recipe, tmp_path / "alone")
@@ -94,7 +94,7 @@ def test_the_audit_recipe_run_alone_gives_every_audited_table_and_plot_table(wor
 
 
 def test_the_audit_recipe_passes_the_recipe_check_and_the_data_check_and_its_id_is_its_file_name(world, tmp_path):
-    recipe = audit_recipe_of(world.loaded.raw, three_tiers(world), RECIPE_ID, "2026-11-24")
+    recipe = audit_recipe_of(world.loaded.raw, three_tiers(world), RECIPE_ID, "2026-11-24", world.plans)
     path = tmp_path / f"{recipe['id']}.yaml"
     path.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     assert recipe["id"] == f"{RECIPE_ID}_audited" and recipe["id"] == path.stem and recipe["id"] != RECIPE_ID
@@ -104,7 +104,7 @@ def test_the_audit_recipe_passes_the_recipe_check_and_the_data_check_and_its_id_
 
 
 def test_the_info_says_it_is_the_audit_recipe_of_the_original_with_the_date(world):
-    recipe = audit_recipe_of(world.loaded.raw, three_tiers(world), RECIPE_ID, "2026-11-24")
+    recipe = audit_recipe_of(world.loaded.raw, three_tiers(world), RECIPE_ID, "2026-11-24", world.plans)
     text = recipe["info"]["description"]
     assert f"audit recipe of '{RECIPE_ID}'" in text and "2026-11-24" in text and "reason" in text
     assert recipe["info"]["ui_label"] == f"{world.loaded.raw['info']['ui_label']} (audited)"
@@ -114,7 +114,7 @@ def test_the_info_says_it_is_the_audit_recipe_of_the_original_with_the_date(worl
 def test_each_audit_step_is_visible_at_its_place_with_its_reason_and_the_original_steps_come_first(world):
     nodes = three_tiers(world)
     before = copy.deepcopy(world.loaded.raw)
-    recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-11-24")
+    recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-11-24", world.plans)
     assert world.loaded.raw == before, "the recipe it was made from is not changed"
     table = recipe["data_schemas"]["ResFinder"]
     original = before["data_schemas"]["ResFinder"]
@@ -129,6 +129,6 @@ def test_each_audit_step_is_visible_at_its_place_with_its_reason_and_the_origina
 
 
 def test_with_no_audit_step_the_audit_recipe_is_the_original_with_only_the_id_and_the_info_changed(world):
-    recipe = audit_recipe_of(world.loaded.raw, [], RECIPE_ID, "2026-11-24")
+    recipe = audit_recipe_of(world.loaded.raw, [], RECIPE_ID, "2026-11-24", world.plans)
     rest = {k: v for k, v in recipe.items() if k not in ("id", "info")}
     assert rest == {k: v for k, v in world.loaded.raw.items() if k not in ("id", "info", "plots")}

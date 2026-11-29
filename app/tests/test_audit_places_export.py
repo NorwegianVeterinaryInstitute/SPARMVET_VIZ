@@ -22,6 +22,7 @@ import yaml
 from utils.audit_copy import AuditCopyError
 from app.modules.audit_places import audit_recipe_of, bake_place_steps, place_step_records, place_words
 from app.modules.audit_view import PlaceAudit
+from utils.declared_plans import declared_plan_book
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
@@ -62,7 +63,7 @@ def test_the_record_of_a_step_names_the_place_the_reason_and_the_plots_built_fro
 def test_a_baked_recipe_holds_the_step_at_the_end_of_the_tier_and_changes_nothing_else(world):
     raw = world["loaded"].raw
     before = yaml.safe_dump(raw, sort_keys=False)
-    baked = bake_place_steps(raw, [node(), node(place="T2:ResFinder", column="overlap", value=50)])
+    baked = bake_place_steps(raw, [node(), node(place="T2:ResFinder", column="overlap", value=50)], world["plans"])
     assert yaml.safe_dump(raw, sort_keys=False) == before, "the argument is not changed"
     table = baked["data_schemas"]["ResFinder"]
     assert table["tier1"]["steps"][-1]["action"] == "modif_filter" and table["tier1"]["steps"][-1]["column"] == "identity"
@@ -71,8 +72,8 @@ def test_a_baked_recipe_holds_the_step_at_the_end_of_the_tier_and_changes_nothin
     assert "audit steps" in table["comment"] and table["comment"].count("Written by the export") == 2
     untouched = {k: v for k, v in baked["data_schemas"].items() if k != "ResFinder"}
     assert untouched == {k: v for k, v in raw["data_schemas"].items() if k != "ResFinder"}
-    assert bake_place_steps(raw, []) == {k: v for k, v in raw.items() if k != "plots"}, "an empty list bakes a copy equal to the recipe, without the loader's mirror `plots`"
-    assert "plots" not in bake_place_steps(raw, [node()]), "a written recipe never carries the loader's mirror of analysis_groups (a root `plots:` does not load again)"
+    assert bake_place_steps(raw, [], world["plans"]) == {k: v for k, v in raw.items() if k != "plots"}, "an empty list bakes a copy equal to the recipe, without the loader's mirror `plots`"
+    assert "plots" not in bake_place_steps(raw, [node()], world["plans"]), "a written recipe never carries the loader's mirror of analysis_groups (a root `plots:` does not load again)"
 
 
 def test_a_step_at_a_table_the_recipe_does_not_have_is_refused(world):
@@ -81,10 +82,6 @@ def test_a_step_at_a_table_the_recipe_does_not_have_is_refused(world):
 
 
 # ------------------------------------------------------------------ the export re-checks every step as "Add to audit pipeline" did
-def _meta_name(raw):
-    return "metadata_schema"
-
-
 def _bad_steps(world):
     drop_key = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop the key", place="T1:ResFinder", started_from="subtab_amr_heatmap")
     return {
@@ -117,7 +114,7 @@ def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_aud
     clear_data_analysis_recipe_cache()
     anchors = tmp_path / "anchors"
     audited = PlaceAudit(world["orch"], anchors, tmp_path / "audit").plot_lazy(RECIPE_ID, "amr_heatmap", nodes, world["plans"]).collect()
-    baked = bake_place_steps(world["loaded"].raw, nodes)
+    baked = bake_place_steps(world["loaded"].raw, nodes, world["plans"])
     folder = tmp_path / "pipelines"
     folder.mkdir()
     (folder / f"{RECIPE_ID}.yaml").write_text(yaml.safe_dump(baked, sort_keys=False, allow_unicode=True), encoding="utf-8")
@@ -163,3 +160,13 @@ def test_restore_judges_a_stored_key_drop_at_its_own_place_and_keeps_the_filter(
     kept, refused = split_key_drops([keep, drop_key], world["loaded"].raw, world["plans"])
     assert kept == [keep], "the filter is restored"
     assert [r["id"] for r in refused] == [drop_key["id"]] and "sample_id" in refused[0]["problem"]
+
+
+def test_the_plan_book_reaches_the_key_drop_rule_of_both_written_recipes(world):
+    """MUTATION P1 (seen failing): `audit_recipe_of` does not hand `plans` on. With the engine's plan book this drop of a key is followed and accepted; without it (names only) the rule refuses it."""
+    drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
+    raw = world["loaded"].raw
+    assert audit_recipe_of(raw, [drop], RECIPE_ID, "2026-11-29", world["plans"])["id"] == f"{RECIPE_ID}_audited"
+    assert bake_place_steps(raw, [drop], world["plans"])
+    with pytest.raises(AuditCopyError):
+        bake_place_steps(raw, [drop], declared_plan_book(world["graph"]))

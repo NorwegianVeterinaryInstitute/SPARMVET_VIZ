@@ -932,6 +932,8 @@ D-0788 | 2026-11-29 | demo recipe / "Not Found" and "no hit" | For this recipe a
 D-0789 | 2026-11-29 | demo recipe / the bar plots | The bar plots count only detected hits. A "no hit" line is not counted as a hit (a not-detected sample shows 0). | FOR_EVE/QUESTIONS.md answers 2026-11-29 (sixth batch), Q-043 b | EVE | DECIDED | consistent with D-0776 | Her words in FOR_EVE/QUESTIONS.md (Q-043 b, @eve line, 2026-11-29): "count only detected hits" | Q-043
 D-0790 | 2026-11-29 | HOME / removing an audit step written at several places (Q-007 point c) | The removal helper finds the other places of a decision by the step id the app writes (`audit_<8 hex>_<k>`). The reason stays the step's `comment`; no `audit_comment` field. Decides point c left open by D-0782. | FOR_EVE/QUESTIONS.md answers 2026-11-29 (sixth batch), Q-007 c | EVE | DECIDED | completes D-0782 (point c); consistent with D-0780 | Her words in FOR_EVE/QUESTIONS.md (Q-007, @eve line, 2026-11-29): "yes to the proposal." | Q-007
 
+D-0791 | 2026-11-29 | process / briefs and the Decisions block | Briefs no longer quote decisions: the rule that every brief quotes ledger lines word for word (the "Decisions" block checked by the hook, decision_compliance.md section 6) is lifted; she says it had already been lifted earlier; the instructions and the hook check are removed. Agents still check what is decided and follow it | coordinator chat 2026-11-29 | EVE | DECIDED | lifts the quoting part of D-0125, D-0156, D-0159, D-0166 | Her words (coordinator chat 2026-11-29, spelling kept): "the quoting of decisions had been lifted - important - please remove those instructions." | -
+
 ## Superseded lines (2026-11-29)
 
 Recorded by the scribe from the review of the old questions (`tmpAI/reports/old-questions-review_scout.md`). Nobody rewrote the lines below; each one names the line that replaces it or replaces it in part.
@@ -950,3 +952,7 @@ Recorded by the scribe from the review of the old questions (`tmpAI/reports/old-
 - D-0670 (the ticks of "User verified" before Add): the tick goes away, replaced in part by D-0782; its log entry stays.
 - D-0663 (the step bar as the one entry): replaced in part by D-0782 and D-0778 (the reason box and Add in the right panel).
 - D-0314 (removal of all copies of a decision by its id): replaced by D-0780 and D-0782 (removal per place).
+- D-0125 (quoting part only: briefs quote ledger lines word for word): lifted by D-0791. The rest of D-0125 stands.
+- D-0156 (quoting part only: the Decisions block of the gated agents): lifted by D-0791.
+- D-0159 (quoting part only: the hook accepts only numbers marked as decided): lifted by D-0791.
+- D-0166 (quoting part only: the hook checks the quoted words of each number): lifted by D-0791.

@@ -414,8 +414,12 @@ def define_trial_server(input, output, session, *,
             return ui.div()
         with reactive.isolate():
             marked = dict(trial_marks.get())
-        model = panel_model(record.result, record.condition, place_name, record.kind)
+        with reactive.isolate():
+            already = list(committed_nodes())
+        model = panel_model(record.result, record.condition, place_name, record.kind, nodes=record.nodes, applied=already)
         body = [ui.div(model.heading, class_="spv-trial-heading", role="status")]
+        for warning in model.warnings:
+            body.append(ui.div(warning, class_="spv-trial-note", role="alert"))
         if model.condition:
             body.append(ui.div(*[ui.div(line, class_="spv-trial-line") for line in model.condition], class_="spv-trial-condition"))
         if model.error:

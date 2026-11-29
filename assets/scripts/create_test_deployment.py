@@ -14,13 +14,13 @@ config/deployment/local/ for use as a dev fallback (Deployment Resolution Level 
 
 Usage:
   ./.venv/bin/python assets/scripts/create_test_deployment.py \\
-      --data_analysis_recipe_id 2_test_data_ST22_dummy \\
+      --data_analysis_recipe_id 1_test_data_ST22_dummy \\
       --deployment_file my_test_run.yaml \\
       --description "AMR ST22 test run for local dev"
 
   # Optional overrides (defaults to standard test data paths):
   ./.venv/bin/python assets/scripts/create_test_deployment.py \\
-      --data_analysis_recipe_id 2_test_data_ST22_dummy \\
+      --data_analysis_recipe_id 1_test_data_ST22_dummy \\
       --deployment_file custom.yaml \\
       --description "Custom test" \\
       --project_root /data/my_pipeline \\
@@ -40,7 +40,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--data_analysis_recipe_id", required=True,
-                        help="ID of the data analysis recipe to lock at startup (e.g., 2_test_data_ST22_dummy).")
+                        help="ID of the data analysis recipe to lock at startup (e.g., 1_test_data_ST22_dummy).")
     parser.add_argument("--deployment_file", required=True,
                         help="Output filename (e.g., local_test.yaml). Written to config/deployment/local/.")
     parser.add_argument("--description", required=True,

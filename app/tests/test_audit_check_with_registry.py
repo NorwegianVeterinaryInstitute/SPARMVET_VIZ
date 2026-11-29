@@ -212,10 +212,8 @@ def _shipped():
 # the join keys of the shipped recipes that have any, read once from their own join steps (the key columns of `polars_join*` steps in `joins.*.tier1/tier2`); a recipe not
 # listed has none. Pinned by hand, so a change of the rule (or of a recipe) shows here.
 SHIPPED_JOIN_KEYS = {
-    "pipelines/1_Abromics_general_pipeline.yaml": ["Gene_name", "VF_gene", "sample_id"],
-    "pipelines/1_test_data_ST22_dummy.yaml": ["Gene_name", "VF_gene", "sample_id"],
-    "pipelines/2_test_data_ST22_dummy.yaml": ["sample_id"],
-    "pipelines/demo_abromics.yaml": ["sample_id"],
+    # `_drug_key` and `phenotype_key` are the two sides of the look-up of the antimicrobial category in ResFinder_with_metadata (the drug name in lower case); the first is dropped after the join
+    "pipelines/1_test_data_ST22_dummy.yaml": ["Gene_name", "VF_gene", "_drug_key", "phenotype_key", "sample_id"],
     "pipelines/figshare_integration.yaml": ["sample_id"],
     "templates/complex_template.yaml": ["sample_id"],
     "templates/e_coli.yaml": ["sample_id"],
@@ -251,7 +249,7 @@ def test_the_join_keys_of_every_shipped_recipe_are_the_pinned_ones(path):
 
 def test_the_declared_entity_key_of_a_shipped_recipe_is_the_pinned_one():
     """ADAPTED: `join_keys.entity_key_columns` (the declared keys by name over the recipe) is gone with the refusal by name (D-0358); the graph says which table declares which key."""
-    raw, _ = load_recipe(str(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_Abromics_general_pipeline.yaml"))
+    raw, _ = load_recipe(str(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"))
     graph = build_graph(raw)
     declared = sorted({k for table in graph.collections() for k in graph.declared_entity_keys(table)})
     assert declared == ["sample_id"]

@@ -321,13 +321,13 @@ def test_a_plot_the_recipe_does_not_name_has_no_key_and_a_table_it_does_not_name
     assert keys.tier2_key_of("Ghost") == keys.coarse_tier1_key
 
 
-SHIPPED_TIER3_PLOTS = {("1_test_data_ST22_dummy", "amr_heatmap"), ("2_test_data_ST22_dummy", "multi_resistance_by_country"), ("2_test_data_ST22_dummy", "multi_resistance_by_source"), ("2_test_data_ST22_dummy", "plasmid_prevalence_by_country")}   # the plots of the shipped recipes that write tier-3 steps
+SHIPPED_TIER3_PLOTS = {("1_test_data_ST22_dummy", "amr_heatmap"), ("1_test_data_ST22_dummy", "multi_resistance_by_country"), ("1_test_data_ST22_dummy", "multi_resistance_by_source"), ("1_test_data_ST22_dummy", "plasmid_prevalence_by_country")}   # the plots of the shipped recipes that write tier-3 steps
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: str(Path(p).relative_to(ROOT)))
 def test_every_plot_of_every_shipped_recipe_has_the_key_of_its_table_unless_it_has_tier3_steps(path):
     """A plot without tier-3 steps reads its table as it is: its key is the key of the table. The shipped plots with tier-3 steps (`amr_heatmap`, the category
-    "no hit", D-0623, D-0788; the three bar plots of recipe 2, only detected hits, D-0789) have a key of their own."""
+    "no hit", D-0623, D-0788; the two multi-resistance plots and the plasmid plot count samples in their own tier 3, 2026-11-29) have a key of their own."""
     if load_raw(path) is None:
         pytest.skip("an empty file holds no recipe")
     loaded = load_data_analysis_recipe(path)

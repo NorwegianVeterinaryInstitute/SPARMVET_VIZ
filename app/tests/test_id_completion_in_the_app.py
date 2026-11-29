@@ -58,14 +58,15 @@ def demo():
 
 # -- the demo ------------------------------------------------------------------------------------
 
-def test_the_resfinder_file_lacks_4_of_the_42_ids_and_only_it():
+def test_the_resfinder_file_lacks_4_of_the_42_ids_and_the_plasmidfinder_file_one_of_them():
     orchestrator, raw = demo()
     report = quiet(orchestrator.id_report, DEMO, raw)
     by = {t.table: t for t in report.tables}
     assert report.union_count == 42 and report.has_metadata and report.completed
     assert set(by["ResFinder"].added) == set(NOT_IN_ORIGINAL) and by["ResFinder"].missing_from_table == tuple(sorted(NOT_IN_ORIGINAL))
     assert by["ResFinder"].not_in_metadata == ()
-    assert [t.table for t in report.tables if t.added] == ["ResFinder"], "every other table of the demo has all 42 ids"
+    assert set(by["PlasmidFinder"].added) == {"52676003"} and by["PlasmidFinder"].not_in_metadata == ()
+    assert [t.table for t in report.tables if t.added] == ["ResFinder", "PlasmidFinder"], "every other table of the demo has all 42 ids"
     assert report.check3_ok and all(t.no_id_lines == 0 for t in report.tables)
 
 
@@ -203,8 +204,9 @@ def test_the_qa_amr_plot_table_has_42_entities_and_4_of_them_at_zero(tmp_path):
 def test_the_data_check_returns_the_ids_as_warnings_and_never_as_a_problem():
     check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", ROOT, "data_analysis_recipe_paths", None)
     assert check.problems == [] and check.ids_error is None
-    assert check.ids is not None and [t.table for t in check.ids.tables if t.added] == ["ResFinder"]
+    assert check.ids is not None and [t.table for t in check.ids.tables if t.added] == ["ResFinder", "PlasmidFinder"]
     assert any("ResFinder" in line and "4 line(s) were added" in line for line in report_lines(check.ids))
+    assert any("PlasmidFinder" in line and "1 line(s) were added" in line for line in report_lines(check.ids))
 
 
 def test_the_plain_data_check_does_not_make_the_checks_of_the_ids():
@@ -226,14 +228,15 @@ def test_check_3_passes_on_every_shipped_recipe_and_nothing_is_a_problem(recipe_
         assert report.check3_ok, report.as_dict()
 
 
-def test_demo_abromics_has_no_line_without_an_id_and_the_completion_adds_the_other_ids_to_mlst():
-    """The three lines with no usable id were removed from the shipped metadata file (D-0624): its report lists none; the behaviour itself is tested on a small file below."""
+def test_the_demo_has_no_line_without_an_id_and_the_completion_adds_the_other_ids_to_resfinder_and_plasmidfinder():
+    """The three lines with no usable id were removed from the shipped metadata file (D-0624): its report lists none; the behaviour itself is tested on a small file below.
+    The demo recipe has 42 ids; ResFinder lacks 4 of them and PlasmidFinder 1, so the app adds those lines (it was the 12 lines of MLST in the dropped recipe `demo_abromics`)."""
     orchestrator = DataOrchestrator(PIPELINES, ROOT)
-    raw = load_data_analysis_recipe(PIPELINES / "demo_abromics.yaml").raw
-    report = quiet(orchestrator.id_report, "demo_abromics", raw)
+    raw = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml").raw
+    report = quiet(orchestrator.id_report, DEMO, raw)
     by = {t.table: t for t in report.tables}
     assert by["metadata_schema"].no_id_lines == 0 and by["metadata_schema"].no_id_line_numbers == ()
-    assert report.union_count == 27 and len(by["MLST"].added) == 12 and report.check3_ok
+    assert report.union_count == 42 and len(by["ResFinder"].added) == 4 and len(by["PlasmidFinder"].added) == 1 and report.check3_ok
     assert "no usable id" not in " ".join(report_lines(report))
 
 

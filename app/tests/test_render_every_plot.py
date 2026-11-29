@@ -21,7 +21,7 @@ from viz_factory.viz_factory import VizFactory
 ROOT = Path(__file__).resolve().parents[2]
 DATA_ANALYSIS_RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
 # figshare_integration is the large one (about 200000 rows); it builds in under a second.
-DATA_ANALYSIS_RECIPE_IDS = ["1_test_data_ST22_dummy", "2_test_data_ST22_dummy", "figshare_integration"]
+DATA_ANALYSIS_RECIPE_IDS = ["1_test_data_ST22_dummy", "figshare_integration"]
 # The three templates that ship with example data of their own (made-up values, assets/audit_data, assets/pipeline_output, assets/test_data/simple_*.tsv).
 TEMPLATES_DIR = ROOT / "config" / "data_analysis_recipes" / "templates"
 TEMPLATE_IDS = ["audit", "e_coli", "simple_template"]
@@ -46,13 +46,15 @@ def test_plot_renders(anchors, folder, data_analysis_recipe, plot_id, target):
     clear_data_analysis_recipe_cache()
     raw = ConfigManager(str(folder / f"{data_analysis_recipe}.yaml")).raw_config
     orchestrator = DataOrchestrator(folder, ROOT / "assets" / "test_data")
-    # The data HOME and the export show: the stored Tier 2 (equal to Tier 1 without tier2 steps).
+    # The data HOME and the export show: the table the plot reads (its Tier 2 plus the plot's own tier3 steps; equal to Tier 1 without tier2 or tier3 steps).
     # Read twice: the first call writes the file, the second reads it back, so a stored file that
     # cannot be read again fails here (found by the export download test, 2026-11-06).
+    # Until 2026-11-29 this read the Tier 2 only: a plot that draws from its own tier3 steps (the plots that count samples) could not be rendered here.
     keys = orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe)
-    tier1_path = anchors / f"{data_analysis_recipe}_{target}.parquet"
-    orchestrator.materialize_tier2(data_analysis_recipe, target, tier1_path, keys=keys).collect()
-    lf = orchestrator.materialize_tier2(data_analysis_recipe, target, tier1_path, keys=keys)
+    anchors_dir = anchors / f"{data_analysis_recipe}_{plot_id}"
+    anchors_dir.mkdir(exist_ok=True)
+    orchestrator.materialize_tier3(data_analysis_recipe, plot_id, anchors_dir, keys=keys).collect()
+    lf = orchestrator.materialize_tier3(data_analysis_recipe, plot_id, anchors_dir, keys=keys)
     assert lf.head(1).collect().height == 1, f"{target} has no rows"
     plot = VizFactory().render(lf, raw, plot_id)
     plot.draw()

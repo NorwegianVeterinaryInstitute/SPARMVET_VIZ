@@ -38,8 +38,7 @@ def _tree(folder: Path) -> set:
 
 # The recipes that must load and draw as a graph. A recipe that drops out fails the test (it is not skipped). A recipe that is expected not
 # to draw would be named in EXPECTED_NOT_TO_DRAW with its reason; none is today.
-SHIPPED = ["1_Abromics_general_pipeline", "1_test_data_ST22_dummy", "2_test_data_ST22_dummy", "3_test_no_joins", "demo_abromics",
-           "figshare_integration", "stress_test_master"]
+SHIPPED = ["1_test_data_ST22_dummy", "3_test_no_joins", "figshare_integration", "stress_test_master"]
 EXPECTED_NOT_TO_DRAW: dict[str, str] = {}
 
 

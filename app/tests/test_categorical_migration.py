@@ -151,14 +151,11 @@ CONTENT_CHANGED_BY_THE_COMPLETION = {
     f"{recipe}/{kind}/{name}" for (recipe, kind), names in {
         ("1_test_data_ST22_dummy", "t1"): ["Bracken_with_metadata", "FastP_with_metadata", "MLST_with_metadata", "QA_AMR_per_sample", "QA_aggregated_no_key", "QA_fanout_exhibit", "QA_year_types",
                                            "QC_Reads_Anchor", "ResFinder", "ResFinder_with_metadata", "ST22_Anchor"],
-        ("2_test_data_ST22_dummy", "t1"): ["AMR_Profile_Joint", "Plasmid_Profile_Joint"], ("2_test_data_ST22_dummy", "t2"): ["AMR_Profile_Joint", "Plasmid_Profile_Joint"],
-        ("2_test_data_ST22_dummy", "plots"): ["multi_resistance_by_country", "multi_resistance_by_source", "plasmid_prevalence_by_country"],
         ("1_test_data_ST22_dummy", "t2"): ["Bracken_with_metadata", "FastP_with_metadata", "MLST_with_metadata", "QA_AMR_per_sample", "QA_fanout_exhibit", "QA_year_types", "QC_Reads_Anchor", "ResFinder",
                                            "ResFinder_with_metadata", "ST22_Anchor"],
         ("1_test_data_ST22_dummy", "plots"): ["amr_heatmap", "mlst_bar", "qa_amr_genes_per_sample", "qa_facet_by_mapping", "qa_fanout_rows_per_sample", "qa_year_label", "qc_reads_horizontal_barplot",
                                               "virulence_bar", "virulence_variants", "year_distribution"],
         ("3_test_no_joins", "t1"): ["MLST"], ("3_test_no_joins", "t2"): ["MLST"], ("3_test_no_joins", "plots"): ["sequence_type_counts"],
-        ("demo_abromics", "t1"): ["demo_join"], ("demo_abromics", "t2"): ["demo_join"], ("demo_abromics", "plots"): ["demo_st_by_source"],
         ("figshare_integration", "t1"): ["figshare_triple_join"], ("figshare_integration", "t2"): ["figshare_triple_join"],
         ("figshare_integration", "plots"): ["plot_a_phenotype_bar", "plot_b_genotype_bar", "plot_c_resistance_class"],
     }.items() for name in names} | {"stress_test_master/plots/stress_species_amr", "stress_test_master/t1/Master_Collection", "stress_test_master/t2/Master_Collection"}

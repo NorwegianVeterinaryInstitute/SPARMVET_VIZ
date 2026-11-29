@@ -36,7 +36,7 @@ import pytest
 
 from app.modules.audit_run import AuditRunError, run_audit
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, loaded_from_resolved
-from app.tests.test_plan_composer import ABROMICS, DEMO, shipped
+from app.tests.test_plan_composer import DEMO, shipped
 from app.tests.uncertain_drop_world import World, author_version, build_all, changed_tables, lost_and_rest, step_drop, tsv_frame, with_author_step
 from utils import key_drop
 from utils.lineage_records import PLOT_USES_COLUMN
@@ -373,7 +373,7 @@ def test_a_formula_that_takes_every_column_after_a_drop_the_app_cannot_follow_is
 
 # ------------------------------------------------------------------------------------------------------------------- f: the shipped recipes
 
-SHIPPED = ("1_test_data_ST22_dummy", ABROMICS, "2_test_data_ST22_dummy", "1_Abromics_general_pipeline", "figshare_integration")
+SHIPPED = ("1_test_data_ST22_dummy", "figshare_integration")
 
 
 def uncertain_places(recipe_id, with_plan):
@@ -400,12 +400,14 @@ def blind_only_places():
     return out
 
 
-def test_the_places_of_the_shipped_recipes_that_the_walk_cannot_follow_without_the_plan_are_eleven_refused_blind_and_refused_as_join_keys_by_the_run(tmp_path):
-    """Case f, part 1: the five of the review of 2026-11-20, three more of `1_Abromics_general_pipeline` and, since the best hit of D-0776, three of the hit tables. Blind, the gate refuses each as a column the app cannot follow; a copy that
+def test_the_places_of_the_shipped_recipes_that_the_walk_cannot_follow_without_the_plan_are_six_refused_blind_and_refused_as_join_keys_by_the_run(tmp_path):
+    """Case f, part 1: the five of the review of 2026-11-20 (four of them in the demo recipe) and, since the best hit of D-0776, the hit tables ResFinder and PlasmidFinder (the PlasmidFinder table was added to the demo recipe on 2026-11-29). Blind, the gate refuses each as a column the app cannot follow; a copy that
     holds it past the gate is refused by the run, which composes the plan and says the join that reads the key, before building anything: always a plain sentence, never a table."""
     places = blind_only_places()
-    # part 2 of the best hit (D-0776) took the number from 8 to 11: the hit tables read the sample id through a window and a row number, which the blind walk does not read (T1:amr_data and T1:plasmid_data of recipe 2 are in the list now)
-    assert len(places) == 11 and {r for r, _, _ in places} == {DEMO, ABROMICS, "1_Abromics_general_pipeline", "2_test_data_ST22_dummy"}
+    # part 2 of the best hit (D-0776) took the number from 8 to 11: the hit tables read the sample id through a window and a row number, which the blind walk does not read. RECIPES-CONSOLIDATE-ST22 (2026-11-29): the three recipes that
+    # held 5 of the 11 were dropped (`demo_abromics` 1, `1_Abromics_general_pipeline` 3, `2_test_data_ST22_dummy` 2: their hit tables) and the demo recipe got the PlasmidFinder table (+1): 11 - 6 + 1 = the 6 places of the demo recipe
+    assert len(places) == 6 and {r for r, _, _ in places} == {DEMO}
+    assert {(p, c) for _, p, c in places} == {("T1:Summary", "sample_id"), ("T1:ResFinder", "sample_id"), ("T1:PlasmidFinder", "sample_id"), ("T1:MLST", "sample_id"), ("T1:VirulenceFinder", "sample_id"), ("T1:VirulenceFinder", "VF_gene")}
     for index, (recipe_id, place, column) in enumerate(places):
         orch, loaded, book, _ = uncertain_places(recipe_id, with_plan=False)
         audit = start_audit(loaded.raw, "1a2b3c4d")

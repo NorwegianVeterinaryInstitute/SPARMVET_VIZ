@@ -151,6 +151,17 @@ def test_a_changed_constant_nothing_else_names_or_used_at_module_level_or_rename
     assert chosen(res) == {TESTS[0], TESTS[2]}                                             # `import ... as` is a module-level use of n.py
 
 
+def test_a_constant_used_in_a_file_that_also_changed_since_the_map_selects_every_test_that_ran_that_file(tmp_path):
+    consts = "LIMIT = 3\n\ndef use(x):\n    return x + LIMIT\n"
+    root, base = new_repo(tmp_path, {"app/modules/k.py": consts, "app/modules/n.py": "from app.modules.k import LIMIT\n\ndef far(x):\n    return LIMIT * x\n"})
+    data = make_map(base)
+    data["tests"][TESTS[0]]["files"]["app/modules/k.py"] = [[1, 1], [3, 4]]
+    data["tests"][TESTS[1]]["files"]["app/modules/n.py"] = [[1, 1]]                         # imported n.py only: not `far`
+    head = commit(root, {"app/modules/k.py": consts.replace("LIMIT = 3", "LIMIT = 4")})
+    assert chosen(run(root, base, head, data)) == {TESTS[0]}
+    assert chosen(run(root, base, head, data, drifted={"app/modules/n.py"})) == {TESTS[0], TESTS[1]}   # its line numbers are not the map's
+
+
 def test_a_constant_named_in_a_comment_or_a_docstring_or_a_plain_import_is_not_used_there(tmp_path):
     consts = "LIMIT = 3\n\ndef use(x):\n    return x + LIMIT\n"
     other = '"""Uses LIMIT from k."""\n# consumes: k.py (LIMIT)\nfrom app.modules.k import LIMIT\n\ndef far(x):\n    return x\n'

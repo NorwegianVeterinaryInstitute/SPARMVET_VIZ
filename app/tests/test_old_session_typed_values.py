@@ -20,6 +20,8 @@ from app.tests.audit_nodes import filter_nodes, home_plot_data
 from app.modules.t3_audit_engine import _apply_filter_rows
 from app.tests.audit_nodes import filter_rows_of as filter_rows_from_nodes
 from app.modules.audit_places import bake_place_steps
+from utils.declared_plans import declared_plan_book
+from utils.recipe_graph import build_graph
 from blueprint_arch.t3_translator import translate_t3_node
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 
@@ -74,10 +76,11 @@ def test_the_export_writes_the_values_typed_not_as_the_text_of_the_session():
 
 def test_the_exported_recipe_is_written_with_typed_values():
     """The reproducibility recipe holds the steps written at the tier 3 of the plot (`bake_place_steps`), with the values typed from their dtype."""
-    raw = {"analysis_groups": {"g": {"plots": {"p": {"ui_label": "P", "target_dataset": "j"}}}},
+    table = {"source": {"type": "local_tsv", "path": "t.tsv"}, "input_fields": {"sample_id": {"type": "String"}}, "tier1": {"steps": []}}   # the graph needs the table the join reads
+    raw = {"data_schemas": {"t": table}, "analysis_groups": {"g": {"plots": {"p": {"ui_label": "P", "target_dataset": "j"}}}},
            "joins": {"j": {"ingredients": [{"dataset_id": "t"}], "tier1": {"steps": []}, "tier2": {"steps": []}}}}
     nodes = [{**n, "place": "T3:p"} for n in NODES]
-    baked = bake_place_steps(raw, nodes)
+    baked = bake_place_steps(raw, nodes, declared_plan_book(build_graph(raw)))
     written = [s["value"] for s in baked["analysis_groups"]["g"]["plots"]["p"]["tier3"]["steps"]]
     assert written == [2000, 90.5, [2003, 2004], ["NO", "SE"], [True]]
 

@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+from utils.declared_plans import declared_plan_book
+from utils.recipe_graph import build_graph
 
 import transformer.actions  # noqa: F401  (registers the actions)
 import viz_factory.viz_factory  # noqa: F401  (registers the plot components)
@@ -114,7 +116,8 @@ T3_OF_THE_PLOT = [
 def export_baked(project: Path, nodes: list) -> Path:
     """What the export does (export_handlers.py, "Mode 2 add-on"): load, bake the audit steps into their places, write as YAML into the bundle."""
     source = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
-    baked = bake_place_steps(ConfigManager(str(source)).raw_config, nodes)
+    raw = ConfigManager(str(source)).raw_config
+    baked = bake_place_steps(raw, nodes, declared_plan_book(build_graph(raw)))
     bundle = project / "bundle" / "data_analysis_recipes_reproducibility"
     bundle.mkdir(parents=True)
     path = bundle / "tiny.yaml"

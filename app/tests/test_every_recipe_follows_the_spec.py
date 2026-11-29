@@ -24,6 +24,8 @@ import transformer.actions  # noqa: F401  (loads the registry the checker reads)
 from app.modules.data_analysis_recipe_validator import (checker_catalogs, checker_problems, find_data_analysis_recipes,
                                                          validate_data_analysis_recipe, validate_data_analysis_recipe_data)
 from app.modules.gallery_examples import check_gallery
+from utils.declared_plans import declared_plan_book
+from utils.recipe_graph import build_graph
 from utils.recipe_check import check_recipe_set
 from utils.recipe_loader import check_recipe_file, load_recipe
 
@@ -329,7 +331,7 @@ def test_an_audit_recipe_beside_its_original_passes_the_check_and_is_a_copy_for_
     raw = load_data_analysis_recipe(original).raw
     node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "x", "na": "keep"}, reason="a test reason", place="T1:ResFinder",
                            started_from="subtab_amr_heatmap")
-    recipe = audit_recipe_of(raw, [node], "1_test_data_ST22_dummy", "2026-11-26")
+    recipe = audit_recipe_of(raw, [node], "1_test_data_ST22_dummy", "2026-11-26", declared_plan_book(build_graph(raw)))
     assert recipe["info"]["audit_of"] == "1_test_data_ST22_dummy"
     target = work / f"{recipe['id']}.yaml"
     target.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")

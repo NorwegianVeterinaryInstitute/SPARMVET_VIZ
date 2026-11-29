@@ -31,7 +31,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
-from app.tests.test_audit_try_browser import (AREA, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
+from app.tests.test_audit_try_browser import (AREA, app_dir, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
                                               listing, notices, press_try, ready, tables, trial_files, user_data, world)
 from app.tests.test_lineage_view_browser import _line
 from app.tests.test_shiny_smoke import _open_filters_panel, _wait_shiny
@@ -52,13 +52,13 @@ def _the_test_process_bootloader_is_started_before_any_trial():
 
 def newest_session_steps() -> list:
     """The audit steps of the newest session file written in the user's folder (ghost save on), [] when there is none."""
-    root = user_data() / "SPARMVET-VIZ_APP" / "sessions"
+    root = app_dir("sessions")
     files = sorted(root.glob("*/audits/*/t3_*.json"), key=lambda p: p.stat().st_mtime_ns) if root.is_dir() else []
     return json.loads(files[-1].read_text())["audit_pipeline"] if files else []
 
 
 def session_file_count() -> int:
-    root = user_data() / "SPARMVET-VIZ_APP" / "sessions"
+    root = app_dir("sessions")
     return len(list(root.glob("*/audits/*/t3_*.json"))) if root.is_dir() else 0
 
 
@@ -235,7 +235,7 @@ def test_a_restore_brings_back_an_added_step_with_its_mark_and_not_a_removed_one
     from app.modules.session_manager import session_input_id_parts
     from app.src.bootloader import bootloader
     manager = SessionManager(bootloader.get_location("user_data"))
-    newest = sorted((user_data() / "SPARMVET-VIZ_APP" / "sessions").glob("*/audits/*/t3_*.json"), key=lambda p: p.stat().st_mtime_ns)[-1]
+    newest = sorted((app_dir("sessions")).glob("*/audits/*/t3_*.json"), key=lambda p: p.stat().st_mtime_ns)[-1]
     key = json.loads(newest.read_text())["session_id"]
     safe = session_input_id_parts([s["session_id"] for s in manager.list_all_sessions()])[key]
     if not page.locator(f"#session_restore_{safe}").is_visible():

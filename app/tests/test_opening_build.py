@@ -1,9 +1,9 @@
-"""The opening of a recipe builds and stores everything by key, draws every plot once, refuses a recipe that cannot be drawn (opening-build).
+"""The opening of a recipe builds and stores everything by key, draws every plot once, reports a plot that cannot be drawn (opening-build; the recipe stays listed, D-0766).
 
 D-0326: at the opening every tier 1 table, every tier 2 table of a collection that has tier-2 steps, the tier 3 table of every plot with tier-3 steps
 (D-0343) is built and stored by key; a later opening with equal keys builds nothing. D-0335: every plot is drawn once, from its table, as the proof that
 it draws; nothing is stored of it. D-0336: a plot that receives very many rows gets a warning, nothing is refused (the number, 1,000,000, is decided by the owner on 2026-11-20 and kept in one
-constant). D-0327: a recipe with a plot that cannot be drawn is refused with a plain reason, and a recipe whose plots all draw opens. D-0334: the
+constant). D-0327, D-0766: a plot that cannot be drawn is reported with a plain reason (the recipe is not refused for it: it may be the data), and a recipe whose plots all draw opens. D-0334: the
 progress is counted from the plan.
 
 What is proved (pure engine, `app/modules/opening_build.py`; the screen is in `test_opening_handler.py` and the browser tests):
@@ -13,14 +13,14 @@ What is proved (pure engine, `app/modules/opening_build.py`; the screen is in `t
 - a second opening with equal keys builds nothing and stores nothing; a changed tier-3 step rebuilds only that plot's table; a changed tier-2 step
   rebuilds Tier 2 and the Tier 3 of the plots that read it; a corrupt or missing stored file is rebuilt, not served;
 - the fall-backs add no file: no tier 3 -> T3 = T2, no tier 2 -> T2 = T1;
-- a plot that cannot be drawn refuses the recipe with a sentence that names the plot (and the column); the other plots still draw; a recipe whose plots
+- a plot that cannot be drawn is a problem of the opening, told with a sentence that names the plot (and the column); the other plots still draw; a recipe whose plots
   all draw opens; a table that cannot be built is named once and its plots are not blamed again;
 - the warning: above the number, not at it, never a refusal; a recipe with no plot and a recipe with no table are opened;
 - the progress is called with counts that move from 0 to the totals;
 - an exploration filter changes no stored table and no plot built at opening (the view applies it to a copy in memory).
 
 Mutation index (each seen failing): MUTATION O1 `build_plan` leaves the tier-3 items out -> the tier-3 file test fails; MUTATION O2 `run_opening` does not
-draw -> the refusal test fails; MUTATION O3 the warning uses `>=` -> the boundary test fails; MUTATION O4 a refused plot is not named -> the sentence test fails.
+draw -> the problem test fails; MUTATION O3 the warning uses `>=` -> the boundary test fails; MUTATION O4 a refused plot is not named -> the sentence test fails.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_opening_build.py -q
 """
@@ -261,7 +261,7 @@ def test_every_shipped_recipe_opens_and_its_stored_tables_are_the_golden_tables(
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# A plot that cannot be drawn refuses the recipe; a recipe whose plots all draw opens
+# A plot that cannot be drawn is reported (the recipe stays listed, D-0766); a recipe whose plots all draw opens
 # ---------------------------------------------------------------------------------------------------------------------
 
 
@@ -281,7 +281,7 @@ def test_a_recipe_whose_plots_all_draw_opens(tmp_path):
     assert result.ok and result.problems == []
 
 
-def test_a_plot_that_cannot_be_drawn_refuses_the_recipe_with_a_sentence_that_names_it(tmp_path):
+def test_a_plot_that_cannot_be_drawn_is_a_problem_of_the_opening_with_a_sentence_that_names_it(tmp_path):
     """MUTATION O2 (the engine does not draw) and MUTATION O4 (the plot is not named): both make this fail."""
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     break_plot(world, "p_plain")
@@ -300,7 +300,7 @@ def test_a_plot_that_cannot_be_drawn_refuses_the_recipe_with_a_sentence_that_nam
 
 
 def test_an_error_that_does_not_name_the_plot_gets_the_plot_in_front_of_it(tmp_path):
-    """MUTATION O4: without the plot in front, a bare error of the engine would refuse the recipe without saying which plot."""
+    """MUTATION O4: without the plot in front, a bare error of the engine would be reported without saying which plot."""
     world = Tier3World(tmp_path)
 
     def draw(plot_id, table):

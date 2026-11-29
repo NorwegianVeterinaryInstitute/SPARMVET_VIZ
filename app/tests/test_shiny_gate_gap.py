@@ -2,7 +2,8 @@
 
 Three ways to break the recipe, one test each:
   1. through Blueprint's save (a step), then HOME;
-  2. behind the app's back (a file edited on disk, no Blueprint save) while HOME has the recipe open: the selector follows;
+  2. behind the app's back (a file edited on disk, no Blueprint save): there is no periodic check (D-0768), so the app looks again when the user opens HOME
+     again (here: the page is reloaded); the recipe is then left out of the list and, being the named one, HOME opens on the empty choice and shows its error (D-0767);
   3. with a hidden selector (pipeline-static): HOME says the recipe is not available and shows nothing of it; the export
      is refused with a plain EXPORT_NOT_CREATED.txt, for a missing include and for a YAML syntax error.
 
@@ -77,37 +78,44 @@ def test_a_step_saved_in_blueprint_that_fails_the_gate_is_not_used_by_home(page:
         expect(sidebar).to_contain_text("no longer passes its checks", timeout=30_000)
         assert g.LABEL not in page.locator("body").inner_text(), "something of the failing recipe is still shown"
 
-        # the user is informed and never silently switched (ADR-104): the notice names both recipes, outlives several polls
-        # (CONTROLS-FIX-1: it used to go at the next poll) and is written once to the Alerts log
-        page.wait_for_timeout(3 * 2_000 + 500)
+        # the user is informed and never silently switched (ADR-104): the notice names both recipes, stays (CONTROLS-FIX-1) and is written once to the Alerts log
+        page.wait_for_timeout(3_000)
         expect(sidebar).to_contain_text(f"'{g.STAGE}' was open and no longer passes its checks", timeout=5_000)
         expect(sidebar).to_contain_text(f"HOME shows '{g.selector_value(page)}' instead", timeout=5_000)
         assert (page.locator("#notification_log_panel_ui").text_content() or "").count(f"'{g.STAGE}' was open and no longer passes") == 1
     assert g.server_errors(log) == [], g.server_errors(log)
 
 
-def test_a_recipe_edited_on_disk_while_home_shows_it_is_dropped_from_the_selector_and_comes_back(page: Page, tmp_path):
-    """No Blueprint save here: the poll of the gate must see the change by itself."""
+def test_a_recipe_edited_on_disk_is_dropped_from_the_selector_when_home_is_opened_again_and_comes_back(page: Page, tmp_path):
+    """No Blueprint save here and no poll (D-0768): the check is made when the user opens HOME again."""
     with g.running_app(tmp_path) as (url, log):
         _open_home(page, url)
         page.wait_for_function("() => document.querySelector('#data_analysis_recipe_id') !== null", timeout=30_000)
         assert g.selector_value(page) == g.STAGE
         for kind in ("missing_include", "yaml_syntax"):
             good = g.break_on_disk(kind)
-            page.wait_for_function(f"() => !Array.from(document.querySelectorAll('#data_analysis_recipe_id option')).some(o => o.value == '{g.STAGE}')",
-                                   timeout=15_000)
-            assert g.selector_value(page) != g.STAGE, kind
+            page.wait_for_timeout(5_000)      # nothing happens by itself (no poll): the page still shows the recipe it opened
+            assert g.selector_value(page) == g.STAGE, kind
+            page.reload()
+            _open_home(page, url)
+            page.wait_for_function("() => document.querySelector('#data_analysis_recipe_id') !== null", timeout=30_000)
+            assert g.STAGE not in g.selector_options(page), kind
+            assert g.selector_value(page) == "", kind                  # D-0767: the named recipe has a bug: the empty choice, no other recipe
             sidebar = page.locator("#nav_sidebar")
             expect(sidebar).to_contain_text(g.STAGE, timeout=15_000)
-            expect(sidebar).to_contain_text("no longer passes its checks", timeout=15_000)
-            wait_shiny(page, timeout=60_000)
+            expect(sidebar).to_contain_text("unavailable", timeout=15_000)
+            failure = page.locator("#home_named_recipe_failure")
+            expect(failure).to_contain_text(g.STAGE, timeout=30_000)
+            expect(failure).to_contain_text("failed its checks")
             assert g.LABEL not in page.locator("body").inner_text(), f"{kind}: something of the failing recipe is still shown"
             g.repair(good)
+            page.reload()
+            _open_home(page, url)
             page.wait_for_function(f"() => Array.from(document.querySelectorAll('#data_analysis_recipe_id option')).some(o => o.value == '{g.STAGE}')",
-                                   timeout=15_000)
-            page.locator("#data_analysis_recipe_id").select_option(g.STAGE)   # open it again: HOME takes it back
+                                   timeout=30_000)
+            assert g.selector_value(page) == g.STAGE, kind             # the named recipe passes again: it opens first, as it does at start
             wait_shiny(page, timeout=120_000)
-            expect(page.locator("body")).to_contain_text(g.LABEL, timeout=30_000)
+            expect(page.locator("body")).to_contain_text(g.LABEL, timeout=60_000)
     assert g.server_errors(log) == [], g.server_errors(log)
 
 
@@ -118,6 +126,8 @@ def test_with_a_hidden_selector_home_says_the_recipe_is_not_available_and_the_ex
         assert page.locator("#data_analysis_recipe_id").count() == 0  # the control: there is no selector, the recipe is named
         for kind in ("missing_include", "yaml_syntax"):
             good = g.break_on_disk(kind)
+            page.reload()                       # no poll (D-0768): HOME looks again when it is opened again
+            _open_home(page, url)
             panel = page.locator("#dynamic_tabs .alert", has_text="This data analysis recipe is not available")
             expect(panel).to_be_visible(timeout=15_000)
             expect(panel).to_contain_text(g.STAGE)
@@ -138,6 +148,8 @@ def test_with_a_hidden_selector_home_says_the_recipe_is_not_available_and_the_ex
             assert g.STAGE in text and "not available" in text and "nothing was exported" in text.lower(), text
 
             g.repair(good)
-            expect(page.locator("#dynamic_tabs .nav-link").first).to_be_visible(timeout=30_000)
+            page.reload()
+            _open_home(page, url)
+            expect(page.locator("#dynamic_tabs .nav-link").first).to_be_visible(timeout=60_000)
             assert page.locator("#dynamic_tabs .alert", has_text="not available").count() == 0
     assert g.server_errors(log) == [], g.server_errors(log)

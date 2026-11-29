@@ -117,7 +117,7 @@ An earlier statement of hers that says the same as principle 3 (CH M139 asked ag
 
 **1. HOME opens the `original_recipe`.**
 - Blueprint edits recipes for their creation; HOME only opens them (Tcd L2020: "Blueprint edits recipes for creation"). [READ]
-- The user picks a recipe that passed the load gate; a failing recipe is refused with its reason. [READ: HO:68; ADR:5199; Tcd L858 (N5)]
+- The user picks a recipe that passed the load gate; a failing recipe is refused with its reason. [READ: HO:68; ADR:5199; Tcd L858 (N5)] [Note 2026-11-29: the recipe gate changed, ADR-107: the structure is checked at start (a recipe with a bug is not in the list), the data when the recipe is chosen (a wrong FILE is refused, never the recipe; a plot that cannot be drawn at opening does not refuse the recipe).]
 - HOME builds the original T1 and T2 of each table and stores them by node key. The original never changes. [READ: AS:30; ADR:5237-5243]
 - The session is named by the recipe hash and the data hash (`session_key = R[:12]:D[:12]`). [READ: ADR:5238]
 - The data used can be replaced by the user, to run the same recipe on new data (pipelines). Where: when the data is loaded or imported in HOME. [READ: Tcd L1497; QC:77 (records: "Load data, replace metadata" panels, HO:76; imported data in its own folder, decided by Eve 2026-11-14 per QC:77)]

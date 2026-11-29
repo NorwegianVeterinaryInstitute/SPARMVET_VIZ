@@ -1,7 +1,7 @@
 # Retest procedure
 
 **Purpose.** Check, by hand and by script, that the stored tiers, the cache keys, the export and the load gate behave as specified, using small recipes with known numbers (deployment `retest`). It is the manual counterpart of the automated suites and the place where a person looks at the screen and at the files.
-**When to run it.** After any change to the orchestrator, the cache keys, the tier stores, the export, the load gate or the recipe loader, and before a release. **Scripted counterpart:** `assets/scripts/retest_walkthrough.py` runs RT-01 to RT-07, RT-30 and RT-31 in a real browser (about 4 minutes) and puts the edited files back; the numbers of the recipes are pinned by `app/tests/test_retest_data_analysis_recipes.py`. If a number is different for you, that is a finding.
+**When to run it.** After any change to the orchestrator, the cache keys, the tier stores, the export, the load gate or the recipe loader, and before a release. **Scripted counterpart:** `assets/scripts/retest_walkthrough.py` runs RT-01 to RT-07, RT-30 and RT-31 (its RT-30 and RT-31 checks still expect the gate of before ADR-107, the two recipes listed as unavailable and a restart; they must be updated with the code, 2026-11-29) in a real browser (about 4 minutes) and puts the edited files back; the numbers of the recipes are pinned by `app/tests/test_retest_data_analysis_recipes.py`. If a number is different for you, that is a finding.
 **Markers.** `[ ]` not tested, `[x]` pass, `[!]` fail, `[~]` polish, `[?]` decision. On a failure add one line starting with `>` with what you saw against what was expected.
 **Screen words.** The steps below use the words of the HOME as it is built (Data to show: Raw / Result / My view; Plot to show; Pipeline Audit). The numbers and the files do not change with the redesign; the words do. When the new HOME is built (package P9 of `.claude/design/home_stage2_mechanism_spec.md`) the wording here and in the script is updated in the same commit.
 Chrome: developer console, Network tab, "Disable cache" on.
@@ -24,9 +24,9 @@ PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/local/retest.yaml SPARMVET_AP
 ```
 
 The qa app features has every feature on (filters, My view, T3, export). The retest set has four data analysis recipes.
-In the left panel "Data analysis recipe Choice" the selector offers two: `retest_tier2` and `retest_top_n_other`. The other
-two are broken on purpose and are listed beneath the selector as unavailable: `retest_broken_header` and
-`retest_bad_select_column` (section 4).
+In the left panel "Data analysis recipe Choice" the selector offers the empty choice and the four recipes. Two of
+them have a data problem on purpose: when you choose `retest_broken_header` or `retest_bad_select_column`, HOME names
+the data file it refuses and draws nothing (section 4).
 
 **After you edit a config or data file you do NOT restart the server: save the file and reload the page (F5).**
 (The app compares the files with what it loaded, ADR-089.) Restart only if you changed Python code.
@@ -148,15 +148,12 @@ top **3** variants, counting the number of different samples (`count_distinct: s
   only one sample.) Restore the file.
 - [ ] **RT-22 Action help.** In BLUEPRINT open the action picker and find `step_top_n_other`: description and YAML example are shown.
 
-## 4. The load gate: a recipe that fails its checks is refused and listed
+## 4. The recipe gate: a recipe with a bug is not listed; a wrong data FILE is refused when the recipe is chosen
 
-The gate runs once per process, at startup (ADR-094): a recipe that fails the structure check or the data check is not offered in the selector and appears beneath it, with its problems and a contact. After you fix a file, **restart the server** (F5 is not enough for this check).
+The gate follows ADR-107 (2026-11-29; built on branch `task/d1-d2-checks-split`, words PROVISIONAL): the structure of every recipe is checked at start (a recipe with a bug is not in the selector and is listed beneath it with its reason and contact); the data of a recipe is checked when you choose it, and a problem of the data refuses the FILE, never the recipe: the recipe stays in the selector. There is no periodic check: after you fix a file, choose the empty choice "Choose a data analysis recipe" and then the recipe again (or reload the page, F5); no restart is needed.
 
-- [ ] **RT-30 Renamed header.** Launch deployment B (section 0) and open any retest recipe. Beneath the selector "Data analysis recipe" the panel says it lists unavailable recipes and shows `retest_broken_header` in red with
-  *"data_schemas.Genes: dataset cannot be loaded: Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype'])"*. It cannot be selected. In `retest_broken_header.yaml` change the path to `genes.tsv` (`EDIT HERE`), restart: the recipe is selectable and its plot "Genes" appears.
-- [ ] **RT-31 Select step with a misspelled column.** The same list shows `retest_bad_select_column` with
-  *"data_schemas.Genes: dataset cannot be loaded: unable to find column "phenotype"; valid columns: ["sample_id", "gene", "predicted_phenotype"]"* (the message of the engine). It cannot be selected.
-  In the `polars_select` step of the file (`EDIT HERE`) change `phenotype` to `predicted_phenotype`, restart: it is selectable. The same check runs on demand in BLUEPRINT with "Validate data analysis recipe" (advisory there: nothing is hidden).
+- [ ] **RT-30 Renamed header.** Launch deployment B (section 0). `retest_broken_header` is in the selector. Choose it: the centre says *"The data analysis recipe 'retest_broken_header' is chosen, but its data is not usable yet, so nothing is shown."* and, under "Refused:", that the file `genes_renamed_header.tsv` (table `Genes`) is refused because the declared column `predicted_phenotype` is not found in it, with where to look. Nothing is drawn. In `retest_broken_header.yaml` change the path to `genes.tsv` (`EDIT HERE`), choose the empty choice and the recipe again: its plot "Genes" appears.
+- [ ] **RT-31 Select step with a misspelled column.** `retest_bad_select_column` is in the selector. Choose it: the same block says that the file `genes.tsv` (table `Genes`) is refused, with the engine's message *unable to find column "phenotype"* and the columns that exist. The file is right and the bug is in the recipe: the app cannot yet tell the two apart (ADR-107, open; D-0765), so check that the message says "If the file is right, the recipe may need a change". In the `polars_select` step of the file (`EDIT HERE`) change `phenotype` to `predicted_phenotype`, choose the empty choice and the recipe again: it opens. The same check runs on demand in BLUEPRINT with "Validate data analysis recipe" (advisory there: nothing is hidden).
 
 ## 5. Other checks with the normal recipe (deployment A)
 
@@ -177,7 +174,7 @@ Commands: `rules_verification_testing.md` section 8 (headless baseline and brows
 | Export keys recorded; export refused after a change; My view build T3 > T2 > T1 | `test_export_provenance.py`, `test_export_view_consistency.py` |
 | A real export download (keys in the README, no error files, refused after a data change, exploration never exported) | `test_export_download.py` |
 | The retest recipes give the numbers of this procedure | `test_retest_data_analysis_recipes.py` |
-| The load gate refuses a failing recipe and lists it | `test_data_analysis_recipe_load_gate.py` |
+| The gate leaves a recipe with a bug out of the list, with its reason; a data problem refuses the file, never the recipe (ADR-107) | `test_data_analysis_recipe_load_gate.py`, `test_gate_split_d1.py`, `test_retest_data_analysis_recipes.py` |
 | No render writes a reactive value (ADR-045) | `test_render_purity.py` |
 
 ## 7. When a check fails

@@ -46,6 +46,12 @@ def _own_state_deployment() -> None:
     (folder / "user").mkdir(parents=True, exist_ok=True)
     config = yaml.safe_load((REPO / "config" / "deployment" / "local" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
+    # D2 (D-0741): with the recipe selector visible and no recipe named, HOME opens with NONE chosen. The browser tests were written for an app that opens a
+    # recipe by itself (they took the first one, in an unspecified file order, and assume this one: its groups and plots), so the deployment generated for
+    # them NAMES it. It is the recipe that opened in practice on 2026-11-28 (read by running the bootloader on `dev` 95e1451a with this deployment:
+    # `1_Abromics_general_pipeline`, the first recipe found); the tests that need another recipe choose it in the selector, as before. A test of the start with no
+    # recipe (test_home_no_recipe_at_start_browser.py) starts its own deployment without a default.
+    config["default_data_analysis_recipe"] = "1_Abromics_general_pipeline"
     deployment = folder / "deployment.yaml"
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     os.environ["SPARMVET_DEPLOYMENT"] = str(deployment)

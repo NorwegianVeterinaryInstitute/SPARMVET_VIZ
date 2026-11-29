@@ -35,7 +35,7 @@ This file is the **Sole Source of Authority** for agentic behavior in the SPARMV
 | **UI Contract** | Theater Layout, Tier Toggle, App features Masking, Audit Stack | [ui_implementation_contract.md](./.claude/rules/ui_implementation_contract.md) |
 | **App Structure** | Server decomposition, Handler/Module boundary law | [rules_app_structure.md](./.claude/rules/rules_app_structure.md) |
 | **Code Quality** | Emoji ban (active), comment philosophy, pre-deployment doc tiers (deferred) | [rules_code_quality.md](./.claude/rules/rules_code_quality.md) |
-| **Legacy Management** | Deprecation markers, Historical preservation, Tombstone expiry — read when marking anything as deprecated/removed | [rules_legacy_management.md](./.claude/rules/rules_legacy_management.md) |
+| **Legacy Management** | Deprecation markers, the archive of superseded content (`.claude/outdated/`), Tombstone expiry — read when marking anything as deprecated/removed | [rules_legacy_management.md](./.claude/rules/rules_legacy_management.md) |
 | **Toolchain** | uv, `./.venv`, pytest, Playwright, Quarto, podman, git/gh, audit scripts, what is not installed | [rules_toolchain.md](./.claude/rules/rules_toolchain.md) |
 | **TEST_LAB** | Stateless tool principle, `libs/id_reconciliation/` boundaries, synthetic config firewall, Bootstrapper scope, single-key boundary, app features gate — read when building any TEST_LAB feature | [rules_test_lab.md](./.claude/rules/rules_test_lab.md) |
 | **Agent Channel** | Sessions that work at the same time: the shared note `tmpAI/agent_channel.md` (not in git), post/read/delete protocol, staging and commits by file name — read at the start of every session | [rules_agent_channel.md](./.claude/rules/rules_agent_channel.md) |
@@ -57,6 +57,7 @@ This file is the **Sole Source of Authority** for agentic behavior in the SPARMV
 - **Mandatory Halt:** Every significant transformation or rule change requires an explicit `@verify` from the user.
 - **Violet Law:** All component references in documentation must follow `ClassName (filename.py)` standard.
 - **Single Source of Truth:** Local workspace files (`./.claude/`) are the authoritative source over global IDE state.
+- **`.claude/outdated/` is an archive, not a source:** agents never read it as current rules, decisions or design; what is there was replaced, and the live file wins (Eve, 2026-11-29, ledger D-0769, D-0770; `.claude/outdated/README.md`).
 - **Relative Path Authority:** ALL file paths provided in data analysis recipes, rulebooks, and technical documentation MUST be relative to the project root. The use of absolute paths or symbolic links within the project structure is strictly FORBIDDEN.
 - Background Mandate: for any script execution (unless specified otherwise) you MUST use background execution flags to ensure the UI remains responsive.
 - **@sync Guardrail:** If the agent detects a discrepancy between what was discussed in chat and the actual state of files on disk (e.g., a rule says X but the code does Y, or a file referenced in chat no longer exists), the agent MUST stop and surface the discrepancy explicitly before continuing. Do not silently resolve ambiguity by choosing one side. The correct response is: "HALT: @sync required — [description of discrepancy]. Please confirm which is authoritative: the chat intent or the disk state."

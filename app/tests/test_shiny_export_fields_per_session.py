@@ -23,7 +23,7 @@ from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny
 
 A = "1_test_data_ST22_dummy"
-B = "2_test_data_ST22_dummy"
+B = "3_test_no_joins"   # one plot; it was `2_test_data_ST22_dummy` (3 plots) until that recipe was dropped on 2026-11-29. RE-POINTED, NOT RUN in the builder session (a browser run was in progress).
 BTN = "#export_bundle_download"
 DEFAULTS = {"label": "", "box": False, "preset": "web", "plot_format": "svg", "report_format": "html",
             "width": "8", "height": "5"}

@@ -443,14 +443,14 @@ class TestRecipeSwitchPlotRender:
         page.get_by_text("QC Reads Horizontal Barplot", exact=False).first.click()
         _wait_shiny(page)
 
-        _choose_recipe(page, "1_Abromics_general_pipeline")
+        _choose_recipe(page, "3_test_no_joins")   # was 1_Abromics_general_pipeline (dropped 2026-11-29): RE-POINTED, NOT RUN in the builder session
         _wait_shiny(page)
         # No tab click here — the bug was that the plot stayed blank indefinitely without one.
         expect(page.locator(".shiny-plot-output img").first).to_be_visible(timeout=8_000)
 
         # Leave the shared page back on the suite's default recipe so later tests in
         # this module aren't affected by this test's recipe switch. Found live, 2026-11-10:
-        # 1_Abromics_general_pipeline ALSO has a "Quality Control" group, so
+        # the other recipe of that time (`1_Abromics_general_pipeline`, dropped 2026-11-29) ALSO had a "Quality Control" group, so
         # _load_data_analysis_recipe's shared-session shortcut (checks only that the
         # "Quality Control" nav-link is visible) can't tell the two recipes apart — a
         # later test that relies on that shortcut can run against the wrong recipe if

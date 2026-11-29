@@ -1,6 +1,7 @@
 """The tick "keep the rows with no value" of the HOME filter dialog (NA-RULE-63 part 2, Eve 2026-11-14), in the browser.
 
-Recipe `demo_abromics`: its table has 27 rows (27 samples, one row each), 2 of them with no value in `year` (DEMO-JOIN-1, ledger D-0167: the samples without an MLST result stay).
+Recipe `1_test_data_ST22_dummy`, plot "QA Sequence Type Missing" (table QA_ST_with_NA: 42 rows, one per sample, 2 of them with no value in `ST`, 6 with ST 93; it replaces the table of the dropped recipe
+`demo_abromics`, 27 rows with 2 empty years, on 2026-11-29: RE-POINTED, NOT RUN in the builder session, the numbers are read from the engine).
 The tick is shown, preselected by operator (`!=` keeps, `=` removes), says what it does with the counts, and
 flipping it changes the rows the filter leaves in the table.
 
@@ -34,51 +35,53 @@ def _wait_rows(page: Page, n: int) -> None:
 
 def test_the_tick_is_preselected_by_operator_and_flipping_it_changes_the_rows(page: Page, shiny_app: ShinyAppProc):
     _open_app(page, shiny_app.url)
-    _choose_recipe(page, "demo_abromics")
-    page.locator(".nav-link:has-text('Sequence Types by Source')").first.click()
+    _choose_recipe(page, "1_test_data_ST22_dummy")
+    page.locator(".nav-link:has-text('QA canaries')").first.click()
+    _wait_shiny(page)
+    page.locator(".nav-link:has-text('QA Sequence Type Missing')").first.click()
     _wait_shiny(page)
     _open_filters_panel(page)
-    _wait_for_fb_col_option(page, "year")
-    page.locator("#fb_col").select_option("year")
+    _wait_for_fb_col_option(page, "ST")
+    page.locator("#fb_col").select_option("ST")
     _wait_shiny(page)
-    assert _rows_in_grid(page) == 27
+    assert _rows_in_grid(page) == 42
 
     # the tick is shown, preselected by operator: `!=` keeps, `=` removes; the counts are on the table the filter acts on
     page.locator("#fb_op").select_option("ne")
     _wait_shiny(page)
     expect(page.locator("#fb_na")).to_be_checked(timeout=5_000)
-    expect(page.locator("#filter_na_text_ui")).to_contain_text("2 rows have no value in year: they are kept")
+    expect(page.locator("#filter_na_text_ui")).to_contain_text("2 rows have no value in ST: they are kept")
     expect(page.locator("#filter_na_text_ui")).to_contain_text("kept because the box is ticked")   # the warning for != on a column with missing values
     page.locator("#fb_op").select_option("eq")
     _wait_shiny(page)
     expect(page.locator("#fb_na")).not_to_be_checked(timeout=5_000)
-    expect(page.locator("#filter_na_text_ui")).to_contain_text("2 rows have no value in year: they are removed")
+    expect(page.locator("#filter_na_text_ui")).to_contain_text("2 rows have no value in ST: they are removed")
 
-    # `= 2024` with the preselected tick (remove): 25 rows; then the tick flipped (keep): 27 rows
-    _pick_value(page, "2024")
+    # `= 93` with the preselected tick (remove): 6 rows; then the tick flipped (keep): 8 rows
+    _pick_value(page, "93")
     page.locator("#filter_add_row").click()
     expect(page.locator("#filter_remove_0")).to_be_visible(timeout=5_000)
-    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no year record are removed")
+    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no ST record are removed")
     page.locator("#filter_apply").click()
     _wait_shiny(page)
-    _wait_rows(page, 25)
+    _wait_rows(page, 6)
     # D-0383: the right panel is empty in Exploration; the applied filter is read in the LEFT panel, in its row
-    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no year record are removed")
+    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no ST record are removed")
     assert page.locator("#filter_inventory_ui").count() == 0
     page.locator("#filter_remove_0").click()
     _wait_shiny(page)
-    _wait_rows(page, 27)
+    _wait_rows(page, 42)
 
     page.locator("#fb_na").check()
     _wait_shiny(page)
     expect(page.locator("#filter_na_text_ui")).to_contain_text("they are kept")
     page.locator("#filter_add_row").click()
-    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no year record are kept", timeout=5_000)
+    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no ST record are kept", timeout=5_000)
     page.locator("#filter_apply").click()
     _wait_shiny(page)
-    # 25 rows equal 2024, 2 have no value: keep adds those 2, so the filter leaves all 27 and the badge says a filter is on
+    # 6 rows equal 93, 2 have no value: keep adds those 2, so the filter leaves 8 of the 42 and the badge says a filter is on
     expect(page.locator("#home_data_preview_badge .spv-view-note", has_text="preview filter")).to_be_visible(timeout=15_000)
-    assert _rows_in_grid(page) == 27
-    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no year record are kept")
+    assert _rows_in_grid(page) == 8
+    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no ST record are kept")
     page.locator("#filter_remove_0").click()
     _wait_shiny(page)

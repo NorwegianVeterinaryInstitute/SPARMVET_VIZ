@@ -184,15 +184,15 @@ RECORD_BODY = """() => { window.__seen = []; window.__before = [...document.quer
   window.__badge_obs = new MutationObserver(keep);
   window.__badge_obs.observe(document.body, {childList: true, subtree: true, characterData: true, attributes: true}); keep(); }"""
 
-R1, R2, R3 = "1_test_data_ST22_dummy", "2_test_data_ST22_dummy", "3_test_no_joins"
+R1, R3 = "1_test_data_ST22_dummy", "3_test_no_joins"   # the third recipe, `2_test_data_ST22_dummy`, was dropped on 2026-11-29: the switches are now between two recipes. RE-POINTED, NOT RUN in the builder session.
 
 
 def test_the_badge_never_says_hidden_columns_after_a_switch_of_recipe(page: Page, shiny_app: ShinyAppProc):
     """This browser test is a GUARD that catches the flash only some of the time (it depends on timing: the flash was seen about once in
-    two to four switches of recipe 2 to 3). The PROOF of the rule is the headless test
+    two to four switches of one recipe to another). The PROOF of the rule is the headless test
     `test_a_chooser_built_for_another_recipe_gives_no_hidden_sentence_even_when_plot_and_view_are_equal`.
 
-    A column is hidden before each switch; the switches alternate 2 to 3 and 3 to 2 several times (and the other pairs). No VISIBLE badge
+    A column is hidden before each switch; the switches alternate 1 to 3 and 3 to 1 several times. No VISIBLE badge
     text after a switch may say "hidden" unless it is what the badge showed before the switch (D-0050).
     This test is the last of the module: it leaves the app on the recipe `1_test_data_ST22_dummy`, view T3, as the others expect."""
     _load_data_analysis_recipe(page, shiny_app.url)
@@ -201,7 +201,7 @@ def test_the_badge_never_says_hidden_columns_after_a_switch_of_recipe(page: Page
     _open_data_panel(page)
     set_view(page, "T3")
     wait_shiny(page, 30_000)
-    for target in (R2, R1, R3, R1, R2, R3, R2, R3, R2, R3, R2, R3, R2, R1):
+    for target in (R3, R1, R3, R1, R3, R1, R3, R1, R3, R1, R3, R1, R3, R1):
         items = page.locator("#preview_col_selector + .selectize-control .item")
         expect(items.first).to_be_visible(timeout=20_000)
         items.first.hover()

@@ -147,12 +147,18 @@ PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests \
   $(./.venv/bin/python assets/scripts/list_browser_tests.py --headless-ignores) -n 4 -q
 ```
 
-Browser tests: all the files the script lists, ONE process at a time (never several browser runs side by side), under the `qa` app features (`test_every_app_features_starts.py` launches each shipped app features by itself). The run takes about an hour (34 of the files took 1 h 9 min on 2026-11-26 on a machine busy with other work); a single file or test takes from under a minute to a few minutes:
+**Browser tests before a merge and at night (Eve, 2026-11-29, ledger `D-0798`).** During a build only the tests of the changed files run. Before each merge the `reviewer` runs (1) the full headless suite above and (2) the browser files that a script selects for the change plus a fixed smoke set, in the checkout of the branch, one process at a time, under the `qa` app features:
 
 ```bash
 PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest \
-  $(./.venv/bin/python assets/scripts/list_browser_tests.py --browser) -q --durations=10
+  $(./.venv/bin/python assets/scripts/select_browser_tests.py --affected-by dev..HEAD 2>/dev/null) -q --durations=10
 ```
+
+The full browser list (`list_browser_tests.py --browser`, about 2 hours) runs on `dev` once a night and before the demo; a failure found at night stops new merges until it is fixed. The aim is to find errors sooner, not to lower the final quality: when the script is in doubt it selects more. [ADDED by an agent, not Eve's words: everything below is the way the script selects, built for `D-0798`; PROVISIONAL until Eve has seen the first nightly map.]
+
+- **How it selects** (`assets/scripts/select_browser_tests.py`; the rules are its module docstring and `app/tests/test_select_browser_tests.py`). A coverage MAP, made by the nightly run (`assets/scripts/build_browser_map.py`), says for each browser test file which lines of each source file its test process and the app process it started executed, and which data files they opened. The script reads the old side of the diff `BASE..HEAD`: a change inside a function body selects the tests that ran that function; a change at module level, in a signature or in a deleted file selects the tests that ran the file at all; a comment-only change selects nothing; a file the map does not know selects the tests that ran its folder; a data file selects the tests that opened it or that name it, and the WHOLE list when nothing is known about it; documents select nothing.
+- **Always the whole list:** no map, a map made from a dirty checkout, a map older than 7 days, a map whose commit is not an ancestor of `BASE`; and a change of `app/tests/conftest.py`, `app/tests/subprocess_env.py`, `pyproject.toml`, `config/ui/theme.css`, a file of `app/src/www/`, or `app/src/ui.py`, `server.py`, `bootloader.py` outside a function body. Always selected: a browser test file that changed, one that is not in the map, one that was not clean in the map run. The smoke set is always run: `test_shiny_smoke.py`, `test_every_app_features_starts.py`, `test_demo_walk_audit.py` (named by Eve) and `test_export_download.py`, `test_opening_browser.py` (proposed).
+- **The nightly run and the map** (on `dev`, a clean checkout, nothing else heavy running; it needs the `coverage` package, a test extra of `pyproject.toml`): `./.venv/bin/python assets/scripts/build_browser_map.py`. It runs every browser file in a process of its own, writes the map to `tmpAI/test_selection/browser_map.json` of the main checkout (git-ignored; a worktree finds it there), prints the failed files and exits with 1 when any failed. What the script cannot see (code no browser test runs, an effect through a file it does not know) is caught by the nightly full run, not by the selection.bash
 
 ## 9. Edge Cases and Clean-up (added 2026-11-06, Eve)
 

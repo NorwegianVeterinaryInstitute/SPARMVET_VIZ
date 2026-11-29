@@ -527,7 +527,7 @@ def test_a_step_on_a_plot_says_where_it_was_written(ready: Page):
     assert mine.bounding_box()["y"] > heading_y, "below the recipe's steps"
     place = _style(page.locator("#audit_nodes_tier3 .spv-audit-place").first, ["fontWeight", "fontSize", "color"])
     assert place["fontWeight"] == "600" and place["color"] == "rgb(26, 26, 26)", place
-    assert "rows with no identity record are removed" in page.locator("#audit_nodes_tier3").inner_text()
+    assert "rows with no identity records are removed" in page.locator("#audit_nodes_tier3").inner_text()
     page.locator("[id^='t3_delete_']").first.click()
     _wait_shiny(page)
     expect(page.locator("[id^='t3_delete_']")).to_have_count(0, timeout=15_000)

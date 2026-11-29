@@ -472,8 +472,9 @@ def test_a_real_run_with_coverage_records_the_lines_a_program_ran(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
     bmap.write_rcfile(out / "cov.rc", project.resolve(), out / ".coverage")
-    env = {**os.environ, "PYTHONPATH": str(SCRIPTS / "selection_hook"), "SPARMVET_SELECTION_DIR": str(out), "SPARMVET_SELECTION_ROOT": str(project.resolve()),
-           "COVERAGE_PROCESS_START": str(out / "cov.rc")}
+    inherited = os.environ.get("PYTHONPATH")
+    env = {**os.environ, "PYTHONPATH": str(SCRIPTS / "selection_hook") + (os.pathsep + inherited if inherited else ""), "SPARMVET_SELECTION_DIR": str(out),
+           "SPARMVET_SELECTION_ROOT": str(project.resolve()), "COVERAGE_PROCESS_START": str(out / "cov.rc")}
     subprocess.run([sys.executable, str(project / "app" / "prog.py")], env=env, check=True, cwd=project)
     assert bmap.read_coverage(out, project.resolve()) == {"app/prog.py": [[1, 2], [4, 4], [7, 7]]}
 

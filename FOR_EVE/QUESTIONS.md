@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-29 (scribe: Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -25,6 +25,7 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-037 the VirulenceFinder `polars_unique` step: removed: D-0759.
 - Q-038 the recipe with a bug (option a), the named default recipe with a bug (option b), the data checked only when the user chooses a recipe and its data: D-0766 to D-0768; the rule for rules overwritten by a decision: D-0769.
 - Section 1 (`.claude/outdated/` must not be read as active information): D-0770.
+- Q-009 a duplicated id in the metadata: refused at the data check, the duplicated ids and their lines named, the user uploads a corrected file; no case found that breaks it: D-0775.
 
 ## Order
 1. Blocks a task that is running or next (answer first)
@@ -35,13 +36,21 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts: group 1 = 0, HOME = 10 (Q-007, Q-009, Q-013 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 24.
+Counts: group 1 = 1 (Q-041), HOME = 9 (Q-007, Q-013 to Q-019, Q-034), GALLERY = 6 (Q-020 to Q-025), BLUEPRINT = 2, TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 24.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-(Section 1 is empty.)
+### Q-041. Samples with no ResFinder hit above your thresholds disappear from the AMR figures
+- **What.** With your best-hit rule (D-0757: identity > 90, overlap > 80), 12 of the 38 samples of the demo's ResFinder file have every hit below the thresholds. After the filter they have no ResFinder line left. They vanish from `amr_heatmap` and the two QA ResFinder tables; in the joined anchor table their gene and status are empty (91 rows), not "Not Found". The multi-resistance plots now count 8 of 26 samples (before: 16 of 38). Branch `task/demo-best-hit`, not merged; numbers in `.claude/worktrees/demo-best-hit/tmp/2026-11-29/demo_best_hit/before_after.md`.
+- **Why it matters.** A sample that was tested and has no qualifying hit is a result ("not detected"). Dropping it changes the denominators of every percentage without a word.
+- **Options.**
+  - a. Leave it: such a sample is absent from the AMR figures.
+  - b. The recipe gives such a sample one line "no hit above threshold" (status Not detected), so it stays in every count and shows as not detected in the heatmap.
+  - c. The filter runs after the app completes the ids, so the sample gets the app's "missing in original table" line. Con: "missing" says the sample was not in the file, which is false here.
+- **Recommendation.** b. A tested sample with no qualifying hit is a real negative; keep it in the denominator and name it.
+- **Waits for it.** The merge of the demo recipe change.
 
 ---
 
@@ -52,19 +61,6 @@ Counts: group 1 = 0, HOME = 10 (Q-007, Q-009, Q-013 to Q-019, Q-034), GALLERY = 
 - **The duplicate problem, in plain words.** The form that builds a condition (column, operator, value, "+ Add") was placed in two spots: the Filters panel in Exploration and the step bar in Audit mode. Each field of a form has a fixed name in the page. At the switch between the two modes the browser had the new copy before the old one was gone, so it held two fields with the same name and reported an error. Buttons and information can sit anywhere, as long as each is placed once.
 - **What your layout means.** Left Filters panel: the condition form (both modes), and in Audit mode the buttons "Try audit" and "Add to audit pipeline". Central panel, above the table: the band saying what is shown, and after "Try audit" the list of places with what each loses, the "User verified" marks and the summary. The column drop: the columns are chosen in the chooser above the table (central), tried with the same button on the left.
 - **Answer needed.** Where the reason box goes: a. on the left next to "Add to audit pipeline" (the button is enabled only with a reason); b. in the central panel with the places. Recommendation: a.
-
-### Q-009. A duplicated id in the metadata doubles rows without a word
-- **What.** The metadata is joined onto a data table with a left join. If the metadata holds the same id twice, every row of that id is doubled (measured: 3 rows became 5). The id checks look for missing ids only.
-- **Why it matters.** It changes a result silently. The demo is safe (42 lines, 42 distinct ids). A person who uploads a corrected metadata file (D-0714 allows updates) may introduce it.
-- **Options.**
-  - a. A warning in the red id block and the id log: "the metadata holds N ids more than once"; nothing is blocked (follows D-0581). Pro: visible, never blocks. Con: the user must read it.
-  - b. The data check refuses the recipe. Pro: no doubled rows. Con: blocks, against "nothing blocks".
-  - c. Nothing in the app; the guide tells the recipe maker to use the join's own uniqueness option (not verified).
-- **Recommendation.** a, for the metadata only (a data table may rightly hold many rows per id). Reason: it informs and the user decides.
-- **Waits for it.** Not urgent for the demo; the metadata update (D-0714).
-- **Changed 2026-11-28 (D-0747).** The new control for exact duplicate rows in input files catches a metadata row that repeats over all columns, but not the same id with different values; this question is about the second case and stays open.
-
-**2026-11-29.** Your direction is recorded (refuse at the data check, name the ids and rows, the user uploads a corrected file). A scientist viewpoint is looking for cases where a metadata table rightly holds several rows per id; if none is found, it is applied.
 
 ### Q-013. The re-base before an audit export
 - **What.** Two decided lines (D-0088): the export of an audit is refused until the user re-bases after the original changed, and a broken step blocks the export. Nothing builds it, and the place model (D-0662, D-0675) changes its shape.

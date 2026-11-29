@@ -106,7 +106,7 @@ def schema_table(name: str, files: dict[str, Path], null_values: list[str], comp
         # the status, and the empty line of a failing sample: gene, phenotype, identity, overlap and accession empty
         failing = pl.col("sample_id").is_in(failing_samples, nulls_equal=True)
         emptied = [c for c in (gene, "predicted_phenotype", "identity", "overlap", "accession") if c in kept.columns]
-        kept = kept.with_columns(status=pl.when(failing).then(pl.lit("no hit above threshold")).otherwise(pl.lit("Detected")))
+        kept = kept.with_columns(status=pl.when(failing).then(pl.lit("no hit")).otherwise(pl.lit("Detected")))
         return kept.with_columns([pl.when(failing).then(None).otherwise(pl.col(c)).alias(c) for c in emptied])
     raise KeyError(name)
 

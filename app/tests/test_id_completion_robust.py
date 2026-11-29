@@ -225,7 +225,7 @@ def test_the_demo_says_for_resfinder_what_an_added_line_means_and_every_other_ta
     start = id_completion.starting_meaning()
     blocks = {name: t["completion"] for name, t in raw["data_schemas"].items() if "completion" in t}
     blocks["metadata_schema"] = raw["metadata_schema"]["completion"]
-    assert blocks["ResFinder"]["meaning"] == "The tool ran and found no resistance gene for this entity: Not Found, counted as 0."
+    assert blocks["ResFinder"]["meaning"] == "The tool ran and found no resistance gene for this entity: no hit, counted as 0."
     assert all(b["meaning"] == start for name, b in blocks.items() if name != "ResFinder"), "no scientific meaning is invented"
     assert all(b["marker"] == f"{name}_not_in_original_data" for name, b in blocks.items()), "one pattern for every table, the metadata too"
     assert len({b["marker"] for b in blocks.values()}) == len(blocks)
@@ -238,5 +238,5 @@ def test_the_warning_and_the_log_of_the_demo_hold_the_apps_words_and_the_sentenc
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
     run = quiet(run_id_checks, orchestrator, DEMO, loaded.raw, keys, tmp_path)
     added = [line for line in run.lines if "were added" in line]
-    assert len(added) == 1 and "ResFinder" in added[0] and '"missing in original table"' in added[0] and "Not Found, counted as 0" in added[0]
-    assert '"missing in original table"' in run.log_text and "Not Found, counted as 0" in run.log_text
+    assert len(added) == 1 and "ResFinder" in added[0] and '"missing in original table"' in added[0] and "no hit, counted as 0" in added[0]
+    assert '"missing in original table"' in run.log_text and "no hit, counted as 0" in run.log_text

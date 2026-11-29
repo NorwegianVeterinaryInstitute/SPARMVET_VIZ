@@ -56,7 +56,7 @@ def test_the_demo_gives_one_line_naming_resfinder_with_four_the_apps_words_and_t
     run, _ = demo_run(tmp_path)
     (line,) = warning_lines(run)
     assert line.startswith("ResFinder: 4 entities missing in original table. The recipe says: ")
-    assert "Not Found, counted as 0" in line and has_warning(run)
+    assert "no hit, counted as 0" in line and has_warning(run)
     assert added_line_words() == "missing in original table"
 
 
@@ -160,7 +160,7 @@ def test_a_log_file_that_cannot_be_read_means_not_read(tmp_path):
 def test_the_export_says_the_log_is_automatic_with_no_user_when_nobody_clicked(tmp_path):
     run, _ = demo_run(tmp_path)
     text = "\n".join(export_sentences(run, ReadStatus(False)))
-    assert "missing in original table" in text and "Not Found, counted as 0" in text
+    assert "missing in original table" in text and "no hit, counted as 0" in text
     assert f"({AUTOMATIC})" in text and "must read it" in text and "read in the app" not in text
 
 

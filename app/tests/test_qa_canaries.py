@@ -81,7 +81,7 @@ def _best_hits(res: pl.DataFrame) -> pl.DataFrame:
 
 def test_amr_canary_keeps_samples_without_a_gene(stage):
     """Since D-0757 the hit table keeps only the best hit per sample and gene with identity above 90 and overlap above 80, BEFORE it is joined. Since D-0776 a sample of
-    the file whose hits all fail the thresholds keeps ONE line with the gene empty and the status "no hit above threshold"; a sample with no line in the file still gets
+    the file whose hits all fail the thresholds keeps ONE line with the gene empty and the status "no hit"; a sample with no line in the file still gets
     its added line (0 genes). Both kinds have 0 genes."""
     res = _tsv("test_data_ResFinder_*.tsv")
     metadata = _tsv("test_metadata_*.tsv")
@@ -94,7 +94,7 @@ def test_amr_canary_keeps_samples_without_a_gene(stage):
     per_sample = best.group_by("sample_id").len()
 
     tier1, tier2 = stage("QA_AMR_per_sample")
-    # T1 is long: one row per best hit, plus one empty-gene row for each sample with no hit above threshold and for each sample with no line in the file.
+    # T1 is long: one row per best hit, plus one empty-gene row for each sample with no hit and for each sample with no line in the file.
     assert tier1.height == best.height + len(failing) + len(added)
     assert tier2.height == len(best_samples) + len(failing) + len(added), "a sample is missing, or one with only failing hits was lost"
     assert tier2.filter(pl.col("n_amr_genes") == 0).height == len(failing) + len(added)

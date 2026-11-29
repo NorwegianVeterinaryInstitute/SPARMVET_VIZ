@@ -126,7 +126,7 @@ data_schemas:
     strip: true
     completion:
       marker: ResFinder_not_in_original_data
-      meaning: "The tool ran and found no resistance gene for this entity: Not Found, counted as 0."
+      meaning: "The tool ran and found no resistance gene for this entity: no hit, counted as 0."
     input_fields: !include '1_test_data_ST22_dummy/input_fields/ResFinder_input_fields.yaml'
     tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml'
     tier2: !include '1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier2.yaml'

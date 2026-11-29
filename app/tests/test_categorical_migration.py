@@ -92,16 +92,16 @@ PLOTS = [(r, p) for r, plots in sorted(COUNTS_BEFORE.items()) for p in sorted(pl
 
 # The plots whose counts the completion of the ids changed (D-0613) and that the recipe's own steps now treat (the one big move, D-0613; the ledger lines are in the changelog of 2026-11-24).
 # ResFinder gets 4 lines for the entities of the metadata that it lacks (38 of 42). The recipe says what such a line means (the `completion` of ResFinder: the tool ran and found
-# no resistance gene): its status is "Not Found", not "Detected", and it counts as 0 genes. The expected numbers below are the counts recorded before the migration plus these changes, each
+# no resistance gene): its status is "no hit", not "Detected", and it counts as 0 genes. The expected numbers below are the counts recorded before the migration plus these changes, each
 # explained; any other difference fails the test:
-# - `amr_heatmap` draws 4 rows more: the 4 entities, with no gene and no phenotype (empty), status "Not Found" (4 rows), one row each;
-# - `virulence_bar` and `virulence_variants` read `status` through `ST22_Anchor`: the 31 rows of the 4 entities read "Not Found" (they were empty before the completion).
+# - `amr_heatmap` draws 4 rows more: the 4 entities, with no gene and no phenotype (empty), status "no hit" (4 rows), one row each;
+# - `virulence_bar` and `virulence_variants` read `status` through `ST22_Anchor`: the 31 rows of the 4 entities read "no hit" (they were empty before the completion).
 EMPTY = "<null>"
 ADDED_IDS = ["40503315", "52676003", "75442817", "87836481"]
 CHANGES_BY_THE_COMPLETION = {
-    ("1_test_data_ST22_dummy", "amr_heatmap"): {"rows": 74, "set": {"gene": {EMPTY: 4}, "predicted_phenotype": {EMPTY: 4}, "sample_id": {i: 1 for i in ADDED_IDS}, "status": {"Not Found": 4}}},
-    ("1_test_data_ST22_dummy", "virulence_bar"): {"rows": 617, "set": {"status": {EMPTY: None, "Not Found": 31}}},
-    ("1_test_data_ST22_dummy", "virulence_variants"): {"rows": 617, "set": {"status": {EMPTY: None, "Not Found": 31}}},
+    ("1_test_data_ST22_dummy", "amr_heatmap"): {"rows": 74, "set": {"gene": {EMPTY: 4}, "predicted_phenotype": {EMPTY: 4}, "sample_id": {i: 1 for i in ADDED_IDS}, "status": {"no hit": 4}}},
+    ("1_test_data_ST22_dummy", "virulence_bar"): {"rows": 617, "set": {"status": {EMPTY: None, "no hit": 31}}},
+    ("1_test_data_ST22_dummy", "virulence_variants"): {"rows": 617, "set": {"status": {EMPTY: None, "no hit": 31}}},
 }
 
 
@@ -144,7 +144,7 @@ def test_counts_per_category_equal_to_before(recipe_id, plot_id):
 # -- (2) no value lost or null: the content of every table equals the one before --------------
 
 # The tables whose content is NOT the one recorded before the migration. Two causes, both decided: the completion of the ids (D-0613: every table that takes part carries a marker column
-# `<table>_not_in_original_data`; ResFinder has the 4 added lines and the status "Not Found") and the one big move of the recipes (D-0586, D-0610, D-0613: a joined table starts from a data table, so
+# `<table>_not_in_original_data`; ResFinder has the 4 added lines and the status "no hit") and the one big move of the recipes (D-0586, D-0610, D-0613: a joined table starts from a data table, so
 # its rows come in another order, the content being the same; the two QA tables made from the metadata alone carry their own marker; MLST keeps its own marker in `3_test_no_joins` too; the figshare join
 # carries the three markers). Rows are never added or lost by the move: the row counts of every table of the list are the ones of the file (checked by `test_golden_baseline`). No other table moves.
 CONTENT_CHANGED_BY_THE_COMPLETION = {

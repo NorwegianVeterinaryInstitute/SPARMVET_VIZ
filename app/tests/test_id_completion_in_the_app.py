@@ -137,20 +137,20 @@ def test_the_built_tier_1_of_resfinder_holds_the_four_added_lines(tmp_path):
     assert set(NOT_IN_ORIGINAL) <= set(table["sample_id"].to_list())
 
 
-def test_an_entity_with_no_resfinder_result_reads_not_found_and_never_detected_in_the_anchor(tmp_path):
-    """The recipe says what an added ResFinder line means (the `completion` of ResFinder): the tool ran and found no resistance gene, so the status is Not Found, not
-    Detected (D-0613, the owner's reading of ResFinder). Every row of the four entities in ST22_Anchor (31 rows together) reads Not Found; the entities that have a result read Detected."""
+def test_an_entity_with_no_resfinder_result_reads_no_hit_and_never_detected_in_the_anchor(tmp_path):
+    """The recipe says what an added ResFinder line means (the `completion` of ResFinder): the tool ran and found no resistance gene, so the status is "no hit", not
+    Detected (D-0613, D-0788: the same word as a sample whose hits are all below the thresholds). Every row of the four entities in ST22_Anchor (31 rows together) reads "no hit"; the entities that have a result read Detected."""
     orchestrator, _ = demo()
     anchor = quiet(orchestrator.materialize_tier1, DEMO, "ST22_Anchor", tmp_path / "ST22_Anchor.parquet").collect()
     mine = anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
-    assert mine.height == 31 and mine["status"].to_list() == ["Not Found"] * 31
+    assert mine.height == 31 and mine["status"].to_list() == ["no hit"] * 31
     for entity in NOT_IN_ORIGINAL:
         assert anchor.filter(pl.col("sample_id") == entity).height > 0
     others = anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
-    # D-0776: 12 samples whose ResFinder hits all fail identity above 90 and overlap above 80 keep ONE line with the status "no hit above threshold" (91 rows in the anchor), never
-    # Detected and never Not Found (that one is for a sample absent from the file; the status wording is PROVISIONAL).
-    assert others.height == 445 and set(others["status"].to_list()) == {"Detected", "no hit above threshold"}
-    no_hit = others.filter(pl.col("status") == "no hit above threshold")
+    # D-0776: 12 samples whose ResFinder hits all fail identity above 90 and overlap above 80 keep ONE line with the status "no hit" (91 rows in the anchor), never
+    # Detected (a sample absent from the file reads "no hit" too, D-0788).
+    assert others.height == 445 and set(others["status"].to_list()) == {"Detected", "no hit"}
+    no_hit = others.filter(pl.col("status") == "no hit")
     assert no_hit.height == 91 and no_hit["sample_id"].n_unique() == 12 and no_hit["gene"].null_count() == 91 and set(no_hit["sample_id"].to_list()).isdisjoint(NOT_IN_ORIGINAL)
 
 
@@ -162,34 +162,34 @@ def test_the_resfinder_table_counts_the_four_added_lines_as_zero_genes(tmp_path)
     table = quiet(orchestrator.materialize_tier2, DEMO, "ResFinder", path).collect()
     added = table.filter(pl.col(MARKER))
     assert added["sample_id"].sort().to_list() == sorted(NOT_IN_ORIGINAL) and added["total_gene_count"].to_list() == [0] * 4
-    assert added["status"].to_list() == ["Not Found"] * 4
-    assert sorted(table.filter(~pl.col(MARKER))["status"].unique().to_list()) == ["Detected", "no hit above threshold"]
+    assert added["status"].to_list() == ["no hit"] * 4
+    assert sorted(table["status"].unique().to_list()) == ["Detected", "no hit"]
     assert table.filter(pl.col("status") == "Detected")["total_gene_count"].min() >= 1
-    # D-0776: the line of a sample with no hit above threshold is not a gene either (12 samples, 0 genes, gene and identity empty)
-    no_hit = table.filter(pl.col("status") == "no hit above threshold")
+    # D-0776: the line of a sample with no hit is not a gene either (12 samples, 0 genes, gene and identity empty)
+    no_hit = table.filter((pl.col("status") == "no hit") & ~pl.col(MARKER))
     assert no_hit.height == 12 and no_hit["total_gene_count"].to_list() == [0] * 12
     assert no_hit["gene"].null_count() == 12 and no_hit["identity"].null_count() == 12 and no_hit["overlap"].null_count() == 12
 
 
 def test_the_heatmap_table_shows_the_four_entities_under_not_detected_and_no_gene_is_empty(tmp_path):
-    """The table of `amr_heatmap` (its own tier 3 step, D-0623): the four entities with no ResFinder line sit under the gene category NOT DETECTED, no gene is empty;
-    the ResFinder table the other plots read keeps its empty gene and its status Not Found."""
+    """The table of `amr_heatmap` (its own tier 3 step, D-0623): the four entities with no ResFinder line sit under the gene category "no hit", no gene is empty;
+    the ResFinder table the other plots read keeps its empty gene and its status "no hit"."""
     orchestrator, _ = demo()
     heat = quiet(orchestrator.materialize_tier3, DEMO, "amr_heatmap", tmp_path).collect()
     assert heat["gene"].null_count() == 0 and (heat["gene"] == "").sum() == 0
     added = heat.filter(pl.col(MARKER))
-    assert sorted(added["sample_id"].to_list()) == sorted(NOT_IN_ORIGINAL) and added["gene"].to_list() == ["NOT DETECTED"] * 4
-    # the 12 samples with no hit above threshold (D-0776) share the tile NOT DETECTED; their status tells them apart from the 4 added lines
-    not_detected = heat.filter(~pl.col(MARKER) & pl.col("gene").str.contains("NOT DETECTED"))
-    assert not_detected.height == 12 and set(not_detected["status"].to_list()) == {"no hit above threshold"}
-    assert heat.filter(~pl.col(MARKER) & (pl.col("status") == "Detected"))["gene"].str.contains("NOT DETECTED").sum() == 0
-    assert heat.height == 57, "41 best hits, the 12 lines with no hit above threshold (D-0776) and the 4 added lines"
+    assert sorted(added["sample_id"].to_list()) == sorted(NOT_IN_ORIGINAL) and added["gene"].to_list() == ["no hit"] * 4
+    # D-0788: the 12 samples with no hit above the thresholds and the 4 absent from the file are one category, one tile "no hit": 16 samples, one status
+    not_detected = heat.filter(pl.col("gene") == "no hit")
+    assert not_detected.height == 16 and not_detected["sample_id"].n_unique() == 16 and set(not_detected["status"].to_list()) == {"no hit"}
+    assert heat.filter(pl.col("status") == "Detected")["gene"].str.contains("no hit").sum() == 0
+    assert heat.height == 57, "41 best hits, the 12 lines with no hit (D-0776) and the 4 added lines"
     other = quiet(orchestrator.materialize_tier2, DEMO, "ResFinder", tmp_path / "ResFinder.parquet").collect()
     assert other.filter(pl.col(MARKER))["gene"].null_count() == 4, "ResFinder itself is unchanged: other tables read it"
 
 
 def test_the_qa_amr_plot_table_has_42_entities_and_4_of_them_at_zero(tmp_path):
-    """`qa_amr_genes_per_sample` reads QA_AMR_per_sample: 42 entities (the 26 that keep a best hit, the 12 with no hit above threshold and the 4 added), 16 with 0 genes, 41 genes in total (D-0757, D-0776)."""
+    """`qa_amr_genes_per_sample` reads QA_AMR_per_sample: 42 entities (the 26 that keep a best hit, the 12 with no hit and the 4 added), 16 with 0 genes, 41 genes in total (D-0757, D-0776)."""
     orchestrator, _ = demo()
     path = tmp_path / "QA_AMR_per_sample.parquet"
     quiet(orchestrator.materialize_tier1, DEMO, "QA_AMR_per_sample", path)

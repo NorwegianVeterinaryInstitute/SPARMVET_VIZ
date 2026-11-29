@@ -22,11 +22,11 @@ def test_engine_equals_hand_written(case):
 
 
 def test_emptied_table_is_really_empty():
-    """The scenario is only useful if the filter left no plasmid hit (and nothing else changed): every sample keeps ONE line, "no hit above threshold" (D-0776)."""
+    """The scenario is only useful if the filter left no plasmid hit (and nothing else changed): every sample keeps ONE line, "no hit" (D-0776)."""
     hand = lambda name: scenarios.hand_table("emptied", name)  # noqa: E731
     for name in ("plasmid_data", "Plasmid_Profile_Joint"):
         table = hand(name)
-        assert table.height == 41 and set(table["status"].to_list()) == {"no hit above threshold"}
+        assert table.height == 41 and set(table["status"].to_list()) == {"no hit"}
         assert table["plasmid_name"].null_count() == 41 and table["identity"].null_count() == 41  # no hit is left
     assert hand("amr_data").height > 0 and hand("AMR_Profile_Joint").height > 0
 
@@ -35,7 +35,7 @@ def test_the_dirty_data_exercises_what_the_clean_data_does_not():
     """The dirty data must change the result: filters remove rows, keys have no match, values are missing."""
     clean = lambda name: scenarios.hand_table("clean", name)  # noqa: E731
     dirty = lambda name: scenarios.hand_table("dirty", name)  # noqa: E731
-    assert clean("amr_data").height == 53 and clean("plasmid_data").height == 83  # the best hit rule keeps 41 of 70 and 79 of 163 hits (D-0757), plus one line for each of the 12 and 4 samples with no hit above threshold (D-0776)
+    assert clean("amr_data").height == 53 and clean("plasmid_data").height == 83  # the best hit rule keeps 41 of 70 and 79 of 163 hits (D-0757), plus one line for each of the 12 and 4 samples with no hit (D-0776)
     assert dirty("amr_data").height < 53 + 2  # rows removed by the filters although 2 were added
     assert dirty("plasmid_data").height < 83 + 3
     assert dirty("metadata_schema").null_count().row(0) != (0, 0, 0, 0)  # missing values in the metadata

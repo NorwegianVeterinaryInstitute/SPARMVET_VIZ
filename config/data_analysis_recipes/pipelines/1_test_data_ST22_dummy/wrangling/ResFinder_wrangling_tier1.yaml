@@ -1,17 +1,17 @@
 steps:
   # status of the ResFinder result of an entity. The marker column is added by the app to an entity that has no line in the ResFinder file (see the
-  # `completion` block of ResFinder in the recipe): for it the tool ran and found no resistance gene, so its status is Not Found (D-0613, the owner's reading
+  # `completion` block of ResFinder in the recipe): for it the tool ran and found no resistance gene, so its status is "no hit", the same word as a sample whose hits are all below the thresholds (D-0788; D-0613, the owner's reading
   # of ResFinder); every line of the file itself is a gene that was found.
   - action: polars_with_columns
     named_exprs:
-      status: pl.when(pl.col('ResFinder_not_in_original_data')).then(pl.lit('Not Found')).otherwise(pl.lit('Detected'))
+      status: pl.when(pl.col('ResFinder_not_in_original_data')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
 
   # The best hit per sample and gene is kept BEFORE the table is joined (Eve, 2026-11-29, D-0757): only hits with identity above 90 and overlap
   # (coverage) above 80 stay; the hits are sorted by identity, then overlap, both from the highest; the first line of each sample and gene is kept
   # (group by sample and gene, keep the best, ungroup). A line the app added for an entity with no ResFinder result (the marker is true) is not a hit:
   # it passes the thresholds, a real hit with no identity or no overlap does not (na: remove).
   # A sample whose hits ALL fail the thresholds keeps exactly ONE line, with the gene, the phenotype, the identity and the overlap empty and the status
-  # "no hit above threshold" (D-0776, D-0777; the wording of the status is PROVISIONAL). It is not the line the app adds for a sample that is absent
+  # "no hit" (D-0776, D-0777; the wording of the status is PROVISIONAL). It is not the line the app adds for a sample that is absent
   # from the file (that one is "Not Found", marker true).
   - action: polars_with_columns
     comment: "Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29, D-0757)."
@@ -25,7 +25,7 @@ steps:
     comment: "Numbers the lines in file order, to find the first line of each sample."
     name: _line_number
   - action: polars_with_columns
-    comment: "Marks the one line kept for a sample with no hit above threshold: its first line in the file (D-0776)."
+    comment: "Marks the one line kept for a sample with no hit: its first line in the file (D-0776)."
     named_exprs:
       _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
   - action: polars_with_columns
@@ -51,11 +51,11 @@ steps:
     keep: first
     maintain_order: true
   - action: polars_with_columns
-    comment: "The line of a sample with no hit above threshold says so: status text is PROVISIONAL (D-0776)."
+    comment: "The line of a sample with no hit says so: status text is PROVISIONAL (D-0776)."
     named_exprs:
-      status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('no hit above threshold')).otherwise(pl.col('status'))
+      status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('no hit')).otherwise(pl.col('status'))
   - action: polars_with_columns
-    comment: "A line of a sample with no hit above threshold is not a hit: its gene is empty."
+    comment: "A line of a sample with no hit is not a hit: its gene is empty."
     named_exprs:
       gene: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('gene'))
   - action: polars_with_columns

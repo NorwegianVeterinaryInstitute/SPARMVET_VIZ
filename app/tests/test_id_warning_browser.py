@@ -57,7 +57,7 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         warning = page.locator(WARNING)
         expect(warning).to_be_visible(timeout=60_000)
         text = warning.inner_text()
-        assert "ResFinder: 4 entities missing in original table. The recipe says: " in text and "Not Found, counted as 0" in text, text
+        assert "ResFinder: 4 entities missing in original table. The recipe says: " in text and "no hit, counted as 0" in text, text
         assert "Check the ids before you use these results." in text and f"{g.STAGE}.id_log.yaml" in text and "Every export holds it" in text
         expect(page.locator("#id_warning_read")).to_have_text("I have read this")
         box = warning.bounding_box()
@@ -81,7 +81,7 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         readme = next(z.read(n).decode() for n in names if n.endswith("README.txt"))
         qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
         for body in (readme, qmd):
-            assert "missing in original table" in body and "Not Found, counted as 0" in body and "automatic, no user" in body, body[:300]
+            assert "missing in original table" in body and "no hit, counted as 0" in body and "automatic, no user" in body, body[:300]
         assert "## The ids of the tables" in qmd and any(n.endswith("id_log.yaml") for n in names)
 
         # the click

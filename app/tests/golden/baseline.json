@@ -80,7 +80,7 @@
       "total_gene_count:UInt32"
      ],
      "rows": 57,
-     "sha256": "05191b00ef3a2bf4c8841414e162b91bef29ad76b14279d9e45a2952e184957b"
+     "sha256": "d3f45071a6b9cfef52f307c66bd60fad2a336b3a35ae6daf4ce123ac0c4da6f4"
     },
     "assembly_quality_dotplot": {
      "columns": [
@@ -247,7 +247,7 @@
       "virulence_count:UInt32"
      ],
      "rows": 476,
-     "sha256": "54e056caa32b0dc3303e75d25894cc61c8f0b71fbe049b946a71e4662ae02b76"
+     "sha256": "04c62b380b0219710be2ffa4c29ba29e8f7d2adb102c5055bd60391c11b707fb"
     },
     "virulence_variants": {
      "columns": [
@@ -267,7 +267,7 @@
       "virulence_count:UInt32"
      ],
      "rows": 476,
-     "sha256": "54e056caa32b0dc3303e75d25894cc61c8f0b71fbe049b946a71e4662ae02b76"
+     "sha256": "04c62b380b0219710be2ffa4c29ba29e8f7d2adb102c5055bd60391c11b707fb"
     },
     "year_distribution": {
      "columns": [
@@ -463,7 +463,7 @@
       "status:String"
      ],
      "rows": 57,
-     "sha256": "bdb4427a24e4fcb71efb9ed48a43b4895b1a62acef323a932bd8fc69ed58bdb0"
+     "sha256": "1eada9ec911766ce0c45ea46a95e3eaeb278a24fc754b7c41b7311c54d4f5137"
     },
     "ResFinder_with_metadata": {
      "columns": [
@@ -480,7 +480,7 @@
       "metadata_schema_not_in_original_data:Boolean"
      ],
      "rows": 57,
-     "sha256": "a9397666c9ccf8921bd1d0bc5bfc9a5c71849a841a9ba8c830a75eb4152503dc"
+     "sha256": "219ef5567d0b7a296dff04ffa9b84c3c71edd588915039434f685c2a16c24b83"
     },
     "ST22_Anchor": {
      "columns": [
@@ -499,7 +499,7 @@
       "phenotype:String"
      ],
      "rows": 476,
-     "sha256": "9feecb2425df29ca137802fbeb79c4eb4c8be4a888ca9edd5f49a36cf94a2586"
+     "sha256": "4d65cedc9b89c9f21a613c910b35dd3c7991f3f0c0c2e340cdff2d6d99250b70"
     },
     "Summary_phenotype_length_fragmentation": {
      "columns": [
@@ -682,7 +682,7 @@
       "total_gene_count:UInt32"
      ],
      "rows": 57,
-     "sha256": "adf1a86557bc184f31099890c03e052c902c44c043a0e3e5f8f5efb834c339ef"
+     "sha256": "cfa641f9700e77456471d77b69f2050c7d4ec392be5fa4061b6da4614d04f35b"
     },
     "ResFinder_with_metadata": {
      "columns": [
@@ -699,7 +699,7 @@
       "metadata_schema_not_in_original_data:Boolean"
      ],
      "rows": 57,
-     "sha256": "a9397666c9ccf8921bd1d0bc5bfc9a5c71849a841a9ba8c830a75eb4152503dc"
+     "sha256": "219ef5567d0b7a296dff04ffa9b84c3c71edd588915039434f685c2a16c24b83"
     },
     "ST22_Anchor": {
      "columns": [
@@ -719,7 +719,7 @@
       "virulence_count:UInt32"
      ],
      "rows": 476,
-     "sha256": "54e056caa32b0dc3303e75d25894cc61c8f0b71fbe049b946a71e4662ae02b76"
+     "sha256": "04c62b380b0219710be2ffa4c29ba29e8f7d2adb102c5055bd60391c11b707fb"
     },
     "Summary_phenotype_length_fragmentation": {
      "columns": [
@@ -750,8 +750,8 @@
       "status:String",
       "Multiresistant:String"
      ],
-     "rows": 53,
-     "sha256": "5d2124f1fb7ab28b0428ccaa2e8925d635eb6cee8ef78a8bc8d0ec711ba1aa4c"
+     "rows": 41,
+     "sha256": "98d35ef881baab0f4efcae14cd563ae1dfc604e4f3b9effa23615c0ff0867976"
     },
     "multi_resistance_by_source": {
      "columns": [
@@ -767,8 +767,8 @@
       "status:String",
       "Multiresistant:String"
      ],
-     "rows": 53,
-     "sha256": "5d2124f1fb7ab28b0428ccaa2e8925d635eb6cee8ef78a8bc8d0ec711ba1aa4c"
+     "rows": 41,
+     "sha256": "98d35ef881baab0f4efcae14cd563ae1dfc604e4f3b9effa23615c0ff0867976"
     },
     "plasmid_prevalence_by_country": {
      "columns": [
@@ -782,8 +782,8 @@
       "overlap:Float64",
       "status:String"
      ],
-     "rows": 83,
-     "sha256": "5a7d2d20088bf677d10c442a7bd04862d99ac76833db8cdbed24bcac63f76139"
+     "rows": 79,
+     "sha256": "947d75a71e96a2d7ecaeaea47dd58fed2cd6d9e5ce4107f4668f085b1b2267e4"
     }
    },
    "t1": {
@@ -802,7 +802,7 @@
       "Multiresistant:String"
      ],
      "rows": 53,
-     "sha256": "5d2124f1fb7ab28b0428ccaa2e8925d635eb6cee8ef78a8bc8d0ec711ba1aa4c"
+     "sha256": "406ff5d9a351acb572282208f8389bc4db23807f3d94756c600c08fb2c35b5dd"
     },
     "Plasmid_Profile_Joint": {
      "columns": [
@@ -817,7 +817,7 @@
       "status:String"
      ],
      "rows": 83,
-     "sha256": "5a7d2d20088bf677d10c442a7bd04862d99ac76833db8cdbed24bcac63f76139"
+     "sha256": "ed66f7a347d59d7076224e8423299d58d859026bf783bf64e4fcf3605568d6ed"
     }
    },
    "t2": {
@@ -836,7 +836,7 @@
       "Multiresistant:String"
      ],
      "rows": 53,
-     "sha256": "5d2124f1fb7ab28b0428ccaa2e8925d635eb6cee8ef78a8bc8d0ec711ba1aa4c"
+     "sha256": "406ff5d9a351acb572282208f8389bc4db23807f3d94756c600c08fb2c35b5dd"
     },
     "Plasmid_Profile_Joint": {
      "columns": [
@@ -851,7 +851,7 @@
       "status:String"
      ],
      "rows": 83,
-     "sha256": "5a7d2d20088bf677d10c442a7bd04862d99ac76833db8cdbed24bcac63f76139"
+     "sha256": "ed66f7a347d59d7076224e8423299d58d859026bf783bf64e4fcf3605568d6ed"
     }
    }
   },

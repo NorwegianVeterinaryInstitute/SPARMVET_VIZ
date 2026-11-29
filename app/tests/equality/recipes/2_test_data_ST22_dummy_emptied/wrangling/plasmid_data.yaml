@@ -1,7 +1,7 @@
 steps:
   # The best hit per sample and replicon is kept BEFORE the table is joined (Eve, 2026-11-29, D-0757; it replaces the old thresholds 90 and 60).
   # A sample whose hits ALL fail the thresholds keeps exactly ONE line with the plasmid_name, the identity and the overlap empty and the status
-  # "no hit above threshold" (D-0776, D-0777; the status wording is PROVISIONAL). The line the app adds for a sample absent from the file
+  # "no hit" (D-0776, D-0777; the status wording is PROVISIONAL). The line the app adds for a sample absent from the file
   # (it has no hit) is not kept here, as before this change.
   - action: polars_with_columns
     comment: "True for a line that is a hit of the file: it has a plasmid_name. A line the app added for a sample absent from the file has none."
@@ -19,7 +19,7 @@ steps:
     comment: "Numbers the lines in file order, to find the first line of each sample."
     name: _line_number
   - action: polars_with_columns
-    comment: "Marks the one line kept for a sample with no hit above threshold: its first hit in the file (D-0776)."
+    comment: "Marks the one line kept for a sample with no hit: its first hit in the file (D-0776)."
     named_exprs:
       _first_line_of_sample: pl.col('_line_number') == pl.when(pl.col('_is_hit')).then(pl.col('_line_number')).min().over('sample_id')
   - action: polars_with_columns
@@ -45,23 +45,23 @@ steps:
     keep: first
     maintain_order: true
   - action: polars_with_columns
-    comment: "The status of a hit is Detected; the line of a sample with no hit above threshold says so (D-0776; the wording is PROVISIONAL)."
+    comment: "The status of a hit is Detected; the line of a sample with no hit says so (D-0776; the wording is PROVISIONAL)."
     named_exprs:
-      status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('no hit above threshold')).otherwise(pl.lit('Detected'))
+      status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
   - action: polars_with_columns
-    comment: "A line of a sample with no hit above threshold is not a hit: its plasmid_name is empty."
+    comment: "A line of a sample with no hit is not a hit: its plasmid_name is empty."
     named_exprs:
       plasmid_name: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('plasmid_name'))
   - action: polars_with_columns
-    comment: "A line of a sample with no hit above threshold is not a hit: its identity is empty."
+    comment: "A line of a sample with no hit is not a hit: its identity is empty."
     named_exprs:
       identity: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.Float64)).otherwise(pl.col('identity'))
   - action: polars_with_columns
-    comment: "A line of a sample with no hit above threshold is not a hit: its overlap is empty."
+    comment: "A line of a sample with no hit is not a hit: its overlap is empty."
     named_exprs:
       overlap: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.Float64)).otherwise(pl.col('overlap'))
   - action: polars_with_columns
-    comment: "A line of a sample with no hit above threshold is not a hit: its accession is empty."
+    comment: "A line of a sample with no hit is not a hit: its accession is empty."
     named_exprs:
       accession: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
   - action: polars_drop

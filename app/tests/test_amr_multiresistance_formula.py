@@ -2,7 +2,7 @@
 
 Rule written in the recipe: a sample is multi-resistant when its hits name more than one distinct predicted phenotype
 (a drug, not a drug class); a missing phenotype is not counted as one. This file runs the real shipped steps on a small
-made-up table where the missing value decides the answer, and on the shipped data (8 of the 38 samples of the file: the 26 that keep a best hit, D-0757, and the 12 with no hit above threshold, which keep one empty line and are not multi-resistant, D-0776).
+made-up table where the missing value decides the answer, and on the shipped data (8 of the 38 samples of the file: the 26 that keep a best hit, D-0757, and the 12 with no hit, which keep one empty line and are not multi-resistant, D-0776).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_amr_multiresistance_formula.py -q
 """

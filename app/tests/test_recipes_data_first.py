@@ -165,7 +165,7 @@ def test_the_rewritten_demo_tables_keep_their_rows_and_all_42_entities(collectio
     t1, t2 = built(tmp_path, DEMO, collection, 1), built(tmp_path, DEMO, collection, 2)
     assert (t1.height, t2.height) == (t1_rows, t2_rows)
     # D-0757, D-0776: the ResFinder table keeps only the best hits (identity above 90, overlap above 80) and one empty line for each of the 12 samples with no hit above
-    # threshold, so the tables that start from ResFinder hold all 42 entities again: 26 with a hit, 12 with no hit above threshold, 4 added lines.
+    # threshold, so the tables that start from ResFinder hold all 42 entities again: 26 with a hit, 12 with no hit, 4 added lines.
     assert t1["sample_id"].n_unique() == 42 and t2["sample_id"].n_unique() == 42
     assert t1["sample_id"].null_count() == 0
 
@@ -178,11 +178,11 @@ def test_the_demo_join_of_demo_abromics_is_27_rows_for_27_samples(tmp_path):
 
 def test_no_entity_of_the_demo_reads_detected_without_a_resfinder_line(tmp_path):
     anchor = built(tmp_path, DEMO, "ST22_Anchor")
-    assert set(anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"Not Found"}
-    # D-0776: a sample whose ResFinder hits all fail the thresholds keeps one line with the status "no hit above threshold" (12 samples, 91 rows in the anchor); it never reads Detected.
+    assert set(anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"no hit"}
+    # D-0776: a sample whose ResFinder hits all fail the thresholds keeps one line with the status "no hit" (12 samples, 91 rows in the anchor); it never reads Detected.
     others = anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
-    assert set(others["status"].to_list()) == {"Detected", "no hit above threshold"}
-    no_hit = others.filter(pl.col("status") == "no hit above threshold")
+    assert set(others["status"].to_list()) == {"Detected", "no hit"}
+    no_hit = others.filter(pl.col("status") == "no hit")
     assert no_hit["sample_id"].n_unique() == 12 and no_hit.height == 91 and no_hit["gene"].null_count() == 91
 
 

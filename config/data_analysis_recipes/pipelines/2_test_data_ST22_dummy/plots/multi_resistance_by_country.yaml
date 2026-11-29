@@ -1,6 +1,14 @@
 ui_label: "Multi-Resistance by Country"
-description: "Bars count resistance gene hits (rows, not samples: a sample with more genes weighs more; a sample whose hits are all below the thresholds adds one row with the gene empty) per year, coloured by whether the sample is multi-resistant, one panel per country."
+description: "Bars count resistance gene hits (rows, not samples: a sample with more genes weighs more; only lines with the status Detected are counted, a sample with no hit shows no bar, D-0789) per year, coloured by whether the sample is multi-resistant, one panel per country."
 target_dataset: AMR_Profile_Joint
+tier3:
+  steps:
+  - action: modif_filter
+    comment: "The bars count only detected hits: a line with the status no hit is not a hit and adds nothing (D-0789)."
+    column: status
+    op: eq
+    value: Detected
+    na: remove
 theme: theme_light
 layers:
 - name: geom_bar

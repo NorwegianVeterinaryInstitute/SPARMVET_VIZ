@@ -11,6 +11,6 @@ layers:
 - name: labs
   params:
     title: "QA: AMR genes per sample"
-    subtitle: "Expect 42 samples: 4 with 0 genes, 70 genes in total"
+    subtitle: "Expect 30 samples: 4 with 0 genes, 41 genes in total (best hits only)"
     x: AMR genes in the sample
     y: Samples

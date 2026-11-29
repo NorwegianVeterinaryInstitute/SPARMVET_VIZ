@@ -5,3 +5,30 @@ steps:
   - action: polars_with_columns
     named_exprs:
       status: pl.when(pl.col('ResFinder_not_in_original_data')).then(pl.lit('Not Found')).otherwise(pl.lit('Detected'))
+
+  # The best hit per sample and gene is kept BEFORE the table is joined (Eve, 2026-11-29, D-0757): only hits with identity above 90 and overlap
+  # (coverage) above 80 stay; the hits are sorted by identity, then overlap, both from the highest; the first line of each sample and gene is kept
+  # (group by sample and gene, keep the best, ungroup). A line the app added for an entity with no ResFinder result (the marker is true) is not a hit:
+  # it passes the thresholds, a real hit with no identity or no overlap does not (na: remove).
+  - action: polars_with_columns
+    comment: "Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29, D-0757)."
+    named_exprs:
+      _passes_thresholds: pl.col('ResFinder_not_in_original_data') | ((pl.col('identity') > 90) & (pl.col('overlap') > 80))
+  - action: modif_filter
+    comment: "Keeps only hits with identity above 90 and overlap above 80; a hit with no identity or overlap cannot pass (D-0757)."
+    column: _passes_thresholds
+    op: eq
+    value: true
+    na: remove
+  - action: polars_drop
+    columns: [_passes_thresholds]
+  - action: polars_sort
+    comment: "Best hit first: identity, then overlap, both from the highest; the file order is kept among ties (D-0757)."
+    by: [identity, overlap]
+    descending: [true, true]
+    maintain_order: true
+  - action: polars_unique
+    comment: "One line per sample and gene: the best hit, because the table is sorted best first (D-0757)."
+    subset: [sample_id, gene]
+    keep: first
+    maintain_order: true

@@ -1,11 +1,24 @@
 steps:
+  # The best hit per sample and replicon is kept BEFORE the table is joined (Eve, 2026-11-29, D-0757; it replaces the old thresholds 90 and 60).
   - action: modif_filter
+    comment: "Keeps only hits with identity above 90 (threshold chosen by Eve 2026-11-29, D-0757); a hit with no identity cannot pass."
     column: identity
-    op: ge
+    op: gt
     value: 90
     na: remove
   - action: modif_filter
+    comment: "Keeps only hits with overlap (coverage) above 80 (threshold chosen by Eve 2026-11-29, D-0757); a hit with no overlap cannot pass."
     column: overlap
-    op: ge
-    value: 60
+    op: gt
+    value: 80
     na: remove
+  - action: polars_sort
+    comment: "Best hit first: identity, then overlap, both from the highest; the file order is kept among ties (D-0757)."
+    by: [identity, overlap]
+    descending: [true, true]
+    maintain_order: true
+  - action: polars_unique
+    comment: "One line per sample and plasmid_name: the best hit, because the table is sorted best first (D-0757)."
+    subset: [sample_id, plasmid_name]
+    keep: first
+    maintain_order: true

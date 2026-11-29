@@ -105,8 +105,16 @@ CHANGES_BY_THE_COMPLETION = {
 }
 
 
+# D-0757, D-0758, D-0759 (Eve, 2026-11-29): the hit tables keep only the best hit per sample and gene, with identity above 90 and overlap above 80, before they are joined. The plots that read
+# ResFinder, PlasmidFinder or a table joined from them therefore have other rows; their expected counts are the ones recorded after this decided change (`golden/categorical_counts_after_best_hit.json`).
+COUNTS_AFTER_BEST_HIT = json.loads((GOLDEN / "categorical_counts_after_best_hit.json").read_text())
+
+
 def _expected(recipe_id, plot_id):
-    """(rows, {column: [[value, n], ...]}) recorded before the migration, with the changes of the completion applied (None removes a value)."""
+    """(rows, {column: [[value, n], ...]}) recorded before the migration, with the changes of the completion applied (None removes a value); the plots changed by the best hit rule use their own record."""
+    if plot_id in COUNTS_AFTER_BEST_HIT.get(recipe_id, {}):
+        rec = COUNTS_AFTER_BEST_HIT[recipe_id][plot_id]
+        return rec["rows"], rec["counts"]
     before = COUNTS_BEFORE[recipe_id][plot_id]
     change = CHANGES_BY_THE_COMPLETION.get((recipe_id, plot_id))
     if change is None:
@@ -143,6 +151,8 @@ CONTENT_CHANGED_BY_THE_COMPLETION = {
     f"{recipe}/{kind}/{name}" for (recipe, kind), names in {
         ("1_test_data_ST22_dummy", "t1"): ["Bracken_with_metadata", "FastP_with_metadata", "MLST_with_metadata", "QA_AMR_per_sample", "QA_aggregated_no_key", "QA_fanout_exhibit", "QA_year_types",
                                            "QC_Reads_Anchor", "ResFinder", "ResFinder_with_metadata", "ST22_Anchor"],
+        ("2_test_data_ST22_dummy", "t1"): ["AMR_Profile_Joint", "Plasmid_Profile_Joint"], ("2_test_data_ST22_dummy", "t2"): ["AMR_Profile_Joint", "Plasmid_Profile_Joint"],
+        ("2_test_data_ST22_dummy", "plots"): ["multi_resistance_by_country", "multi_resistance_by_source", "plasmid_prevalence_by_country"],
         ("1_test_data_ST22_dummy", "t2"): ["Bracken_with_metadata", "FastP_with_metadata", "MLST_with_metadata", "QA_AMR_per_sample", "QA_fanout_exhibit", "QA_year_types", "QC_Reads_Anchor", "ResFinder",
                                            "ResFinder_with_metadata", "ST22_Anchor"],
         ("1_test_data_ST22_dummy", "plots"): ["amr_heatmap", "mlst_bar", "qa_amr_genes_per_sample", "qa_facet_by_mapping", "qa_fanout_rows_per_sample", "qa_year_label", "qc_reads_horizontal_barplot",

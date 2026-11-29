@@ -21,10 +21,10 @@
 - ResFinder row 30 of the file (identity exactly 90 (second tie)): sample `93342950`
 - ResFinder row 12 of the file (identity just below 90): sample `50677095`
 - ResFinder row 7 of the file (identity just above 90): sample `51573804`
-- ResFinder row 45 of the file (overlap exactly 60 (tie)): sample `16632098`
-- ResFinder row 70 of the file (overlap exactly 60 (second tie)): sample `25542390`
-- ResFinder row 42 of the file (overlap just below 60): sample `16632098`
-- ResFinder row 15 of the file (overlap just above 60): sample `82707226`
+- ResFinder row 45 of the file (overlap exactly 80 (tie)): sample `16632098`
+- ResFinder row 70 of the file (overlap exactly 80 (second tie)): sample `25542390`
+- ResFinder row 42 of the file (overlap just below 80): sample `16632098`
+- ResFinder row 15 of the file (overlap just above 80): sample `82707226`
 - ResFinder row 69 of the file (identity missing): sample `83352530`
 - ResFinder row 46 of the file (overlap missing): sample `16632098`
 - ResFinder row 67 of the file (identity is NaN): sample `61096143`
@@ -38,9 +38,9 @@
 - PlasmidFinder row 96 of the file (identity exactly 90 (second tie)): sample `16632098`
 - PlasmidFinder row 122 of the file (identity just below 90): sample `87128979`
 - PlasmidFinder row 97 of the file (identity just above 90): sample `16632098`
-- PlasmidFinder row 47 of the file (overlap exactly 60 (tie)): sample `20545497`
-- PlasmidFinder row 146 of the file (overlap just below 60): sample `75442817`
-- PlasmidFinder row 13 of the file (overlap just above 60): sample `80700308`
+- PlasmidFinder row 47 of the file (overlap exactly 80 (tie)): sample `20545497`
+- PlasmidFinder row 146 of the file (overlap just below 80): sample `75442817`
+- PlasmidFinder row 13 of the file (overlap just above 80): sample `80700308`
 - PlasmidFinder row 115 of the file (identity missing): sample `49994085`
 - PlasmidFinder row 4 of the file (overlap missing): sample `32557144`
 - PlasmidFinder row 100 of the file (overlap is NaN): sample `43436587`

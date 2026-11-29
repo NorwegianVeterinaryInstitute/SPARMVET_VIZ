@@ -82,18 +82,17 @@ def schema_table(name: str, files: dict[str, Path], null_values: list[str], comp
     if name == "metadata_schema":
         # recipe: wrangling: {tier1: []}
         return read_completed(name, files, null_values, complete)
-    if name == "amr_data":
-        amr = read_completed(name, files, null_values, complete)
-        # recipe (wrangling/amr_data.yaml): modif_filter identity ge 90, na: remove
-        #   keep identity >= 90; a missing identity is removed (what a comparison does in Polars); a NaN is a number
-        #   (docs: "A NaN is a number, not a missing value, and `na` does not touch it"), so NaN >= 90 is true.
-        amr = amr.filter(pl.col("identity") >= 90)
-        # recipe: modif_filter overlap ge 60, na: remove (same rule)
-        return amr.filter(pl.col("overlap") >= 60)
-    if name == "plasmid_data":
-        plasmid = read_completed(name, files, null_values, complete)
-        # recipe (wrangling/plasmid_data.yaml): the same two filters
-        return plasmid.filter(pl.col("identity") >= 90).filter(pl.col("overlap") >= 60)
+    if name in ("amr_data", "plasmid_data"):
+        hits = read_completed(name, files, null_values, complete)
+        gene = "gene" if name == "amr_data" else "plasmid_name"
+        # recipe (wrangling/amr_data.yaml and plasmid_data.yaml, D-0757): modif_filter identity gt 90, na: remove, then modif_filter overlap gt 80, na: remove
+        #   keep identity > 90 and overlap > 80 (strictly greater); a missing value is removed (what a comparison does in Polars); a NaN is a number
+        #   (docs: "A NaN is a number, not a missing value, and `na` does not touch it"), so NaN > 90 is true.
+        hits = hits.filter(pl.col("identity") > 90).filter(pl.col("overlap") > 80)
+        # recipe: polars_sort by [identity, overlap], descending, maintain_order: true (best hit first, file order among ties); then polars_unique
+        #   subset [sample_id, gene], keep first, maintain_order: true (the best hit of each sample and gene). Meaning: Polars sorts a NaN as the largest value.
+        hits = hits.sort(["identity", "overlap"], descending=True, maintain_order=True)
+        return hits.unique(subset=["sample_id", gene], keep="first", maintain_order=True)
     raise KeyError(name)
 
 
@@ -140,9 +139,9 @@ def amr_join(amr: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
     t = t.with_columns(Multiresistant=pl.when(pl.col("is_multi_resistant_bool")).then(pl.lit("Yes")).otherwise(pl.lit("No")))
     # Step 6: sort Year, Source, Country (stable)
     t = _sort_year_source_country(t)
-    # polars_select: the eight columns, in this order
+    # polars_select: the ten columns, in this order
     return t.select("Year", "Source", "Country", "gene", "predicted_phenotype_clean", "sample_id", "accession",
-                    "Multiresistant")
+                    "identity", "overlap", "Multiresistant")
 
 
 def plasmid_join(plasmid: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
@@ -153,7 +152,7 @@ def plasmid_join(plasmid: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
     t = _year_to_text(t)
     # Step 3: sort Year, Source, Country (stable)
     t = _sort_year_source_country(t)
-    return t.select("Year", "Source", "Country", "plasmid_name", "sample_id", "accession")
+    return t.select("Year", "Source", "Country", "plasmid_name", "sample_id", "accession", "identity", "overlap")
 
 
 def reference_table(name: str, files: dict[str, Path], null_values: list[str], complete: bool = False) -> pl.DataFrame:

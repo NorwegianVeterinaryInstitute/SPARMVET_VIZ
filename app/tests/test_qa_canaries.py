@@ -68,19 +68,36 @@ def stage(tmp_path_factory, raw_config):
     return build
 
 
+def _best_hits(res: pl.DataFrame) -> pl.DataFrame:
+    """The rule of D-0757 applied to the raw ResFinder file, written here independently of the recipe: identity above 90 and overlap above 80, then the best hit
+    (highest identity, then highest overlap, file order among ties) for each sample and gene."""
+    return (
+        res.with_columns(pl.col("sample_id").cast(pl.String))
+        .filter((pl.col("%Identity") > 90) & (pl.col("%Overlap") > 80))
+        .sort(["%Identity", "%Overlap"], descending=True, maintain_order=True)
+        .unique(subset=["sample_id", "Gene"], keep="first", maintain_order=True)
+    )
+
+
 def test_amr_canary_keeps_samples_without_a_gene(stage):
+    """Since D-0757 the hit table keeps only the best hit per sample and gene with identity above 90 and overlap above 80, BEFORE it is joined. A sample of the file whose hits all
+    fail the thresholds has no ResFinder line left (it is not completed again: the completion reads the file), so it is not in this table; a sample with no line in the file
+    still gets its added line (0 genes)."""
     res = _tsv("test_data_ResFinder_*.tsv")
     metadata = _tsv("test_metadata_*.tsv")
-    n_samples = metadata["sample_id"].n_unique()
-    per_sample = res.group_by("sample_id").len().with_columns(pl.col("sample_id").cast(pl.String))
-    without_gene = n_samples - per_sample.height
+    best = _best_hits(res)
+    in_file = set(res["sample_id"].cast(pl.String).to_list())
+    added = {s for s in metadata["sample_id"].cast(pl.String).to_list() if s not in in_file}
+    best_samples = set(best["sample_id"].to_list())
+    assert len(added) == 4 and len(best_samples) == 26
+    per_sample = best.group_by("sample_id").len()
 
     tier1, tier2 = stage("QA_AMR_per_sample")
-    # T1 is long: one row per gene, plus one empty-gene row for each sample without a gene.
-    assert tier1.height == res.height + without_gene
-    assert tier2.height == n_samples, "a sample vanished (inner join instead of left join?)"
-    assert tier2.filter(pl.col("n_amr_genes") == 0).height == without_gene
-    assert tier2["n_amr_genes"].sum() == res.height, "an empty gene was counted as a gene"
+    # T1 is long: one row per best hit, plus one empty-gene row for each sample with no line in the file.
+    assert tier1.height == best.height + len(added)
+    assert tier2.height == len(best_samples) + len(added), "a sample is missing, or one with only failing hits is still there"
+    assert tier2.filter(pl.col("n_amr_genes") == 0).height == len(added)
+    assert tier2["n_amr_genes"].sum() == best.height, "an empty gene was counted as a gene"
 
     compared = tier2.with_columns(pl.col("sample_id").cast(pl.String)).join(per_sample, on="sample_id", how="left")
     expected = compared["len"].fill_null(0).cast(pl.Int64)
@@ -116,13 +133,16 @@ def test_integer_column_keeps_its_values(stage):
 def test_fanout_exhibit_multiplies_rows_as_documented(stage, raw_config):
     """EXHIBIT of issue 68: the numbers below are the defect, they are not a target. When the join is fixed or
     the check is built, change this test on purpose."""
-    res = _tsv("test_data_ResFinder_*.tsv").group_by("sample_id").len().rename({"len": "n_res"})
+    res_raw = _tsv("test_data_ResFinder_*.tsv")
+    res = _best_hits(res_raw).group_by("sample_id").len().rename({"len": "n_res"})
+    in_table = set(res["sample_id"].to_list()) | {s for s in _tsv("test_metadata_*.tsv")["sample_id"].cast(pl.String).to_list() if s not in set(res_raw["sample_id"].cast(pl.String).to_list())}
     spec = raw_config["data_schemas"]["VirulenceFinder"]
     with_stage = stage.orchestrator.prepare_ingredient("VirulenceFinder", spec, recipe=raw_config).collect()
     vir = with_stage.group_by("sample_id").len().rename({"len": "n_vir"})
     both = (
         vir.with_columns(pl.col("sample_id").cast(pl.String))
         .join(res.with_columns(pl.col("sample_id").cast(pl.String)), on="sample_id", how="left")
+        .filter(pl.col("sample_id").is_in(list(in_table)))
         .with_columns(pl.col("n_res").fill_null(1))
         .with_columns((pl.col("n_res") * pl.col("n_vir")).alias("expected_rows"))
     )

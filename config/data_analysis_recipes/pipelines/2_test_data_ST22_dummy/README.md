@@ -12,7 +12,7 @@
 - integrated ResFinder data with Metadata
 - implemented the multi-resistance annotation logic [DESCRIBE]
 - ResFinder Data was joined with metadata
-    - filtered by biological thresholds (min 90% identity, min 60% overlap)
+    - filtered before the joins: only hits with identity above 90 and overlap above 80, and only the best hit per sample and gene (replicon for plasmids) is kept
     - annotated with an is_multi_resistant flag (a sample whose hits name more than one distinct predicted phenotype; a missing phenotype is not counted, because missing here means that no resistance phenotype has been detected).
 
 

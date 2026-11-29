@@ -27,7 +27,4 @@ steps:
   - action: polars_str_strip_chars
     columns: [VF_gene, VF_protein]
     characters: " \t\n\r\""
-  - action: polars_unique
-    keep: any
-    maintain_order: true
 # tier2: not needed — wide per-gene format ready for dot/heatmap plots

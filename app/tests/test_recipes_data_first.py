@@ -160,11 +160,14 @@ def built(work, recipe, collection, tier=1):
     return t1 if tier == 1 else quiet(orchestrator.materialize_tier2, recipe, collection, path, keys=keys).collect()
 
 
-@pytest.mark.parametrize("collection,t1_rows,t2_rows", [("ST22_Anchor", 617, 617), ("QA_AMR_per_sample", 74, 42), ("QA_fanout_exhibit", 1731, 42), ("QA_population_zscore", 42, 42)])
+@pytest.mark.parametrize("collection,t1_rows,t2_rows", [("ST22_Anchor", 476, 476), ("QA_AMR_per_sample", 45, 30), ("QA_fanout_exhibit", 1077, 30), ("QA_population_zscore", 42, 42)])
 def test_the_rewritten_demo_tables_keep_their_rows_and_all_42_entities(collection, t1_rows, t2_rows, tmp_path):
     t1, t2 = built(tmp_path, DEMO, collection, 1), built(tmp_path, DEMO, collection, 2)
     assert (t1.height, t2.height) == (t1_rows, t2_rows)
-    assert t1["sample_id"].n_unique() == 42 and t2["sample_id"].n_unique() == 42
+    # D-0757: the ResFinder table keeps only the best hits (identity above 90, overlap above 80), so the three tables that start from ResFinder hold the 26 samples that
+    # keep a hit and the 4 added lines (30 entities); ST22_Anchor starts from FastP and keeps all 42.
+    entities = 42 if collection in ("ST22_Anchor", "QA_population_zscore") else 30
+    assert t1["sample_id"].n_unique() == entities and t2["sample_id"].n_unique() == entities
     assert t1["sample_id"].null_count() == 0
 
 
@@ -177,7 +180,11 @@ def test_the_demo_join_of_demo_abromics_is_27_rows_for_27_samples(tmp_path):
 def test_no_entity_of_the_demo_reads_detected_without_a_resfinder_line(tmp_path):
     anchor = built(tmp_path, DEMO, "ST22_Anchor")
     assert set(anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"Not Found"}
-    assert set(anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"Detected"}
+    # D-0757: a sample whose ResFinder hits all fail the thresholds has no ResFinder line left, so the left join gives it no status (12 samples, 91 rows); it never reads Detected.
+    others = anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
+    assert set(others["status"].to_list()) == {"Detected", None}
+    assert others.filter(pl.col("status").is_null())["sample_id"].n_unique() == 12 and others.filter(pl.col("status").is_null()).height == 91
+    assert others.filter(pl.col("status").is_null())["gene"].null_count() == 91
 
 
 # -- the marker kept by the first step of MLST and VirulenceFinder ---------------------------------------

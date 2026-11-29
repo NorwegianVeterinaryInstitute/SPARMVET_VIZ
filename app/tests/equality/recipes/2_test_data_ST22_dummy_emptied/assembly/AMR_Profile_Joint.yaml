@@ -39,4 +39,4 @@ steps:
     by: [Year, Source, Country]
     maintain_order: true
   - action: polars_select
-    exprs: ["Year", "Source", "Country", "gene", "predicted_phenotype_clean", "sample_id", "accession", "Multiresistant"]
+    exprs: ["Year", "Source", "Country", "gene", "predicted_phenotype_clean", "sample_id", "accession", "identity", "overlap", "Multiresistant"]

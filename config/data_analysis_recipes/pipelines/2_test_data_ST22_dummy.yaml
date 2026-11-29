@@ -36,7 +36,7 @@ metadata_schema:
 data_schemas:
   amr_data:
     ui_label: "amr data"
-    description: "One row per resistance gene hit reported by ResFinder (a sample can have several); only hits with identity of at least 90 and overlap of at least 60 percent are kept."
+    description: "One row per resistance gene hit reported by ResFinder (a sample can have several); only the best hit per sample and gene is kept, and only with identity above 90 and overlap above 80 percent."
     source:
       type: "local_tsv"
       path: "assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv"
@@ -49,7 +49,7 @@ data_schemas:
     tier1: !include 2_test_data_ST22_dummy/wrangling/amr_data.yaml
   plasmid_data:
     ui_label: "plasmid data"
-    description: "One row per plasmid hit reported by PlasmidFinder (a sample can have several); only hits with identity of at least 90 and overlap of at least 60 percent are kept."
+    description: "One row per plasmid hit reported by PlasmidFinder (a sample can have several); only the best hit per sample and replicon is kept, and only with identity above 90 and overlap above 80 percent."
     source:
       type: "local_tsv"
       path: "assets/test_data/1_test_data_ST22_dummy/test_data_PlasmidFinder_20260307_105756.tsv"

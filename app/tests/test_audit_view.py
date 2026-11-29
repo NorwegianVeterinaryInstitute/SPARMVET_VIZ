@@ -79,6 +79,8 @@ def test_a_filter_at_tier1_of_resfinder_reaches_the_plots_below_it_and_no_plot_b
     audit = world.audit()
     nodes = [world.node()]
     original = world.original_table("amr_heatmap")   # read first: the heatmap has its own tier 3 step (D-0623), so reading its original stores its T3 file
+    for plot in sorted(world.below - {"amr_heatmap"}):
+        world.original_table(plot)   # the same for every plot below that has a tier 3 of its own (since 2026-11-29 the two multi-resistance plots read ResFinder_with_metadata): their originals are stored on the first read
     before = world.stored()
     affected = set(audit.affected_plots(RECIPE_ID, nodes, world.plans))
     assert "amr_heatmap" in affected and affected <= world.below, (affected, world.below)

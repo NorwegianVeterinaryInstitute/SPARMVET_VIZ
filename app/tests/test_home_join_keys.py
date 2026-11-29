@@ -40,7 +40,8 @@ DEMO_PLOT = "mlst_bar"      # a plot of the demo recipe
 
 
 def test_the_demo_recipe_gives_its_join_keys():
-    assert demo_keys() == ["Gene_name", "VF_gene", "sample_id"]
+    # `_drug_key` and `phenotype_key` are the two sides of the look-up of the antimicrobial category in ResFinder_with_metadata (RECIPES-CONSOLIDATE-ST22, 2026-11-29)
+    assert demo_keys() == ["Gene_name", "VF_gene", "_drug_key", "phenotype_key", "sample_id"]
 
 
 COLUMNS = ["sample_id", "Gene_name", "VF_gene", "year", "source"]

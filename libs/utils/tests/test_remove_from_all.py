@@ -533,8 +533,8 @@ def test_the_demo_recipe_without_the_engine_reaches_what_the_names_prove_and_lis
     The 28th table (`APEC_STEC_virulence_genes`) has no sample column and is not mentioned."""
     raw, _ = load_recipe(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml")
     option, graph = rfa.describe(raw, "sample_id"), build_graph(raw)
-    assert option.offered and len(graph.collections()) == 28
-    assert len(option.places) == 13 and len(option.unsure) == 13 and {n.code for n in option.unsure} == {rfa.PLAN_FAILED}
+    assert option.offered and len(graph.collections()) == 30
+    assert len(option.places) == 13 and len(option.unsure) == 14 and {n.code for n in option.unsure} == {rfa.PLAN_FAILED}
     assert [n.table for n in option.not_reached if n.code == rfa.METADATA_LEFT_ALONE] == ["metadata_schema"], "the metadata is named as left alone, with its reason"
-    assert {p.table for p in option.places} | {n.table for n in option.not_reached} == set(graph.collections()) - {"APEC_STEC_virulence_genes"}
+    assert {p.table for p in option.places} | {n.table for n in option.not_reached} == set(graph.collections()) - {"APEC_STEC_virulence_genes", "AMR_phenotype_reference"}
     assert not rfa.describe(raw, "Gene_name").offered and not rfa.describe(raw, "VF_gene").offered, "join columns that are not the declared key are not offered"

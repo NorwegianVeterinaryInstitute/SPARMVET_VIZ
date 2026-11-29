@@ -48,7 +48,7 @@ def test_same_output_with_passed_structure(path):
 
 
 def test_the_loader_runs_once_for_all_plots(monkeypatch):
-    path = next(p for p in SHIPPED if "1_test_data_ST22_dummy" in p)
+    path = next(p for p in SHIPPED if p.endswith("pipelines/1_test_data_ST22_dummy.yaml"))   # the shipped recipe, not the staged copies of the equality check (their names start the same way since 2026-11-29)
     ids = plot_ids(path)
     assert len(ids) > 3
     calls = []

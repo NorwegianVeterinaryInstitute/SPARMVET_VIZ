@@ -540,7 +540,7 @@ class TestBlueprintPlotOpen:
         _navigate_to_blueprint(page, shiny_app.url)
         _select_recipe(page, _DEMO_RECIPE)
         plots = _demo_plots()
-        assert len(plots) == 17
+        assert len(plots) == 20   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29); NOT RUN in the builder session
 
         for plot_id, include, entry in plots:
             _tap_node(page, plot_id)

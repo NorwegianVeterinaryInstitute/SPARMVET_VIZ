@@ -52,11 +52,12 @@ def demo_run(tmp_path):
 
 # -- the lines -----------------------------------------------------------------------------
 
-def test_the_demo_gives_one_line_naming_resfinder_with_four_the_apps_words_and_the_sentence_of_the_recipe(tmp_path):
+def test_the_demo_gives_one_line_naming_resfinder_with_four_and_one_naming_plasmidfinder_with_one_the_apps_words_and_the_sentence_of_the_recipe(tmp_path):
     run, _ = demo_run(tmp_path)
-    (line,) = warning_lines(run)
-    assert line.startswith("ResFinder: 4 entities missing in original table. The recipe says: ")
-    assert "no hit, counted as 0" in line and has_warning(run)
+    resfinder, plasmid = warning_lines(run)   # PlasmidFinder was added to the demo recipe on 2026-11-29 (its file lacks one of the 42 ids): "no plasmid hit"
+    assert resfinder.startswith("ResFinder: 4 entities missing in original table. The recipe says: ")
+    assert "no hit, counted as 0" in resfinder and has_warning(run)
+    assert plasmid == "PlasmidFinder: 1 entity missing in original table. The recipe says: no plasmid hit"
     assert added_line_words() == "missing in original table"
 
 

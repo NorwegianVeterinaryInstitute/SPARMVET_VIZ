@@ -1,6 +1,6 @@
 # Brief templates for the coordinator (written 2026-11-28, review session; PROVISIONAL until Eve reads it)
 
-Why: the coordinator writes every brief on the most expensive model. What is the same in every brief is written once here; the coordinator fills in only the angle brackets. A template never replaces the "Decisions" block: the hook still checks it (`agent_dispatch_howto.md` section 7).
+Why: the coordinator writes every brief on the most expensive model. What is the same in every brief is written once here; the coordinator fills in only the angle brackets. A brief does not quote decisions (`D-0791`): the agent checks the ledger itself.
 
 What the agent files already carry (do NOT repeat in a brief): the goal quote, "read agent_principles.md and decision_compliance.md first", the commit rules, "no shims, no half fixes", the report duties. Rules: `CLAUDE.md` section 2.1. Models and effort per tag: `agent_dispatch_howto.md` section 3.
 
@@ -10,9 +10,6 @@ Report format for every worker (ask for it in the brief): a FIRST block of at mo
 ```
 Task: <task id and one paragraph: what, why, what is NOT part of it>
 Tag: <model/effort>. Worker: <builder | builder-opus>.
-Decisions
-- D-<number> "<words of that ledger line>"
-- (or) NONE-CHECKED: <path of the saved scout report>
 Governing rules: <rule files and ADR numbers that touch these files>
 Worktree: .claude/worktrees/<task>   Branch: task/<task>   Base: <branch and commit>
 May edit: <files>.   Must not touch: <files other workers edit; CLAUDE.md; .claude/hooks; pyproject.toml>
@@ -26,8 +23,7 @@ Report: first block of at most 15 lines, then the full report; save it as tmpAI/
 ## T2. reviewer (diff review and test runs; sonnet/medium)
 ```
 Review: branch <branch> against <base> (git diff <base>...<branch>).
-Decisions
-- D-<number> "<words>"   (the ones this diff must comply with; check each: complied / contradicted / not covered, with the decision text AND the code line)
+Check the diff against the ledger (`.claude/knowledge/decision_ledger.md`): for each decision that governs it, complied / contradicted / not covered, with the decision text AND the code line.
 Also check from the other side: the decisions that govern the files of the diff (through the doc: links in @deps).
 Run: <the headless baseline command of rules_verification_testing.md section 8 | the ONE full browser run | named files>
 Say what each check you ran cannot see. Never "looks fine": exact output lines.

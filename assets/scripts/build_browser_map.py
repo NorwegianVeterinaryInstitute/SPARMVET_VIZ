@@ -27,6 +27,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -156,6 +157,23 @@ def incomplete_reason(folder: Path, pids: List[int], still_alive: List[int]) -> 
     return f"process(es) {missing} left no coverage data" if missing else None
 
 
+def summary_problem(log_text: str) -> Optional[str]:
+    """Why a pytest run that exited 0 may still have a SHORT record, read from its last summary line (`5 passed, 1 skipped in 3.2s`): a test that was skipped, expected to
+    fail, deselected or not collected did not run its code, so the lines recorded for the file lack what it would have run (found by the review of 2026-11-29: exit 0 was taken for clean).
+    None when every test passed (an unexpected pass is not short and is not listed)."""
+    summary = ""
+    for line in log_text.splitlines():
+        if re.search(r"\d+ (passed|failed|skipped|xfailed|xpassed|deselected|error|errors)\b", line) and re.search(r" in [\d.]+s", line):
+            summary = line
+    if not summary:
+        return "no pytest summary line was found in the log"
+    counts = {kind: int(n) for n, kind in re.findall(r"(\d+) (passed|failed|skipped|xfailed|xpassed|deselected|errors?)\b", summary)}
+    short = {k: v for k, v in counts.items() if k in ("skipped", "xfailed", "deselected", "failed", "error", "errors") and v}
+    if not counts.get("passed"):
+        short["passed"] = 0
+    return "pytest reported " + ", ".join(f"{v} {k}" for k, v in short.items()) if short else None
+
+
 def run_one(root: Path, test_file: str, work: Path, app_features: str, extra: List[str]) -> dict:
     folder = work / test_file.replace("/", "__")
     if folder.exists():
@@ -179,10 +197,12 @@ def run_one(root: Path, test_file: str, work: Path, app_features: str, extra: Li
     pids = recorded_pids(folder)
     still = wait_for_processes(pids)
     problem = incomplete_reason(folder, pids, still)
+    if problem is None and proc.returncode == 0:
+        problem = summary_problem((folder / "pytest.log").read_text(encoding="utf-8", errors="replace"))
     status = "passed" if proc.returncode == 0 else f"exit {proc.returncode}"
     if problem:
         status = f"incomplete: {problem}" + ("" if proc.returncode == 0 else f" ({status})")
-    return {"status": status, "seconds": seconds, "files": read_coverage(folder, root), "reads": read_reads(folder)}
+    return {"status": status, "exit": proc.returncode, "seconds": seconds, "files": read_coverage(folder, root), "reads": read_reads(folder)}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -222,13 +242,16 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     tests: Dict[str, dict] = {}
     failed: List[str] = []
+    incomplete: List[str] = []
     began = time.time()
     for i, test_file in enumerate(wanted, 1):
         record = run_one(root, test_file, work, args.app_features, args.pytest_arg)
         tests[test_file] = record
         print(f"[{i}/{len(wanted)}] {test_file}: {record['status']} in {record['seconds']} s, {len(record['files'])} source files, {len(record['reads'])} data files read", file=sys.stderr, flush=True)
-        if record["status"] != "passed":
+        if record["exit"] != 0:
             failed.append(test_file)
+        elif record["status"] != "passed":
+            incomplete.append(f"{test_file}: {record['status']}")
     result = {"format": MAP_FORMAT, "commit": git(root, "rev-parse", "HEAD"), "dirty": bool(dirty), "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "partial": bool(args.files), "app_features": args.app_features, "total_seconds": round(time.time() - began, 1), "tests": tests}
     map_path.parent.mkdir(parents=True, exist_ok=True)
@@ -238,6 +261,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"map written: {map_path} (commit {result['commit'][:8]}, {len(tests)} files, {result['total_seconds']} s); logs: {work}", file=sys.stderr)
     for f in failed:
         print(f"FAILED {f}")
+    for f in incomplete:
+        print(f"INCOMPLETE (passed, but the record may be short; always selected) {f}")
     return 1 if failed else 0
 
 

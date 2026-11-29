@@ -277,8 +277,12 @@ def test_a_changed_browser_test_a_test_not_in_the_map_and_a_test_not_clean_in_th
 def test_the_files_that_every_browser_test_uses_select_the_whole_list(tmp_path, path):
     root, base = new_repo(tmp_path, {path: "a\n"})
     head = commit(root, {path: "b\n"})
-    res = run(root, base, head, make_map(base))
-    assert res.whole and set(res.selected()) == set(TESTS) | set(SMOKE_FILES)
+    data = make_map(base)
+    # the file IS known to the map and read by one test: only the whole-list rule can make the selection whole (without it the data or the Python rule gives that one test)
+    data["tests"][TESTS[0]]["reads"] = [path]
+    data["tests"][TESTS[0]]["files"][path] = [[1, 1]]
+    res = run(root, base, head, data)
+    assert res.whole and f"{path} changed" in res.whole and set(res.selected()) == set(TESTS) | set(SMOKE_FILES)
 
 
 @pytest.mark.parametrize("path", sel.CORE_APP_FILES)
@@ -504,3 +508,36 @@ def test_the_recorder_waits_for_a_process_that_ends_and_stops_one_that_will_not(
     polite = subprocess.Popen(["sleep", "60"])
     assert bmap.wait_for_processes([polite.pid], seconds=4) == []        # told to end (SIGTERM) halfway, it ends
     polite.wait()
+
+
+def test_a_pytest_summary_with_a_skip_or_a_failure_or_nothing_is_not_a_clean_record():
+    ok = "....\n4 passed in 3.20s\n"
+    assert bmap.summary_problem(ok) is None
+    assert bmap.summary_problem("..s.\n3 passed, 1 skipped in 3.20s\n") == "pytest reported 1 skipped"
+    assert "2 xfailed" in bmap.summary_problem("3 passed, 2 xfailed in 1.0s")
+    assert "1 deselected" in bmap.summary_problem("3 passed, 1 deselected in 1.0s")
+    assert "1 failed" in bmap.summary_problem("1 failed, 3 passed in 1.0s")
+    assert "0 passed" in bmap.summary_problem("2 skipped in 0.5s")
+    assert "no pytest summary" in bmap.summary_problem("Traceback...\n")
+    assert bmap.summary_problem("1 passed, 1 xpassed in 1.0s") is None
+
+
+def test_a_run_that_exits_0_with_a_skipped_test_is_marked_incomplete_and_therefore_selected(tmp_path, monkeypatch):
+    root, base = new_repo(tmp_path, {"app/tests/test_skips_browser.py": "import pytest\n\ndef test_a(page):\n    pass\n\n@pytest.mark.skip(reason='x')\ndef test_b(page):\n    pass\n"})
+    monkeypatch.setattr(bmap, "wait_for_processes", lambda pids, seconds=0: [])
+    monkeypatch.setattr(bmap, "recorded_pids", lambda folder: [1])
+    monkeypatch.setattr(bmap, "incomplete_reason", lambda folder, pids, still: None)
+    monkeypatch.setattr(bmap, "read_coverage", lambda folder, root: {})
+    work = tmp_path / "work"
+    work.mkdir()
+    fake_python = tmp_path / "fakepytest.py"
+    fake_python.write_text("import sys\nprint('.s')\nprint('1 passed, 1 skipped in 0.1s')\n")
+    real_run = subprocess.run
+    monkeypatch.setattr(bmap.subprocess, "run", lambda cmd, **kw: real_run([sys.executable, str(fake_python)], **kw))
+    record = bmap.run_one(root, "app/tests/test_skips_browser.py", work, "qa", [])
+    assert record["exit"] == 0 and record["status"].startswith("incomplete: pytest reported 1 skipped")
+    data = make_map(base)
+    data["tests"][TESTS[1]] = record
+    head = commit(root, {"docs/x.md": "doc\n"})
+    res = run(root, base, head, data)
+    assert TESTS[1] in chosen(res) and "not clean" in res.reasons[TESTS[1]][0]

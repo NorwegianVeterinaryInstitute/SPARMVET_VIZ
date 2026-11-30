@@ -60,7 +60,7 @@ One question per line. Each is from one of the three reviews.
 - The demo deployment name and the two recipe file names (figshare, 1_ST22): which are they?
 
 **Session 2 and community (page 02)**
-- Which remote is the public home: the evezeyl fork or the upstream repository?
+- Which remote is the public home: the evezeyl fork or the upstream repository? Eve: we will have to choose (still open).
 - CONTRIBUTING.md and issue templates: before the demo, or after?
 - CI: the workflows are disabled. Turn them on before the demo, or not?
 - Stale issues (last activity 2026-11-08): close or update before the demo?

@@ -248,3 +248,8 @@ def test_a_drop_of_a_column_that_is_not_there_is_the_engines_plain_error(world, 
     model = panel_model(result, [], name_of(world), KIND_DROP)
     assert model.error.startswith("This step cannot be tried:") and "no_such_column" in model.error and not model.effects
     trial.discard()
+
+
+def test_the_try_sentence_is_decided_words():
+    from app.modules.audit_try import TRY_SENTENCE
+    assert TRY_SENTENCE == "Try is a test. To apply, press Add."      # D-0837

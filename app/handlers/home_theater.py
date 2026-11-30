@@ -1558,11 +1558,12 @@ def define_server(input, output, session, *,
         # It reads the mode and, in Audit mode, the shown item; this output does not, so a Show never draws the lineage panel, the band or the data preview again (R4).
         return ui.div(
             home_title_banner,
-            theater_header,
             ui.output_ui("compare_switch_ui"),
             ui.output_ui("trial_left_switch_ui"),
             ui.output_ui("lineage_panel_ui"),
             ui.output_ui("home_plots_area_ui"),
+            # HOME-TABLE-STRIP-POSITION-1 (D-0851): the strip sits below the plots, just above the data preview
+            theater_header,
             data_preview_section,
             class_="theater-container-main spv-below-mode-row" if _has_mode_row else "theater-container-main"
         )
@@ -1699,6 +1700,9 @@ def define_server(input, output, session, *,
             plot_names = [display_names.shown_name(names, display_names.PLOT, p) for p in plots_below(graph, [shown.place])]
         title_name = _shown_name(shown)
         lines = table_shown_lines(title_name, plot_names)
+        if not plot_names:
+            # D-0808, D-0850: an empty plot holder, an intended empty state (muted text, no error colour); the table is in Data Preview below
+            return _audit_area_frame("Table shown", ui.div(ui.p(lines[0], class_="text-muted m-0"), class_="spv-no-plot-holder d-flex align-items-center justify-content-center"))
         return _audit_area_frame("Table shown", *[ui.p(line, class_="spv-view-note mb-1") for line in lines])
 
     @output

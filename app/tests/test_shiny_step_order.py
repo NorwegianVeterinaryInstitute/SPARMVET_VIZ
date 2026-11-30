@@ -226,6 +226,11 @@ def _export_bundle(page: Page) -> zipfile.ZipFile:
     expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
     page.locator("input[name=export_plot_format][value=png]").check(force=True)   # the picture is compared as a PNG
     page.locator("#export_user_name").fill("autotest")
+    page.locator("#export_user_name").press("Tab")   # the change event of the field is sent now, not at the press on the button
+    # the Export button is grey (class export-not-ready, a press on it is swallowed by design, D-0270) from each change of a field of the panel until the
+    # server has echoed the values it holds: click only on the settled button, a real condition of the page, not a time
+    _wait_shiny(page, 30_000)
+    page.wait_for_function("() => { const b = document.getElementById('export_bundle_download'); return !!b && !b.classList.contains('export-not-ready') && !b.hasAttribute('aria-disabled'); }", timeout=30_000)
     with page.expect_download(timeout=240_000) as info:
         page.locator("#export_bundle_download").click()
     return zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))

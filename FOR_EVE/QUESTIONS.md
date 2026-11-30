@@ -89,6 +89,8 @@ Counts (2026-11-30, after Eve's second answers): group 1 = 1 open (Q-048), HOME 
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
+@eve : I had asked what was the plan for the next build - but you answered in short time perspective - Id like to know an approximate building timeline - for the big build to know what is left. My demo is next tuesday - I need to be ready during the week end (latest monday). So I need to know the big building blocks left. It seems to me you did a lot during the night. If most is already done we could add some fixes that were chosen after the demo. 
+
 ### Q-048. Moving the test and demo files into one folder `testing/` (your choice B, D-0801): seven open points
 
 What is done: the demo recipe is merged, and the library tests get their own data (in review). The next steps move about 90 test files. So first a question:
@@ -97,12 +99,27 @@ What is done: the demo recipe is merged, and the library tests get their own dat
 
 The seven points (NOT DECIDED):
 - O1. The dev deployment `local.yaml` is the fallback when no deployment is named. It is in `config/deployment/local/`. Options: keep it there, or move it to `testing/deployments/` and change the app to find it there. Recommendation: move it, and change the app in the same step.
+@eve : move
+
 - O2. How HOME hides recipes made only for tests. Options: a rule by folder, a mark inside the recipe, or only the deployment's list of recipes. No recommendation from the survey; the deployment's list is the simplest.
+@eve : Id like options - if deployement list is easy then fine for now at least. 
+
 - O3. Where the branding files go (they are in `assets/demo/` now). Options: `testing/branding/`, or stay in `assets/`. No recommendation yet: your choice.
+@eve : testing/branding 
+
 - O4. Three data folders that nothing seems to read: `demo_high_integrity`, `1_test_replacement_data`, `tiny`. Options: delete them with a record in the ledger, or keep them. Recommendation: delete, after one more full search for readers.
+@eve : delete 
+
 - O5. How a production image leaves `testing/` out. Options: the `.dockerignore` file, or a separate build step. No recommendation from the survey; `.dockerignore` is simplest, and it already leaves out the old test data.
+@eve : we will need recommendations - that can wait after demo - and is linked to how to do deployement task - we will need to think how to make deployement easy and automatic - when the app enters in production, we will need to be able to fix bugs rapidely and redeploy. 
+
 - O6. Four old templates (audit, complex, e_coli, simple) read files that do not exist. Options: remove them, or add small example data. Recommendation: remove them, after a check of each file.
+
+@eve : remove --- very old trials
+
+
 - O7. The folder `config/deployment/local/`: keep it, or move it with point O1. Recommendation: decide together with O1.
+@eve : decide together with 01 (I need the local deployement config -I am using that)
 
 Source: `tmpAI/reports/testing_layout_survey.md` (section OPEN, O1 to O7).
 
@@ -122,6 +139,8 @@ I read your answer as: the data preview keeps showing the true values (2024.0 fo
 ### Q-047. Audit mode: a table that a plot is drawn from: show the plot?
 Your decision D-0808 says: a table that has plot data shows its plot. That part is not built yet. Now, a table that no plot is built from shows "No plot for this table". A table that plots are built from shows a short note and the list of those plots, with the table below.
 
+@eve : As long as we know no plot exist and that it is not a defect of the app - and the table that has no plot can show I am happy 
+
 Why the plot is not shown yet:
 1. The plot is drawn from its own final table (Result data, T3), not from the table shown. Next to a first-stage (T1) table, the figure could show other rows than the table below it. That can mislead.
 2. Several plots can be drawn from one table. The decision does not say which one to show.
@@ -135,7 +154,7 @@ Options:
 Recommendation: (a) for the demo, (b) after the demo if you want it. Reason: (a) never shows a figure that does not match the table below it.
 Nothing waits for this before the demo.
 
-@eve :
+@eve : a (I think we just have missunderstood each other - I am trying to see if its possible to see a table that has no plot - no more)
 
 ### Q-049. Dropping a column at a first or second stage (T1, T2)
 
@@ -151,7 +170,7 @@ Recommendation: (a) for the demo; (b) after the demo. Nothing waits for this bef
 
 Source: `tmpAI/reports/audit-tests-demo_builder.md`.
 
-@eve :
+@eve : b. (if possible before the demo - this is important)
 
 ---
 

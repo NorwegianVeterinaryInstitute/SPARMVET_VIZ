@@ -11,14 +11,17 @@ A session is a REGISTER: `{app folder}/sessions/<session_id>/session.json`, in a
 (`app/modules/session_register.py`). It holds the recipe, ONE main dataset (other main data is another session, M727), the versions of the metadata, the audits and the events.
 The saves of the audit steps are `audits/<audit id>/t3_<timestamp>.json`, written by the register id and the audit id, never by a hash.
 
+The data a session reads from the app's store (S5): an uploaded file is kept in `{app folder}/data_hashed/` (`app/modules/data_store.py`); the register records the
+place of the copy per table (`store_path`). Deleting a session deletes the copies that ONLY it used (D-0722); `stored_files_only_of` names them for the confirmation.
+
 Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader refuses a file with another number (D-0312).
 """
 
 from __future__ import annotations
 
 # @deps
-# provides: function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
-# consumes: app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (S5: store_root, stored_files_only_of, delete_session and delete_all_sessions also delete the copies only they used, write_store_index), class:DeletedCopies, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
+# consumes: app/modules/data_store.py (files_only_used_by, remove_unreferenced, write_index: the copies of the uploads, S5), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -30,11 +33,12 @@ import re
 import shutil
 import uuid
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypedDict
 
+from app.modules import data_store
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
@@ -326,6 +330,14 @@ def session_metadata_words(register: dict, current_files: dict | None) -> str | 
     return f"file {sr.file_words(old) if old.get('sha256') else 'none recorded'}, now {sr.file_words(new) if new else 'no metadata file'}"
 
 
+def files_now(orchestrator, recipe_id: str) -> dict:
+    """`{table: {"path", "sha256"}}` of the files this view reads now for `recipe_id` (the per-session mapping included, S5): the one reading HOME's sync and a Restore
+    compare with a register. Raises what the lookup raises (a kept copy that is gone: `StoredFileMissing`)."""
+    files = orchestrator.get_source_files(recipe_id)
+    hashes = dataset_file_hashes(files) if files else {}
+    return {table: {"path": str(path), "sha256": hashes[table]} for table, path in (files or {}).items()}
+
+
 def data_source_of(orchestrator, recipe_id: str) -> str:
     """Where the data files of `recipe_id` come from in this deployment (the source recorded for files opened, not uploaded): a recipe imported from a bundle, a deployment where a pipeline
     delivers data by table name, else the place the recipe reads. Read from the orchestrator's own answers; one value for every table of the recipe."""
@@ -341,6 +353,16 @@ def _not_a_mapping_line(where: str, data) -> str:
     kind = {list: "a list", dict: "a mapping", str: "text", bool: "true or false", int: "a number", float: "a number",
             type(None): "nothing (null)"}.get(type(data), type(data).__name__)
     return f"{where} is not a session file: it holds {kind}, not the record of a session."
+
+
+@dataclass
+class DeletedCopies:
+    """What a deletion of sessions did to the app's store (S5, D-0722): the copies deleted (the ones only those sessions used) and those that could not be deleted,
+    each `(place in the store, reason)`. A copy another session uses is never in either list. `unreadable` names the session folders whose register could not be
+    read: while there is one, no copy is deleted (the stored files are kept, F1 of the S5 review)."""
+    deleted: list
+    failed: list
+    unreadable: list = field(default_factory=list)
 
 
 class SessionsNotWritable(RuntimeError):
@@ -361,6 +383,7 @@ class SessionManager:
 
     def __init__(self, location_4: Path):
         self.root = app_folder(location_4, "sessions")
+        self.store_root = app_folder(location_4, "data_hashed")      # S5: the copies of the uploaded data files (`data_store`)
         self.writable = self._probe_writable()
         self.skipped_registers: list = []
 
@@ -471,15 +494,19 @@ class SessionManager:
             register = sr.new_register(recipe_id, recipe_sha256, files, recipe_name=recipe_name, source=source, intake=intake)
             written = sr.write_register(self.root / register["session_id"], register)
             self.created_register = True
+            if any(rec.get("stored") for rec in ((written.get("main_data") or {}).get("files") or {}).values()) or (sr.current_metadata(written) or {}).get("stored"):
+                self.write_store_index()
             self._look_for_changed_files(written, prefer, source, intake, files)
             return written
 
         def change(reg: dict) -> bool:
             recipe_changed = sr.note_recipe(reg, recipe_sha256)
             metadata_changed = sr.note_metadata(reg, files, source=source, intake=intake)      # both are evaluated: a change of each is recorded
-            return recipe_changed or metadata_changed
+            kept = bool(sr.note_stored(reg, intake))      # S5: the same bytes uploaded again: from now on the session reads the copy the app keeps
+            return recipe_changed or metadata_changed or kept
         if change(json.loads(json.dumps(register))):
             register, _ = sr.update_register(self.root / register["session_id"], change)
+            self.write_store_index()
         return register
 
     def _look_for_changed_files(self, new_register: dict, prefer: str | None, source: str | None, intake: dict | None, files: dict) -> None:
@@ -842,13 +869,48 @@ class SessionManager:
     # 22-A-14: Delete session
     # ------------------------------------------------------------------
 
-    def delete_session(self, session_id: str) -> None:
-        """Remove the entire session directory."""
+    def stored_files_only_of(self, session_ids) -> list:
+        """The copies in the app's store that ONLY these sessions use (`data_store.StoredCopy`: original name, size, date): what their deletion also deletes (D-0722)."""
+        if not self.writable:
+            return []
+        return data_store.files_only_used_by(self.root, self.store_root, list(session_ids))
+
+    def write_store_index(self) -> str | None:
+        """Write the index of the store again (`data_store.write_index`; never the truth). Returns the plain reason when it cannot be written (the index is for a
+        person who opens the folder: nothing else depends on it), else None."""
+        try:
+            data_store.write_index(self.store_root, self.root)
+            return None
+        except OSError as exc:
+            reason = f"the index of the app's data folder could not be written ({exc})"
+            print(f"[SessionManager] {reason}")
+            return reason
+
+    def _delete_with_copies(self, session_ids: list[str], delete_folders) -> DeletedCopies:
+        """Delete the sessions (`delete_folders()`), then the copies only they used, read again AFTER the deletion: a copy another session started to use in between
+        (another tab) stays."""
+        candidates = [c.rel for c in self.stored_files_only_of(session_ids)]
+        delete_folders()
+        deleted, failed, unreadable = data_store.remove_unreferenced(self.root, self.store_root, candidates)
+        self.write_store_index()
+        return DeletedCopies(deleted, failed, unreadable)
+
+    def unreadable_session_folders(self) -> list[str]:
+        """The session folders whose register cannot be read now (while there is one, no stored copy is deleted)."""
+        if not self.root.is_dir():
+            return []
+        return data_store.references(self.root)[2]
+
+    def delete_session(self, session_id: str) -> DeletedCopies | None:
+        """Remove the entire session directory and the copies in the app's store that only this session used (S5, D-0722). Returns what was done to the store."""
         if not self.writable:
             return None
         d = self.root / session_id
-        if d.exists():
-            shutil.rmtree(d)
+
+        def _remove() -> None:
+            if d.exists():
+                shutil.rmtree(d)
+        return self._delete_with_copies([session_id], _remove)
 
     def delete_all_sessions(self) -> int:
         """Delete every session — HOM-54 (Eve, 2026-11-08): faster test cleanup than
@@ -861,7 +923,7 @@ class SessionManager:
         deleted: list[str] = []
         for i, sk in enumerate(keys):
             try:
-                self.delete_session(sk)
+                self.delete_session(sk)      # each deletion removes the copies only it used: after the last one, every copy these sessions used is gone (D-0722)
             except Exception as exc:
                 raise SessionDeleteError(deleted, sk, keys[i + 1:], exc) from exc
             deleted.append(sk)

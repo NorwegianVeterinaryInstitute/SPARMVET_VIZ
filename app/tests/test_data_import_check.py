@@ -3,6 +3,10 @@ for every table of the recipe that reads that file (D-0034, DEC24, DEC25; D-0050
 
 Everything runs on copies under pytest's `tmp_path`; nothing is written into `config/` or `assets/`. The apply path is `apply_import` (the handler only wires it).
 
+S5 (D-0720, D-0746): an accepted file is KEPT as a copy in the app's store (`data_hashed`) and this view reads it from there; the recipe's own file, the pipeline's
+folder and the folder of an imported bundle are never written. The tests that asserted the file written in place were adapted to that; the two refusals (a bundle,
+a pipeline deployment) became tests that the upload is taken and that nothing of theirs changes.
+
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_import_check.py -q
 """
 import contextlib
@@ -15,8 +19,9 @@ import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules import data_import_check
-from app.modules.data_import_check import (BY_DATASET_ID_REFUSAL, Candidate, DataImportWriteError, apply_import, check_candidates,
-                                           refresh_replaced, store_all)
+from app.modules import data_store
+from app.modules.data_import_check import (Candidate, DataImportWriteError, apply_import, check_candidates,
+                                           keep_all, refresh_replaced)
 from app.modules.orchestrator import DataOrchestrator
 from utils.errors import IngestionError
 
@@ -116,6 +121,15 @@ class World:
             (self.imports / "tiny" / "data" / "U.tsv").write_text(U_OK)
             (self.imports / "tiny" / "data" / "W.tsv").write_text("id\nw1\n")
         self.orch = DataOrchestrator(self.recipes, self.raw, data_lookup=data_lookup, imports_dir=self.imports)
+        self.store = root / "user" / "SPARMVET-VIZ_APP" / "data_hashed"
+
+    def stored(self) -> list[Path]:
+        """The copies in the app's store (temporary files included: none must be left)."""
+        return sorted(p for p in self.store.rglob("*") if p.is_file()) if self.store.exists() else []
+
+    def own_files(self) -> dict:
+        """The bytes of every file of the user (the recipe's data, raw_data, the import folder): an upload must change none."""
+        return {p: p.read_bytes() for folder in (self.data, self.raw, self.imports) if folder.exists() for p in folder.rglob("*") if p.is_file()}
 
     def upload(self, name: str, text: str | bytes, ds_id: str) -> Candidate:
         path = self.up / f"{len(list(self.up.iterdir()))}_{name}"
@@ -134,16 +148,17 @@ def world(tmp_path):
 
 def run(world, *candidates):
     with contextlib.redirect_stdout(io.StringIO()):
-        return apply_import(world.orch, "tiny", list(candidates))
+        return apply_import(world.orch, "tiny", list(candidates), world.store)
 
 
 # -- the format of the file is the engine's: the recipe's own headers ------------------------------------------------
 
 def test_the_file_with_the_recipes_own_headers_is_accepted_and_the_engine_reads_what_was_written(world):
     new = "Sample ID\tCountry\tYear\ns9\tDK\t1999\n"
+    own = world.own_files()
     out = run(world, world.upload("T.tsv", new, "T"))
-    assert out.ok and out.written == [world.t]
-    assert world.t.read_text() == new
+    assert out.ok and len(out.written) == 1 and out.written[0].is_relative_to(world.store) and out.written[0].read_text() == new
+    assert world.own_files() == own and world.t.read_text() == T_OWN        # the recipe's own file is never written (D-0720)
     got = world.read("T")
     assert got.columns == ["sample_id", "country", "year"] and got["sample_id"].to_list() == ["s9"] and got["year"].to_list() == [1999]
 
@@ -155,7 +170,7 @@ def test_the_file_with_slug_headers_is_refused_with_the_ingestions_reason_and_no
     error = out.verdicts[0].error
     assert "expected file headers" in error and "'Sample ID'" in error and "'Country'" in error and "'Year'" in error
     assert "Did you mean" not in error and "rename" not in error.lower().replace("original_name", "")
-    assert world.t.read_bytes() == before
+    assert world.t.read_bytes() == before and world.stored() == []         # a refused file leaves nothing in the store
 
 
 def test_what_the_check_refuses_the_engine_cannot_read_and_what_it_accepts_the_engine_reads(world):
@@ -222,7 +237,7 @@ def test_a_file_the_stored_tsv_cannot_hold_is_refused_with_why_and_what_to_do(wo
     assert not out.ok and out.written == []
     reason, _, way_out = out.verdicts[0].error.partition(" — ")
     assert words in reason and "tab-separated" in (reason + way_out)
-    assert world.t.read_bytes() == before
+    assert world.t.read_bytes() == before and world.stored() == []
 
 
 def test_a_csv_with_the_recipes_own_headers_is_refused_not_copied_raw_over_the_tsv(world):
@@ -244,8 +259,9 @@ def test_a_parquet_file_replaces_a_parquet_dataset_and_the_engine_reads_it(tmp_p
     w = World(tmp_path, w_parquet=True)
     new = w.up / "new.parquet"
     pl.DataFrame({"id": ["z1", "z2"]}).write_parquet(new)
+    before = w.w.read_bytes()
     out = run(w, Candidate("W.parquet", new, "W"))
-    assert out.ok and out.written == [w.w]
+    assert out.ok and len(out.written) == 1 and out.written[0].suffix == ".parquet" and w.w.read_bytes() == before
     assert w.read("W")["id"].to_list() == ["z1", "z2"]
     refused = run(w, Candidate("W.parquet", new, "U"))
     assert not refused.ok and "Parquet file" in refused.verdicts[0].error
@@ -261,14 +277,15 @@ def test_when_the_second_file_fails_the_first_is_not_written(world):
     assert not out.ok and out.written == []
     assert out.verdicts[0].ok and not out.verdicts[1].ok          # each file gets its own verdict
     assert "'value'" in out.verdicts[1].error
-    assert world.t.read_bytes() == t_before and world.u.read_bytes() == u_before
+    assert world.t.read_bytes() == t_before and world.u.read_bytes() == u_before and world.stored() == []
+    assert world.orch.session_files("tiny") == {} and world.read("T")["sample_id"].to_list() == ["s1", "s2"]
 
 
 def test_all_good_files_are_written_together(world):
     out = run(world, world.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T"), world.upload("U.tsv", "id\tvalue\nq\t3\n", "U"))
-    assert out.ok and sorted(out.written) == sorted([world.t, world.u])
+    assert out.ok and len(out.written) == 2 and world.stored() == sorted(out.written)       # two copies, no temporary file left
     assert world.read("T")["sample_id"].to_list() == ["new"] and world.read("U")["id"].to_list() == ["q"]
-    assert not list(world.data.glob("*.import-tmp"))
+    assert not list(world.data.glob("*.import-tmp")) and world.t.read_text() == T_OWN
 
 
 def test_two_files_for_one_dataset_are_both_refused(world):
@@ -295,77 +312,85 @@ def test_nothing_to_import_writes_nothing(world):
     assert run(world).written == [] and run(world).ok
 
 
-def test_a_file_that_cannot_be_staged_leaves_every_dataset_as_it_was(world):
+def test_a_store_that_cannot_be_made_keeps_nothing_and_every_dataset_reads_as_before(world):
     (world.root / "blocker").write_text("a file where a folder must be")
     t_before = world.t.read_bytes()
     good_t = world.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T")
     verdicts = check_candidates(world.orch, "tiny", [good_t, world.upload("U.tsv", U_OK, "U")])
     assert all(v.ok for v in verdicts)
-    from dataclasses import replace
-    verdicts[1] = replace(verdicts[1], target=world.root / "blocker" / "U.tsv")      # its place cannot be created
     with pytest.raises(DataImportWriteError, match="Nothing was imported"):
-        store_all(verdicts)
-    assert world.t.read_bytes() == t_before and not list(world.data.glob("*.import-tmp"))
+        keep_all(verdicts, world.root / "blocker" / "store")      # the store cannot be created under a file
+    out = apply_import(world.orch, "tiny", [good_t], world.root / "blocker" / "store")
+    assert out.ok and out.kept == [] and out.tables_written == [] and "Nothing was imported" in out.write_error
+    assert world.t.read_bytes() == t_before and world.orch.session_files("tiny") == {} and world.read("T")["sample_id"].to_list() == ["s1", "s2"]
 
 
-def test_store_all_refuses_a_refused_verdict(world):
+def test_keep_all_refuses_a_refused_verdict(world):
     verdicts = check_candidates(world.orch, "tiny", [world.upload("T.tsv", T_SLUGS, "T")])
-    with pytest.raises(ValueError, match=r"store_all is only called when every file is accepted"):
-        store_all(verdicts)
+    with pytest.raises(ValueError, match=r"keep_all is only called when every file is accepted"):
+        keep_all(verdicts, world.store)
 
 
 # -- the place is the one the orchestrator reads ----------------------------------------------------------------------
 
-def test_a_recipe_imported_from_a_bundle_is_refused_and_nothing_changes(tmp_path):
+def test_a_recipe_imported_from_a_bundle_takes_an_upload_and_the_folder_of_the_import_is_unchanged(tmp_path):
+    # D-0746 lifted the refusal of before (IMPORTED_REFUSAL): the upload is kept in the app's store; the data the bundle carried is never written
     w = World(tmp_path, imported=True)
-    folder_before = {p.name: p.read_bytes() for p in (w.imports / "tiny" / "data").iterdir()}
-    src_before = w.t.read_bytes()
+    own = w.own_files()
     out = run(w, w.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T"))
-    assert not out.ok and out.written == []
-    reason, _, way_out = out.verdicts[0].error.partition(" — ")
-    assert "imported from a bundle" in reason and "cannot replace it here" in reason and str(w.imports / "tiny" / "data") in reason
-    assert {p.name: p.read_bytes() for p in (w.imports / "tiny" / "data").iterdir()} == folder_before
-    assert w.t.read_bytes() == src_before
+    assert out.ok and len(out.written) == 1 and out.tables_written == ["T"]
+    assert w.own_files() == own                                              # neither the import's folder nor the recipe's path is written
+    assert w.read("T")["sample_id"].to_list() == ["new"] and w.read("U")["id"].to_list() == ["u1", "u2"]     # the other tables still read the import
 
 
-def test_a_deployment_that_finds_its_data_by_table_name_is_refused_and_the_real_file_is_unchanged(tmp_path):
+def test_a_recipe_imported_from_a_bundle_still_refuses_a_file_it_cannot_read_and_keeps_nothing(tmp_path):
+    w = World(tmp_path, imported=True)
+    out = run(w, w.upload("T.tsv", T_SLUGS, "T"))
+    assert not out.ok and "expected file headers" in out.verdicts[0].error and w.stored() == [] and w.read("T")["sample_id"].to_list() == ["s1", "s2"]
+
+
+def test_a_deployment_that_finds_its_data_by_table_name_takes_an_upload_and_the_pipelines_file_is_unchanged(tmp_path):
+    # D-0746 lifted the refusal of before (BY_DATASET_ID_REFUSAL): the upload is kept in the app's store; the file the pipeline delivered is never written
     w = World(tmp_path, data_lookup="by_dataset_id")
     (w.raw / "T.tsv").write_text(T_OWN)
-    real, src = (w.raw / "T.tsv").read_bytes(), w.t.read_bytes()
+    own = w.own_files()
     out = run(w, w.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T"))
-    assert not out.ok and out.written == [] and out.tables_written == []
-    reason, _, way_out = out.verdicts[0].error.partition(" — ")
-    assert reason == BY_DATASET_ID_REFUSAL and "delivered by the pipeline" in reason and way_out
-    assert not any(word in out.verdicts[0].error for word in ("by_dataset_id", "original_name", "slug"))
-    assert (w.raw / "T.tsv").read_bytes() == real and w.t.read_bytes() == src      # neither the real file nor the recipe's path is written
-    assert not list(w.raw.glob("*.import-tmp")) and not list(w.data.glob("*.import-tmp"))
+    assert out.ok and len(out.written) == 1 and out.tables_written == ["T"]
+    assert w.own_files() == own and not list(w.raw.glob("*.import-tmp"))      # neither the pipeline's file nor the recipe's path is written
+    assert w.read("T")["sample_id"].to_list() == ["new"]
 
 
-def test_a_deployment_by_table_name_with_no_file_yet_is_refused_too(tmp_path):
+def test_a_deployment_by_table_name_with_no_file_yet_takes_an_upload_and_writes_nothing_in_raw_data(tmp_path):
     w = World(tmp_path, data_lookup="by_dataset_id")
     out = run(w, w.upload("W.tsv", "id\nw\n", "W"))
-    assert not out.ok and BY_DATASET_ID_REFUSAL in out.verdicts[0].error and not list(w.raw.iterdir())
+    assert out.ok and not list(w.raw.iterdir()) and w.read("W")["id"].to_list() == ["w"]
 
 
-def test_the_refusal_by_table_name_holds_with_a_good_file_and_a_second_good_file_is_not_written(tmp_path):
+def test_a_deployment_by_table_name_refuses_a_bad_file_with_a_good_one_and_keeps_nothing(tmp_path):
     w = World(tmp_path, data_lookup="by_dataset_id")
-    before = w.u.read_bytes()
-    out = run(w, w.upload("U.tsv", "id\tvalue\nq\t3\n", "U"), w.upload("T.tsv", T_OWN, "T"))
-    assert not out.ok and all(BY_DATASET_ID_REFUSAL in v.error for v in out.verdicts) and w.u.read_bytes() == before
+    (w.raw / "U.tsv").write_text(U_OK)
+    own = w.own_files()
+    out = run(w, w.upload("U.tsv", "id\tvalue\nq\tnot a number\n", "U"), w.upload("T.tsv", T_OWN, "T"))
+    assert not out.ok and not out.verdicts[0].ok and out.verdicts[1].ok and w.stored() == [] and w.own_files() == own
 
 
-def test_a_recipe_path_whose_file_is_missing_is_created_where_the_recipe_reads_it(world):
+def test_a_recipe_path_whose_file_is_missing_takes_an_upload_and_the_path_is_not_created(world):
     out = run(world, world.upload("W.tsv", "id\nw9\n", "W"))
-    assert out.ok and out.written == [world.data / "W.tsv"] and world.read("W")["id"].to_list() == ["w9"]
+    assert out.ok and not (world.data / "W.tsv").exists() and world.read("W")["id"].to_list() == ["w9"]
     world.t.unlink()
     out = run(world, world.upload("T.tsv", T_OWN, "T"))
-    assert out.ok and out.written == [world.t] and world.read("T").height == 2
+    assert out.ok and not world.t.exists() and world.read("T").height == 2
 
 
-def test_the_place_follows_the_orchestrator_for_every_dataset(world):
+def test_the_usual_place_is_the_recipes_and_the_view_reads_the_copy_after_an_upload(world):
     for ds_id, schema in world.orch.dataset_schemas("tiny").items():
         place = world.orch.file_place("tiny", ds_id, schema)
         assert place == (world.orch.locate_dataset_file("tiny", ds_id, schema) or place)
+    out = run(world, world.upload("T.tsv", T_OWN.replace("s1", "z1"), "T"))
+    schema = world.orch.dataset_schemas("tiny")["T"]
+    assert world.orch.file_place("tiny", "T", schema) == world.t                       # the recipe's place, never the copy
+    assert world.orch.locate_dataset_file("tiny", "T", schema) == out.written[0]       # what this view reads
+    assert world.orch.locate_dataset_file("tiny", "T", schema, session=False) == world.t
 
 
 # -- Data Import and the ingestor together, on every shipped recipe ---------------------------------------------------
@@ -429,7 +454,7 @@ def test_a_file_the_engine_cannot_read_in_full_is_refused_and_the_old_file_is_un
     error = out.verdicts[0].error
     assert not out.ok and out.written == [] and out.tables_written == []
     assert "cannot be read in full" in error and "ComputeError" not in error and "Failed to read" not in error
-    assert place.read_bytes() == before and not list(w.data.glob("*.import-tmp"))
+    assert place.read_bytes() == before and not list(w.data.glob("*.import-tmp")) and w.stored() == []
     # the same bytes at the place of the data file: the engine fails too, so the refusal is not stricter than the build
     e = World(tmp_path / "engine")
     {"T": e.t, "W": e.w}[ds_id].write_bytes(content)
@@ -464,8 +489,8 @@ def test_a_file_shared_by_two_tables_is_checked_against_both_and_both_are_named_
     w = World(tmp_path, shared=True)
     out = run(w, w.upload("U.tsv", "id\tvalue\nq\t3\n", "U"))
     assert out.ok and out.verdicts[0].shared == ("S",) and out.verdicts[0].tables == ("U", "S")
-    assert out.written == [w.u] and out.tables_written == ["U", "S"]
-    assert w.read("U")["id"].to_list() == ["q"] and w.read("S")["value"].to_list() == [3]
+    assert len(out.written) == 1 and out.tables_written == ["U", "S"] and w.u.read_text() == U_OK_INT
+    assert w.read("U")["id"].to_list() == ["q"] and w.read("S")["value"].to_list() == [3]      # both tables read the one copy
 
 
 def test_a_file_the_other_table_cannot_read_is_refused_naming_that_table_and_nothing_is_written(tmp_path):
@@ -515,7 +540,7 @@ def test_in_the_demo_recipe_the_own_file_of_summary_is_accepted_and_names_summar
 
 # -- writing: a failure leaves nothing partial and refreshes what was replaced --------------------------------------
 
-def test_a_copy_that_fails_midway_leaves_no_partial_file_and_every_dataset_as_it_was(world, monkeypatch):
+def test_a_copy_that_fails_midway_leaves_no_partial_file_and_removes_the_copy_made_before_it(world, monkeypatch):
     t_before, u_before = world.t.read_bytes(), world.u.read_bytes()
     verdicts = check_candidates(world.orch, "tiny", [world.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T"), world.upload("U.tsv", "id\tvalue\nq\t3\n", "U")])
     assert all(v.ok for v in verdicts)
@@ -528,17 +553,16 @@ def test_a_copy_that_fails_midway_leaves_no_partial_file_and_every_dataset_as_it
             raise OSError("disk full")
         return real_copy(src, dst)
 
-    monkeypatch.setattr(data_import_check.shutil, "copyfile", dies_midway)
-    with pytest.raises(DataImportWriteError, match="Nothing was imported") as err:
-        store_all(verdicts)
-    assert err.value.replaced == []
-    assert not list(world.data.glob("*.import-tmp"))
+    monkeypatch.setattr(data_store.shutil, "copyfile", dies_midway)
+    with pytest.raises(DataImportWriteError, match="Nothing was imported"):
+        keep_all(verdicts, world.store)
+    assert world.stored() == []                                    # the partial file and the first copy are gone
     assert world.t.read_bytes() == t_before and world.u.read_bytes() == u_before
 
 
-def test_when_a_later_replace_fails_the_first_stays_replaced_is_named_and_is_refreshed(world, monkeypatch, tmp_path):
-    t_before, u_before = world.t.read_bytes(), world.u.read_bytes()
-    real_replace, calls = data_import_check.os.replace, []
+def test_when_a_later_copy_fails_nothing_is_kept_nothing_is_mapped_and_nothing_is_refreshed(world, monkeypatch, tmp_path):
+    # before S5 the first file stayed replaced in place; now the copies are made first and the view is switched only when every copy exists
+    real_replace, calls = data_store.os.replace, []
 
     def second_fails(src, dst):
         calls.append(dst)
@@ -546,24 +570,16 @@ def test_when_a_later_replace_fails_the_first_stays_replaced_is_named_and_is_ref
             raise OSError("permission denied")
         return real_replace(src, dst)
 
-    monkeypatch.setattr(data_import_check.os, "replace", second_fails)
-    new_t = "Sample ID\tCountry\tYear\nnew\tDK\t1\n"
-    out = run(world, world.upload("T.tsv", new_t, "T"), world.upload("U.tsv", "id\tvalue\nq\t3\n", "U"))
-    assert out.ok                                                  # both were accepted by the check; the write of the second failed
-    assert out.written == [world.t] and out.tables_written == ["T"]
-    assert str(world.t) in out.write_error and "Files already replaced" in out.write_error and "permission denied" in out.write_error
-    assert world.t.read_text() == new_t and world.u.read_bytes() == u_before
-    assert not list(world.data.glob("*.import-tmp"))
-    # what was replaced is refreshed, what was not is left alone
+    monkeypatch.setattr(data_store.os, "replace", second_fails)
+    out = run(world, world.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T"), world.upload("U.tsv", "id\tvalue\nq\t3\n", "U"))
+    assert out.ok                                                  # both were accepted by the check; the second copy failed
+    assert out.kept == [] and out.tables_written == [] and "Nothing was imported" in out.write_error and "permission denied" in out.write_error
+    assert world.stored() == [] and world.orch.session_files("tiny") == {}
+    assert world.read("T")["sample_id"].to_list() == ["s1", "s2"] and world.read("U")["id"].to_list() == ["u1", "u2"]
     anchors = tmp_path / "anchors"
     anchors.mkdir()
     (anchors / "T.parquet").write_bytes(b"x")
-    (anchors / "U.parquet").write_bytes(b"x")
-    dropped = []
-    assert refresh_replaced(out, "tiny", anchors, lambda *args: dropped.append(args)) is True
-    assert not (anchors / "T.parquet").exists() and (anchors / "U.parquet").exists()
-    assert dropped == [("tiny", "T", "anchor", "lf", None)]
-    assert t_before != world.t.read_bytes()
+    assert refresh_replaced(out, "tiny", anchors, lambda *args: None) is False and (anchors / "T.parquet").exists()
 
 
 def test_refresh_replaced_refreshes_every_table_of_a_shared_file_and_nothing_when_nothing_was_written(tmp_path):

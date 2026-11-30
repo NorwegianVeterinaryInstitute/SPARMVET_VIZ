@@ -50,6 +50,7 @@
 | worktree-agent-a5cd5eed54b99ce01 | a839f00fb0f7605e4fd20776ac00e6f30dc87b10 | docs(uml): note the wireframe creation blocker for next session | merged into dev |
 | task/remove-from-all-ticked | 95b6285e70b8dca0e25869f013d2d07badb8fa51 | fix(audit): say only what is true about the tables the user unticked in remove-from-all | superseded: tasks.md says the held branch is not to be merged; the ticked-places write is on dev (882983c6); restore with git branch <name> <hash> |
 | trial/default-ticks | 07b8a9f1c083e0f66331daa1ee3c1241ab8a0962 | feat(audit): remove from all the data writes only at the places the user left ticked | superseded: tasks.md says the held branch is not to be merged; the ticked-places write is on dev (882983c6); restore with git branch <name> <hash> |
+| task/test-selection | 7f0e02eb (merge commit on dev; branch tip not recorded) | merge: browser tests picked by what a change touches before a merge, the full list nightly (TEST-SELECTION, D-0798) | merged into dev 2026-11-29; local branch not found in .git/refs or packed-refs at the record (already gone; not deleted by this record) |
 task/lineage-panel-look (merged 0a6965ae)
 task/audit-place-reader (merged)
 task/records-2026-11-26 (merged)
@@ -116,3 +117,9 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/no-quoting f7e1f262, merged into dev (f879b550), worktree .claude/worktrees/no-quoting and branch removed 2026-11-29 (D-0791). Restore: git branch task/no-quoting f7e1f262
 - task/d1-d2-checks-split 9c6988b5, merged into dev as bbe25ac3 (2026-11-29), worktree .claude/worktrees/d1-d2-checks and local branch removed 2026-11-29; local only, never pushed. Restore: git branch task/d1-d2-checks-split 9c6988b5
 - task/export-recheck, last commit 8238aea2 "test(export): pass the plan book at every bake_place_steps and audit_recipe_of call", merged into dev as 045a318b (2026-11-29, D-0784); worktree `.claude/worktrees/export-recheck` and local branch removed 2026-11-29; never pushed. Restore: git branch task/export-recheck 8238aea2
+
+## 2026-11-29, coordinator (local branches deleted after the merge; Eve's records order)
+
+- task/nightly-fix-1, tip af84c843, merge fee756c6 (NIGHTLY-FIX-1, D-0798). Local branch and worktree deleted after the merge. Restore: git branch task/nightly-fix-1 af84c843
+- task/register-s5-store, tip 69ba491d, merge aed76158 (session slice S5, the store of uploaded files read by hash, D-0744). Local branch and worktree deleted after the merge. Restore: git branch task/register-s5-store 69ba491d
+- task/s5-f1-unreadable, tip d9f6a656, merge b337307c (S5-F1-UNREADABLE: no stored copy is deleted while a session register cannot be read). Deleted by the coordinator after the merge. Restore: git branch task/s5-f1-unreadable d9f6a656

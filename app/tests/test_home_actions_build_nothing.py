@@ -12,6 +12,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 from playwright.sync_api import Page
 
 from app.tests import gate_stage as g
+from app.tests.browser_view import set_mode
 from app.tests.gate_stage import wait_shiny
 from app.tests.test_opening_browser import built_lines, store_state
 
@@ -30,10 +31,13 @@ def test_user_actions_after_the_opening_build_nothing(page: Page, tmp_path, monk
         page.locator("#dynamic_tabs .nav-link:has-text('MLST Bar')").first.click()
         wait_shiny(page, 60_000)
         # the waits are long: under the load of a parallel run a redraw can take more than the 10 s of `browser_view`
-        for radio in ("#data_view input[value=T1]", "#data_view input[value=T2]", "#data_view input[value=SRC]", "#data_view input[value=T3]",
-                      "#home_mode input[value=audit]", "#home_mode input[value=exploration]"):
+        for radio in ("#data_view input[value=T1]", "#data_view input[value=T2]", "#data_view input[value=SRC]", "#data_view input[value=T3]"):
             page.locator(radio).check(force=True)
             wait_shiny(page, 60_000)
+        # the mode row is drawn again while a mode is entered or left, which can undo a bare click under load (nightly run of 2026-11-29): `set_mode` waits until
+        # the server has taken the mode, retries, and fails plainly when the mode never changes
+        set_mode(page, "audit")
+        set_mode(page, "exploration")
         page.locator("#nav_accordion").get_by_text("Filters").first.click()
         wait_shiny(page)
         page.locator("#fb_col").select_option(index=1)

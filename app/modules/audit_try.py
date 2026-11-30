@@ -22,7 +22,7 @@ among them (else the refusal "Show your selection first" of slice 3a); that with
 Consumed by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/tests/test_audit_try.py. If deleted: HOME's Audit mode has no Try.
 
 # @deps
-# provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL
+# provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL
 # consumes: app/modules/audit_shown.py (selection_problem, request_to_show), app/modules/audit_place_view.py (condition_fits, STATE_WORDS, TRIAL), app/modules/audit_trial.py (TrialResult: duck-typed, not imported), app/modules/session_manager.py (make_audit_step), app/modules/t3_audit_engine.py (audit_params_from_row, describe_filter), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/lineage_data.py
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/modules/step_bar.py, app/tests/test_audit_try.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671)
@@ -34,6 +34,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from app.modules.audit_places import step_key
 from app.modules.audit_place_view import STATE_WORDS, TRIAL, condition_fits
 from app.modules.audit_shown import request_to_show, selection_problem
 from app.modules.t3_audit_engine import audit_params_from_row, describe_filter
@@ -246,6 +247,7 @@ class PanelModel:
     error: str = ""
     effect_nodes: Tuple[str, ...] = ()      # the node of each line of `effects` (the panel offers "Show" beside it)
     reach_nodes: Tuple[str, ...] = ()       # the node of each item of `reach_items`
+    warnings: Tuple[str, ...] = ()          # plain warnings that block nothing (D-0819: the same step is already applied at a place)
 
 
 def _rows_words(removed: int, before: int) -> str:
@@ -260,7 +262,24 @@ def _columns_words(removed: int, before: int) -> str:
     return f"drops {_count(removed, 'column', 'columns')} of {before}"
 
 
-def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER) -> PanelModel:
+def repeat_warnings(nodes: Sequence[dict], applied: Sequence[dict], name_of: Callable[[str], str]) -> Tuple[str, ...]:
+    """One warning for each place where a tried step equals an applied step (same place, kind and parameters, `audit_places.step_key`; the reason and the date do not matter). It blocks nothing: the step
+    can still be added (D-0819; PROVISIONAL words). A step at a place above, or with another value, is another step."""
+    earlier = {}
+    for n in applied:
+        earlier.setdefault(step_key(n), n)
+    out: List[str] = []
+    for n in nodes:
+        old = earlier.get(step_key(n))
+        if old is None:
+            continue
+        when = str(old.get("applied_at") or old.get("created_at") or "")[:10]
+        date = f"added {when}, " if when else ""
+        out.append(f"The same step is already applied at {name_of(n.get('place', ''))} ({date}reason: {old.get('reason') or 'none'}). Adding it again changes nothing.")
+    return tuple(dict.fromkeys(out))
+
+
+def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = ()) -> PanelModel:
     """The panel of a trial from the engine's `TrialResult` (duck-typed: `effects`, `reaches`, `error`). `condition_lines`: the staged conditions in words (`utils.filter_words`); `name_of(node id)`: the
     name of a place as the lineage panel writes it.
 
@@ -280,7 +299,8 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
     else:
         summary = "No table or plot is built from these places."
     items = tuple(f"{name_of(r.node)}: {r.state}" for r in reaches)
-    return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches))
+    return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches),
+                      warnings=repeat_warnings(nodes, applied, name_of))
 
 
 def compare_left_label(has_earlier_steps: bool, show_original: bool) -> str:

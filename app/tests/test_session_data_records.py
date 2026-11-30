@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from app.modules import session_register as sr
-from app.modules.data_import_check import ImportOutcome, Verdict, intake_of
+from app.modules.data_store import SessionFile, session_intake
 from app.modules.session_manager import (SessionManager, data_source_of, found_on_disk_notice, session_metadata_words)
 from app.tests.register_seed import data_files
 
@@ -120,28 +120,13 @@ def test_a_metadata_upload_is_a_new_version_of_the_same_session_with_the_name_it
     assert len(again["metadata_versions"]) == 2      # the same upload seen again adds nothing
 
 
-def _verdict(tmp_path, name, ds_id, text, ok=True, shared=()):
-    target = tmp_path / f"{ds_id}.tsv"
-    if ok:
-        target.write_text(text)
-    return Verdict(name, ds_id, tmp_path / "tmp", target, "" if ok else "refused", shared)
-
-
-def test_intake_of_an_accepted_apply_names_each_table_and_a_refused_apply_records_nothing(tmp_path):
-    v = _verdict(tmp_path, "uploaded name.tsv", "amr", "a\tb\n1\t2\n", shared=("amr_quality",))
-    out = intake_of(ImportOutcome([v], [v.target], ["amr", "amr_quality"], ""))
+def test_the_record_of_an_upload_is_the_per_session_mapping_of_its_recipe(tmp_path):
+    # S5: the record of an upload is what this view reads from the app's store (`data_store.session_intake` of the orchestrator's mapping): name, hash, source, place of the copy
+    copy = SessionFile(path=tmp_path / "ab" / "x.tsv", rel="ab/x.tsv", sha256=_sha("a\tb\n1\t2\n"), original_name="uploaded name.tsv")
+    out = session_intake({"amr": copy, "amr_quality": copy})
     assert set(out) == {"amr", "amr_quality"}
-    assert out["amr"] == {"sha256": _sha("a\tb\n1\t2\n"), "original_name": "uploaded name.tsv", "source": "uploaded"}
-    refused = _verdict(tmp_path, "bad.tsv", "metadata_schema", "x", ok=False)
-    assert intake_of(ImportOutcome([v, refused], [], [], "")) == {}      # all files or none: nothing was written, nothing is recorded
-    assert intake_of(ImportOutcome([refused], [], [], "")) == {}
-
-
-def test_a_partial_write_records_only_the_files_that_were_written(tmp_path):
-    ok = _verdict(tmp_path, "one.tsv", "amr", "a\n1\n")
-    other = _verdict(tmp_path, "two.tsv", "metadata_schema", "b\n2\n")
-    out = intake_of(ImportOutcome([ok, other], [ok.target], ["amr"], "stopped"))
-    assert set(out) == {"amr"}
+    assert out["amr"] == {"sha256": _sha("a\tb\n1\t2\n"), "original_name": "uploaded name.tsv", "source": "uploaded", "store_path": "ab/x.tsv"}
+    assert session_intake({}) == {}      # nothing read from the store: nothing is recorded as an upload
 
 
 # --- found on disk -----------------------------------------------------------------------------------------------------------------------
@@ -271,14 +256,15 @@ def test_the_export_event_is_written_after_the_checks_and_before_the_bundle_is_h
     assert s.index("_record_export(bundle_dir, export_keys)") < s.index("yield buf.read()")
 
 
-def test_data_import_notes_the_upload_only_after_the_check_passed():
+def test_data_import_refreshes_only_after_the_check_passed_and_the_copies_were_kept():
     s = _src("app/handlers/data_import_handlers.py")
-    assert s.index("if not outcome.ok:") < s.index('"data_intake": {') < s.index("refresh_replaced(outcome")
+    assert s.index("if not outcome.ok:") < s.index("if outcome.write_error:") < s.index("refresh_replaced(outcome")
+    assert "data_intake" not in s      # S5: the record of an upload is the per-session mapping of the recipe (finding F4 of the S4 review)
 
 
 def test_home_hands_source_and_intake_to_the_register_and_tells_the_found_file():
     s = _src("app/handlers/home_theater.py")
-    assert "source=data_source_of(orchestrator, data_analysis_recipe_id), intake=cur.get(\"data_intake\")" in s
+    assert "intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None" in s and "data_intake" not in s
     assert "found_on_disk_notice(session_manager.found_on_disk)" in s
     assert "session_manager=session_manager,\n    )" in s      # the export handler gets the manager (the event)
 

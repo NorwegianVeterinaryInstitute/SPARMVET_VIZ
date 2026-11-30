@@ -52,7 +52,7 @@ class FakeInput:
 class Screen:
     """`define_session_server` with its decorators made plain, so the handlers are plain functions."""
 
-    def __init__(self, tmp_path, monkeypatch, input_values=None, with_session=True, open_recipe="tiny"):
+    def __init__(self, tmp_path, monkeypatch, input_values=None, with_session=True, open_recipe="tiny", extra=None):
         self.functions = {}
         self.notes = []
         monkeypatch.setattr(reactive, "Effect", lambda fn: self.functions.setdefault(fn.__name__, fn))
@@ -74,6 +74,7 @@ class Screen:
         self.issues = reactive.Value([])
         self.session = SimpleNamespace(on_flushed=lambda fn, once=True: fn())
         kwargs = {"session_processing_issues": self.issues} if with_session else {}
+        kwargs.update(extra or {})      # S5: the orchestrator and the refresh trigger of a view (test_data_store.py)
         session_handlers.define_session_server(
             self.input, lambda fn: fn, self.session, session_manager=self.manager, current_app_features=None,
             home_state=self.home_state, notification_log=self.log,

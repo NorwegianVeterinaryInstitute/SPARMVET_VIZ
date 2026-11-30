@@ -4,9 +4,10 @@
 # consumes: app/handlers/data_import_handlers.py, app/modules/data_import_check.py, app/tests/test_shiny_smoke.py
 # @end_deps
 
-The demo recipe `1_test_data_ST22_dummy` is open; the dataset is `metadata_schema` (the single file Data Import can replace under every
-interactive app features file). The upload is the recipe's OWN data file, so a successful import replaces the file by an identical copy;
-the test restores the original bytes in `finally` whatever happens, so the tracked test data is never left changed. The refused file has
+The demo recipe `1_test_data_ST22_dummy` is open; the dataset is `metadata_schema` (the single file Data Import takes under every
+interactive app features file). The upload is the recipe's OWN data file. Since S5 (D-0720) a successful import KEEPS A COPY in the app's
+store (`SPARMVET-VIZ_APP/data_hashed`) and never writes the recipe's file: the test checks both; it still restores the original bytes in
+`finally` whatever happens, so the tracked test data is never left changed. The refused file has
 the slug headers (`source`, `year`, `country`) instead of the file headers the recipe reads (`Source`, `Year`, `Country`): it must be
 refused with the ingestion's reason and must not be written.
 
@@ -60,10 +61,16 @@ def test_the_recipes_own_file_is_accepted_and_a_file_with_slug_headers_is_refuse
         assert "Did you mean" not in error.inner_text()
         assert OWN_FILE.read_bytes() == original
 
-        # the recipe's own file: accepted, written, and the success notice names the file and its place
+        # the recipe's own file: accepted, KEPT as a copy in the app's store; the recipe's file is not written (S5)
         _assign_and_apply(page, OWN_FILE)
-        expect(page.locator("body")).to_contain_text("1 file(s) imported", timeout=60_000)
+        expect(page.locator("body")).to_contain_text("1 file(s) imported and kept by the app", timeout=60_000)
+        expect(page.locator("body")).to_contain_text("your own files were not changed")
         _wait_shiny(page, 60_000)
         assert OWN_FILE.read_bytes() == original
+        import hashlib
+        from app.src.bootloader import bootloader
+        sha = hashlib.sha256(original).hexdigest()
+        copy = bootloader.get_app_folder("data_hashed") / sha[:2] / f"{sha}.tsv"
+        assert copy.is_file() and copy.read_bytes() == original
     finally:
         OWN_FILE.write_bytes(original)

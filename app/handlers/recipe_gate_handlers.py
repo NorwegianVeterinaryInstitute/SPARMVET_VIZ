@@ -129,14 +129,14 @@ def gate_notes(rejected, advices, switched, warnings=None):
     return ui.div(*blocks)
 
 
-def usable_config(bootloader, recipe_id, load):
+def usable_config(bootloader, recipe_id, load, session_files=None):
     """The parsed recipe for HOME's readers (`active_cfg`), or an empty stand-in when the recipe is not usable.
 
     Not usable: it failed the load gate (structure), its data is not usable (missing or refused file, told by HOME for the chosen recipe), or it is broken on disk since the last check. Nothing is
     computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state."""
     if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
         return SimpleNamespace(raw_config={})
-    if not bootloader.data_status(recipe_id).usable:
+    if not bootloader.data_status(recipe_id, session_files).usable:      # S5: as this view reads it (its per-session mapping)
         return SimpleNamespace(raw_config={})   # listed, but its data is not usable: nothing is read or built from it; HOME says what is missing or wrong
     try:
         return load(bootloader.get_location("data_analysis_recipes") / f"{recipe_id}.yaml").config
@@ -156,7 +156,7 @@ def tell_tables_rebuilt(bootloader, notify) -> bool:
     return bool(text)
 
 
-def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None):
+def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, session_files_of=None):
     """Registers the check of the gate (on a choice, never periodic), the selector follower and the notes output. `recipe_gate_version` is a reactive.Value
     created by server.py (shared state read by `active_cfg`); `notification_log` is the Alerts log. `shown_recipe` is the
     `reactive.Value` that holds the recipe HOME shows in this session (server.py): the selector writes it here, and the opening
@@ -233,7 +233,7 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         shown = _remembered.get()
         warnings = {}
         if shown and shown in bootloader.available_data_analysis_recipes:
-            texts = list(bootloader.data_status(shown).warnings)
+            texts = list(bootloader.data_status(shown, session_files_of(shown) if session_files_of is not None else None).warnings)
             if texts:
                 warnings = {shown: texts}
         return gate_notes(bootloader.rejected_data_analysis_recipes,

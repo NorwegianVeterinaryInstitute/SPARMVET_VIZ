@@ -11,7 +11,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section
+# provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
 # consumes: libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), app/modules/cache_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4)
 # consumes: app/modules/audit_add.py (verification_sentences: README.txt and report.qmd say how many places of an added step were user verified, FLOW-2), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
@@ -82,6 +82,43 @@ def tables_no_plot_reads(raw: dict) -> list[str]:
     joins = raw.get("joins") if isinstance(raw, dict) else None
     ids = list(schema_bodies(raw)) + (list(joins) if isinstance(joins, dict) else [])
     return [t for t in dict.fromkeys(ids) if t not in targets]
+
+
+def data_file_records(orchestrator, recipe_id: str, paths: dict) -> dict:
+    """{table: the file the export read for it, in words a reader can check}: the original file name, its date, the sha256 of its content, where it was read
+    from, and the path as a detail (S5). A table this view reads from the app's copy of an upload (`orchestrator.session_files`) is named by the name it was
+    uploaded under and its date is the day the app kept the copy; any other table by its file name and the day the file was last modified. A file that cannot be
+    read gives no date and no hash (said as such, never invented)."""
+    import hashlib
+    from datetime import datetime as _dt, timezone as _tz
+    finder = getattr(orchestrator, "session_files", None)
+    kept = finder(recipe_id) if callable(finder) else {}
+    out: dict = {}
+    for table in sorted(paths or {}):
+        path = Path(paths[table])
+        stored = (kept or {}).get(table)
+        try:
+            date = _dt.fromtimestamp(path.stat().st_mtime, _tz.utc).strftime("%Y-%m-%d")
+            sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            date, sha = None, None
+        out[table] = {"original_name": (stored.original_name if stored is not None else None) or path.name, "date": date, "sha256": sha,
+                      "read_from": "app_copy_of_upload" if stored is not None else "usual_place", "path": str(path)}
+    return out
+
+
+def data_file_lines(records: dict) -> list[str]:
+    """One plain line per table of `data_file_records` (README.txt and report.qmd; PROVISIONAL words): the name, the date and the hash first, the path last."""
+    lines = []
+    for table, rec in sorted((records or {}).items()):
+        sha = rec.get("sha256") or "not readable"
+        if rec.get("read_from") == "app_copy_of_upload":
+            lines.append(f"{table}: the uploaded file '{rec.get('original_name')}', kept by the app on {rec.get('date') or 'an unknown day'}, sha256 {sha}; "
+                         f"read from the app's copy ({rec.get('path')})")
+        else:
+            lines.append(f"{table}: '{rec.get('original_name')}', last modified {rec.get('date') or 'unknown (the file is not there)'}, sha256 {sha}; "
+                         f"read from {rec.get('path')}")
+    return lines
 
 
 def build_export_provenance(
@@ -167,11 +204,13 @@ def build_export_provenance(
 
     # Data source paths (EXPORT-AUDIT-COMPLETE-1)
     data_source_paths: dict[str, str] = {}
+    data_files: dict = {}        # S5: per table, the original name, date, hash and where it was read from (`data_file_records`)
     problems: list[str] = []     # what could not be recorded, in plain words: the caller shows them (D-0050)
     if orchestrator is not None:
         try:
             _src = orchestrator.get_source_files(data_analysis_recipe_id)
             data_source_paths = {k: str(v) for k, v in (_src or {}).items()}
+            data_files = data_file_records(orchestrator, data_analysis_recipe_id, data_source_paths)
         except Exception as exc:
             problems.append(notice(
                 "The paths of the data files could not be read, so this export records no data file paths (and a "
@@ -251,6 +290,7 @@ def build_export_provenance(
         "release_version": release_version,
         "software_versions": sw_versions,
         "data_source_paths": data_source_paths,
+        "data_files": data_files,
         "problems": problems,
         # ADR-097 decision 3 — the four verification legs (recipe/data above; engine + T3 here):
         "audit_steps_sha256": audit_steps_sha256,
@@ -1761,6 +1801,8 @@ def define_export_server(input, output, session, *,
                 "contact_source": _contact["contact_source"],
                 "software_versions": prov["software_versions"],
                 "data_source_paths": prov["data_source_paths"],
+                # S5: which data the figures came from, in words a reader can check: original name, date, sha256, read from the app's copy or the usual place
+                "data_files": prov.get("data_files", {}),
                 # the engine of each tier and plot, the theme as applied, the versions of the libraries behind them (D-0248):
                 # the Publication export carries no recipe, so this is the only place the engine of the export is written
                 "engines": engine_record(cfg.raw_config, all_plots, drawn_records),
@@ -2069,6 +2111,11 @@ def define_export_server(input, output, session, *,
                 "> The links below are relative paths from the report file location.",
                 "",
             ]
+            _read_lines = data_file_lines(prov.get("data_files") or {})
+            if _read_lines:
+                qmd_lines += ["**Data files read** (the name, the date and the sha256 of each; an upload is read from the copy the app keeps):", ""]
+                qmd_lines += [f"- {_qp(line)}" for line in _read_lines]
+                qmd_lines.append("")
             for ds_key, safe_ds, plot_list in mapping_rows:
                 df_preview = exported_dfs.get(ds_key)
                 shape_note = (
@@ -2346,9 +2393,10 @@ def define_export_server(input, output, session, *,
                     _dh_lines.append(f"  {_ds_k}: {_ds_h}")
             else:
                 _dh_lines.append("  n/a (see Parquet metadata key 'sparmvet_decision_hash')")
-            _dsp_lines = []
-            for _ds_k, _ds_p in _dsp.items():
-                _dsp_lines.append(f"  {_ds_k}: {_ds_p}")
+            _dsp_lines = [f"  {line}" for line in data_file_lines(prov.get("data_files") or {})]
+            if not _dsp_lines:
+                for _ds_k, _ds_p in _dsp.items():
+                    _dsp_lines.append(f"  {_ds_k}: {_ds_p}")
 
             readme_lines = [
                 "SPARMVET-VIZ Export Bundle",
@@ -2404,7 +2452,7 @@ def define_export_server(input, output, session, *,
                 "Stage keys (per dataset; the Tier 1 key of each table, then its Tier 2 key):",
                 *_dh_lines,
                 "",
-                "Data source paths:",
+                "Data files read (the name, the date and the sha256 of each; an upload is read from the copy the app keeps):",
                 *(_dsp_lines if _dsp_lines else ["  n/a"]),
                 "",
                 *mapping_block,

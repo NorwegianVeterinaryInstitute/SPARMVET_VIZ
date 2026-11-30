@@ -1,6 +1,17 @@
 # Handoff: active state (last update 2026-11-29)
 
-## OPEN STATE 2026-11-29, after the export-recheck merge (the newest block, read first)
+## OPEN STATE 2026-11-29, latest (read first; records update of this block)
+
+- MERGES OPEN AGAIN: NIGHTLY-FIX-1 merged fee756c6 (the two nightly failures of 2026-11-29 from run 7f0e02eb: hardening of two tests; the failures could not be reproduced; the cause behind file 2 is MODE-ROW-REDRAW-1).
+- TEST-SELECTION merged as 7f0e02eb (done; its local branch is already gone).
+- RECIPE-INTEGRATION FIXES in build (RECIPES-CONSOLIDATE-ST22 part 1, same worktree): 2 headless guards (test_shipped_recipes_pass_the_checker.py); 39 browser files with new failures (tests assume the plot is in the first group tab); the equality oracle misses the ResFinder identity threshold. Science itself checked: 1 of 42 recomputed independently, correct.
+- S5 MERGED aed76158 (review: 15498 headless passed; 61 browser files, 480 passed, 0 failed). S5-F1-UNREADABLE MERGED b337307c (review: 15501 headless passed, 10 browser files green; a copy used only by an unreadable session stays in the store). F3/F4 after the demo, open.
+- IN BUILD: RECIPE-INTEGRATION fixes (above); MODE-ROW-REDRAW-1 (mode row outside dynamic_tabs, before the demo).
+- UNDER REVIEW: task/small-words-decl (33bf9db2, ec03d5ac): HOME-FILTER-WORDS-1 and GALLERY-PLOTNINE-DECL-1.
+- Eve's open question Q-044 is F2 of the S5 review: after a reload the upload comes back only by Restore.
+- NEXT after these: layout B part 2 (D-0801), then the 9 before-demo tasks from Eve's answers.
+
+## OPEN STATE 2026-11-29, after the export-recheck merge (earlier block)
 
 - MERGED on `dev` as `045a318b` (2026-11-29, not pushed; D-0784): EXPORT-RECHECK. Before the export writes the audit recipe and the reproducibility recipe it re-runs the checks of "Add to audit pipeline" on every committed step; a failing step gives `audit_recipe/ERROR.txt` and a notice, the rest of the bundle is written. `plans` is a required argument of `bake_place_steps` and `audit_recipe_of`. Controls: headless 15412 passed, 5 skipped, 31 xfailed; ruff clean; targeted browser set (11 export and audit files plus smoke) 114 passed, 5 skipped, 0 failed. Branch and worktree removed; logged in `.claude/logs/branches_deleted.md`.
 - RUNNING: recipe-integration (part 1: bring `dev` in, then review); test-selection (two fixes F1 and F2, then merge).

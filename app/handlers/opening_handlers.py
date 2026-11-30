@@ -100,7 +100,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
             return
-        if not bootloader.data_status(recipe_id).usable:
+        if not bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id)).usable:      # S5: as this view reads it
             return   # a file is missing or refused (D-0760): HOME says which, nothing is built or read; the data is checked again when the user chooses the recipe again (D-0768)
         try:
             keys = view_keys()

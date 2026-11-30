@@ -98,9 +98,14 @@ def place_nodes(steps: Iterable[dict]) -> List[dict]:
     return [n for n in (steps or []) if n.get("place") and n.get("active", True)]
 
 
+def step_key(node: dict) -> Tuple[Any, ...]:
+    """What makes a step the same step: its place, kind and parameters (not its id, reason or date). The one comparison: `nodes_signature` and the trial's "same step" warning (D-0819) both use it."""
+    return (node.get("place"), node.get("node_type"), json.dumps(node.get("params") or {}, sort_keys=True, default=str))
+
+
 def nodes_signature(nodes: Iterable[dict]) -> Tuple[Any, ...]:
     """What decides the DATA of the audit copy: for each node its id, place, kind and parameters (not the reason, not the date). Two lists with the same signature build the same tables."""
-    return tuple((n.get("id"), n.get("place"), n.get("node_type"), json.dumps(n.get("params") or {}, sort_keys=True, default=str)) for n in nodes)
+    return tuple((n.get("id"), *step_key(n)) for n in nodes)
 
 
 def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None) -> AuditCopy:

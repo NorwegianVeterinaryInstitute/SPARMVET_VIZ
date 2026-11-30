@@ -112,7 +112,7 @@ def test_the_notes_are_empty_when_everything_passes():
 
 
 def test_a_recipe_that_is_not_available_gives_an_empty_stand_in_and_is_never_read():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name: DataStatus())
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None: DataStatus())
     called = []
     for recipe in ("gone", None):
         assert usable_config(boot, recipe, lambda p: called.append(p)).raw_config == {}
@@ -120,7 +120,7 @@ def test_a_recipe_that_is_not_available_gives_an_empty_stand_in_and_is_never_rea
 
 
 def test_a_recipe_broken_since_the_last_check_gives_an_empty_stand_in():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name: DataStatus())
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None: DataStatus())
 
     def load(path):
         raise ValueError("cannot be loaded")
@@ -129,7 +129,7 @@ def test_a_recipe_broken_since_the_last_check_gives_an_empty_stand_in():
 
 
 def test_an_available_recipe_is_read():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name: DataStatus())
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None: DataStatus())
     assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1}))).raw_config == {"k": 1}
 
 
@@ -226,7 +226,7 @@ def test_d2_leaving_the_prompt_for_a_recipe_is_not_a_replacement():
 def test_d1_a_listed_recipe_whose_data_is_not_usable_is_never_read():
     """The recipe is listed and chosen, but its data is missing or refused: nothing is read from it, the stand-in is empty and the loader is not called."""
     status = {"ok": DataStatus(missing=("The file 'x' is needed for the table 'A' and is not there.",))}
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, data_status=lambda name: status[name],
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, data_status=lambda name, session_files=None: status[name],
                            get_location=lambda k: __import__("pathlib").Path("/x"))
     called = []
     assert usable_config(boot, "ok", lambda p: called.append(p)).raw_config == {}

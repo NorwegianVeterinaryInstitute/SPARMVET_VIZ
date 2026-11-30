@@ -64,11 +64,26 @@ Counts (2026-11-29, after the clarifications): group 1 = 0, HOME = 4 (Q-017 o, p
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
 (none open: 2026-11-29)
- 
-   
- 
- 
+@eve : Question : IN the UI :  I am looking at home exploration - would it be possible to show the panel "Table to view:" after the plot panel, above "Data Preview" - That would make the user work flow - if possible and not too much work - to do before the demo.
 
+
+@eve: Question: IN the UI : I am looking in audit mode - whole recipe - I select several places - then there is many button that say Show (as many as places selected) and there is one "Show selection" button - we cannot show many tables - Those show only show on the map - and they are not clear - something is not build logically - I think we have old mechanism still not cleaned - it might be also that the build is not finished yet. 
+
+@eve : Question : on the lineage map - Tiers and named Level - Can we have T1, T2, T3 instead of Level 1, Level 2, Level 3. - can be after demo if time limited
+
+@eve : please add for after demo : can we also have a place that is not selectable yet for plots (in term we will have plots as a place likely so we can adjust plots) . Can we also have a little legend in "Path of the data" what is circle vs what is scare and that is green vs greyed and blue ? Needs to be placed judiciously. If much work after demo. 
+
+@eve: Conditions on rows are filters - so the Try should go with the filter - The drop column is when we drop a column . and the try should be on the data table and send to audit as previously - might not be build yet (This would remove some lines from "Step: to Try button in the central panel") and be clearer. With the add reason on the right panel - I just think its because its not yet build. 
+
+@eve: after demo: UI map lineage - improve selection on off and show of the lineage map - a bit clunkin 
+
+
+@eve : after demo : Plan Engine specificity refactoring & efficiency + gallery : choice engine. 
+@eve : after demo : Plan Bluepring - ensuring engine specificity - block adding element  and accordeon right panel ? - need study
+
+@eve : after demo - work on improvement of visuals automatic (axes and labels on axes) 
+
+@eve : button exploration/ audit - center vertically in the banner - text centred eg. audit is aligned right
 
 ---
 
@@ -91,12 +106,22 @@ These were built PROVISIONAL and nothing waits for them; they are for your manua
 - **To clarify (coordinator, 2026-11-29):** o: can a trial of the same condition at the same places be repeated, and does a repeat change anything (agent: scout, `audit_try.py`). p: the ways a trial ends after a reason was typed (scout, `audit_try.end_cause`). q: the order of "another item shown" and "another condition" (panel-user, two options). s: the list of the cases that disable Try (scout, `step_bar.py`). t: this asks back to the drop and button placement of before, which conflicts with the step bar chosen on 2026-11-26 (M703, D-0672); Eve to decide whether that choice is reversed. The list is in `tmpAI/reports/questions_to_clarify_2026-11-29.md`.
 
 - **Clarified (2026-11-29), Q-017 o:** A Try can be repeated as often as you like, and a Try applies nothing. Each Try is a fresh test with its own marks and reason, so an older Try's marks never carry over. **Proposed:** keep it, and show one sentence on screen: "Each Try is a fresh test. Nothing is applied until you press Add."
+@eve: for me a try as its not applied should not be recorded. But a sentence of the screen "Try is a test. To apply press Add"
+
 - **Clarified (2026-11-29), Q-017 p:** A trial ends without Add when you leave Audit mode, open another recipe, the data changes, a session is restored, a step is applied or removed, or the places or the condition change. Most often it is your own action after you typed the reason. **Proposed:** drop the typed reason with the trial (simpler, as you wrote), or keep the draft until the next Add? Recommendation: drop it.
+@eve : you do not need reason to try : drop - you only need reason to Add/Apply. 
+
 - **Clarified (2026-11-29), Q-017 q:** Today showing another item keeps the condition, and the trial ends only when the condition or the places change. **Proposed:** which do you want? A: keep this (recommended: showing another item loses no work). B: showing another item ends the trial and says so. Your remark asks for the order: a new condition ends the trial, which was not applied anyway.
+@eve : ok we can try A - ensure it does not affect work eg. choosing another condition or place change. 
+
 - **Clarified (2026-11-29), Q-017 s:** Try is disabled, with one sentence, in three cases: no condition row is staged ("Add a condition row first"); drop mode while the item shown is not the Result data (T3) of a plot; drop mode while no column is deselected. **Proposed:** keep it. Tell me which case is unclear, or whether Try should be hidden instead of disabled.
+@eve : ok keep. (Will see at usage if need to be changed)
+
 - **Clarified (2026-11-29), Q-017 t. Conflict with a decision:** on 2026-11-26 you chose one step bar with the switch "Condition on rows / Drop columns" (D-0663, D-0672). Your new words describe the drop inside the table, with its own trial and send button, as before. That is a second way to create a step. **Proposed:** keep the bar (no extra time, low risk), unless you reverse your 2026-11-26 choice. Your answer: keep the bar, or reverse it?
 - **Recommendation.** Keep all as built unless your test shows a problem. Reason: each is small and reversible.
 - **Waits for it.** Your manual test (DEMO_SEQUENCE step 6).
+@eve : wait for manual test - we might keep until after demo
+
 
 ### Q-018. Small points of the lineage walk and the trial panel that are still alive
 From the lineage question list. The old audit dialog (and with it the ticks, the line per table and its questions) was replaced by the place model (D-0675), so only the points that still apply to the trial are kept. Each is a one-line answer.
@@ -113,14 +138,33 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 | m | Order of lines: data flow only, or the place she looks at first? | data flow, the chosen place marked | @eve : unsure what you mean - but the chosen place marked - in the audit ... on exploration ... I think we had solved that no ?
 
 - **To clarify (coordinator, 2026-11-29):** a: is the source file inspectable, and may steps be written only at T1 (lineage code check, then a yes/no to her). c: the reason for "grey" after an unpivot, from the ledger and the session notes (scout, D-0449). d: waits for c. e: a worked example of a full join with two key names (panel-user). f: whether Polars treats Int32 and Int64 as another type (a run, builder or scout). g: a clearer line for the empty-text case, two or three suggestions (panel-user). h: when zero removed rows is a true result (panel-scientist). m: the solved point on marking the chosen place (scout, ledger). The list is in `tmpAI/reports/questions_to_clarify_2026-11-29.md`.
+
 - **Clarified (2026-11-29), Q-018 a:** The source file is never a place and no screen opens it. A source table's line is its tier 1. **Proposed:** keep the line as tier 1. Question: should the source file be shown or openable from the lineage (yes or no)?
+@eve : we should be able to see the source place table but not to modify it. so yes source table openable from the lineage - but not possible to add steps here. This should be clearly stated. 
+
+
 - **Clarified (2026-11-29), Q-018 c:** No decision says whether names created by an unpivot are grey or plain. What is decided: a drop after an unpivot is allowed with a warning (D-0449); the warning is not built yet. The earlier recommendation (grey) cited D-0449, which does not decide the colour. **Proposed:** plain names, with the warning on the drop. Question: plain, or grey with a reason?
+@eve : what I mean is what the color codes means - there is no legend and I do not remember. Then I can decide. 
+
 - **Clarified (2026-11-29), Q-018 d:** A join key can be dropped only where no later step needs it (D-0358, built). **Proposed:** where a later step needs the key, show the choice grey with the reason (recommended), or do not offer it? Your answer to Q-018 c decides this too.
+@eve : show reaspm. Note other steps can still be added so we cannot block audid steps to be added ... user responsible of its choices - can still remove the drop so ok. 
+
+
 - **Clarified (2026-11-29), Q-018 e. Conflict with a decision:** the recorded "yes" conflicts with D-0452. Full joins are not followed by the lineage walk yet; the other table's key shows a red warning "cannot yet follow". Example: table A has `sample_id`, table B has `sample_id_B`, the full join uses left_on `sample_id` and right_on `sample_id_B`. **Proposed:** is B's key offered for "remove from all", or shown in red as not followed (D-0452)? Recommendation: red, until the walk follows full joins.
+@eve : ok - until we manage to follow full joins. - add to find solutions after demo. 
+
 - **Clarified (2026-11-29), Q-018 f:** Polars treats Int32 and Int64 as different types. The app treats every whole number as one kind and says "another type" only when the kind differs. **Proposed:** keep one kind for whole numbers (recommended); the builder checks this with a run before the change is final. Your answer: is one kind right?
+@eve : treat as polars - our decision. Suggest review of the recipe to change to whole number (integer) if whole number detected - would that work ? Remember - we do not make decisions for the data preparation for the user but we can inform. 
+
 - **Clarified (2026-11-29), Q-018 g:** In this recipe no text counts as missing (`null_values: []`), so empty text is kept as text. You asked for a clearer line. **Proposed:** choose one: (1) "Empty text is not counted as missing: this recipe lists no missing-value text." (2) "0 missing. Cells that are empty text are kept as text, not as missing." (3) "0 missing, because no text counts as missing in this recipe. Empty cells are still there as empty text." Recommendation: 3.
+@eve can we make those those messages more generic : Empty <column> without missing. Treated as <xx> missing  ?
+
 - **Clarified (2026-11-29), Q-018 h:** The app warns when a step removes every row, and never blocks it (D-0501). Zero can also be a true result: nothing matched. **Proposed:** choose one: (1) warn with both readings: "No row was removed here. Either nothing matched, or the step is at a wrong place." (recommended); (2) show the count only.
+@eve : (1)
+
 - **Clarified (2026-11-29), Q-018 m:** The exact decision is not found. The lines follow the data flow, and the chosen place is marked (M324, D-0675). **Proposed:** is this what you meant? If yes, nothing changes.
+@eve : context ? unclear - explain more . eg use case
+
 - **Waits for it.** Nothing builds on it; each is a sentence in the trial panel.
 
 ---
@@ -129,25 +173,40 @@ From the lineage question list. The old audit dialog (and with it the ticks, the
 Your decisions D-0765 to D-0768 are built. These four points follow from them.
 
 - **b. A "Check again" button.** With no periodic check (D-0768), a file changed on disk, or a recipe saved in BLUEPRINT by another session, is seen only when you choose a recipe or change user space. Choosing the same recipe again does nothing. Add a "Check again" button? Recommendation: yes, small.
+@eve : yes
+
 - **c. The open recipe disappears after a BLUEPRINT save** (it no longer passes its structure check). HOME today moves to the first recipe that works, with a notice. Go to the empty choice instead, as for a named default (D-0767)? Recommendation: the empty choice.
+@eve - Wait until blueprint - blueprint should not be able to mess up home work - so recipes to be working on should be different than recipes used in home. 
+
 - **d. Plots that failed at opening.** Today: a toast, the Alerts log, and each plot's own error. Add a lasting line above the plots that lists them? Recommendation: yes.
+@eve : use case ? do we have some ? I do not understand
 
 - **To clarify (coordinator, 2026-11-29):** Eve: "Those questions might be outdated - review? And what is blueprint is not home ... I will need to understand more what you mean - its unclear - use cases?". Point a is answered (D-0827): keep the file-problem wording. b, c and d wait for use cases (panel-user) and a review against the Blueprint decisions (scout). The list is in `tmpAI/reports/questions_to_clarify_2026-11-29.md`.  
 
 Answered (see the list "Answered" at the top): the contradiction of D-0581 and D-0775 (D-0828), and the CLAUDE.md line (D-0829).
 
 - **Clarified (2026-11-29), Q-042 b:** Since D-0768 there is no periodic check. A changed file, or a recipe saved in BLUEPRINT by another session, is seen only when you choose a recipe or change user space; choosing the same recipe again does nothing. **Proposed:** add a "Check again" button? Recommendation: yes, a small button.
+@eve : this is blueprint - which should not mess up the work of home - add that to a requirement for blueprint. then we deal with that when we build blueprint
+
+
 - **Clarified (2026-11-29), Q-042 c:** After a BLUEPRINT save the open recipe may fail its structure check. HOME then moves to the first working recipe and shows a notice. **Proposed:** go to the empty choice instead, as for a broken named default (D-0767)? Recommendation: the empty choice.
+@eve : again not our problem yet - blueprint is not really used - and we are working on home and gallery right now. 
+
 - **Clarified (2026-11-29), Q-042 d:** A plot that fails at opening shows a toast that vanishes, an entry in the Alerts log, and the error inside the plot. **Proposed:** add a lasting line above the plots that lists the failed ones? Recommendation: yes. Your remark asked for use cases and a review against the BLUEPRINT decisions; that review is pending (D-0827 says b, c and d are not decided).
+@eve : again not our problem yet - blueprint is not really used - and we are working on home and gallery right now. 
+
 - **Waits for it.** Nothing; the build goes on with the recommendations (PROVISIONAL).
 
 ---
 
 ### Q-044. After a page reload, HOME shows the recipe's own data; an upload comes back only with Restore (PROVISIONAL)
 - **What.** After an upload and a page reload, the uploaded data comes back only when you restore its session (built on branch `task/register-s5-store`, PROVISIONAL). Until then HOME shows the recipe's own data.
+
 - **Why it matters.** For the demo: a user who reloads sees the recipe's own data, not the upload, until they press Restore.
 - **Options.** a. Keep it: after a reload, the user presses Restore. b. HOME reopens the last session by itself after a reload (new work, after the demo, D-0800).
 - **Recommendation.** a before the demo; b after the demo.
+@eve : if time before the demo, but otherwise yes after. 
+
 - **Waits for it.** Your answer. Source: `tmpAI/reports/register-s5_builder.md` point 7.
 
 ---
@@ -160,6 +219,8 @@ Answered (see the list "Answered" at the top): the contradiction of D-0581 and D
 - **Why it matters.** It is what the demo shows when you show a table in Audit mode.
 - **Waits for it.** HOME-NO-PLOT-NOTE-1 (before the demo). Your words "No plot for this table" will be used exactly. Source: `tmpAI/reports/home-demo-small_builder.md`.
 
+@eve : a table can be a result as well as a plot. A table data for a plot is a result in itself - the plot is only a nice way to show some data that is contained in a table...  1: b+c , 2: a 3: ok - But how can we see the table when there are no plots - I think that was the meaning of having an empty plot holder no ? 
+
 ---
 
 ### Q-046. Whole numbers in a decimal column: where else? (D-0812)
@@ -168,6 +229,7 @@ Answered (see the list "Answered" at the top): the contradiction of D-0581 and D
 - **Recommendation.** a before the demo; b only if you see "2024.0" in the preview during your test.
 - **Waits for it.** Nothing; the Filters part goes on.
 
+@eve : answered in another question - this should be logic following of previous answer. 
 ---
 
 ## 3. GALLERY
@@ -178,6 +240,9 @@ Answered (see the list "Answered" at the top): the contradiction of D-0581 and D
 ## 4. BLUEPRINT
 
 (Blueprint is on hold except where the big recipe change forces it, D-0271.)
+
+@eve : just make sure that blueprint is visible and load - but we wont use it to make any recipe until its properly design. 
+
 
 ### Q-026. Blueprint offers only the recipes of the app folder
 - **What.** Blueprint lists only recipes of the app folder; HOME reads the deployment's recipe location. A user of Blueprint cannot open the recipes HOME shows.

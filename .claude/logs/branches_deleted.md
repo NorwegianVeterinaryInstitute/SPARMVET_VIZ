@@ -131,3 +131,4 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/same-step-warn, tip f3d06ec7 (HOME-SAME-STEP-WARN-1, D-0819). Restore: git branch task/same-step-warn f3d06ec7
 - task/removed-step-test, tip 66ce05f1 (HOME-REMOVED-STEP-TEST-1, D-0817). Restore: git branch task/removed-step-test 66ce05f1
 - task/small-words-decl, tip ec03d5ac (the second parent of the merge 8cc3fdb1, which is in dev; merged into dev 2026-11-30). The local branch no longer exists (checked by the coordinator with git, 2026-11-30). Restore: git branch task/small-words-decl ec03d5ac
+- task/demo-words, tip c8884c98, merged in b4c27ae9 (demo words, D-0803, D-0806), local branch and worktree deleted 2026-11-30. Restore: git branch task/demo-words c8884c98

@@ -3,7 +3,8 @@
 ## OPEN STATE 2026-11-30, latest (read first)
 
 - BATCH-3 MERGED on `dev` as `5a580479` (2026-11-30, not pushed): MODE-ROW-REDRAW-1 (the mode row is its own output `home_mode_row_ui` above `dynamic_tabs`; the Audit click is no longer undone by a redraw), HOME-SAME-STEP-WARN-1 (D-0819: Try warns when the same step is already applied at the same place; blocks nothing), HOME-REMOVED-STEP-TEST-1 (D-0817: tests only; its log mark stays in HOME-AUDIT-LOG-MARK-1, after the demo). Branches deleted and logged in `.claude/logs/branches_deleted.md`.
-- UNDER REVIEW NOW: demo-words (reviewer running).
+- MERGED on `dev` as `b4c27ae9` (2026-11-30, not pushed): demo-words (the words of the three states, D-0806; the band line for unshown chosen places, D-0803). Branch `task/demo-words` (head c8884c98) deleted, logged in `.claude/logs/branches_deleted.md`.
+- UNDER REVIEW NOW: batch-4, branch `task/batch-4`, worktree `.claude/worktrees/batch-4`, holding recipe-integration and home-demo-small. The reviewer runs the full headless suite and the full browser list. OPEN POINT FOR EVE: the builder put a full stop at the end of the D-0803 sentence "...Select individually to show." The ledger has none; the code needs it because "Nothing was tried." follows in the refusal.
 - IN BUILD NOW: recipe-integration: `dev` is being merged in by a builder, then a full review.
 - NEW OPEN TESTS (before the demo): TEST-PLOT-ERRORS-EXPORT-ORDER (order-dependent timeout in `test_shiny_plot_errors.py`, also on dev 8cc3fdb1), TEST-STEP-ORDER-FLAKY (`test_shiny_step_order.py`, one failure in a full run, 5 of 5 on rerun), HOME-SAME-STEP-WARN-WIRING-TEST (no test of the wiring in `trial_handlers.py`). All in `.claude/tasks/tasks.md`.
 - `task/small-words-decl` (HOME-FILTER-WORDS-1, GALLERY-PLOTNINE-DECL-1) is merged in `8cc3fdb1`; its tip hash is not recorded in `branches_deleted.md` (see the note there).

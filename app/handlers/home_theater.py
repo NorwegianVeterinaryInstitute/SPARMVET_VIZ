@@ -1965,7 +1965,7 @@ def define_server(input, output, session, *,
         extra = audit_try.band_trial_line(facts.state, audit_try.trial_has_state(trial_state.get()))
         if extra:
             lines = lines + (extra,)
-        # the names of the other places chosen are the hover text of the line that counts them (information; the rule "Show your selection first" stays)
+        # the names of the other places chosen are the hover text of the line that counts them (information; the refusal of `audit_shown.selection_problem` stays)
         others_names = ", ".join(_place_name(c) for c in dict.fromkeys(chosen) if c != shown.place) if others else ""
         spans = [ui.tags.span(line, class_="spv-shown-band-line", title=others_names) if (others_names and "other place" in line) else ui.tags.span(line, class_="spv-shown-band-line") for line in lines]
         return ui.div(*spans, class_="spv-shown-band" + (" spv-shown-band-trial" if facts.state == TRIAL else ""), role="status")

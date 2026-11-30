@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import preview_rows, set_mode, set_view, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import open_plot, preview_rows, set_mode, set_view, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -65,7 +65,8 @@ def _open_app(page: Page, base_url: str) -> None:
     never came). The first render must be over before the test chooses.
     """
     page.goto(base_url)
-    page.wait_for_selector("#data_analysis_recipe_id", timeout=20_000)
+    # the default recipe opens before the page is drawn (every table built, every plot drawn once, D-0326): about 30 s for the demo recipe
+    page.wait_for_selector("#data_analysis_recipe_id", timeout=OPENING_WAIT_MS)
     _wait_shiny(page, 60_000)
 
 
@@ -152,18 +153,10 @@ def _navigate_to_mlst_plot(page: Page) -> None:
     Plot tab: "MLST Bar" (from p_id.replace("_"," ").title() in dynamic_tabs).
     If navigation fails the caller should skip — this is dataset-specific.
     """
-    # Group tab label comes from data analysis recipe description field (home_theater.py L709)
-    # Use :has-text for emoji-containing labels (role matching can fail on emoji)
-    amr_tab = page.locator(".nav-link:has-text('AMR')")
-    if amr_tab.count() == 0:
-        pytest.skip("AMR group tab not found in active data analysis recipe")
-    amr_tab.first.click()
-    _wait_shiny(page)
-    # Plot tab label = p_id.replace("_"," ").title() when no explicit label
-    mlst_tab = page.locator(".nav-link:has-text('MLST Bar')")
-    if mlst_tab.count() > 0:
-        mlst_tab.first.click()
-        _wait_shiny(page)
+    # open the plot by its id, whatever the order of the groups (RECIPES-CONSOLIDATE-ST22)
+    if page.locator("a.nav-link[data-value='subtab_mlst_bar']").count() == 0:
+        pytest.skip("MLST Bar plot not found in active data analysis recipe")
+    open_plot(page, "mlst_bar")
 
 
 def _no_render_error(page: Page) -> None:
@@ -195,7 +188,7 @@ class TestStartup:
     def test_app_loads(self, page: Page, shiny_app: ShinyAppProc):
         """App responds and shows the project selector."""
         page.goto(shiny_app.url)
-        expect(page.locator("#data_analysis_recipe_id")).to_be_visible(timeout=15_000)
+        expect(page.locator("#data_analysis_recipe_id")).to_be_visible(timeout=OPENING_WAIT_MS)
 
     def test_no_startup_errors(self, page: Page, shiny_app: ShinyAppProc):
         """No Python traceback or render errors at startup."""
@@ -443,14 +436,14 @@ class TestRecipeSwitchPlotRender:
         page.get_by_text("QC Reads Horizontal Barplot", exact=False).first.click()
         _wait_shiny(page)
 
-        _choose_recipe(page, "1_Abromics_general_pipeline")
+        _choose_recipe(page, "3_test_no_joins")   # was 1_Abromics_general_pipeline (dropped 2026-11-29): RE-POINTED, NOT RUN in the builder session
         _wait_shiny(page)
         # No tab click here — the bug was that the plot stayed blank indefinitely without one.
         expect(page.locator(".shiny-plot-output img").first).to_be_visible(timeout=8_000)
 
         # Leave the shared page back on the suite's default recipe so later tests in
         # this module aren't affected by this test's recipe switch. Found live, 2026-11-10:
-        # 1_Abromics_general_pipeline ALSO has a "Quality Control" group, so
+        # the other recipe of that time (`1_Abromics_general_pipeline`, dropped 2026-11-29) ALSO had a "Quality Control" group, so
         # _load_data_analysis_recipe's shared-session shortcut (checks only that the
         # "Quality Control" nav-link is visible) can't tell the two recipes apart — a
         # later test that relies on that shortcut can run against the wrong recipe if

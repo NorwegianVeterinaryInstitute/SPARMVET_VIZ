@@ -220,23 +220,25 @@ def test_the_demo_gives_the_same_report_with_the_memo_as_without_it():
 
 # -- the sentences of the shipped recipes (the owner, 2026-11-24) -------------------------------------------------
 
-def test_the_demo_says_for_resfinder_what_an_added_line_means_and_every_other_table_has_the_starting_sentence_and_its_own_marker():
+def test_the_demo_says_for_resfinder_and_plasmidfinder_what_an_added_line_means_and_every_other_table_has_the_starting_sentence_and_its_own_marker():
     raw = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml").raw
     start = id_completion.starting_meaning()
     blocks = {name: t["completion"] for name, t in raw["data_schemas"].items() if "completion" in t}
     blocks["metadata_schema"] = raw["metadata_schema"]["completion"]
-    assert blocks["ResFinder"]["meaning"] == "The tool ran and found no resistance gene for this entity: Not Found, counted as 0."
-    assert all(b["meaning"] == start for name, b in blocks.items() if name != "ResFinder"), "no scientific meaning is invented"
+    assert blocks["ResFinder"]["meaning"] == "The tool ran and found no resistance gene for this entity: no hit, counted as 0."
+    assert blocks["PlasmidFinder"]["meaning"] == "no plasmid hit"
+    assert all(b["meaning"] == start for name, b in blocks.items() if name not in ("ResFinder", "PlasmidFinder")), "no scientific meaning is invented"
     assert all(b["marker"] == f"{name}_not_in_original_data" for name, b in blocks.items()), "one pattern for every table, the metadata too"
     assert len({b["marker"] for b in blocks.values()}) == len(blocks)
 
 
-def test_the_warning_and_the_log_of_the_demo_hold_the_apps_words_and_the_sentence_of_resfinder(tmp_path):
+def test_the_warning_and_the_log_of_the_demo_hold_the_apps_words_and_the_sentences_of_resfinder_and_plasmidfinder(tmp_path):
     from app.modules.orchestrator import DataOrchestrator
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     orchestrator = DataOrchestrator(PIPELINES, ROOT)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
     run = quiet(run_id_checks, orchestrator, DEMO, loaded.raw, keys, tmp_path)
     added = [line for line in run.lines if "were added" in line]
-    assert len(added) == 1 and "ResFinder" in added[0] and '"missing in original table"' in added[0] and "Not Found, counted as 0" in added[0]
-    assert '"missing in original table"' in run.log_text and "Not Found, counted as 0" in run.log_text
+    assert len(added) == 2 and "ResFinder" in added[0] and '"missing in original table"' in added[0] and "no hit, counted as 0" in added[0]
+    assert "PlasmidFinder" in added[1] and "no plasmid hit" in added[1]
+    assert '"missing in original table"' in run.log_text and "no hit, counted as 0" in run.log_text and "no plasmid hit" in run.log_text

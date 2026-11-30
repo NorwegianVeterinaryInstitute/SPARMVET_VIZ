@@ -1,7 +1,7 @@
 """Run the engine on a recipe as a black box and return the tables it builds (EQUALITY-CHECK-1, PROVISIONAL).
 
 Same calls as `assets/scripts/golden_baseline.py`: `DataOrchestrator.materialize_tier1/2` for a table and
-`VizFactory().render` for a plot. Nothing is read from inside the engine. A table or plot that fails is returned as
+`DataOrchestrator.materialize_tier3` (the table a plot reads: its Tier 2 plus its own tier3 steps) and `VizFactory().render` for a plot. Nothing is read from inside the engine. A table or plot that fails is returned as
 the exception, so a test can say what the engine did instead of crashing the collection.
 """
 import contextlib
@@ -26,6 +26,7 @@ RAW_DATA = Path("assets/test_data")
 class EngineResult:
     t1: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)
     t2: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)
+    t3: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)  # plot id -> the table the plot reads
     plots: dict[str, object] = field(default_factory=dict)  # a plotnine ggplot, or the exception
     log: str = ""  # what the engine printed while it worked (for FINDINGS: did it tell the user anything?)
 
@@ -54,12 +55,15 @@ def run_engine(recipes_dir: Path, recipe_id: str, tables: list[str], plots: dict
                     result.t1.setdefault(name, exc)
                     result.t2.setdefault(name, exc)
             for plot_id, target in plots.items():
-                if target not in lazy:
-                    result.plots[plot_id] = RuntimeError(f"no table {target}")
-                    continue
                 try:
-                    result.plots[plot_id] = VizFactory().render(lazy[target], raw, plot_id)
+                    # the table the plot reads: the Tier 2 of its target plus the plot's own tier3 steps (one reader for HOME, the export and the pictures)
+                    plot_dir = work / f"plot_{plot_id}"
+                    plot_dir.mkdir(exist_ok=True)
+                    table = orchestrator.materialize_tier3(recipe_id, plot_id, plot_dir, keys=keys)
+                    result.t3[plot_id] = table.collect()
+                    result.plots[plot_id] = VizFactory().render(table, raw, plot_id)
                 except BaseException as exc:  # noqa: BLE001
+                    result.t3.setdefault(plot_id, exc)
                     result.plots[plot_id] = exc
     finally:
         shutil.rmtree(work, ignore_errors=True)

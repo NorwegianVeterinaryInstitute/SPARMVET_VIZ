@@ -12,7 +12,7 @@ info:
   version: '1.8'
 
 # ── Data Schemas ──────────────────────────────────────────────────────────────
-# Fragment files: 1_test_data_ST22_dummy/{input_fields,wrangling,output_fields}/
+# Fragment files: 1_test_data_ST22_dummy/{input_fields,wrangling,assembly,plots}/
 data_schemas:
   Summary:
     ui_label: "Summary"
@@ -58,21 +58,6 @@ data_schemas:
       meaning: "Not yet stated by the recipe maker: an added line only says that this entity has no line in this table."
     input_fields: !include '1_test_data_ST22_dummy/input_fields/Quality_metrics_input_fields.yaml'
     tier1: {steps: []}
-
-  Detailed_summary:
-    ui_label: "Detailed summary"
-    description: "AMR gene / predicted phenotype detection  - summary (Gene detection)"
-    comment: "Filtered by % identity > 90 and % overlap > 85 Reason and legnth ratio > 0.8 assume true values"
-    source:
-      type: local_tsv
-      path: ./assets/test_data/1_test_data_ST22_dummy/test_data_Detailed_Summary_20260307_105756.tsv
-    null_values: []
-    strip: true
-    completion:
-      marker: Detailed_summary_not_in_original_data
-      meaning: "Not yet stated by the recipe maker: an added line only says that this entity has no line in this table."
-    input_fields: !include '1_test_data_ST22_dummy/input_fields/Detailed_summary_input_fields.yaml'
-    tier1: !include '1_test_data_ST22_dummy/wrangling/Detailed_summary_wrangling.yaml'
 
   FastP:
     ui_label: "FastP"
@@ -126,10 +111,24 @@ data_schemas:
     strip: true
     completion:
       marker: ResFinder_not_in_original_data
-      meaning: "The tool ran and found no resistance gene for this entity: Not Found, counted as 0."
+      meaning: "The tool ran and found no resistance gene for this entity: no hit, counted as 0."
     input_fields: !include '1_test_data_ST22_dummy/input_fields/ResFinder_input_fields.yaml'
     tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml'
     tier2: !include '1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier2.yaml'
+
+  PlasmidFinder:
+    ui_label: "PlasmidFinder"
+    description: "Plasmid detection (Gene detection)"
+    source:
+      type: local_tsv
+      path: ./assets/test_data/1_test_data_ST22_dummy/test_data_PlasmidFinder_20260307_105756.tsv
+    null_values: []
+    strip: true
+    completion:
+      marker: PlasmidFinder_not_in_original_data
+      meaning: "no plasmid hit"
+    input_fields: !include '1_test_data_ST22_dummy/input_fields/PlasmidFinder_input_fields.yaml'
+    tier1: !include '1_test_data_ST22_dummy/wrangling/PlasmidFinder_wrangling_tier1.yaml'
 
   MLST:
     ui_label: "MLST"
@@ -207,6 +206,18 @@ additional_datasets_schemas:
       steps: []
         # strip_whitespace: removed by the migration, it had nothing to act on (no String column at that point)
 
+  AMR_phenotype_reference:
+    ui_label: "AMR drug categories"
+    description: "Example lookup table: the antimicrobial category of each predicted drug (config/references/amr_phenotypes/README.md). For real use, people provide their own table in the same format."
+    comment: "Source of the categories of each row: config/references/amr_phenotypes/README.md. The multi-resistance rule (at least 3 categories, Magiorakos 2012) is in the join ResFinder_with_metadata."
+    source:
+      type: local_tsv
+      path: ./config/references/amr_phenotypes/test_amr_categories_phenotype.tsv
+    null_values: []
+    strip: true
+    input_fields: !include '1_test_data_ST22_dummy/input_fields/AMR_phenotype_reference_input_fields.yaml'
+    tier1: !include '1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml'
+
 # ── Metadata Schema ───────────────────────────────────────────────────────────
 metadata_schema:
   ui_label: "metadata"
@@ -224,7 +235,6 @@ metadata_schema:
 
 # ── Assembly Data Analysis Recipes ────────────────────────────────────────────────────────
 # Simple joins: see wrangling/ for each step list.
-# Complex assemblies (ST22_Anchor, AR1) also have final_contract in output_fields/.
 joins:
   FastP_with_metadata:
     ui_label: "FastP with metadata"
@@ -252,11 +262,20 @@ joins:
 
   ResFinder_with_metadata:
     ui_label: "ResFinder with metadata"
-    description: "One row per resistance gene hit in a sample, with the sample's source, year and country; a left join from the hits, so a sample with no hit has no row."
+    description: "One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample's source, year and country; a left join from the hits, so a sample with no hit keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct categories (categories_per_sample) and the flag multiresistant: Yes when the sample has at least 3 categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x). A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. Genotype predicts resistance, it does not prove it."
     ingredients:
     - dataset_id: ResFinder
     - dataset_id: metadata_schema
+    - dataset_id: AMR_phenotype_reference
     tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml'
+
+  PlasmidFinder_with_metadata:
+    ui_label: "PlasmidFinder with metadata"
+    description: "One row per plasmid hit in a sample (the best hit per sample and plasmid), with the sample's source, year and country; a left join from the hits, so a sample with no plasmid hit keeps one line with the status no hit."
+    ingredients:
+    - dataset_id: PlasmidFinder
+    - dataset_id: metadata_schema
+    tier1: !include '1_test_data_ST22_dummy/wrangling/PlasmidFinder_Metadata_wrangling.yaml'
 
   MLST_with_metadata:
     ui_label: "MLST with metadata"
@@ -297,7 +316,7 @@ joins:
     - dataset_id: APEC_STEC_virulence_genes
     tier1: !include '1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml'
     tier2: !include '1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml'
-    labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "VF_protein": "Protein (VirulenceFinder)", "gene": "AMR Gene", "status": "Phenotype Status", "phenotype": "AMR Class / Phenotype"}
+    labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "VF_protein": "Protein (VirulenceFinder)", "gene": "AMR Gene", "identity": "ResFinder identity %", "overlap": "ResFinder overlap (coverage) %", "status": "Phenotype Status", "phenotype": "AMR Class / Phenotype"}
 
   AR1_MLST_Serotype_Virulence:
     ui_label: "AR1 MLST Serotype Virulence"
@@ -362,6 +381,19 @@ analysis_groups:
     plots:
       qc_reads_horizontal_barplot: !include 1_test_data_ST22_dummy/plots/FastP_reads_horizontal_barplot.yaml
       assembly_quality_dotplot: !include 1_test_data_ST22_dummy/plots/Quast_assembly_quality_barplot.yaml
+
+  AMR_Insight:
+    ui_label: "AMR Profiling Insight"
+    description: "Which samples are multi-resistant (at least 3 antimicrobial categories), by country and by source."
+    plots:
+      multi_resistance_by_country: !include 1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml
+      multi_resistance_by_source: !include 1_test_data_ST22_dummy/plots/multi_resistance_by_source.yaml
+
+  Plasmid_Insight:
+    ui_label: "Plasmid Dynamics"
+    description: "In how many samples each plasmid type is found, by country."
+    plots:
+      plasmid_prevalence_by_country: !include 1_test_data_ST22_dummy/plots/plasmid_counts_by_country.yaml
 
   Curiosity:
     ui_label: "❓ Curiosity plots"

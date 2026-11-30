@@ -29,7 +29,8 @@ ingestor.find_file(schema_id) finds them by the exact name `<schema id>.tsv`:
   metadata_schema.tsv      ← schema: metadata_schema
   QA_year_types.tsv        ← schema: QA_year_types (copy of metadata_schema.tsv: a table of the recipe made from the metadata file, D-0610)
   QA_aggregated_no_key.tsv ← schema: QA_aggregated_no_key (copy of metadata_schema.tsv, same reason)
-  PlasmidFinder.tsv        ← not in current ST22 data analysis recipe; kept for future use
+  PlasmidFinder.tsv        ← schema: PlasmidFinder (the plasmid tables of the demo recipe, 2026-11-29)
+  AMR_phenotype_reference.tsv ← the additional table AMR_phenotype_reference: a copy of config/references/amr_phenotypes/test_amr_categories_phenotype.tsv (the drug-category reference of the multi-resistance count; without it the recipe is not usable under data_lookup: by_dataset_id)
 
 Schemas not represented (VirulenceFinder, APEC_STEC_virulence_genes) will fail
 gracefully with a warning — those schemas depend on external reference data not

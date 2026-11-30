@@ -148,14 +148,9 @@ data_analysis_recipe_coherence:
   # by wrangling steps rather than declared as top-level input_fields slugs.
   # The static checker cannot trace column provenance through assembly steps,
   # so these are accepted as known-good.
-  known_assembly_keys:
-    - data_analysis_recipe: "2_test_data_ST22_dummy.yaml"
-      key: "sample_id"
-      reason: >
-        sample_id is renamed/cast from a source column in Tier 1 wrangling
-        and is available by the time the assembly join runs.  The static
-        checker cannot trace through rename chains.
-      review_trigger: "If input_fields for this data analysis recipe are changed or sample_id rename is removed."
+  known_assembly_keys: []
+  # (the only entry, sample_id of 2_test_data_ST22_dummy.yaml, was removed on 2026-11-29 with that recipe; the coherence audit passes on
+  # 1_test_data_ST22_dummy.yaml without an exclusion)
 
 # ── audit_cross_lib.py ────────────────────────────────────────────────────────
 # (KNOWN_VIOLATIONS is maintained inside the script itself for this audit,

@@ -2,7 +2,7 @@
 
 Run under the qa app features (every flag on, ghost save off), which `gate_stage.running_app` sets:
     PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_opening_browser.py -q -n 3
-Each test starts its own app on a staged copy of the 17-plot recipe `1_test_data_ST22_dummy` with an EMPTY store of tables (`app/tests/gate_stage.py`; nothing
+Each test starts its own app on a staged copy of the demo recipe `1_test_data_ST22_dummy` with an EMPTY store of tables (`app/tests/gate_stage.py`; nothing
 tracked is written), so the first opening really builds.
 
 What a person sees, and is proved here:
@@ -70,7 +70,7 @@ def test_the_progress_line_moves_and_goes_the_tables_are_stored_and_a_plot_switc
         pattern = re.compile(r"tables (\d+) of (\d+), plots (\d+) of (\d+)$")
         a, b = pattern.search(first), pattern.search(last)
         assert a and b, (first, last)
-        assert a.group(1) == "0" and a.group(3) == "0" and b.group(1) == b.group(2) and b.group(3) == b.group(4) == "17", (first, last)
+        assert a.group(1) == "0" and a.group(3) == "0" and b.group(1) == b.group(2) and b.group(3) == b.group(4) == str(g.shipped_plot_count()), (first, last)
         counts = [tuple(map(int, pattern.search(m).groups())) for m in opening if pattern.search(m)]
         assert counts == sorted(counts), "the counts only go up"
         page.wait_for_function("() => document.querySelectorAll('.shiny-progress').length === 0", timeout=15_000)   # the line is gone

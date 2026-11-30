@@ -6,7 +6,7 @@ recipe factory of the tests (`yaml.dump`) quotes it. Blueprint finds the file of
 the recipe: with a scan that saw quoted paths only, every plot of the demo recipe opened as "Imported 0 steps" (no mapping, no
 layers, no table). The tests below run the real closures of `define_server` on the real demo recipe and on small recipes:
 
-  - the tap of each of the 17 plots of `1_test_data_ST22_dummy` opens its own file, with its mapping, its layers and its table;
+  - the tap of each of the 20 plots of `1_test_data_ST22_dummy` opens its own file, with its mapping, its layers and its table;
   - a plot written inline opens with the same mapping and layers (nothing is saved from it: there is no file);
   - an edit of a mapping value and of a layer value, saved through the save closure, writes the plot file in the same shape,
     changes only that value, and the checker still accepts the recipe.
@@ -157,9 +157,9 @@ class _IncludeLoader(yaml.SafeLoader):
 _IncludeLoader.add_constructor("!include", lambda loader, node: Include(loader.construct_scalar(node)))
 
 
-def test_the_demo_recipe_has_17_plots_each_in_a_file_of_its_own():
+def test_the_demo_recipe_has_20_plots_each_in_a_file_of_its_own():   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29): +3 plots of the dropped recipe 2
     plots = plot_ids_and_files()
-    assert len(plots) == 17 and all(isinstance(entry, Include) for _, entry in plots)
+    assert len(plots) == 20 and all(isinstance(entry, Include) for _, entry in plots)
 
 
 @pytest.mark.parametrize("plot_id, include", plot_ids_and_files(), ids=[p for p, _ in plot_ids_and_files()])

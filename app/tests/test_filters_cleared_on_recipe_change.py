@@ -23,7 +23,7 @@ from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 
 A = "1_test_data_ST22_dummy"
-B = "2_test_data_ST22_dummy"
+B = "stress_test_master"   # was `2_test_data_ST22_dummy` until that recipe was dropped (2026-11-29). RE-POINTED, NOT RUN in the builder session.
 NOTICE = "The filters of the previous recipe were removed"
 
 
@@ -101,10 +101,10 @@ def _fresh(page: Page, base_url: str, recipe: str = A):
     _wait_shiny(page)
 
 
-# The group text must not also match the other recipe's group ("AMR Profiling Insight"): a stale tab would satisfy the wait.
-_PLOT_TABS = {A: ("AMR and", "MLST Bar"), B: ("AMR Profiling Insight", "Multi-Resistance by Country")}
+# The group text must not also match the other recipe's group ("Distribution Analysis"): a stale tab would satisfy the wait.
+_PLOT_TABS = {A: ("AMR and", "MLST Bar"), B: ("Distribution Analysis", "Species x AMR Distribution")}
 # A column that only this plot's table has (exact header text): the data preview shows the table of that plot.
-_TABLE_MARKER = {A: "scheme", B: "predicted_phenotype_clean"}
+_TABLE_MARKER = {A: "scheme", B: "species"}
 
 
 def _wait_for_table(page: Page, recipe: str) -> None:
@@ -304,7 +304,9 @@ def test_recipe_switch_with_a_column_chosen_logs_no_counts_error(page: Page):
             page.locator("#fb_col").select_option("year")
             _wait_shiny(page)
             _choose_recipe(page, B)
-            expect(page.locator("#filter_na_text_ui")).to_contain_text("Year", timeout=20_000)
+            # B (stress_test_master) has no `year` column: the form moves to B's own first column and names it, never the stale `year` of A
+            expect(page.locator("#filter_na_text_ui")).to_contain_text("sample_id", timeout=20_000)
+            expect(page.locator("#filter_na_text_ui")).not_to_contain_text("year")
             expect(page.locator("#filter_na_text_ui")).not_to_contain_text("could not be computed")
         finally:
             proc.terminate()

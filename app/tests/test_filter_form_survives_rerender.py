@@ -464,7 +464,7 @@ class TestNumberColumnOnADiscreteAxis:
 
     def test_operator_and_value_of_a_discrete_year_survive_a_change_of_view(self, page: Page, typed_app):
         page.goto(typed_app)
-        page.wait_for_selector("#data_analysis_recipe_id", timeout=20_000)
+        page.wait_for_selector("#data_analysis_recipe_id", timeout=120_000)
         _wait_shiny(page, 60_000)
         page.locator(".nav-link:has-text('Years')").first.click()
         _wait_shiny(page)

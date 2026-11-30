@@ -403,7 +403,7 @@ def main() -> None:
         print(
             "\nMigration complete. Verify render parity:"
             "\n  .venv/bin/python libs/viz_factory/tests/debug_gallery.py "
-            "--data-analysis-recipe config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml "
+            "--data-analysis-recipe config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml "
             "--tmp tmpAI/migrate_verify/ --output_root tmpAI/migrate_verify/plots/"
         )
 

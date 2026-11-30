@@ -18,6 +18,22 @@ def wait_shiny(page: Page, timeout: int = 10_000) -> None:
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
 
 
+def open_plot(page: Page, plot_id: str, timeout: int = 60_000) -> None:
+    """Exploration: open the plot `plot_id` by its id, whatever the order of the groups of the recipe: click the group tab that holds its plot tab, then the plot tab.
+    A test must not assume that a plot is in the first group (RECIPES-CONSOLIDATE-ST22: the demo has the groups Quality Control, AMR, Plasmids, Curiosity, Results ...)."""
+    tab = page.locator(f"a.nav-link[data-value='subtab_{plot_id}']")
+    expect(tab).to_be_attached(timeout=timeout)
+    group = page.evaluate(
+        "(v) => { const t = document.querySelector(`a.nav-link[data-value='${v}']`); const pane = t && t.closest('.tab-pane'); return pane ? pane.getAttribute('data-value') : null; }",
+        f"subtab_{plot_id}")
+    if group:
+        page.locator(f"a.nav-link[data-value='{group}']").first.click()
+        wait_shiny(page, timeout)
+    expect(tab).to_be_visible(timeout=timeout)
+    tab.click()
+    wait_shiny(page, timeout)
+
+
 def set_mode(page: Page, mode: str) -> None:
     """Switch the HOME mode and wait for the SERVER to have taken it (the caption under the control changes with the mode). The click can land before the control is ready, or be undone by a redraw
     of the mode row (found in the first test of several files, always under load): so wait for the control, click, and when the state did not change, click once more; then say plainly if it still did not."""

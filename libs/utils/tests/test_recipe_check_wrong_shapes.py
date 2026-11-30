@@ -30,7 +30,7 @@ def catalogs():
 
 @pytest.fixture(scope="module")
 def raw():
-    return load_recipe(ROOT + "2_test_data_ST22_dummy.yaml")[0]
+    return load_recipe(ROOT + "1_test_data_ST22_dummy.yaml")[0]
 
 
 def check(raw, catalogs, graph=False, profile="build"):
@@ -47,8 +47,8 @@ def broken(raw, path, value):
     return out
 
 
-JOIN = ("joins", "AMR_Profile_Joint")
-JOIN_STEP = JOIN + ("tier1", "steps", 1)       # the polars_join step
+JOIN = ("joins", "ResFinder_with_metadata")
+JOIN_STEP = JOIN + ("tier1", "steps", 0)       # the first polars_join step (the metadata)
 PLOT = ("analysis_groups", "Group_1", "plots")
 
 
@@ -77,7 +77,7 @@ def test_a_join_step_whose_right_ingredient_is_not_text_is_J05_with_and_without_
 def test_an_earlier_join_step_with_a_wrong_right_ingredient_does_not_stop_the_check_of_the_next(raw, catalogs):
     """The left table of a later join is made of the tables joined before: with one that has no text id, the checks that need it are silent and J05 speaks."""
     mutated = copy.deepcopy(raw)
-    steps = mutated["joins"]["AMR_Profile_Joint"]["tier1"]["steps"]
+    steps = mutated["joins"]["ResFinder_with_metadata"]["tier1"]["steps"]
     first = next(i for i, s in enumerate(steps) if isinstance(s, dict) and "right_ingredient" in s)
     steps.insert(first, {**steps[first], "right_ingredient": ["x"]})   # a join step with a wrong id, then the real one
     result = check(mutated, catalogs, True)
@@ -86,12 +86,12 @@ def test_an_earlier_join_step_with_a_wrong_right_ingredient_does_not_stop_the_ch
 
 def test_a_step_whose_action_is_not_text_is_ST01_also_without_catalogs_and_in_tier_2(raw, catalogs):
     """MUTATION W5."""
-    schema = ("data_schemas", "amr_data", "tier1", "steps", 0, "action")
+    schema = ("data_schemas", "ResFinder", "tier1", "steps", 0, "action")
     for catalog in (catalogs, None):
         result = check_recipe(broken(raw, schema, ["polars_filter"]), "build", catalogs=catalog)
         assert "ST01" in result.codes() and not result.ok
     mutated = copy.deepcopy(raw)
-    mutated["data_schemas"]["amr_data"]["tier2"] = {"steps": [{"action": {"a": 1}}]}
+    mutated["data_schemas"]["ResFinder"]["tier2"] = {"steps": [{"action": {"a": 1}}]}
     assert "ST01" in check(mutated, catalogs).codes()
     result = check(broken(raw, JOIN_STEP + ("action",), ["polars_join"]), catalogs, True)
     assert "ST01" in result.codes()
@@ -106,7 +106,7 @@ def test_a_join_step_whose_how_is_not_text_ends_with_a_result_and_is_refused(raw
 
 def test_a_plot_target_that_is_not_text_is_PS02(raw, catalogs):
     """MUTATION W3."""
-    for shape in ([], ["AMR_Profile_Joint"], {"a": 1}, 7):
+    for shape in ([], ["ResFinder_with_metadata"], {"a": 1}, 7):
         result = check(broken(raw, first_plot_path(raw) + ("target_dataset",), shape), catalogs)
         assert "PS02" in result.codes() and not result.ok
 
@@ -121,7 +121,7 @@ def test_a_theme_that_is_not_text_is_PS05(raw, catalogs):
 def test_a_block_engine_that_is_not_text_is_T06(raw, catalogs):
     """MUTATION W6: the engine check of a step read the engine as a set element."""
     for shape in ([], ["python-polars"], {"a": 1}):
-        result = check(broken(raw, ("data_schemas", "amr_data", "tier1", "data_engine"), shape), catalogs)
+        result = check(broken(raw, ("data_schemas", "ResFinder", "tier1", "data_engine"), shape), catalogs)
         assert "T06" in result.codes() and not result.ok
 
 
@@ -133,11 +133,11 @@ CUM = {"action": "polars_cum_sum", "columns": None}
 def put_step(raw, place, step):
     out = copy.deepcopy(raw)
     if place == "table_tier1":
-        out["data_schemas"]["amr_data"]["tier1"]["steps"].insert(0, step)
+        out["data_schemas"]["ResFinder"]["tier1"]["steps"].insert(0, step)
     elif place == "join_tier1":
-        out["joins"]["AMR_Profile_Joint"]["tier1"]["steps"].insert(0, step)
+        out["joins"]["ResFinder_with_metadata"]["tier1"]["steps"].insert(0, step)
     elif place == "tier2":
-        out["data_schemas"]["amr_data"]["tier2"] = {"steps": [step]}
+        out["data_schemas"]["ResFinder"]["tier2"] = {"steps": [step]}
     elif place == "metadata_tier1":
         out["metadata_schema"]["tier1"]["steps"].insert(0, step)
     else:
@@ -194,7 +194,7 @@ def test_a_plot_target_that_is_not_text_does_not_count_as_a_read_table(raw, cata
     mutated = copy.deepcopy(raw)
     for group in mutated["analysis_groups"].values():
         for plot in group["plots"].values():
-            plot["target_dataset"] = ["AMR_Profile_Joint"]
+            plot["target_dataset"] = ["ResFinder_with_metadata"]
     assert recipe_tiers.plot_targets(mutated) == set()
     assert "PS02" in check(mutated, catalogs).codes()
 

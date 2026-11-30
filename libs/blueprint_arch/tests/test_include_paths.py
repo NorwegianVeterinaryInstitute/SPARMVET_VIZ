@@ -52,8 +52,8 @@ def test_every_file_a_recipe_registers_is_in_its_includes():
     assert registered <= set(include_paths(DEMO.read_text(encoding="utf-8")))
 
 
-def test_the_demo_recipe_includes_the_file_of_each_of_its_17_plots():
+def test_the_demo_recipe_includes_the_file_of_each_of_its_20_plots():   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29)
     found = set(include_paths(DEMO.read_text(encoding="utf-8")))
     plot_files = {rel for rel in found if "/plots/" in rel}
-    assert len(plot_files) == 17
+    assert len(plot_files) == 20
     assert all((DEMO.parent / rel).is_file() for rel in plot_files)

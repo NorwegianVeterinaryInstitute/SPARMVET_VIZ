@@ -264,7 +264,8 @@ CASES = {
     "at a tier 2": lambda w: ([], [step("T2:ResFinder", value=w.victim)]),
     "at a plots Result data (T3)": lambda w: ([], [step("T3:amr_heatmap", column="identity", op="ge", value=0.0, na="remove")]),
     "at two places of two independent graphs": lambda w: ([], [step("T1:ResFinder", value=w.victim, node_id="two-graphs"), step("T1:Bracken", value=w.victim, node_id="two-graphs")]),
-    "a column drop at a tier 1": lambda w: ([], [step("T1:ResFinder", node_type="drop_column", params={"column": "overlap"})]),
+    # the drop is at T1:Bracken: ResFinder's identity and overlap are read by ST22_Anchor since D-0758, so a drop there would break the join
+    "a column drop at a tier 1": lambda w: ([], [step("T1:Bracken", node_type="drop_column", params={"column": "proportion_1"})]),
     "a column drop at a plots Result data (T3)": lambda w: ([], [step("T3:amr_heatmap", node_type="drop_column", params={"column": "identity"})]),
     "after two applied steps": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0]), applied_step("T2:ResFinder", value=w.ids[1])], [step("T1:MLST", value=w.ids[2])]),
     "after an applied step at the same place": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0])], [step("T1:ResFinder", value=w.ids[1])]),

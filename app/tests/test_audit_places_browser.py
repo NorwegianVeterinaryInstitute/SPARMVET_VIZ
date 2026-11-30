@@ -21,7 +21,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import add_condition_step, add_to_pipeline, drop_columns, try_staged, in_audit_mode, preview_rows, set_compare, set_mode, set_view, show_place, show_plot, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import open_plot, add_condition_step, add_to_pipeline, drop_columns, try_staged, in_audit_mode, preview_rows, set_compare, set_mode, set_view, show_place, show_plot, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_shiny_smoke import (_load_data_analysis_recipe, _navigate_to_mlst_plot, _open_filters_panel, _choose_fb_op, _wait_shiny)
@@ -59,9 +59,7 @@ def _amr_plot(page: Page) -> None:
     if in_audit_mode(page):
         show_plot(page, "amr_heatmap")
         return
-    page.locator(".nav-link:has-text('AMR')").first.click()
-    _wait_shiny(page)
-    page.locator("[id^='subtabs_'] .nav-link:has-text('AMR Heatmap')").first.click()
+    open_plot(page, "amr_heatmap")
     _wait_shiny(page)
 
 

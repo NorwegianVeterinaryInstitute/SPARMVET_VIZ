@@ -52,12 +52,14 @@ def world():
 
 def test_the_demo_has_the_expected_nodes_and_no_file_and_no_metadata(world):
     _, _, graph, _, lin = world
-    assert Counter(n.kind for n in lin.nodes) == {"T1": 21, "T3": 17, "T2": 7, "result": 6}
+    # RECIPES-CONSOLIDATE-ST22 (2026-11-29): 29 tables (it was 27): -1 Detailed_summary (removed), +3 PlasmidFinder, PlasmidFinder_with_metadata and the look-up AMR_phenotype_reference; 20 plots (+3: the two
+    # multi-resistance plots and the plasmid plot); the joins ResFinder_with_metadata and PlasmidFinder_with_metadata are read by plots now, so 4 tables are leaves (it was 6)
+    assert Counter(n.kind for n in lin.nodes) == {"T1": 25, "T3": 20, "T2": 7, "result": 4}
     assert not any(n.id.startswith("DS:") or n.name == META for n in lin.nodes)
-    assert lin.metadata_table == META and len(lin.edges) == 48
+    assert lin.metadata_table == META and len(lin.edges) == 53   # +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow)
     assert [n.name for n in lin.nodes if n.kind == "T3"] == graph.plots()
     tagged = [n.name for n in lin.nodes if n.brings_metadata]
-    assert len(tagged) == 11 and "ST22_Anchor" in tagged and "ResFinder" not in tagged
+    assert len(tagged) == 12 and "PlasmidFinder_with_metadata" in tagged and "ST22_Anchor" in tagged and "ResFinder" not in tagged
 
 
 def test_every_joined_table_has_all_its_ingredients_as_parents_except_the_metadata(world):
@@ -70,10 +72,10 @@ def test_every_joined_table_has_all_its_ingredients_as_parents_except_the_metada
     assert [p for p, c in lin.edges if c == "T1:ST22_Anchor"] == [f"T1:{t}" for t in ("FastP", "ResFinder", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes")]
 
 
-def test_the_six_tables_nobody_reads_are_leaves_that_can_be_chosen(world):
+def test_the_four_tables_nobody_reads_are_leaves_that_can_be_chosen(world):
     lin = world[4]
     leaves = [n for n in lin.nodes if n.kind == "result"]
-    assert [n.name for n in leaves] == ["Quality_metrics", "Detailed_summary", "FastP_with_metadata", "Bracken_with_metadata", "ResFinder_with_metadata", "AR1_MLST_Serotype_Virulence"]
+    assert [n.name for n in leaves] == ["Quality_metrics", "FastP_with_metadata", "Bracken_with_metadata", "AR1_MLST_Serotype_Virulence"]
     for n in leaves:
         assert n.choosable and lin.reach[n.id].results == (n.id,) and lin.reach[n.id].built_from == ()
         assert [len(p.steps) for p in lin.reach[n.id].paths[n.id]] == [0]
@@ -81,9 +83,11 @@ def test_the_six_tables_nobody_reads_are_leaves_that_can_be_chosen(world):
 
 def test_the_independent_graphs_and_their_original_parents(world):
     lin = world[4]
-    assert [len(c.nodes) for c in lin.components] == [6, 1, 1, 37, 3, 3]
-    big = lin.components[3]
-    assert big.parents == tuple(f"T1:{t}" for t in ("FastP", "Quast", "Bracken", "ResFinder", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes")) and big.first_places == big.parents
+    # 56 nodes: the big graph has 40 (it was 37: +the look-up AMR_phenotype_reference and the two multi-resistance plots), PlasmidFinder has a graph of its own (3: the table, its join, its plot), Detailed_summary (1) is gone
+    assert [len(c.nodes) for c in lin.components] == [6, 1, 40, 3, 3, 3]
+    big = lin.components[2]
+    assert big.parents == tuple(f"T1:{t}" for t in ("FastP", "Quast", "Bracken", "ResFinder", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes", "AMR_phenotype_reference")) and big.first_places == big.parents
+    assert lin.components[3].parents == ("T1:PlasmidFinder",)
     assert lin.components[0].parents == ("T1:Summary", "T1:Summary_quality")
     assert sorted(n for c in lin.components for n in c.nodes) == sorted(n.id for n in lin.nodes)
 
@@ -91,7 +95,7 @@ def test_the_independent_graphs_and_their_original_parents(world):
 def test_a_place_reaches_each_result_by_its_paths_with_the_steps_on_them(world):
     lin = world[4]
     reach = lin.reach["T1:ResFinder"]
-    assert reach.results == ("T1:ResFinder_with_metadata", "T3:amr_heatmap", "T3:virulence_bar", "T3:virulence_variants", "T3:qa_amr_genes_per_sample", "T3:qa_fanout_rows_per_sample")
+    assert reach.results == ("T3:multi_resistance_by_country", "T3:multi_resistance_by_source", "T3:amr_heatmap", "T3:virulence_bar", "T3:virulence_variants", "T3:qa_amr_genes_per_sample", "T3:qa_fanout_rows_per_sample")
     heat = reach.paths["T3:amr_heatmap"]
     assert [p.nodes for p in heat] == [("T2:ResFinder", "T3:amr_heatmap")] and [s.node for s in heat[0].steps][:2] == ["T2:ResFinder", "T2:ResFinder"] and heat[0].steps[-1].node == "T3:amr_heatmap"
     via_join = reach.paths["T3:virulence_bar"]

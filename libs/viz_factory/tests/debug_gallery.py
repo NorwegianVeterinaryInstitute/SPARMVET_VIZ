@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @deps
 # provides: script:debug_gallery
-# consumes: libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet), libs/viz_factory/src/viz_factory/viz_factory.py
+# consumes: libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet), libs/viz_factory/src/viz_factory/viz_factory.py, libs/transformer/src/transformer/data_wrangler.py (runs the tier3 steps of a plot), libs/utils/src/utils/recipe_tiers.py (tier3_steps)
 # consumed_by: config/data_analysis_recipes/pipelines/*/README.md
 # doc: .claude/rules/rules_agent_role_bioscientist.md#7
 # @end_deps
@@ -17,6 +17,9 @@ Data lookup (in order):
   2. tmp/EVE_assembly_{target_dataset}.parquet    — pre-contract intermediate
   TSV fallbacks are not used for rendering; they exist only for human audit.
 
+A plot's own `tier3` steps are applied to that table before the plot is drawn, as the app does (the table a plot reads is its Tier 2 plus
+its tier3 steps); a plot whose steps fail is reported as failed, never drawn from the table without them.
+
 Output: PNG files in --output_root/{data_analysis_recipe_id}/{group_id}/{plot_id}.png
 """
 import sys
@@ -31,6 +34,8 @@ try:
     from viz_factory.viz_factory import VizFactory
     from utils.config_loader import ConfigManager
     from utils.engines import plot_engine_slot
+    from utils.recipe_tiers import tier3_steps
+    from transformer.data_wrangler import DataWrangler
 except ImportError as e:
     print(f"❌ ERROR: Core imports failed. Check .venv install. {e}")
     sys.exit(1)
@@ -129,6 +134,10 @@ def main():
 
             print(f"  └── 🖌️  Rendering {plot_id}...")
             try:
+                steps = tier3_steps(config, plot_id)
+                if steps:
+                    print(f"      └── tier3: {len(steps)} step(s) of the plot applied")
+                    lf = DataWrangler().run(lf, steps)
                 # Build a synthetic data analysis recipe fragment the VizFactory expects
                 synthetic = {
                     "plots": {plot_id: plot_entry},

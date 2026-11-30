@@ -59,8 +59,9 @@ def test_the_log_is_written_in_a_folder_of_the_user_folder_with_the_numbers_and_
 def test_the_findings_are_in_plain_words_and_nothing_is_a_refusal(tmp_path):
     run, _, _ = demo_run(tmp_path)
     assert run.error is None and run.report.check3_ok
-    assert len(run.lines) == 2 and all("ResFinder" in line for line in run.lines)
-    assert run.log_warning is None and "ResFinder" in run.log_text
+    # two findings for ResFinder (4 ids of the metadata missing; the 4 added lines) and two for PlasmidFinder (1 id; the 1 added line, added to the demo recipe on 2026-11-29)
+    assert len(run.lines) == 4 and [("ResFinder" in line, "PlasmidFinder" in line) for line in run.lines] == [(True, False)] * 2 + [(False, True)] * 2
+    assert run.log_warning is None and "ResFinder" in run.log_text and "PlasmidFinder" in run.log_text
 
 
 def test_opening_the_same_recipe_on_the_same_data_again_writes_nothing_new(tmp_path):

@@ -138,3 +138,9 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/batch-4, tip 2041df40 (merge into the review batch; RECIPES-CONSOLIDATE-ST22 part 1). Restore: git branch task/batch-4 2041df40
 - task/recipe-integration, tip 87117733 (merged in bfb53d08). Restore: git branch task/recipe-integration 87117733
 - task/home-demo-small, tip aa640753 (HOME-WHOLE-DECIMAL-1, D-0812; merged in 2041df40). Restore: git branch task/home-demo-small aa640753
+
+## 2026-11-30, records after the merge of batch-5 into dev (merge commit a03f475a; deleted after the merge check)
+
+- task/batch-5, tip 504affc5 (merge into the review batch). Restore: git branch task/batch-5 504affc5
+- task/whole-range-line, tip c16ced05 (the range line follows every value, HOME-WHOLE-DECIMAL-1 follow-up; merged into batch-5). Restore: git branch task/whole-range-line c16ced05
+- task/demo-words-comments, tip bbc1ee85 (DEMO-WORDS-STALE-COMMENTS; merged into batch-5). Restore: git branch task/demo-words-comments bbc1ee85

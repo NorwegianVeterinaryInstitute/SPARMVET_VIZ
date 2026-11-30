@@ -8,7 +8,7 @@
 #
 # Start with:
 #   PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/demo/demo-vetinst-figshare.yaml \
-#     ./.venv/bin/shiny run app/src/main.py --port 8000
+#     ./.venv/bin/shiny run app/src/main.py --port 8001
 #
 # Screenshot: HOME, plot tab "Plot C Resistance Class".
 deployment_type: filesystem

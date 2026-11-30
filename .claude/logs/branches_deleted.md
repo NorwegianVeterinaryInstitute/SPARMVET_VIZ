@@ -156,3 +156,10 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/no-plot-holder, tip a032159d (holder "No plot for this table", the Try sentence), merged into dev via batch-6 (ecb1f65b), 2026-11-30. Restore: git branch task/no-plot-holder a032159d
 - task/audit-tests-demo, tip e7b09347 (audit tests of the demo path), merged into dev via batch-6 (ecb1f65b), 2026-11-30. Restore: git branch task/audit-tests-demo e7b09347
 - task/flaky-tests, tip e0b686de (two flaky browser tests), merged into dev via batch-6 (ecb1f65b), 2026-11-30. Restore: git branch task/flaky-tests e0b686de
+
+## 2026-11-30, second: records after the merge of batch-7 into dev (merge commit a401cd5a; branches checked as ancestors of dev, then deleted with their worktrees)
+
+- task/batch-7, tip d845aa4c (review batch). Restore: git branch task/batch-7 d845aa4c
+- task/audit-drop-t1-t2, tip 28cb6b74 (drops at T1 and T2 tables, D-0878, D-0861, D-0358). Restore: git branch task/audit-drop-t1-t2 28cb6b74
+- task/register-s8, tip 11df92e5 (S8: an upload of other main data asks first in a dialog; M722, M723, M727, D-0720, D-0743, D-0746). Restore: git branch task/register-s8 11df92e5
+- task/demo-screens, tip 42a1178d (branded figshare deployment, logo plate, cheatsheet). Restore: git branch task/demo-screens 42a1178d

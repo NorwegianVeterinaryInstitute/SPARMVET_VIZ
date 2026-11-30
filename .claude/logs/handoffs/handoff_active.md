@@ -1,6 +1,15 @@
 # Handoff: active state (last update 2026-11-30)
 
-## OPEN STATE 2026-11-30, after the merge of batch-6 (merge commit ecb1f65b; read first; newest)
+## OPEN STATE 2026-11-30, after the merge of batch-7 (merge commit a401cd5a; read first; newest)
+
+- MERGED on `dev` as `a401cd5a` (2026-11-30, not pushed): `task/batch-7` (review batch) with `task/audit-drop-t1-t2` (drops at a T1 and T2 table shown, a refused join-key drop shown on screen with its reason, D-0878, D-0861, D-0358) and `task/register-s8` (S8: an upload of other main data asks first in a dialog with Cancel and Apply; Apply starts a new session and the earlier one is unchanged; D-0720, D-0743, D-0746); and `task/demo-screens` (`be92e4ac`: branded static deployment `config/deployment/demo/demo-vetinst-figshare.yaml`, logo plate, cheatsheet). Review `tmpAI/reports/batch-7_review.md`; merge `tmpAI/reports/batch-7_merge.md`. Branches deleted and logged in `.claude/logs/branches_deleted.md` (second section 2026-11-30).
+- DONE in `.claude/tasks/tasks.md`: AUDIT-DROP-T1-T2-1, HOME-DROP-KEY-REASON-1, SESSION-REGISTER-S8, BATCH-7-REVIEW. OPEN: FLAKY-SEED-PLACES `[sonnet/low]` (`app/tests/test_shiny_seed_places.py`, 2 tests time out on dev ecb1f65b too: pre-existing); QUESTIONS-BATCH-7-PROVISIONAL `[haiku/low]` (non-blocking: the S8 dialog words, the 10-second key notice, the lists in the review, to Eve after `FOR_EVE/QUESTIONS.md`).
+- RECORDS: the contract (section 2 table and the drop notes) and `session_register.md` (S8 built, PROVISIONAL dialog) and `current_limits.md` (upload of other main data) follow the built state.
+- WHAT RUNS: the full check for the commit "1. DEMO Minimum demo ready" (no result of it in these records yet).
+- NOT MERGED, waits for Eve's review: branch `task/cgmlst-recipe` (a recipe and two deployments for cgMLST). Its data is in USER_DIRECTORY (D-0882), not in the repo.
+- NEXT: (1) commit 1 "DEMO Minimum demo ready" and its tag, once the full check is green; (2) then the lanes of "Towards 2 - DEMO Improved" (D-0883).
+
+## OPEN STATE 2026-11-30, after the merge of batch-6 (merge commit ecb1f65b; read after the newest)
 
 - MERGED on `dev` as `ecb1f65b` (2026-11-30, not pushed): batch-6 (task/home-layout-demo: strip below the plots, mode control centred; task/no-plot-holder: holder "No plot for this table", the Try sentence; task/audit-tests-demo; task/flaky-tests). Branches deleted and logged in `.claude/logs/branches_deleted.md`.
 - DONE in `.claude/tasks/tasks.md`: HOME-NO-PLOT-NOTE-1, HOME-TABLE-STRIP-POSITION-1, HOME-MODE-CONTROL-CENTRE-1, HOME-TRY-SENTENCE-1 (all four demo tasks of batch-6).

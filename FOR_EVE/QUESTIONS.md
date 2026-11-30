@@ -146,6 +146,64 @@ Questions about the demo plan, the two demo sessions and the cgMLST demo recipe 
 
 ---
 
+## 0b. Towards 2 - DEMO Improved (2026-11-30)
+
+Your decision D-0883 (2026-11-30): the decided HOME and GALLERY items that were deferred to after the demo are built before it. The open points are below. Each one says what it blocks. The items that rewrite the demo path come last, and only with your yes. The task list is in `.claude/tasks/tasks.md`, section "Towards 2 - DEMO Improved".
+
+### Blocking
+
+- **H-1. Do the audit entry redesign and the audit log come in before the demo at all?**
+  - What. The redesign changes how a step is added: one reason per decision, "Confirm and add" one place at a time, a counter of written and pending places, removal per place, and a right panel per tier. The audit log records each place with the initials and the time. Both rewrite the demo walk. The new file names refuse your existing sessions (D-0823).
+  - Why it matters. The demo walk would change four days before the demo.
+  - Options. a. Yes: the last batch, only if merged by Friday 2026-12-04 18:00. b. No: after the demo.
+  - Recommendation. b, because the demo walk would change four days before the demo.
+  - Still open for this build: the mechanic of "User verified" and "Add" (line 69 of this file), the logs setting (Q-039), and the quotas (D-0682, Q-050 e).
+
+- **H-2. Full join follow in the lineage walk: before the demo?** (lineage item 15, LINEAGE-FULL-JOIN-FOLLOW-1)
+  - What. The lineage walk cannot follow a full join yet. The other key shows red, "cannot yet follow". A solution needs a study first (D-0844). It changes the key refusal that the demo shows (D-0452).
+  - Options. a. A study, then a solution, before the demo. b. After the demo.
+  - Recommendation. b. No solution is decided yet.
+
+- **H-3. A repeated id in the metadata doubles the rows of a data table (item 27).**
+  - What. The metadata is joined onto a data table with a left join. If the metadata holds one id twice, every row of that id is doubled. Nothing warns you. The measured case: 3 rows became 5 in the BLUEPRINT panel.
+  - Options. a. A warning in the red id block and in the id log (metadata only). b. The data check refuses the recipe. c. Nothing in the app; the guide tells the recipe maker to use the join's own uniqueness option (not verified).
+  - Recommendation. a, as the earlier HOME questions file recommends. It warns without refusing a recipe that may be right.
+
+- **H-4. The virulence count counts rows, not genes (item 28, VIRULENCE-GENES-SHAPE).**
+  - What. The virulence count counts the rows of the ResFinder join, not the genes. It changes a value in the recipe output, and the demo output was not checked for it.
+  - Options. Filter the rows to one row per gene, or keep a list column. Your review is still pending (GitHub issue #67, channel message M744).
+  - Recommendation. None: the task entry gives none.
+
+- **H-5. Several chosen places, and a better select and show in the lineage map (items 4 and 13).**
+  - What. When you choose several places in "Path of the data", there is no good way yet to show one of them. Selecting and showing on the map is also clunky.
+  - Options. A way chosen from the task entries (they name none yet), or a study with the user panel first.
+  - Recommendation. The study. The Show buttons stay for the demo (D-0868).
+
+- **H-6. What the heading of a column that mixes tiers says (item 14).**
+  - What. The map columns are levels, not tiers. One column can hold tier 1 of a joined table and tier 2 of an original table. The heading "Level N" does not say that.
+  - Options. a. The tiers present, for example "T1 + T2". b. Keep "Level N" for such a column only. c. No heading, only a hover text.
+  - Recommendation. a.
+
+- **H-7. Gallery axes, chart types and the axis labels of automatic plots (items 30, 31, 36).**
+  - What. Which labels, and on which examples. No picture changes without your yes for each example (D-0401, D-0732).
+  - Options. Decide the axes now with the examples you give, or after the demo.
+  - Recommendation. After the demo, unless you give the examples now. The axes study is already decided for after the demo (D-0830).
+
+- **H-8. The form in the step bar (item 10).**
+  - What. The condition form (column, operator, values, staged rows) sits in the Filters panel. Three options: a. leave it in the Filters panel; b. one form in the bar in both modes (this also changes Exploration); c. a two-phase mount (a round trip at each mode switch).
+  - Recommendation. a for the demo.
+
+### Not blocking
+
+The build goes on. Your answer can change the words later.
+
+- **N-1. Item 9: a table with plot data.** D-0808 says such a table shows its plot. D-0877, the later line, says that part stays not built. We follow D-0877. Confirm?
+- **N-2. Item 8: does HOME reopen the last session by itself after a reload?** D-0849 b says yes, after the demo. The session design page says it is not decided. We follow D-0849, the later line, and fix the page. Confirm? Item 8 is not in a lane until you confirm.
+- **N-3. Item 5: the tag of a joined table,** for example "= A + B + meta". Is this format fine?
+- **N-4. Session names are PROVISIONAL** (see Q-029). Old sessions are refused by the new format (see Q-050 e).
+- **N-5. Item 26: the note for ids that differ only by capitals or spaces.** Its wording is to be seen when it is built.
+- **N-6. Gallery was put after HOME (D-0580).** The Gallery text review now runs before the demo, in parallel, and each changed text is shown to you first. Is that fine?
+
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
 @eve : I had asked what was the plan for the next build - but you answered in short time perspective - Id like to know an approximate building timeline - for the big build to know what is left. My demo is next tuesday - I need to be ready during the week end (latest monday). So I need to know the big building blocks left. It seems to me you did a lot during the night. If most is already done we could add some fixes that were chosen after the demo.

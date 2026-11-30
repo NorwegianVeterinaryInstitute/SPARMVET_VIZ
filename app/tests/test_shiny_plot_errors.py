@@ -240,9 +240,13 @@ def test_the_export_panel_opens_and_the_bundle_says_the_plot_was_not_drawn(page:
         _wait_shiny(page)
     expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
     page.locator("#export_user_name").fill("autotest")
+    page.locator("#export_user_name").press("Tab")   # the change event of the field is sent now, not at the press on the button
     # the click must land on the settled link: no accordion still opening, no redraw of the panel under it
     page.wait_for_function("() => !document.querySelector('#nav_accordion .accordion-collapse.collapsing')", timeout=10_000)
     _wait_shiny(page, 30_000)
+    # the Export button is grey (class export-not-ready, a press on it is swallowed by design, D-0270) from each change of a field of the panel until the
+    # server has echoed the values it holds: click only on the settled button, a real condition of the page, not a time
+    page.wait_for_function("() => { const b = document.getElementById('export_bundle_download'); return !!b && !b.classList.contains('export-not-ready') && !b.hasAttribute('aria-disabled'); }", timeout=30_000)
     with page.expect_download(timeout=120_000) as info:
         page.locator("#export_bundle_download").click()
     z = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))

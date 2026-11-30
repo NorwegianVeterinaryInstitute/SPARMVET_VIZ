@@ -12,7 +12,7 @@ This module holds the small decisions around that, so that they can be tested wi
 - `others_chosen(chosen, shown_place)`: how many chosen places are not the one shown (the band says "First clicked shown, N other places not shown. Select individually to show.").
 - `band_lines(...)`: the words of the band above the preview.
 - `open_subtab_of(viewed)`: the open plot of Audit mode (the plot shown, "" while a table is shown), `plot_area_title(name)` and `table_shown_lines(name, plots)`: the words of the plot area; `table_shown_in_panel(place)` and `unlisted_pending_line(...)`: what the right panel needs.
-- `selection_problem(chosen, shown_place)`: "Show your selection first" when the places chosen do not include the place shown (item 9 of the brief; PROVISIONAL, see the handler for where it is asked).
+- `selection_problem(chosen, shown_place)`: the refusal "Nothing was tried." after the band wording (D-0803) when the places chosen do not include the place shown (item 9 of the brief; PROVISIONAL, see the handler for where it is asked).
 
 PROVISIONAL (the builder's words and choices; the owner reads them): every sentence below; that "Show selection" shows the first place clicked (header-strip question 4 says so; the browser keeps the
 order of the clicks).

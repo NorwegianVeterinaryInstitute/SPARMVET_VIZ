@@ -581,3 +581,21 @@ def test_the_export_and_the_view_apply_the_steps_they_are_given_a_key_drop_at_a_
     for column in ("sample_id", "year"):
         (written,) = all_audit_steps(audit_copy_for(REAL, [drop_step(column, reason="why")]).recipe)
         assert written.place == "T3:p1" and written.step["action"] == "polars_drop" and written.step["columns"] == [column]
+
+
+# ---------------------------------------------------------------------------------------------- D-0861: the refusal shows its reason and blocks nothing else
+
+def test_a_refused_key_drop_shows_the_reason_and_the_next_step_can_still_be_tried(monkeypatch):
+    """D-0358 stands, D-0861. HOME offers a drop only at the Result data (T3) of a plot, where the real rule refuses nothing, so the refusal is driven by the rule's own sentence
+    (`key_drop_sentence`, real) through a stand-in verdict for one column: the sentence is shown with "Nothing was tried."; the audit is not blocked: a drop of another column
+    is then tried. (As built, a refusal at a T1/T2 place comes only from `audit_copy.add_step`, tested in libs/utils/tests/test_key_drop.py.)"""
+    from app.tests.test_trial_panel_dependencies import _flush
+    sentence = "Cannot drop the column 'sample_id' at T3:p1: it is read as a join key by step 1 of T1:J. Use a row filter or a removal by key instead."
+    monkeypatch.setattr(key_drop.DropGate, "problem", lambda self, place, columns: sentence if "sample_id" in columns else None)
+    world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c != "sample_id"])
+    assert _nodes_of(world) == [] and world.trial.tried == []
+    assert world.notes[-1] == sentence + " Nothing was tried."
+    world.live.set("preview_col_selector", [c for c in COLUMNS if c != "source"])
+    world.live.set("step_try", 2)
+    _flush()
+    assert _nodes_of(world) == [("source", "T3:p1")]

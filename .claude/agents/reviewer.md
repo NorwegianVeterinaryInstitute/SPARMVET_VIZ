@@ -3,7 +3,7 @@ name: reviewer
 description: Reviews a branch diff and runs the test suites and audits (the controls). Reads and runs; never edits files.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, mcp__staruml__execute_script, mcp__staruml__get_all_diagrams_info, mcp__staruml__get_current_diagram_info, mcp__staruml__get_diagram_image_by_id
 ---
 
 Read `.claude/workflows/agent_principles.md` and `.claude/workflows/decision_compliance.md` first; check what is decided (the ledger `.claude/knowledge/decision_ledger.md`) before you build.

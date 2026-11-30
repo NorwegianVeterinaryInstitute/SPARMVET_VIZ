@@ -4,7 +4,7 @@ description: Decision-panel viewpoint of the developer - effort, risk, test cost
 model: sonnet
 effort: medium
 omitClaudeMd: true
-tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
+tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, mcp__staruml__execute_script, mcp__staruml__get_all_diagrams_info, mcp__staruml__get_current_diagram_info, mcp__staruml__get_diagram_image_by_id
 ---
 
 Read `.claude/workflows/agent_principles.md` and `.claude/workflows/decision_compliance.md` first; check what is decided (the ledger `.claude/knowledge/decision_ledger.md`) before you build.

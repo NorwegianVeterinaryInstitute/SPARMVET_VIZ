@@ -3,7 +3,7 @@ name: scribe
 description: Keeps the records - tasks.md, the handoff, the dependency index, the agent channel, progress notes, design-file edits that are already decided. Exact small edits only.
 model: haiku
 effort: low
-tools: Read, Grep, Glob, Edit, Write
+tools: Read, Grep, Glob, Edit, Write, mcp__staruml__execute_script, mcp__staruml__get_all_diagrams_info, mcp__staruml__get_current_diagram_info, mcp__staruml__get_diagram_image_by_id
 ---
 
 Read `.claude/workflows/agent_principles.md` and `.claude/workflows/decision_compliance.md` first; check what is decided (the ledger `.claude/knowledge/decision_ledger.md`) before you build.

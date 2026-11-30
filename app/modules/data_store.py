@@ -73,7 +73,7 @@ def path_of(store_root: Path, rel: str) -> Path:
     return Path(store_root).joinpath(*rel.split("/"))
 
 
-def _sha256_of(path: Path) -> str:
+def sha256_of(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
         for chunk in iter(lambda: handle.read(_CHUNK), b""):
@@ -88,7 +88,7 @@ def put(store_root: Path, source: Path, original_name: str, suffix: str) -> tupl
     first written to a temporary file in its folder and then put in place in one step, so a copy that fails midway leaves no partial file and two tabs that keep
     the same bytes at the same moment both end with the one complete copy. `suffix` is the format of the file the table is read from (".tsv" or ".parquet")."""
     root = Path(store_root)
-    sha = _sha256_of(Path(source))
+    sha = sha256_of(Path(source))
     rel = stored_rel(sha, suffix)
     target = path_of(root, rel)
     stored = SessionFile(path=target, rel=rel, sha256=sha, original_name=original_name)
@@ -228,7 +228,7 @@ def stored_data_problem(register: Mapping, store_root: Path) -> str | None:
         rec = _record_of(register, table)
         if not stored.path.is_file():
             gone.append(f"{table} ({sr.file_words(rec)})")
-        elif _sha256_of(stored.path) != stored.sha256:
+        elif sha256_of(stored.path) != stored.sha256:
             changed.append(f"{table} ({sr.file_words(rec)})")
     if not gone and not changed:
         return None

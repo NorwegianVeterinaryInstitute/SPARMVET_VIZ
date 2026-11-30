@@ -3275,6 +3275,7 @@ def define_server(input, output, session, *,
         data_refresh_trigger=data_refresh_trigger,
         notification_log=notification_log,
         home_state=home_state,
+        session_manager=session_manager,
     )
 
 

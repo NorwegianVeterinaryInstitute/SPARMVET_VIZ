@@ -1,5 +1,13 @@
 # Handoff: active state (last update 2026-11-30)
 
+## OPEN STATE 2026-11-30, latest of the day (read first; newest)
+
+- MERGED on `dev` as `bf408553` (2026-11-30, not pushed): `task/lib-test-copies` (RECIPES-CONSOLIDATE-ST22 part 2, slice 2; tip 32065f19, branch deleted and logged). Library tests use their own data; shipped-recipe tests moved to `app/tests`; no test lost.
+- LEDGER FORMAT REPAIRED: D-0852 had "Exploration | Audit" inside its decision field (11 fields); now "Exploration / Audit", content unchanged. D-0837 to D-0869 checked: 10 fields each.
+- RUNNING: `task/home-layout-demo` (builder), `task/flaky-tests` (builder). BUILT, WAITING FOR ONE BATCH REVIEW: `task/no-plot-holder`, `task/audit-tests-demo`.
+- WAITS FOR EVE (`FOR_EVE/QUESTIONS.md`): Q-047, Q-048 (the testing/ move; slices 3 and later wait), Q-049 (drops at T1/T2), and the older BLUEPRINT, TEST_LAB, sessions and tests items. Q-046 confirm still open (D-0864 PROVISIONAL).
+- AFTER THE DEMO: LIB-TESTS-APP-IMPORTS `[sonnet/low]` (tasks.md): library tests that import `app.modules`, and two debug scripts that default to shared app data.
+
 ## OPEN STATE 2026-11-30, second answers of Eve (read first; newest)
 
 - SECOND ANSWERS OF EVE 2026-11-30 (FOR_EVE/QUESTIONS.md, commit c9a47c8d) RECORDED in the ledger: D-0860 (the three before-demo requests yes; source table read-only after the demo), D-0861 (drop of a join key stays refused, D-0358; replaces D-0843, the rest of the audit not blocked), D-0862 (names from an unpivot plain; colour meaning reviewed after the demo), D-0863 (filters follow the column types), D-0864 (Q-046 reading, AGENT, PROVISIONAL), D-0865 (wording 2 for an empty column; the dialog gets the recipe's missing-value list), D-0866 (list order = data flow), D-0867 (empty plot holder "No plot for this table"), D-0868 (Show buttons kept for the demo).

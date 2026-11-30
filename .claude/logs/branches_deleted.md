@@ -144,3 +144,7 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/batch-5, tip 504affc5 (merge into the review batch). Restore: git branch task/batch-5 504affc5
 - task/whole-range-line, tip c16ced05 (the range line follows every value, HOME-WHOLE-DECIMAL-1 follow-up; merged into batch-5). Restore: git branch task/whole-range-line c16ced05
 - task/demo-words-comments, tip bbc1ee85 (DEMO-WORDS-STALE-COMMENTS; merged into batch-5). Restore: git branch task/demo-words-comments bbc1ee85
+
+## 2026-11-30, records after the merge of lib-test-copies into dev (merge commit bf408553)
+
+- task/lib-test-copies, tip 32065f19 (merged into dev in bf408553, 2026-11-30; library tests use their own data, D-0801 slice 2). Restore: git branch task/lib-test-copies 32065f19

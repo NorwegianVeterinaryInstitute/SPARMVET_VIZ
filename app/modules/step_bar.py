@@ -28,7 +28,8 @@ TRY_BUTTON = "Try"
 NEEDS_CONDITION = "Add a condition row first (in the Filters panel on the left: column, operator, value, then + Add), then press Try."
 CONDITION_HINT = "No condition yet. Build it in the Filters panel on the left (column, operator, value, then + Add)."
 CONDITION_EDIT_HINT = "To change it, remove a row or reset in the Filters panel on the left."
-NEEDS_T3_FOR_DROP = "Columns are dropped at the Result data (T3) of a plot: show a plot's Result data in Path of the data first."
+NEEDS_PLACE_FOR_DROP = "Show a table or a plot's Result data (T3) in Path of the data first: columns are dropped at the item shown."   # PROVISIONAL (D-0878: a drop is offered at T1, T2 and T3)
+DROP_PLACE_PREFIXES = ("T1:", "T2:", "T3:")                  # the places a column drop is offered at (D-0878); the metadata is never a place (D-0632)
 NEEDS_DESELECTED = "Deselect the columns to drop in the column chooser below the bar, then press Try."
 
 
@@ -54,11 +55,11 @@ def drop_words(columns: Sequence[str]) -> str:
 def try_state(kind: str, n_rows: int, shown_place: Optional[str], column_names: Sequence[str], selection: Any) -> Tuple[bool, str, Tuple[str, ...]]:
     """(enabled, why not, the columns to drop) for the button Try of the bar. Never a silent grey: when the button is off the second item says why in one plain sentence.
 
-    A condition needs at least one staged row. A drop needs the Result data (T3) of a plot to be the item shown (the place a drop was always offered at, PROVISIONAL) and at least one column
-    deselected in the column chooser."""
+    A condition needs at least one staged row. A drop needs a place to be the item shown (a table at T1 or T2, or the Result data (T3) of a plot; D-0878) and at least one column deselected in
+    the column chooser."""
     if kind == KIND_DROP:
-        if not shown_place or not str(shown_place).startswith("T3:"):
-            return False, NEEDS_T3_FOR_DROP, ()
+        if not shown_place or not str(shown_place).startswith(DROP_PLACE_PREFIXES):
+            return False, NEEDS_PLACE_FOR_DROP, ()
         columns = tuple(drops_from_selection(list(column_names), selection))
         if not columns:
             return False, NEEDS_DESELECTED, ()

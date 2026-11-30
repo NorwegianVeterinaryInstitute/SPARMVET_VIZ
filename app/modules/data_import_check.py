@@ -256,13 +256,17 @@ def keep_all(verdicts: Iterable[Verdict], store_root: Path) -> list:
     return kept
 
 
-def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], store_root: Path) -> ImportOutcome:
+def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], store_root: Path, verdicts: list[Verdict] | None = None) -> ImportOutcome:
     """One Apply of the Data Import panel: check every file, keep them all in the store only if every one is accepted, and make this view read them.
 
     The per-session mapping of the recipe gets, for every table of each kept file (the assigned table and the tables that share its usual file), the copy
     kept; the other tables of the mapping stay as they were. A copy that cannot be made does not raise: the outcome carries `write_error` and nothing is kept
-    or mapped."""
-    verdicts = check_candidates(orchestrator, recipe_id, candidates)
+    or mapped.
+
+    `verdicts` (S8): the verdicts of a check the caller already made on these very candidates (the handler checks first, to tell the user what an Apply of other main data
+    does before anything is kept); without it the check is made here. Either way nothing is kept unless every file passed."""
+    if verdicts is None:
+        verdicts = check_candidates(orchestrator, recipe_id, candidates)
     if not all(v.ok for v in verdicts):
         return ImportOutcome(verdicts)
     try:

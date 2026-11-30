@@ -19,7 +19,7 @@ What a person does and sees, on the demo `1_test_data_ST22_dummy` (Exploration i
 - Show of a table: no figure, a note that says it is a table and names the plots built from it, no Compare switch; showing a plot again brings both back;
 - the right panel names the item shown and lists the steps written at that table or above it; for a plot the steps it is built from;
 - a step added (Try, then Add to audit pipeline) goes to the plot SHOWN (which was not the tab of Exploration), and not to the tab's plot;
-- a table shown offers a Try on a staged condition, but no drop (a drop is tried at a plot's Result data (T3)) (no plot is open);
+- a table shown offers a Try on a staged condition and a drop of deselected columns (D-0878: a drop is offered at T1 and T2 as well as at a plot's Result data (T3));
 - a restored session opens in Audit mode with the open plot of the tab shown.
 
 Mutation index (each seen failing): MUTATION C1 `_audit_default_plot` and the open plot ignore the shown item (the first test of Show); MUTATION C2 `_sync_open_plot` writes the tab of Exploration
@@ -186,8 +186,8 @@ def test_a_table_no_plot_reads_says_that_no_plot_is_built_from_it(ready: Page):
 
 
 @NEEDS_AUDIT
-def test_a_table_shown_offers_a_condition_try_and_no_drop_and_the_plot_shown_offers_both(ready: Page):
-    """The one button Try of the step bar: with a table shown a column drop is refused in a plain line (it is tried at the Result data (T3) of a plot only); with the plot's Result data shown it is offered."""
+def test_a_table_shown_offers_a_condition_try_and_a_drop_and_the_plot_shown_offers_both(ready: Page):
+    """The one button Try of the step bar: with a table shown a column drop is offered once a column is deselected (D-0878); with the plot's Result data shown it is offered too."""
     from app.tests.browser_view import choose_kind
     page = ready
     _enter_audit(page)
@@ -196,7 +196,7 @@ def test_a_table_shown_offers_a_condition_try_and_no_drop_and_the_plot_shown_off
     expect(page.locator("#filter_controls_ui")).to_contain_text("press Try", timeout=15_000)
     choose_kind(page, "drop")
     expect(page.locator("#step_try")).to_be_disabled(timeout=15_000)
-    expect(page.locator(".spv-stepbar-why")).to_contain_text("Result data (T3) of a plot", timeout=15_000)
+    expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)      # offered at a table too; nothing deselected yet
     show_place(page, "T3:mlst_bar", keep_chosen=False)
     expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)      # offered; nothing deselected yet
     page.evaluate("() => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(Object.keys(s.options)[0]); }")

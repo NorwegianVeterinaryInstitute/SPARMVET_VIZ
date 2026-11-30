@@ -55,7 +55,7 @@ from app.modules.audit_add import (ADD_LABEL, REASON_LABEL, REASON_PLACEHOLDER, 
 from app.modules.audit_places import nodes_signature
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused, now_iso
-from app.modules.step_bar import fold_summary, kind_of_input
+from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary, kind_of_input
 from app.modules.audit_try import (DISCARD_LABEL, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
                                    trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of)
 from app.modules.notification_utils import make_notifier
@@ -202,11 +202,11 @@ def define_trial_server(input, output, session, *,
 
     def _try_drop():
         """FLOW-3: the column drop is tried like a condition (the one way to create a step). The columns to drop are the ones the column chooser of the table shown does NOT select; the drop is
-        written at the places of the trial (the Result data (T3) of a plot is shown, as the drop was always offered; the other places chosen in Path of the data too, D-0669). A column a join
+        written at the places of the trial (the item shown: a table at T1 or T2, or the Result data (T3) of a plot, D-0878; the other places chosen in Path of the data too, D-0669). A column a join
         step later reads as a key is refused BY PLACE (D-0358, D-0371: `utils.key_drop`), with the sentence of the rule, before anything is computed."""
         shown = shown_place()
-        if not shown or not str(shown).startswith("T3:"):
-            _notify("A column drop is tried on the Result data (T3) of a plot: show a plot's Result data in Path of the data first. Nothing was tried.", type="warning", duration=8)
+        if not shown or not str(shown).startswith(DROP_PLACE_PREFIXES):
+            _notify(NEEDS_PLACE_FOR_DROP + " Nothing was tried.", type="warning", duration=8)
             return
         names = [name for name, _ in (columns_at(shown) or ())]
         to_drop = drops_from_selection(names, safe_input(input, "preview_col_selector", None))

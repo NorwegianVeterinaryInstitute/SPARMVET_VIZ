@@ -73,7 +73,7 @@ def test_a_column_is_dropped_at_a_t1_table_from_the_bar_end_to_end(ready: Page):
     expect(page.locator(".spv-trial-panel")).to_contain_text("drops 1 column", timeout=60_000)
     add_to_pipeline(page, "no one reads the overlap of this table", expected_places=1)
     expect(page.locator("#audit_sidebar")).to_contain_text("Drop Column", timeout=20_000)
-    expect(page.locator("#shown_band_ui")).to_contain_text("audited", timeout=30_000)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied", timeout=30_000)
     wait_shiny(page)
     assert COLUMN not in header_names(page), "the preview shows the audited table: the column is gone"
     assert "gene" in header_names(page), "the other columns are still there"

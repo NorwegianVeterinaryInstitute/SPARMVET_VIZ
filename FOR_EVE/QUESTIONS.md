@@ -84,11 +84,12 @@ Counts (2026-11-30, after Eve's answers of 2026-11-30): group 1 = 0 open, HOME =
 
 **Your requests before the demo (your rule: nothing new before the demo, D-0800).** Each one is small. Please answer yes or no to each. Estimates are from the code reading; none is built.
 
-1. Move "Table to view" below the plot area, just above "Data Preview". Estimate: small (one element moves; two position tests need their order changed). Proposed: yes, before the demo (D-0851).
-2. Centre the control "Exploration | Audit" vertically in the banner, and centre its text (it looks right-aligned now). Estimate: small; the cause is not yet checked in a browser. Proposed: yes, before the demo (D-0852).
-3. Show the sentence "Try is a test. To apply, press Add." on the screen. Estimate: small (D-0837). Proposed: yes, before the demo.
-4. Make a source table viewable read-only from the lineage, with no step possible there. Estimate: medium (D-0842). Proposed: after the demo.
-
+1. Move "Table to view" below the plot area, just above "Data Preview". Estimate: small (one element moves; two position tests need their order changed). Proposed: yes, before the demo (D-0851). @eve : ok before demo
+2. 
+3. Centre the control "Exploration | Audit" vertically in the banner, and centre its text (it looks right-aligned now). Estimate: small; the cause is not yet checked in a browser. Proposed: yes, before the demo (D-0852). @eve : ok before demo
+4. Show the sentence "Try is a test. To apply, press Add." on the screen. Estimate: small (D-0837). Proposed: yes, before the demo. @eve : ok before demo
+5. Make a source table viewable read-only from the lineage, with no step possible there. Estimate: medium (D-0842). Proposed: after the demo.
+@eve : ok after demo (we can review if we are finished earlier)
 ---
 
 ## 2. HOME
@@ -101,6 +102,7 @@ Counts (2026-11-30, after Eve's answers of 2026-11-30): group 1 = 0 open, HOME =
 - **What changes.** A drop of a key that a later join needs can make that join fail or change its rows. The error would show only in the plots built from it, after the drop is made.
 - **Your question.** Is that what you meant? (a) Allowed, with the reason shown (as recorded now). (b) Refused, with the reason shown, as before (D-0358).
 - **Waits for it.** The rule for drops of join keys. Nothing else is decided on it.
+- @eve : now I understand better - if a step needs the column after we cannot drop. But my point is that we can add other steps in audit - that it does not block the full audit. So I think it should be as before (D-0358)
 
 ### Q-018 c. Names created by an unpivot: plain or grey?
 - **What you see today.** The lineage list and map show no colour for names made by an unpivot; the names appear only in the text of a node. The legend that explains the colours is not on the screen yet (after the demo, D-0854).
@@ -109,29 +111,41 @@ Counts (2026-11-30, after Eve's answers of 2026-11-30): group 1 = 0 open, HOME =
 - **Your question.** What should names made by an unpivot look like: (a) plain, with the warning on the drop (proposed), or (b) grey, with a reason?
 - **Waits for it.** The colour rule for these names.
 
+@eve : a plain. I think we will need to review our coloring meaning and symbols also after the demo - The tiers are in columns - id rather use the coloring to indicate eg. risky places or so or that contains steps that can be followed. 
+
 ### Q-018 f and Q-046. Whole numbers: one kind, or Polars types?
 - **Your answer so far (recorded).** Treat types as Polars does. Inform the user; do not decide for the data preparation. The app may suggest a change of the recipe to an integer type.
 - **Today.** The filter form treats every whole number (Int32, Int64, and so on) as one kind, and says "another type" only when the kind differs. The check whether a condition fits a place already compares the exact Polars type text: an Int32 column and an Int64 condition are refused there with "another type". So the two rules differ.
 - **Example.** In the demo recipe the metadata year is declared as a decimal (Float64). Its values are whole years stored as decimals (2024.0). The filter form shows them as 2024 (D-0812); the stored value stays 2024.0.
 - **No suggestion yet.** No text in the app suggests an integer type today.
 - **Question 1 (Q-018 f).** Should the filter form follow Polars types too, or keep one kind for whole numbers? (a) Keep one kind for whole numbers in the form (proposed; a decimal is still refused for whole-number columns). (b) Use the exact Polars type in the form, as the step check does.
+@eve : the filter follow the types of the recipe. As long as the user can make correct choices, it does not matter for the user if it shows 2024 while the value is be 2024.0 Int32 or Int64 ... do you understand the difference ? for a user 2024 is 2024.0. What is important is that the filters are treated according to the types of the columns
+
 - **Question 2 (Q-046).** Your remark said the whole-number display is "logic following of the previous answer". Which reading do you mean? (a) Only in the Filters dialog, as the decision's topic says (recommended before the demo). (b) Also in the data preview table and the band above it (only if you see "2024.0" in the preview during your test).
+
+@eve Data preview should show correct type - I still do not understand what the problem is. 
 
 ### Q-018 g. The words when no value is counted as missing
 - **Today.** In this recipe no text counts as missing (its list of missing-value text is empty), so empty text is kept as text. The filter dialog says "No row has a missing value in <column>." The dialog does not know the recipe's list of missing-value text; that list is not passed to it.
 - **Two generic wordings (proposed, not decided).** (1) "No row has no value in {column}. Empty text in {column} is kept as text: the recipe counts as missing only {null_values}." (2) "Empty {column}: {n} rows, not counted as missing. Treated as {null_values, or 'text'} in this recipe."
 - **Your question.** Which one do you choose, or what would you write? Wording 2 is close to your own template ("Empty <column> without missing. Treated as <xx> missing"); it needs the recipe's list passed to the dialog first.
 - **Waits for it.** Your choice of words; then the dialog gets the recipe's list.
+@eve (2) 
+
+
 
 ### Q-018 m. The order of the lines in the list
 - **Today.** The list follows the data flow: a table comes before the tables built from it, and the plots come last. The chosen place has a dark ring and the word "shown". The code has no other order, and no decision sets the order. (The ledger line M324 that was cited is about the export warning, not about line order.)
 - **Example, demo recipe.** MLST_Metadata has a first stage (the join with the metadata) and a second stage (keeps 2023 to 2025, adds an era), then the plot that reads it. The list shows: the MLST source table, MLST_Metadata first stage, MLST_Metadata second stage, then the plot. If you choose the second stage to write a condition on year, that line is the marked one, in that order.
 - **Your question.** In this example, which order do you want? (a) The data flow, as now (proposed). (b) The chosen place first. (c) Something else.
+@eve : a) data flow - worse case we change after the demo. 
 
 ### Q-045 follow-up. Where a table appears when it has no plot
 - **Your points are recorded (D-0850).** A table is a result in itself; a plot is one way to show the data it holds.
 - **What you see today.** When you show such a table in Audit mode, the table is in the Data Preview below the plot area. The plot area above it shows a short note; today the note reads "No figure: <name> is a table ...", and your words "No plot for this table" are not on the screen yet (D-0808).
 - **Your question.** Is that enough? (a) Keep the table below, with the note, and change the note to your words. (b) An empty plot holder with the sentence "No plot for this table", and the table below it (proposed: your own idea of an empty holder).
+
+@eve : as long as its clear and we can see the table. - Id go for b though - it shows there is no plot (that its not an error)
 
 ### Show buttons (Audit mode, several places chosen)
 - **What you see.** Each chosen place has its own Show button, and one button "Show selection". "Show selection" shows the first place you clicked.
@@ -139,6 +153,8 @@ Counts (2026-11-30, after Eve's answers of 2026-11-30): group 1 = 0 open, HOME =
 - **Old dialog?** I found no part of the old dialog left in the code.
 - **Your wish.** A better way to select and show on the map, after the demo (D-0855).
 - **Your question.** Keep it as it is for the demo? Yes or no.
+
+@eve : yes we might want to have a better way to show - we can keep that for after the demo. 
 
 ---
 

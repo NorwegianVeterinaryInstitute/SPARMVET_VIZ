@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parents[2]
 TESTED_ELSEWHERE = {"202612_demo_deployment.yaml"}
 SHIPPED = sorted(p for p in (REPO / "config" / "deployment").glob("*/*.yaml")
                  if not p.name.endswith("_template.yaml") and p.name not in TESTED_ELSEWHERE)
-CUSTOMIZED = {"demo/demo-vetinst.yaml", "demo/web-demo.yaml"}
+CUSTOMIZED = {"demo/demo-vetinst.yaml", "demo/demo-vetinst-figshare.yaml", "demo/web-demo.yaml"}
 DEFAULT_CSS = "config/ui/theme.css"
 
 

@@ -12,7 +12,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 from playwright.sync_api import Page
 
 from app.tests import gate_stage as g
-from app.tests.browser_view import set_mode
+from app.tests.browser_view import open_plot, set_mode
 from app.tests.gate_stage import wait_shiny
 from app.tests.test_opening_browser import built_lines, store_state
 
@@ -26,10 +26,7 @@ def test_user_actions_after_the_opening_build_nothing(page: Page, tmp_path, monk
         stored, built = store_state(g.WORK), built_lines(log)
         assert stored and built, "the opening built and stored the tables"
 
-        page.locator(".nav-link:has-text('AMR')").first.click()
-        wait_shiny(page, 60_000)
-        page.locator("#dynamic_tabs .nav-link:has-text('MLST Bar')").first.click()
-        wait_shiny(page, 60_000)
+        open_plot(page, "mlst_bar")   # by id: the group of a plot is found from the page, whatever the order of the groups
         # the waits are long: under the load of a parallel run a redraw can take more than the 10 s of `browser_view`
         for radio in ("#data_view input[value=T1]", "#data_view input[value=T2]", "#data_view input[value=SRC]", "#data_view input[value=T3]"):
             page.locator(radio).check(force=True)

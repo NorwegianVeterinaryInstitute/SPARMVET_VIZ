@@ -21,7 +21,8 @@ CATALOGS = checker_catalogs()
 
 
 def test_there_are_recipes_to_check():
-    assert len(RECIPES) >= 14
+    # exact count: 12 since the three recipes of the ST22 consolidation were dropped (RECIPES-CONSOLIDATE-ST22, 2026-11-29)
+    assert len(RECIPES) == 12
 
 
 @pytest.mark.parametrize("path", RECIPES, ids=[f"{p.parent.name}/{p.stem}" for p in RECIPES])
@@ -59,7 +60,8 @@ def _missing_descriptions(path, base=None):
 
 
 def test_there_are_pipelines_to_check():
-    assert len(PIPELINES) == 7
+    # 4 pipelines since 2_..., demo_abromics and 1_Abromics were dropped into 1_test_data_ST22_dummy (2026-11-29)
+    assert len(PIPELINES) == 4
 
 
 @pytest.mark.parametrize("path", PIPELINES, ids=[p.stem for p in PIPELINES])

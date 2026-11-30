@@ -44,7 +44,7 @@ RECIPES = _with_metadata()
 
 def test_recipes_with_a_metadata_table_are_found():
     names = {p.name for p in RECIPES}
-    assert {"2_test_data_ST22_dummy.yaml", "demo_abromics.yaml", "figshare_integration.yaml"} <= names and len(RECIPES) >= 10
+    assert {"1_test_data_ST22_dummy.yaml", "figshare_integration.yaml"} <= names and len(RECIPES) >= 8
 
 
 @pytest.mark.parametrize("path", RECIPES, ids=lambda p: str(p.relative_to(ROOT)))

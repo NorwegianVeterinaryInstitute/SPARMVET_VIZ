@@ -256,7 +256,7 @@ scalars (`theme`, `facet_by`, `palette`, `target_dataset`), `labels`, `guides`, 
 passthrough for gallery taxonomy / author notes.
 
 ```yaml
-{{< include ../../config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml >}}
+{{< include ../../config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml >}}
 ```
 
 ### Why `factory_id` was removed cleanly

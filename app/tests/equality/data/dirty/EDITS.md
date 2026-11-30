@@ -12,43 +12,49 @@
 - two phenotypes written in different case and with spaces (one class): sample `29208527`
 - one of two phenotypes missing: sample `20545497`
 - only ResFinder row is below the identity threshold (sample gone from the table): sample `13139213`
+- three antimicrobial categories added (multi-resistant): sample `40165219`
+- two categories and two unknown[...] values added (not multi-resistant): sample `73933383`
+- a drug that is not in the reference table added: sample `87128979`
 
 ## Rows (line number in the written file, header is line 1)
 - ResFinder row 11 of the file (the only row of the sample, identity 80): sample `13139213`
 - ResFinder rows 19 and 20: phenotype `Kanamycin` and ` kanamycin ` (one class)
 - ResFinder rows 17 and 18: phenotype `tetracycline` and an empty one
-- ResFinder row 37 of the file (identity exactly 90 (tie at the threshold)): sample `40165219`
-- ResFinder row 30 of the file (identity exactly 90 (second tie)): sample `93342950`
-- ResFinder row 12 of the file (identity just below 90): sample `50677095`
-- ResFinder row 7 of the file (identity just above 90): sample `51573804`
-- ResFinder row 45 of the file (overlap exactly 60 (tie)): sample `16632098`
-- ResFinder row 70 of the file (overlap exactly 60 (second tie)): sample `25542390`
-- ResFinder row 42 of the file (overlap just below 60): sample `16632098`
-- ResFinder row 15 of the file (overlap just above 60): sample `82707226`
-- ResFinder row 69 of the file (identity missing): sample `83352530`
-- ResFinder row 46 of the file (overlap missing): sample `16632098`
-- ResFinder row 67 of the file (identity is NaN): sample `61096143`
-- ResFinder row 64 of the file (overlap is NaN): sample `12244317`
-- ResFinder row 60 of the file (identity with spaces): sample `36314917`
-- ResFinder row 61 of the file (sample_id missing (left key of the join)): sample `73933383`
-- ResFinder row 32 of the file (gene missing): sample `70113871`
-- ResFinder row 33 of the file (phenotype in capitals): sample `70113871`
+- ResFinder row 14 of the file (identity exactly 90 (tie at the threshold)): sample `82707226`
+- ResFinder row 12 of the file (identity exactly 90 (second tie)): sample `50677095`
+- ResFinder row 7 of the file (identity just below 90): sample `51573804`
+- ResFinder row 45 of the file (identity just above 90): sample `16632098`
+- ResFinder row 42 of the file (overlap exactly 80 (tie)): sample `16632098`
+- ResFinder row 16 of the file (overlap exactly 80 (second tie)): sample `93593215`
+- ResFinder row 46 of the file (overlap just below 80): sample `16632098`
+- ResFinder row 69 of the file (overlap just above 80): sample `83352530`
+- ResFinder row 65 of the file (identity missing): sample `12244317`
+- ResFinder row 66 of the file (overlap missing): sample `63661633`
+- ResFinder row 32 of the file (identity is NaN): sample `70113871`
+- ResFinder row 33 of the file (overlap is NaN): sample `70113871`
+- ResFinder row 13 of the file (identity with spaces): sample `82707226`
+- ResFinder row 38 of the file (sample_id missing (left key of the join)): sample `76406824`
+- ResFinder row 48 of the file (gene missing): sample `36428015`
+- ResFinder row 39 of the file (phenotype in capitals): sample `16632098`
 - ResFinder: 2 rows appended for sample `99999991`, which is not in the metadata
-- PlasmidFinder row 37 of the file (identity exactly 90 (tie)): sample `50677095`
-- PlasmidFinder row 96 of the file (identity exactly 90 (second tie)): sample `16632098`
-- PlasmidFinder row 122 of the file (identity just below 90): sample `87128979`
-- PlasmidFinder row 97 of the file (identity just above 90): sample `16632098`
-- PlasmidFinder row 47 of the file (overlap exactly 60 (tie)): sample `20545497`
-- PlasmidFinder row 146 of the file (overlap just below 60): sample `75442817`
-- PlasmidFinder row 13 of the file (overlap just above 60): sample `80700308`
-- PlasmidFinder row 115 of the file (identity missing): sample `49994085`
-- PlasmidFinder row 4 of the file (overlap missing): sample `32557144`
-- PlasmidFinder row 100 of the file (overlap is NaN): sample `43436587`
-- PlasmidFinder row 154 of the file (plasmid name missing (fill column of the plot)): sample `61096143`
-- PlasmidFinder row 82 of the file (plasmid name with spaces): sample `70113871`
-- PlasmidFinder row 90 of the file (plasmid name in lower case): sample `76406824`
-- PlasmidFinder row 101 of the file (sample_id missing (left key of the join)): sample `43436587`
-- PlasmidFinder row 109 copied as a last row (an exact repeated row)
+- ResFinder: 3 rows appended for sample `40165219`: ampicillin, Tetracycline and ` GENTAMICIN ` (three categories, so multi-resistant; the case and the spaces of the drug name do not matter)
+- ResFinder: 4 rows appended for sample `73933383`: sulfisoxazole, trimethoprim and two `unknown[...]` values (two categories and two non-detections: not multi-resistant)
+- ResFinder: 3 rows appended for sample `87128979`: kanamycin, tetracycline and Amikacin (a drug that is not in the reference table: two categories, one hit with no category)
+- PlasmidFinder row 162 of the file (identity exactly 90 (tie)): sample `25542390`
+- PlasmidFinder row 46 of the file (identity exactly 90 (second tie)): sample `93593215`
+- PlasmidFinder row 142 of the file (identity just below 90): sample `52364446`
+- PlasmidFinder row 13 of the file (identity just above 90): sample `80700308`
+- PlasmidFinder row 161 of the file (overlap exactly 80 (tie)): sample `25542390`
+- PlasmidFinder row 112 of the file (overlap just below 80): sample `99275906`
+- PlasmidFinder row 4 of the file (overlap just above 80): sample `32557144`
+- PlasmidFinder row 97 of the file (identity missing): sample `16632098`
+- PlasmidFinder row 150 of the file (overlap missing): sample `12244317`
+- PlasmidFinder row 81 of the file (overlap is NaN): sample `93342950`
+- PlasmidFinder row 89 of the file (plasmid name missing (fill column of the plot)): sample `76406824`
+- PlasmidFinder row 98 of the file (plasmid name with spaces): sample `16632098`
+- PlasmidFinder row 106 of the file (plasmid name in lower case): sample `36428015`
+- PlasmidFinder row 90 of the file (sample_id missing (left key of the join)): sample `76406824`
+- PlasmidFinder row 26 copied as a last row (an exact repeated row)
 - PlasmidFinder: 2 rows appended for sample `99999992`, which is not in the metadata
 
 ## Metadata-only samples (kept from the shipped data)

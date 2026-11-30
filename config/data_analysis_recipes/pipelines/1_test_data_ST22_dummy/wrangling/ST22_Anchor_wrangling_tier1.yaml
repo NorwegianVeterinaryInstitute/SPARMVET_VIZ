@@ -46,4 +46,4 @@ steps:
       predicted_phenotype: phenotype
     strict: true
   - action: polars_select
-    exprs: ["sample_id", "source", "year", "country", "sequence_type", "serotype", "Selected_Virulence_Genes", "VF_protein", "gene", "status", "phenotype"]
+    exprs: ["sample_id", "source", "year", "country", "sequence_type", "serotype", "Selected_Virulence_Genes", "VF_protein", "gene", "identity", "overlap", "status", "phenotype"]

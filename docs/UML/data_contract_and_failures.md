@@ -69,7 +69,7 @@ A data-vs-contract problem shows you exactly where it is and, when the app can g
 probably meant:
 
 ```
-demo_abromics.yaml: data_schemas.MLST: dataset cannot be loaded: Column(s) ['sequence_type'] declared in
+1_test_data_ST22_dummy.yaml: data_schemas.MLST: dataset cannot be loaded: Column(s) ['sequence_type'] declared in
 input_fields for 'MLST' not found in the source file (expected file headers: ['Sequence Typ']).
 Tip: The file header must match original_name exactly (spelling and case); the slug is used when no
 original_name is given. Correct original_name, or remove the declaration.

@@ -715,7 +715,7 @@ def test_on_every_recipe_of_the_golden_baseline_a_copy_with_no_step_reuses_every
 
 def test_the_real_case_of_slice_a_gives_the_same_numbers_in_the_new_form(tmp_path):
     """Slice A (first form, the step at the end of `steps`) measured on `1_test_data_ST22_dummy`: one filter at tier 1 of `Summary` that keeps 221 of the 623
-    rows: 26 of 28 tables reused, 2 built, 1 of 17 plots affected (`phenotype_genome_length_fragmentation`), the original's stored tables byte-identical;
+    rows: 28 of 30 tables reused, 2 built, 1 of 20 plots affected (`phenotype_genome_length_fragmentation`), the original's stored tables byte-identical (26 of 28 tables and 17 plots until RECIPES-CONSOLIDATE-ST22, 2026-11-29: PlasmidFinder, its join and the look-up table were added, Detailed_summary removed, three plots added: still 2 built and 1 affected);
     after removing the step nothing is built and no plot is affected. The same numbers are asked of the second list."""
     recipe_id = "1_test_data_ST22_dummy"
     orch = DataOrchestrator(PIPELINES, RAW_DATA)
@@ -727,8 +727,8 @@ def test_the_real_case_of_slice_a_gives_the_same_numbers_in_the_new_form(tmp_pat
     run = run_audit(orch, recipe_id, audit.recipe, anchors, audit_dir)
     stored = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(anchors.glob("*.parquet"))}
     assert pl.read_parquet(run.tables["Summary"].t1_path).height == 221 and pl.read_parquet(anchors / "Summary.parquet").height == 623
-    assert len(run.tables) == 28 and len(run.plots) == 17
-    assert sum(1 for t in run.tables.values() if t.t1 == FROM_ORIGINAL and t.t2 in (FROM_ORIGINAL, NONE)) == 26
+    assert len(run.tables) == 30 and len(run.plots) == 20
+    assert sum(1 for t in run.tables.values() if t.t1 == FROM_ORIGINAL and t.t2 in (FROM_ORIGINAL, NONE)) == 28
     assert sorted(run.built_tables) == ["Summary T1", "Summary_phenotype_length_fragmentation T1"]
     assert run.affected_plots == ["phenotype_genome_length_fragmentation"]
     assert sorted(p.name for p in audit_dir.glob("*.parquet")) == ["Summary.parquet", "Summary_phenotype_length_fragmentation.parquet"]

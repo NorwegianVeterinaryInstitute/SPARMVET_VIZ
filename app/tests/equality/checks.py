@@ -5,29 +5,29 @@ import pandas as pd
 import polars as pl
 from polars.testing import assert_frame_equal
 
-from app.tests.equality import reference_2_test_data_ST22_dummy as reference
+from app.tests.equality import reference_1_test_data_ST22_dummy as reference
 from app.tests.equality import scenarios
 from app.tests.equality.engine_black_box import built
 
-# Tables whose row order the recipe does not state: the three data schemas (the file order is never written down; a
-# filter keeps it only by the way Polars works). They are compared as a set of rows, and `order` cases ask in
-# addition whether the order is the file's. The two joins end in `polars_sort ... maintain_order: true`: stated.
-UNSTATED_ORDER = {"metadata_schema", "amr_data", "plasmid_data"}
+# Tables whose row order the recipe does not state: the metadata (the file order is never written down; a tier 1 with no step
+# keeps it only by the way Polars works). It is compared as a set of rows, and an `order` case asks in addition whether the
+# order is the file's. ResFinder and PlasmidFinder end in a stated sort (best hit first, `maintain_order: true`), ResFinder's
+# tier 2 sorts again, the joins keep the order of their first table (left join), the reference table is its file: all compared row by row.
+UNSTATED_ORDER = {"metadata_schema"}
 
 # The scenarios where every table must equal the hand-written one, and where some must be refused by both sides.
+# (A scenario with a Year of 2023.5, refused by the Year cast of the dropped recipe 2, was removed: the demo recipe does not cast the Year in these tables.)
 EQUAL_SCENARIOS = ("clean", "dirty", "emptied")
 REFUSED = {
-    # a Year of 2023.5 cannot become the text "2023": the two joins are refused, the schemas are read
-    "fractional_year": ("AMR_Profile_Joint", "Plasmid_Profile_Joint"),
-    # the shipped recipe says null_values [] (no text means missing) and the data has empty number cells
-    "dirty_no_null_text": tuple(scenarios.ALL_TABLES),
+    # the shipped recipe says null_values [] (no text means missing) and the data has empty number cells: every table that reads the dirty files; the reference table reads another file
+    "dirty_no_null_text": tuple(t for t in scenarios.ALL_TABLES if t != "AMR_phenotype_reference"),
 }
 
 
 @dataclass(frozen=True)
 class Case:
     scenario: str
-    kind: str  # t1 | t2 | order | plot_data | plot_built | plot_isolated | refused
+    kind: str  # t1 | t2 | order | plot_table | plot_data | plot_built | plot_isolated | refused
     name: str
 
     @property
@@ -44,6 +44,7 @@ def all_cases() -> list[Case]:
         for name in sorted(UNSTATED_ORDER):
             cases.append(Case(scenario, "order", name))
         for plot_id in scenarios.PLOTS:
+            cases.append(Case(scenario, "plot_table", plot_id))
             cases.append(Case(scenario, "plot_data", plot_id))
             cases.append(Case(scenario, "plot_built", plot_id))
             cases.append(Case(scenario, "plot_isolated", plot_id))
@@ -75,7 +76,7 @@ def check(case: Case) -> None:
             f"the hand-written side refuses {case.name} but the engine built it: {got.height} rows")
         return
     if case.kind in ("t1", "t2", "order"):
-        hand = scenarios.hand_table(case.scenario, case.name)
+        hand = scenarios.hand_table(case.scenario, case.name, 2 if case.kind == "t2" else 1)
         got = (engine.t2 if case.kind == "t2" else engine.t1)[case.name]
         if isinstance(got, BaseException):
             raise AssertionError(f"engine failed on {case.name} {case.kind}: {_describe(got)}")
@@ -85,9 +86,15 @@ def check(case: Case) -> None:
             assert_frame_equal(got, hand)
         return
     plot = engine.plots[case.name]
-    target = scenarios.PLOTS[case.name]
+    if case.kind == "plot_table":
+        # the table the plot reads (its tier 3: the counts of samples) equals the hand-written one
+        got = engine.t3[case.name]
+        if isinstance(got, BaseException):
+            raise AssertionError(f"engine failed on the table of {case.name}: {_describe(got)}")
+        assert_frame_equal(got, scenarios.hand_plot_table(case.scenario, case.name))
+        return
     if case.kind == "plot_data":
-        hand = scenarios.hand_table(case.scenario, target)
+        hand = scenarios.hand_plot_table(case.scenario, case.name)
         if isinstance(plot, BaseException):
             raise AssertionError(f"engine has no plot {case.name}: {_describe(plot)}")
         # compared as pandas frames: that is what plotnine receives, and an empty frame keeps its column types
@@ -99,7 +106,7 @@ def check(case: Case) -> None:
             raise AssertionError(f"engine has no plot {case.name}: {_describe(plot)}")
         source = pl.from_pandas(plot.data.reset_index(drop=True))
     else:
-        source = scenarios.hand_table(case.scenario, target)
+        source = scenarios.hand_plot_table(case.scenario, case.name)
     hand_outcome = _hand_built(case.name, source)
     engine_outcome = _engine_built(plot)
     if isinstance(hand_outcome, BaseException) or isinstance(engine_outcome, BaseException):

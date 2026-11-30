@@ -94,7 +94,8 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             # Audit mode (so never in the first view of a setup). simple: Exploration without a switch; static: no strip.
             flags = _flags(app_features)
             interactive, audit = bool(flags.get("interactivity_enabled")), bool(flags.get("t3_sandbox_enabled"))
-            expect(page.locator("#data_view")).to_have_count(1 if interactive else 0, timeout=20_000)
+            # the default recipe of the demo opens (30 tables, 20 plots drawn once, D-0326) before the strip is drawn: a long wait, as in test_shiny_smoke
+            expect(page.locator("#data_view")).to_have_count(1 if interactive else 0, timeout=120_000)
             assert page.locator("#home_mode").count() == (1 if interactive and audit else 0), "the mode switch follows the audit flag"
             assert page.locator("#audit_compare").count() == 0, "Compare is not shown in Exploration"
             print(f"HEADER {app_features}: data choice={interactive} mode switch={interactive and audit}")

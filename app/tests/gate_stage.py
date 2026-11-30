@@ -26,6 +26,25 @@ from app.tests.subprocess_env import app_command, app_env
 REPO = Path(__file__).resolve().parents[2]
 PIPELINES = REPO / "config" / "data_analysis_recipes" / "pipelines"
 TEST_DATA = REPO / "assets" / "test_data"
+
+
+def shipped_recipe_raw(recipe_id: str = "1_test_data_ST22_dummy") -> dict:
+    """A shipped pipeline recipe read as plain data with its `!include` files resolved, for a test that derives a number (plots, tables, ids) from the recipe and the raw files
+    instead of writing a count by hand that the next edit of the recipe makes wrong. Reads the recipe with yaml only, never through the app."""
+    class _Loader(yaml.SafeLoader):
+        pass
+    _Loader.add_constructor("!include", lambda loader, node: yaml.load((PIPELINES / loader.construct_scalar(node)).read_text(encoding="utf-8"), _Loader))
+    return yaml.load((PIPELINES / f"{recipe_id}.yaml").read_text(encoding="utf-8"), _Loader)
+
+
+def shipped_plots_with_own_tier3(recipe_id: str = "1_test_data_ST22_dummy") -> list:
+    """The ids of the plots whose entry writes tier-3 steps: the only plots that have a `T3_data_<plot>.tsv` in an export that audited nothing (D-0623, D-0343)."""
+    return sorted(plot for group in shipped_recipe_raw(recipe_id)["analysis_groups"].values() for plot, entry in group["plots"].items()
+                  if (entry.get("tier3") or {}).get("steps"))
+
+
+def shipped_plot_count(recipe_id: str = "1_test_data_ST22_dummy") -> int:
+    return sum(len(group["plots"]) for group in shipped_recipe_raw(recipe_id)["analysis_groups"].values())
 SOURCE = "1_test_data_ST22_dummy"
 STAGE_PREFIX = "zz_gate_gap_stage"
 # the staged name carries the pid of the process that owns it: `zz_gate_gap_stage_p<pid>_<hex>`; set by stage()

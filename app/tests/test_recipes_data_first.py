@@ -5,7 +5,7 @@ What is checked, on every shipped recipe of `pipelines/` and `templates/` and on
 - the two QA tables made from the metadata alone are data schemas on the metadata file (same file, own name, own marker), not joins of one ingredient;
 - VirulenceFinder is a data schema with a `completion` block (not an additional dataset) in the two recipes that read it;
 - the tables built from the rewritten joins hold the same entities as before and the same rows (the demo: ST22_Anchor 617 rows and 42 entities; the QA tables
-  74, 1731, 42 rows; demo_abromics 27 rows for 27 samples);
+  74, 1731, 42 rows);
 - MLST and VirulenceFinder keep their own marker column through their first step (the select names it);
 - every shipped recipe passes the recipe check and the data check, and the load gate keeps every one of them (nothing rejected).
 
@@ -66,7 +66,7 @@ def inner_joins_with_the_metadata(raw: dict) -> list:
 # -- the rule on every shipped recipe -------------------------------------------------------------------
 
 def test_the_list_of_shipped_recipes_is_not_empty():
-    assert len(SHIPPED) >= 10, "the discovery would test nothing"
+    assert len(SHIPPED) >= 8, "the discovery would test nothing (5 pipeline recipes and 3 templates after the three recipes were dropped, 2026-11-29)"
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
@@ -95,11 +95,11 @@ def test_the_check_finds_a_joined_table_that_starts_from_the_metadata_again():
 
 
 def test_the_check_finds_an_inner_join_with_the_metadata_again():
-    raw = copy.deepcopy(raw_of(PIPELINES / "2_test_data_ST22_dummy.yaml"))
-    for step in raw["joins"]["AMR_Profile_Joint"]["tier1"]["steps"]:
+    raw = copy.deepcopy(raw_of(PIPELINES / f"{DEMO}.yaml"))
+    for step in raw["joins"]["ResFinder_with_metadata"]["tier1"]["steps"]:
         if step.get("right_ingredient") == METADATA:
             step["how"] = "inner"
-    assert inner_joins_with_the_metadata(raw) == [("AMR_Profile_Joint", "tier1")]
+    assert inner_joins_with_the_metadata(raw) == [("ResFinder_with_metadata", "tier1")]
 
 
 # -- the two QA tables, VirulenceFinder, the completion of 2_test and figshare --------------------------
@@ -129,15 +129,15 @@ def test_the_two_qa_tables_are_what_they_were_with_the_new_marker(tmp_path):
     assert agg2.height == 9 and "sample_id" not in agg2.columns and agg2["n_samples"].sum() == 42
 
 
-@pytest.mark.parametrize("recipe", ["1_test_data_ST22_dummy", "1_Abromics_general_pipeline"])
-def test_virulencefinder_is_a_data_schema_with_a_completion_block(recipe):
-    raw = raw_of(PIPELINES / f"{recipe}.yaml")
+def test_virulencefinder_is_a_data_schema_with_a_completion_block():
+    raw = raw_of(PIPELINES / f"{DEMO}.yaml")
     assert "VirulenceFinder" in raw["data_schemas"] and "VirulenceFinder" not in (raw.get("additional_datasets_schemas") or {})
     assert raw["data_schemas"]["VirulenceFinder"]["completion"]["marker"] == "VirulenceFinder_not_in_original_data"
     assert "APEC_STEC_virulence_genes" in raw["additional_datasets_schemas"], "the look-up list stays a look-up"
 
 
-@pytest.mark.parametrize("recipe,tables", [("2_test_data_ST22_dummy", ["metadata_schema", "amr_data", "plasmid_data"]),
+@pytest.mark.parametrize("recipe,tables", [(DEMO, ["metadata_schema", "Summary", "Summary_quality", "Quality_metrics", "FastP", "Quast", "Bracken", "ResFinder", "PlasmidFinder", "MLST",
+                                                   "VirulenceFinder", "QA_year_types", "QA_aggregated_no_key"]),
                                            ("figshare_integration", ["metadata_schema", "fg_phenotypes", "fg_genotypes"])])
 def test_the_entity_id_is_declared_and_each_table_has_its_marker(recipe, tables):
     orchestrator = DataOrchestrator(PIPELINES, ROOT)
@@ -160,34 +160,37 @@ def built(work, recipe, collection, tier=1):
     return t1 if tier == 1 else quiet(orchestrator.materialize_tier2, recipe, collection, path, keys=keys).collect()
 
 
-@pytest.mark.parametrize("collection,t1_rows,t2_rows", [("ST22_Anchor", 617, 617), ("QA_AMR_per_sample", 74, 42), ("QA_fanout_exhibit", 1731, 42), ("QA_population_zscore", 42, 42)])
+@pytest.mark.parametrize("collection,t1_rows,t2_rows", [("ST22_Anchor", 476, 476), ("QA_AMR_per_sample", 57, 42), ("QA_fanout_exhibit", 1348, 42), ("QA_population_zscore", 42, 42),
+                                                          ("ResFinder_with_metadata", 57, 57), ("PlasmidFinder_with_metadata", 84, 84)])
 def test_the_rewritten_demo_tables_keep_their_rows_and_all_42_entities(collection, t1_rows, t2_rows, tmp_path):
     t1, t2 = built(tmp_path, DEMO, collection, 1), built(tmp_path, DEMO, collection, 2)
     assert (t1.height, t2.height) == (t1_rows, t2_rows)
+    # D-0757, D-0776: the ResFinder table keeps only the best hits (identity above 90, overlap above 80) and one empty line for each of the 12 samples with no hit above
+    # threshold, so the tables that start from ResFinder hold all 42 entities again: 26 with a hit, 12 with no hit, 4 added lines.
     assert t1["sample_id"].n_unique() == 42 and t2["sample_id"].n_unique() == 42
     assert t1["sample_id"].null_count() == 0
 
 
-def test_the_demo_join_of_demo_abromics_is_27_rows_for_27_samples(tmp_path):
-    table = built(tmp_path, "demo_abromics", "demo_join")
-    assert table.height == 27 and table["sample_id"].n_unique() == 27 and table["sample_id"].null_count() == 0
-    assert table["sequence_type"].null_count() == 0 and (table["sequence_type"] == "Non Determined").sum() >= 12
-
-
 def test_no_entity_of_the_demo_reads_detected_without_a_resfinder_line(tmp_path):
     anchor = built(tmp_path, DEMO, "ST22_Anchor")
-    assert set(anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"Not Found"}
-    assert set(anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"Detected"}
+    assert set(anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"no hit"}
+    # D-0776: a sample whose ResFinder hits all fail the thresholds keeps one line with the status "no hit" (12 samples, 91 rows in the anchor); it never reads Detected.
+    others = anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
+    assert set(others["status"].to_list()) == {"Detected", "no hit"}
+    no_hit = others.filter(pl.col("status") == "no hit")
+    assert no_hit["sample_id"].n_unique() == 12 and no_hit.height == 91 and no_hit["gene"].null_count() == 91
 
 
 # -- the marker kept by the first step of MLST and VirulenceFinder ---------------------------------------
 
-def test_mlst_keeps_its_own_marker_and_the_twelve_added_lines_of_demo_abromics_read_non_determined(tmp_path):
-    table = built(tmp_path, "demo_abromics", "MLST")
-    assert "MLST_not_in_original_data" in table.columns
-    added = table.filter(pl.col("MLST_not_in_original_data"))
-    assert added.height == 12 and added["sequence_type"].to_list() == ["Non Determined"] * 12
-    assert table.filter(~pl.col("MLST_not_in_original_data")).height == table.height - 12
+def test_resfinder_and_plasmidfinder_keep_their_own_marker_and_the_added_lines_read_no_hit(tmp_path):
+    """The samples a file does not know are added by the app (4 for ResFinder, 1 for PlasmidFinder); the marker stays through the first step and the added line says no hit (D-0788)."""
+    for collection, marker, added_lines in (("ResFinder", "ResFinder_not_in_original_data", 4), ("PlasmidFinder", "PlasmidFinder_not_in_original_data", 1)):
+        table = built(tmp_path, DEMO, collection)
+        assert marker in table.columns
+        added = table.filter(pl.col(marker))
+        assert added.height == added_lines and added["status"].to_list() == ["no hit"] * added_lines, collection
+        assert table.filter(~pl.col(marker)).height == table.height - added_lines
 
 
 def test_virulencefinder_keeps_its_own_marker_and_nothing_is_added_in_the_shipped_data(tmp_path):

@@ -30,6 +30,29 @@ WARNING = "#id_warning_ui .spv-id-warning"
 QUIET = "#id_warning_ui .spv-id-quiet"
 
 
+def tables_missing_entities() -> dict:
+    """{table: how many metadata entities it lacks}, read from the recipe and the raw files with polars, never from the app: the lines the warning must hold ("N entities missing in
+    original table") for the shipped demo recipe. A table of `data_schemas` takes part when one of its input fields is the entity id."""
+    import polars as pl
+    repo = Path(__file__).resolve().parents[2]
+    raw = g.shipped_recipe_raw()
+
+    def ids(schema) -> set:
+        field = next(f for f in schema["input_fields"].values() if f.get("is_entity_id"))
+        frame = pl.read_csv(repo / schema["source"]["path"], separator="\t", infer_schema=False)
+        return {v.strip() for v in frame[field["original_name"]].to_list() if v is not None and v.strip()}
+
+    metadata = ids(raw["metadata_schema"])
+    found = {}
+    for name, schema in raw["data_schemas"].items():
+        if not any(f.get("is_entity_id") for f in schema["input_fields"].values()):
+            continue
+        missing = metadata - ids(schema)
+        if missing:
+            found[name] = len(missing)
+    return found
+
+
 def log_entries() -> list:
     path = g.WORK / "user" / "SPARMVET-VIZ_APP" / "logs" / "id_logs" / f"{g.STAGE}.id_log.yaml"
     return yaml.safe_load(path.read_text())["entries"] if path.exists() else []
@@ -57,7 +80,12 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         warning = page.locator(WARNING)
         expect(warning).to_be_visible(timeout=60_000)
         text = warning.inner_text()
-        assert "ResFinder: 4 entities missing in original table. The recipe says: " in text and "Not Found, counted as 0" in text, text
+        missing = tables_missing_entities()
+        assert {"ResFinder", "PlasmidFinder"} <= set(missing), missing       # the demo has lines added to both tables
+        for table, n in missing.items():
+            assert f"{table}: {n} {'entity' if n == 1 else 'entities'} missing in original table. The recipe says: " in text, (table, n, text)
+        assert "no hit, counted as 0" in text, text
+        assert len(warning.locator("li").all()) == len(missing), text
         assert "Check the ids before you use these results." in text and f"{g.STAGE}.id_log.yaml" in text and "Every export holds it" in text
         expect(page.locator("#id_warning_read")).to_have_text("I have read this")
         box = warning.bounding_box()
@@ -74,14 +102,14 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         # the Export panel: one line, red until read
         page.locator("#nav_accordion").get_by_text("Export").first.click()
         wait_shiny(page)
-        expect(page.locator(".spv-id-export-line")).to_have_text("This export includes the log of the ids: 1 warning(s). Not read yet: see the warning at the top of HOME.")
+        expect(page.locator(".spv-id-export-line")).to_have_text(f"This export includes the log of the ids: {len(missing)} warning(s). Not read yet: see the warning at the top of HOME.")
         z = download_bundle(page)
         names = z.namelist()
         assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), "an unread warning never refuses the export"
         readme = next(z.read(n).decode() for n in names if n.endswith("README.txt"))
         qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
         for body in (readme, qmd):
-            assert "missing in original table" in body and "Not Found, counted as 0" in body and "automatic, no user" in body, body[:300]
+            assert "missing in original table" in body and "no hit, counted as 0" in body and "automatic, no user" in body, body[:300]
         assert "## The ids of the tables" in qmd and any(n.endswith("id_log.yaml") for n in names)
 
         # the click

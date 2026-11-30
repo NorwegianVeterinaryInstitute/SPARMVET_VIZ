@@ -241,12 +241,13 @@ The `joins` block defines how wrangled datasets are joined into a single analysi
 
 ```yaml
 joins:
-  AMR_Profile_Joint:
-    ui_label: "AMR profile"
+  ResFinder_with_metadata:
+    ui_label: "ResFinder with metadata"
     ingredients:
-      - dataset_id: amr_data
-      - dataset_id: sample_metadata
-    tier1: !include 2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml
+      - dataset_id: ResFinder
+      - dataset_id: metadata_schema
+      - dataset_id: AMR_phenotype_reference
+    tier1: !include 1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml
     labels:
       Year: "Year of sampling"
 ```

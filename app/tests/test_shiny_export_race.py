@@ -6,7 +6,7 @@ Review of task/export-ready, F1 and F2: the Export panel must be tied to the rec
 After the fix the button is grey from the switch until the page shows the new session's fields and the server has confirmed
 them; a value is remembered only under the session the page was showing when the user set it.
 
-Recipes: P = 2_test_data_ST22_dummy (3 plots), Q = 3_test_no_joins (1 plot), so that a bundle shows by its plots which recipe
+Recipes: P = stress_test_master (1 plot), Q = 3_test_no_joins (1 plot; P was `2_test_data_ST22_dummy` with 3 plots until 2026-11-29: RE-POINTED, NOT RUN in the builder session), so that a bundle shows by its plots which recipe
 it is, and by its README which values it was made with. The values of the two sessions differ in every field that matters.
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_export_race.py -v
@@ -24,7 +24,7 @@ from app.tests.test_shiny_export_fields_per_session import (
 )
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny
 
-P = "2_test_data_ST22_dummy"
+P = "stress_test_master"
 Q = "3_test_no_joins"
 # what each session is set to; the fields differ in preset, plot format, size (and the report format is the same, html, to keep the
 # bundle cheap)

@@ -13,4 +13,4 @@ steps:
     how: left
     maintain_order: left_right
   - action: polars_select
-    exprs: [sample_id, country, gene, VF_gene]
+    exprs: [sample_id, country, gene, identity, overlap, VF_gene]

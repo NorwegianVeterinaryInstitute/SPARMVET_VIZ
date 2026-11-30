@@ -45,19 +45,16 @@ ALLOWED_OUTSIDE = {}
 
 # Tables meant to have one row per sample (and scheme): {(recipe, table): key columns of the file}.
 UNIQUE_BY = {
-    ("demo_abromics", "MLST"): ("sample_id", "Scheme"),
     ("1_test_data_ST22_dummy", "MLST"): ("sample_id", "Scheme"),
     ("1_test_data_ST22_dummy", "Summary"): ("sample_id",),
     ("1_test_data_ST22_dummy", "Quality_metrics"): ("sample_id",),
     ("1_test_data_ST22_dummy", "FastP"): ("sample_id",),
     ("1_test_data_ST22_dummy", "Quast"): ("sample_id",),
     ("1_test_data_ST22_dummy", "Bracken"): ("sample_id",),
-    ("1_Abromics_general_pipeline", "MLST"): ("sample_id", "Scheme"),
 }
 
 EXPECTED_CHECKED = {
-    "demo_abromics", "1_test_data_ST22_dummy", "2_test_data_ST22_dummy", "1_Abromics_general_pipeline",
-    "figshare_integration", "complex_template",
+    "1_test_data_ST22_dummy", "figshare_integration", "complex_template",
 }
 
 
@@ -180,31 +177,31 @@ def test_every_table_of_a_recipe_uses_ids_of_the_one_common_set(recipe_id):
 
 
 def test_the_shipped_demo_folder_is_one_consistent_set():
-    """The demo ResFinder file is read by no recipe today; it must still hold the ids of the demo metadata."""
-    demo = ROOT / "assets" / "test_data" / "demo_high_integrity"
-    metadata = next(demo.glob("*_metadata_*.tsv"))
+    """The data folder of the demo recipe, read here without the recipe: the ResFinder, PlasmidFinder and MLST files hold only ids of the demo metadata."""
+    demo = ROOT / "assets" / "test_data" / "1_test_data_ST22_dummy"
     tables = {
-        "metadata_schema": (metadata, "sample_id"),
+        "metadata_schema": (next(demo.glob("*_metadata_*.tsv")), "sample_id"),
         "MLST": (next(demo.glob("*MLST_results*.tsv")), "sample_id"),
         "ResFinder": (next(demo.glob("*ResFinder*.tsv")), "sample_id"),
+        "PlasmidFinder": (next(demo.glob("*PlasmidFinder*.tsv")), "sample_id"),
     }
-    found = problems_of("demo_high_integrity", tables, "metadata_schema",
-                        unique_by={("demo_high_integrity", "MLST"): ("sample_id", "Scheme")})
+    found = problems_of("1_test_data_ST22_dummy", tables, "metadata_schema",
+                        unique_by={("1_test_data_ST22_dummy", "MLST"): ("sample_id", "Scheme")})
     assert not found, "\n".join(found)
 
 
 # --- the checker can fail ---------------------------------------------------------------------------------
 
 def _demo_copy(tmp_path):
-    demo = ROOT / "assets" / "test_data" / "demo_high_integrity"
+    demo = ROOT / "assets" / "test_data" / "1_test_data_ST22_dummy"
     for f in demo.glob("*.tsv"):
         shutil.copy(f, tmp_path / f.name)
     return {f.name: tmp_path / f.name for f in tmp_path.glob("*.tsv")}
 
 
 def _demo_problems(redirect):
-    raw = _load(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "demo_abromics.yaml")
-    return problems_of("demo_abromics", tables_of(raw, redirect=redirect), "metadata_schema")
+    raw = _load(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml")
+    return problems_of("1_test_data_ST22_dummy", tables_of(raw, redirect=redirect), "metadata_schema")
 
 
 def test_the_unbroken_copy_passes(tmp_path):
@@ -213,19 +210,19 @@ def test_the_unbroken_copy_passes(tmp_path):
 
 def test_a_foreign_id_in_mlst_is_named_with_the_file(tmp_path):
     copy = _demo_copy(tmp_path)
-    mlst = copy["test_data_test_data_MLST_results_20260307_105756.tsv"]
+    mlst = copy["test_data_MLST_results_20260307_105756.tsv"]
     lines = mlst.read_text(encoding="utf-8").split("\n")
     first = lines[1].split("\t")
     first[0] = "SYN_00000000"
     lines[1] = "\t".join(first)
     mlst.write_text("\n".join(lines), encoding="utf-8")
     found = _demo_problems(copy)
-    assert any("SYN_00000000" in p and "test_data_test_data_MLST_results_20260307_105756.tsv" in p for p in found), found
+    assert any("SYN_00000000" in p and "test_data_MLST_results_20260307_105756.tsv" in p for p in found), found
 
 
 def test_a_repeated_sample_and_scheme_in_mlst_is_named(tmp_path):
     copy = _demo_copy(tmp_path)
-    mlst = copy["test_data_test_data_MLST_results_20260307_105756.tsv"]
+    mlst = copy["test_data_MLST_results_20260307_105756.tsv"]
     lines = mlst.read_text(encoding="utf-8").split("\n")
     lines.insert(2, lines[1])  # the same sample and scheme twice
     mlst.write_text("\n".join(lines), encoding="utf-8")
@@ -236,7 +233,7 @@ def test_a_repeated_sample_and_scheme_in_mlst_is_named(tmp_path):
 
 def test_a_repeated_id_in_the_metadata_is_named(tmp_path):
     copy = _demo_copy(tmp_path)
-    meta = copy["test_data_test_metadata_20260307_105756.tsv"]
+    meta = copy["test_metadata_20260307_105756.tsv"]
     lines = meta.read_text(encoding="utf-8").split("\n")
     lines.insert(3, lines[1])
     meta.write_text("\n".join(lines), encoding="utf-8")

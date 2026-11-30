@@ -44,7 +44,7 @@ def _j15(path, base=None):
 
 def test_recipes_with_a_metadata_join_are_found():
     names = {p.name for p in RECIPES}
-    assert {"2_test_data_ST22_dummy.yaml", "demo_abromics.yaml"} <= names
+    assert {"1_test_data_ST22_dummy.yaml", "figshare_integration.yaml"} <= names
     assert any("equality" in p.parts for p in RECIPES)
 
 
@@ -55,30 +55,30 @@ def test_the_recipe_joins_the_metadata_left_from_a_data_table(path):
 
 def test_the_scan_can_fail_when_a_shipped_recipe_goes_back_to_an_inner_join(tmp_path):
     import shutil
-    source = ROOT / "config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml"
+    source = ROOT / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
     work = tmp_path / "pipelines"
     work.mkdir()
     shutil.copy(source, work / source.name)
     shutil.copytree(source.with_suffix(""), work / source.stem)
-    step = work / source.stem / "assembly/Plasmid_Profile_Joint.yaml"
+    step = work / source.stem / "wrangling/PlasmidFinder_Metadata_wrangling.yaml"
     text = step.read_text()
     assert "how: left" in text
     step.write_text(text.replace("how: left", "how: inner"))
     found = _j15(work / source.name)
-    assert len(found) == 1 and "Plasmid_Profile_Joint" in found[0]
+    assert len(found) == 1 and "PlasmidFinder_with_metadata" in found[0]
 
 
 def test_the_scan_can_fail_when_a_shipped_recipe_lists_the_metadata_and_does_not_join_it(tmp_path):
     """J17 (D-0637): remove the join step of the metadata from a shipped table that lists it and the scan sees it."""
     import shutil
-    source = ROOT / "config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml"
+    source = ROOT / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
     work = tmp_path / "pipelines"
     work.mkdir()
     shutil.copy(source, work / source.name)
     shutil.copytree(source.with_suffix(""), work / source.stem)
-    step = work / source.stem / "assembly/Plasmid_Profile_Joint.yaml"
+    step = work / source.stem / "wrangling/PlasmidFinder_Metadata_wrangling.yaml"
     text = step.read_text()
     assert "right_ingredient: metadata_schema" in text
-    step.write_text(text.replace("right_ingredient: metadata_schema", "right_ingredient: Plasmid_Profile"))
+    step.write_text(text.replace("right_ingredient: metadata_schema", "right_ingredient: PlasmidFinder"))
     found = [p for p in check_recipe_file(work / source.name, "run", catalogs=CATALOGS).problems if p.code == "J17"]
-    assert len(found) == 1 and "Plasmid_Profile_Joint" in found[0].path
+    assert len(found) == 1 and "PlasmidFinder_with_metadata" in found[0].path

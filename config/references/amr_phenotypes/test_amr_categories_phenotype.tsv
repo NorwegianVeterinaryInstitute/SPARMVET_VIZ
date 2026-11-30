@@ -16,3 +16,5 @@ Ethidium Bromide	Biocides / Disinfectants (Quaternary Ammonium Compounds)	qacE, 
 Chlorhexidine	Biocides / Disinfectants (Quaternary Ammonium Compounds)	qacE, qacE∆1, sugE
 Cetylpyridinium Chloride	Biocides / Disinfectants (Quaternary Ammonium Compounds)	qacE, qacE∆1, sugE
 Hydrogen peroxide	Oxidative Stress Agents / Biocides	katG, ahpC (often mutational)
+Kanamycin	Aminoglycosides	aac, ant, aph
+Sulfisoxazole	Sulfonamides	sul1, sul2, sul3

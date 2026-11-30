@@ -19,7 +19,7 @@ from utils.config_loader import ConfigManager
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_ANALYSIS_RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
-DATA_ANALYSIS_RECIPE_IDS = ["1_test_data_ST22_dummy", "2_test_data_ST22_dummy"]
+DATA_ANALYSIS_RECIPE_IDS = ["1_test_data_ST22_dummy"]
 BUILDS = 4  # a random order differs between builds
 
 

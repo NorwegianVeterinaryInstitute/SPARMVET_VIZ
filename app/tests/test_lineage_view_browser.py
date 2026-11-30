@@ -18,13 +18,14 @@ chosen place is marked; one chosen place for each independent graph; the places 
 
 Mutation index (each seen failing): MUTATION L1 the script does not mark what is built from the chosen place.
 """
+from pathlib import Path
 import os
 
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import add_to_pipeline, in_audit_mode, set_mode, set_view, show_place, show_plot, try_staged
+from app.tests.browser_view import open_plot, add_to_pipeline, in_audit_mode, set_mode, set_view, show_place, show_plot, try_staged
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _choose_fb_op, _load_data_analysis_recipe, _open_filters_panel, _wait_shiny)
@@ -32,7 +33,17 @@ from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _choose_fb_op
 LAUNCH = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES, reason="needs the audit")
 NOTICE = "#shiny-notification-panel"
-N_NODES = 51
+def _lineage_counts():
+    """(nodes drawn, independent graphs) of the demo recipe, from the lineage library with no plan book: derived, not written by hand (RECIPES-CONSOLIDATE-ST22)."""
+    from utils.lineage_data import lineage_of
+    from utils.recipe_loader import load_recipe
+    raw, problems = load_recipe(Path(__file__).resolve().parents[2] / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml")
+    assert raw is not None and not problems, problems
+    lineage = lineage_of(raw)
+    return len(lineage.nodes), len(lineage.components)
+
+
+N_NODES, N_GRAPHS = _lineage_counts()
 
 
 def _open_panel(page: Page) -> None:
@@ -98,7 +109,7 @@ def test_the_list_and_the_map_hold_the_same_nodes_and_no_metadata(ready: Page):
     text = page.locator("#lineage_root .spv-lin-list").inner_text()
     assert "metadata_schema" not in text and "DS:" not in text
     assert "[+ meta]" in text and "no plot" in text
-    assert page.locator("#lineage_root .spv-lin-group").count() == 6
+    assert page.locator("#lineage_root .spv-lin-group").count() == N_GRAPHS
     # the dots do not share a place
     spots = page.eval_on_selector_all("#lineage_root .spv-lin-dot", "els => els.map(e => (e.getAttribute('cx')||e.getAttribute('x')) + ',' + (e.getAttribute('cy')||e.getAttribute('y')))")
     assert len(set(spots)) == N_NODES
@@ -207,9 +218,7 @@ def _amr_plot(page: Page) -> None:
     if in_audit_mode(page):
         show_plot(page, "amr_heatmap")
         return
-    page.locator(".nav-link:has-text('AMR')").first.click()
-    _wait_shiny(page)
-    page.locator("[id^='subtabs_'] .nav-link:has-text('AMR Heatmap')").first.click()
+    open_plot(page, "amr_heatmap")
     _wait_shiny(page)
 
 
@@ -366,7 +375,7 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     titles = page.eval_on_selector_all("#lineage_root .spv-lin-head title", "els => els.map(e => e.textContent)")
     assert any("not a tier" in t and "plots (tier 3)" in t for t in titles)
     nums = page.eval_on_selector_all("#lineage_root .spv-lin-gnum-svg", "els => els.filter(e => e.style.display !== 'none').map(e => e.textContent)")
-    assert nums == ["1", "2", "3", "4", "5", "6"], nums
+    assert nums == [str(i) for i in range(1, N_GRAPHS + 1)], nums
     head_texts = page.eval_on_selector_all("#lineage_root .spv-lin-group-title", "els => els.map(e => e.textContent.split(' ')[2])")
     assert head_texts == nums, "the same number in the text and on the map"
     chips = page.eval_on_selector_all("#lineage_root .spv-lin-line .spv-lin-gnum", "els => els.map(e => e.textContent)")

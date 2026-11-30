@@ -10,4 +10,4 @@ steps:
     how: left
     maintain_order: left_right
   - action: polars_select
-    exprs: [sample_id, country, source, year, gene, predicted_phenotype]
+    exprs: [sample_id, country, source, year, gene, predicted_phenotype, identity, overlap]

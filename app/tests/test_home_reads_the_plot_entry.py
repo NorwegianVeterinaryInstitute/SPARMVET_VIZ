@@ -49,7 +49,7 @@ class _Boot:
 
 def test_the_plot_slots_of_home_carry_the_entry_with_its_content():
     slots = dict(_collect_all_group_plot_ids(_Boot()))
-    assert len(slots) == 17
+    assert len(slots) == 20   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29)
     for p_id, entry in slots.items():
         assert entry is not None, f"{p_id}: the plot entry must be handed over, not a missing `spec`"
         assert "spec" not in entry and entry.get("ui_label") and entry.get("target_dataset") and entry.get("layers")
@@ -79,5 +79,5 @@ def test_the_join_keys_come_from_the_tier_steps_of_the_joins_and_only_from_join_
 
 def test_the_demo_recipe_has_its_join_keys():
     raw = load_data_analysis_recipe(DEMO).config.raw_config
-    assert extract_primary_keys(raw) == ["Gene_name", "VF_gene", "sample_id"]
+    assert extract_primary_keys(raw) == ["Gene_name", "VF_gene", "_drug_key", "phenotype_key", "sample_id"]   # the two look-up keys of ResFinder_with_metadata were added on 2026-11-29
 

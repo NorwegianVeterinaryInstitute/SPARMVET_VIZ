@@ -114,7 +114,7 @@ def test_a_recipe_that_fails_must_keep_failing_the_same_way():
 
 def test_the_shipped_recipes_still_build_the_same_tables():
     expected = json.loads(BASELINE.read_text(encoding="utf-8"))
-    assert len(expected["recipes"]) >= 7, "the baseline lost recipes"
+    assert len(expected["recipes"]) >= 4, "the baseline lost recipes (4 shipped pipeline recipes since 2026-11-29: three were dropped)"
     found = gb.build(ROOT / expected["recipes_dir"], ROOT / expected["raw_data"], sorted(expected["recipes"]), with_plots=True)
     problems = gb.differences(expected, found)
     assert problems == [], "\n".join(problems)

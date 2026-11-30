@@ -116,7 +116,7 @@ We use a "Bottom-Up" testing approach:
 Before committing new data analysis recipe rules, you **must** use the Layer 2 debugger to verify ingestion and transformation independently of the Shiny UI:
 ```bash
 ./.venv/bin/python ./libs/transformer/tests/debug_wrangler.py \
---data-analysis-recipe ./config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml
+--data-analysis-recipe ./config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml
 ```
 :::
 
@@ -155,7 +155,7 @@ Assemblies are defined in the `joins` block of the pipeline YAML.
 Use the Assembly Debugger to verify multi-source logic with "EVE" traceability:
 ```bash
 ./.venv/bin/python ./libs/transformer/tests/debug_assembler.py \
---data-analysis-recipe ./config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml
+--data-analysis-recipe ./config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml
 ```
 Output results are materialized in `tmp/EVE_assembler_*.tsv` for audit.
 :::
@@ -216,8 +216,8 @@ This registry tracks the purpose, inputs/outputs, and core logic of the various 
 - **`create_test_data.py` / `create_test_deployment.py`**: Utility script to populate the matrix files (`.tsv`) with synthetic inputs matching explicit contracts.
 
 #### `config/data_analysis_recipes/` (Declarative Configuration)
-- **`pipelines/1_Abromics_general_pipeline/*_fields.yaml` / `*_wrangling.yaml`**: Distributed schema chunks that act as individual boundary guards. Follows Dual-Validation concepts (input -> processing -> output).
-- **`pipelines/1_Abromics_general_pipeline.yaml`**: The overarching Orchestrator Source of Truth defining the `joins` structure to pull all modules globally.
+- **`pipelines/1_test_data_ST22_dummy/input_fields/*.yaml` / `wrangling/*.yaml`**: Distributed schema chunks that act as individual boundary guards. Follows Dual-Validation concepts (input -> processing -> output).
+- **`pipelines/1_test_data_ST22_dummy.yaml`**: The overarching Orchestrator Source of Truth defining the `joins` structure to pull all modules globally.
 
 ### Latent Rule Extraction (Systemic Code Behaviors)
 

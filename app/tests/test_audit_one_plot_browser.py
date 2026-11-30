@@ -34,7 +34,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import add_to_pipeline, preview_rows, set_compare, set_mode, show_place, try_staged, wait_preview_rows, wait_shiny
+from app.tests.browser_view import open_plot, add_to_pipeline, preview_rows, set_compare, set_mode, show_place, try_staged, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_lineage_view_browser import _clear_choice, _line, _open_panel
@@ -62,9 +62,7 @@ def tables(tmp_path_factory):
 def ready(page: Page, shiny_app: ShinyAppProc):
     _load_data_analysis_recipe(page, shiny_app.url, RECIPE)
     _open_filters_panel(page)
-    page.locator(".nav-link:has-text('AMR')").first.click()
-    _wait_shiny(page)
-    page.locator("[id^='subtabs_'] .nav-link:has-text('AMR Heatmap')").first.click()
+    open_plot(page, "amr_heatmap")
     _wait_shiny(page)
     yield page
 

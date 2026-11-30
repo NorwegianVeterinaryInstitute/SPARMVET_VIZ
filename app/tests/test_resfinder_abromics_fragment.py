@@ -184,10 +184,9 @@ def test_edge_cases_unmapped_drug_empty_cell_two_drugs_one_class_order_kept(tmp_
 # not in this list and fails the test below, so a forgotten file is seen when it is made.
 KNOWN_FRAGMENTS_INCLUDED_BY_NOTHING = {
     "pipelines/1_test_data_ST22_dummy/wrangling/ResFinder_Abromics_wrangling.yaml":
-        "converted to format 1 (RECIPES-SMALL-1); no shipped recipe has the reference table as an ingredient",
+        "converted to format 1 (RECIPES-SMALL-1, kept by Eve's decision of 2026-11-15); no recipe includes it: the demo recipe joins the reference table in ResFinder_with_metadata with steps of its own (the multi-resistance flag, 2026-11-29)",
     "pipelines/1_test_data_ST22_dummy/plots/FastP_reads_boxplot.yaml": "found 2026-11-15, not decided",
     "pipelines/1_test_data_ST22_dummy/wrangling/Detailed_Summary_assembly_wrangling.yaml": "found 2026-11-15, not decided",
-    "pipelines/1_test_data_ST22_dummy/wrangling/PlasmidFinder_wrangling.yaml": "found 2026-11-15, not decided",
     "pipelines/stress_test_master/plots/final_plot.yaml": "found 2026-11-15, not decided",
 }
 

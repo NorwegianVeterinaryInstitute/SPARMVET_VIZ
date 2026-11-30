@@ -35,6 +35,7 @@ def _known_top_level_keys():
     for path in (REPO / "config" / "deployment").glob("*/*.yaml"):
         if path != DEMO:
             keys |= set(yaml.safe_load(path.read_text()) or {})
+    keys.add("app_features_override")        # read by the bootloader (the flags a deployment locks); the demo locks Blueprint and Test Lab off
     return keys
 
 

@@ -767,7 +767,7 @@ Home
 
 ### Tier Toggle (replaces ref_tier_switch + view_toggle)
 
-A unified **radio-button strip** above the theater content area controls which data tier is active. The available states are **persona-gated**:
+A unified **radio-button strip** above the theater content area controls which data tier is active. (Superseded on this point by D-0851/D-0852 (2026-11-30): the strip "Table to view" now sits below the plots area and above the Data Preview; the mode control is centred in the banner.) The available states are **persona-gated**:
 
 | State | Plot Pane Shows | Data Pane Shows | Persona Gate |
 |---|---|---|---|

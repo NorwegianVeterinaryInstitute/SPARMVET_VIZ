@@ -148,3 +148,11 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 ## 2026-11-30, records after the merge of lib-test-copies into dev (merge commit bf408553)
 
 - task/lib-test-copies, tip 32065f19 (merged into dev in bf408553, 2026-11-30; library tests use their own data, D-0801 slice 2). Restore: git branch task/lib-test-copies 32065f19
+
+## 2026-11-30, records after the merge of batch-6 into dev (merge commit ecb1f65b)
+
+- task/batch-6, tip faf9c903 (review branch), merged into dev via batch-6 (ecb1f65b), 2026-11-30. Restore: git branch task/batch-6 faf9c903
+- task/home-layout-demo, tip a2698540 (strip below the plots, mode control centred), merged into dev via batch-6 (ecb1f65b), 2026-11-30. Restore: git branch task/home-layout-demo a2698540
+- task/no-plot-holder, tip a032159d (holder "No plot for this table", the Try sentence), merged into dev via batch-6 (ecb1f65b), 2026-11-30. Restore: git branch task/no-plot-holder a032159d
+- task/audit-tests-demo, tip e7b09347 (audit tests of the demo path), merged into dev via batch-6 (ecb1f65b), 2026-11-30. Restore: git branch task/audit-tests-demo e7b09347
+- task/flaky-tests, tip e0b686de (two flaky browser tests), merged into dev via batch-6 (ecb1f65b), 2026-11-30. Restore: git branch task/flaky-tests e0b686de

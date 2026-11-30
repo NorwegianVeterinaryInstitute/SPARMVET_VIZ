@@ -1,6 +1,13 @@
 # Handoff: active state (last update 2026-11-30)
 
-## OPEN STATE 2026-11-30, latest of the day (read first; newest)
+## OPEN STATE 2026-11-30, after the merge of batch-6 (merge commit ecb1f65b; read first; newest)
+
+- MERGED on `dev` as `ecb1f65b` (2026-11-30, not pushed): batch-6 (task/home-layout-demo: strip below the plots, mode control centred; task/no-plot-holder: holder "No plot for this table", the Try sentence; task/audit-tests-demo; task/flaky-tests). Branches deleted and logged in `.claude/logs/branches_deleted.md`.
+- DONE in `.claude/tasks/tasks.md`: HOME-NO-PLOT-NOTE-1, HOME-TABLE-STRIP-POSITION-1, HOME-MODE-CONTROL-CENTRE-1, HOME-TRY-SENTENCE-1 (all four demo tasks of batch-6).
+- RECORDED, open: (a) LEDGER-HISTORY-EXCEPTION `[sonnet/low]`: commit b5ed50ab holds D-0852 with 11 fields; the history test fails on it; history is not rewritten; needs Eve's yes for a named exception (as for commit 48cc102e). (b) BATCH-7-REVIEW `[sonnet/medium]`: review and merge of task/batch-7 (drops at T1 and T2, S8).
+- RECORDS: ledger header counts corrected to the computed 879 / 861 / 12 / 2 / 4 (no D- line touched); the contract and the CSS spec describe the strip position, the centred mode control, the holder and the Try sentence; ADR-043 line on the strip position marked superseded by D-0851/D-0852.
+
+## OPEN STATE 2026-11-30, latest of the day (earlier block, read after the newest)
 
 - MERGED on `dev` as `bf408553` (2026-11-30, not pushed): `task/lib-test-copies` (RECIPES-CONSOLIDATE-ST22 part 2, slice 2; tip 32065f19, branch deleted and logged). Library tests use their own data; shipped-recipe tests moved to `app/tests`; no test lost.
 - LEDGER FORMAT REPAIRED: D-0852 had "Exploration | Audit" inside its decision field (11 fields); now "Exploration / Audit", content unchanged. D-0837 to D-0869 checked: 10 fields each.

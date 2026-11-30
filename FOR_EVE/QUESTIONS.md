@@ -152,6 +152,24 @@ Answered (see the list "Answered" at the top): the contradiction of D-0581 and D
 
 ---
 
+### Q-045. "No plot for this table": three readings of your decision D-0808
+- **What.** You decided: in Audit mode a table that has plot data shows its plot; a table no plot is built from shows "No plot for this table" (D-0808). Today a table shown gives "No figure: <name> is a table, not the Result data (T3) of a plot.", then a list of the plots built from it (`app/modules/audit_shown.py:119`). Three points are not settled:
+  1. A table that feeds several plots: (a) show the first plot in recipe order; (b) show a plot only when the table is that plot's own table (its target table); (c) keep the list of the plots built from it, as information. Recommendation: (b) together with (c).
+  2. "Has plot data" means: (a) a plot is drawn directly from this table; (b) any table a plot is built from further down. Recommendation: (a).
+  3. For a table with no plot, the list of plots under "No plot for this table" is removed. Recommendation: remove it.
+- **Why it matters.** It is what the demo shows when you show a table in Audit mode.
+- **Waits for it.** HOME-NO-PLOT-NOTE-1 (before the demo). Your words "No plot for this table" will be used exactly. Source: `tmpAI/reports/home-demo-small_builder.md`.
+
+---
+
+### Q-046. Whole numbers in a decimal column: where else? (D-0812)
+- **What.** Built (branch `task/home-demo-small`, not merged yet): in the Filters dialog, a decimal column whose values are all whole is shown as "2024", not "2024.0" (the value list and the line "The column runs from X to Y"). Stored and compared values are unchanged; the export files are unchanged.
+- **Options.** a. Filters dialog only (as your decision's topic says). b. Also the data preview table and the band above it.
+- **Recommendation.** a before the demo; b only if you see "2024.0" in the preview during your test.
+- **Waits for it.** Nothing; the Filters part goes on.
+
+---
+
 ## 3. GALLERY
 
 (The Gallery is down-prioritised, D-0580. Nothing here stops HOME or the demo.) On 2026-11-29 every Gallery question was answered or deferred (see "Answered" and "Deferred by Eve"); the section is empty.

@@ -193,7 +193,7 @@ analysis_groups:
   AMR_Insight:
     ui_label: "AMR Profiling Insight"
     plots:
-      multi_resistance_by_country: !include 2_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml   # the file holds the whole plot entry
+      multi_resistance_by_country: !include 1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml   # the file holds the whole plot entry
 ```
 
 - `group_id` and `plot_id`: snake_case only, no spaces, no emoji.
@@ -342,9 +342,9 @@ Always route output to a dated lineage folder so results are inspectable:
 tmp/YYYY-MM-DD/<lineage_id>/
 ```
 
-For example, for `2_test_data_ST22_dummy` on 2026-04-23:
+For example, for `1_test_data_ST22_dummy` on 2026-04-23:
 ```
-tmp/2026-04-23/2_test_data_ST22_dummy/
+tmp/2026-04-23/1_test_data_ST22_dummy/
 ```
 
 ### Step 1 — Assemble data

@@ -4,8 +4,10 @@
 
 - BATCH-3 MERGED on `dev` as `5a580479` (2026-11-30, not pushed): MODE-ROW-REDRAW-1 (the mode row is its own output `home_mode_row_ui` above `dynamic_tabs`; the Audit click is no longer undone by a redraw), HOME-SAME-STEP-WARN-1 (D-0819: Try warns when the same step is already applied at the same place; blocks nothing), HOME-REMOVED-STEP-TEST-1 (D-0817: tests only; its log mark stays in HOME-AUDIT-LOG-MARK-1, after the demo). Branches deleted and logged in `.claude/logs/branches_deleted.md`.
 - MERGED on `dev` as `b4c27ae9` (2026-11-30, not pushed): demo-words (the words of the three states, D-0806; the band line for unshown chosen places, D-0803). Branch `task/demo-words` (head c8884c98) deleted, logged in `.claude/logs/branches_deleted.md`.
-- UNDER REVIEW NOW: batch-4, branch `task/batch-4`, worktree `.claude/worktrees/batch-4`, holding recipe-integration and home-demo-small. The reviewer runs the full headless suite and the full browser list. OPEN POINT FOR EVE: the builder put a full stop at the end of the D-0803 sentence "...Select individually to show." The ledger has none; the code needs it because "Nothing was tried." follows in the refusal.
-- IN BUILD NOW: recipe-integration: `dev` is being merged in by a builder, then a full review.
+- MERGED on `dev` as `6b66cd0a` (2026-11-30, not pushed): batch-4 (recipe-integration 87117733 and home-demo-small aa640753). RECIPES-CONSOLIDATE-ST22 part 1: one demo recipe `1_test_data_ST22_dummy` (PlasmidFinder table, multi-resistance flag: 3 or more antimicrobial categories, 1 of 42 samples, 16632098, 4 categories); `2_test_data_ST22_dummy`, `demo_abromics` and `1_Abromics_general_pipeline` are dropped. HOME-WHOLE-DECIMAL-1 (D-0812, whole numbers in the filter dialog, display only). Review: headless 15351 passed, 5 skipped, 31 xfailed; full browser list 62 of 62 passed. Branches deleted and logged in `.claude/logs/branches_deleted.md`.
+- RUNNING NOW: task/whole-range-line (the range line follows all values, not only the two ends, plus a handler test of the line in `filter_and_audit_handlers.py`); task/demo-words-comments (stale comments, DEMO-WORDS-STALE-COMMENTS).
+- RECIPES-CONSOLIDATE-ST22 part 2 (data folders, layout B in `testing/`, D-0801) is NOT done.
+- OPEN FOR EVE: (a) the data preview grid and the band still show "2024.0" for a decimal column whose values are all whole numbers: should they too? Not decided. (b) the full stop at the end of the D-0803 sentence "...Select individually to show." (the builder put it; the ledger has none; the refusal then says "Nothing was tried.").
 - NEW OPEN TESTS (before the demo): TEST-PLOT-ERRORS-EXPORT-ORDER (order-dependent timeout in `test_shiny_plot_errors.py`, also on dev 8cc3fdb1), TEST-STEP-ORDER-FLAKY (`test_shiny_step_order.py`, one failure in a full run, 5 of 5 on rerun), HOME-SAME-STEP-WARN-WIRING-TEST (no test of the wiring in `trial_handlers.py`). All in `.claude/tasks/tasks.md`.
 - `task/small-words-decl` (HOME-FILTER-WORDS-1, GALLERY-PLOTNINE-DECL-1) is merged in `8cc3fdb1`; its tip hash is not recorded in `branches_deleted.md` (see the note there).
 
@@ -13,9 +15,9 @@
 
 - MERGES OPEN AGAIN: NIGHTLY-FIX-1 merged fee756c6 (the two nightly failures of 2026-11-29 from run 7f0e02eb: hardening of two tests; the failures could not be reproduced; the cause behind file 2 is MODE-ROW-REDRAW-1).
 - TEST-SELECTION merged as 7f0e02eb (done; its local branch is already gone).
-- RECIPE-INTEGRATION FIXES in build (RECIPES-CONSOLIDATE-ST22 part 1, same worktree): 2 headless guards (test_shipped_recipes_pass_the_checker.py); 39 browser files with new failures (tests assume the plot is in the first group tab); the equality oracle misses the ResFinder identity threshold. Science itself checked: 1 of 42 recomputed independently, correct.
+- CLOSED 2026-11-30 (merged 6b66cd0a): RECIPE-INTEGRATION FIXES (RECIPES-CONSOLIDATE-ST22 part 1, same worktree): 2 headless guards (test_shipped_recipes_pass_the_checker.py); 39 browser files with new failures (tests assume the plot is in the first group tab); the equality oracle misses the ResFinder identity threshold. Science itself checked: 1 of 42 recomputed independently, correct.
 - S5 MERGED aed76158 (review: 15498 headless passed; 61 browser files, 480 passed, 0 failed). S5-F1-UNREADABLE MERGED b337307c (review: 15501 headless passed, 10 browser files green; a copy used only by an unreadable session stays in the store). F3/F4 after the demo, open.
-- IN BUILD: RECIPE-INTEGRATION fixes (above); MODE-ROW-REDRAW-1 (mode row outside dynamic_tabs, before the demo).
+- CLOSED 2026-11-30: RECIPE-INTEGRATION fixes (above); MODE-ROW-REDRAW-1 (mode row outside dynamic_tabs, before the demo).
 - UNDER REVIEW: task/small-words-decl (33bf9db2, ec03d5ac): HOME-FILTER-WORDS-1 and GALLERY-PLOTNINE-DECL-1.
 - Eve's open question Q-044 is F2 of the S5 review: after a reload the upload comes back only by Restore.
 - NEXT after these: layout B part 2 (D-0801), then the 9 before-demo tasks from Eve's answers.
@@ -23,7 +25,7 @@
 ## OPEN STATE 2026-11-29, after the export-recheck merge (earlier block)
 
 - MERGED on `dev` as `045a318b` (2026-11-29, not pushed; D-0784): EXPORT-RECHECK. Before the export writes the audit recipe and the reproducibility recipe it re-runs the checks of "Add to audit pipeline" on every committed step; a failing step gives `audit_recipe/ERROR.txt` and a notice, the rest of the bundle is written. `plans` is a required argument of `bake_place_steps` and `audit_recipe_of`. Controls: headless 15412 passed, 5 skipped, 31 xfailed; ruff clean; targeted browser set (11 export and audit files plus smoke) 114 passed, 5 skipped, 0 failed. Branch and worktree removed; logged in `.claude/logs/branches_deleted.md`.
-- RUNNING: recipe-integration (part 1: bring `dev` in, then review); test-selection (two fixes F1 and F2, then merge).
+- RUNNING (recipe-integration: closed 2026-11-30, see the top block): test-selection (two fixes F1 and F2, then merge).
 - NEXT, in this order: the first nightly full browser run with the coverage map (`assets/scripts/build_browser_map.py`); then SESSION-REGISTER-S5 (builder-opus, alone), then S3, S9, S10. Also waiting for merge: `task/demo-best-hit` (waits for Eve on the multi-resistance plots, M747 point 3).
 
 ## OPEN STATE 2026-11-29 (earlier block, before the export-recheck merge)

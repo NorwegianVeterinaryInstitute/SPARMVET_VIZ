@@ -89,7 +89,7 @@ Third round, 2026-11-30 (her answers in this file, commit 3f99414e; ledger D-087
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts (2026-11-30, after Eve's third answers): group 1 = 1 open (Q-048, point 0 only), HOME = 0 (Q-047 and Q-049 answered, D-0877 and D-0878), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 9 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
+Counts (2026-11-30, after Eve's third answers and the planning question Q-050): group 1 = 1 open (Q-050, eight parts a to h; Q-048 point 0 is its question a), HOME = 0 (Q-047 and Q-049 answered, D-0877 and D-0878), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 9 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
 
 ---
 
@@ -99,11 +99,25 @@ Counts (2026-11-30, after Eve's third answers): group 1 = 1 open (Q-048, point 0
 
 The coordinator answers this in the chat and in `FOR_EVE/DEMO_TIMELINE.md` (coming). Recorded as D-0879; the task is TIMELINE-DEMO-2026-12 in `.claude/tasks/tasks.md`. 
 
+### Q-050. Planning the last week before the demo (8 short questions, a to h)
+The plan is in `FOR_EVE/DEMO_TIMELINE.md`. Each question has the coordinator's recommendation (a recommendation, not a decision). Estimates are marked.
+
+- a. The testing folder move (Q-048 point 0, asked here once): before or after the demo? Recommendation: after. May only the two deletions go before (the three unused data folders, D-0874, and the four old templates, D-0876)? Recommendation: yes, after their check.
+- b. Which extras go before the demo, in which order: right panel opens at the table shown, missing-value words, source table read-only, the two trial sentences, the test-only filler, sessions cards (stretch)? Recommendation: the trial sentences and the missing-value words first; the sessions cards last, only if you want them (DEMO_SEQUENCE.md says not for the demo).
+- c. A column on the map can hold several tiers. What should its heading say? Options: "Level N" with a hover that lists the tiers (as built); or "T1 and T2" listed. Recommendation: keep "Level N" with the hover.
+- d. What should the colours of the map show first (risky places, steps that can be followed)? Recommendation: decide after the demo, with the legend (D-0854, D-0862).
+- e. Audit log: may the quotas start (D-0682), and which logs setting (Q-039 a, b or c)? The new file names (D-0823) refuse your existing sessions; is that fine? Recommendation: start the log after the demo, with option a of Q-039.
+- f. Range line edge cases (an empty decimal column shows 0.0 to 1.0; a constant column is widened): before or after the demo? Recommendation: after.
+- g. Full joins: a study first or a build? Recommendation: a study first (D-0844).
+- h. Visuals: which examples may change, and may a Gallery picture change (D-0401, D-0732)? Is the CLAUDE.md line for an agent (RECORD-CLAUDE-LINE-1) a yes? D-0829 may already answer it; if so, no answer is needed. Recommendation: after the demo.
+
+Q-048 point (0) is question a here: it is answered in Q-050 a, not twice.
+
 ### Q-048. Moving the test and demo files into one folder `testing/` (your choice B, D-0801): point (0) open
 
 What is done: the demo recipe is merged, and the library tests get their own data (in review). The next steps move about 90 test files.
 
-(0) Do the move before the demo, or after? Recommendation: after the demo, unless the timeline shows room. It touches many tests and adds risk; the demo works as it is now. NOT ANSWERED: no decision is recorded.
+(0) Do the move before the demo, or after? Recommendation: after the demo, unless the timeline shows room. It touches many tests and adds risk; the demo works as it is now. NOT ANSWERED: no decision is recorded. Asked again as question a of Q-050 (2026-11-30), so it is answered there, not twice.
 
 Your seven points are recorded: O1 move the dev deployment file to `testing/deployments/` (D-0870); O7 the folder `config/deployment/local/` moves with it, and the local deployment keeps working for you (D-0871); O2 for now HOME hides the test-only recipes through the deployment's list of recipes, the other options are studied later (D-0872); O3 the branding files go to `testing/branding/` (D-0873); O4 delete `demo_high_integrity`, `1_test_replacement_data` and `tiny` after one more full search for readers (D-0874); O5 the production image and the deployment after the demo (D-0875); O6 remove the four old templates `audit`, `complex`, `e_coli` and `simple` (D-0876).
 

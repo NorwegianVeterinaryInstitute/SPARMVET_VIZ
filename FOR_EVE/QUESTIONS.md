@@ -83,7 +83,7 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts (2026-11-30, after Eve's second answers): group 1 = 0 open, HOME = 1 (Q-046 confirm), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 9 open items. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
+Counts (2026-11-30, after Eve's second answers): group 1 = 0 open, HOME = 2 (Q-046 confirm, Q-047), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 10 open items. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
 
 ---
 
@@ -101,7 +101,25 @@ Counts (2026-11-30, after Eve's second answers): group 1 = 0 open, HOME = 1 (Q-0
 ### Q-046 confirm. Does the data preview show the true values?
 I read your answer as: the data preview keeps showing the true values (2024.0 for a decimal column); only the Filters dialog shows 2024. The "problem" was only how it looks: nothing is wrong in the data. Is that right? yes / no
 
-@eve : 
+@eve : yes
+
+### Q-047. Audit mode: a table that a plot is drawn from: show the plot?
+Your decision D-0808 says: a table that has plot data shows its plot. That part is not built yet. Now, a table that no plot is built from shows "No plot for this table". A table that plots are built from shows a short note and the list of those plots, with the table below.
+
+Why the plot is not shown yet:
+1. The plot is drawn from its own final table (Result data, T3), not from the table shown. Next to a first-stage (T1) table, the figure could show other rows than the table below it. That can mislead.
+2. Several plots can be drawn from one table. The decision does not say which one to show.
+3. While a table is shown, no plot is open. The filter form, the trial, the badge and the right panel depend on the open plot. Drawing a plot there changes how they work.
+
+Options:
+- (a) Keep the list of plots (as built now).
+- (b) A table that exactly one plot is drawn from shows that plot, with a label saying the figure comes from the plot's own final table (T3), not from the table shown. Several plots: the list.
+- (c) Like (b), and with several plots show the first one in recipe order, or show tabs.
+
+Recommendation: (a) for the demo, (b) after the demo if you want it. Reason: (a) never shows a figure that does not match the table below it.
+Nothing waits for this before the demo.
+
+@eve :
 
 ---
 

@@ -26,6 +26,8 @@ The following paths in the project root are the **ONLY Authorized** core operati
 
 **Boundary Lock (`.aiignore`):** The agent MUST strictly respect the `.aiignore` file located at the project root. Do not scan directories like `EVE_WORK`, `archives`, or `.claude/embeddings/` unless the user explicitly grants a "Border-Crossing Permit" for a specific file.
 
+**Standing permit for `USER_DIRECTORY/` (Eve, 2026-11-30, D-0882):** every agent and the coordinator may READ `USER_DIRECTORY/` (for example the demo data in `USER_DIRECTORY/demo_data/`), from the main checkout or from a worktree by its absolute path. Read only: agents do not write, move or delete there (the app's own folder `USER_DIRECTORY/SPARMVET-VIZ_APP/` is written by the app when it runs, not by an agent). Nothing read there is copied into git, a commit, a public report or a test fixture without Eve's yes: the data may come from colleagues and may not be public. Scratch copies go under `tmpAI/` (git-ignored) only.
+
 - **`./.claude/plans/`**: `implementation_plan_master.md` (Sole authoritative roadmap).
 - **`./.claude/tasks/`**: `tasks.md` (Sole execution status authority).
 - **`./.claude/knowledge/`**: Persistent codebase intelligence logs and KIs.

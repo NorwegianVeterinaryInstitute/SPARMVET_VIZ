@@ -192,6 +192,7 @@ Activate when: data analysis recipe design, scientist-first interview, data grai
 - **`./tmpAI/`** — Agent-exclusive scratch. Internal testing, exploratory runs, headless validation. No user consent required.
 - **`./tmp/`** — User-review evidence. Reserved for final `@verify` outputs only. Writing scratch here is a protocol violation.
 - **Promotion rule**: validate in `tmpAI/` first, copy to `tmp/` before `@verify`.
+- **`./USER_DIRECTORY/`** — Eve's simulated user place (git-ignored). Agents may read it, never write it, and never put its content in git without her yes (standing permit 2026-11-30, `rules_runtime_environment.md` section 2).
 
 ---
 

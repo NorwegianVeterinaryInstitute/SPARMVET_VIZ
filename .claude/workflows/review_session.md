@@ -37,7 +37,7 @@ exact line, wait for "yes", then write and commit by file name. The coordinator 
 - The coordinator may not edit files outside `tmpAI/`; builders work in worktrees; a merge needs a review; one full browser run per major merge.
 - Quota: max 3 builders at once, Sonnet or Haiku for builders, no sub-agents inside builders, no Opus unless Eve asks, one lane when the quota is low.
 - Records: one source of truth; old and deprecated go to `.claude/outdated/`; the limits page `.claude/design/current_limits.md` and the guardrails page are updated in the same change as the code.
-- Her user place is hers: the app never writes in her own folders; `USER_DIRECTORY/` simulates it (git-ignored, agents do not scan it).
+- Her user place is hers: the app never writes in her own folders; `USER_DIRECTORY/` simulates it (git-ignored; agents may read it, never write it, and nothing from it goes into git without her yes; D-0882).
 
 ## Where things are
 `FOR_EVE/INDEX.md` lists every file she reads. `tmpAI/coordinator/STATE_NOW.md` is the coordinator's state. The ledger is

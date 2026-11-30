@@ -33,6 +33,7 @@
  *  30. HOME mode row (title and Exploration | Audit) and the Compare line
  *  31. HOME Audit mode: the chosen places with Show, the shown mark and the band above the preview (slice 3a)
  *  32. HOME Audit mode: trying an audit step (FLOW-1) and adding it (FLOW-2)
+ *  34. HOME Audit mode: the empty plot holder of a table with no plot (D-0808, D-0850)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1407,3 +1408,6 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-stepbar .spv-trial-panel > summary:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 1px; }
 .spv-trial-body { max-height: 40vh; overflow: auto; margin-top: 4px; }
 .spv-filters-audit-line { padding-top: 2px; }
+
+/* ── 34. HOME Audit mode: the empty plot holder of a table no plot is built from (D-0808, D-0850; PROVISIONAL) ──── */
+.spv-no-plot-holder { min-height: 220px; }

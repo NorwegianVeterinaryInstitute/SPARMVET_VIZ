@@ -56,7 +56,7 @@ from app.modules.audit_places import nodes_signature
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused, now_iso
 from app.modules.step_bar import fold_summary, kind_of_input
-from app.modules.audit_try import (DISCARD_LABEL, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
+from app.modules.audit_try import (DISCARD_LABEL, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
                                    trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of)
 from app.modules.notification_utils import make_notifier
 from app.modules.plan_composer import PlanComposerBug
@@ -417,7 +417,7 @@ def define_trial_server(input, output, session, *,
         with reactive.isolate():
             already = list(committed_nodes())
         model = panel_model(record.result, record.condition, place_name, record.kind, nodes=record.nodes, applied=already)
-        body = [ui.div(model.heading, class_="spv-trial-heading", role="status")]
+        body = [ui.div(model.heading, class_="spv-trial-heading", role="status"), ui.div(TRY_SENTENCE, class_="spv-trial-note")]
         for warning in model.warnings:
             body.append(ui.div(warning, class_="spv-trial-note", role="alert"))
         if model.condition:

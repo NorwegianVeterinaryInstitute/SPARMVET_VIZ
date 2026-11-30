@@ -14,7 +14,7 @@ import pytest
 
 from app.modules.audit_place_view import AUDIT, ORIGINAL, AUDITED, TableFacts, view_identity, viewed
 from app.modules.audit_places import nodes_reaching_node, plots_below
-from app.modules.audit_shown import (CHOOSE_FIRST, band_lines, others_chosen, open_subtab_of, plot_area_title, request_to_show, selection_problem, table_shown_in_panel, table_shown_lines)
+from app.modules.audit_shown import (CHOOSE_FIRST, band_lines, others_chosen, open_subtab_of, plot_area_title, request_to_show, selection_problem, table_shown_in_panel, table_shown_lines, NO_PLOT_WORDS)
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.lineage_view import line_text
 from app.modules.t3_audit_engine import view_change_notice
@@ -155,7 +155,8 @@ def test_the_words_of_the_plot_area(world):
     one = table_shown_lines("X", ["P"])
     assert "1 plot is built from it: P." in one
     none = table_shown_lines("Quality: Table, T1", [])
-    assert any("No plot is built from it." in line for line in none) and not any("built from it:" in line for line in none)
+    assert none == ("No plot for this table",) == (NO_PLOT_WORDS,)       # D-0808, D-0850: exactly her sentence, no list
+
 
 
 def test_the_plots_named_in_the_note_of_a_table_are_the_plots_built_from_it(world):

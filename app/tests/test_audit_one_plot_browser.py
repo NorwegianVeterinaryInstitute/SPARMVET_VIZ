@@ -179,7 +179,9 @@ def test_a_table_no_plot_reads_says_that_no_plot_is_built_from_it(ready: Page):
     page = ready
     _enter_audit(page)
     show_place(page, "T1:Quality_metrics", keep_chosen=False)
-    expect(page.locator(AREA)).to_contain_text("No plot is built from it.", timeout=30_000)
+    expect(page.locator(AREA)).to_contain_text("No plot for this table", timeout=30_000)
+    expect(page.locator(AREA)).not_to_contain_text("No figure")                                  # an intended empty holder: no list, no error words
+    expect(page.locator(f"{AREA} .spv-no-plot-holder")).to_be_visible()
     expect(page.locator("[id^='plot_group_']")).to_have_count(0)
 
 

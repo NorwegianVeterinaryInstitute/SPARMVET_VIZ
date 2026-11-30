@@ -45,6 +45,7 @@ KIND_FILTER = "filter"
 KIND_DROP = "drop"
 TRY_LABEL = "Try"                     # PROVISIONAL
 DISCARD_LABEL = "Discard"             # PROVISIONAL
+TRY_SENTENCE = "Try is a test. To apply, press Add."                                # D-0837, PROVISIONAL
 NOT_CHANGED = "The step you are trying does not change this."                              # PROVISIONAL
 NO_CONDITION = "Build a condition first: add a row in the Filters panel (+ Add), then press Try."  # PROVISIONAL
 NOTHING_SHOWN = "Show an item first: the step is tried at the place shown. Nothing was tried."   # PROVISIONAL

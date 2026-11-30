@@ -116,16 +116,19 @@ def plot_area_title(name: str) -> str:
     return f"Plot shown: {name}"
 
 
+NO_PLOT_WORDS = "No plot for this table"     # D-0808, D-0850 point 3; her words, exact
+
+
 def table_shown_lines(name: str, plot_names: Sequence[str]) -> tuple:
-    """The lines of the plot area while a table is shown (D-0655 rule 1): the table is not a plot's final data, so there is no figure; the plots built from it are named, as information
-    (not buttons to tick). `name` is the text the lineage panel writes for the table; `plot_names` the plots built from it. PROVISIONAL words."""
+    """The lines of the plot area while a table is shown (D-0808, D-0850): a table no plot is built from gives exactly the sentence "No plot for this table" and no list (the holder is empty by
+    intention: it is not an error); a table with plots built from it names them, as information (not buttons to tick). `name` is the text the lineage panel writes for the table; `plot_names` the
+    plots built from it. PROVISIONAL words, except the sentence of D-0808."""
+    if not plot_names:
+        return (NO_PLOT_WORDS,)
     lines = [f"No figure: {name} is a table, not the Result data (T3) of a plot."]
-    if plot_names:
-        n = len(plot_names)
-        lines.append(f"{n} plot{'' if n == 1 else 's'} {'is' if n == 1 else 'are'} built from it: {', '.join(plot_names)}.")
-        lines.append("To see a figure, choose a plot in Path of the data and press Show.")
-    else:
-        lines.append("No plot is built from it. To see a figure, choose a plot in Path of the data and press Show.")
+    n = len(plot_names)
+    lines.append(f"{n} plot{'' if n == 1 else 's'} {'is' if n == 1 else 'are'} built from it: {', '.join(plot_names)}.")
+    lines.append("To see a figure, choose a plot in Path of the data and press Show.")
     return tuple(lines)
 
 

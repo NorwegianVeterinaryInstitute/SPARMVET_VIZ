@@ -133,8 +133,9 @@ def test_audit_mode_has_compare_and_builds_a_condition_to_try_on_any_table_shown
         expect(page.locator("#filter_controls_ui")).to_contain_text("press Try")
         from app.tests.browser_view import choose_kind
         choose_kind(page, "drop")
-        expect(page.locator("#step_try")).to_be_disabled()                      # a column drop is tried at the Result data (T3) of a plot only
-        expect(page.locator(".spv-stepbar-why")).to_contain_text("Result data (T3) of a plot")
+        expect(page.locator("#step_try")).to_be_disabled()                      # a drop is offered at a table too (D-0878): with nothing deselected Try is off and says so
+        from app.modules.step_bar import NEEDS_DESELECTED
+        expect(page.locator(".spv-stepbar-why")).to_contain_text(NEEDS_DESELECTED)
     finally:
         set_mode(page, "exploration")
         set_view(page, "T3")

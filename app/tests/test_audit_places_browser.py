@@ -230,8 +230,8 @@ def test_the_added_lines_of_resfinder_are_removed_by_a_filter_on_its_marker_at_t
 
 
 def test_a_column_drop_at_the_result_data_of_the_plot_is_tried_and_added_and_the_bin_gives_the_column_back(ready: Page, expected):
-    """FLOW-3: the column drop has the one way in (the column chooser, "Try the drop", the same panel, reason, Add to audit pipeline). A drop is offered at the Result data (T3) of a plot only, so the
-    refusal of a key a later join reads (D-0358, by place) has no route at a table here (it is tested headless: `test_audit_join_key_drops.py`, `libs/utils/tests/test_key_drop.py`, the engine's
+    """FLOW-3: the column drop has the one way in (the column chooser, "Try the drop", the same panel, reason, Add to audit pipeline). A drop is offered at a table (T1, T2) and at the Result data (T3) of a plot (D-0878), so the
+    refusal of a key a later join reads (D-0358, by place) is not driven here at a table (it is tested headless: `test_audit_join_key_drops.py`, `libs/utils/tests/test_key_drop.py`, the engine's
     `test_audit_trial.py`)."""
     page = ready
     _amr_plot(page)

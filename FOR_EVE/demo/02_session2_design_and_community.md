@@ -86,6 +86,7 @@ Timings are suggestions.
 - "Whether this is enough has not been re-verified. Use recipes you trust."
 - Do **not** say "complex actions are blocked" or "secure" (architect review: wrong as worded;
   `current_limits.md:31`).
+- A full security audit is planned before production (Eve, 2026-11-30).
 
 ## 8. Done now, vision, not decided (about 5 minutes)
 
@@ -125,6 +126,7 @@ From her draft, "Mechanisms under the hood". Each item points to the section abo
 - A "what to review first" list (the README asks for a human code review, module by module).
 - A statement on AI-assisted development (suggested: include it, check).
 - A security reporting line.
+- The licence of the app is reviewed against the licences of the libraries it uses, as part of preparing deployment (planned).
 - Three or more issues look stale (last activity 2026-11-08): close or update before the demo (suggestion).
 
 **How the community can help:** review of the code (one module at a time), bug reports with the

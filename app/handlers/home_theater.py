@@ -1701,7 +1701,7 @@ def define_server(input, output, session, *,
         lines = table_shown_lines(title_name, plot_names)
         if not plot_names:
             # D-0808, D-0850: an empty plot holder, an intended empty state (muted text, no error colour); the table is in Data Preview below
-            return _audit_area_frame("Table shown", ui.div(ui.p(lines[0], class_="text-muted m-0"), class_="spv-no-plot-holder d-flex align-items-center justify-content-center", style="min-height: 220px;"))
+            return _audit_area_frame("Table shown", ui.div(ui.p(lines[0], class_="text-muted m-0"), class_="spv-no-plot-holder d-flex align-items-center justify-content-center"))
         return _audit_area_frame("Table shown", *[ui.p(line, class_="spv-view-note mb-1") for line in lines])
 
     @output

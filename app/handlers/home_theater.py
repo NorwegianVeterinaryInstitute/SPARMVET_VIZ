@@ -2429,9 +2429,9 @@ def define_server(input, output, session, *,
             lf = _resolve_active_lf(spec)
             # HOM-41 fix: audited drops remove columns from the T3 table in Audit mode only — every other view is the table as it is. The table
             # of the audit copy already lacks them: the chooser lists the columns of the table it is shown with.
-            audit_t3 = _in_audit() and _audit_write_ok()
+            # D-0878: a column drop is tried at the item shown in Audit mode: a table at T1 or T2, or the Result data (T3) of a plot (the bar's kind "Drop columns")
+            audit_t3 = _in_audit() and _effective_shown_place() is not None
             cols = list(lf.collect_schema().names())
-            # Dropping via audit exists in Audit mode on T3 only.
             label_text = (
                 "Columns (deselect to drop: use the bar above):"
                 if audit_t3

@@ -136,7 +136,7 @@ def view_badge(view: str, has_tier2: bool, plot_has_steps: bool, preview_filters
             notes.append("T3=T2" if has_tier2 else "T3=T2=T1")
     if preview_filters and mode == "exploration":
         notes.append(f"{preview_filters} preview filter(s) on, not saved; they change this table only, never a plot")
-    for extra in (row_count_note(total_rows, all_rows), hidden_columns_note(hidden_columns, audited_mode_t3)):
+    for extra in (row_count_note(total_rows, all_rows), hidden_columns_note(hidden_columns, mode == "audit")):
         if extra:
             notes.append(extra)
     return ViewBadge(view=view, label=label, notes=tuple(notes), tone="audited" if (audited or audited_table) else "plain")

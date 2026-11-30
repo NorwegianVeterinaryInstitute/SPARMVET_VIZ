@@ -83,13 +83,29 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts (2026-11-30, after Eve's second answers): group 1 = 0 open, HOME = 2 (Q-046 confirm, Q-047), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 10 open items. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
+Counts (2026-11-30, after Eve's second answers): group 1 = 1 open (Q-048), HOME = 2 (Q-047, Q-049), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 11 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-(none open: 2026-11-30, second round)
+### Q-048. Moving the test and demo files into one folder `testing/` (your choice B, D-0801): seven open points
+
+What is done: the demo recipe is merged, and the library tests get their own data (in review). The next steps move about 90 test files. So first a question:
+
+(0) Do this move before the demo, or after? Recommendation: after the demo. It touches many tests and adds risk; the demo works as it is now.
+
+The seven points (NOT DECIDED):
+- O1. The dev deployment `local.yaml` is the fallback when no deployment is named. It is in `config/deployment/local/`. Options: keep it there, or move it to `testing/deployments/` and change the app to find it there. Recommendation: move it, and change the app in the same step.
+- O2. How HOME hides recipes made only for tests. Options: a rule by folder, a mark inside the recipe, or only the deployment's list of recipes. No recommendation from the survey; the deployment's list is the simplest.
+- O3. Where the branding files go (they are in `assets/demo/` now). Options: `testing/branding/`, or stay in `assets/`. No recommendation yet: your choice.
+- O4. Three data folders that nothing seems to read: `demo_high_integrity`, `1_test_replacement_data`, `tiny`. Options: delete them with a record in the ledger, or keep them. Recommendation: delete, after one more full search for readers.
+- O5. How a production image leaves `testing/` out. Options: the `.dockerignore` file, or a separate build step. No recommendation from the survey; `.dockerignore` is simplest, and it already leaves out the old test data.
+- O6. Four old templates (audit, complex, e_coli, simple) read files that do not exist. Options: remove them, or add small example data. Recommendation: remove them, after a check of each file.
+- O7. The folder `config/deployment/local/`: keep it, or move it with point O1. Recommendation: decide together with O1.
+
+Source: `tmpAI/reports/testing_layout_survey.md` (section OPEN, O1 to O7).
+
 
 **Your requests before the demo: all four answered (D-0860).** Three are in build before the demo (Table to view below the plot area, centring the mode control, the Try sentence); the source table read-only from the lineage is after the demo, and may come earlier if the work finishes earlier.
 ---
@@ -101,7 +117,7 @@ Counts (2026-11-30, after Eve's second answers): group 1 = 0 open, HOME = 2 (Q-0
 ### Q-046 confirm. Does the data preview show the true values?
 I read your answer as: the data preview keeps showing the true values (2024.0 for a decimal column); only the Filters dialog shows 2024. The "problem" was only how it looks: nothing is wrong in the data. Is that right? yes / no
 
-@eve : yes
+@eve : yes (recorded as D-0869, 2026-11-30)
 
 ### Q-047. Audit mode: a table that a plot is drawn from: show the plot?
 Your decision D-0808 says: a table that has plot data shows its plot. That part is not built yet. Now, a table that no plot is built from shows "No plot for this table". A table that plots are built from shows a short note and the list of those plots, with the table below.
@@ -118,6 +134,22 @@ Options:
 
 Recommendation: (a) for the demo, (b) after the demo if you want it. Reason: (a) never shows a figure that does not match the table below it.
 Nothing waits for this before the demo.
+
+@eve :
+
+### Q-049. Dropping a column at a first or second stage (T1, T2)
+
+Today a column can be dropped only at the final table of a plot (Result data, T3). At that place no later step needs the column, so the screen can never show the refusal "a later join needs this column" (D-0358, D-0861). The refusal exists in the rules and in the export check, and it is tested. The step bar decision (your manual test, D-0841) may change where the drop lives anyway.
+
+Question: should a column drop also be offered at a first-stage (T1) or second-stage (T2) place? That would be new, and D-0800 says nothing new before the demo.
+
+Options:
+- (a) Only at the final table (T3), as now.
+- (b) At T1 and T2 too, with the refusal shown on the screen.
+
+Recommendation: (a) for the demo; (b) after the demo. Nothing waits for this before the demo.
+
+Source: `tmpAI/reports/audit-tests-demo_builder.md`.
 
 @eve :
 

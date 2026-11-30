@@ -89,7 +89,60 @@ Third round, 2026-11-30 (her answers in this file, commit 3f99414e; ledger D-087
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts (2026-11-30, after Eve's third answers and the planning question Q-050): group 1 = 1 open (Q-050, eight parts a to h; Q-048 point 0 is its question a), HOME = 0 (Q-047 and Q-049 answered, D-0877 and D-0878), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 9 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
+Counts (2026-11-30, after Eve's third answers and the planning question Q-050): group 1 = 1 open (Q-050, eight parts a to h; Q-048 point 0 is its question a), HOME = 0 (Q-047 and Q-049 answered, D-0877 and D-0878), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040), DEMO = 4 (D-1 to D-4). Total 13 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
+
+---
+
+## 0. DEMO (Tuesday 2026-12-08): demo plan and the cgMLST recipe
+
+Questions about the demo plan, the two demo sessions and the cgMLST demo recipe go here. Plan pages: FOR_EVE/demo/ (on branch task/demo-plan until merged); reviews: tmpAI/panel/demo_plan/.
+
+### D-1. The demo data
+- **What.** The reviewers and the builders cannot read `USER_DIRECTORY/demo_data/`. The permission system refuses it, and your permission in the chat does not reach them. The recipe must also name data that is inside the repository.
+- **Why it matters.** Without readable data, the demo recipe cannot be built, tested or run by the agents.
+- **Options.**
+  - a. You add a read rule for `USER_DIRECTORY/demo_data/` in your settings. Pro: the data stays where it is. Con: it depends on your settings for every agent.
+  - b. You copy the two converted datasets into the repository, for example `testing/data/cgmlst/small/` and `testing/data/cgmlst/large/` (where test and demo data go, D-0801). Pro: every agent can read it. Con: the files are in the repository.
+  - c. You tell the coordinator to make that copy. Pro: the same result as b, without you doing the copy. Con: one more step for the coordinator.
+  - Also: may this data be in git? The repository is pushed to GitHub, and the data comes from a colleague. If not, the files stay local and git-ignored, and only their paths are in the recipe.
+- **Recommendation.** b or c, git-ignored, unless you confirm the data may be public.
+- **Waits for it.** The cgMLST demo recipe and its data check.
+
+@eve:
+
+### D-2. Isolate1 and Isolate2 under one column "Isolate"
+- **What.** The two isolate columns, with their typed and missing alleles, must sit under one column "Isolate". No registered action stacks two columns under each other.
+- **Why it matters.** The demo recipe needs this shape. Without it, the recipe is long or wrong.
+- **Options.**
+  - a. A new small action for it, built and tested before it is used. Pro: one clear step in the recipe. Con: new code to review.
+  - b. A long route with the existing actions (a row index, three reshapes, two joins). Pro: no new code. Con: long, and easy to get wrong.
+- **Recommendation.** a.
+- **Waits for it.** The cgMLST demo recipe.
+
+@eve:
+
+### D-3. The public home for the community part of session 2
+- **What.** Which repository is the public home for the community part of demo session 2: your fork, or the Norwegian Veterinary Institute repository?
+- **Why it matters.** It decides where the community can see and use the work, and who must accept changes.
+- **Options.**
+  - a. Your fork. Pro: you control it now. Con: less visible to the institute's community.
+  - b. The Norwegian Veterinary Institute repository. Pro: the community's own place. Con: it needs their agreement, and it is not ours to change alone.
+- **Recommendation.** None yet from the coordinator. This is your choice.
+- **Waits for it.** The plan of demo session 2 and what is shown there.
+
+@eve:
+
+### D-4. A contributing guide, issue templates and automatic tests before the demo
+- **What.** Today the repository has a license (Apache-2.0), but no contributing guide, no issue templates and no automatic tests on GitHub.
+- **Why it matters.** The community part of demo session 2 shows how others can contribute.
+- **Options.**
+  - a. A short contributing guide and two issue templates (bug, request) before the demo; automatic tests after the demo. Pro: small, visible, low risk. Con: tests come later.
+  - b. All three before the demo. Pro: complete. Con: more work in the last week.
+  - c. Nothing before the demo; all three after. Pro: no work now. Con: the demo shows none of it.
+- **Recommendation.** a.
+- **Waits for it.** The last-week plan (Q-050).
+
+@eve:
 
 ---
 

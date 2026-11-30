@@ -1,3 +1,4 @@
+This draft is split into FOR_EVE/demo/ (2026-11-30); this file is kept as written.
 # Users 
 ## what and how it can be used for : GOALS, VISION, Feature development
 SPARMVET-VIZ is shiny app designed to allow visualisation of different datasets that are obtained on a regulary basis, in a consistent manner. eg. produced from pipelines, data that is updated regularly and need to be visualized. 

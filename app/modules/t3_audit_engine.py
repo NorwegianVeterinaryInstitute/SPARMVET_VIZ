@@ -227,6 +227,20 @@ def column_type_line(column: str, dtype) -> str:
     return f"{column} holds {type_words(dtype)} ({dtype})."
 
 
+def is_whole_decimal(value) -> bool:
+    """True for a decimal number that is a whole number `value_text` writes without ".0" (D-0812: the test of a whole column). NaN, infinity and ints are not."""
+    return isinstance(value, float) and math.isfinite(value) and value_text(value) == str(int(value))
+
+
+def whole_column_range_text(lo, hi) -> tuple:
+    """The two ends of "The column runs from .. to .." as text: whole numbers when both ends are whole decimals, else as Python writes them. Display only (D-0812).
+
+    Only the ends are known here, not every value; the line is information beside the boxes."""
+    if is_whole_decimal(lo) and is_whole_decimal(hi):
+        return value_text(lo), value_text(hi)
+    return str(lo), str(hi)
+
+
 def value_choices(lf, column: str) -> dict:
     """The values of the whole column as the dialog lists them: {text shown: real value}, sorted, no missing value.
 
@@ -245,9 +259,12 @@ def value_choices(lf, column: str) -> dict:
         values = [float(v) for v in values if not (isinstance(v, float) and math.isnan(v))]
     if kind in ("int", "float", "bool", "date"):
         values = sorted(values)
+    # D-0812: a decimal column whose values are ALL whole numbers is listed as whole numbers ("2024"); the real value stays the float, so what is stored and compared is unchanged.
+    # One value with a fraction keeps every label as Python writes it (a column is shown one way).
+    whole = kind == "float" and bool(values) and all(is_whole_decimal(v) for v in values)
     choices: dict = {}
     for v in values:
-        label = v.isoformat() if kind == "date" else str(v)
+        label = v.isoformat() if kind == "date" else (value_text(v) if whole else str(v))
         choices[label] = label if kind in ("date", "other", "category") else v
     if kind in ("text", "category", "other"):
         choices = dict(sorted(choices.items()))

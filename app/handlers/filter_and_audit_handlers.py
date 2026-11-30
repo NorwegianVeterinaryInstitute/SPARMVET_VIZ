@@ -27,7 +27,7 @@ from app.src.bootloader import bootloader
 from app.modules.flush_now import after_flush_then_flush
 from app.modules.t3_audit_engine import (
     describe_filter, op_choice_label, OP_WORDS, staged_filter_row,
-    CLOSED_CHOICES, closed_phrase, column_type_line, column_types, number_range, ops_for_column,
+    CLOSED_CHOICES, closed_phrase, column_type_line, column_types, number_range, whole_column_range_text, ops_for_column,
     dialog_value, not_offered_line, between_ends, BetweenIncomplete, value_box_kind, value_choices, value_widget_for, dialog_rows_signature, dialog_schema_signature,
     column_bounds, column_is_in_frame, refuse_decimal_for_whole_numbers, view_change_notice, compose_date, compose_datetime, compose_duration, compose_time, control_hint, LIST_ON_DEMAND_FROM, list_note,
 )
@@ -535,7 +535,7 @@ def define_filter_audit_server(input, output, session, *,
                     class_="d-flex gap-1",
                 ),
                 # D-0504: the ends start empty; the range of the column is information beside them, never a value in them
-                ui.tags.small(f"The column runs from {col_min} to {col_max}.", class_="text-muted fst-italic d-block spv-text-meta"),
+                ui.tags.small("The column runs from {} to {}.".format(*whole_column_range_text(col_min, col_max)), class_="text-muted fst-italic d-block spv-text-meta"),
                 ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected="both"),
                 ui.output_ui("filter_closed_text_ui"),
             )

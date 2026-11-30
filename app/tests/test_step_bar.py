@@ -18,7 +18,7 @@ from shiny import reactive, render
 
 import app.handlers.step_bar_handlers as step_bar_handlers
 from app.modules.audit_try import KIND_DROP, KIND_FILTER
-from app.modules.step_bar import (CONDITION_HINT, NEEDS_CONDITION, NEEDS_DESELECTED, NEEDS_T3_FOR_DROP, STEP_BAR_LABEL, drop_words, kind_of_input, try_state)
+from app.modules.step_bar import (CONDITION_HINT, NEEDS_CONDITION, NEEDS_DESELECTED, NEEDS_PLACE_FOR_DROP, STEP_BAR_LABEL, drop_words, kind_of_input, try_state)
 from app.tests.test_session_clicks_once import LiveInput
 
 ROW = {"column": "identity", "op": "lt", "value": 99.0, "dtype": "Float64", "na": "remove"}
@@ -38,12 +38,16 @@ def test_a_condition_can_be_tried_with_at_least_one_staged_row_and_says_why_not_
     assert try_state(KIND_FILTER, 2, "T1:t", COLUMNS, None) == (True, "", ()), "a condition is tried at a table shown too"
 
 
-def test_a_drop_needs_the_result_data_of_a_plot_shown_and_a_deselected_column():
-    assert try_state(KIND_DROP, 0, None, COLUMNS, ["gene"]) == (False, NEEDS_T3_FOR_DROP, ())
-    assert try_state(KIND_DROP, 0, "T1:t", COLUMNS, ["gene"]) == (False, NEEDS_T3_FOR_DROP, ())
-    assert try_state(KIND_DROP, 0, "T3:p", COLUMNS, COLUMNS) == (False, NEEDS_DESELECTED, ()), "every column selected: nothing to drop"
-    assert try_state(KIND_DROP, 0, "T3:p", COLUMNS, None) == (False, NEEDS_DESELECTED, ()), "no chooser on the page: nothing is deselected"
-    assert try_state(KIND_DROP, 5, "T3:p", COLUMNS, ["identity", "gene"]) == (True, "", ("length",)), "the staged rows are another step: a drop reads the chooser only"
+def test_a_drop_needs_an_item_shown_a_table_at_t1_or_t2_or_the_result_data_of_a_plot_and_a_deselected_column():
+    """D-0878: a drop is offered at a table place (T1, T2) as well as at the Result data (T3) of a plot; never with nothing shown. MUTATION D1 fails here (the prefixes go back to T3 only)."""
+    assert try_state(KIND_DROP, 0, None, COLUMNS, ["gene"]) == (False, NEEDS_PLACE_FOR_DROP, ())
+    assert try_state(KIND_DROP, 0, "", COLUMNS, ["gene"]) == (False, NEEDS_PLACE_FOR_DROP, ())
+    assert try_state(KIND_DROP, 0, "DS:metadata_schema", COLUMNS, ["gene"]) == (False, NEEDS_PLACE_FOR_DROP, ()), "the metadata is not a place (D-0632); a source is not an audit place"
+    for place in ("T1:t", "T2:t", "T3:p"):
+        assert try_state(KIND_DROP, 0, place, COLUMNS, COLUMNS) == (False, NEEDS_DESELECTED, ()), f"{place}: every column selected, nothing to drop"
+        assert try_state(KIND_DROP, 0, place, COLUMNS, None) == (False, NEEDS_DESELECTED, ()), f"{place}: no chooser on the page, nothing is deselected"
+        assert try_state(KIND_DROP, 5, place, COLUMNS, ["identity", "gene"]) == (True, "", ("length",)), f"{place}: the staged rows are another step, a drop reads the chooser only"
+    assert try_state(KIND_DROP, 0, "T1:t", COLUMNS, []) == (True, "", tuple(COLUMNS)), "an empty chooser deselects every column: all are named, nothing hidden"
 
 
 def test_the_drop_is_told_in_words_with_the_columns_named():
@@ -113,7 +117,10 @@ def test_the_kind_drop_reads_the_column_chooser_and_names_the_columns(monkeypatc
     assert "Drop the column: length." in _html(w, "step_bar_drop_ui") and "disabled" not in _html(w, "step_bar_actions_ui")
     with reactive.isolate():
         w.place.set("T1:t")
-    assert NEEDS_T3_FOR_DROP in _html(w, "step_bar_drop_ui") and "disabled" in _html(w, "step_bar_actions_ui")
+    assert "Drop the column: length." in _html(w, "step_bar_drop_ui") and "disabled" not in _html(w, "step_bar_actions_ui"), "a table at T1 is a place for a drop (D-0878)"
+    with reactive.isolate():
+        w.place.set(None)
+    assert "Show a table or a plot" in _html(w, "step_bar_drop_ui") and "disabled" in _html(w, "step_bar_actions_ui"), "nothing shown: no drop, and the bar says why"
 
 
 def test_the_condition_part_names_the_staged_rows_or_says_how_to_build_one(monkeypatch):

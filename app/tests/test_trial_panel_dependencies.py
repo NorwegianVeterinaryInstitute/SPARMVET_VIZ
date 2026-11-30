@@ -217,13 +217,23 @@ def test_the_columns_the_chooser_does_not_select_are_tried_at_the_place_shown_as
     assert "the step drops 1 column of 3 here" in _html(w)
 
 
-def test_nothing_deselected_or_no_result_data_shown_tries_nothing_and_says_why(monkeypatch):
+def test_nothing_deselected_or_nothing_shown_tries_nothing_and_says_why(monkeypatch):
     w = _drop_world(monkeypatch)
     _try_drop(w, ["identity", "length"])
     assert _peek(w.trial_state) is None and w.trial.tried == [] and "No column is deselected" in w.notes[-1]
-    w2 = _drop_world(monkeypatch, shown="T1:ResFinder")
+    w2 = _drop_world(monkeypatch, shown=None)
     _try_drop(w2, ["length"])
-    assert _peek(w2.trial_state) is None and w2.trial.tried == [] and "Result data (T3) of a plot" in w2.notes[-1]
+    assert _peek(w2.trial_state) is None and w2.trial.tried == [] and "Show a table or a plot" in w2.notes[-1] and w2.notes[-1].endswith("Nothing was tried.")
+
+
+def test_a_table_at_t1_or_t2_is_a_place_for_a_drop_as_a_plots_result_data_is(monkeypatch):
+    """D-0878: the drop is tried at the table shown (T1 or T2) as at a plot's Result data; the place of the trial is the place shown."""
+    for place in ("T1:ResFinder", "T2:ResFinder"):
+        w = _drop_world(monkeypatch, shown=place, places=((place,), ""))
+        _try_drop(w, ["length"])
+        record = _peek(w.trial_state)
+        assert record is not None and record.kind == KIND_DROP and record.places == (place,), place
+        assert [(n["node_type"], n["params"]["column"], n["place"]) for n in record.nodes] == [("drop_column", "identity", place)]
 
 
 def test_a_column_that_is_not_in_the_table_at_a_place_is_named_and_nothing_is_tried(monkeypatch):

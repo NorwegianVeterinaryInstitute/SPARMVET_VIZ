@@ -8,7 +8,7 @@ check ends; the last test runs a seeded fuzz of shape corruptions of a shipped r
 Mutation index (each seen failing): W1 the guard of `ingredients` is removed; W2 the guard of `join_steps` (right_ingredient); W3 the guard of
 `plot_content` (target and theme); W4 the guard of `sum_advices`; W5 the guard of `steps` (action in tier 2); W6 the guard of `check_engine_of`.
 
-Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_check_wrong_shapes.py -q
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_check_wrong_shapes.py -q
 """
 import copy
 import random

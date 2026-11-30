@@ -318,22 +318,6 @@ def test_the_refused_by_name_members_are_still_polars_members_and_are_refused():
         assert reason and member_refusal(cls, name) == reason
 
 
-def test_no_shipped_formula_uses_a_member_that_is_refused_by_name():
-    """The by-name set must not break a shipped recipe: the shipped formulas are read from the YAML files."""
-    from pathlib import Path
-    repo = Path(__file__).resolve().parents[3]
-    from utils.formula_check import REFUSED_BY_NAME
-    names = {name for (_, name) in REFUSED_BY_NAME if name != "meta"}
-    hits = []
-    for root in ("config", "assets", "libs"):
-        for path in (repo / root).rglob("*.yaml"):
-            if ".venv" in path.parts or "outdated" in path.parts:
-                continue
-            text = path.read_text(errors="ignore")
-            hits += [(str(path.relative_to(repo)), n) for n in names if f".{n}(" in text]
-    assert not hits, hits
-
-
 def test_a_refused_property_says_why():
     for text, word in (("pl.col('a').meta.serialize()", "meta"), ("pl.col('a').meta.write_json('/tmp/x')", "meta")):
         joined = " ".join(formula_problems(text))

@@ -3,7 +3,7 @@
 Eve 2026-11-14: `metadata_isolation_method` holds `NA` in all 984 rows of the delivered VirulenceFinder file (the 331 exact repeated lines were removed from the file, D-0751; it had 1315) because
 the user did not record it. `NA` there means "not recorded", an inconclusive answer that must be kept as missing, not
 guessed and not dropped silently. The recipe may drop the column with a `polars_drop` step: this is the real-data test
-of that step.
+of that step. The file is the library's own copy: the two columns sample_id and metadata_isolation_method, all 984 rows.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/transformer/tests/test_all_missing_column.py -q
 """
@@ -15,7 +15,7 @@ import transformer.actions  # noqa: F401
 from ingestion.ingestor import DataIngestor
 from transformer.data_wrangler import DataWrangler
 
-FILE = Path(__file__).resolve().parents[3] / "assets/test_data/duplicated_1_test_data_ST22_dummy/VirulenceFinder.tsv"
+FILE = Path(__file__).resolve().parent / "data" / "virulencefinder_isolation_method.tsv"   # the two columns of the delivered VirulenceFinder file (all 984 rows)
 COLUMN = "metadata_isolation_method"
 
 

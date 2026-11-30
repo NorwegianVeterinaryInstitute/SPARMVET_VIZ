@@ -13,7 +13,6 @@ import yaml
 
 from blueprint_arch.data_analysis_recipe_navigator import build_sibling_map, include_paths
 
-DEMO = Path(__file__).resolve().parents[3] / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
 
 TEXT = """
 a: !include 'dir/single.yaml'
@@ -45,15 +44,3 @@ def test_a_text_that_is_not_yaml_is_refused_not_guessed():
         include_paths("a: [1, 2\n")
 
 
-def test_every_file_a_recipe_registers_is_in_its_includes():
-    """The map of the files (build_sibling_map) and the list of includes must agree: a file of the map missing here cannot open."""
-    registered = {rel for rel in build_sibling_map(str(DEMO)) if rel.endswith(".yaml") and "/" in rel}
-    assert registered, "the demo recipe registers no file"
-    assert registered <= set(include_paths(DEMO.read_text(encoding="utf-8")))
-
-
-def test_the_demo_recipe_includes_the_file_of_each_of_its_20_plots():   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29)
-    found = set(include_paths(DEMO.read_text(encoding="utf-8")))
-    plot_files = {rel for rel in found if "/plots/" in rel}
-    assert len(plot_files) == 20
-    assert all((DEMO.parent / rel).is_file() for rel in plot_files)

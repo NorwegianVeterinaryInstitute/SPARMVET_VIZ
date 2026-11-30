@@ -21,7 +21,21 @@ def test_integer_column_unchanged_and_nan_does_not_count_as_a_value():
     assert list(value_choices(pl.LazyFrame({"x": [1.0, float("nan"), 2.0]}), "x")) == ["1", "2"]
 
 
-def test_range_text():
-    assert whole_column_range_text(2020.0, 2024.0) == ("2020", "2024")
-    assert whole_column_range_text(2020.0, 2024.5) == ("2020.0", "2024.5")
-    assert whole_column_range_text(0.5, 1.0) == ("0.5", "1.0")
+def test_range_text_follows_every_value_not_the_ends():
+    whole = pl.LazyFrame({"x": [2020.0, 2024.0, None]})
+    assert whole_column_range_text(whole, "x", 2020.0, 2024.0) == ("2020", "2024")
+    mixed = pl.LazyFrame({"x": [2020.0, 2022.5, 2024.0]})
+    assert whole_column_range_text(mixed, "x", 2020.0, 2024.0) == ("2020.0", "2024.0")
+    assert list(value_choices(mixed, "x")) == ["2020.0", "2022.5", "2024.0"]
+
+
+def test_range_text_empty_and_int_columns():
+    empty = pl.LazyFrame({"x": pl.Series([None, None], dtype=pl.Float64)})
+    assert whole_column_range_text(empty, "x", 0.0, 1.0) == ("0.0", "1.0")
+    assert whole_column_range_text(pl.LazyFrame({"n": [1, 3]}), "n", 1, 3) == ("1", "3")
+
+
+def test_handler_uses_the_column_aware_function():
+    import inspect
+    from app.handlers import filter_and_audit_handlers as h
+    assert "whole_column_range_text(lf, col," in inspect.getsource(h)

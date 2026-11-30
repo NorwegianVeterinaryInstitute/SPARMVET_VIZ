@@ -12,7 +12,6 @@ import debug_assembler
 
 ROOT = Path(__file__).resolve().parents[3]
 JOIN_PAIR = "libs/transformer/tests/data/polars_join_data_analysis_recipe.yaml"
-SHIPPED = "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
 
 
 def test_it_writes_the_join_of_the_pair(tmp_path, monkeypatch):
@@ -34,13 +33,6 @@ def test_a_step_that_names_a_missing_ingredient_fails_and_is_not_skipped(tmp_pat
         debug_assembler.run_assembler_debug(str(bad), None, str(tmp_path / "o"))
 
 
-def test_a_shipped_pipeline_recipe_is_assembled_for_every_join(tmp_path, monkeypatch):
-    monkeypatch.chdir(ROOT)
-    debug_assembler.run_assembler_debug(SHIPPED, None, str(tmp_path))
-    files = sorted(tmp_path.glob("EVE_contracted_*.parquet"))
-    assert len(files) >= 5 and all(pl.read_parquet(f).height > 0 for f in files)
-
-
 def test_a_refused_validate_is_explained_in_plain_words_like_in_the_engine(tmp_path, monkeypatch):
     """The runner collects the join itself: it gives the same plain message as the engine, not Polars' raw words (D35b)."""
     monkeypatch.chdir(ROOT)
@@ -55,12 +47,3 @@ def test_a_refused_validate_is_explained_in_plain_words_like_in_the_engine(tmp_p
     assert "did not fulfill" not in message and "validate 'm:1'" in message and "'polars_join_right'" in message and "id=" in message
 
 
-def test_a_source_table_a_plot_reads_directly_is_written_under_its_name(tmp_path, monkeypatch):
-    """A plot whose target_dataset is a data_schema (no join) gets its contracted file, as the gallery looks for it.
-    Edge: a source table no plot reads is not written."""
-    monkeypatch.chdir(ROOT)
-    debug_assembler.run_assembler_debug(SHIPPED, None, str(tmp_path))
-    for table in ("ResFinder", "QA_year_types", "QA_aggregated_no_key"):
-        assert pl.read_parquet(tmp_path / f"EVE_contracted_{table}.parquet").height > 0
-        assert (tmp_path / f"EVE_contracted_{table}.tsv").exists()
-    assert not (tmp_path / "EVE_contracted_Curiosity.parquet").exists()

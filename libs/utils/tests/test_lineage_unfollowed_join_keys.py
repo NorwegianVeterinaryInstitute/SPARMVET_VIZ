@@ -197,23 +197,6 @@ def test_no_table_that_holds_the_key_name_is_silently_absent_on_the_fixtures(nam
     assert silent_tables(recipe, O.replay(recipe, tables).plans) == []
 
 
-def shipped_recipes():
-    for base in ("config/data_analysis_recipes", "assets/gallery_data"):
-        for path in sorted((ROOT / base).rglob("*.yaml")):
-            raw, _ = load_recipe(path)
-            if isinstance(raw, dict) and isinstance(raw.get("data_schemas"), dict):
-                yield path, raw
-
-
-@pytest.mark.parametrize("path,raw", list(shipped_recipes()), ids=lambda v: v.parent.name + "/" + v.name if isinstance(v, Path) else "")
-def test_no_table_that_holds_the_key_name_is_silently_absent_on_the_shipped_recipes(path, raw):
-    assert silent_tables(raw, declared_plan_book(build_graph(raw))) == []
-
-
-def test_the_scan_finds_the_shipped_recipes():
-    assert len(list(shipped_recipes())) >= 20
-
-
 def test_a_table_that_shares_only_the_name_is_listed_as_not_reached_and_not_written():
     recipe, tables = keyed("left", "A")
     recipe["data_schemas"]["N"] = F.schema(["sample_id", "note"])

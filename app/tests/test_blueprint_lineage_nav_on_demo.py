@@ -5,7 +5,7 @@ Uses the real 1_test_data_ST22_dummy.yaml data analysis recipe as the fixture â€
 the canonical reference data analysis recipe and is always present in the repo.
 
 Run from project root:
-    PYTHONPATH=. .venv/bin/python -m pytest libs/blueprint_arch/tests/test_lineage_nav.py -v
+    PYTHONPATH=. .venv/bin/python -m pytest app/tests/test_blueprint_lineage_nav_on_demo.py -v
 """
 import pytest
 from pathlib import Path

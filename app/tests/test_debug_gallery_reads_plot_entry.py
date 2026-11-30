@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RECIPE = PROJECT_ROOT / "config/data_analysis_recipes/pipelines/figshare_integration.yaml"
 ASSEMBLER = PROJECT_ROOT / "libs/transformer/tests/debug_assembler.py"
 GALLERY = PROJECT_ROOT / "libs/viz_factory/tests/debug_gallery.py"

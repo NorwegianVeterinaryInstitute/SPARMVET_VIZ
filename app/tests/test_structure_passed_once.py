@@ -5,7 +5,7 @@ Held here:
 - tracing every plot of a recipe with one passed structure loads the recipe once (the structure build); without it, once per plot;
 - nothing is cached by file name: the structure is an object the caller passes (no test needed: there is no cache to go stale).
 
-Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/blueprint_arch/tests/test_structure_passed_once.py -q
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_structure_passed_once.py -q
 
 # @deps
 # consumes: libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py
@@ -18,7 +18,7 @@ from blueprint_arch import data_analysis_recipe_navigator as navigator
 from blueprint_arch.data_analysis_recipe_navigator import (
     build_plot_lineage, build_schema_registry, build_sibling_map, recipe_structure_of_file)
 
-from test_navigator_on_graph import SHIPPED
+from test_shipped_navigator_on_graph import SHIPPED
 
 
 def plot_ids(path):

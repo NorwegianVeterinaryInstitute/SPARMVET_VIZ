@@ -1,13 +1,13 @@
 """Every shipped gallery example is a standard recipe (format 1), checked in the profile `gallery` (spec section 9).
 
-One rule set for every recipe: `check_recipe`. This library test runs the structure checks only (no registry is
+One rule set for every recipe: `check_recipe`. This test runs the structure checks only (no registry is
 loaded here: a library does not import its peers); the same check with the action and component catalogs runs in
 `app/tests/test_gallery_full_check.py`.
 
 `WAITING` names the examples that cannot be standard recipes yet, each with its reason. It is a ratchet: such an
 example must still fail, so the entry is removed in the commit that converts it.
 
-Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/viz_gallery/tests/test_gallery_examples_are_recipes.py -q
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_gallery_examples_are_recipes.py -q
 """
 from pathlib import Path
 
@@ -18,7 +18,7 @@ from utils.recipe_loader import check_recipe_file
 from viz_gallery.gallery_manager import GalleryManager
 from viz_gallery.taxonomy import example_taxonomy, tag_strip, with_tag_strip
 
-SHIPPED = Path(__file__).resolve().parents[3] / "assets" / "gallery_data"
+SHIPPED = Path(__file__).resolve().parents[2] / "assets" / "gallery_data"
 RECIPE = "data_analysis_recipe.yaml"
 # beeswarm_sina was here (its step lived in tier 3); converted 2026-11-15 (SEED-HOLDS-1: the step selected every row)
 WAITING: dict = {}

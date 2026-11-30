@@ -18,7 +18,6 @@ from utils.recipe_graph import key_candidate_sources, key_candidates_for
 from utils.recipe_loader import load_recipe
 
 REPO = Path(__file__).resolve().parents[3]
-DEMO = REPO / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
 
 
 def schema(*key_columns, other=("x",), **extra):
@@ -129,35 +128,12 @@ def test_the_recipe_is_not_changed():
 
 # ----------------------------------------------------------------------------------------------------- the demo recipe, read only
 
-@pytest.fixture(scope="module")
-def demo():
-    raw, problems = load_recipe(str(DEMO))
-    assert raw is not None
-    return raw
 
-
-def test_demo_the_aggregate_has_its_group_columns(demo):
-    assert key_candidates_for(demo, "QA_aggregated_no_key") == [("country", "year_label")]
-
-
-def test_demo_the_value_over_all_samples_has_the_entity_key(demo):
-    assert key_candidates_for(demo, "QA_population_zscore") == [("sample_id",)]
-
-
-def test_demo_the_per_sample_table_offers_the_group_columns_then_the_entity_key(demo):
-    assert key_candidates_for(demo, "QA_AMR_per_sample") == [("sample_id", "country"), ("sample_id",)]
-
-
-def test_demo_a_long_table_with_an_unreadable_step_offers_nothing(demo):
-    assert key_candidates_for(demo, "Quast_with_metadata") == []
-
-
-def test_nothing_in_a_recipe_is_read_as_a_declared_key(demo):
+def test_nothing_in_a_recipe_is_read_as_a_declared_key():
     """The library reads no recipe key for the declared key (its name and place are not decided, D-0489): a body that holds a `result_key` is not read."""
     raw = recipe()
     raw["joins"]["J"]["result_key"] = ["x"]
     assert key_candidates_for(raw, "J") == [("sample_id",)]
-    assert all(source != "declared in the recipe" for table in demo["joins"] for _, source in key_candidate_sources(demo, table))
 
 
 def test_a_declared_key_given_as_none_means_none_declared():

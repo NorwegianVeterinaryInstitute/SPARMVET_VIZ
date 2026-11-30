@@ -604,6 +604,31 @@ This queue is not "deferred": deferred means later, this queue means as soon as 
 - [ ] **GALLERY-INDEX-FILE-TEST-1** `[sonnet/low]` — after the demo. Verify whether the index file is rewritten when a Gallery folder is read-only, and add a test (D-0834, Q-024).
 - [ ] **RELEASE-FORMAT-NUMBER-1** `[opus/high]` — before the release and after the demo. Release versioning and a format number for export bundles (D-0824, Q-019 option b direction).
 
+### From Eve's answers in FOR_EVE/QUESTIONS.md, 2026-11-30 (ledger D-0837 to D-0859)
+
+Before the demo, only if small. Eve's rule: nothing new before the demo (D-0800); the coordinator reminds her of it when one of these is taken.
+- [ ] **HOME-TABLE-STRIP-POSITION-1** `[sonnet/medium]` — before the demo, if small. Move the strip "Table to view" below the plot panel, just above "Data Preview" (D-0851, request h). Reminder to Eve: D-0800.
+- [ ] **HOME-MODE-CONTROL-CENTRE-1** `[haiku/low]` — before the demo, if small. Centre the control "Exploration | Audit" vertically in the banner and centre its text (D-0852, request i). Reminder to Eve: D-0800.
+- [ ] **HOME-TRY-SENTENCE-1** `[haiku/low]` — before the demo, if small. Show on the screen, next to Try: "Try is a test. To apply, press Add." (words PROVISIONAL; D-0837).
+- [ ] **HOME-TRIAL-SHOW-OTHER-TEST-1** `[sonnet/low]` — before the demo. A test that showing another item keeps the condition and the trial, and that a change of the condition or of the places still ends the trial (D-0839, option A needs this test).
+- [ ] **HOME-DROP-KEY-REASON-1** `[sonnet/low]` — before the demo, if small. Where a later step needs a join key, the drop choice shows the reason and is not blocked (D-0843; replaces in part D-0358).
+- [ ] **HOME-SOURCE-TABLE-READONLY-1** `[sonnet/medium]` — before the demo if small, otherwise after it. A source table can be opened from the lineage to be seen, read-only, with the sentence that no step can be written there (D-0842).
+- [ ] **BLUEPRINT-VISIBLE-LOAD-1** `[haiku/low]` — before the demo. BLUEPRINT stays visible and loads; it is not used to make recipes until it is designed (D-0848). Check only.
+- [ ] **HOME-REOPEN-LAST-SESSION-1** `[sonnet/medium]` — after the demo (option b of D-0849). HOME reopens the last session by itself after a reload. Before the demo the user presses Restore (option a), if there is time.
+- Note for **HOME-NO-PLOT-NOTE-1** (existing task in the 2026-11-29 section, not changed here) — the rule of D-0850 applies: a table shows a plot only when it is that plot's own target table; the list of plots built from it stays as information; for a table with no plot the list is removed. The open question (how to see the table when no plot exists) is not decided.
+
+After the demo.
+- [ ] **LINEAGE-PLOT-PLACE-LATER-1** `[sonnet/medium]` — after the demo. A lineage place for plots that is not selectable yet, so that plots may become places later for adjusting plots (D-0853, order a).
+- [ ] **LINEAGE-LEGEND-1** `[sonnet/low]` — after the demo, placed with care. Small legend in "Path of the data": circle and square, green, grey and blue (D-0854, order b).
+- [ ] **LINEAGE-SELECT-SHOW-1** `[sonnet/medium]` — after the demo. Improve selecting on and off, and showing, in the lineage map; it is clunky (D-0855, order c).
+- [ ] **ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1** `[opus/high]` — after the demo. Plan the engine-specific refactoring and efficiency, and the choice of engine in the Gallery (D-0856, order d).
+- [ ] **BLUEPRINT-ENGINE-STUDY-1** `[opus/high]` — after the demo, a study. BLUEPRINT engine specificity, blocking the adding of elements, the accordion of the right panel; and the requirement that BLUEPRINT must not disturb HOME's work (D-0857, D-0847; Q-042 b, c, d are deferred to this study, D-0846).
+- [ ] **LINEAGE-FULL-JOIN-FOLLOW-1** `[opus/high]` — after the demo. Find solutions to follow full joins in the lineage walk; until then the other table's key is red, "cannot yet follow" (D-0844, D-0452).
+- [ ] **VISUALS-AXES-LABELS-1** `[sonnet/medium]` — after the demo. Improve the automatic visuals: axes and their labels (D-0858, order f).
+- [ ] **LINEAGE-TIER-NAMES-T1-T2-T3-1** `[sonnet/low]` — after the demo, or before if there is time ("can be after demo if time limited"). Show T1, T2, T3 instead of "Level 1, 2, 3" on the lineage map (D-0859, order g).
+
+Waits for clarification (no decision recorded, nothing built): Q-018 c, f, g, m; Q-046; her remark on the "Show" buttons in Audit mode; the Q-045 follow-up (how to see a table when there is no plot).
+
 ### Open proposals (not decided, nothing built)
 
 - [ ] **PROPOSAL-NAMED-THEMES-BLUEPRINT** — no tag, not decided. "Named default themes" picked by name, written once and reused, with a form in Blueprint beyond the copied block of D-0243 (M251 point 4; ledger section "Asked, not decided"). Her words: "if we want we create default themes and add those to the recipes" (M215).

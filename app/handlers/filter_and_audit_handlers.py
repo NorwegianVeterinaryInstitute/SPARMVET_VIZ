@@ -535,7 +535,7 @@ def define_filter_audit_server(input, output, session, *,
                     class_="d-flex gap-1",
                 ),
                 # D-0504: the ends start empty; the range of the column is information beside them, never a value in them
-                ui.tags.small("The column runs from {} to {}.".format(*whole_column_range_text(col_min, col_max)), class_="text-muted fst-italic d-block spv-text-meta"),
+                ui.tags.small("The column runs from {} to {}.".format(*whole_column_range_text(lf, col, col_min, col_max)), class_="text-muted fst-italic d-block spv-text-meta"),
                 ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected="both"),
                 ui.output_ui("filter_closed_text_ui"),
             )

@@ -232,12 +232,20 @@ def is_whole_decimal(value) -> bool:
     return isinstance(value, float) and math.isfinite(value) and value_text(value) == str(int(value))
 
 
-def whole_column_range_text(lo, hi) -> tuple:
-    """The two ends of "The column runs from .. to .." as text: whole numbers when both ends are whole decimals, else as Python writes them. Display only (D-0812).
+def all_whole_decimals(values) -> bool:
+    """True when there is at least one value and every value is a whole decimal (D-0812); the one rule of the list and of the range line."""
+    values = list(values)
+    return bool(values) and all(is_whole_decimal(v) for v in values)
 
-    Only the ends are known here, not every value; the line is information beside the boxes."""
-    if is_whole_decimal(lo) and is_whole_decimal(hi):
-        return value_text(lo), value_text(hi)
+
+def whole_column_range_text(lf, column: str, lo, hi) -> tuple:
+    """The two ends of "The column runs from .. to .." as text. Whole numbers only when EVERY value of the column is a whole decimal
+    (the rule of `value_choices`, so the line and the list agree); else as Python writes them. Display only (D-0812)."""
+    kind = kind_of(column_types(lf).get(column))
+    if kind == "float":
+        values = lf.select(pl.col(column).drop_nulls().unique()).collect()[column].to_list()
+        if all_whole_decimals(float(v) for v in values if not math.isnan(v)):
+            return value_text(lo), value_text(hi)
     return str(lo), str(hi)
 
 
@@ -261,7 +269,7 @@ def value_choices(lf, column: str) -> dict:
         values = sorted(values)
     # D-0812: a decimal column whose values are ALL whole numbers is listed as whole numbers ("2024"); the real value stays the float, so what is stored and compared is unchanged.
     # One value with a fraction keeps every label as Python writes it (a column is shown one way).
-    whole = kind == "float" and bool(values) and all(is_whole_decimal(v) for v in values)
+    whole = kind == "float" and all_whole_decimals(values)
     choices: dict = {}
     for v in values:
         label = v.isoformat() if kind == "date" else (value_text(v) if whole else str(v))

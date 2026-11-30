@@ -4,7 +4,7 @@ The model (ledger D-0656, D-0662, D-0669, D-0671; `.claude/design/home_audit_wha
 presses Try. The step is written at the place shown, plus the other places chosen in "Path of the data" when the place shown is among them (D-0669: all the places chosen). The engine
 (`app/modules/audit_trial.py`, `PlaceTrial`) computes the effect: nothing is applied, saved or exported. This module decides what the screen needs around that:
 
-- `trial_places(shown, chosen, graph, lineage)`: where the tried step is written, or why it cannot be tried (the rule of places, the metadata, "Show your selection first").
+- `trial_places(shown, chosen, graph, lineage)`: where the tried step is written, or why it cannot be tried (the rule of places, the metadata, the refusal of `audit_shown.selection_problem`).
 - `fit_problem(rows, places, lineage, columns_at)`: the condition must fit EVERY place (the column is there with the same type); a place where it does not is named and nothing is tried (never dropped
   silently).
 - `tried_nodes(rows, places, primary_keys)`: the nodes handed to the engine: one decision for each staged row, written at each place with the id of the decision.
@@ -16,7 +16,7 @@ presses Try. The step is written at the place shown, plus the other places chose
 - the words of the three states and of Compare beside a trial (`compare_left_label`, `compare_right_label`, `band_trial_line`).
 
 PROVISIONAL (the builder's words and choices; the owner reads them): every sentence below; the button labels "Try" and "Discard"; that a trial is written at the places chosen only when the place shown is
-among them (else the refusal "Show your selection first" of slice 3a); that with nothing chosen the place is the one shown (the open plot's Result data (T3) when nothing was shown); the order of the causes of
+among them (else the refusal of `audit_shown.selection_problem`, slice 3a); that with nothing chosen the place is the one shown (the open plot's Result data (T3) when nothing was shown); the order of the causes of
 `end_cause` (the first that applies is told).
 
 Consumed by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/tests/test_audit_try.py. If deleted: HOME's Audit mode has no Try.
@@ -55,7 +55,7 @@ COUNTING = "Counting the rows each place loses..."                              
 def trial_places(shown_place: Optional[str], chosen: Sequence[str], graph: RecipeGraph, lineage: Lineage) -> Tuple[Tuple[str, ...], str]:
     """(the places the tried step is written at, "") or ((), one plain sentence).
 
-    With nothing chosen the place is the one shown. With places chosen the place shown must be among them (else "Show your selection first", slice 3a: the condition was built on the table shown);
+    With nothing chosen the place is the one shown. With places chosen the place shown must be among them (else the refusal of `audit_shown.selection_problem`, slice 3a: the condition was built on the table shown);
     the places are then ALL the places chosen, in the order chosen (D-0669). Every place must be a place a step can be written at (the metadata is not, a table with no tier 2 has no tier 2, a node that
     cannot be chosen is not) and at most one place may lie on a path (D-0553). A place that fails is a plain sentence and nothing is tried."""
     picks = tuple(dict.fromkeys(c for c in chosen if c))

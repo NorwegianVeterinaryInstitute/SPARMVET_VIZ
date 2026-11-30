@@ -47,7 +47,7 @@ PLOT = "amr_heatmap"
 ROOT = Path(__file__).resolve().parents[2]
 AREA = ".spv-audit-plot-area"
 PANEL = ".spv-trial-panel"
-TRIAL_WORDS = "TRIAL: with the step you are trying. Not applied, not saved, not exported."
+TRIAL_WORDS = "TRIAL: Nothing applied, saved, nor exported."
 
 
 @pytest.fixture(scope="module")
@@ -338,7 +338,7 @@ def test_a_selection_that_does_not_hold_the_place_shown_asks_to_show_it_first(re
     close_notices(page)
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Show your selection first", timeout=15_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Select individually to show", timeout=15_000)
     assert "Nothing was tried" in notices(page)
     expect(page.locator(PANEL)).to_have_count(0)
 
@@ -359,7 +359,7 @@ def test_compare_beside_a_trial_says_which_pane_is_which_and_has_a_switch_for_th
     expect(page.locator("#trial_left_original")).to_be_attached(timeout=15_000)
     page.locator("#trial_left_original").set_checked(True, force=True)
     wait_shiny(page)
-    expect(area).to_contain_text("Original (as read)", timeout=15_000)
+    expect(area).to_contain_text("Original Recipe", timeout=15_000)
     page.locator("#trial_discard").click()
     wait_shiny(page)
     expect(area).to_contain_text("Original (before your audit steps)", timeout=15_000)

@@ -70,9 +70,9 @@ from utils.recipe_graph import RecipeGraph
 SOURCE = "Source"
 # The three states of a table or a plot on screen (the design study of 2026-11-26): the original, the audited (the applied steps) and the trial (a step being tried, not applied).
 ORIGINAL, AUDITED, TRIAL = "original", "audited", "trial"
-STATE_WORDS = {ORIGINAL: "Original (as read)",
-               AUDITED: "Audited: your applied steps",
-               TRIAL: "TRIAL: with the step you are trying. Not applied, not saved, not exported."}   # PROVISIONAL words
+STATE_WORDS = {ORIGINAL: "Original Recipe",
+               AUDITED: "Audited: Steps applied to Recipe",
+               TRIAL: "TRIAL: Nothing applied, saved, nor exported."}   # PROVISIONAL words
 NO_SOURCE_NOTE = "This plot reads no source table, so there is no file to show as read."   # PROVISIONAL words
 CHOOSE_A_PLACE = "Choose a place in Path of the data to see a table."
 NO_PLOT_NOTE = "The recipe has no plot, so there is no table to show here. In Audit mode, choose a place in Path of the data."

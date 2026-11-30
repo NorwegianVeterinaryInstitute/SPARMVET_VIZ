@@ -3,7 +3,7 @@
 The design expects (D-0653, D-0654, D-0655, D-0657; the header-strip design page of 2026-11-26): choosing a place only stages it; "Show" shows one place; "Show selection" shows the first place
 clicked and the others are counted; a place that cannot be shown is a plain sentence and never another table; the band says what is shown and whether it is the original or the audited table; a
 condition built on the table shown is cleared, with a notice, only when another table is shown (or the columns of the table shown changed), never when the same table is shown again; a selection that
-does not include the place shown is refused with "Show your selection first".
+does not include the place shown is refused with the band wording "First clicked shown, N other places not shown. Select individually to show.".
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_shown.py -q
 
@@ -14,7 +14,7 @@ import pytest
 
 from app.modules.audit_place_view import AUDIT, ORIGINAL, AUDITED, TableFacts, view_identity, viewed
 from app.modules.audit_places import nodes_reaching_node, plots_below
-from app.modules.audit_shown import (CHOOSE_FIRST, SHOW_SELECTION_FIRST, band_lines, others_chosen, open_subtab_of, plot_area_title, request_to_show, selection_problem, table_shown_in_panel, table_shown_lines)
+from app.modules.audit_shown import (CHOOSE_FIRST, band_lines, others_chosen, open_subtab_of, plot_area_title, request_to_show, selection_problem, table_shown_in_panel, table_shown_lines)
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.lineage_view import line_text
 from app.modules.t3_audit_engine import view_change_notice
@@ -80,14 +80,14 @@ def facts(**kw):
 def test_the_band_names_the_place_with_the_lineage_words_and_says_original_or_audited(world):
     node = world.lineage.node("T1:ResFinder")
     original = band_lines(line_text(node), facts(why_original="No audit step has been added yet, so this is the original table."))
-    assert original[0] == f"Shown: {line_text(node)}. Original (as read)" and original[1].startswith("No audit step"), original
+    assert original[0] == f"Shown: {line_text(node)}. Original Recipe" and original[1].startswith("No audit step"), original
     audited = band_lines(line_text(node), facts(state=AUDITED))
-    assert audited == (f"Shown: {line_text(node)}. Audited: your applied steps",)
+    assert audited == (f"Shown: {line_text(node)}. Audited: Steps applied to Recipe",)
 
 
 def test_the_band_says_how_many_other_places_are_chosen_the_open_plot_and_a_restored_session():
     lines = band_lines("X: Table, T1", facts(), others=2)
-    assert lines[-1] == "2 other places chosen, not shown." and band_lines("X", facts(), others=1)[-1] == "1 other place chosen, not shown."
+    assert lines[-1] == "First clicked shown, 2 other places not shown. Select individually to show." and band_lines("X", facts(), others=1)[-1] == "First clicked shown, 1 other place not shown. Select individually to show."
     lines = band_lines("X: Table, T1", facts(), from_open_plot=False)
     assert "does not change the open figure" in lines[-1]
     lines = band_lines("X: Table, T1", facts(no_plot_reads=True), from_open_plot=False)
@@ -99,7 +99,7 @@ def test_the_band_says_how_many_other_places_are_chosen_the_open_plot_and_a_rest
 
 def test_the_band_of_a_view_with_nothing_to_show_gives_the_note_and_still_counts_the_others():
     empty = TableFacts(AUDIT, "", None, None, ORIGINAL, "Choose a place in Path of the data to see a table.", False)
-    assert band_lines("", empty, others=1) == ("Choose a place in Path of the data to see a table.", "1 other place chosen, not shown.")
+    assert band_lines("", empty, others=1) == ("Choose a place in Path of the data to see a table.", "First clicked shown, 1 other place not shown. Select individually to show.")
 
 
 # -- a selection that is not the table shown -----------------------------------------------------------------------
@@ -107,9 +107,10 @@ def test_a_selection_without_the_place_shown_is_refused_with_show_your_selection
     assert selection_problem([], "T3:p") is None, "nothing chosen: the place is the item shown (BEHAVIOUR.md)"
     assert selection_problem(["T1:a"], "T1:a") is None
     assert selection_problem(["T1:a", "T1:b"], "T1:b") is None
-    assert selection_problem(["T1:b"], "T1:a") == SHOW_SELECTION_FIRST
-    assert selection_problem(["T1:b"], None) == SHOW_SELECTION_FIRST, "nothing shown yet is not the chosen place"
-    assert "Show your selection first" in SHOW_SELECTION_FIRST
+    one = "First clicked shown, 1 other place not shown. Select individually to show. Nothing was tried."
+    assert selection_problem(["T1:b"], "T1:a") == one
+    assert selection_problem(["T1:b"], None) == one, "nothing shown yet is not the chosen place"
+    assert selection_problem(["T1:b", "T2:c"], "T1:a") == one.replace("1 other place", "2 other places")
 
 
 # -- slice 3b: no plot tabs in Audit mode, the plot shown is the open plot -----------------------------------------------

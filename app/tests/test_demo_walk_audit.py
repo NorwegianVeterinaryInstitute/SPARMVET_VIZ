@@ -111,10 +111,10 @@ def stage_try(page: Page, expected: dict) -> None:
     page.locator("#step_try").click()
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=90_000)
     panel = page.locator(".spv-trial-panel")
-    expect(panel).to_contain_text("TRIAL: with the step you are trying", timeout=60_000)
+    expect(panel).to_contain_text("TRIAL: Nothing applied, saved, nor exported", timeout=60_000)
     expect(panel).to_contain_text(f"the step removes {expected['removed']} rows of {expected['before']} here")
     wait_preview_rows(page, expected["after"], timeout=60_000)
-    expect(page.locator("#shown_band_ui")).to_contain_text("TRIAL: with the step you are trying")
+    expect(page.locator("#shown_band_ui")).to_contain_text("TRIAL: Nothing applied, saved, nor exported")
     page.locator("#trial_discard").click()
     _wait_shiny(page)
     expect(panel).to_have_count(0, timeout=15_000)
@@ -144,7 +144,7 @@ def stage_add_table(page: Page, expected: dict) -> None:
     from app.tests.browser_view import stage_condition
     stage_condition(page, "identity", "lt", expected["threshold"])
     try_staged(page)
-    expect(page.locator(".spv-trial-panel")).to_contain_text("TRIAL: with the step you are trying", timeout=30_000)
+    expect(page.locator(".spv-trial-panel")).to_contain_text("TRIAL: Nothing applied, saved, nor exported", timeout=30_000)
     add_to_pipeline(page, REASON, mark=True, expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at ResFinder: Table, T1", timeout=20_000)
     expect(_line(page, PLACE).locator(".spv-lin-mark")).to_contain_text("audit step", timeout=15_000)
@@ -186,7 +186,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at AMR Heatmap: Result data, T3")
     wait_preview_rows(page, expected["after2"], timeout=60_000)
     assert expected["after"] - expected["after2"] == expected["removed2"] > 0
-    expect(page.locator("#shown_band_ui")).to_contain_text("Audited: your applied steps")
+    expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied to Recipe")
 
 
 def stage_drop(page: Page, expected: dict) -> None:

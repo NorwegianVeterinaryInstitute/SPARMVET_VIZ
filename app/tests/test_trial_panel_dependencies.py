@@ -94,7 +94,7 @@ def test_the_panel_shows_the_words_the_counts_and_a_discard_button_and_only_read
     assert _html(w).count("spv-trial-panel") == 0, "no trial, no panel"
     _set(w, _record(w))
     html = _html(w)
-    assert "TRIAL: with the step you are trying. Not applied, not saved, not exported." in html
+    assert "TRIAL: Nothing applied, saved, nor exported." in html
     assert "name of T3:p: the step removes 6 rows of 10 here (table changed)." in html
     assert "name of T3:q: no row changed" in html and "To apply this step use Send to Audit" not in html, "the line of FLOW-1 is gone: the step is added here now"
     assert 'id="trial_discard"' in html and "Discard" in html
@@ -107,7 +107,7 @@ def test_a_step_that_cannot_run_shows_its_plain_error_the_heading_and_discard_on
     w = _world(monkeypatch)
     _set(w, _record(w, error="The audit step 1 (id x) at Plot p (tier 3) cannot run: no such column."))
     html = _html(w)
-    assert "This step cannot be tried: The audit step 1" in html and "TRIAL: with the step you are trying" in html and 'id="trial_discard"' in html
+    assert "This step cannot be tried: The audit step 1" in html and "TRIAL: Nothing applied, saved, nor exported" in html and 'id="trial_discard"' in html
     assert "the step removes" not in html and "What these places reach" not in html
 
 

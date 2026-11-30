@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from app.modules.audit_places import step_key
-from app.modules.audit_place_view import STATE_WORDS, TRIAL, condition_fits
+from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits
 from app.modules.audit_shown import request_to_show, selection_problem
 from app.modules.t3_audit_engine import audit_params_from_row, describe_filter
 from utils.lineage_data import Lineage
@@ -307,7 +307,7 @@ def compare_left_label(has_earlier_steps: bool, show_original: bool) -> str:
     """The label of the left pane of Compare beside a trial (D-0671): "before this step" (the audited state as it is now), or the original when the switch says so. With no earlier applied step the two
     are the same, and the label says so. PROVISIONAL words."""
     if show_original:
-        return "Original (as read)"
+        return STATE_WORDS[ORIGINAL]
     if has_earlier_steps:
         return "Before this step: your applied steps"
     return "Before this step: no earlier step, so the same as the original"

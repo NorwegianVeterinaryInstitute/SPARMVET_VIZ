@@ -63,7 +63,16 @@ def test_the_row_holds_the_title_and_a_labelled_two_state_control_above_the_stri
     assert page.locator("#home_mode input[type=radio]").evaluate_all("els => els.map(e => e.value)") == ["exploration", "audit"]
     strip = page.locator(".theater-header-strip")
     assert row.bounding_box()["y"] + row.bounding_box()["height"] <= strip.bounding_box()["y"] + 1, "the row is above the strip"
+    plots, preview = page.locator(".theater-container-main .nav-link").first.bounding_box(), page.locator("#acc_home_data").bounding_box()   # the first group tab stands for the plot panel
+    sb = strip.bounding_box()
+    assert plots["y"] + plots["height"] <= sb["y"] + 1, "HOME-TABLE-STRIP-POSITION-1: the strip is below the plots"
+    assert sb["y"] + sb["height"] <= preview["y"] + 1, "the strip is just above the data preview"
     assert page.locator(".theater-header-strip #home_mode").count() == 0 and "Mode:" not in strip.inner_text(), "the radios left the strip"
+    # HOME-MODE-CONTROL-CENTRE-1: the options are equal in width and the control is centred vertically in the banner
+    boxes = page.locator("#home_mode label.radio-inline").evaluate_all("els => els.map(e => { const b = e.getBoundingClientRect(); return [b.width, b.top + b.height / 2]; })")
+    assert abs(boxes[0][0] - boxes[1][0]) < 1, boxes
+    rb = row.bounding_box()
+    assert abs(boxes[0][1] - (rb["y"] + rb["height"] / 2)) < 4, (boxes, rb)
     expect(page.locator("#data_view")).to_have_count(1)
     expect(row).to_contain_text("Nothing here is saved")
     assert page.locator("#audit_compare").count() == 0, "Compare is not in Exploration"
@@ -146,13 +155,13 @@ def test_the_control_stays_on_the_title_line_and_a_long_title_is_cut(page: Page,
         _wait_shiny(page)
         line = "() => { const t = document.querySelector('.spv-mode-row .banner-title').getBoundingClientRect(); const c = document.querySelector('#home_mode').getBoundingClientRect(); const r = document.querySelector('.spv-mode-row').getBoundingClientRect(); return {t, c, r, tm: (t.top + t.bottom) / 2, cm: (c.top + c.bottom) / 2}; }"
         got = page.evaluate(line)
-        assert abs(got["tm"] - got["cm"]) < 14, f"the control is on the title's line: {got}"
+        assert abs((got["r"]["top"] + got["r"]["bottom"]) / 2 - got["cm"]) < 4, f"the control is centred vertically in the banner (HOME-MODE-CONTROL-CENTRE-1): {got}"
         assert got["t"]["right"] <= got["c"]["left"] + 1 and got["c"]["right"] <= got["r"]["right"] + 1, got
         long_title = "A recipe title that is much too long for the row it sits in " * 4
         page.evaluate("(text) => { document.querySelector('.spv-mode-row .banner-title').textContent = text; }", long_title)
         cut = page.evaluate("() => { const e = document.querySelector('.spv-mode-row .banner-title'); const c = document.querySelector('#home_mode').getBoundingClientRect(); const r = document.querySelector('.spv-mode-row').getBoundingClientRect(); return {over: e.scrollWidth > e.clientWidth, ellipsis: getComputedStyle(e).textOverflow, cright: c.right, rright: r.right, ctop: c.top, etop: e.getBoundingClientRect().top, eh: e.getBoundingClientRect().height}; }")
         assert cut["over"] and cut["ellipsis"] == "ellipsis", cut
-        assert cut["cright"] <= cut["rright"] + 1 and abs(cut["ctop"] - cut["etop"]) < 20, f"the control did not wrap below the cut title: {cut}"
+        assert cut["cright"] <= cut["rright"] + 1 and abs(cut["ctop"] - cut["etop"]) < 30, f"the control did not wrap below the cut title: {cut}"
     finally:
         page.set_viewport_size(original)
         set_mode(page, "exploration")

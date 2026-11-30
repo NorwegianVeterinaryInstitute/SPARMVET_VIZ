@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-30 (scribe: Eve's answers of 2026-11-30 processed, D-0837 to D-0859; the open items, the new confirm item and her before-demo requests); 2026-11-29 late, clarifications (coordinator: Q-017, Q-018 and Q-042 clarified; Q-044 added; D-0836 deferred and recorded); 2026-11-29 late (coordinator's agent: Eve's answers of the evening processed, D-0802 to D-0835; clarify list `tmpAI/reports/questions_to_clarify_2026-11-29.md`); 2026-11-29 evening (scribe: Q-043 closed; layout B recorded, D-0801); 2026-11-29 (scribe, seventh batch: Q-007 answered (D-0790); Q-043 decided in part (D-0787 to D-0789), c and d with the review session (channel M744); scribe, sixth batch: Q-019 study block added and Q-043 point d added; scribe, fifth batch: Q-014 answered and removed (D-0784); Q-043 added to section 1; Q-007 mechanic D-0782 and D-0783, point c open; Q-019 D-0785; Q-034 parked D-0786; scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-11-30 (scribe: Eve's second answers of 2026-11-30 processed, D-0860 to D-0868, Q-046 confirm open; before that Eve's answers of 2026-11-30 processed, D-0837 to D-0859; the open items, the new confirm item and her before-demo requests); 2026-11-29 late, clarifications (coordinator: Q-017, Q-018 and Q-042 clarified; Q-044 added; D-0836 deferred and recorded); 2026-11-29 late (coordinator's agent: Eve's answers of the evening processed, D-0802 to D-0835; clarify list `tmpAI/reports/questions_to_clarify_2026-11-29.md`); 2026-11-29 evening (scribe: Q-043 closed; layout B recorded, D-0801); 2026-11-29 (scribe, seventh batch: Q-007 answered (D-0790); Q-043 decided in part (D-0787 to D-0789), c and d with the review session (channel M744); scribe, sixth batch: Q-019 study block added and Q-043 point d added; scribe, fifth batch: Q-014 answered and removed (D-0784); Q-043 added to section 1; Q-007 mechanic D-0782 and D-0783, point c open; Q-019 D-0785; Q-034 parked D-0786; scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
@@ -23,7 +23,16 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-045 points 1 to 3, a table shows its plot only when it is that plot's own target table; the list of plots stays as information; "has plot data" means drawn directly from the table; no plot list for a table with no plot: D-0850 (refines D-0808).
 - Your orders for after the demo: plots as a place that is not selectable yet (D-0853); a legend in "Path of the data" (D-0854); better selecting and showing on the lineage map (D-0855); engine specificity and the Gallery engine choice (D-0856); BLUEPRINT engine specificity and its study (D-0857); automatic visuals, axes and labels (D-0858); T1, T2, T3 instead of Level 1, 2, 3 on the lineage map, before the demo if there is time (D-0859).
 - Your before-demo wishes (the place of "Table to view": D-0851; centring the mode control: D-0852) are in section 1 for a yes or no.
-- D-0843 (a drop of a join key) is recorded but not answered as settled: see the confirm item first in section 2.
+- Before the demo, requests h (Table to view below the plot area, D-0851), i (centring the mode control, D-0852) and the Try sentence (D-0837): yes, before the demo (D-0860, which confirms the three).
+- Source table read-only from the lineage (D-0842): after the demo, reviewed earlier if the work finishes earlier (D-0860).
+- Q-018 d, a drop of a join key that a later step needs: stays refused as before (D-0358), the reason shown; refusing it does not block the rest of the audit (D-0861; replaces D-0843, D-0358 stands).
+- Q-018 c, names made by an unpivot: plain; the colour meaning and symbols of the lineage map are reviewed after the demo (D-0862).
+- Q-018 f, the filters follow the types of the recipe's columns; how a whole value is shown does not matter as long as the choices are correct (D-0863).
+- Q-046, the data preview shows the true types: recorded as the coordinator's reading (PROVISIONAL, D-0864); your yes or no is asked below.
+- Q-018 g, wording (2) for an empty column not counted as missing; the dialog gets the recipe's missing-value list (D-0865).
+- Q-018 m, the lines of the list follow the data flow, as now (D-0866).
+- Q-045 follow-up, option b: an empty plot holder with "No plot for this table", the table below it (D-0867).
+- Show buttons: kept for the demo; a better way to select and show after the demo (D-0868).
 
 ## Answered on 2026-11-28 and 2026-11-29 (recorded in the ledger; ids are not reused)
 - Q-001 hand-copied session folder: refused, the sessions subfolder is the app's, document it: D-0742.
@@ -74,87 +83,25 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts (2026-11-30, after Eve's answers of 2026-11-30): group 1 = 0 open, HOME = 8 (the confirm item Q-018 d first; Q-018 c, f, g, m; Q-045 follow-up; Show buttons; Q-046), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 16 open items. Plus 4 small requests before the demo waiting for a yes or no (section 1). Deferred after the demo: see the section at the end.
+Counts (2026-11-30, after Eve's second answers): group 1 = 0 open, HOME = 1 (Q-046 confirm), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 9 open items. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-(none open: 2026-11-30)
+(none open: 2026-11-30, second round)
 
-**Your requests before the demo (your rule: nothing new before the demo, D-0800).** Each one is small. Please answer yes or no to each. Estimates are from the code reading; none is built.
-
-1. Move "Table to view" below the plot area, just above "Data Preview". Estimate: small (one element moves; two position tests need their order changed). Proposed: yes, before the demo (D-0851). @eve : ok before demo
-2. 
-3. Centre the control "Exploration | Audit" vertically in the banner, and centre its text (it looks right-aligned now). Estimate: small; the cause is not yet checked in a browser. Proposed: yes, before the demo (D-0852). @eve : ok before demo
-4. Show the sentence "Try is a test. To apply, press Add." on the screen. Estimate: small (D-0837). Proposed: yes, before the demo. @eve : ok before demo
-5. Make a source table viewable read-only from the lineage, with no step possible there. Estimate: medium (D-0842). Proposed: after the demo.
-@eve : ok after demo (we can review if we are finished earlier)
+**Your requests before the demo: all four answered (D-0860).** Three are in build before the demo (Table to view below the plot area, centring the mode control, the Try sentence); the source table read-only from the lineage is after the demo, and may come earlier if the work finishes earlier.
 ---
 
 ## 2. HOME
 
  **Answered 2026-11-29: Q-013 obsolete, no answer needed** (other data is a new session, D-0712; every audit step is written in the audit recipe at its place, D-0662; the original recipe never changes under an audit).
 
-### Q-018 d (NEW, to confirm first). A drop of a join key that a later step needs
-- **What the ledger says now (D-0843, recorded 2026-11-30 from your answer).** Where a later step needs a join key, the drop choice shows the reason. It is not refused. Steps are not blocked: you are responsible for your choice, and you can remove the drop again.
-- **What it was before (D-0358).** Such a drop was refused, with the reason.
-- **What changes.** A drop of a key that a later join needs can make that join fail or change its rows. The error would show only in the plots built from it, after the drop is made.
-- **Your question.** Is that what you meant? (a) Allowed, with the reason shown (as recorded now). (b) Refused, with the reason shown, as before (D-0358).
-- **Waits for it.** The rule for drops of join keys. Nothing else is decided on it.
-- @eve : now I understand better - if a step needs the column after we cannot drop. But my point is that we can add other steps in audit - that it does not block the full audit. So I think it should be as before (D-0358)
+### Q-046 confirm. Does the data preview show the true values?
+I read your answer as: the data preview keeps showing the true values (2024.0 for a decimal column); only the Filters dialog shows 2024. The "problem" was only how it looks: nothing is wrong in the data. Is that right? yes / no
 
-### Q-018 c. Names created by an unpivot: plain or grey?
-- **What you see today.** The lineage list and map show no colour for names made by an unpivot; the names appear only in the text of a node. The legend that explains the colours is not on the screen yet (after the demo, D-0854).
-- **The legend as it is built now.** A circle is a table; a square is a plot. Grey is a table's first stage (tier 1), blue its second stage (tier 2), teal a result (a plot, or a table that nothing is built from). A thick dark ring is the chosen place. A blue ring marks what is built from the chosen place. A star (*) means the place holds an audit step. The word "shown" marks the item on the screen. A grey name cannot be chosen. The tag "no plot" means that no plot reads this table. No item is red today.
-- **Why it matters.** No rule yet says how a name made by an unpivot looks. A drop after an unpivot is allowed with a warning (D-0449); the warning is not built yet. The grey idea came from an earlier recommendation that cited D-0449; D-0449 decides the warning, not the colour.
-- **Your question.** What should names made by an unpivot look like: (a) plain, with the warning on the drop (proposed), or (b) grey, with a reason?
-- **Waits for it.** The colour rule for these names.
-
-@eve : a plain. I think we will need to review our coloring meaning and symbols also after the demo - The tiers are in columns - id rather use the coloring to indicate eg. risky places or so or that contains steps that can be followed. 
-
-### Q-018 f and Q-046. Whole numbers: one kind, or Polars types?
-- **Your answer so far (recorded).** Treat types as Polars does. Inform the user; do not decide for the data preparation. The app may suggest a change of the recipe to an integer type.
-- **Today.** The filter form treats every whole number (Int32, Int64, and so on) as one kind, and says "another type" only when the kind differs. The check whether a condition fits a place already compares the exact Polars type text: an Int32 column and an Int64 condition are refused there with "another type". So the two rules differ.
-- **Example.** In the demo recipe the metadata year is declared as a decimal (Float64). Its values are whole years stored as decimals (2024.0). The filter form shows them as 2024 (D-0812); the stored value stays 2024.0.
-- **No suggestion yet.** No text in the app suggests an integer type today.
-- **Question 1 (Q-018 f).** Should the filter form follow Polars types too, or keep one kind for whole numbers? (a) Keep one kind for whole numbers in the form (proposed; a decimal is still refused for whole-number columns). (b) Use the exact Polars type in the form, as the step check does.
-@eve : the filter follow the types of the recipe. As long as the user can make correct choices, it does not matter for the user if it shows 2024 while the value is be 2024.0 Int32 or Int64 ... do you understand the difference ? for a user 2024 is 2024.0. What is important is that the filters are treated according to the types of the columns
-
-- **Question 2 (Q-046).** Your remark said the whole-number display is "logic following of the previous answer". Which reading do you mean? (a) Only in the Filters dialog, as the decision's topic says (recommended before the demo). (b) Also in the data preview table and the band above it (only if you see "2024.0" in the preview during your test).
-
-@eve Data preview should show correct type - I still do not understand what the problem is. 
-
-### Q-018 g. The words when no value is counted as missing
-- **Today.** In this recipe no text counts as missing (its list of missing-value text is empty), so empty text is kept as text. The filter dialog says "No row has a missing value in <column>." The dialog does not know the recipe's list of missing-value text; that list is not passed to it.
-- **Two generic wordings (proposed, not decided).** (1) "No row has no value in {column}. Empty text in {column} is kept as text: the recipe counts as missing only {null_values}." (2) "Empty {column}: {n} rows, not counted as missing. Treated as {null_values, or 'text'} in this recipe."
-- **Your question.** Which one do you choose, or what would you write? Wording 2 is close to your own template ("Empty <column> without missing. Treated as <xx> missing"); it needs the recipe's list passed to the dialog first.
-- **Waits for it.** Your choice of words; then the dialog gets the recipe's list.
-@eve (2) 
-
-
-
-### Q-018 m. The order of the lines in the list
-- **Today.** The list follows the data flow: a table comes before the tables built from it, and the plots come last. The chosen place has a dark ring and the word "shown". The code has no other order, and no decision sets the order. (The ledger line M324 that was cited is about the export warning, not about line order.)
-- **Example, demo recipe.** MLST_Metadata has a first stage (the join with the metadata) and a second stage (keeps 2023 to 2025, adds an era), then the plot that reads it. The list shows: the MLST source table, MLST_Metadata first stage, MLST_Metadata second stage, then the plot. If you choose the second stage to write a condition on year, that line is the marked one, in that order.
-- **Your question.** In this example, which order do you want? (a) The data flow, as now (proposed). (b) The chosen place first. (c) Something else.
-@eve : a) data flow - worse case we change after the demo. 
-
-### Q-045 follow-up. Where a table appears when it has no plot
-- **Your points are recorded (D-0850).** A table is a result in itself; a plot is one way to show the data it holds.
-- **What you see today.** When you show such a table in Audit mode, the table is in the Data Preview below the plot area. The plot area above it shows a short note; today the note reads "No figure: <name> is a table ...", and your words "No plot for this table" are not on the screen yet (D-0808).
-- **Your question.** Is that enough? (a) Keep the table below, with the note, and change the note to your words. (b) An empty plot holder with the sentence "No plot for this table", and the table below it (proposed: your own idea of an empty holder).
-
-@eve : as long as its clear and we can see the table. - Id go for b though - it shows there is no plot (that its not an error)
-
-### Show buttons (Audit mode, several places chosen)
-- **What you see.** Each chosen place has its own Show button, and one button "Show selection". "Show selection" shows the first place you clicked.
-- **Why.** Only one table is shown at a time, so each place needs its own Show to say which one. Choosing a place only stages it; a table is shown when you press Show (D-0655). The line above the preview says "First clicked shown, N other places not shown" (D-0803).
-- **Old dialog?** I found no part of the old dialog left in the code.
-- **Your wish.** A better way to select and show on the map, after the demo (D-0855).
-- **Your question.** Keep it as it is for the demo? Yes or no.
-
-@eve : yes we might want to have a better way to show - we can keep that for after the demo. 
+@eve : 
 
 ---
 

@@ -1,6 +1,13 @@
 # Handoff: active state (last update 2026-11-30)
 
-## OPEN STATE 2026-11-30, newest (read first; the block below it is the same day, earlier)
+## OPEN STATE 2026-11-30, second answers of Eve (read first; newest)
+
+- SECOND ANSWERS OF EVE 2026-11-30 (FOR_EVE/QUESTIONS.md, commit c9a47c8d) RECORDED in the ledger: D-0860 (the three before-demo requests yes; source table read-only after the demo), D-0861 (drop of a join key stays refused, D-0358; replaces D-0843, the rest of the audit not blocked), D-0862 (names from an unpivot plain; colour meaning reviewed after the demo), D-0863 (filters follow the column types), D-0864 (Q-046 reading, AGENT, PROVISIONAL), D-0865 (wording 2 for an empty column; the dialog gets the recipe's missing-value list), D-0866 (list order = data flow), D-0867 (empty plot holder "No plot for this table"), D-0868 (Show buttons kept for the demo).
+- TASKS: HOME-MISSING-WORDS-1 added (before the demo if time); LINEAGE-LEGEND-1 carries the colour review (D-0862); HOME-DROP-KEY-REASON-1 changed to D-0861; HOME-NO-PLOT-NOTE-1, HOME-TABLE-STRIP-POSITION-1, HOME-MODE-CONTROL-CENTRE-1, HOME-TRY-SENTENCE-1 are "in build 2026-11-30 (branches task/no-plot-holder, task/home-layout-demo)"; HOME-SOURCE-TABLE-READONLY-1 is after the demo.
+- TWO BUILDERS RUNNING: task/no-plot-holder and task/home-layout-demo.
+- WAITS FOR EVE: Q-046 confirm (FOR_EVE/QUESTIONS.md, section 2): "the data preview keeps showing the true values (2024.0); only the Filters dialog shows 2024; yes / no". Until she answers, D-0864 stays PROVISIONAL. Q-040 keeps its empty `@eve:` line.
+
+## OPEN STATE 2026-11-30, newest (the block below it is the same day, earlier)
 
 - BATCH-5 MERGED on `dev` as `a03f475a` (2026-11-30, not pushed): the range line follows every value (task/whole-range-line, c16ced05; shared `all_whole_decimals`, D-0812), DEMO-WORDS-STALE-COMMENTS done (task/demo-words-comments, bbc1ee85; comments only). Review `tmpAI/reports/batch-5_review.md`: MERGE; headless 15353 passed, 5 skipped, 31 xfailed; 12 browser files passed (one per process, qa), the other 50 not run. Branches 504affc5, c16ced05, bbc1ee85 deleted and logged in `.claude/logs/branches_deleted.md`.
 - NEW TASK HOME-RANGE-LINE-EDGE-CASES `[sonnet/low]` in `.claude/tasks/tasks.md` (from the batch-5 review): an all-null decimal column shows an invented "0.0 to 1.0"; a constant column shows "2024 to 2025"; a browser assertion is missing. A defect fix, not new behaviour; before or after the demo: Eve decides.

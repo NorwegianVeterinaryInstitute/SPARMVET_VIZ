@@ -123,3 +123,11 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/nightly-fix-1, tip af84c843, merge fee756c6 (NIGHTLY-FIX-1, D-0798). Local branch and worktree deleted after the merge. Restore: git branch task/nightly-fix-1 af84c843
 - task/register-s5-store, tip 69ba491d, merge aed76158 (session slice S5, the store of uploaded files read by hash, D-0744). Local branch and worktree deleted after the merge. Restore: git branch task/register-s5-store 69ba491d
 - task/s5-f1-unreadable, tip d9f6a656, merge b337307c (S5-F1-UNREADABLE: no stored copy is deleted while a session register cannot be read). Deleted by the coordinator after the merge. Restore: git branch task/s5-f1-unreadable d9f6a656
+
+## 2026-11-30, records after the merge of batch-3 into dev (merge commit 5a580479; all four are ancestors of dev 5a580479; deleted local branches and worktrees)
+
+- task/batch-3, tip ffbf922d (merge into the review batch). Restore: git branch task/batch-3 ffbf922d
+- task/mode-row-redraw, tip d709e9f4 (MODE-ROW-REDRAW-1). Restore: git branch task/mode-row-redraw d709e9f4
+- task/same-step-warn, tip f3d06ec7 (HOME-SAME-STEP-WARN-1, D-0819). Restore: git branch task/same-step-warn f3d06ec7
+- task/removed-step-test, tip 66ce05f1 (HOME-REMOVED-STEP-TEST-1, D-0817). Restore: git branch task/removed-step-test 66ce05f1
+- task/small-words-decl, tip ec03d5ac (the second parent of the merge 8cc3fdb1, which is in dev; merged into dev 2026-11-30). The local branch no longer exists (checked by the coordinator with git, 2026-11-30). Restore: git branch task/small-words-decl ec03d5ac

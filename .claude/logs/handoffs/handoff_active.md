@@ -1,6 +1,14 @@
-# Handoff: active state (last update 2026-11-29)
+# Handoff: active state (last update 2026-11-30)
 
-## OPEN STATE 2026-11-29, latest (read first; records update of this block)
+## OPEN STATE 2026-11-30, latest (read first)
+
+- BATCH-3 MERGED on `dev` as `5a580479` (2026-11-30, not pushed): MODE-ROW-REDRAW-1 (the mode row is its own output `home_mode_row_ui` above `dynamic_tabs`; the Audit click is no longer undone by a redraw), HOME-SAME-STEP-WARN-1 (D-0819: Try warns when the same step is already applied at the same place; blocks nothing), HOME-REMOVED-STEP-TEST-1 (D-0817: tests only; its log mark stays in HOME-AUDIT-LOG-MARK-1, after the demo). Branches deleted and logged in `.claude/logs/branches_deleted.md`.
+- UNDER REVIEW NOW: demo-words (reviewer running).
+- IN BUILD NOW: recipe-integration: `dev` is being merged in by a builder, then a full review.
+- NEW OPEN TESTS (before the demo): TEST-PLOT-ERRORS-EXPORT-ORDER (order-dependent timeout in `test_shiny_plot_errors.py`, also on dev 8cc3fdb1), TEST-STEP-ORDER-FLAKY (`test_shiny_step_order.py`, one failure in a full run, 5 of 5 on rerun), HOME-SAME-STEP-WARN-WIRING-TEST (no test of the wiring in `trial_handlers.py`). All in `.claude/tasks/tasks.md`.
+- `task/small-words-decl` (HOME-FILTER-WORDS-1, GALLERY-PLOTNINE-DECL-1) is merged in `8cc3fdb1`; its tip hash is not recorded in `branches_deleted.md` (see the note there).
+
+## OPEN STATE 2026-11-29, latest (earlier block; records update of this block)
 
 - MERGES OPEN AGAIN: NIGHTLY-FIX-1 merged fee756c6 (the two nightly failures of 2026-11-29 from run 7f0e02eb: hardening of two tests; the failures could not be reproduced; the cause behind file 2 is MODE-ROW-REDRAW-1).
 - TEST-SELECTION merged as 7f0e02eb (done; its local branch is already gone).

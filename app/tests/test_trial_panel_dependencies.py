@@ -263,3 +263,52 @@ def test_the_fold_out_says_which_kind_of_step_the_open_trial_is(monkeypatch):
     _set(w, TrialRecord(record.world, record.places, record.nodes, record.result, record.condition, record.serial, KIND_DROP))
     html = _html(w)
     assert "Result of Try: a column drop (not applied)" in html and "a condition (not applied)" not in html
+
+
+# -- D-0819: the same-step warning reaches the panel; D-0839 option A: showing another item keeps the trial ------------------------------------
+def _applied_same(reason="poor quality"):
+    from app.modules.audit_try import tried_nodes
+    nodes = tried_nodes([dict(ROW)], ["T3:p"])
+    for n in nodes:
+        n["reason"], n["applied_at"] = reason, "2026-11-29T10:00"
+    return nodes
+
+
+def test_the_panel_shows_the_same_step_warning_when_the_step_is_already_applied_at_the_place(monkeypatch):
+    """MUTATION W1 (seen failing): the panel is built without `applied=already` (or the handler passes an empty list) and no warning is drawn."""
+    from app.modules.audit_try import tried_nodes
+    w = _world(monkeypatch, committed=lambda: _applied_same())
+    _flush()
+    record = _record(w)
+    _set(w, TrialRecord(record.world, record.places, tuple(tried_nodes([dict(ROW)], ["T3:p"])), record.result, record.condition))
+    html = _html(w)
+    assert 'role="alert"' in html and "already applied" in html and "poor quality" in html and "2026-11-29" in html and "changes nothing" in html
+    assert 'id="trial_add_ui"' in html, "the warning blocks nothing: Add is still offered"
+
+
+def test_no_warning_when_nothing_equal_is_applied(monkeypatch):
+    from app.modules.audit_try import tried_nodes
+    w = _world(monkeypatch, committed=lambda: [])
+    _flush()
+    record = _record(w)
+    _set(w, TrialRecord(record.world, record.places, tuple(tried_nodes([dict(ROW)], ["T3:p"])), record.result, record.condition))
+    assert "already applied" not in _html(w)
+
+
+def test_showing_another_item_keeps_the_staged_condition_and_the_trial_and_a_change_of_the_places_ends_it(monkeypatch):
+    """D-0839 option A, both halves on the real graph. MUTATION S1 (seen failing): the watcher ends the trial when the shown place changes."""
+    w = _world(monkeypatch)
+    _flush()
+    _set(w, _record(w))
+    _flush()
+    with reactive.isolate():
+        w.home_state.set({**w.home_state.get(), "audit_shown_place": "T1:x"})
+    _flush()
+    with reactive.isolate():
+        assert w.trial_state.get() is not None and w.pending.get() == [dict(ROW)]
+    assert w.notes == []
+    w.live.set("lineage_chosen", ["T1:ResFinder"])
+    _flush()
+    with reactive.isolate():
+        assert w.trial_state.get() is None
+    assert len(w.notes) == 1 and "The places chosen changed. The trial ended" in w.notes[0]

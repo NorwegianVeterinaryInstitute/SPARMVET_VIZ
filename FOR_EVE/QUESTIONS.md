@@ -34,6 +34,12 @@ How a question is written: what it is, why it matters, the options with pros and
 - Q-045 follow-up, option b: an empty plot holder with "No plot for this table", the table below it (D-0867).
 - Show buttons: kept for the demo; a better way to select and show after the demo (D-0868).
 
+Third round, 2026-11-30 (her answers in this file, commit 3f99414e; ledger D-0870 to D-0879):
+- Q-047, a table with no plot can be shown, and the screen says that no plot exists (the holder "No plot for this table"; not a defect of the app): D-0877.
+- Q-049, a column drop is also offered at a first-stage (T1) and a second-stage (T2) place, with the refusal of a key that a later join needs shown on the screen; before the demo if possible: D-0878.
+- Q-048, the testing layout, O1 move `local.yaml` to `testing/deployments/`: D-0870; O7 the local deployment folder moves with it, and the local deployment keeps working for you: D-0871; O2 for now the deployment's list hides test-only recipes, options studied later: D-0872; O3 branding to `testing/branding/`: D-0873; O4 delete the three unused data folders after one more search: D-0874; O5 production image and deployment after the demo: D-0875; O6 remove the four old templates: D-0876. Point (0) (the move before or after the demo) is NOT answered and stays open.
+- Your order, an approximate build timeline before the demo: D-0879 (the coordinator answers in the chat and in `FOR_EVE/DEMO_TIMELINE.md`, coming).
+
 ## Answered on 2026-11-28 and 2026-11-29 (recorded in the ledger; ids are not reused)
 - Q-001 hand-copied session folder: refused, the sessions subfolder is the app's, document it: D-0742.
 - Q-002 "keep both" on an equal session import: refused, reuse or delete first, document it: D-0743.
@@ -83,43 +89,23 @@ How a question is written: what it is, why it matters, the options with pros and
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts (2026-11-30, after Eve's second answers): group 1 = 1 open (Q-048), HOME = 2 (Q-047, Q-049), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 11 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
+Counts (2026-11-30, after Eve's third answers): group 1 = 1 open (Q-048, point 0 only), HOME = 0 (Q-047 and Q-049 answered, D-0877 and D-0878), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040). Total 9 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
 
 ---
 
 ## 1. Blocks current or next tasks (the demo path: DEMO_SEQUENCE.md)
 
-@eve : I had asked what was the plan for the next build - but you answered in short time perspective - Id like to know an approximate building timeline - for the big build to know what is left. My demo is next tuesday - I need to be ready during the week end (latest monday). So I need to know the big building blocks left. It seems to me you did a lot during the night. If most is already done we could add some fixes that were chosen after the demo. 
+@eve : I had asked what was the plan for the next build - but you answered in short time perspective - Id like to know an approximate building timeline - for the big build to know what is left. My demo is next tuesday - I need to be ready during the week end (latest monday). So I need to know the big building blocks left. It seems to me you did a lot during the night. If most is already done we could add some fixes that were chosen after the demo.
 
-### Q-048. Moving the test and demo files into one folder `testing/` (your choice B, D-0801): seven open points
+The coordinator answers this in the chat and in `FOR_EVE/DEMO_TIMELINE.md` (coming). Recorded as D-0879; the task is TIMELINE-DEMO-2026-12 in `.claude/tasks/tasks.md`. 
 
-What is done: the demo recipe is merged, and the library tests get their own data (in review). The next steps move about 90 test files. So first a question:
+### Q-048. Moving the test and demo files into one folder `testing/` (your choice B, D-0801): point (0) open
 
-(0) Do this move before the demo, or after? Recommendation: after the demo. It touches many tests and adds risk; the demo works as it is now.
+What is done: the demo recipe is merged, and the library tests get their own data (in review). The next steps move about 90 test files.
 
-The seven points (NOT DECIDED):
-- O1. The dev deployment `local.yaml` is the fallback when no deployment is named. It is in `config/deployment/local/`. Options: keep it there, or move it to `testing/deployments/` and change the app to find it there. Recommendation: move it, and change the app in the same step.
-@eve : move
+(0) Do the move before the demo, or after? Recommendation: after the demo, unless the timeline shows room. It touches many tests and adds risk; the demo works as it is now. NOT ANSWERED: no decision is recorded.
 
-- O2. How HOME hides recipes made only for tests. Options: a rule by folder, a mark inside the recipe, or only the deployment's list of recipes. No recommendation from the survey; the deployment's list is the simplest.
-@eve : Id like options - if deployement list is easy then fine for now at least. 
-
-- O3. Where the branding files go (they are in `assets/demo/` now). Options: `testing/branding/`, or stay in `assets/`. No recommendation yet: your choice.
-@eve : testing/branding 
-
-- O4. Three data folders that nothing seems to read: `demo_high_integrity`, `1_test_replacement_data`, `tiny`. Options: delete them with a record in the ledger, or keep them. Recommendation: delete, after one more full search for readers.
-@eve : delete 
-
-- O5. How a production image leaves `testing/` out. Options: the `.dockerignore` file, or a separate build step. No recommendation from the survey; `.dockerignore` is simplest, and it already leaves out the old test data.
-@eve : we will need recommendations - that can wait after demo - and is linked to how to do deployement task - we will need to think how to make deployement easy and automatic - when the app enters in production, we will need to be able to fix bugs rapidely and redeploy. 
-
-- O6. Four old templates (audit, complex, e_coli, simple) read files that do not exist. Options: remove them, or add small example data. Recommendation: remove them, after a check of each file.
-
-@eve : remove --- very old trials
-
-
-- O7. The folder `config/deployment/local/`: keep it, or move it with point O1. Recommendation: decide together with O1.
-@eve : decide together with 01 (I need the local deployement config -I am using that)
+Your seven points are recorded: O1 move the dev deployment file to `testing/deployments/` (D-0870); O7 the folder `config/deployment/local/` moves with it, and the local deployment keeps working for you (D-0871); O2 for now HOME hides the test-only recipes through the deployment's list of recipes, the other options are studied later (D-0872); O3 the branding files go to `testing/branding/` (D-0873); O4 delete `demo_high_integrity`, `1_test_replacement_data` and `tiny` after one more full search for readers (D-0874); O5 the production image and the deployment after the demo (D-0875); O6 remove the four old templates `audit`, `complex`, `e_coli` and `simple` (D-0876).
 
 Source: `tmpAI/reports/testing_layout_survey.md` (section OPEN, O1 to O7).
 
@@ -136,41 +122,7 @@ I read your answer as: the data preview keeps showing the true values (2024.0 fo
 
 @eve : yes (recorded as D-0869, 2026-11-30)
 
-### Q-047. Audit mode: a table that a plot is drawn from: show the plot?
-Your decision D-0808 says: a table that has plot data shows its plot. That part is not built yet. Now, a table that no plot is built from shows "No plot for this table". A table that plots are built from shows a short note and the list of those plots, with the table below.
-
-@eve : As long as we know no plot exist and that it is not a defect of the app - and the table that has no plot can show I am happy 
-
-Why the plot is not shown yet:
-1. The plot is drawn from its own final table (Result data, T3), not from the table shown. Next to a first-stage (T1) table, the figure could show other rows than the table below it. That can mislead.
-2. Several plots can be drawn from one table. The decision does not say which one to show.
-3. While a table is shown, no plot is open. The filter form, the trial, the badge and the right panel depend on the open plot. Drawing a plot there changes how they work.
-
-Options:
-- (a) Keep the list of plots (as built now).
-- (b) A table that exactly one plot is drawn from shows that plot, with a label saying the figure comes from the plot's own final table (T3), not from the table shown. Several plots: the list.
-- (c) Like (b), and with several plots show the first one in recipe order, or show tabs.
-
-Recommendation: (a) for the demo, (b) after the demo if you want it. Reason: (a) never shows a figure that does not match the table below it.
-Nothing waits for this before the demo.
-
-@eve : a (I think we just have missunderstood each other - I am trying to see if its possible to see a table that has no plot - no more)
-
-### Q-049. Dropping a column at a first or second stage (T1, T2)
-
-Today a column can be dropped only at the final table of a plot (Result data, T3). At that place no later step needs the column, so the screen can never show the refusal "a later join needs this column" (D-0358, D-0861). The refusal exists in the rules and in the export check, and it is tested. The step bar decision (your manual test, D-0841) may change where the drop lives anyway.
-
-Question: should a column drop also be offered at a first-stage (T1) or second-stage (T2) place? That would be new, and D-0800 says nothing new before the demo.
-
-Options:
-- (a) Only at the final table (T3), as now.
-- (b) At T1 and T2 too, with the refusal shown on the screen.
-
-Recommendation: (a) for the demo; (b) after the demo. Nothing waits for this before the demo.
-
-Source: `tmpAI/reports/audit-tests-demo_builder.md`.
-
-@eve : b. (if possible before the demo - this is important)
+Q-047 and Q-049 are answered: see "Answered on 2026-11-30" (third round, D-0877 and D-0878).
 
 ---
 

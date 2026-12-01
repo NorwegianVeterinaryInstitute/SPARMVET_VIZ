@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Violin + Boxplot Overlay
   description: >-
-    Combines the density shape of a violin with the quartile summary of a boxplot. Best of both worlds: see the
-    full distribution shape AND the median/IQR in one chart.
+    Combines the smoothed density outline of a violin with the quartile summary of a boxplot: the outline shows
+    where values are dense and the box shows the median and the quartiles.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -33,11 +33,11 @@ analysis_groups:
         description: >-
           Drawn with geom_violin; x is species, y is mic_value, fill is species.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: distribution,
-          sample_size: medium+}
+          sample_size: individual points}
         target_dataset: example
         mapping: {x: species, y: mic_value, fill: species}
         layers:
           - {name: geom_violin, params: {alpha: 0.4, trim: false}}
           - {name: geom_boxplot, params: {width: 0.1, outlier_alpha: 0.5}}
           - name: labs
-            params: {title: MIC Distribution — Violin + Boxplot, x: Species, y: MIC Value}
+            params: {title: MIC by species (violin and boxplot), x: Species, y: MIC value, fill: Species}

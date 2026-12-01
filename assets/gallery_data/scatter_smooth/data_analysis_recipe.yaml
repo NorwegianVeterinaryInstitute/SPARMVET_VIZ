@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Scatter Plot with Smoother
   description: >-
-    Adds a linear model (or LOESS) trend line with confidence interval to a scatter plot. Reveals the direction,
-    strength, and uncertainty of the relationship between two numeric variables across groups.
+    Adds a straight least-squares line with its 95% confidence band to a scatter plot. Shows the direction of the
+    trend and the uncertainty of the line for each group.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -42,6 +42,7 @@ analysis_groups:
           - {name: geom_smooth, params: {method: lm, se: true, alpha: 0.15}}
           - name: labs
             params:
-              title: Resistance Rate Trend with Linear Fit
+              title: Resistance trend with a linear fit
               x: Year
-              y: Resistance Rate (%)
+              y: Resistant isolates (%)
+              color: Species

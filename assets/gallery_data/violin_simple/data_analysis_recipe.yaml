@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: Violin Simple
   description: >-
-    A hybrid between boxplot and density. The 'Gourmet' distribution view.
+    A mirrored, smoothed density for each group: the width of the violin shows where the values are dense.
   submission_date: '2026-04-10'
 data_schemas:
   example:
@@ -38,3 +38,6 @@ analysis_groups:
         mapping: {fill: amr_class, x: amr_class, y: mic_value}
         layers:
           - {name: geom_violin, params: {}}
+          - {name: guide_none, params: {mapping: fill}}
+          - name: labs
+            params: {x: Antibiotic class, y: MIC value}

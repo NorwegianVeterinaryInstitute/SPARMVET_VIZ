@@ -34,7 +34,7 @@ analysis_groups:
         ui_label: Step Chart
         description: >-
           Drawn with geom_step; x is year, y is breakpoint_change, color is drug_class.
-        taxonomy: {family: Evolution, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: trend, sample_size: any}
+        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Simple, show: trend, sample_size: any}
         target_dataset: example
         mapping: {x: year, y: breakpoint_change, color: drug_class}
         layers:
@@ -42,6 +42,7 @@ analysis_groups:
           - {name: geom_point, params: {size: 2.5}}
           - name: labs
             params:
-              title: EUCAST Breakpoint Changes Over Time
+              title: Illustrative breakpoint history
               x: Year
-              y: MIC Breakpoint (mg/L)
+              y: Susceptible breakpoint (mg/L)
+              color: Antibiotic class

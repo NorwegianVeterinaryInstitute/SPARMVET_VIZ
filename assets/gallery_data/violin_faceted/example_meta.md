@@ -3,17 +3,20 @@
 > 📊 Comparison · 🔢 1 Numeric, 2 Categorical (Faceted) · 📈 Intermediate · ⚙️ geom_violin · 🎯 distribution · 📏 medium+
 
 ### Suitability
-Distribution across species, split by AMR class. Advanced architectural partitioning.
+Compares the distribution of a measurement between species, with one panel for each antibiotic class.
 
 ### Data Schema (Tier 1)
-- `example_data.tsv` contains headers: id, species, mic_value, amr_class
+- `example_data.tsv` contains headers: id, species, mic_value, amr_class. There are 20 isolates in each violin (4 species x 4 classes, 320 rows).
 
 ### Transformation Logic (Tier 2)
-- This is a basic demonstration of `geom_violin` mapping.
+- None. `facet_wrap` splits the table by antibiotic class; each panel draws one violin for each species.
 
+### Interpretations
+- The violin width is a smoothed density; with 20 values the outline is still a rough guide. A violin on 2 to 5 values, as in the earlier file, is an artefact of the smoothing, so check the number of values in each panel before you facet.
+- The colour repeats the x axis, so its legend is hidden.
+
+### About the data
+The data are invented for this example; no number here is a measurement. The data file was regenerated with 20 values in each violin; the earlier file held 2 to 12.
 
 ### Inspiration & Resources
 - [Inspired by R Graph Gallery](https://r-graph-gallery.com/violin.html)
-
-### Interpretations
-- Visualize categorical patterns and distributions within your scientific datasets.

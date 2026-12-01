@@ -33,7 +33,7 @@ analysis_groups:
         ui_label: Stacked Area Chart
         description: >-
           Drawn with geom_area; x is year, y is count, fill is species.
-        taxonomy: {family: Evolution, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: proportion,
+        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Intermediate, show: trend,
           sample_size: medium+}
         target_dataset: example
         mapping: {x: year, y: count, fill: species}
@@ -41,6 +41,7 @@ analysis_groups:
           - {name: geom_area, params: {position: stack, alpha: 0.85}}
           - name: labs
             params:
-              title: AMR Isolate Counts Over Time by Species (Stacked)
+              title: Isolate counts over time by species (stacked)
               x: Year
-              y: Total Isolate Count
+              y: Number of isolates
+              fill: Species

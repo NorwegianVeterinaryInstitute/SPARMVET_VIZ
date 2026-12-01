@@ -73,13 +73,15 @@ def is_synthetic(node_id: str) -> bool:
     return node_id.startswith(SOURCE_ID) or node_id.startswith(FIGURE_ID)
 
 
-LEGEND = [      # (kind of mark, class, words): the meaning of a mark of the map (Eve, 2026-12-01: the map shows MEANING, not tier). The teal #10a395 is the nearest green of the palette. PROVISIONAL words.
+LEGEND = [      # (kind of mark, class, words): the meaning of a mark of the map, said ONCE here and not repeated on each line (Eve, 2026-12-01: the map shows MEANING, not tier). PROVISIONAL words.
     ("shape", "square", "square: a table (a source file, T1, T2 or the Result data T3)"),
-    ("shape", "circle", "circle: a plot (its figure)"),
-    ("colour", "viewonly", "grey: can be viewed, cannot be edited (a source file, the figure of a plot)"),
-    ("colour", "place", "green: a place where an audit step can be written (T1, T2, T3)"),
-    ("colour", "chosen", "black: chosen"),
-    ("colour", "red", "red: a place where the lineage cannot YET be followed (a join of a kind the app does not follow)"),
+    ("shape", "circle", "circle: a figure (the picture of a plot)"),
+    ("colour", "viewonly", "grey: can be viewed, cannot be edited (source files, figures; also a tier 2 that no plot reads)"),
+    ("colour", "place", "teal: an editable place, and the lineage can be followed from it"),
+    ("colour", "red", "red: the lineage cannot be followed yet (a join the app does not follow). A row condition can still be written here; dropping a column the join may need is refused"),
+    ("colour", "chosen", "black: your current selection"),
+    ("colour", "built", "yellow: built from your selection"),
+    ("mark", "audit", "*: holds an audit step"),
 ]
 
 

@@ -1,5 +1,26 @@
 # Handoff: active state (last update 2026-12-01)
 
+## OPEN STATE 2026-12-01 night — PARKED for Eve's updates (scribe; read this block first)
+
+**Where things stand.** Eve stops all sessions for updates. `dev` head 538f9053 plus the scribe's record commit (the record files below are NOT committed yet; the scribe was told not to commit). Fall-back tag `demo-1-minimum` (7d8c361f). Demo: Tuesday 2026-12-08. HOME and GALLERY only; BLUEPRINT and TEST_LAB are on hold (D-0896, D-0848).
+
+**Merged to `dev` today, in order:** 0acc8ab5 (lane R checks), 0d20a27f (lineage items, source read-only), 707a564a (Gallery review), 1638ec44 (Gallery data script), 3fc5229a (ledger and debug fix), fd1b8c7d (Gallery steps, tags, log2), 06bc9ec2 (smoke selector), 801bd68c (audit entry redesign and audit log), d49e31e8 (lineage colours), de9fbdb6 (stored file names per recipe), 1666e83e (ledger format), 28df5dd1 (range line).
+
+**PARKED branches (not merged; each has its next step):**
+- `task/audit-followups`, worktree `.claude/worktrees/audit-followups`, head a16559f3, with `dev` de9fbdb6 merged in. Eight follow-up items built. NEXT: full review (headless with `-n 2`; browser list in `tmpAI/reports/audit-followups_builder.md`), then merge. Eve answered the column-drop question: refuse (D-0927).
+- `task/lineage-legend-once`, worktree `.claude/worktrees/lineage-legend-once`, head 4423d0fc. NEXT: add the hover outline (LINEAGE-HOVER-OUTLINE-1, D-0926), merge `dev`, review, merge.
+- Worktree kept for Eve: `.claude/worktrees/gallery-review` (compare page `tmpAI/gallery_review/compare.html`; its branch is merged).
+
+**Next, in this order:** (1) full check of `dev` (headless and the whole browser list, about 2 hours) after both parked merges; (2) the `testing/` move (Q-050 a, D-0895), last, when no branch is open; (3) RECIPE-ID-CHECK-SCRIPT-1 (D-0923); (4) GALLERY-INFO-LIKE-HOME-1, GALLERY-VIOLIN-TRIM-BOX-FILL-1, USER-GUIDE-METADATA-COMPLETE-1, CGMLST-TITLE-1. RECIPE-ID-DEPLOYMENT-TYPE-1 (D-0924) after the demo unless Eve says otherwise.
+
+**Waits for Eve** (all in `FOR_EVE/QUESTIONS.md`, section "Open questions", 7 items): deleting a session and the stored files other recipes use (D-0914 note); session names and numbers (PROVISIONAL); Gallery after HOME; times with offset; small authorizations (Q-031); test machine limits (Q-040); test error types (housekeeping).
+
+**Process notes.** Worktree tests need `PYTHONPATH=$PWD:$(ls -d $PWD/libs/*/src | paste -sd:)`, because the venv's editable installs point at the main checkout. After every ledger edit run `PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_decision_ledger.py -q`. One full test run at a time on this machine (`-n 2`). The ledger header total is now 927 (EVE 909); the scribe could not run that test (no shell), so it must be run first thing.
+
+**Not touched today, owner to decide:** old worktrees `check-demo1`, `nightly`, `one-python`, `formula-d`, and the two outside the repo, `SPARMVET_VIZ_wt_bp_dup` and `SPARMVET_VIZ_wt_id_across`.
+
+**Records changed by the scribe tonight (uncommitted):** `.claude/knowledge/decision_ledger.md` (D-0923 to D-0927), `FOR_EVE/QUESTIONS.md` (cleaned), `.claude/tasks/tasks.md` (merged tasks marked done; three new tasks), this handoff. Not checked: the design pages `current_limits.md` and `home_audit_what_is_true_now.md` against today's merges (the audit entry, the range line, the lineage colours). A contradiction there is open.
+
 - 2026-12-01 evening (ledger D-0914 to D-0922, Eve's answers to FOR_EVE/QUESTIONS.md Blocking items 1-9): open with Eve: item 1 mechanism of the unique recipe id, item 2 range line cause, two points of the lineage legend (red editability, hover and focus); new tasks in tasks.md "From Eve's evening answers ... 2026-12-01".
 - 2026-12-01 (ledger D-0896 to D-0913, Eve's answers to FOR_EVE/QUESTIONS.md Blocking items 1-11): build HOME and GALLERY only; new tasks in tasks.md "From Eve's answers ... 2026-12-01"; items 1, 4, 5 still open with Eve.
 

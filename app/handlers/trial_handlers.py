@@ -75,7 +75,7 @@ def define_trial_server(input, output, session, *,
                         trial_state, trial_left_original, in_audit, home_state, pending_filters, safe_input,
                         recipe_id: Callable[[], str], recipe_keys: Callable[[], tuple], open_graph, lineage_calc, recipe_plans,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
-                        get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None):
+                        get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None):
     """Register the Try button's effect, the panel and the ends of a trial.
 
     Parameters (kwargs):
@@ -98,12 +98,13 @@ def define_trial_server(input, output, session, *,
       recipe_raw()          the resolved dictionary of the open recipe, for the rule of a key drop at Try (`utils.key_drop`); None: no drop is refused here (the engine still refuses it when it runs)
       save_session(state)   writes the session file as the old Apply writes it and returns a plain warning when it could not (None when saved or when ghost save is off); None: nothing is saved
       user_data()           the user's directory (the audit log of the session is written in its app folder, D-0748); None: no log is written
+      initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
     """
     _notify = make_notifier(notification_log)
     _counter = [0]                                      # the number of the last Try: the ids of the reason, the initials and the buttons of a trial carry it
     reason_text = reactive.Value("")                    # the reason typed so far (a draft kept across trials; cleared when the decision is complete or discarded)
     reason_ok = reactive.Value(False)                   # whether the draft can be added (not empty): the buttons' state (an equality-guarded copy, R3)
-    initials_text = reactive.Value("")                  # the initials typed once per session (D-0677: not checked; "" = not recorded)
+    initials_text = initials_state if initials_state is not None else reactive.Value("")   # the initials typed once per session (D-0677: not checked; "" = not recorded)
 
     def _chosen() -> list:
         value = safe_input(input, "lineage_chosen", [])

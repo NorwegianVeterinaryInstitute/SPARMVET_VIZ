@@ -384,6 +384,7 @@ class SessionManager:
     def __init__(self, location_4: Path):
         self.root = app_folder(location_4, "sessions")
         self.store_root = app_folder(location_4, "data_hashed")      # S5: the copies of the uploaded data files (`data_store`)
+        self.location_4 = Path(location_4)                           # the user's directory: the audit log of a session is in its app folder (`logs/audit_logs`, D-0748)
         self.writable = self._probe_writable()
         self.skipped_registers: list = []
 
@@ -910,6 +911,8 @@ class SessionManager:
         def _remove() -> None:
             if d.exists():
                 shutil.rmtree(d)
+            from app.modules.audit_log import delete_for_session      # D-0683: the audit log goes with its session
+            delete_for_session(app_folder(self.location_4, "audit_logs"), session_id)
         return self._delete_with_copies([session_id], _remove)
 
     def delete_all_sessions(self) -> int:

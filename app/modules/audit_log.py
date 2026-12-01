@@ -264,7 +264,7 @@ def _ids_text(removed: Optional[Mapping[str, Any]], seq: Any) -> str:
     return f"      Ids ({removed.get('column')}): {len(ids)} lost all their rows here: {shown}{more}" if ids else f"      Ids ({removed.get('column')}): no id lost all its rows here"
 
 
-def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = "", recipe_id: str = "", id_log_line: str = "", name: str = "audit_log.jsonl") -> str:
+def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = "", recipe_id: str = "", id_log_line: str = "", name: str = "audit_log.jsonl", unrecorded: int = 0) -> str:
     """The human view of a log: what it was made from, a summary, the steps with their state, then the events in order; every field of every record is shown; the words in capitals are fixed so that a text
     search finds every event of a kind. With no step it opens with `NO_STEP_TEXT`. Pure: the text depends only on the records."""
     last = records[-1]["hash"] if records else ""
@@ -279,9 +279,11 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
     if id_log_line:
         lines.append(id_log_line)
     lines += ["", "SUMMARY"]
-    if not added:
+    if unrecorded:
+        lines += [f"  {unrecorded} applied audit step(s) have NO RECORD in this log (made before the log existed, or the log could not be written). They are in audit_steps / t3_steps.yaml and in the audit recipe."]
+    if not added and not unrecorded:
         lines += [f"  {NO_STEP_TEXT}"]
-    else:
+    elif added:
         lines += [f"  Steps added: {len(added)} (one record for each place)    removed later: {len(removed)}    in force now: {len(in_force)}",
                   f"  Exports: {len(exports)}",
                   f"  Places not marked user verified when a step was added: {len(unmarked)}",

@@ -45,7 +45,9 @@ from app.modules.t3_audit_engine import _op_label, between_prose
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.audit_view import AUDIT_ERRORS
-from app.modules.audit_add import coverage_sentences, decisions
+from app.modules import audit_log as _audit_log_mod
+from app.modules.audit_add import coverage_sentences, decision_ids, decisions
+from app.modules.audit_log_use import log_of as _audit_log_of, record_export as _record_audit_export
 from app.modules.audit_places import steps_by_place_yaml, audit_recipe_of, audit_recipe_sentence, bake_place_steps, t3_file_sentence, place_step_records, place_words, plots_below, steps_changing_table, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
 from utils.engines import plot_engine_slot
@@ -1776,6 +1778,28 @@ def define_export_server(input, output, session, *,
             # explains a result difference, not a problem with the analysis). Comparison
             # is per-field, not a single collapsed code and not eyeball-only — #48's
             # per-leg verify logic is the actual comparison tool.
+            # ── The audit log of the session (D-0679, D-0681, D-0748): this export is an EVENT of it; the log is read back and its last hash is written in the run file (a block of its own) ──
+            _audit_records: list = []
+            _audit_jsonl = ""
+            _audit_log_error = None
+            _audit_log_session = ""
+            try:
+                _audit_state = home_state.get() if home_state is not None else {}
+                _audit_log_session = str((_audit_state or {}).get("session_id") or "")
+                _audit_user_data = bootloader.get_location("user_data")
+                _warn = _record_audit_export(_audit_user_data, _audit_state or {}, data_analysis_recipe_id, list(decision_ids(_place_nodes_all)), prov["data_analysis_recipe_sha256"], prov["data_batch_hash"])
+                if _warn:
+                    _audit_log_error = _warn
+                _alog = _audit_log_of(_audit_user_data, _audit_state or {}, data_analysis_recipe_id)
+                if _alog is not None:
+                    _audit_records = _alog.read()
+                    _audit_jsonl = _alog.path.read_text(encoding="utf-8")
+            except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
+                _audit_log_error = f"{type(_ale).__name__}: {_ale}"
+                _lost("the audit log", _ale)
+            _audit_recorded = {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_ADDED} - {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_REMOVED}
+            _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
+            _audit_last_hash = _audit_records[-1]["hash"] if _audit_records else ""
             import yaml as _yaml
             _contact = export_contact_record(
                 (cfg.raw_config.get("info") if isinstance(cfg.raw_config.get("info"), dict) else None),
@@ -1815,6 +1839,8 @@ def define_export_server(input, output, session, *,
                 "seeds_added_to_recipe": seeds_added_to_recipe(_plot_seeds, dict(all_plots)),
                 "plot_warnings": _plot_warning_rows,
                 "plot_warnings_unreadable": list(_warnings_unreadable),
+                # the audit log of the session (D-0681): the hash of its last record, so that a later cut of the end of the log can be seen; a block of its own, not one of the fields compared to prove "same analysis"
+                "audit_log": {"file": "audit_log.jsonl", "records": len(_audit_records), "last_record_hash": _audit_last_hash, "session_id": _audit_log_session, "error": _audit_log_error},
             }
             zf.writestr(
                 f"{bundle_dir}/effective_run.yaml",
@@ -1947,6 +1973,15 @@ def define_export_server(input, output, session, *,
                 id_log_line = f"  id_log_ERROR.txt  — the log of the ids could not be made: {_id_run.error}"
             else:
                 id_log_line = None   # no table of the recipe takes part in the completion of the ids: there is no log
+            # ── The audit log in every bundle, at the top level (D-0679): the history file and its human view, made from the file now; with no step the view says so plainly ──
+            zf.writestr(f"{bundle_dir}/audit_log.jsonl", _audit_jsonl)
+            zf.writestr(f"{bundle_dir}/audit_log.md", _audit_log_mod.render_view(_audit_records, session_label=_audit_log_session, recipe_id=data_analysis_recipe_id,
+                                                                                    id_log_line=("Id log: id_log.yaml (the log of the ids is a file of its own)" if id_log_line else ""), unrecorded=_audit_unrecorded))
+            _audit_size_line = _audit_log_mod.size_line(len(_audit_jsonl.encode("utf-8")), max((len(x) for x in _audit_jsonl.splitlines()), default=0))
+            audit_log_line = (f"  audit_log.jsonl, audit_log.md — the audit log of the session: every audit step added or removed, with who, when, why and what it removed (the ids of the removed rows, all of them); "
+                              f"audit_log.md is the human view made from it. {len(_audit_records)} record(s); last record hash {_audit_last_hash or 'none'} (also in effective_run.yaml)."
+                              + (f" {_audit_size_line}" if _audit_size_line else "") + (f" The log could not be fully read or written: {_audit_log_error}" if _audit_log_error else "")
+                              + (f" {_audit_unrecorded} applied step(s) have no record in it." if _audit_unrecorded else ""))
             # What the README and the report say about the ids (D-0582): what was found, in the app's words with the sentence of the recipe maker, and whether
             # the warning was read in the app or the log is "automatic, no user". Never a reason to refuse the export.
             _id_sentences = export_sentences(_id_run, read_status(id_log_folder(_user_data), data_analysis_recipe_id,
@@ -2492,6 +2527,7 @@ def define_export_server(input, output, session, *,
                 "  t3_steps.yaml     — human-readable audit record (when T3 has steps)",
                 *([id_log_line] if id_log_line else []),
                 *([f"      {_s}" for _s in _id_sentences]),
+                audit_log_line,
                 "  effective_run.yaml — the full verification record: recipe/data/T3-steps/engine",
                 "                     hashes, per-plot seeds, the engine of each tier and plot, the theme as",
                 "                     applied and the library versions (`engines`). Written the same way either way (ADR-097).",

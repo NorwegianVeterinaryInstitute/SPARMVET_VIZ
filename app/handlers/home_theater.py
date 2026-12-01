@@ -182,7 +182,7 @@ def define_server(input, output, session, *,
                   notification_log=None,
                   session_processing_issues=None,
                   recipe_gate_version=None, shown_recipe=None,
-                  gallery_state=None):
+                  gallery_state=None, audit_initials=None):
     """Register all Home Theater reactive handlers.
 
     Parameters
@@ -2937,9 +2937,6 @@ def define_server(input, output, session, *,
                         ui.output_ui("audit_nodes_header_ui"),
                         # PROP-2: effective filter summary (sidebar + T3 nodes)
                         ui.output_ui("filter_inventory_ui"),
-                        ui.h6("Inherited (Tier 2)", class_="text-muted spv-label-caps"),
-                        ui.output_ui("audit_nodes_tier2"),
-                        ui.hr(class_="spv-divider"),
                         ui.output_ui("audit_nodes_tier3"),
                         class_="p-2 spv-scroll-flex",
                     ),
@@ -3339,6 +3336,7 @@ def define_server(input, output, session, *,
         save_session=_save_session_after_step,
         recipe_raw=_recipe_raw,
         user_data=lambda: bootloader.get_location("user_data"),
+        initials_state=audit_initials,
     )
 
     # ── The step bar: the one entry that creates an audit step (D-0663, D-0672); its button Try is handled by `define_trial_server` above ──

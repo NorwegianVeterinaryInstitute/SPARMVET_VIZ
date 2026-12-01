@@ -209,6 +209,7 @@ gallery:
   terms:
     family: [Comparison, Correlation, Distribution, Evolution, Part-to-Whole, Ranking]
     pattern:
+      - 2 Categorical
       - 1 Numeric
       - 1 Numeric, 1 Categorical
       - 1 Numeric, 2 Categorical
@@ -220,7 +221,7 @@ gallery:
       - 1 Year, 1 Numeric
       - 1 Year, 1 Numeric, 1 Categorical
     difficulty: [Simple, Intermediate, Advanced]
-    show: [change, distribution, frequency, normality, proportion, ranking, relationship, trend, uncertainty]
+    show: [change, comparison, distribution, frequency, normality, proportion, ranking, relationship, trend, uncertainty]
     sample_size: [any, individual points, medium+, large]
   # how the filter panels and the tag strip of example_meta.md show the axes, in this order (label and icon in one
   # place, finding G1); `geom` is not typed in a recipe: it is the first geom_ or stat_ layer of the plot

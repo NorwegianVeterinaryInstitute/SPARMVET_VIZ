@@ -31,8 +31,8 @@ from app.modules.cache_keys import batch_hash_of
 from utils.id_completion import METADATA_ID
 
 # The format number of a session file (the register and the saves). Every writer writes it and every reader compares it (D-0312): a file with no number, a lower or a higher one is
-# refused as a whole and nothing is converted. Number 7: a session is a register with a stable id (S1); number 6 kept the steps in one flat list `audit_pipeline`.
-SESSION_FORMAT_VERSION = 7
+# refused as a whole and nothing is converted. Number 8: the save of the audit steps is `audits/<id>/audit_<time>.json` (D-0823; a save named `t3_<time>.json` is of an older format and is refused), each step written at a place records its mark, its initials and the places its decision was tried at; number 7: a session is a register with a stable id (S1); number 6 kept the steps in one flat list `audit_pipeline`.
+SESSION_FORMAT_VERSION = 8
 REGISTER_FILE = "session.json"
 AUDITS_DIR = "audits"
 _ID_RE = re.compile(r"[A-Za-z0-9_]+")

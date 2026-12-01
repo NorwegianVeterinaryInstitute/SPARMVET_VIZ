@@ -247,7 +247,7 @@ def test_the_placeholder_reason_is_in_no_file_no_session_no_export_and_the_calle
     stored = trial.apply_trial(RECIPE_ID, [], tried, "removed after the lab notebook", world.plans)
     assert TRIAL_REASON not in json.dumps(stored)                                             # what a session file would hold
     assert [n["reason"] for n in stored] == ["removed after the lab notebook"]
-    records = place_step_records(world.graph, stored)                                           # what t3_steps.yaml, the README and the report hold
+    records = place_step_records(world.graph, stored)                                           # what audit_steps.yaml, the README and the report hold
     assert TRIAL_REASON not in json.dumps(records) and records[0]["reason"] == "removed after the lab notebook"
     assert TRIAL_REASON not in yaml.safe_dump(audit_recipe_of(world.loaded.raw, stored, RECIPE_ID, "2026-11-26", world.plans))
     for folder in (trial.trial_root, audit.audit_dir, world.anchors):

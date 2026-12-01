@@ -9,7 +9,7 @@ Session identity (S1, `.claude/design/session_register.md`)
 -----------------------------------------------------------
 A session is a REGISTER: `{app folder}/sessions/<session_id>/session.json`, in a folder named by a stable id that is made once and never derived from content
 (`app/modules/session_register.py`). It holds the recipe, ONE main dataset (other main data is another session, M727), the versions of the metadata, the audits and the events.
-The saves of the audit steps are `audits/<audit id>/t3_<timestamp>.json`, written by the register id and the audit id, never by a hash.
+The saves of the audit steps are `audits/<audit id>/audit_<timestamp>.json`, written by the register id and the audit id, never by a hash.
 
 The data a session reads from the app's store (S5): an uploaded file is kept in `{app folder}/data_hashed/` (`app/modules/data_store.py`); the register records the
 place of the copy per table (`store_path`). Deleting a session deletes the copies that ONLY it used (D-0722); `stored_files_only_of` names them for the confirmation.
@@ -556,11 +556,11 @@ class SessionManager:
         *,
         recipe_sha256: str = "",
     ) -> Path:
-        """Write a timestamped save of the audit steps, `audits/<audit id>/t3_<time>.json`, into the session, in the ACTIVE audit of its register.
+        """Write a timestamped save of the audit steps, `audits/<audit id>/audit_<time>.json`, into the session, in the ACTIVE audit of its register.
 
         The destination is the register id and the audit id, never a hash: no recipe or data key can send steps to another session (S1, M721 point 1). The audit is started when the session
         has none (it carries `audit_of`, the link to its original session, and the main data hash and metadata version it is made on, M727). The steps are ONE flat list `audit_pipeline` in
-        the order they were added, each with its `place` (FLOW-3, D-0665); the file name `t3_<time>.json` is the name of the kind of file. A session with no register cannot be saved into
+        the order they were added, each with its `place` (FLOW-3, D-0665); the file name `audit_<time>.json` is the name of the kind of file (D-0823; a file of the older name `t3_<time>.json` is not read). A session with no register cannot be saved into
         (FileNotFoundError): the record is made when the recipe and its data are loaded.
         """
         if not self.writable:
@@ -574,7 +574,7 @@ class SessionManager:
         _overrides = t3_plot_overrides or {}
         audit = sr.current_audit(register)
         audit_id = audit["id"] if audit else f"a{len(register.get('audits') or []) + 1}"
-        rel = f"{sr.AUDITS_DIR}/{audit_id}/t3_{ts}.json"
+        rel = f"{sr.AUDITS_DIR}/{audit_id}/audit_{ts}.json"
         ghost = {
             "session_id": session_id,
             "audit_id": audit_id,
@@ -620,7 +620,7 @@ class SessionManager:
         return self.scan_t3_ghosts(session_id)[0]
 
     def scan_t3_ghosts(self, session_id: str) -> tuple[list[dict], list[dict]]:
-        """`(saves, skipped)`: the readable `t3_*.json` of the ACTIVE audit of a session, newest first, and the files that could not be read.
+        """`(saves, skipped)`: the readable `audit_*.json` of the ACTIVE audit of a session, newest first, and the files that could not be read.
 
         A skipped file is still skipped (nothing is restored from it); it is no longer skipped silently: each one is `{"file", "name", "reason"}` so that the caller can tell the user which
         save was left out and why (D-0050). Each save carries `audit_pipeline` (one flat list) and its checksum `audit_steps_sha256` (FLOW-3). A session with no register or no audit has no saves.
@@ -633,7 +633,7 @@ class SessionManager:
         d = folder / sr.AUDITS_DIR / audit["id"]
         ghosts = []
         skipped = []
-        for f in sorted(d.glob("t3_*.json"), reverse=True):
+        for f in sorted(d.glob("audit_*.json"), reverse=True):
             try:
                 data = self._read_current_json(f, f"Session {session_id}")
             except LegacySessionError:
@@ -771,11 +771,11 @@ class SessionManager:
                     f"{limits.where}.")
             names = [i.filename for i in infos if not i.is_dir()]
             assembly_files = [n for n in names if n.endswith("/" + sr.REGISTER_FILE)]
-            t3_files = [n for n in names if "/t3_" in n and n.endswith(".json")]
+            t3_files = [n for n in names if "/audit_" in n and n.endswith(".json")]
             if not assembly_files and any(n.endswith("/assembly.json") for n in names):
                 raise LegacySessionError("The zip holds a session saved by an older version of the app and cannot be opened. Nothing was written.")
             if not assembly_files and not t3_files:
-                raise ValueError("ZIP does not contain a valid session (no session.json or t3_*.json found).")
+                raise ValueError("ZIP does not contain a valid session (no session.json or audit_*.json found; a file of the older name t3_*.json is not read: such a session is refused, D-0823).")
             if not assembly_files:
                 # A session is its register (D-0716): saves with no session.json would be stored as a folder that the list does not show and that
                 # the same-register check cannot compare, so it is refused here, before anything is written.
@@ -1156,7 +1156,7 @@ def _checked_member_names(infos: list) -> str:
                 f"The zip was refused and nothing was written: the member '{_shown(name)}' is {problem}. A session zip holds "
                 "only plain files inside one session folder.")
     if top is None:
-        raise ValueError("ZIP does not contain a valid session (no session.json or t3_*.json found).")
+        raise ValueError("ZIP does not contain a valid session (no session.json or audit_*.json found; a file of the older name t3_*.json is not read: such a session is refused, D-0823).")
     return top
 
 

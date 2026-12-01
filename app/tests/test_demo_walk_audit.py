@@ -23,7 +23,7 @@ The walk (each stage is a small function, so that a later slice changes one stag
                   "Add to audit pipeline": the notice, the card with its mark, the rows equal an independent count of BOTH steps
   5a drop         (the same way) a column drop at the Result data (T3) of the plot: Try the drop, reason, Add: the column is gone from the table, no row changed
   6 compare       Compare shows the two panes with their labels (three steps now)
-  7 export        an export made in Audit mode holds the audited table file, the audit recipe, the mark of the added step in t3_steps.yaml and its sentence in README.txt
+  7 export        an export made in Audit mode holds the audited table file, the audit recipe, the mark of the added step in audit_steps.yaml and its sentence in README.txt
 The steps are removed at the end (the bin of their cards) and the mode goes back to Exploration, so that the next test finds the page as it was.
 
 The expected rows are computed in the test with polars from the same recipe and data (the engine's own tables), never typed in.
@@ -224,15 +224,15 @@ def stage_export(page: Page, expected: dict) -> None:
     assert len(plot_table.strip().splitlines()) - 1 == expected["after2"], "the data file of the plot is the audited table HOME shows (the rows of both filters)"
     assert "overlap" not in plot_table.splitlines()[0].split("\t"), "the data file of the plot lacks the dropped column, as the table HOME shows"
     import yaml
-    steps = yaml.safe_load(z.read(next(n for n in names if n.endswith("/t3_steps.yaml"))))["steps_by_place"]
+    steps = yaml.safe_load(z.read(next(n for n in names if n.endswith("/audit_steps.yaml"))))["steps_by_place"]
     by_reason = {r["reason"]: r for r in steps}
     assert set(by_reason) == {REASON, REASON_NEW, REASON_DROP}, "one record for each added step, at its place"
-    assert all(r["user_verified"] is True and r["verified_at"] for r in by_reason.values()), "the mark of every added step is in t3_steps.yaml (all three were marked)"
+    assert all(r["user_verified"] is True and r["verified_at"] for r in by_reason.values()), "the mark of every added step is in audit_steps.yaml (all three were marked)"
     assert by_reason[REASON_DROP]["action"] == "drop_column" and by_reason[REASON_DROP]["written_at"] == f"T3:{PLOT}"
     readme = z.read(next(n for n in names if n.endswith("/README.txt"))).decode()
-    assert "1 of 1 place user verified" in readme, "README says how many places of the added step were user verified"
+    assert "written at 1 of 1 place" in readme and "PARTIAL" not in readme, "README says, for each decision, at how many places it is written (D-0782 point 5)"
     report = z.read(next(n for n in names if n.endswith("report.qmd"))).decode()
-    assert "1 of 1 place user verified" in report
+    assert "written at 1 of 1 place" in report
     recipes = [n for n in names if "/audit_recipe/" in n and n.endswith("_audited.yaml")]
     assert len(recipes) == 1, f"the audit recipe is in the bundle: {recipes}"
 

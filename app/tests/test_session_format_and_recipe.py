@@ -81,7 +81,7 @@ def test_both_writers_write_the_number_and_no_view_value(sm, tmp_path):
     """MUTATION F4 fails here."""
     _register(sm, tmp_path)
     t = sm.write_t3_ghost(KEY, audit_steps=[])
-    assert json.loads((sm.root / KEY / "session.json").read_text())["schema_version"] == SESSION_FORMAT_VERSION == 7
+    assert json.loads((sm.root / KEY / "session.json").read_text())["schema_version"] == SESSION_FORMAT_VERSION == 8
     raw = json.loads(t.read_text())
     assert raw["schema_version"] == SESSION_FORMAT_VERSION
     assert "tier_toggle" not in raw and "tier_toggle" not in sm.list_t3_ghosts(KEY)[0]
@@ -112,10 +112,10 @@ def test_the_direct_read_refuses_a_record(sm, tmp_path, name, version, text):
 def test_the_direct_read_refuses_a_save(sm, tmp_path, name, version, text):
     _register(sm, tmp_path)
     sm.write_t3_ghost(KEY, audit_steps=[])
-    _put(sm, KEY, "audits/a1/t3_29991231T100000.json", _t3(version=version))
+    _put(sm, KEY, "audits/a1/audit_29991231T100000.json", _t3(version=version))
     with pytest.raises(LegacySessionError) as exc:
         sm.scan_t3_ghosts(KEY)
-    assert text in str(exc.value) and "t3_29991231T100000.json" in str(exc.value)
+    assert text in str(exc.value) and "audit_29991231T100000.json" in str(exc.value)
 
 
 @pytest.mark.parametrize("name, version, text", VARIANTS)
@@ -129,7 +129,7 @@ def test_the_session_list_shows_the_refused_session_with_the_line(sm, tmp_path, 
 def test_a_current_record_with_a_refused_save_is_refused_as_a_whole(sm, tmp_path, name, version, text):
     _register(sm, tmp_path)
     sm.write_t3_ghost(KEY, audit_steps=[])
-    _put(sm, KEY, "audits/a1/t3_29991231T100000.json", _t3(version=version))
+    _put(sm, KEY, "audits/a1/audit_29991231T100000.json", _t3(version=version))
     listed = sm.list_all_sessions()
     assert len(listed) == 1 and listed[0]["legacy_problem"].endswith(text)
 
@@ -163,7 +163,7 @@ def test_the_zip_of_a_session_before_the_register_is_refused(sm):
 
 @pytest.mark.parametrize("name, version, text", VARIANTS)
 def test_the_zip_import_refuses_an_old_save_in_a_current_zip(sm, tmp_path, name, version, text):
-    zip_bytes = _zip([(f"{KEY}/session.json", _assembly(tmp_path)), (f"{KEY}/audits/a1/t3_20261102T100000.json", _t3(version=version))])
+    zip_bytes = _zip([(f"{KEY}/session.json", _assembly(tmp_path)), (f"{KEY}/audits/a1/audit_20261102T100000.json", _t3(version=version))])
     with pytest.raises(LegacySessionError):
         sm.import_session_zip(zip_bytes)
     assert not sm.root.exists() or not [p for p in sm.root.rglob("*")]
@@ -322,7 +322,7 @@ def test_the_list_names_such_a_record_as_unreadable_not_as_a_crash(sm, name, val
 def test_a_non_mapping_save_is_named_as_skipped(sm, tmp_path, name, value):
     _register(sm, tmp_path)
     sm.write_t3_ghost(KEY, audit_steps=[])
-    bad = sm.root / KEY / "audits" / "a1" / "t3_29991231T100000.json"
+    bad = sm.root / KEY / "audits" / "a1" / "audit_29991231T100000.json"
     bad.write_text(json.dumps(value))
     saves, skipped = sm.scan_t3_ghosts(KEY)
     assert len(saves) == 1 and [s["name"] for s in skipped] == [bad.name] and "is not a session file" in skipped[0]["reason"]
@@ -332,11 +332,11 @@ def test_a_non_mapping_save_is_named_as_skipped(sm, tmp_path, name, value):
 def test_the_zip_import_refuses_a_non_mapping_file_and_extracts_nothing(sm, tmp_path, name, value):
     from app.modules.session_manager import SessionImportRefused
     for members in ([(f"{KEY}/session.json", value)],
-                    [(f"{KEY}/session.json", _assembly(tmp_path)), (f"{KEY}/audits/a1/t3_20261102T100000.json", value)]):
+                    [(f"{KEY}/session.json", _assembly(tmp_path)), (f"{KEY}/audits/a1/audit_20261102T100000.json", value)]):
         with pytest.raises(SessionImportRefused) as exc:
             sm.import_session_zip(_zip(members))
         assert "nothing was written" in str(exc.value) and "is not a session file" in str(exc.value)
-        assert "session.json" in str(exc.value) or "t3_20261102T100000.json" in str(exc.value)
+        assert "session.json" in str(exc.value) or "audit_20261102T100000" in str(exc.value)
         assert not sm.root.exists() or not [p for p in sm.root.rglob("*")]
 
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
 # consumes: libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), app/modules/cache_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4)
-# consumes: app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and t3_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
+# consumes: app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text), .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/export_specification.md, .claude/design/reproducible_export_design.md
@@ -1037,7 +1037,7 @@ def define_export_server(input, output, session, *,
         record, and the optional Mode 2 add-on for the recipe/data themselves):
         - plots/          one picture per plot, in the plot format of the panel (SVG by default, D-0294)
         - data/           T1 TSV for each dataset referenced by active plots, and for each table that no plot reads (D-0457)
-        - t3_steps.yaml   human-readable audit record backing the Methods prose (when T3 has steps)
+        - audit_steps.yaml human-readable audit record backing the Methods prose (when T3 has steps)
         - effective_run.yaml   the four verification hashes, per-plot seeds, environment —
                           written identically whether or not Mode 2 is checked
         - report.qmd      Quarto source report embedding all plots and datasets
@@ -1200,7 +1200,7 @@ def define_export_server(input, output, session, *,
             return out
 
         # The audit pin of a plot (Reshuffle, or an audit override) is a step of the audit trail too, whatever the
-        # audit-trail flag: listed in t3_steps.yaml, the Methods text and the report's audit table, and hashed.
+        # audit-trail flag: listed in audit_steps.yaml, the Methods text and the report's audit table, and hashed.
         _plot_seed_steps = with_seed_steps({}, _plot_seeds)
 
         # The export is the Result (T2) plus the AUDITED T3 steps (committed with a reason, e.g.
@@ -1622,7 +1622,7 @@ def define_export_server(input, output, session, *,
                         )
                         unread_rows[ds_key] = {"folder": safe_ds, "rows": None, "columns": None, "error": str(e)}
 
-                # ── t3_steps.yaml (when T3 has committed changes) — Mode 1 content: the
+                # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
                 if _plot_seed_steps or _t3_aesthetic_overrides or _place_records:
                     try:
@@ -1660,12 +1660,12 @@ def define_export_server(input, output, session, *,
                         if _overrides_listed:
                             t3_steps_data["t3_aesthetic_overrides"] = _overrides_listed
                         zf.writestr(
-                            f"{bundle_dir}/t3_steps.yaml",
+                            f"{bundle_dir}/audit_steps.yaml",
                             _yaml.safe_dump(t3_steps_data, sort_keys=False, allow_unicode=True),
                         )
                     except Exception as e:
-                        _lost("t3_steps.yaml (the audit steps with their reasons)", e)
-                        zf.writestr(f"{bundle_dir}/t3_steps_ERROR.txt", str(e))
+                        _lost("audit_steps.yaml (the audit steps with their reasons)", e)
+                        zf.writestr(f"{bundle_dir}/audit_steps_ERROR.txt", str(e))
 
             # ── The AUDIT RECIPE (D-0622, D-0535; PROVISIONAL form): an export made in Audit mode holds the original recipe with every audit step at its place and its reason, as an ordinary
             # recipe that the app opens and runs on its own (`audit_recipe/<id>_audited.yaml`, one file with the includes resolved, the same data references as the original). Written with no tick,
@@ -2497,13 +2497,13 @@ def define_export_server(input, output, session, *,
                 "",
                 *unread_block,
                 "Plots reached by audit steps (the steps are always applied to the plot and its data):",
-                *([f"  {_p}: {sum(1 for _r in _place_records if _p in _r['plots'])} step(s), see t3_steps.yaml (steps_by_place) and the report"
+                *([f"  {_p}: {sum(1 for _r in _place_records if _p in _r['plots'])} step(s), see audit_steps.yaml (steps_by_place) and the report"
                    for _p in sorted(audited_plots)] or ["  none"]),
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
                    *[f"  {_r['place_words']}: {_r['action']} {', '.join(f'{k}={v}' for k, v in _r['params'].items())} -- reason: {_r['reason']} -- plots built from it: "
                      f"{', '.join(_r['plots']) or 'none'}" for _r in _place_records],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records, place_words)],
-                   "  The T3 file of every plot built from a place holds the audited table, and the figures are drawn from it. (see t3_steps.yaml, steps_by_place, and the report)",
+                   "  The T3 file of every plot built from a place holds the audited table, and the figures are drawn from it. (see audit_steps.yaml, steps_by_place, and the report)",
                    *(["  This export was made in Audit mode: the audited table of every table a step changes is written BESIDE its original (a table no step changes has only its original):",
                       *[f"    {_l}" for _l in _audited_file_sentences(_audited_written, exported_t2)]]
                      if _audited_written else
@@ -2524,7 +2524,7 @@ def define_export_server(input, output, session, *,
                 "  <dataset>/T3_data_<plot>.tsv — the table a plot is drawn from (T3), written for a plot that has tier3 steps of the recipe or audit steps: T2 (T1 when",
                 "                     there are no tier2 steps) plus that plot's own tier3 steps of the recipe plus the audit steps that reach it; the line of each plot under",
                 "                     'Dataset -> Plots' says which of these it holds (the recipe's own steps are not audit steps)",
-                "  t3_steps.yaml     — human-readable audit record (when T3 has steps)",
+                "  audit_steps.yaml  — human-readable audit record (when T3 has steps)",
                 *([id_log_line] if id_log_line else []),
                 *([f"      {_s}" for _s in _id_sentences]),
                 audit_log_line,

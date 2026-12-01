@@ -57,6 +57,10 @@ app/
 │   ├── data_analysis_recipe_validator.py # validate_data_analysis_recipe[_data]() — headless checks.
 │   ├── data_import_check.py    # Data Import: a file is accepted iff the ingestion reads it; all files or none; writes where the orchestrator reads (no Shiny).
 │   ├── t3_audit_engine.py      # Pure helpers for T3 (filter/drop application). No Shiny.
+│   ├── audit_add.py            # The audit entry, one place at a time: "Confirm and add", the pending places, the coverage of a decision (no Shiny).
+│   ├── audit_log.py            # The audit log of a session: records, hash chain, human view, size warning (no Shiny).
+│   ├── audit_log_use.py        # Where the log is and the writes the entry, the bin, the restore and the export make; never stops a step (no Shiny).
+│   ├── audit_tiers.py          # The right panel of Audit mode per tier: which tiers the item shown has, the recipe's own steps (no Shiny).
 │   ├── view_badge.py           # What a data/plot panel shows (e.g. "T2 identical to T1").
 │   ├── notification_utils.py   # make_notifier() — shared notification/alert helper.
 │   ├── renamed_keys.py         # Old configuration key/flag/name refusal (ADR-091/092).

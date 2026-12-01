@@ -62,7 +62,7 @@ class Screen:
                                   notification_log=reactive.Value([]), bootloader=bootloader)
 
     def files(self):
-        return sorted((self.manager.session_dir(KEY)).glob("audits/*/t3_*.json"))
+        return sorted((self.manager.session_dir(KEY)).glob("audits/*/audit_*.json"))
 
     def latest_steps(self):
         import json

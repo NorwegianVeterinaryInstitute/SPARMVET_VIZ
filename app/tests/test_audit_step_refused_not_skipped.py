@@ -8,7 +8,7 @@ Eve's rule. A step is refused when its type is not one of the known ones (`filte
 `aesthetic_override`; the seed pin `random_seed` is known to the report and the bundle record), or when it lacks what it needs
 to run (the column, the operator, the value). Every entry point refuses it with the step (number, plot, what is missing)
 and, first, what the user can do in the app; a maintainer's pointer to the file comes after. Entry points: the audit list
-(`audit_copy_for`, the audit copy's one entry), a stored session file, an imported session zip, the `t3_steps.yaml` of an imported bundle.
+(`audit_copy_for`, the audit copy's one entry), a stored session file, an imported session zip, the `audit_steps.yaml` of an imported bundle.
 
 Decided here (point 2 of the round): a step that is switched off (`active: false`) is refused all the same, in every entry
 point. Nothing in the app creates an inactive step today (`ui_implementation_contract.md` 12c, F-07: deletion is real removal),
@@ -135,7 +135,7 @@ def _bundle(steps: list) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("b/effective_run.yaml", yaml.safe_dump({"audit_steps_sha256": "x"}))
-        zf.writestr("b/t3_steps.yaml", yaml.safe_dump({"steps_by_place": steps}))
+        zf.writestr("b/audit_steps.yaml", yaml.safe_dump({"steps_by_place": steps}))
     return buf.getvalue()
 
 

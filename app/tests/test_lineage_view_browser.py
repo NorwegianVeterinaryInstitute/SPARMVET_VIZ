@@ -530,10 +530,13 @@ def test_a_step_on_a_plot_says_where_it_was_written(ready: Page):
     # the section of the audit steps: its own block below the recipe's steps, a heading in the style of a recipe tier, the place under it
     mine = page.locator("#audit_nodes_tier3 .spv-audit-mine")
     expect(mine.locator("h6")).to_have_text("My Adjustments — AMR Heatmap")
-    assert _style(mine.locator("h6"), ["color", "fontWeight"]) == _style(page.locator("#audit_sidebar h6", has_text="Inherited"), ["color", "fontWeight"]) == {"color": "rgb(52, 91, 235)", "fontWeight": "700"}
+    assert _style(mine.locator("h6"), ["color", "fontWeight"]) == {"color": "rgb(52, 91, 235)", "fontWeight": "700"}
     assert mine.locator(".spv-audit-place").count() == 1 and "Written at" in mine.inner_text()
-    heading_y = page.locator("#audit_sidebar h6", has_text="Inherited").bounding_box()["y"]
-    assert mine.bounding_box()["y"] > heading_y, "below the recipe's steps"
+    tiers = page.locator("#audit_tier_accordion .accordion-item")       # D-0779: one accordion for each tier of the plot shown, the recipe's own steps and the audit steps at their place
+    expect(tiers).to_have_count(3)
+    expect(tiers.nth(0)).to_contain_text("Tier 1")
+    expect(tiers.nth(2)).to_contain_text("Tier 3 (the plot)")
+    assert "Written at" in tiers.nth(2).inner_text() and "Written at" not in tiers.nth(0).inner_text(), "the step written at the plot's tier 3 is listed under Tier 3"
     place = _style(page.locator("#audit_nodes_tier3 .spv-audit-place").first, ["fontWeight", "fontSize", "color"])
     assert place["fontWeight"] == "600" and place["color"] == "rgb(26, 26, 26)", place
     assert "rows with no identity records are removed" in page.locator("#audit_nodes_tier3").inner_text()

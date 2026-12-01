@@ -37,7 +37,7 @@ engines:                               # which engine ran each table tier and dr
   library_versions: ...
 ```
 
-`seeds_per_plot` holds, for every exported plot that uses random scatter (jitter), the seed that was really used to draw it. `seed_source_per_plot` says where it comes from; see [Reproducible plots](reproducible_plots.qmd). `seeds_per_layer` has one entry per jitter layer. `seeds_added_to_recipe` lists the seeds the export wrote into the reproducibility recipe (the file does not show which numbers were added). A plot marked `default` has no number in your recipe (its seed was 0): write the number there. A seed fixed by an audit step is also a `random_seed` step in `t3_steps.yaml` and in the audit trail of the report.
+`seeds_per_plot` holds, for every exported plot that uses random scatter (jitter), the seed that was really used to draw it. `seed_source_per_plot` says where it comes from; see [Reproducible plots](reproducible_plots.qmd). `seeds_per_layer` has one entry per jitter layer. `seeds_added_to_recipe` lists the seeds the export wrote into the reproducibility recipe (the file does not show which numbers were added). A plot marked `default` has no number in your recipe (its seed was 0): write the number there. A seed fixed by an audit step is also a `random_seed` step in `audit_steps.yaml` and in the audit trail of the report.
 
 These are **fingerprints** — mathematical summaries of a file, a set of files, or a decision. This page explains what each one means and why your export includes them.
 
@@ -81,7 +81,7 @@ This is the fingerprint of your **raw source data files** — the TSV files that
 
 ### 3. audit_steps_sha256 — "Which audit decisions were applied?"
 
-This is the fingerprint of your full T3 audit trail — every filter, exclusion, column drop and plot-style override you sent to audit, with its reason, exactly as it appears in `t3_steps.yaml` and the report's Methods section.
+This is the fingerprint of your full T3 audit trail — every filter, exclusion, column drop and plot-style override you sent to audit, with its reason, exactly as it appears in `audit_steps.yaml` and the report's Methods section.
 
 **What it guarantees:** If this hash matches between two exports, the exact same set of audited decisions was applied, in the same order, with the same reasons. A single word changed in a reason text, or one more filter sent to audit, changes this fingerprint.
 

@@ -2,7 +2,7 @@
 
 What is proved, in words a person can check:
 - EVERY bundle has `audit_log.jsonl` and `audit_log.md` at its top level; with no step the view says so plainly ("NO AUDIT STEP WAS APPLIED");
-- a decision written at only some of the places it was tried at is listed in README.txt, report.qmd and `t3_steps.yaml` (`decisions`) with the places written and not written and flagged PARTIAL; a decision written
+- a decision written at only some of the places it was tried at is listed in README.txt, report.qmd and `audit_steps.yaml` (`decisions`) with the places written and not written and flagged PARTIAL; a decision written
   at every place is not flagged; the rows before and after at each written place are in the sentence;
 - the bundle's `effective_run.yaml` carries the audit log block (the last record hash, in a block of its own);
 - an applied step with no record in the log is said in the view and in the README (made before the log existed, or the log could not be written);
@@ -57,7 +57,7 @@ def test_a_decision_written_at_some_places_only_is_flagged_partial_with_the_plac
     assert "written at 1 of 2 places" in readme and "40 rows before, 12 after" in readme and "NOT written at: Table U (tier 1)" in readme and "PARTIAL DECISION" in readme
     report = members["report.qmd"].decode()
     assert "PARTIAL DECISION" in report and "NOT written at" in report
-    record = yaml.safe_load(members["t3_steps.yaml"])
+    record = yaml.safe_load(members["audit_steps.yaml"])
     [decision] = record["decisions"]
     assert decision["partial"] is True and decision["written"] == ["T1:T"] and decision["not_written"] == ["T1:U"] and decision["intended"] == ["T1:T", "T1:U"]
     assert decision["rows_before_after"] == {"T1:T": [40, 12]}
@@ -69,7 +69,7 @@ def test_a_decision_written_at_every_place_is_not_flagged(tmp_path, monkeypatch)
     members, _ = export(tmp_path, monkeypatch, nodes, in_audit=True)
     readme = members["README.txt"].decode()
     assert "written at 1 of 1 place" in readme and "PARTIAL" not in readme and "NOT written" not in readme
-    assert yaml.safe_load(members["t3_steps.yaml"])["decisions"][0]["partial"] is False
+    assert yaml.safe_load(members["audit_steps.yaml"])["decisions"][0]["partial"] is False
 
 
 def test_an_applied_step_with_no_record_in_the_log_is_said_plainly(tmp_path, monkeypatch):

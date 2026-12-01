@@ -12,7 +12,7 @@ What is proved:
 - an export made in Exploration mode keeps today's table files: the originals only, whatever audit steps exist; the plots and the T3 file of the plot are audited in both modes;
 - README.txt and report.qmd say, in one sentence per table, which file is which and which steps made the difference; and say it when no audited file exists and why;
 - the steps of the three tiers together (T1 of T, T2 of C, T3 of p): the exported T3 file of the plot equals the table HOME reads in Audit mode, and the steps are listed in
-  t3_steps.yaml with their places.
+  audit_steps.yaml with their places.
 
 Mutation index (each seen failing): MUTATION A1 `_write_audited` writes nothing (the audited files are missing); MUTATION A2 `in_audit` is ignored (an export made in Exploration mode writes them);
 MUTATION A3 `AuditRun.audited_frames` lists every table (a table beside the place gets an audited file).
@@ -141,7 +141,7 @@ def test_the_steps_of_the_three_tiers_in_one_export_the_t3_file_equals_the_table
     original = tsv(members, "C/T1_data.tsv")
     assert exported.height < original.height and "s1" not in exported["sample_id"].to_list() and "s2" not in exported["sample_id"].to_list()
     import yaml
-    record = yaml.safe_load(members["t3_steps.yaml"])
+    record = yaml.safe_load(members["audit_steps.yaml"])
     assert [(r["id"], r["written_at"]) for r in record["steps_by_place"]] == [(n["id"], n["place"]) for n in nodes]
     assert audited_names(members) == ["C/T1_data_audited.tsv", "C/T2_data_audited.tsv", "T/T1_data_audited.tsv"]
     assert tsv(members, "C/T2_data_audited.tsv").height == tsv(members, "C/T1_data_audited.tsv").height - 1, "the step at tier 2 of C removes s1 there and no more"

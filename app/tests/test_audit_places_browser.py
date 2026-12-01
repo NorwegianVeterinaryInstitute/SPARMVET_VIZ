@@ -133,7 +133,7 @@ def _stage_and_apply_step_at_resfinder(page: Page) -> None:
 
 
 def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe_that_builds_it(ready: Page, expected):
-    """Demo step 4: the exported data file of the plot is the audited table of HOME (same rows), t3_steps.yaml, README and report say where the step is written and why, the
+    """Demo step 4: the exported data file of the plot is the audited table of HOME (same rows), audit_steps.yaml, README and report say where the step is written and why, the
     other plot has no T3 file, and the reproducibility recipe holds the step as a plain step at the end of the tier 1 of ResFinder."""
     import io
     import zipfile
@@ -167,7 +167,7 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
         audited_t1 = next(z.read(n).decode() for n in names if n.endswith("/ResFinder/T1_data_audited.tsv"))
         assert 0 < len(audited_t1.strip().splitlines()) - 1 < expected["amr_before"], "the audited T1 file of ResFinder holds fewer rows than the original"
         assert [n.split("/")[-2] for n in names if n.endswith("_audited.tsv")] and all(n.split("/")[-2] not in ("MLST",) for n in names if n.endswith("_audited.tsv")), "a table beside the place has no audited file"
-        steps = yaml.safe_load(next(z.read(n).decode() for n in names if n.endswith("/t3_steps.yaml")))
+        steps = yaml.safe_load(next(z.read(n).decode() for n in names if n.endswith("/audit_steps.yaml")))
         (record,) = steps["steps_by_place"]
         assert record["written_at"] == "T1:ResFinder" and record["written_at_words"] == "Table ResFinder (tier 1)" and record["reason"] == REASON
         assert record["column"] == "identity" and "amr_heatmap" in record["plots_built_from_it"] and "mlst_bar" not in record["plots_built_from_it"]

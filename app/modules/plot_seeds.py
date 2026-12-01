@@ -194,7 +194,7 @@ def seed_pin_steps(seeds: dict[str, Seeds]) -> dict[str, list[dict]]:
     """{plot_id: [step]}: the audit pin of each pinned plot as a step of the audit trail (Eve, 2026-11-15).
 
     The pin (Reshuffle, or an audit override) changes the picture, so it is a decision of the user and is listed like
-    one: in `t3_steps.yaml`, in the Methods text and in the audit trail table of the report, and it is part of the
+    one: in `audit_steps.yaml`, in the Methods text and in the audit trail table of the report, and it is part of the
     audit-steps hash. It is not read from `t3_sandbox_enabled`: Reshuffle works without the audit trail.
     """
     steps = {}

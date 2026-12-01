@@ -55,7 +55,7 @@ def _content(bundle: zipfile.ZipFile) -> dict:
         data = bundle.read(full)
         if name.endswith(".png"):
             out[name] = Image.open(io.BytesIO(data)).convert("RGB").tobytes()
-        elif name.endswith("t3_steps.yaml"):
+        elif name.endswith("audit_steps.yaml"):
             out[name] = b"\n".join(l for l in data.splitlines() if not l.startswith(b"generated:"))   # the time of the export is the one line that differs
         elif name.endswith(".tsv"):
             out[name] = data

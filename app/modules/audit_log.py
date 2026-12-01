@@ -280,7 +280,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
         lines.append(id_log_line)
     lines += ["", "SUMMARY"]
     if unrecorded:
-        lines += [f"  {unrecorded} applied audit step(s) have NO RECORD in this log (made before the log existed, or the log could not be written). They are in audit_steps / t3_steps.yaml and in the audit recipe."]
+        lines += [f"  {unrecorded} applied audit step(s) have NO RECORD in this log (made before the log existed, or the log could not be written). They are in audit_steps / audit_steps.yaml and in the audit recipe."]
     if not added and not unrecorded:
         lines += [f"  {NO_STEP_TEXT}"]
     elif added:

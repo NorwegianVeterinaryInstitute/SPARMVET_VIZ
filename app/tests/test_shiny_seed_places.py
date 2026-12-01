@@ -10,7 +10,7 @@ CALL them and put nothing between (a flag, a replaced number, a dropped argument
      pane shows the same as the audited plot, and the export records seed 0 as `default` and writes it into the
      reproducibility recipe
   3. Reshuffle belongs to Audit mode (D-0341): in Audit mode the pin reaches HOME and the export, and the export lists it as a
-     step (t3_steps.yaml, report); in Exploration, and in a setup with the audit off (`pipeline-exploration-simple`), the
+     step (audit_steps.yaml, report); in Exploration, and in a setup with the audit off (`pipeline-exploration-simple`), the
      button is not shown and the plot is the recipe's plot
 
 Each scenario starts its own app on a STAGED COPY of the recipes folder (the tracked plot file is never edited).
@@ -337,7 +337,7 @@ def test_the_reshuffle_pin_reaches_home_and_the_export_in_audit_mode(browser, tm
             assert run_c["seed_source_per_plot"][PID] == "default" and run_c["seeds_per_plot"][PID] == 0
             assert same_picture(png_c, png_a), "the export after removing the pin is not the export before it"
             names = z_c.namelist()
-            assert not any(n.endswith("t3_steps.yaml") for n in names), "a step file was written for a removed pin"
+            assert not any(n.endswith("audit_steps.yaml") for n in names), "a step file was written for a removed pin"
             report_c = z_c.read(next(n for n in names if n.endswith("report.qmd"))).decode()
             assert "random_seed" not in report_c and "pinned" not in report_c.lower()
             btn.click()                          # pin again for the export below
@@ -349,8 +349,8 @@ def test_the_reshuffle_pin_reaches_home_and_the_export_in_audit_mode(browser, tm
     assert run_b["seed_source_per_plot"][PID] == "audit", "the export ignored the pinned seed"
     assert run_b["seeds_per_plot"][PID] != 0
     assert not same_picture(png_b, png_a)
-    # the pin is a step of the audit trail: listed in t3_steps.yaml and in the report
-    steps = yaml.safe_load(z.read(next(n for n in z.namelist() if n.endswith("t3_steps.yaml"))).decode())
+    # the pin is a step of the audit trail: listed in audit_steps.yaml and in the report
+    steps = yaml.safe_load(z.read(next(n for n in z.namelist() if n.endswith("audit_steps.yaml"))).decode())
     (step,) = steps["plot_seeds"][PID]
     assert step["action"] == "random_seed" and step["seed"] == run_b["seeds_per_plot"][PID] and step["reason"]
     report = z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode()

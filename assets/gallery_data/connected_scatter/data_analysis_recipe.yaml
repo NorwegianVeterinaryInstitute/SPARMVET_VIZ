@@ -21,7 +21,9 @@ data_schemas:
       year: {type: Int64}
       resistance_rate: {type: Float64}
       consumption_ddd: {type: Float64}
-    tier1: {steps: []}
+    tier1:
+      steps:
+        - {action: polars_sort, by: [drug_class, year], maintain_order: true}
 plot_defaults:
   theme: theme_bw
 
@@ -33,15 +35,17 @@ analysis_groups:
       connected_scatter:
         ui_label: Connected Scatter Plot
         description: >-
-          Drawn with geom_path; x is resistance_rate, y is consumption_ddd, group is drug_class, color is drug_class.
+          Drawn with geom_path; x is resistance_rate, y is consumption_ddd, group is drug_class, color is drug_class; each point is labelled with its year.
         taxonomy: {family: Correlation, pattern: 2 Numeric, difficulty: Intermediate, show: trend, sample_size: any}
         target_dataset: example
-        mapping: {x: resistance_rate, y: consumption_ddd, group: drug_class, color: drug_class}
+        mapping: {x: resistance_rate, y: consumption_ddd, group: drug_class, color: drug_class, label: year}
         layers:
           - {name: geom_path, params: {size: 0.8, arrow: null}}
           - {name: geom_point, params: {size: 3}}
+          - {name: geom_text, params: {size: 8, va: bottom, nudge_y: 0.04}}
           - name: labs
             params:
-              title: Antibiotic Consumption vs Resistance (Connected by Year)
-              x: Resistance Rate (%)
-              y: Consumption (DDD/1000 inhabitants/day)
+              title: Antibiotic consumption and resistance, labelled by year
+              x: Resistant isolates (%)
+              y: Consumption (DDD per 1000 inhabitants per day)
+              color: Antibiotic class

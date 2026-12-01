@@ -38,11 +38,11 @@ analysis_groups:
         mapping: {x: sample_size, y: mean_resistance, size: pct_resistant, color: species}
         layers:
           - {name: geom_point, params: {alpha: 0.7}}
-          - {name: scale_size, params: {range: [4, 20], name: '% Resistant'}}
+          - {name: scale_size, params: {range: [4, 20], name: Fraction resistant}}
           - name: labs
             params:
-              x: Sample Size
-              y: Mean Resistance (%)
+              x: Isolates tested (n)
+              y: Resistant isolates (%)
               color: Species
-              size: '% Resistant'
+              size: Fraction resistant
           - {name: theme_minimal, params: {}}

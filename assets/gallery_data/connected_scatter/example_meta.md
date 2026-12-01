@@ -3,18 +3,25 @@
 > 📊 Correlation · 🔢 2 Numeric · 📈 Intermediate · ⚙️ geom_path · 🎯 trend · 📏 any
 
 ### Suitability
-Connects scatter points with lines ordered by a third implicit variable (usually time). Reveals how the relationship between two variables evolves — ideal for showing consumption-resistance feedback loops.
+Joins scatter points with a line, one point after the other. Shows how two numbers move together over time, for each group.
 
 ### Data Schema
 | Column | Type | Description |
 |--------|------|-------------|
-| drug_class | Categorical | Antibiotic drug class |
-| year | Integer | Year (determines path order) |
-| resistance_rate | Numeric | Resistance rate (%) |
-| consumption_ddd | Numeric | DDD/1000/day consumption |
+| drug_class | Categorical | Antibiotic class |
+| year | Integer | Year; labels each point |
+| resistance_rate | Numeric | Resistant isolates (%) |
+| consumption_ddd | Numeric | Consumption in DDD (defined daily doses) per 1000 inhabitants per day |
+
+### Transformation Logic (Tier 1)
+- `geom_path` joins the points in the order of the rows of the table, not in the order of a column. The recipe therefore sorts by class and year first (`polars_sort`); without it a table in another order would draw a tangled path.
 
 ### Interpretation
-Each path traces a drug class through time. Moving right = increasing resistance. Moving up = increasing consumption. Loops indicate reversal patterns. Use `geom_path` (not `geom_line`) to ensure correct temporal ordering.
+Each path follows one antibiotic class through time; the label next to each point is its year, so the direction can be read. Moving right = more resistance, moving up = more consumption.
+Two series that both rise over time move together without one causing the other; the plot shows co-movement, not cause.
+
+### About the data
+The data are invented for this example; no number here is a measurement.
 
 ### R Graph Gallery
 [Connected Scatter](https://r-graph-gallery.com/connected-scatterplot.html)

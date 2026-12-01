@@ -1271,9 +1271,9 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 .spv-lin-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px 0; }
 .spv-lin-group-title { font-size: 0.75rem; font-weight: 700; color: #6c757d; text-transform: none; }
 .spv-lin-line { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; font-size: 0.78rem; }
-/* no colour change on hover or on a mouse focus (Eve, 2026-12-01); a keyboard user keeps a visible outline (:focus-visible, the accessibility minimum, PROVISIONAL: a question back to her) */
+/* hover and keyboard focus-visible get the same blue outline (an outline, not a fill or stroke: colour keeps its meaning; D-0926, PROVISIONAL form); no colour change on hover or on a mouse focus (Eve, 2026-12-01); a keyboard user keeps a visible outline (:focus-visible, the accessibility minimum, PROVISIONAL: a question back to her) */
 .spv-lin-line:focus { outline: none; }
-.spv-lin-line:focus-visible { outline: 2px solid #345beb; }
+.spv-lin-line:hover, .spv-lin-line:focus-visible { outline: 2px solid #345beb; }
 .spv-lin-line.not-choosable { color: #6c757d; cursor: default; }
 .spv-lin-line.chosen { font-weight: 700; border-color: #1a1a1a; background: #eef0fb; }
 /* what is built from the chosen place: the amber tint #fff3cd with an amber bar #ffc107 (palette 1c, 1e; it reads on the white of the list and next to the grey and teal dots) */
@@ -1320,7 +1320,7 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 .spv-lin-dot.built { stroke: #ffc107; stroke-width: 4; }
 .spv-lin-dot.chosen { fill: #1a1a1a; stroke: #1a1a1a; stroke-width: 5; }
 .spv-lin-dot:focus { outline: none; }
-.spv-lin-dot:focus-visible { outline: 2px solid #345beb; outline-offset: 2px; }
+.spv-lin-dot:hover, .spv-lin-dot:focus-visible { outline: 2px solid #345beb; outline-offset: 2px; }
 /* the words of a node that the legend already says: only for a screen reader */
 .spv-lin-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .spv-lin-dotmark { font-size: 12px; font-weight: 700; fill: #0b6358; pointer-events: none; }

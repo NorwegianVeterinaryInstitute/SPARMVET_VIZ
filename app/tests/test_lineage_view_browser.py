@@ -347,6 +347,23 @@ def test_the_line_chosen_is_bold_teal_on_the_amber_tint_and_what_is_built_has_ne
 
 
 @NEEDS_AUDIT
+def test_hover_gets_the_focus_outline(ready: Page):
+    page = ready
+    _open_panel(page)
+    _clear_choice(page)
+    line, dot = _line(page, "T1:ResFinder"), _dot(page, "T1:ResFinder")
+    assert _style(dot, ["outlineStyle"])["outlineStyle"] == "none" and _style(line, ["outlineStyle"])["outlineStyle"] == "none"
+    dot.hover()
+    d = _style(dot, ["outlineStyle", "outlineWidth", "outlineColor", "fill", "strokeWidth"])
+    assert (d["outlineStyle"], d["outlineWidth"], d["outlineColor"]) == ("solid", "2px", "rgb(52, 91, 235)"), "hover on a dot shows the blue outline"
+    line.hover()
+    ln = _style(line, ["outlineStyle", "outlineWidth", "outlineColor"])
+    assert (ln["outlineStyle"], ln["outlineWidth"], ln["outlineColor"]) == ("solid", "2px", "rgb(52, 91, 235)"), "hover on a list line shows it too"
+    page.mouse.move(0, 0)
+    assert _style(line, ["outlineStyle"])["outlineStyle"] == "none", "and it goes when the mouse leaves"
+
+
+@NEEDS_AUDIT
 def test_hover_changes_no_colour_and_what_is_built_is_yellow(ready: Page):
     page = ready
     _open_panel(page)

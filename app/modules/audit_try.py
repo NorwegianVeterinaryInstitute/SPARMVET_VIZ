@@ -285,6 +285,10 @@ def repeat_warnings(nodes: Sequence[dict], applied: Sequence[dict], name_of: Cal
     return tuple(dict.fromkeys(out))
 
 
+DROP_WARNING = ("No later step, join or plot that the app can read uses the dropped column. The app does not read formulas inside steps, so a step it cannot see may still need it: "
+                "if a table or a plot breaks because of this drop, its error shows and you can remove the step.")      # D-0781, D-0782 point b; PROVISIONAL words
+
+
 def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = ()) -> PanelModel:
     """The panel of a trial from the engine's `TrialResult` (duck-typed: `effects`, `reaches`, `error`). `condition_lines`: the staged conditions in words (`utils.filter_words`); `name_of(node id)`: the
     name of a place as the lineage panel writes it.
@@ -306,7 +310,7 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
         summary = "No table or plot is built from these places."
     items = tuple(f"{name_of(r.node)}: {r.state}" for r in reaches)
     return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches),
-                      warnings=repeat_warnings(nodes, applied, name_of))
+                      warnings=repeat_warnings(nodes, applied, name_of) + ((DROP_WARNING,) if kind == KIND_DROP else ()))
 
 
 def compare_left_label(has_earlier_steps: bool, show_original: bool) -> str:

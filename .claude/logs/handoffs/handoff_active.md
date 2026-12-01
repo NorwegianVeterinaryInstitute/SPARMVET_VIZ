@@ -2,7 +2,19 @@
 
 ## OPEN STATE 2026-12-01 night — PARKED for Eve's updates (scribe; read this block first)
 
-**Where things stand.** Eve stops all sessions for updates. `dev` head 538f9053 plus the scribe's record commit (the record files below are NOT committed yet; the scribe was told not to commit). Fall-back tag `demo-1-minimum` (7d8c361f). Demo: Tuesday 2026-12-08. HOME and GALLERY only; BLUEPRINT and TEST_LAB are on hold (D-0896, D-0848).
+**Where things stand.** Eve stops all sessions for updates. `dev` head e84bfcc6 (the scribe's record commit is MADE: e84bfcc6). Fall-back tag `demo-1-minimum` (7d8c361f, local, not pushed). Demo: Tuesday 2026-12-08. HOME and GALLERY only; BLUEPRINT and TEST_LAB are on hold (D-0896, D-0848).
+
+**Read next:** the coordinator note `tmpAI/coordinator/progress_2026-12-01.md` (not in git) and `FOR_EVE/QUESTIONS.md` (cleaned: 7 open questions, none blocking; deferred list; answered index).
+
+**FIRST WORK for the next session, in this order:**
+1. Check `.claude/design/current_limits.md` and `.claude/design/home_audit_what_is_true_now.md` against today's merges (audit entry: Confirm and add per place, removal per place, right panel per tier, audit log in the app folder (801bd68c); stored file names with the recipe id (de9fbdb6); range line (28df5dd1); lineage colours and source/figure nodes (d49e31e8)) and fix them.
+2. In `FOR_EVE/QUESTIONS.md` "Deferred", remove HOME-PLACE-ACCORDION-1 and HOME-AUDIT-LOG-MARK-1 (done in 801bd68c).
+3. `task/lineage-legend-once`: add the hover outline (LINEAGE-HOVER-OUTLINE-1, D-0926), merge dev, review, merge.
+4. `task/audit-followups`: full review from the start (the earlier one was stopped), then merge.
+5. Full check of dev (headless and the whole browser list, about 2 h).
+6. The `testing/` move, last.
+7. Then RECIPE-ID-CHECK-SCRIPT-1, GALLERY-INFO-LIKE-HOME-1, GALLERY-VIOLIN-TRIM-BOX-FILL-1, USER-GUIDE-METADATA-COMPLETE-1, CGMLST-TITLE-1.
+Note: a builder's stray background test script may have been left (`/tmp/claude-1000/run_af.sh`); ignore it.
 
 **Merged to `dev` today, in order:** 0acc8ab5 (lane R checks), 0d20a27f (lineage items, source read-only), 707a564a (Gallery review), 1638ec44 (Gallery data script), 3fc5229a (ledger and debug fix), fd1b8c7d (Gallery steps, tags, log2), 06bc9ec2 (smoke selector), 801bd68c (audit entry redesign and audit log), d49e31e8 (lineage colours), de9fbdb6 (stored file names per recipe), 1666e83e (ledger format), 28df5dd1 (range line).
 
@@ -19,7 +31,7 @@
 
 **Not touched today, owner to decide:** old worktrees `check-demo1`, `nightly`, `one-python`, `formula-d`, and the two outside the repo, `SPARMVET_VIZ_wt_bp_dup` and `SPARMVET_VIZ_wt_id_across`.
 
-**Records changed by the scribe tonight (uncommitted):** `.claude/knowledge/decision_ledger.md` (D-0923 to D-0927), `FOR_EVE/QUESTIONS.md` (cleaned), `.claude/tasks/tasks.md` (merged tasks marked done; three new tasks), this handoff. Not checked: the design pages `current_limits.md` and `home_audit_what_is_true_now.md` against today's merges (the audit entry, the range line, the lineage colours). A contradiction there is open.
+**Records changed by the scribe tonight (committed in e84bfcc6):** `.claude/knowledge/decision_ledger.md` (D-0923 to D-0927), `FOR_EVE/QUESTIONS.md` (cleaned), `.claude/tasks/tasks.md` (merged tasks marked done; three new tasks), this handoff. Not checked: the design pages `current_limits.md` and `home_audit_what_is_true_now.md` against today's merges (the audit entry, the range line, the lineage colours). A contradiction there is open.
 
 - 2026-12-01 evening (ledger D-0914 to D-0922, Eve's answers to FOR_EVE/QUESTIONS.md Blocking items 1-9): open with Eve: item 1 mechanism of the unique recipe id, item 2 range line cause, two points of the lineage legend (red editability, hover and focus); new tasks in tasks.md "From Eve's evening answers ... 2026-12-01".
 - 2026-12-01 (ledger D-0896 to D-0913, Eve's answers to FOR_EVE/QUESTIONS.md Blocking items 1-11): build HOME and GALLERY only; new tasks in tasks.md "From Eve's answers ... 2026-12-01"; items 1, 4, 5 still open with Eve.

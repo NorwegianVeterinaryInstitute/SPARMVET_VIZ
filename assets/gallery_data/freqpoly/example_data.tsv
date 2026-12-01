@@ -1,46 +1,46 @@
-species	mic_value	log2_mic
-E. coli	0.25	-2.0
-E. coli	0.25	-2.0
-E. coli	0.5	-1.0
-E. coli	0.5	-1.0
-E. coli	0.5	-1.0
-E. coli	1.0	0.0
-E. coli	1.0	0.0
-E. coli	1.0	0.0
-E. coli	2.0	1.0
-E. coli	2.0	1.0
-E. coli	4.0	2.0
-E. coli	4.0	2.0
-E. coli	8.0	3.0
-E. coli	8.0	3.0
-E. coli	16.0	4.0
-K. pneumoniae	1.0	0.0
-K. pneumoniae	1.0	0.0
-K. pneumoniae	2.0	1.0
-K. pneumoniae	2.0	1.0
-K. pneumoniae	4.0	2.0
-K. pneumoniae	4.0	2.0
-K. pneumoniae	4.0	2.0
-K. pneumoniae	8.0	3.0
-K. pneumoniae	8.0	3.0
-K. pneumoniae	16.0	4.0
-K. pneumoniae	16.0	4.0
-K. pneumoniae	32.0	5.0
-K. pneumoniae	32.0	5.0
-K. pneumoniae	64.0	6.0
-K. pneumoniae	64.0	6.0
-S. aureus	0.12	-3.1
-S. aureus	0.12	-3.1
-S. aureus	0.25	-2.0
-S. aureus	0.25	-2.0
-S. aureus	0.25	-2.0
-S. aureus	0.5	-1.0
-S. aureus	0.5	-1.0
-S. aureus	0.5	-1.0
-S. aureus	1.0	0.0
-S. aureus	1.0	0.0
-S. aureus	2.0	1.0
-S. aureus	2.0	1.0
-S. aureus	2.0	1.0
-S. aureus	4.0	2.0
-S. aureus	8.0	3.0
+species	mic_value
+E. coli	0.25
+E. coli	0.25
+E. coli	0.50
+E. coli	0.50
+E. coli	0.50
+E. coli	1.00
+E. coli	1.00
+E. coli	1.00
+E. coli	2.00
+E. coli	2.00
+E. coli	4.00
+E. coli	4.00
+E. coli	8.00
+E. coli	8.00
+E. coli	16.00
+K. pneumoniae	1.00
+K. pneumoniae	1.00
+K. pneumoniae	2.00
+K. pneumoniae	2.00
+K. pneumoniae	4.00
+K. pneumoniae	4.00
+K. pneumoniae	4.00
+K. pneumoniae	8.00
+K. pneumoniae	8.00
+K. pneumoniae	16.00
+K. pneumoniae	16.00
+K. pneumoniae	32.00
+K. pneumoniae	32.00
+K. pneumoniae	64.00
+K. pneumoniae	64.00
+S. aureus	0.12
+S. aureus	0.12
+S. aureus	0.25
+S. aureus	0.25
+S. aureus	0.25
+S. aureus	0.50
+S. aureus	0.50
+S. aureus	0.50
+S. aureus	1.00
+S. aureus	1.00
+S. aureus	2.00
+S. aureus	2.00
+S. aureus	2.00
+S. aureus	4.00
+S. aureus	8.00

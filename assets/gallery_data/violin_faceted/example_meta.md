@@ -14,6 +14,7 @@ Compares the distribution of a measurement between species, with one panel for e
 ### Interpretations
 - The violin width is a smoothed density; with 20 values the outline is still a rough guide. A violin on 2 to 5 values, as in the earlier file, is an artefact of the smoothing, so check the number of values in each panel before you facet.
 - The colour repeats the x axis, so its legend is hidden.
+- The y axis is a log2 scale: each step of the ticks is a doubling of the MIC, so equal distances mean equal fold changes. On a plain axis the large values would squash the shapes of the small ones.
 
 ### About the data
 The data are invented for this example; no number here is a measurement. The data file was regenerated with 20 values in each violin; the earlier file held 2 to 12. Made by `assets/scripts/gallery_synthetic_data.py`, with a fixed seed (20261202).

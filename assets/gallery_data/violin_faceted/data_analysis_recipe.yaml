@@ -41,5 +41,6 @@ analysis_groups:
           - {name: geom_violin, params: {}}
           - {name: facet_wrap, params: {facets: amr_class}}
           - {name: guide_none, params: {mapping: fill}}
+          - {name: scale_y_continuous, params: {trans: log2, breaks: [2, 4, 8, 16, 32, 64, 128], labels: ['2', '4', '8', '16', '32', '64', '128']}}
           - name: labs
-            params: {x: Species, y: MIC value}
+            params: {x: Species, y: MIC value (log2 scale)}

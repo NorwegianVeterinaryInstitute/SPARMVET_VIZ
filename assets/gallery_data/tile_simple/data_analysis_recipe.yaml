@@ -11,16 +11,23 @@ data_schemas:
   example:
     ui_label: Example data
     description: >-
-      The data of this example: 16 rows and 4 columns (species, amr_class, mean_growth_index, isolates).
+      The data of this example: 100 rows and 4 columns (id, species, amr_class, growth_index).
     source: {type: local_tsv, path: ./assets/gallery_data/tile_simple/example_data.tsv}
     null_values: []
     strip: true
     input_fields:
+      id: {type: String}
       species: {type: String}
       amr_class: {type: String}
-      mean_growth_index: {type: Float64}
-      isolates: {type: Int64}
-    tier1: {steps: []}
+      growth_index: {type: Float64}
+    tier1:
+      steps:
+        - action: polars_group_by
+          by: [species, amr_class]
+          maintain_order: true
+          named_aggs:
+            mean_growth_index: pl.col('growth_index').mean()
+            isolates: pl.len()
 plot_defaults:
   theme: theme_bw
 
@@ -32,8 +39,8 @@ analysis_groups:
       tile_simple:
         ui_label: Tile Simple
         description: >-
-          Drawn with geom_tile; fill is mean_growth_index (the mean of each species and class, already in the data file), x is species, y is amr_class; the number in each tile is the number of isolates.
-        taxonomy: {family: Comparison, pattern: '1 Numeric, 2 Categorical', difficulty: Simple, show: relationship,
+          Drawn with geom_tile; fill is mean_growth_index (the mean of each species and class, made in tier 1), x is species, y is amr_class; the number in each tile is the number of isolates.
+        taxonomy: {family: Comparison, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: comparison,
           sample_size: any}
         target_dataset: example
         mapping: {fill: mean_growth_index, x: species, y: amr_class, label: isolates}

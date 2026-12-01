@@ -9,7 +9,7 @@ Shows change between two states (e.g. two time points) for several categories. T
 | Column | Type | Description |
 |--------|------|-------------|
 | species | Categorical | Organism (y-axis) |
-| year_label | Categorical | The two time points, written as text ("2015 (first)", "2023 (last)") so that each gets its own colour |
+| year_label | Categorical | The two years, read as text so that each year gets its own colour |
 | resistance_rate | Numeric | Resistant isolates (%) at each time point |
 
 ### Interpretation
@@ -17,7 +17,7 @@ The length of each dumbbell is the change between the two years, in percentage p
 `group=species` joins the two points of a species with a grey line. The species are in alphabetical order, not in order of change.
 
 ### About the data
-The data are invented for this example; no number here is a measurement. The time point is written as text in the data file: as a bare number it drew a continuous colour scale, which is wrong for two time points. Made by `assets/scripts/gallery_synthetic_data.py` (the values are written in the script).
+The data are invented for this example; no number here is a measurement. The year column is read as text (`type: String`): as a number it drew a continuous colour scale, which is wrong for two time points. Made by `assets/scripts/gallery_synthetic_data.py` (the values are written in the script).
 
 ### R Graph Gallery
 [Dumbbell Chart](https://r-graph-gallery.com/lollipop-plot.html)

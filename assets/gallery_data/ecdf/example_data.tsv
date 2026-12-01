@@ -1,31 +1,31 @@
-species	mic_value	log2_mic
-E. coli	0.125	-3.0
-E. coli	0.25	-2.0
-E. coli	0.25	-2.0
-E. coli	0.5	-1.0
-E. coli	0.5	-1.0
-E. coli	1.0	0.0
-E. coli	2.0	1.0
-E. coli	4.0	2.0
-E. coli	8.0	3.0
-E. coli	16.0	4.0
-K. pneumoniae	0.5	-1.0
-K. pneumoniae	1.0	0.0
-K. pneumoniae	1.0	0.0
-K. pneumoniae	2.0	1.0
-K. pneumoniae	4.0	2.0
-K. pneumoniae	8.0	3.0
-K. pneumoniae	8.0	3.0
-K. pneumoniae	16.0	4.0
-K. pneumoniae	32.0	5.0
-K. pneumoniae	64.0	6.0
-S. aureus	0.062	-4.0
-S. aureus	0.125	-3.0
-S. aureus	0.25	-2.0
-S. aureus	0.25	-2.0
-S. aureus	0.5	-1.0
-S. aureus	0.5	-1.0
-S. aureus	1.0	0.0
-S. aureus	1.0	0.0
-S. aureus	2.0	1.0
-S. aureus	4.0	2.0
+species	mic_value
+E. coli	0.125
+E. coli	0.250
+E. coli	0.250
+E. coli	0.500
+E. coli	0.500
+E. coli	1.000
+E. coli	2.000
+E. coli	4.000
+E. coli	8.000
+E. coli	16.000
+K. pneumoniae	0.500
+K. pneumoniae	1.000
+K. pneumoniae	1.000
+K. pneumoniae	2.000
+K. pneumoniae	4.000
+K. pneumoniae	8.000
+K. pneumoniae	8.000
+K. pneumoniae	16.000
+K. pneumoniae	32.000
+K. pneumoniae	64.000
+S. aureus	0.062
+S. aureus	0.125
+S. aureus	0.250
+S. aureus	0.250
+S. aureus	0.500
+S. aureus	0.500
+S. aureus	1.000
+S. aureus	1.000
+S. aureus	2.000
+S. aureus	4.000

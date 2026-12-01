@@ -34,7 +34,7 @@ analysis_groups:
         ui_label: Bar Simple
         description: >-
           Drawn with geom_bar; fill is amr_class, x is species; the bar height is the number of rows.
-        taxonomy: {family: Comparison, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: frequency, sample_size: any}
+        taxonomy: {family: Comparison, pattern: '2 Categorical', difficulty: Simple, show: frequency, sample_size: any}
         target_dataset: example
         mapping: {fill: amr_class, x: species}
         layers:

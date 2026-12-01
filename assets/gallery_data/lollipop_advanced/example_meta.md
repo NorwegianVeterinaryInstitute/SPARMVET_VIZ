@@ -9,8 +9,8 @@ A cleaner alternative to a bar chart, especially for many categories. It puts th
 - **Format:** assumes the data are already summarised (one value for each species).
 - **Headers:** id, species, avg_growth, y_zero. `y_zero` is a helper column that holds 0 for every row: it is where each line starts.
 
-### Transformation Logic (Tier 2)
-- None. The order of the species is written in the recipe: `scale_x_discrete` with `limits` lists them from the smallest to the largest average; sorting the rows alone does not order the axis. If you change the data, change this list too.
+### Transformation Logic (Tier 1)
+- The recipe sorts the rows by value and then declares `species` as `Categorical` so that the chart takes that order; sorting the rows alone does not order the axis.
 - `geom_pointrange` draws the dot at `avg_growth` and the line from `y_zero` to `avg_growth`; `coord_flip` lays it on its side. (An earlier version drew the dots at 0, on the wrong end of the line.)
 
 ### Interpretations

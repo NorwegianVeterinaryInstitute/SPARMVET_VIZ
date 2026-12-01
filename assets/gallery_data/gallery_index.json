@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-12-01 07:41:05",
+    "generated_at": "2026-12-01 11:28:23",
     "count": 34,
     "coverage": [
       "actions",
@@ -34,7 +34,7 @@
         "pattern": "1 Numeric, 2 Categorical",
         "difficulty": "Intermediate",
         "geom": "geom_col",
-        "show": "ranking",
+        "show": "comparison",
         "sample_size": "any"
       }
     },
@@ -59,7 +59,7 @@
       "has_thumb": true,
       "taxonomy": {
         "family": "Comparison",
-        "pattern": "1 Numeric, 1 Categorical",
+        "pattern": "2 Categorical",
         "difficulty": "Simple",
         "geom": "geom_bar",
         "show": "frequency",
@@ -311,7 +311,7 @@
       "has_thumb": true,
       "taxonomy": {
         "family": "Evolution",
-        "pattern": "2 Numeric, 1 Categorical (Faceted)",
+        "pattern": "1 Year, 1 Numeric, 1 Categorical",
         "difficulty": "Intermediate",
         "geom": "geom_point",
         "show": "trend",
@@ -325,7 +325,7 @@
       "has_thumb": true,
       "taxonomy": {
         "family": "Evolution",
-        "pattern": "2 Numeric, 1 Categorical",
+        "pattern": "1 Year, 1 Numeric, 1 Categorical",
         "difficulty": "Simple",
         "geom": "geom_point",
         "show": "trend",
@@ -438,9 +438,9 @@
       "taxonomy": {
         "family": "Comparison",
         "pattern": "1 Numeric, 2 Categorical",
-        "difficulty": "Simple",
+        "difficulty": "Intermediate",
         "geom": "geom_tile",
-        "show": "relationship",
+        "show": "comparison",
         "sample_size": "any"
       }
     },
@@ -550,7 +550,6 @@
       ],
       "1 Numeric, 1 Categorical": [
         "bar_horizontal",
-        "bar_simple",
         "beeswarm_sina",
         "boxplot_simple",
         "ecdf",
@@ -563,13 +562,15 @@
         "violin_boxplot",
         "violin_simple"
       ],
+      "2 Categorical": [
+        "bar_simple"
+      ],
       "1 Numeric, 2 Categorical (Faceted)": [
         "boxplot_faceted",
         "violin_faceted"
       ],
       "2 Numeric, 1 Categorical": [
         "bubble",
-        "point_simple",
         "scatter_smooth"
       ],
       "2 Numeric": [
@@ -585,11 +586,10 @@
       ],
       "1 Year, 1 Numeric, 1 Categorical": [
         "line_grouped",
+        "point_faceted",
+        "point_simple",
         "stacked_area",
         "step_chart"
-      ],
-      "2 Numeric, 1 Categorical (Faceted)": [
-        "point_faceted"
       ]
     },
     "by_difficulty": {
@@ -606,7 +606,6 @@
         "point_simple",
         "scatter_smooth",
         "step_chart",
-        "tile_simple",
         "violin_simple"
       ],
       "Intermediate": [
@@ -625,6 +624,7 @@
         "proportion_bar",
         "stacked_area",
         "stacked_bar",
+        "tile_simple",
         "violin_boxplot",
         "violin_faceted"
       ],
@@ -719,8 +719,11 @@
         "stacked_area",
         "step_chart"
       ],
-      "ranking": [
+      "comparison": [
         "bar_grouped",
+        "tile_simple"
+      ],
+      "ranking": [
         "bar_horizontal",
         "lollipop_advanced"
       ],
@@ -746,8 +749,7 @@
         "bubble",
         "density_2d_bin",
         "heatmap_correlation",
-        "scatter_smooth",
-        "tile_simple"
+        "scatter_smooth"
       ],
       "change": [
         "dumbbell"

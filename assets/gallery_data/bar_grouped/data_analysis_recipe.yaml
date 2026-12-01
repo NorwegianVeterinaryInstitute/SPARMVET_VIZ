@@ -33,7 +33,7 @@ analysis_groups:
         ui_label: Grouped Bar Chart
         description: >-
           Drawn with geom_col; x is species, y is resistance_rate, fill is drug_class.
-        taxonomy: {family: Comparison, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: ranking,
+        taxonomy: {family: Comparison, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: comparison,
           sample_size: any}
         target_dataset: example
         mapping: {x: species, y: resistance_rate, fill: drug_class}

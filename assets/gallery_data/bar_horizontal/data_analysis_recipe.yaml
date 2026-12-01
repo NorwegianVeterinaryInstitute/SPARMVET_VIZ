@@ -19,7 +19,10 @@ data_schemas:
     input_fields:
       amr_class: {type: String}
       mean_resistance: {type: Float64}
-    tier1: {steps: []}
+    tier1:
+      steps:
+        - {action: polars_sort, by: [mean_resistance], maintain_order: true}
+        - {action: polars_cast, columns: [amr_class], dtype: Categorical}
 analysis_groups:
   example:
     ui_label: Example
@@ -34,7 +37,6 @@ analysis_groups:
         mapping: {x: amr_class, y: mean_resistance}
         layers:
           - {name: geom_col, params: {fill: '#ef5350'}}
-          - {name: scale_x_discrete, params: {limits: [Macrolide, Tetracycline, Fluoroquinolone, Aminoglycoside, Beta-lactam]}}
           - {name: coord_flip, params: {}}
           - name: labs
             params:

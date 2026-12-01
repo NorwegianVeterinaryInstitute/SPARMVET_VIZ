@@ -14,6 +14,7 @@ Summarises the distribution of a number for each group: median, quartiles and un
 ### Interpretations
 - Box = quartiles, line = median, whiskers reach 1.5 x IQR, points beyond them are unusual values, not errors.
 - A boxplot hides the number of values and the shape; add the points (see jitter_strip) when the groups are small.
+- The y axis is a log2 scale: each step of the ticks is a doubling of the MIC, so equal distances mean equal fold changes. On a plain axis the large values would squash the shapes of the small ones.
 
 ### About the data
 The data are invented for this example; no number here is a measurement. The earlier picture also coloured the boxes by species, which split each class into small boxes; the colour was removed.

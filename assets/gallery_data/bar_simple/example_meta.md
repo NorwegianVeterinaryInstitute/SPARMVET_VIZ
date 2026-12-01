@@ -1,6 +1,6 @@
 ## Bar Chart
 
-> 📊 Comparison · 🔢 1 Numeric, 1 Categorical · 📈 Simple · ⚙️ geom_bar · 🎯 frequency · 📏 any
+> 📊 Comparison · 🔢 2 Categorical · 📈 Simple · ⚙️ geom_bar · 🎯 frequency · 📏 any
 
 ### Suitability
 Counts rows per category. Use it to compare how many isolates fall in each group.

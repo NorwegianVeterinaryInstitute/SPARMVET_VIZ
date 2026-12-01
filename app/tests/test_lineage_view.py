@@ -310,3 +310,29 @@ def test_names_without_labels_and_a_recipe_that_is_not_a_mapping():
     assert readable_name(None, "a_b_c") == "a b c" and readable_name("  ", "a_b") == "a b" and readable_name(" Nice ", "x") == "Nice"
     assert shown_names(None) == {} and shown_names({}) == {}
     assert shown_name({}, "table", "gone_table") == "gone table"
+
+
+# ---------------------------------------------------------------- the tag of a joined table (HOME-JOIN-TAG-1, D-0813; wording PROVISIONAL)
+
+def test_a_joined_table_has_a_made_of_tag_and_no_other_node_has_one(world):
+    lin, data = world
+    by = {n["id"]: n for n in data["nodes"]}
+    anchor = lin.node("T1:ST22_Anchor")
+    tag = by["T1:ST22_Anchor"]["made_of"]
+    assert tag.startswith("= ") and tag.endswith(" + meta") and len(anchor.made_of) >= 1
+    assert all(name in tag for name in anchor.made_of)
+    assert any(line == f"Made of: {tag[2:]}." for line in by["T1:ST22_Anchor"]["detail"])
+    for n in data["nodes"]:
+        if n["table_kind"] != "joined":
+            assert n["made_of"] == "", "only a joined table says what it is made of"
+    assert by["T1:ResFinder"]["made_of"] == "" and by["T3:amr_heatmap"]["made_of"] == ""
+
+
+def test_made_of_tag_edge_cases():
+    from utils.lineage_data import LineageNode
+    from app.modules.lineage_view import made_of_tag
+    base = dict(id="x", kind="T1", tier=1, name="x", table_kind="joined", what="", ui_label="", description="", choosable=True, not_choosable_reason="", n_steps=0, columns=None, columns_note="", shown="X")
+    assert made_of_tag(LineageNode(brings_metadata=False, made_of=("A", "B"), **base)) == "= A + B"
+    assert made_of_tag(LineageNode(brings_metadata=True, made_of=("A",), **base)) == "= A + meta"
+    assert made_of_tag(LineageNode(brings_metadata=True, made_of=(), **base)) == "= meta"
+    assert made_of_tag(LineageNode(brings_metadata=False, made_of=(), **base)) == ""

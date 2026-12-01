@@ -50,6 +50,13 @@ def line_text(node: LineageNode) -> str:
     return display_names.tagged_name(node.shown, node.kind == "T3", node.tier) + (" [+ meta]" if node.brings_metadata else "")
 
 
+def made_of_tag(node: LineageNode) -> str:
+    """The short tag of what a joined table is made of: "= A + B + meta" ("" for any other node). The names are the shown names of the tables it joins, in the order of its arrows;
+    "meta" when it takes the metadata in. A joined table that joins nothing but the metadata is "= meta". PROVISIONAL words (D-0813, "would be nice")."""
+    parts = list(node.made_of) + (["meta"] if node.brings_metadata else [])
+    return "= " + " + ".join(parts) if parts else ""
+
+
 def tier_class(node: LineageNode) -> str:
     """The colour class of a node: `tier1`, `tier2` or `result` (a plot or a leaf table)."""
     if node.kind == "T1":
@@ -182,6 +189,8 @@ def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> Li
         """A node in a path: the shown name, with "(T2)" for a tier 2 (the table's tier 1 and tier 2 have the same name)."""
         n = names[i]
         return f"{n.shown} (T2)" if n.kind == "T2" else n.shown
+    if made_of_tag(node):
+        lines.append(f"Made of: {made_of_tag(node)[2:]}.")
     lines.append(f"Id in the recipe: {node.name}")
     if node.columns is not None:
         lines.append(f"{len(node.columns)} columns at this place (the engine's plan).")
@@ -238,7 +247,7 @@ def view_data(lineage: Lineage) -> Dict[str, Any]:
             put(n.id, around)
         nodes.append({
             "id": n.id, "name": n.name, "shown": n.shown, "kind": n.kind, "cls": tier_class(n), "tier": n.tier, "table_kind": n.table_kind,
-            "label": n.ui_label, "line": line_text(n), "meta": n.brings_metadata, "choosable": n.choosable, "reason": n.not_choosable_reason,
+            "label": n.ui_label, "made_of": made_of_tag(n), "line": line_text(n), "meta": n.brings_metadata, "choosable": n.choosable, "reason": n.not_choosable_reason,
             "no_plot": n.kind == "result", "group": group_of[n.id], "detail": node_detail(lineage, n),
             "gnum": group_of[n.id] + 1, "summary": built_from_sentence(lineage, n.id) if n.choosable else "",
             "built_from": list(lineage.reach[n.id].built_from) if n.choosable else [],

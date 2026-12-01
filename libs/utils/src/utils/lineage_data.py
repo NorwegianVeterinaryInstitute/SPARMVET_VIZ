@@ -68,6 +68,7 @@ class LineageNode:
     columns: Optional[Tuple[Tuple[str, str], ...]]
     columns_note: str
     shown: str
+    made_of: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -230,6 +231,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         label = str(body.get("ui_label") or "") if isinstance(body, dict) else ""
         text = str(body.get("description") or "") if isinstance(body, dict) else ""
         choosable, reason = True, ""
+        made_of: List[str] = []
         if node.kind == "T3":
             kind, table_kind, tier = "T3", "plot", 3
             target = shown_of(graph.parents(nid)[0])
@@ -252,7 +254,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
                 what = f"Table {shown_of(nid)}, built by joining {', '.join(made_of) or 'no other table'}" + (" and the metadata" if brings_metadata(nid) else "") + f", after its T1 ({steps_words})."
             if kind == "result":
                 what += " Nothing is built from it: it is a result table of its own."
-        nodes.append(LineageNode(nid, kind, tier, node.name, table_kind, what, label, text, choosable, reason, brings_metadata(nid), n, columns, note, shown_of(nid)))
+        nodes.append(LineageNode(nid, kind, tier, node.name, table_kind, what, label, text, choosable, reason, brings_metadata(nid), n, columns, note, shown_of(nid), tuple(made_of) if table_kind == "joined" else ()))
     by_id = {n.id: n for n in nodes}
     edges = tuple((p, nid) for nid in ids for p in parents[nid])
 

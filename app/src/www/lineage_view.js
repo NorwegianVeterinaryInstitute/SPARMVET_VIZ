@@ -226,6 +226,7 @@
         line.appendChild(chip);
         line.appendChild(el("span", "spv-lin-swatch " + n.cls));
         line.appendChild(el("span", "spv-lin-line-text", n.line));
+        if (n.made_of) { var mo = el("span", "spv-lin-madeof", n.made_of); mo.title = "What this joined table is made of."; line.appendChild(mo); }
         if (n.no_plot) { var tag = el("span", "spv-lin-tag", "no plot"); tag.title = "No plot reads this table."; line.appendChild(tag); }
         var shownTag = el("span", "spv-lin-shown");
         line.appendChild(shownTag);

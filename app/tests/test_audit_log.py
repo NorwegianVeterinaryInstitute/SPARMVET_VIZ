@@ -177,3 +177,15 @@ def test_a_deleted_session_takes_its_log_with_it_and_a_missing_log_is_no_error(t
     with pytest.raises(ValueError):
         L.log_path(folder, "")
     assert L.log_path(folder, "../x").name == "x.audit_log.jsonl", "a session id cannot leave the folder"
+
+
+def test_the_optional_note_of_a_place_is_in_the_record_and_the_view_only_when_there_is_one(log):
+    """D-0782 point 1: the reason is the decision's; a place may carry a note of its own. MUTATION N3 (the record drops it) fails here."""
+    [with_note] = stamp_added([make_audit_step("filter_row", {"column": "identity", "op": "lt", "value": 90.0, "na": "remove"}, reason="poor quality", place="T1:ResFinder", node_id="d1")],
+                              "2026-12-01T09:00:00", "AB", ["T1:ResFinder"], None, "check the join key here")
+    log.append(L.EVENT_ADDED, L.step_added_record(with_note, what_words="identity < 90", place_words="Table at T1:ResFinder", initials="AB"))
+    _added(log, "T2:ResFinder", "d1")
+    first, second = [r for r in log.read() if r["event"] == L.EVENT_ADDED]
+    assert first["place_note"] == "check the join key here" and "place_note" not in second
+    view = L.render_view(log.read())
+    assert view.count("Note:   check the join key here  (for this place only)") == 1 and view.count("Note:") == 1

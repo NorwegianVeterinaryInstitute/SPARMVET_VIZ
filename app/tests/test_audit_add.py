@@ -186,3 +186,16 @@ def test_the_removal_notice_says_which_other_places_keep_the_step():
     assert removal_notice(removed, [], words) == "Step removed at <T1:ResFinder>."
     one = removal_notice(removed, [node("T2:ResFinder", "d1")], words)
     assert "<T2:ResFinder> keeps this step until you remove it there" in one, "one place: the verb agrees"
+
+
+def test_the_optional_note_of_a_place_is_stamped_only_when_it_has_text_and_shown_as_a_card_line():
+    """D-0782 point 1 (PROVISIONAL words). MUTATION N5 (`stamp_added` ignores the note) fails here."""
+    from app.modules.audit_add import NOTE_FIELD, note_line
+    nodes = [{"id": "d1", "place": "T1:t", "reason": "r"}]
+    assert NOTE_FIELD not in stamp_added(nodes, "2026-12-01T09:00:00+01:00", "AB", ["T1:t"])[0]
+    assert NOTE_FIELD not in stamp_added(nodes, "2026-12-01T09:00:00+01:00", "AB", ["T1:t"], None, "   ")[0], "only spaces is no note"
+    [noted] = stamp_added(nodes, "2026-12-01T09:00:00+01:00", "AB", ["T1:t"], None, "  look at plate 2  ")
+    assert noted[NOTE_FIELD] == "look at plate 2" and noted["reason"] == "r", "trimmed; the reason is untouched"
+    assert note_line(noted) == "Note at this place: look at plate 2" and note_line(nodes[0]) is None
+    [again] = stamp_added([noted], "2026-12-01T10:00:00+01:00", "AB", ["T1:t"])
+    assert NOTE_FIELD not in again, "a restamp without a note does not carry an old one"

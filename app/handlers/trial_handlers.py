@@ -57,7 +57,7 @@ from typing import Callable, Optional
 from shiny import reactive, render, ui
 
 from app.modules.frame_widths import HOME as HOME_SPACE
-from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, counter_line, decision_ids, leave_question, pending_places, stamp_added,
+from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, counter_line, decision_ids, leave_question, pending_places, stamp_added,
                                    written_places)
 from app.modules.audit_places import nodes_signature
 from app.modules.audit_place_view import step_place_refusal
@@ -106,6 +106,7 @@ def define_trial_server(input, output, session, *,
     _counter = [0]                                      # the number of the last Try: the ids of the reason, the initials and the buttons of a trial carry it
     reason_text = reactive.Value("")                    # the reason typed so far (a draft kept across trials; cleared when the decision is complete or discarded)
     reason_ok = reactive.Value(False)                   # whether the draft can be added (not empty): the buttons' state (an equality-guarded copy, R3)
+    note_drafts: dict = {}                              # {place: the optional note typed for that place} (D-0782 point 1): plain memory, read by the render and at Add, never reactive (R4)
     initials_text = initials_state if initials_state is not None else reactive.Value("")   # the initials typed once per session (D-0677: not checked; "" = not recorded)
 
     def _chosen() -> list:
@@ -155,6 +156,7 @@ def define_trial_server(input, output, session, *,
             try:
                 get_trial().discard()
             finally:
+                note_drafts.clear()
                 trial_state.set(None)
                 trial_left_original.set(False)
             if notice:
@@ -184,6 +186,8 @@ def define_trial_server(input, output, session, *,
             _notify(f"The trial could not be computed, so nothing was tried: {exc}", type="error", duration=12)
             return
         trial_left_original.set(False)
+        if not intended:
+            note_drafts.clear()                         # a new Try is a new decision: the notes of the old one are not carried over
         _counter[0] += 1
         trial_state.set(TrialRecord(world, places, tuple(nodes), result, condition, _counter[0], kind, tuple(intended or places)))
 
@@ -421,6 +425,24 @@ def define_trial_server(input, output, session, *,
             if initials is not None and initials.strip() != initials_text.get():
                 initials_text.set(initials.strip())
 
+    @reactive.Effect
+    def _track_notes():
+        """Copy the optional note typed for each place into the drafts (so a redraw of the list of places, or a recompute after another place was written, shows it again: D-0050, a text typed is never
+        dropped silently). The inputs of THIS trial only; only a value the user changed on the page counts (`_typed_if_user`)."""
+        record = trial_state.get()
+        if record is None:
+            return
+        _harvest_notes(record)
+
+    def _harvest_notes(record) -> None:
+        for index, place in enumerate(record.places):
+            typed = _typed_if_user(f"note_{index}", record)
+            if typed is not None:
+                if typed.strip():
+                    note_drafts[place] = typed
+                else:
+                    note_drafts.pop(place, None)
+
     # ── Confirm and add, ONE PLACE AT A TIME (D-0780, D-0782; D-0815; D-0790) ─────────────────────────────────────────────────────────────────────────
     _last_clicks = {}                                   # {(serial, index of the place): clicks seen}
 
@@ -459,6 +481,8 @@ def define_trial_server(input, output, session, *,
         here = [n for n in record.nodes if n.get("place") == place]
         if not here:
             return                                              # a second click on a place that is written already lands here
+        _harvest_notes(record)                                  # the note typed for this place reaches the click even if its tracker has not run yet
+        note = note_drafts.get(place, "")
         moment = now_iso()                                      # D-0815: the time of "User verified" is the moment of the click
         removed = None
         if record.kind == KIND_FILTER and user_data is not None:
@@ -477,7 +501,7 @@ def define_trial_server(input, output, session, *,
             _notify(f"The step could not be added: {exc}. Nothing was applied. Try the step again.", type="error", duration=12)
             return
         effects = {e.place: e for e in record.result.effects}
-        added = stamp_added(stored[len(applied):], moment, initials_text.get(), record.intended or record.places, effects)
+        added = stamp_added(stored[len(applied):], moment, initials_text.get(), record.intended or record.places, effects, note)
         state = home_state.get()
         steps = [dict(n) for n in ((state or {}).get("audit_pipeline") or [])] + added
         new_state = {**state, "audit_pipeline": steps, "audit_saves_count": int((state or {}).get("audit_saves_count", 0)) + 1}
@@ -486,6 +510,7 @@ def define_trial_server(input, output, session, *,
             warning = save_session(new_state)
             if warning:
                 _notify(warning, type="warning", duration=10)
+        note_drafts.pop(place, None)                            # written: the note is on the step now
         remaining_places = tuple(p for p in record.places if p != place)
         remaining = [n for n in record.nodes if n.get("place") != place]
         intended = tuple(record.intended or record.places)
@@ -595,6 +620,7 @@ def define_trial_server(input, output, session, *,
         rows = []
         for index, (line, node) in enumerate(zip(model.effects, model.effect_nodes)):
             rows.append(ui.tags.li(ui.div(line, class_="spv-trial-line"),
+                                   ui.input_text(f"trial_note_{index}_{record.serial}", NOTE_LABEL, value=note_drafts.get(node, ""), placeholder=NOTE_PLACEHOLDER, width="100%"),
                                    ui.input_action_button(f"place_add_{record.serial}_{index}", ADD_LABEL, class_="btn-primary btn-sm", disabled=not ok,
                                                           title=f"{ADD_HELP} Place: {place_name(node)}."),
                                    class_="spv-trial-place"))

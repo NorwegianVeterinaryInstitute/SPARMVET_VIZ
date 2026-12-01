@@ -376,6 +376,58 @@ def test_every_other_end_names_the_places_not_written_in_one_notice(monkeypatch)
     assert len(w.notes) == 1 and "NOT written at: name of T2:ResFinder, name of T3:amr_heatmap" in w.notes[0] and _peek(w.trial_state) is None
 
 
+# -- the optional note of a place (D-0782 point 1) --------------------------------------------------------------------------------------------------
+def test_a_note_typed_for_a_pending_place_survives_the_recompute_and_lands_on_that_place_only(monkeypatch):
+    """The reason is the one comment of the decision; a place may get an extra note. Typed for place 1 before place 0 is confirmed, it is still in the box after the recompute and is written on place 1's step
+    only. MUTATION N1 (`_add_at` passes no note) and MUTATION N2 (the drafts are cleared at the recompute) fail here."""
+    w = _setup(monkeypatch)
+    w.live.set("trial_reason_0", "r")
+    w.live.set("trial_note_1_0", "check the join key here")
+    _flush()
+    _click(w, 0, 0)
+    first = _nodes(w)
+    assert len(first) == 1 and "place_note" not in first[0], "the note belongs to place 1: place 0 carries none"
+    assert "check the join key here" in _out(w, "trial_places_ui"), "the pending place's box shows the note again after the recompute (D-0050: never dropped silently)"
+    _click(w, 1, 0)
+    nodes = _nodes(w)
+    assert [(n["place"], n.get("place_note")) for n in nodes] == [("T1:ResFinder", None), ("T2:ResFinder", "check the join key here")]
+    assert all(n["reason"] == "r" for n in nodes), "the reason is still the one reason of the decision"
+
+
+def test_an_empty_or_cleared_note_writes_no_field(monkeypatch):
+    w = _setup(monkeypatch)
+    w.live.set("trial_reason_0", "r")
+    w.live.set("trial_note_0_0", "   ")
+    _flush()
+    _click(w, 0, 0)
+    assert "place_note" not in _nodes(w)[0]
+    w2 = _setup(monkeypatch)
+    w2.live.set("trial_reason_0", "r")
+    w2.live.set("trial_note_0_0", "typed")
+    _flush()
+    w2.live.set("trial_note_0_0", "")                                   # the user clears it on the page
+    _flush()
+    _click(w2, 0, 0)
+    assert "place_note" not in _nodes(w2)[0], "a note the user deleted is not written"
+
+
+def test_a_discarded_trial_does_not_leave_its_notes_for_the_next_one(monkeypatch):
+    w = _setup(monkeypatch)
+    w.live.set("trial_note_1_0", "old note")
+    _flush()
+    _end = trial_handlers_end(w)
+    assert "old note" not in _end
+
+
+def trial_handlers_end(w):
+    """Discard the trial (nothing written: it ends at once), then show what a trial of the same shape would offer: the draft of the old decision is gone."""
+    w.live.set("trial_discard", 1)
+    _flush()
+    _set(w, _record(w, serial=3))
+    _flush()
+    return _out(w, "trial_places_ui")
+
+
 # -- the audit log (D-0679, D-0688, D-0748): one record for each place written, short and complete; a log that cannot be written never stops the step ---------------
 def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and_the_mark(monkeypatch, tmp_path):
     from app.modules import audit_log as L

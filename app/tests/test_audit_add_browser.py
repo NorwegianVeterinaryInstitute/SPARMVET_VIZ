@@ -302,3 +302,25 @@ def test_a_tier_the_user_folded_in_the_right_panel_stays_folded_when_the_panel_i
     expect(button("T2")).not_to_have_class(re.compile(r"\bcollapsed\b"))
     button("T1").click()                                                          # leave the page as it was for the next test
     wait_shiny(page)
+
+
+@NEEDS_AUDIT
+def test_the_optional_note_of_a_place_is_typed_before_confirming_and_shown_on_the_card(ready: Page, tables):
+    """D-0782 point 1: the box "Note for this place (optional)" sits at the place; what is typed there is on the card of the step at that place, beside the one reason."""
+    page = ready
+    remove_every_step(page)
+    try_at_resfinder(page, tables)
+    note_box = page.locator("input[id^='trial_note_']")
+    expect(note_box).to_have_count(1)
+    expect(page.locator("#trial_entry_ui")).to_contain_text("Note for this place (optional)")
+    reason_box(page).fill(REASON)
+    reason_box(page).press("Tab")
+    note_box.fill("second plate, look again")
+    note_box.press("Tab")
+    wait_shiny(page)
+    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
+    page.locator(ADD).click()
+    wait_shiny(page, 60_000)
+    expect(page.locator(CARDS)).to_contain_text("Note at this place: second plate, look again", timeout=30_000)
+    expect(page.locator(CARDS)).to_contain_text(f"Reason: {REASON}")
+    remove_every_step(page)

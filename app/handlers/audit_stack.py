@@ -32,7 +32,7 @@ from utils.recipe_graph import RecipeGraphError, build_graph
 from utils import display_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
-from app.modules.audit_add import decisions, removal_notice, verified_card_line
+from app.modules.audit_add import decisions, note_line, removal_notice, verified_card_line
 from app.modules.audit_log_use import record_removed
 from app.modules.timestamps import sort_key
 from app.modules.audit_tiers import recipe_lines, tier_title, tier_value, tiers_of, tiers_open
@@ -359,6 +359,8 @@ def define_server(input, output, session, *,
             verified_text = verified_card_line(node)
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
             reason_line = ui.div(f"Reason: {reason}", class_="spv-audit-reason") if reason else ui.span()
+            note_text = note_line(node)
+            note_div = ui.div(note_text, class_="spv-audit-reason") if note_text else ui.span()
 
             id_suffix = _delete_suffix(node)
             decision = coverage.get(str(nid))
@@ -393,6 +395,7 @@ def define_server(input, output, session, *,
                         ),
                     ),
                     reason_line,
+                    note_div,
                     class_="audit-node-tier3",
                     style=base_style,
                 )

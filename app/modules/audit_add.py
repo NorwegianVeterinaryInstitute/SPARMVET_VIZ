@@ -15,7 +15,7 @@ first place of the decision is written (the same comment at every place); that n
 Consumed by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py (the card), app/modules/audit_places.py (the export's records), app/handlers/export_handlers.py. If deleted: HOME's Audit mode cannot add a tried step.
 
 # @deps
-# provides: constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:removal_notice, function:decision_ids
+# provides: constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:note_line, constant:NOTE_LABEL, function:removal_notice, function:decision_ids
 # consumes: nothing (pure)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/modules/audit_places.py, app/handlers/export_handlers.py, app/tests/test_audit_add.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/rules/ui_implementation_contract.md#3, .claude/knowledge/decision_ledger.md (D-0778 to D-0783, D-0790)
@@ -34,6 +34,9 @@ VERIFIED_TEXT = "User verified"                           # D-0670: her word
 NOT_MARKED = "not marked as verified"                    # a step of an older session file; PROVISIONAL
 ADD_HELP = "Confirm that you looked at the table at this place and add the step there with the reason above. The reason is saved as a comment of the step in the audit recipe."   # PROVISIONAL
 INITIALS_LABEL = "Your initials (typed once, not checked)"                                  # D-0677; PROVISIONAL
+NOTE_LABEL = "Note for this place (optional)"                                                 # D-0782 point 1; PROVISIONAL
+NOTE_PLACEHOLDER = "Something to remember about this table (the reason above is kept for every place)"   # PROVISIONAL
+NOTE_FIELD = "place_note"                                                                      # the key of a node that holds it; PROVISIONAL name
 
 
 def can_add(reason: Any) -> Tuple[bool, str]:
@@ -79,18 +82,27 @@ def leave_question(n_pending: int) -> str:
     return f"{n_pending} {_places_word(n_pending)} {'has' if n_pending == 1 else 'have'} no step. Leave {'it' if n_pending == 1 else 'them'} out?"
 
 
-def stamp_added(nodes: Iterable[dict], verified_at: str, who: str = "", intended: Sequence[str] = (), effects: Optional[Mapping[str, Any]] = None) -> List[dict]:
+def note_line(node: Mapping[str, Any]) -> Optional[str]:
+    """The line of a step card for the optional note of its place (D-0782 point 1), None when there is none. PROVISIONAL words."""
+    note = str(node.get(NOTE_FIELD) or "").strip()
+    return f"Note at this place: {note}" if note else None
+
+
+def stamp_added(nodes: Iterable[dict], verified_at: str, who: str = "", intended: Sequence[str] = (), effects: Optional[Mapping[str, Any]] = None, note: str = "") -> List[dict]:
     """Copies of the nodes written at a place by "Confirm and add": each with `user_verified` True, `verified_at` (the moment of the click, D-0815), `verified_by` (the initials typed, "" = not
     recorded, D-0677), `decision_places` (every place the decision was tried at), and, when `effects` (`{place: PlaceEffect}`, duck-typed) holds the place, the rows and columns before and after that the
-    user saw there. The arguments are not changed. Nothing else of a node is touched."""
+    user saw there, and `place_note` when the user wrote an optional note for this place (D-0782 point 1; the reason stays the one reason of the decision; a note changes no data and is in no key). The arguments are not changed.
+    Nothing else of a node is touched."""
     out: List[dict] = []
     for node in nodes:
         place = str(node.get("place") or "")
-        stamped = {k: v for k, v in node.items() if k not in ("user_verified", "verified_at", "verified_by", "decision_places", "rows_before", "rows_after", "columns_before", "columns_after")}
+        stamped = {k: v for k, v in node.items() if k not in ("user_verified", "verified_at", "verified_by", "decision_places", "rows_before", "rows_after", "columns_before", "columns_after", NOTE_FIELD)}
         stamped["user_verified"] = True
         stamped["verified_at"] = str(verified_at)
         stamped["verified_by"] = str(who or "").strip()
         stamped["decision_places"] = list(dict.fromkeys(intended)) or ([place] if place else [])
+        if str(note or "").strip():
+            stamped[NOTE_FIELD] = str(note).strip()
         effect = (effects or {}).get(place)
         if effect is not None:
             stamped["rows_before"], stamped["rows_after"] = int(effect.rows_before), int(effect.rows_after)

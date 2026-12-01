@@ -202,6 +202,8 @@ def step_added_record(node: Mapping[str, Any], *, what_words: str, place_words: 
         "reaches": [{"node": r.get("node"), "words": r.get("words"), "kind": r.get("kind"), "state": r.get("state")} for r in reaches],
         "warnings": [{"name": w.get("name", ""), "text": w.get("text", "")} for w in warnings],
     }
+    if str(node.get("place_note") or "").strip():
+        fields["place_note"] = str(node["place_note"]).strip()          # the optional note of this place (D-0782 point 1); the reason above is the decision's
     if node.get("node_type") == "drop_column":
         fields["columns_dropped"] = [params.get("column")]
     else:
@@ -309,6 +311,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
         elif r["event"] == EVENT_ADDED:
             lines += [f"{stamp}  STEP ADDED  {str(r.get('step_id'))[:8]}  by {r.get('who')}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
                       f"      What:   {r.get('what')}", f"      Why:    {r.get('reason')}",
+                      *([f"      Note:   {r.get('place_note')}  (for this place only)"] if r.get("place_note") else []),
                       f"      Place:  {r.get('place_words')}  (place {r.get('place_number', ['?', '?'])[0]} of {r.get('place_number', ['?', '?'])[1]} of this decision)",
                       f"      Rows:   {r.get('rows_before')} -> {r.get('rows_after')}   Columns: {r.get('columns_before')} -> {r.get('columns_after')}",
                       f"      Marked: {str(r.get('marked')).upper()} at {r.get('marked_at')}"]

@@ -39,5 +39,6 @@ analysis_groups:
         layers:
           - {name: geom_violin, params: {alpha: 0.4, trim: false}}
           - {name: geom_boxplot, params: {width: 0.1, outlier_alpha: 0.5}}
+          - {name: scale_y_continuous, params: {trans: log2, breaks: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64], labels: ['0.125', '0.25', '0.5', '1', '2', '4', '8', '16', '32', '64']}}
           - name: labs
-            params: {title: MIC by species (violin and boxplot), x: Species, y: MIC value, fill: Species}
+            params: {title: MIC by species (violin and boxplot), x: Species, y: MIC value (log2 scale), fill: Species}

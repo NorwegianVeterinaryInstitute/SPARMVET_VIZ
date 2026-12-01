@@ -15,6 +15,7 @@ Compares the distribution of a number between antibiotic classes, with one panel
 - Box = quartiles, line = median, points beyond the whiskers (1.5 x IQR) are unusual values, not errors.
 - A box rests on its 20 values; with fewer than about 5 the box would say nothing, so check the number of rows in each panel before you facet.
 - The colour repeats the x axis, so its legend is hidden.
+- The y axis is a log2 scale: each step of the ticks is a doubling of the MIC, so equal distances mean equal fold changes. On a plain axis the large values would squash the shapes of the small ones.
 
 ### About the data
 The data are invented for this example; no number here is a measurement. The data file was regenerated with 20 values in each box; the earlier file held 2 to 11 values in each box, too few for a boxplot. Made by `assets/scripts/gallery_synthetic_data.py`, with a fixed seed (20261201).

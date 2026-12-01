@@ -9,8 +9,7 @@ The empirical cumulative distribution function (ECDF) shows what fraction of the
 | Column | Type | Description |
 |--------|------|-------------|
 | species | Categorical | Organism or group |
-| mic_value | Numeric | MIC value (two-fold dilution steps) |
-| log2_mic | Numeric | log2 of `mic_value`, already in the data file (one step is one dilution) |
+| mic_value | Numeric | MIC value (two-fold dilution steps); the recipe adds `log2_mic`, its log2, which is the x axis |
 
 ### Interpretation
 Each step is the share of isolates at that value; MIC values repeat (ties), so a step can be tall. Read vertically at any log2 MIC: the proportion of isolates with a MIC at or below it. Curves further right = higher MICs.

@@ -39,5 +39,6 @@ analysis_groups:
         mapping: {x: amr_class, y: mic_value}
         layers:
           - {name: geom_boxplot, params: {fill: '#90caf9'}}
+          - {name: scale_y_continuous, params: {trans: log2, breaks: [2, 4, 8, 16, 32, 64, 128], labels: ['2', '4', '8', '16', '32', '64', '128']}}
           - name: labs
-            params: {x: Antibiotic class, y: MIC value}
+            params: {x: Antibiotic class, y: MIC value (log2 scale)}

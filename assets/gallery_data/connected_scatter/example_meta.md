@@ -13,8 +13,8 @@ Joins scatter points with a line, one point after the other. Shows how two numbe
 | resistance_rate | Numeric | Resistant isolates (%) |
 | consumption_ddd | Numeric | Consumption in DDD (defined daily doses) per 1000 inhabitants per day |
 
-### Transformation Logic (Tier 2)
-- None, but the order of the rows matters: `geom_path` joins the points in the order of the rows of the table, not in the order of a column. The data file lists each class in year order; if you start from unsorted data, sort it by year first, or the path will be tangled.
+### Transformation Logic (Tier 1)
+- `geom_path` joins the points in the order of the rows of the table, not in the order of a column. The recipe therefore sorts by class and year first (`polars_sort`); without it a table in another order would draw a tangled path.
 
 ### Interpretation
 Each path follows one antibiotic class through time; the label next to each point is its year, so the direction can be read. Moving right = more resistance, moving up = more consumption.

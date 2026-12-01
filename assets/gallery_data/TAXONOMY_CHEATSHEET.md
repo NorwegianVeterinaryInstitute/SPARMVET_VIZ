@@ -32,6 +32,7 @@ Icons used consistently across all example data analysis recipes, example_meta.m
 ### 🔢 Data Pattern
 | Value | Meaning |
 |-------|---------|
+| `2 Categorical` | Two categorical columns, no numeric column (counts or tiles) |
 | `1 Numeric` | One numeric column, no grouping |
 | `1 Numeric, 1 Categorical` | One numeric + one grouping variable |
 | `1 Numeric, 2 Categorical` | One numeric + two grouping variables |
@@ -62,6 +63,7 @@ The first `geom_*` or `stat_*` layer in the example. Use the exact plotnine func
 | Value | Use when the chart primarily communicates… |
 |-------|------------------------------------------|
 | `change` | A before/after or discrete shift between two states |
+| `comparison` | Values of several groups side by side, to see which differ |
 | `distribution` | The shape, spread, or density of values within a group |
 | `frequency` | Raw counts or how often values occur in bins |
 | `normality` | Whether data follows a normal/theoretical distribution |

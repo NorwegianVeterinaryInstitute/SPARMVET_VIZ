@@ -60,6 +60,11 @@ def _recipes_dir(recipe_id, base=RECIPES):
     return base / SUBDIR.get(recipe_id, "pipelines")
 
 
+# The plots whose recorded counts are those of the table the plot DRAWS, its tier 3 (the Tier 2 of its target plus its own tier-3 steps); the other plots are recorded at their Tier 2, as they were before.
+# `virulence_bar` (VIRULENCE-GENES-SHAPE, Eve 2026-12-01) has no column to draw at Tier 2: its y is made by its tier 3.
+PLOTS_RECORDED_AT_TIER_3 = {("1_test_data_ST22_dummy", "virulence_bar")}
+
+
 def _render(recipe_id, plot_id, base=RECIPES):
     """The plotted table and the drawn figure of one plot."""
     clear_data_analysis_recipe_cache()
@@ -70,10 +75,13 @@ def _render(recipe_id, plot_id, base=RECIPES):
             raw = ConfigManager(str(rdir / f"{recipe_id}.yaml")).raw_config
             orch = DataOrchestrator(rdir, RAW)
             keys = orch.compute_data_analysis_recipe_keys(recipe_id)
-            target = dict(gb.plots_of(raw))[plot_id]
-            anchor = work / "a.parquet"
-            orch.materialize_tier1(recipe_id, target, anchor, keys=keys).collect()
-            lf = orch.materialize_tier2(recipe_id, target, anchor, keys=keys)
+            if (recipe_id, plot_id) in PLOTS_RECORDED_AT_TIER_3:
+                lf = orch.materialize_tier3(recipe_id, plot_id, work, keys=keys)
+            else:
+                target = dict(gb.plots_of(raw))[plot_id]
+                anchor = work / "a.parquet"
+                orch.materialize_tier1(recipe_id, target, anchor, keys=keys).collect()
+                lf = orch.materialize_tier2(recipe_id, target, anchor, keys=keys)
             plot = VizFactory().render(lf, raw, plot_id)
             fig = plot.draw()
         return plot, fig
@@ -108,6 +116,8 @@ CHANGES_BY_THE_COMPLETION = {
 # D-0757, D-0758, D-0759 (Eve, 2026-11-29): the hit tables keep only the best hit per sample and gene, with identity above 90 and overlap above 80, before they are joined. The plots that read
 # ResFinder, PlasmidFinder or a table joined from them therefore have other rows; their expected counts are the ones recorded after this decided change (`golden/categorical_counts_after_best_hit.json`).
 COUNTS_AFTER_BEST_HIT = json.loads((GOLDEN / "categorical_counts_after_best_hit.json").read_text())
+# VIRULENCE-GENES-SHAPE (Eve, 2026-12-01; GitHub issue #67): `virulence_bar` counts virulence GENES, not table rows: its own tier 3 makes one row per sample with the number of different genes and the genes joined
+# into one text, so its record in the same file is the one of that table (42 rows: one per sample), recorded after the change.
 
 
 def _expected(recipe_id, plot_id):

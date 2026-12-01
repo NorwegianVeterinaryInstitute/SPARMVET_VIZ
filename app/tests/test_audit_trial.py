@@ -448,7 +448,8 @@ def test_table_for_answers_trial_where_the_tried_step_changes_and_audited_or_ori
     assert shown("T3:amr_heatmap")[0] == "trial"                                                     # a plot built from the place
     assert shown("T1:MLST")[0] == "audited"                                                          # the applied step, not the tried one
     assert shown("T1:Bracken")[0] == "original"                                                      # beside both
-    assert shown("T3:virulence_bar")[0] == "trial"                                                   # a plot built from the place, through ST22_Anchor
+    assert shown("T3:virulence_variants")[0] == "trial"                                              # a plot built from the place, through ST22_Anchor (its rows are the AMR hits)
+    assert shown("T3:virulence_bar")[0] == "audited"                                                 # also through ST22_Anchor, but it counts virulence genes per sample: the TRIED AMR step does not change its table, so it is not the trial (Lane R, 2026-12-01); the applied MLST step reaches it
     assert shown("T3:qc_reads_horizontal_barplot")[0] == "original"                                  # a plot the tried step does not reach
     trial.discard()
     assert shown("T1:ResFinder")[0] == "original" and shown("T1:MLST")[0] == "audited"

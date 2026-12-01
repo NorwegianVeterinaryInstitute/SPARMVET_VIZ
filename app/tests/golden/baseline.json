@@ -207,22 +207,11 @@
     "virulence_bar": {
      "columns": [
       "sample_id:String",
-      "source:String",
-      "year:Float64",
-      "country:String",
-      "sequence_type:String",
-      "serotype:String",
-      "Selected_Virulence_Genes:String",
-      "VF_protein:String",
-      "gene:String",
-      "identity:Float64",
-      "overlap:Float64",
-      "status:String",
-      "phenotype:String",
-      "virulence_count:UInt32"
+      "virulence_gene_count:UInt32",
+      "virulence_genes:String"
      ],
-     "rows": 476,
-     "sha256": "04c62b380b0219710be2ffa4c29ba29e8f7d2adb102c5055bd60391c11b707fb"
+     "rows": 42,
+     "sha256": "54e02f594f2bbd5e16bdf0e4e578e4fc60a5b8fc5ccb5311361e22de35108f73"
     },
     "virulence_variants": {
      "columns": [
@@ -242,7 +231,7 @@
       "virulence_count:UInt32"
      ],
      "rows": 476,
-     "sha256": "04c62b380b0219710be2ffa4c29ba29e8f7d2adb102c5055bd60391c11b707fb"
+     "sha256": "863fbecb913dc5fc02b4fc3c999af3de93d8e1c7be4218361a8aae8168f17835"
     },
     "year_distribution": {
      "columns": [
@@ -738,7 +727,7 @@
       "virulence_count:UInt32"
      ],
      "rows": 476,
-     "sha256": "04c62b380b0219710be2ffa4c29ba29e8f7d2adb102c5055bd60391c11b707fb"
+     "sha256": "863fbecb913dc5fc02b4fc3c999af3de93d8e1c7be4218361a8aae8168f17835"
     },
     "Summary_phenotype_length_fragmentation": {
      "columns": [

@@ -60,7 +60,8 @@ No visual component is considered verified without:
 - Adding new ops requires updating `viz_factory.py:render()` **and** documenting here.
 - The `dtype` key from the filter builder is UI-layer metadata — strip it before injecting into `plot_config["filters"]`.
 
-**Auto axis label rule:** `_auto_adjust_axis_labels()` runs at the end of every `render()` unless an `element_text` layer for that axis is already in the data analysis recipe. See `libs/viz_factory/README.md` for thresholds.
+**Auto axis label rule:** `compute_optimisation_layer` (`libs/viz_factory/src/viz_factory/plot_config_resolver.py`) sets only the rotation and size of axis text on every `render()`; an `element_text` layer for that axis in the data analysis recipe overrides it. See `libs/viz_factory/README.md` for thresholds.
+**Default titles (built on branch `task/gallery-review`, not merged):** a mapped column with no title layer gets its name as title, with underscores written as spaces (`default_titles`, `plot_config_resolver.py`); an explicit `labs` title always wins.
 
 ## 5. Theme Sovereignty
 

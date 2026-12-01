@@ -8,7 +8,7 @@
 
 ## 0. TL;DR
 
-Today, plot configuration is merged in two places (`_standardize_config()` for `plot_defaults` → spec; `_apply_palette()` ad-hoc) and one optimisation pass (`_auto_adjust_axis_labels()`) runs at the end. T3 `aesthetic_override` nodes are recorded and exported but **never applied to the rendered plot** — they are silently dropped on the way to plotnine.
+Today, plot configuration is merged in two places (`_standardize_config()` for `plot_defaults` → spec; `_apply_palette()` ad-hoc) and one optimisation pass (`compute_optimisation_layer`, which sets only the rotation and size of axis text) runs at the end. The method `_auto_adjust_axis_labels()` named here at the time was removed later; its logic is in `compute_optimisation_layer`. T3 `aesthetic_override` nodes are recorded and exported but **never applied to the rendered plot** — they are silently dropped on the way to plotnine.
 
 This document defines a single five-tier priority cascade resolved at one merge point inside `VizFactory.render()`. The cascade is data-driven (a flat dict of resolved keys produced by `resolve_plot_config()`) so the render path becomes "merge then build" rather than "build while merging". This change unlocks T3 aesthetic overrides, makes `plot_defaults` schema explicit, and creates the seam Blueprint IDE can mount a `plot_defaults` editor onto.
 
@@ -21,10 +21,10 @@ This document defines a single five-tier priority cascade resolved at one merge 
 | Location | Function | What it merges | Order |
 |---|---|---|---|
 | `viz_factory.py:79–80` | `_standardize_config(raw_plot_config, data_analysis_recipe_defaults)` | `plot_defaults` keys not present in spec | spec wins; defaults fill gaps |
-| `viz_factory.py:282–287` | `_auto_adjust_axis_labels(p, ...)` | Auto-rotation + auto-size for axis text | runs unless an `element_text` layer for that axis is in the data analysis recipe |
+| `viz_factory.py:282–287` (at 2026-05-10; the method was removed later) | `_auto_adjust_axis_labels(p, ...)`, now `compute_optimisation_layer` in `plot_config_resolver.py` | Auto-rotation + auto-size for axis text | runs unless an `element_text` layer for that axis is in the data analysis recipe |
 | `viz_factory.py:289–302` | Palette injection | `plot_config["palette"]` resolved against built-in + deployment palette registry | only if the corresponding scale layer is absent |
 
-There is **no separate optimisation layer**; `_auto_adjust_axis_labels` is the sole optimisation, baked into the render flow.
+There is **no separate optimisation layer**; the axis text pass (`compute_optimisation_layer`, the L3 layer of section 3, which sets only rotation and size) is the sole optimisation. The name `_auto_adjust_axis_labels` in this 2026-05-10 text is the former name.
 
 ### 1b. T3 `aesthetic_override` state
 
@@ -159,7 +159,7 @@ Anything outside that envelope requires extending the locked scope here first �
 
 ### 5b. Current behaviour preserved
 
-The existing `_auto_adjust_axis_labels()` heuristic (rotation + size based on `n_unique` and `max_len` of the column) is the entire L3 implementation today. It moves into `compute_optimisation_layer` with no behavioural change. The per-axis guard logic ("skip if data analysis recipe already addressed it") becomes implicit: L4 wins by virtue of being a higher tier, so the L3 emission for that axis is overridden during dedup.
+The axis text heuristic (rotation + size based on `n_unique` and `max_len` of the column; formerly `_auto_adjust_axis_labels()`) is the entire L3 implementation today. It is now in `compute_optimisation_layer` (`plot_config_resolver.py`, lines 438 to 522, verified 2026-12-01). The per-axis guard logic ("skip if data analysis recipe already addressed it") becomes implicit: L4 wins by virtue of being a higher tier, so the L3 emission for that axis is overridden during dedup.
 
 ### 5c. Future extensions (deferred — non-blocking)
 
@@ -175,7 +175,7 @@ Each would be opt-in, disabled by default to keep current visual behaviour stabl
 
 ### 5d. Path B (two-pass render) — accepted long-term direction
 
-The decision recorded in the original task ("Path B (two-pass render) correct long-term; current `_auto_adjust_axis_labels()` stays as-is until designed") is honoured: the cascade implementation is single-pass (build the resolved config dict, then build plotnine once). A genuine two-pass render — render once at low quality, measure tick label widths from the rendered figure, then re-render with informed sizes — is a future evolution of L3 that this design does not preclude. The key compatibility constraint is that L3 must remain a pure function of `(seed, raw_spec, df_collected)` and may not depend on a partial render result. Two-pass would relax that to `(seed, raw_spec, df_collected, low_quality_figure)` — additive, not breaking.
+The decision recorded in the original task ("Path B (two-pass render) correct long-term; current `_auto_adjust_axis_labels()` stays as-is until designed"; that method was later removed and its logic is `compute_optimisation_layer`) is honoured: the cascade implementation is single-pass (build the resolved config dict, then build plotnine once). A genuine two-pass render — render once at low quality, measure tick label widths from the rendered figure, then re-render with informed sizes — is a future evolution of L3 that this design does not preclude. The key compatibility constraint is that L3 must remain a pure function of `(seed, raw_spec, df_collected)` and may not depend on a partial render result. Two-pass would relax that to `(seed, raw_spec, df_collected, low_quality_figure)` — additive, not breaking.
 
 ---
 

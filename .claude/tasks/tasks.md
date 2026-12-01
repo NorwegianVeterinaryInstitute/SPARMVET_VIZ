@@ -658,6 +658,7 @@ Eve's decision (D-0883): the decided HOME and GALLERY items that were deferred t
   - **SESSION-REGISTER-S12** `[haiku/low]` (item 20).
   - **S5-FOLLOW-UPS-AFTER-DEMO** `[sonnet/medium]` (item 21).
 - **Lane H, HOME right panel and lineage map** (`home_theater.py` right panel, `audit_stack.py`, `lineage_view.py`/`.js`, `lineage_handlers.py`):
+  - Status 2026-12-01: lane STARTED on `task/lane-h-lineage`. Full-join study done (b65bd282, `.claude/design/studies/full_join_follow/study.md`); H-9 asked to Eve in `FOR_EVE/QUESTIONS.md` section 0b (the build of the full-join walk waits for her answer).
   - **HOME-RIGHT-PANEL-OPEN-1** `[sonnet/medium]` (already planned, line 583). Note (2026-12-01): it and **HOME-PLACE-ACCORDION-1** `[sonnet/medium]` (item 6) overlap the right panel per tier of the audit entry redesign (D-0779); they are done inside that batch, not separately.
   - **HOME-JOIN-TAG-1** `[sonnet/medium]` (item 5; tag wording PROVISIONAL, N-3).
   - **LINEAGE-PLOT-PLACE-LATER-1** `[sonnet/medium]` (item 12).
@@ -665,12 +666,14 @@ Eve's decision (D-0883): the decided HOME and GALLERY items that were deferred t
   - H-5 answered (D-0890): **LINEAGE-SELECT-SHOW-1** (item 13) and **HOME-CHOSEN-SEVERAL-1** (item 4) are NOT BUILT; D-0803 and D-0868 are confirmed; D-0804 stays (after the demo). **LINEAGE-LEGEND-1** `[sonnet/low]` (item 11, D-0862) still waits for her.
   - **HOME-STEP-BAR-FORM-IN-BAR** (item 10): NOT BUILT (H-8, D-0893: the filter form stays in the Filters panel; the column drop is next to the table).
 - **Lane R, recipe check and stored files** (libs/utils recipe check, store file names): STARTED 2026-12-01 on branch `task/lane-r-checks`, worktree `.claude/worktrees/lane-r-checks`. ONE pass, as D-0797 says:
-  - **PLOT-FILES-PER-RECIPE** `[sonnet/high]` (item 29).
-  - **METADATA-UNUSED-REFUSED** `[sonnet/medium]` (item 25).
-  - **METADATA-DUPLICATE-IDS-REFUSED** `[sonnet/high]` (item 26; note wording PROVISIONAL, N-5).
+  - Status 2026-12-01: built on `task/lane-r-checks` (head 9238d648), IN REVIEW, not merged: **METADATA-DUPLICATE-IDS-REFUSED** (item 26; commit db1844af; wording PROVISIONAL, N-5), **VIRULENCE-GENES-SHAPE** (item 28; f8384f9b; figures for H-11), **METADATA-UNUSED-REFUSED** (item 25; 72ab5357, rule S11). Report `tmpAI/reports/lane-r-checks_builder.md`.
+  - **PLOT-FILES-PER-RECIPE** `[sonnet/high]` (item 29): only the hazard tests are built (9238d648, `app/tests/test_stored_files_per_recipe.py`, two strict xfails). The BUILD WAITS for H-10 (Eve's choice of option a or b).
+  - **METADATA-UNUSED-REFUSED** `[sonnet/medium]` (item 25): built, see above.
+  - **METADATA-DUPLICATE-IDS-REFUSED** `[sonnet/high]` (item 26): built, see above.
   - **METADATA-DUPLICATE-ID-MULTIPLIES-ROWS** (item 27; H-3, D-0888: the file is refused, not the recipe) and **VIRULENCE-GENES-SHAPE** (item 28; H-4, D-0889: identity and coverage first, else one row per id with the unique genes as a string) join the pass now, before the demo (D-0883 lifts D-0797 for them; coordinator's reading).
   - Gate: the demo recipe and every shipped recipe must still pass. A new refusal must not refuse the demo recipe.
 - **Lane G, GALLERY** (`assets/gallery_data`, scripts; no HOME file):
+  - Status 2026-12-01: built on `task/gallery-review` (head 58cc4dbe), IN REVIEW, not merged, pictures NOT applied (they wait for H-12): **GALLERY-TEXT-REVIEW** (item 32; texts of 34 examples, commits d972c941 to 8c2c9d5d), **GALLERY-AXES-STUDY-1** (item 30; panels chose axes, D-0892; the 'comparison' and '2 Categorical' tag values wait for H-12 c), **GALLERY-CHART-TYPE-1** (item 31; same), **VISUALS-AXES-LABELS-1** (item 36; default titles with spaces, d17e28a4, libs/viz_factory tests 2219 passed). Report `tmpAI/reports/gallery-review_builder.md`; compare page `.claude/worktrees/gallery-review/tmpAI/gallery_review/compare.html`.
   - **GALLERY-TEXT-REVIEW** `[sonnet/high]` (item 32): statistician and scientist panels review; each changed text is shown to Eve before it is written.
   - **GALLERY-PICTURE-REDRAW-AUTOMATION** `[sonnet/low]` (item 33).
   - H-7 answered (D-0892: the data science and statistician panels choose; each changed picture still shown to her first): the Gallery lane may start. **GALLERY-AXES-STUDY-1** `[opus/high]` (item 30), **GALLERY-CHART-TYPE-1** `[sonnet/medium]` (item 31), **VISUALS-AXES-LABELS-1** `[sonnet/medium]` (item 36).

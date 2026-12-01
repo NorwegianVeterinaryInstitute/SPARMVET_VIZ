@@ -1,6 +1,16 @@
 # Handoff: active state (last update 2026-12-01)
 
-## OPEN STATE 2026-12-01 (scribe, read first; newest)
+## OPEN STATE 2026-12-01, running branches and what waits for Eve (scribe, read first; newest)
+
+- BUILT, IN REVIEW, NOT MERGED: `task/lane-r-checks` (head 9238d648; METADATA-DUPLICATE-IDS-REFUSED, VIRULENCE-GENES-SHAPE, METADATA-UNUSED-REFUSED; PLOT-FILES-PER-RECIPE hazard tests only). Report `tmpAI/reports/lane-r-checks_builder.md`.
+- BUILT, IN REVIEW, NOT MERGED: `task/gallery-review` (head 58cc4dbe; GALLERY-TEXT-REVIEW, GALLERY-AXES-STUDY-1, GALLERY-CHART-TYPE-1, VISUALS-AXES-LABELS-1). Pictures NOT applied; the picture-key tests fail until Eve says yes. Report `tmpAI/reports/gallery-review_builder.md`.
+- STARTED: `task/lane-h-lineage` (Lane H). Full-join study done (b65bd282); H-9 waits for Eve.
+- AUDIT BATCH (earlier today): `task/audit-entry-redesign`, must merge by Friday 2026-12-04 18:00 or move after the demo.
+- WAITS FOR EVE (`FOR_EVE/QUESTIONS.md` section 0b): H-9 (full join walk), H-10 (stored files of two recipes: option a or b; the PLOT-FILES build waits), H-11 (virulence bar choices, figures in `tmpAI/reports/`), H-12 (Gallery: apply the 34 pictures; data contract; cheatsheet tags; log2 axis). Also: Q-050 a, d, f; D-2 confirm; D-3; D-4; the figshare start tab; the cgMLST open points; N-1 to N-6.
+- OPEN, NOT A QUESTION: the docstring of `compute_optimisation_layer` (`libs/viz_factory/src/viz_factory/plot_config_resolver.py:445-446`) still says "same logic as the legacy _auto_adjust_axis_labels()", though the builder reported it fixed. A code fix for a builder.
+- RECORDS UPDATED today by the scribe: `.claude/design/plot_config_cascade.md`, `.claude/rules/rules_viz_factory.md` (section 4 axis rule, default titles marked not merged), `.claude/design/current_limits.md` (title line, not merged), `.claude/tasks/tasks.md` (Lanes R, G, H).
+
+## OPEN STATE 2026-12-01 (earlier today)
 
 - ANSWERED by Eve (FOR_EVE/QUESTIONS.md answers H-1 to H-8 and D-1): ledger D-0886 (H-1 audit entry redesign and audit log before the demo, option a, the fall-back is the commit "1. DEMO Minimum demo ready"), D-0887 (H-2 full join: a study now, then her decision), D-0888 (H-3 duplicated metadata id: the file is refused), D-0889 (H-4 virulence: identity and coverage first, else one row per id with the unique genes as a string), D-0890 (H-5 one place at a time, then several places chosen; LINEAGE-SELECT-SHOW-1 and HOME-CHOSEN-SEVERAL-1 not built), D-0891 (H-6 withdrawn, D-0810 stands), D-0892 (H-7 the data science and statistician panels choose the axes; labels human readable; timing vs D-0830 to confirm), D-0893 (H-8 the filter form stays in the Filters panel; HOME-STEP-BAR-FORM-IN-BAR not built). D-1 answered by D-0882 (agents may read USER_DIRECTORY, read only).
 - STARTED (coordinator's brief, 2026-12-01; to check with `git worktree list`): (1) the batch audit entry redesign and audit log, branch `task/audit-entry-redesign`, worktree `.claude/worktrees/audit-entry-redesign`; it must merge by Friday 2026-12-04 18:00 or move after the demo. The start of the audit log build lifts the wait on the quotas (D-0682); the new file names that refuse existing sessions (D-0823) are accepted. (2) Lane R, recipe check and stored files (METADATA-DUPLICATE-IDS-REFUSED, VIRULENCE-GENES-SHAPE, and the rest of the lane), branch `task/lane-r-checks`, worktree `.claude/worktrees/lane-r-checks`.

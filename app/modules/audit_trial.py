@@ -62,7 +62,7 @@ from pathlib import Path
 from typing import Any, Iterable, List, Optional, Set, Tuple
 
 from app.modules.audit_places import audit_copy_for, nodes_signature, place_words
-from app.modules.audit_run import AuditRun, compare_shapes, same_table
+from app.modules.audit_run import AuditRun, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.cache_keys import load_data_analysis_recipe, loaded_from_resolved
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier2_path_for
@@ -128,6 +128,7 @@ class _Stored:
     run: Optional[AuditRun]
     result: TrialResult
     changed: Set[str]          # the node ids (`T1:<table>`, `T2:<table>`, `T3:<plot>`) whose table the tried step changes
+    pairs: Optional[dict] = None   # {place: (the table before the step, the table with it)} of the places the step is tried at (lazy, read from the trial's folder): the audit log's removed ids come from it
 
 
 def _plain(text: str) -> str:
@@ -267,22 +268,32 @@ class PlaceTrial:
             audited_run = self.audited.run_of(recipe_id, applied_list, plans) if applied_list else None
             assert run is not None
             original = load_data_analysis_recipe(self.orch.data_analysis_recipes_dir / f"{recipe_id}.yaml")
-            effects, reaches, changed = self._compare(build_graph(original.raw), run, audited_run, [n["place"] for n in tried_list])
+            effects, reaches, changed, pairs = self._compare(build_graph(original.raw), run, audited_run, [n["place"] for n in tried_list])
         except AUDIT_ERRORS as error:
             self.discard()
             result = TrialResult(signature, error=_plain(str(error)))
             self._stored = _Stored(signature, None, result, set())
             return result
         result = TrialResult(signature, tuple(effects), tuple(reaches))
-        self._stored = _Stored(signature, run, result, changed)
+        self._stored = _Stored(signature, run, result, changed, pairs)
         return result
 
-    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str]) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str]]:
+    def removed_ids(self, place: str, id_columns: Iterable[str]) -> dict:
+        """The entities that lost all their rows at `place` with the step tried (AUDIT LOG, D-0688: all of them): `audit_run.removed_ids` on the table before and after. Call it BEFORE
+        `apply_trial` (the trial's tables are read from its folder, which apply empties). `{"column": None, "ids": None, "why": ...}` when there is no trial or the place is not one of the trial's."""
+        pair = ((self._stored.pairs or {}).get(place) if self._alive() and self._stored is not None else None)
+        if pair is None:
+            return {"column": None, "ids": None, "distinct": None, "why": "the trial of this place is not available"}
+        return removed_ids(pair[0], pair[1], list(id_columns))
+
+    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str]) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
         changed: Set[str] = set()
+        pairs: dict = {}
         effects: List[PlaceEffect] = []
         chosen = list(dict.fromkeys(places))
         for place in chosen:
             before, after = self._pair(graph, run, audited_run, place)
+            pairs[place] = (before, after)
             rows_before, rows_after, columns_before, columns_after, same = compare_shapes(before, after)
             if not same:
                 changed.add(place)
@@ -303,7 +314,7 @@ class PlaceTrial:
             if differs:
                 changed.add(node_id)
             reaches.append(ReachItem(node_id, place_words(node_id), "plot" if node.kind == "T3" else "table", TABLE_CHANGED if differs else NO_ROW_CHANGED))
-        return effects, reaches, changed
+        return effects, reaches, changed, pairs
 
     @staticmethod
     def _pair(graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], node_id: str) -> Tuple[Any, Any]:

@@ -146,7 +146,7 @@ def test_the_typed_value_and_the_trial_survive_a_try_and_the_typing_of_the_reaso
     wait_shiny(page)
     expect(page.locator("#fb_value")).to_have_value("1234")
     expect(panel).to_be_visible()                           # typing the reason keeps the trial
-    expect(page.locator("#trial_add")).to_be_enabled(timeout=10_000)
+    expect(page.locator("button[id^='place_add_']")).to_be_enabled(timeout=10_000)
     # the fold-out folds and the table under it stays visible
     page.locator(".spv-trial-panel > summary").click()
     expect(page.locator(".spv-trial-body")).to_be_hidden()

@@ -55,8 +55,8 @@ def test_add_is_enabled_with_any_text_that_is_not_only_spaces(reason):
 
 
 def test_the_notice_after_add_says_the_place_and_how_many_are_written():
-    assert added_notice("ResFinder: Table, T1", 1, 3) == "Step added at ResFinder: Table, T1. Written at 1 of 3 places."
-    assert added_notice("X", 1, 1) == "Step added at X. Written at 1 of 1 place."
+    assert added_notice("ResFinder: Table, T1", 1, 3) == "Step added to the audit pipeline at ResFinder: Table, T1. Written at 1 of 3 places."
+    assert added_notice("X", 1, 1) == "Step added to the audit pipeline at X. Written at 1 of 1 place."
 
 
 def test_the_written_node_is_marked_by_the_click_itself_and_carries_what_the_user_saw():
@@ -184,3 +184,5 @@ def test_the_removal_notice_says_which_other_places_keep_the_step():
     text = removal_notice(removed, remaining, words)
     assert "<T1:ResFinder>" in text and "<T2:ResFinder>, <T3:amr_heatmap>" in text and "keep this step" in text and "other" not in text
     assert removal_notice(removed, [], words) == "Step removed at <T1:ResFinder>."
+    one = removal_notice(removed, [node("T2:ResFinder", "d1")], words)
+    assert "<T2:ResFinder> keeps this step until you remove it there" in one, "one place: the verb agrees"

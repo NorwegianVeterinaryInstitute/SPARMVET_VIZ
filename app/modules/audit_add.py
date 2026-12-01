@@ -100,8 +100,8 @@ def stamp_added(nodes: Iterable[dict], verified_at: str, who: str = "", intended
 
 
 def added_notice(place_name: str, written: int, total: int) -> str:
-    """The one notice after Confirm and add: "Step added at <place>. Written at 1 of 3 places." PROVISIONAL words."""
-    return f"Step added at {place_name}. Written at {written} of {total} {_places_word(total)}."
+    """The one notice after Confirm and add: "Step added to the audit pipeline at <place>. Written at 1 of 3 places." PROVISIONAL words."""
+    return f"Step added to the audit pipeline at {place_name}. Written at {written} of {total} {_places_word(total)}."
 
 
 def verified_card_line(node: Mapping[str, Any]) -> Optional[str]:

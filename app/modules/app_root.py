@@ -28,6 +28,7 @@ FOLDERS: Dict[str, str] = {
     "audit_trial": "audit_trial",
     "logs": "logs",                    # the logs of the app (D-0748); the audit log will sit beside `logs/id_logs` later
     "id_logs": "logs/id_logs",         # must come after "logs": the folders are made in this order, one level at a time
+    "audit_logs": "logs/audit_logs",   # the audit log of each session (`app/modules/audit_log.py`, D-0679, D-0748)
     "imports": "imports",
     "blueprint_drafts": "blueprint_drafts",
     "recipes": "recipes",
@@ -40,7 +41,7 @@ README_TEXT = (
     "SPARMVET-VIZ app folder\n"
     "=======================\n\n"
     "This folder belongs to the SPARMVET-VIZ app. The app writes here everything it keeps for you: your sessions and their audit steps, the stored tables,\n"
-    "the logs (the logs of the ids in `logs/id_logs`), the copies of the data files you uploaded ('data_hashed', see its README), the data of imported bundles\n"
+    "the logs (the logs of the ids in `logs/id_logs`, the audit log of each session in `logs/audit_logs`), the copies of the data files you uploaded ('data_hashed', see its README), the data of imported bundles\n"
     "and your unsaved BLUEPRINT drafts. The app writes nothing else in your directory.\n\n"
     "Please do not edit, rename or move the files in this folder by hand: the app reads them back and refuses what it cannot trust.\n"
     "You may copy the folder to keep a backup. The stored tables ('tables', 'audit_tables') can be deleted: the app builds them again.\n"

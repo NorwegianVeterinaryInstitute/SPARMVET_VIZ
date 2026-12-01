@@ -71,7 +71,7 @@ def _add_step_at(page: Page, place: str, column: str = "identity", op: str = "lt
     """FLOW-3: write a filter at `place` the one way: show the place (nothing else chosen), build the condition on the table shown, Try, mark "User verified", reason, Add to audit pipeline;
     then show the AMR plot again, as the old dialog left the page (the plot's Result data on screen)."""
     show_place(page, place, keep_chosen=False)
-    add_condition_step(page, column, op, value, reason, mark=True, expected_places=1)
+    add_condition_step(page, column, op, value, reason, expected_places=1)
     _amr_plot(page)
 
 
@@ -206,7 +206,7 @@ def test_the_added_lines_of_resfinder_are_removed_by_a_filter_on_its_marker_at_t
     page.locator("#filter_add_row").click()
     _wait_shiny(page)
     try_staged(page)
-    add_to_pipeline(page, "the added lines are not results of the tool: left out of the analyses", mark=True, expected_places=1)
+    add_to_pipeline(page, "the added lines are not results of the tool: left out of the analyses", expected_places=1)
     _amr_plot(page)
     try:
         wait_preview_rows(page, expected["amr_no_added"], timeout=60_000)
@@ -241,7 +241,7 @@ def test_a_column_drop_at_the_result_data_of_the_plot_is_tried_and_added_and_the
     page.locator("#preview_col_selector-selectized, #preview_col_selector").first.wait_for(state="attached", timeout=10_000)
     before = page.evaluate("() => Object.keys(document.getElementById('preview_col_selector').selectize.options)")
     assert "overlap" in before
-    drop_columns(page, ["overlap"], "overlap is not used by this check", mark=True)
+    drop_columns(page, ["overlap"], "overlap is not used by this check")
     try:
         expect(page.locator("#audit_nodes_tier3")).to_contain_text("Drop Column", timeout=20_000)
         expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at AMR Heatmap: Result data, T3")

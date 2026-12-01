@@ -246,7 +246,7 @@ def test_a_step_at_a_result_table_no_plot_reads(ready: Page):
     stage_condition(page, "total_reads_after", "gt", 0)
     try_staged(page)
     expect(page.locator(".spv-trial-panel")).to_contain_text("No table or plot is built from these places", timeout=15_000)
-    add_to_pipeline(page, "check the table of the quality metrics", mark=True, expected_places=1)
+    add_to_pipeline(page, "check the table of the quality metrics", expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("No plot is built from there", timeout=10_000)
     expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at Quality metrics: Table, T1")
     expect(_line(page, "T1:Quality_metrics").locator(".spv-lin-mark")).to_contain_text("audit step", timeout=10_000)

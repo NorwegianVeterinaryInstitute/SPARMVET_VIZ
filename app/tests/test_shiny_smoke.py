@@ -339,7 +339,7 @@ class TestAuditGate:
         stage_condition(page, "year", "gt", 2000)
         try_staged(page)
 
-        add_btn = page.locator("#trial_add")
+        add_btn = page.locator("button[id^='place_add_']")
         expect(add_btn).to_be_disabled(timeout=8_000)
         expect(page.locator(".spv-trial-add")).to_contain_text("Write a reason to add this step")
 

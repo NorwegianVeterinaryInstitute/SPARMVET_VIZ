@@ -3338,6 +3338,7 @@ def define_server(input, output, session, *,
         current_view_key=_current_view_key,
         save_session=_save_session_after_step,
         recipe_raw=_recipe_raw,
+        user_data=lambda: bootloader.get_location("user_data"),
     )
 
     # ── The step bar: the one entry that creates an audit step (D-0663, D-0672); its button Try is handled by `define_trial_server` above ──

@@ -62,8 +62,9 @@ from app.modules.audit_places import nodes_signature
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused, now_iso
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary, kind_of_input
+from app.modules.audit_log_use import entity_id_columns, record_added
 from app.modules.audit_try import (DISCARD_LABEL, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
-                                   trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of)
+                                   trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence)
 from app.modules.notification_utils import make_notifier
 from app.modules.plan_composer import PlanComposerBug
 from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, rows_built_elsewhere
@@ -74,7 +75,7 @@ def define_trial_server(input, output, session, *,
                         trial_state, trial_left_original, in_audit, home_state, pending_filters, safe_input,
                         recipe_id: Callable[[], str], recipe_keys: Callable[[], tuple], open_graph, lineage_calc, recipe_plans,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
-                        get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None):
+                        get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None):
     """Register the Try button's effect, the panel and the ends of a trial.
 
     Parameters (kwargs):
@@ -96,6 +97,7 @@ def define_trial_server(input, output, session, *,
       restored_steps        reactive.Value: the band's note of a restored session, cleared when the user shows something
       recipe_raw()          the resolved dictionary of the open recipe, for the rule of a key drop at Try (`utils.key_drop`); None: no drop is refused here (the engine still refuses it when it runs)
       save_session(state)   writes the session file as the old Apply writes it and returns a plain warning when it could not (None when saved or when ghost save is off); None: nothing is saved
+      user_data()           the user's directory (the audit log of the session is written in its app folder, D-0748); None: no log is written
     """
     _notify = make_notifier(notification_log)
     _counter = [0]                                      # the number of the last Try: the ids of the reason, the initials and the buttons of a trial carry it
@@ -429,6 +431,12 @@ def define_trial_server(input, output, session, *,
         if not here:
             return                                              # a second click on a place that is written already lands here
         moment = now_iso()                                      # D-0815: the time of "User verified" is the moment of the click
+        removed = None
+        if record.kind == KIND_FILTER and user_data is not None:
+            try:                                                # the entities that lost all their rows at this place, read BEFORE apply empties the trial's folder (D-0688)
+                removed = get_trial().removed_ids(place, entity_id_columns(recipe_raw() if recipe_raw is not None else {}))
+            except Exception as exc:
+                removed = {"column": None, "ids": None, "distinct": None, "why": f"not computed: {exc}"}
         try:
             stored = get_trial().apply_trial(recipe_id(), applied, list(record.nodes), reason, recipe_plans(), only=here)
         except TrialRefused as exc:
@@ -454,6 +462,18 @@ def define_trial_server(input, output, session, *,
         intended = tuple(record.intended or record.places)
         written_now = len(intended) - len(remaining_places)
         _notify(added_notice(place_name(place), written_now, len(intended)), type="message", duration=8)
+        if user_data is not None:
+            panel_warnings = [{"name": "same_step", "text": w} for w in panel_model(record.result, record.condition, place_name, record.kind, nodes=here, applied=applied).warnings]
+            reaches = [{"node": r.node, "words": place_name(r.node), "kind": r.kind, "state": r.state} for r in record.result.reaches]
+            for number, node in enumerate(added, start=1):
+                extra = [{"name": "join_key", "text": "this step targets a join key: tables joined to it change"}] if node.get("primary_key_warning") else []
+                what = f"drop the column {node['params'].get('column')}" if node.get("node_type") == "drop_column" else stage_sentence(node.get("params") or {})
+                with reactive.isolate():
+                    state_now = home_state.get()
+                log_warning = record_added(user_data(), state_now, recipe_id(), node, what_words=what, place_words=place_name(place), initials=initials_text.get(), reaches=reaches,
+                                           warnings=panel_warnings + extra, removed_ids=removed, place_number=(written_now, len(intended)))
+                if log_warning:
+                    _notify(log_warning, type="warning", duration=10)
         if not remaining:
             _end(None)                                          # the decision is complete: the trial's folder is empty already
             if record.kind == KIND_FILTER:

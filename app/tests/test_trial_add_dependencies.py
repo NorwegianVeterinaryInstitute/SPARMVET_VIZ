@@ -46,6 +46,10 @@ class FakeTrial:
     def discard(self):
         self.discards += 1
 
+    def removed_ids(self, place, id_columns):
+        self.asked = getattr(self, "asked", []) + [(place, list(id_columns))]
+        return {"column": "sample_id", "ids": ["S1", "S7"], "distinct": 2, "why": ""}
+
     def try_step(self, recipe_id, applied, tried, plans=None):
         self.tries.append((list(applied), list(tried)))
         return TrialResult(("sig", len(self.tries)), tuple(PlaceEffect(n["place"], n["place"], 10, 4, "table changed") for n in tried))
@@ -65,14 +69,15 @@ def _record(w, serial=0, committed=()):
     return TrialRecord(world, PLACES, _tried(), TrialResult(("sig",), effects), condition_lines(rows), serial, "filter", PLACES)
 
 
-def _setup(monkeypatch, raises=None, steps=None):
+def _setup(monkeypatch, raises=None, steps=None, user_data=None):
     saved, modals = [], []
     trial = FakeTrial(raises)
     holder = {}
     committed = lambda: list((_peek(holder["w"].home_state) or {}).get("audit_pipeline") or [])   # noqa: E731 - what HOME gives: the committed list of the state
     monkeypatch.setattr(ui, "modal_show", lambda m: modals.append(m))
     monkeypatch.setattr(ui, "modal_remove", lambda: modals.append("removed"))
-    w = _world(monkeypatch, trial=trial, save_session=lambda state: saved.append(state) or None, committed=committed)
+    extra = {} if user_data is None else {"user_data": lambda: user_data, "recipe_raw": lambda: {"data_schemas": {"ResFinder": {"input_fields": {"sample_id": {"is_entity_id": True}}}}}}
+    w = _world(monkeypatch, trial=trial, save_session=lambda state: saved.append(state) or None, committed=committed, **extra)
     holder["w"] = w
     w.saved, w.fake, w.modals = saved, trial, modals
     with reactive.isolate():
@@ -173,7 +178,7 @@ def test_confirm_and_add_writes_only_that_place_marks_it_and_recomputes_the_tria
     applied_in_recompute, tried_in_recompute = w.fake.tries[-1]
     assert [x["place"] for x in applied_in_recompute] == ["T2:ResFinder"] and [x["place"] for x in tried_in_recompute] == ["T1:ResFinder", "T3:amr_heatmap"], \
         "MUTATION B5: the trial of the pending places is computed on the new state (the first place is audited now)"
-    assert w.notes[0] == "Step added at name of T2:ResFinder. Written at 1 of 3 places." and "recomputed on the new state" in w.notes[1] and len(w.notes) == 2
+    assert w.notes[0] == "Step added to the audit pipeline at name of T2:ResFinder. Written at 1 of 3 places." and "recomputed on the new state" in w.notes[1] and len(w.notes) == 2
     assert _peek(w.pending) == [dict(ROW)], "the staged condition stays until the last place is written"
     html = _out(w, "trial_entry_ui")
     assert "written at 1 of 3 places" in html and "Still pending: name of T1:ResFinder, name of T3:amr_heatmap" in html and "name of T2:ResFinder" in html
@@ -331,3 +336,40 @@ def test_another_end_of_the_trial_names_the_pending_places(monkeypatch):
         w.mode.set(False)
     _flush()
     assert len(w.notes) == 1 and "You left Audit mode" in w.notes[0] and "written at 1 of 3 places; no step at: name of T2:ResFinder, name of T3:amr_heatmap" in w.notes[0]
+
+
+# -- the audit log (D-0679, D-0688, D-0748): one record for each place written, short and complete; a log that cannot be written never stops the step ---------------
+def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and_the_mark(monkeypatch, tmp_path):
+    from app.modules import audit_log as L
+    from app.modules.app_root import app_folder
+    w = _setup(monkeypatch, user_data=tmp_path)
+    with reactive.isolate():
+        w.home_state.set({**w.home_state.get(), "session_id": "s_20261201T090000_abcdef", "data_analysis_recipe_sha256": "rs", "data_batch_hash": "db"})
+    w.live.set("trial_initials_0", "AB")
+    w.live.set("trial_reason_0", "poor sequencing quality")
+    _flush()
+    _click(w, 0, 1)
+    log = L.AuditLog(L.log_path(app_folder(tmp_path, "audit_logs"), "s_20261201T090000_abcdef"))
+    records = log.read()
+    assert [r["event"] for r in records] == [L.EVENT_OPENED, L.EVENT_ADDED] and records[0]["recipe_sha256"] == "rs" and records[0]["data_batch_hash"] == "db"
+    added = records[1]
+    assert added["place"] == "T2:ResFinder" and added["who"] == "AB" and added["marked"] == "user verified - marked" and added["reason"] == "poor sequencing quality"
+    assert added["removed_ids"] == {"column": "sample_id", "ids": ["S1", "S7"], "distinct": 2, "why": ""} and w.fake.asked == [("T2:ResFinder", ["sample_id"])]
+    assert (added["rows_before"], added["rows_after"]) == (10, 4) and added["place_number"] == [1, 3] and added["decision_places"] == list(PLACES)
+    assert w.notes[0].startswith("Step added to the audit pipeline at"), "the log's own notice appears only when it could not be written"
+    assert not any("audit log could not" in n for n in w.notes)
+    _click(w, 1, 0)
+    assert [r["place_number"] for r in log.read() if r["event"] == L.EVENT_ADDED] == [[1, 3], [2, 3]], "one record for each place, in the order written"
+
+
+def test_a_log_that_cannot_be_written_is_told_and_the_step_is_still_added(monkeypatch, tmp_path):
+    blocked = tmp_path / "a_file"
+    blocked.write_text("x")                                                  # the app folder cannot be made under a file
+    w = _setup(monkeypatch, user_data=blocked)
+    with reactive.isolate():
+        w.home_state.set({**w.home_state.get(), "session_id": "s_x"})
+    w.live.set("trial_reason_0", "r")
+    _flush()
+    _click(w, 0, 0)
+    assert [n["place"] for n in _nodes(w)] == ["T1:ResFinder"] and len(w.saved) == 1, "D-0581: nothing blocks"
+    assert any("The audit log could not be written" in n for n in w.notes)

@@ -41,7 +41,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import polars as pl
 
@@ -199,6 +199,23 @@ def compare_shapes(first: pl.LazyFrame, second: pl.LazyFrame) -> Tuple[int, int,
     compared first and the tables are compared only when the counts are equal (same columns, same rows, same order). A step that drops a column changes the columns and no row."""
     left, right = first.collect(), second.collect()
     return left.height, right.height, left.width, right.width, left.height == right.height and left.equals(right)
+
+
+def removed_ids(before: pl.LazyFrame, after: pl.LazyFrame, id_columns: Sequence[str]) -> dict:
+    """The entities that lost ALL their rows at a place (D-0688: ALL of them, complete, written in the audit log): the values of the first entity id column present in the table before the step
+    that are absent from the table after it, as the table holds them (never trimmed or changed in case), sorted. `{"column", "ids", "distinct", "why"}`. A place with no entity id column (or one
+    that the step removed) has no ids to write: `ids` is None and `why` says so (never a row number made up). A column DROP removes no row, so it has no ids either (the caller does not ask)."""
+    names = before.collect_schema().names()
+    usable = [c for c in id_columns if c in names]
+    if not usable:
+        return {"column": None, "ids": None, "distinct": None, "why": "no entity id column at this place"}
+    column = usable[0]
+    if column not in after.collect_schema().names():
+        return {"column": column, "ids": None, "distinct": None, "why": f"the column {column} is not in the table after the step"}
+    ids_before = before.select(pl.col(column).cast(pl.String)).drop_nulls().unique()
+    ids_after = after.select(pl.col(column).cast(pl.String)).drop_nulls().unique()
+    gone = ids_before.join(ids_after, on=column, how="anti").sort(column).collect()[column].to_list()
+    return {"column": column, "ids": gone, "distinct": len(gone), "why": ""}
 
 
 def compare_tables(first: pl.LazyFrame, second: pl.LazyFrame) -> Tuple[int, int, bool]:

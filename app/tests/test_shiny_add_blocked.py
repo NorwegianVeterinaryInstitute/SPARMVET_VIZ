@@ -33,12 +33,12 @@ def test_a_forced_add_without_a_reason_keeps_the_page_alive_and_adds_nothing(pag
     try_staged(page)
 
     # the contract: the step has no reason, so Add is locked and one line says why
-    add = page.locator("#trial_add")
+    add = page.locator("button[id^='place_add_']")
     expect(add).to_be_disabled(timeout=15_000)
     expect(page.locator(".spv-trial-add")).to_contain_text("Write a reason to add this step")
 
     # a click that comes before the button is drawn again: the page removes `disabled` and clicks
-    page.eval_on_selector("#trial_add", "e => { e.disabled = false; e.click(); }")
+    page.eval_on_selector("button[id^='place_add_']", "e => { e.disabled = false; e.click(); }")
     _notices(page, "forced Add", "Write a reason to add this step", 1)
     _free(page, "forced Add")
     assert page.locator("#shiny-disconnected-overlay").count() == 0, "the connection was closed: the page is dead"

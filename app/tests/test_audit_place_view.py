@@ -139,7 +139,7 @@ def test_with_several_places_the_first_valid_one_is_shown_and_the_others_are_cou
 def test_a_place_that_cannot_be_shown_gives_the_default_and_a_reason_never_an_exception(world):
     meta = f"T1:{recipe_tiers.METADATA_SCHEMA}"
     assert world.graph.has_node(meta), "the demo has a metadata table: the case is real"
-    cases = {"T1:NoSuchTable": "not a place of this recipe", meta: recipe_tiers.METADATA_NOT_A_PLACE, "DS:ResFinder": "file as read"}
+    cases = {"T1:NoSuchTable": "not a place of this recipe", meta: recipe_tiers.METADATA_NOT_A_PLACE}   # a source file is shown read-only since D-0842: see test_source_readonly.py
     for place, words in cases.items():
         shown = viewed(AUDIT, "T3", None, "amr_heatmap", [place], world.graph, world.lineage)
         assert shown.is_default and shown.place == "T3:amr_heatmap" and shown.others == 0, place

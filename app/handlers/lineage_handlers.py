@@ -30,6 +30,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from shiny import reactive, render, ui
 
 from app.modules.audit_shown import request_to_show
+from app.modules.source_view import PANEL_NOTE, source_entries
+from app.modules.source_view import PANEL_TITLE as SOURCE_PANEL_TITLE
 from app.modules.lineage_view import view_data
 from app.modules.notification_utils import make_notifier
 from app.modules.plan_composer import PlanComposerBug
@@ -82,6 +84,26 @@ def define_server(input, output, session, *,
             except (RecipeGraphError, KeyError, TypeError, ValueError) as exc:
                 return None, f"The recipe cannot be drawn as a lineage: {exc}"
 
+    def _source_files_ui():
+        """The list "Source files (read-only)" under the map (D-0842): one "Show" per original table, to SEE the file as read. A source file is not a node of the map and never a place
+        for a step. A plain list of buttons that send the same event as the lineage's own "Show" (the shown item reader decides what to do with it)."""
+        if open_graph is None:
+            return ui.div()
+        try:
+            entries = source_entries(open_graph())
+        except Exception:
+            return ui.div()
+        if not entries:
+            return ui.div()
+        rows = []
+        for node_id, table in entries:
+            rows.append(ui.div(
+                ui.tags.span(table, class_="spv-lin-staged-name"),
+                ui.tags.button("Show", type="button", class_="spv-lin-show", **{"data-place": node_id, "aria-label": f"Show the source file of {table}, read-only",
+                    "onclick": f"Shiny.setInputValue('lineage_show', {{place: {json.dumps(node_id)}, t: Date.now()}}, {{priority: 'event'}})"}),
+                class_="spv-lin-staged-line"))
+        return ui.div(ui.tags.strong(SOURCE_PANEL_TITLE), ui.div(PANEL_NOTE, class_="spv-lin-note"), *rows, class_="spv-lin-source-files mt-2", id="lineage_source_files")
+
     @output
     @render.ui
     def lineage_panel_ui():
@@ -94,7 +116,7 @@ def define_server(input, output, session, *,
         elif not found.nodes:
             body = ui.div("The recipe has no table or plot to draw.", class_="text-muted")
         else:
-            body = ui.div(ui.div(ui.tags.script(_safe_json(view_data(found)), type="application/json"), class_="spv-lineage", id="lineage_root"))
+            body = ui.div(ui.div(ui.tags.script(_safe_json(view_data(found)), type="application/json"), class_="spv-lineage", id="lineage_root"), _source_files_ui())
         return ui.div(
             ui.accordion(
                 ui.accordion_panel(PANEL_TITLE, body, value="lineage_panel"),

@@ -13,6 +13,8 @@ Every gallery bundle directory MUST contain exactly:
 
 A fifth file, `preview_plot.picture_key.json`, is written by the script that draws the picture (never by hand): the key of the recipe, the data and the plotnine version the picture was drawn from (ledger `D-0400`). A sixth file, `preview_thumb.png`, is written by the same script (every one of the 34 bundles holds it).
 
+The invented data of a Gallery example is made by `assets/scripts/gallery_synthetic_data.py` (fixed seeds, for the 10 examples it lists with `--list`; `app/tests/test_gallery_synthetic_data.py` checks it), and the `example_meta.md` of such an example names the script in its "About the data" section.
+
 ## 2. Taxonomy Requirements (6-Axis, ADR-063)
 
 The plot entry of the example holds a `taxonomy` mapping with five axes; the sixth, `geom`, is derived from the first `geom_*` or `stat_*` layer and is not typed (D-0034, D-0039, DEC47; built in all bundles, e.g. `assets/gallery_data/bar_simple/data_analysis_recipe.yaml`). The name of the example is the `ui_label` of the plot entry; `info` holds `label`, `description` and `submission_date`:

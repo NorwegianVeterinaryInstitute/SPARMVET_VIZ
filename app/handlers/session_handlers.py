@@ -22,6 +22,7 @@ from shiny import reactive, render, ui
 from shiny.types import SilentException
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
+from app.modules import recipe_snapshot
 from app.modules.audit_log_use import record_restored
 from app.modules.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
@@ -506,14 +507,20 @@ def define_session_server(input, output, session, *,
     _delete_asked: dict[str, str] = {}
 
     def _copies_block(copies, what: str):
-        """S5 (D-0722): the copies the app kept that the deletion also deletes, named with size and date (PROVISIONAL words); nothing when there are none."""
+        """S5 (D-0722): the copies the app kept that the deletion also deletes, named with size and date (PROVISIONAL words); nothing when there are none. S6: the copies of recipes are
+        named apart from the copies of uploaded data files."""
         if not copies:
             return ui.div()
-        return ui.div(
-            ui.p(f"The app also deletes the copies it kept of these uploaded files, which no other session uses ({what}):", class_="mb-1 mt-2"),
-            ui.tags.ul(*[ui.tags.li(f"{c.original_name}: {_size_text(c.size)}, kept on {c.date}") for c in copies], class_="mb-0"),
-            ui.p("Your own files are not touched.", class_="mb-0"),
-            id="session_delete_copies")
+        data_copies = [c for c in copies if not c.is_recipe]
+        recipe_copies = [c for c in copies if c.is_recipe]
+        blocks = []
+        if data_copies:
+            blocks += [ui.p(f"The app also deletes the copies it kept of these uploaded files, which no other session uses ({what}):", class_="mb-1 mt-2"),
+                       ui.tags.ul(*[ui.tags.li(f"{c.original_name}: {_size_text(c.size)}, kept on {c.date}") for c in data_copies], class_="mb-0")]
+        if recipe_copies:
+            blocks += [ui.p(f"The app also deletes the copies it kept of the recipe this session was open on, which no other session uses ({what}):", class_="mb-1 mt-2"),
+                       ui.tags.ul(*[ui.tags.li(f"{c.original_name}: {_size_text(c.size)}") for c in recipe_copies], class_="mb-0")]
+        return ui.div(*blocks, ui.p("Your own files are not touched.", class_="mb-0"), id="session_delete_copies")
 
     def _forget_deleted_copies(deleted_rels) -> None:
         """S5: a view that read a copy that was just deleted reads the recipe's own data again; said once, and HOME looks at the data again."""
@@ -532,7 +539,7 @@ def define_session_server(input, output, session, *,
 
     def _tell_copies_kept(unreadable) -> None:
         if unreadable:
-            _notify("⚠️ " + notice("The kept data files were not deleted: the record of " + ", ".join(str(u)[:24] for u in unreadable) + " could not be read, so the app does not know "
+            _notify("⚠️ " + notice("The kept files (uploaded data and recipe copies) were not deleted: the record of " + ", ".join(str(u)[:24] for u in unreadable) + " could not be read, so the app does not know "
                                    "which files that session still needs",
                                    "open or delete the session folder(s) named above in the app's sessions folder; the files stay in the app's data folder until then"),
                     type="warning", duration=14)
@@ -580,7 +587,7 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
         n_copies = len(removed.deleted) if removed is not None else 0
-        _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} kept data file(s) deleted with it)" if n_copies else ""), type="message", duration=4)
+        _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} kept file(s) deleted with it)" if n_copies else ""), type="message", duration=4)
         if removed is not None:
             _tell_copies_not_deleted(removed.failed)
             _tell_copies_kept(removed.unreadable)
@@ -774,15 +781,15 @@ def define_session_server(input, output, session, *,
                 "the data with the new metadata",
                 "check the audited tables; a step that cannot run on the new metadata shows its error where it is used"), type="warning", duration=15)
 
-        # Check data analysis recipe SHA256 vs current
+        # The recipe: the version the restored save was made on (the save's own hash, else the register's) against the version this view runs. When they differ the user is told, in
+        # plain words, which files of the recipe differ, from the copy the app kept of the earlier version (S6, D-0721); the Restore itself is not refused and the view is not changed.
         current_msig = state.get("data_analysis_recipe_sha256") or ""
-        saved_msig = ghost.get("data_analysis_recipe_sha256", "")
-        if current_msig and saved_msig and current_msig != saved_msig:
-            _notify(
-                "⚠️ Session was saved against a different data analysis recipe version. "
-                "Audit step may not match current columns.",
-                type="warning", duration=8,
-            )
+        saved_msig = (t3_ghosts[0].get("data_analysis_recipe_sha256") if t3_ghosts else "") or ghost.get("data_analysis_recipe_sha256", "")
+        recipe_text = recipe_snapshot.recipe_notice(
+            ghost, saved_msig, current_msig,
+            orchestrator.data_analysis_recipes_dir / f"{recipe_id}.yaml" if (orchestrator is not None and recipe_id) else None, session_manager.store_root)
+        if recipe_text:
+            _notify("⚠️ " + recipe_text, type="warning", duration=20)
 
         # A comparison needs both keys. When one is missing it did not happen, and that is said (D-0050): without it the
         # restored steps look checked when they were not. The DATA keys are not here: a missing data key is refused above.

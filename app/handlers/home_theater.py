@@ -2058,6 +2058,7 @@ def define_server(input, output, session, *,
     # What the effect told the user and has not told again (D-0050): it re-runs whenever a box it reads changes, so a failure
     # that lasts is told once; after a pass without it, the same failure is told again.
     _provenance_told: dict[str, str | None] = {"keys": None, "record": None}
+    _snapshot_told: dict[str, str | None] = {"text": None}      # S6: the reason a copy of the recipe could not be kept, as last told
     _skipped_told: dict = {"ids": None}      # the session folders left out at the last look-up, told once
 
     def _isolated_notify(text: str, type_: str, duration: int) -> None:
@@ -2122,8 +2123,14 @@ def define_server(input, output, session, *,
                     register = session_manager.ensure_register(data_analysis_recipe_id, new_msig, new_data_files, prefer=cur.get("session_id") or None,
                                                            recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None),
                                                            source=data_source_of(orchestrator, data_analysis_recipe_id),
-                                                           intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None)
+                                                           intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None,
+                                                           recipe_path=data_analysis_recipe_path)       # S6: the session keeps a copy of this recipe version
                     new_session_id = (register or {}).get("session_id", "")
+                    if session_manager.snapshot_problem != _snapshot_told["text"]:
+                        _snapshot_told["text"] = session_manager.snapshot_problem      # S6: said once for each reason; a later success clears it
+                        if session_manager.snapshot_problem:
+                            with reactive.isolate():
+                                _notify("⚠️ " + session_manager.snapshot_problem, type="warning", duration=12)
                     if session_manager.found_on_disk:
                         # S4: a file at the recipe's place is not the one an earlier session was made on: said once, in the user's words (name and date first); the event is in the new session
                         with reactive.isolate():

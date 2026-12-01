@@ -265,14 +265,14 @@ def test_no_open_recipe_refuses_too_and_applies_nothing(tmp_path, monkeypatch):
     assert _state(screen) == before
 
 
-# D-0317 (b): the same recipe id with another content hash is NOT covered: today's warning, then the restore
+# D-0317 (b): the same recipe id with another content hash is NOT covered: a plain warning (S6: told from the copy the app kept, `test_recipe_snapshot.py`), then the restore
 def test_the_same_recipe_with_another_content_hash_keeps_the_warning_and_restores(tmp_path, monkeypatch):
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     _save_step(screen.manager)
     with reactive.isolate():
         screen.home_state.set({**screen.home_state.get(), "data_analysis_recipe_sha256": "e" * 64})
     screen.run("_handle_session_actions")
-    assert any("different data analysis recipe version" in w for w in screen.texts("warning")), screen.notes
+    assert any("another version of the recipe than the one open now" in w and "no kept copy" in w for w in screen.texts("warning")), screen.notes
     assert screen.texts("error") == []
     assert _state(screen)["audit_pipeline"]
 

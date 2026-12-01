@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
 
 # @deps
-# provides: function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:snapshot_record, function:note_snapshot, constant:EVENT_RECIPE_SNAPSHOT (S6: the kept copies of the recipe), function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
@@ -44,6 +44,7 @@ SOURCES = (SOURCE_RECIPE_PATH, SOURCE_UPLOADED, SOURCE_PIPELINE, SOURCE_BUNDLE)
 _SOURCE_WORDS = {SOURCE_RECIPE_PATH: "found at the place the recipe reads", SOURCE_UPLOADED: "uploaded in Data Import",
                  SOURCE_PIPELINE: "delivered by the pipeline", SOURCE_BUNDLE: "carried by an imported bundle"}
 EVENT_RESTORE, EVENT_EXPORT, EVENT_DATA_KEPT, EVENT_FOUND_ON_DISK = "restore", "export", "data_kept", "found_on_disk"
+EVENT_RECIPE_SNAPSHOT = "recipe_snapshot"      # S6: the app kept a copy of the files of a recipe version the session was open on
 WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on an audit while the app has no input for initials (small point 3)
 
 
@@ -207,6 +208,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "data_analysis_recipe_id": recipe_id,
         "data_analysis_recipe_sha256": recipe_sha256,
         "recipe_sha256_seen": [recipe_sha256] if recipe_sha256 else [],
+        "recipe_snapshots": [],      # S6: one record per recipe version the app kept (`recipe_snapshot.keep`); the store file is shared by every session that kept the same version
         "main_data": {"data_hash": main_data_hash_of(files), "files": main},
         "metadata_versions": [],
         "current_metadata_version": None,
@@ -293,6 +295,22 @@ def note_recipe(register: dict, recipe_sha256: str, now: str | None = None) -> b
     if recipe_sha256 not in seen:
         seen.append(recipe_sha256)
     add_event(register, "recipe_change", now, old_sha256=old, new_sha256=recipe_sha256)
+    return True
+
+
+def snapshot_record(register: Mapping, recipe_sha256: str) -> dict | None:
+    """The record of the kept copy of the recipe version `recipe_sha256` (the hash of its file set), or None when the session has none of that version (S6)."""
+    return next((r for r in register.get("recipe_snapshots") or [] if isinstance(r, Mapping) and r.get("sha256") == recipe_sha256), None)
+
+
+def note_snapshot(register: dict, record: Mapping, now: str | None = None) -> bool:
+    """Record that the app kept a copy of the recipe version `record["sha256"]` for this session (`recipe_snapshot.keep` made `record`). Returns True when something was recorded; a version the
+    session already has a record for is not recorded twice. The event names the version and the number of files."""
+    if snapshot_record(register, record.get("sha256")) is not None:
+        return False
+    register.setdefault("recipe_snapshots", []).append(dict(record))
+    add_event(register, EVENT_RECIPE_SNAPSHOT, now, recipe_sha256=record.get("sha256"), files=record.get("files"),
+              detail=f"kept by the app: the {record.get('files')} file(s) of the recipe {record.get('recipe_id')}")
     return True
 
 

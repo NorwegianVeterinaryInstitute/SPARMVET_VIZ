@@ -21,7 +21,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (S5: store_root, stored_files_only_of, delete_session and delete_all_sessions also delete the copies only they used, write_store_index), class:DeletedCopies, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
-# consumes: app/modules/data_store.py (files_only_used_by, remove_unreferenced, write_index: the copies of the uploads, S5), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# consumes: app/modules/recipe_snapshot.py (take, keep: the copy of the recipe a session was open on, S6), app/modules/data_store.py (files_only_used_by, remove_unreferenced, write_index: the copies of the uploads, S5), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from app.modules import data_store
+from app.modules import recipe_snapshot
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
@@ -388,6 +389,7 @@ class SessionManager:
     # are not the ones an earlier session of the recipe was made on (`found_on_disk_notice` words it).
     created_register: bool = False
     found_on_disk: dict | None = None
+    snapshot_problem: str | None = None         # S6: why the app could not keep a copy of the recipe at the last `ensure_register` (None when it could, or had one); HOME tells it once
     index_write_problem: str | None = None      # S3: why `sessions/index.json` could not be written at the last scan (None when it could)
 
     def __init__(self, location_4: Path):
@@ -471,7 +473,8 @@ class SessionManager:
         return d
 
     def ensure_register(self, recipe_id: str, recipe_sha256: str, files: dict, *, prefer: str | None = None, recipe_name: str | None = None,
-                        source: str | None = None, intake: dict | None = None) -> dict | None:
+                        source: str | None = None, intake: dict | None = None,
+                        recipe_path: Path | None = None) -> dict | None:
         """The register of this recipe on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
 
         A session is the recipe on ONE main dataset (M727): the register is looked up by the recipe id and the hash of the main data, never by a content key; other main data is another
@@ -481,8 +484,13 @@ class SessionManager:
         S4: `source` (see `session_register.SOURCES`) and `intake` (what Data Import noted after an Apply that passed the check) say where each recorded file came from. When a NEW register is
         made, the files found are compared with the registers of the same recipe (the open one first): a file at the recipe's place that is not the one an earlier session was made on
         is `self.found_on_disk` (the caller tells the user) and an event `found_on_disk` is written into the NEW register (the earlier session is never touched). `self.created_register` says whether a register was made.
+
+        S6: with `recipe_path` (the recipe file the view runs, whose hash is `recipe_sha256`) the app keeps a copy of the files of this recipe version in the store and the register points to it
+        (`recipe_snapshots`), when the session has none of this version yet: a new session, a recipe edited since, and a session made before the app kept copies (its register gets the field
+        now: only a copy of the recipe whose files still make the hash the register records is ever kept). A copy that cannot be kept never stops the session: `self.snapshot_problem` says why.
         """
         self.created_register, self.found_on_disk = False, None
+        self.snapshot_problem = None
         if not self.writable:
             return None
         data_hash = sr.main_data_hash_of(files)
@@ -507,7 +515,7 @@ class SessionManager:
             if any(rec.get("stored") for rec in ((written.get("main_data") or {}).get("files") or {}).values()) or (sr.current_metadata(written) or {}).get("stored"):
                 self.write_store_index()
             self._look_for_changed_files(written, prefer, source, intake, files)
-            return written
+            return self._keep_recipe_snapshot(written, recipe_path, recipe_sha256)
 
         def change(reg: dict) -> bool:
             recipe_changed = sr.note_recipe(reg, recipe_sha256)
@@ -517,6 +525,21 @@ class SessionManager:
         if change(json.loads(json.dumps(register))):
             register, _ = sr.update_register(self.root / register["session_id"], change)
             self.write_store_index()
+        return self._keep_recipe_snapshot(register, recipe_path, recipe_sha256)
+
+    def _keep_recipe_snapshot(self, register: dict, recipe_path: Path | None, recipe_sha256: str) -> dict:
+        """S6: keep the copy of the recipe version `recipe_sha256` for this session when it has none (see `ensure_register`). Returns the register as it is now; never raises."""
+        if not (recipe_path and recipe_sha256) or sr.snapshot_record(register, recipe_sha256) is not None:
+            return register
+        from app.modules.error_notice import notice
+        try:
+            snapshot = recipe_snapshot.take(Path(recipe_path), recipe_sha256)
+            record = recipe_snapshot.keep(self.store_root, snapshot, register["data_analysis_recipe_id"], sr.now_iso())
+            register, _ = sr.update_register(self.root / register["session_id"], lambda reg: sr.note_snapshot(reg, record))
+            self.write_store_index()
+        except (recipe_snapshot.SnapshotError, OSError, sr.StaleRegister) as exc:
+            self.snapshot_problem = notice(f"The app could not keep a copy of the recipe {register.get('data_analysis_recipe_id')} for this session ({exc})",
+                                           "the session works as before; the copy is tried again the next time the recipe or the data is chosen. Without it this session cannot say what recipe it was saved on")
         return register
 
     def _look_for_changed_files(self, new_register: dict, prefer: str | None, source: str | None, intake: dict | None, files: dict) -> None:

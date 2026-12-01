@@ -235,6 +235,13 @@ The warning gives the place of the log of the ids (the file in your user folder)
 
 Every export holds the log (`id_log.yaml`). The README and the report say whether the warning was read in the app, or whether the log was only written automatically ("automatic, no user"). The export is never refused because a warning was not read. In a deployment that nobody opens (a static one) only a person who reads the logs can act on a mismatch of the ids.
 
+## The audit log and the decisions of the audit {#the-audit-log}
+
+Every export holds, at its top level, the **audit log** of the session: `audit_log.jsonl` (one record per line: a step added at a place, a step removed at a place, the session restored, the export itself; each record is chained to the one before by a hash, so an edit in the middle is found) and `audit_log.md`, its readable view, made from the file at each export (a summary, the steps with their state, the events in order; with no audit step it says plainly "NO AUDIT STEP WAS APPLIED in this session"). A record says what, why, where, who (the initials typed once in the app, **not checked**; "not recorded" when none) and when, the rows before and after, what the step reached, the warnings shown and that the place was "user verified - marked", and, for a condition, the ids of the removed samples (all of them). A step you only tried is not in the log. The hash of the last record is written in the README, in the view and in `effective_run.yaml` (block `audit_log`): keep it with the export, it is how you can tell later whether the end of the log was cut. The log can not show who typed the initials or that the computer's clock was right.
+
+For each **decision** (a step written at several places) `audit_steps.yaml` (`decisions`), the README and the report say the places where it is written and the places where it is not, with the rows before and after at each written place. A decision written at only some of its places is flagged **PARTIAL DECISION**: the tables and figures built from the places without the step still hold the rows it removes elsewhere, so they may disagree on the number of samples.
+
+
 ## Practical tip: keep your export bundle intact
 
 ::: {.callout-important}

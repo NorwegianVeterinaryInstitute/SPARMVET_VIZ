@@ -156,7 +156,7 @@ def test_apply_with_keys_still_saves_and_says_nothing(tmp_path):
     sid = seed_session(manager, tmp_path / "data")
     text = save_audit_session({"session_id": sid, "data_analysis_recipe_sha256": "a" * 64}, manager)
     assert text is None
-    assert list(manager.root.glob("*/audits/*/t3_*.json"))
+    assert list(manager.root.glob("*/audits/*/audit_*.json"))
 
 
 @pytest.mark.parametrize("current", [{}, {"data_analysis_recipe_sha256": "a" * 64}])

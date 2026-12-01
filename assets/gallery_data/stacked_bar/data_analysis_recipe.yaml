@@ -6,7 +6,7 @@ info:
   ui_label: Stacked Bar Chart
   description: >-
     Show absolute counts broken down by a second category. Useful for understanding both the total per primary category
-    and how sub-categories contribute to it. Common for isolate counts by species broken down by AMR class.
+    and how sub-categories contribute to it. Here: the recorded resistances of each species broken down by antibiotic class.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -30,12 +30,12 @@ analysis_groups:
         ui_label: Stacked Bar Chart
         description: >-
           Drawn with geom_col; x is species, y is count, fill is amr_class.
-        taxonomy: {family: Part-to-Whole, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: proportion,
+        taxonomy: {family: Part-to-Whole, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: frequency,
           sample_size: any}
         target_dataset: example
         mapping: {x: species, y: count, fill: amr_class}
         layers:
           - {name: geom_col, params: {}}
           - {name: position_stack, params: {}}
-          - {name: labs, params: {x: Species, y: Isolate Count, fill: AMR Class}}
+          - {name: labs, params: {x: Species, y: Recorded resistances (n), fill: Antibiotic class}}
           - {name: theme_minimal, params: {}}

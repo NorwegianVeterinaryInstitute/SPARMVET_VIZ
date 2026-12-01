@@ -3,10 +3,10 @@ spec_version: 1
 data_engine: python-polars
 plot_engine: python-plotnine
 info:
-  ui_label: Ridgeline Advanced
+  ui_label: Density in Stacked Panels
   description: >-
-    Visualizes densities across multiple categories. Excellent for comparing distributions side-by-side using vertical
-    faceting.
+    Draws one density curve for each group in its own panel, stacked vertically. The panels do not overlap, so this
+    is not a ridgeline plot.
   submission_date: '2026-04-10'
 data_schemas:
   example:
@@ -27,7 +27,7 @@ analysis_groups:
     description: The one plot of this example.
     plots:
       ridgeline_advanced:
-        ui_label: Ridgeline Advanced
+        ui_label: Density in Stacked Panels
         description: >-
           Drawn with geom_density; fill is species, x is growth_index.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Advanced, show: distribution,
@@ -37,4 +37,7 @@ analysis_groups:
         layers:
           - {name: geom_density, params: {alpha: 0.7}}
           - {name: facet_grid, params: {rows: species, scales: free_y}}
+          - {name: guide_none, params: {mapping: fill}}
+          - name: labs
+            params: {x: Growth index (arbitrary units), y: Density}
           - {name: theme_minimal, params: {}}

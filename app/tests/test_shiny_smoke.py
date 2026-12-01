@@ -223,7 +223,7 @@ class TestAppFeaturesMasking:
         """developer/qa app features: Gallery tab is visible in sidebar nav."""
         page.goto(shiny_app.url)
         page.wait_for_selector("#sidebar_nav", timeout=15_000)
-        expect(page.get_by_text("Gallery")).to_be_visible()
+        expect(page.locator("#sidebar_nav").get_by_role("tab", name="Gallery", exact=True)).to_be_visible()
 
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in ("pipeline-static",),
@@ -339,7 +339,7 @@ class TestAuditGate:
         stage_condition(page, "year", "gt", 2000)
         try_staged(page)
 
-        add_btn = page.locator("#trial_add")
+        add_btn = page.locator("button[id^='place_add_']")
         expect(add_btn).to_be_disabled(timeout=8_000)
         expect(page.locator(".spv-trial-add")).to_contain_text("Write a reason to add this step")
 

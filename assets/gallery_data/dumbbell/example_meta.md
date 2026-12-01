@@ -3,17 +3,21 @@
 > 📊 Comparison · 🔢 1 Numeric, 2 Categorical · 📈 Intermediate · ⚙️ geom_line · 🎯 change · 📏 any
 
 ### Suitability
-Shows change between two states (e.g. two time points) for multiple categories. The dumbbell shape (line + two dots) emphasises the direction and magnitude of change per group. More compact than two grouped bars.
+Shows change between two states (e.g. two time points) for several categories. The dumbbell shape (line + two dots) emphasises the direction and size of the change for each group, and is more compact than two grouped bars.
 
 ### Data Schema
 | Column | Type | Description |
 |--------|------|-------------|
 | species | Categorical | Organism (y-axis) |
-| year_label | Categorical | Time point label (determines dot colour) |
-| resistance_rate | Numeric | Rate at each time point |
+| year_label | Categorical | The two years, read as text so that each year gets its own colour |
+| resistance_rate | Numeric | Resistant isolates (%) at each time point |
 
 ### Interpretation
-The length of each "dumbbell" is the change between the two time points. Longer = bigger change. Consistent rightward shift = universal increase. Uses `group=species` to connect the two points per species with a grey line.
+The length of each dumbbell is the change between the two years, in percentage points. A longer line is a bigger change. No number of isolates and no interval is shown, so small changes may be chance.
+`group=species` joins the two points of a species with a grey line. The species are in alphabetical order, not in order of change.
+
+### About the data
+The data are invented for this example; no number here is a measurement. The year column is read as text (`type: String`): as a number it drew a continuous colour scale, which is wrong for two time points. Made by `assets/scripts/gallery_synthetic_data.py` (the values are written in the script).
 
 ### R Graph Gallery
 [Dumbbell Chart](https://r-graph-gallery.com/lollipop-plot.html)

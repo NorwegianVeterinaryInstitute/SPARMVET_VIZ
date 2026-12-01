@@ -21,6 +21,8 @@ from pathlib import Path
 from shiny import reactive, render, ui
 from shiny.types import SilentException
 from app.modules.recipe_start import recipe_choice
+from app.modules import audit_log
+from app.modules.audit_log_use import record_restored
 from app.modules.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.session_manager import (
@@ -536,6 +538,7 @@ def define_session_server(input, output, session, *,
         ui.modal_show(ui.modal(
             ui.p("Delete this session? It cannot be undone."),
             ui.p(ui.tags.strong(shown), class_="mb-0 text-break"),
+            ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),            # D-0683: the audit log goes with the session, and the confirmation says so
             _copies_block(copies, "only this session used them"),
             title="Delete session?",
             easy_close=True,
@@ -588,6 +591,7 @@ def define_session_server(input, output, session, *,
             copies = []
         ui.modal_show(ui.modal(
             ui.p(f"This permanently deletes all {count} saved session(s). This cannot be undone."),
+            ui.p(audit_log.delete_notice(""), class_="text-muted spv-text-sm"),            # D-0683
             _copies_block(copies, "only these sessions used them"),
             title="Delete all sessions?",
             easy_close=True,
@@ -836,6 +840,9 @@ def define_session_server(input, output, session, *,
                 notification_log.set(saved_log)
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
                             save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}))
+            log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
+            if log_warning:
+                _notify(log_warning, type="warning", duration=10)
             _notify(
                 f"✅ Session restored ({latest.get('saved_at','')[:16]}). "
                 f"{len(t3_ghosts)} save(s) available for this batch.",

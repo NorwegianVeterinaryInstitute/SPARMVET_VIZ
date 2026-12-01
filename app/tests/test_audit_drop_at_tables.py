@@ -16,7 +16,7 @@ What the design expects (and what is tested), on the demo `1_test_data_ST22_dumm
 - a column that a later step needs and the rule does not refuse: the trial says plainly that the step cannot run (a plain sentence, never a crash) and nothing can be added;
 - several places: each has its effect; a place where the column is not there is named and nothing is tried;
 - the audit copy applies the drop at the table (the audit recipe holds `polars_drop` at the end of that tier with the reason), the export writes the audited table file without the column and lists the
-  step in `t3_steps.yaml`.
+  step in `audit_steps.yaml`.
 
 Mutation index (each seen failing): MUTATION D1 `DROP_PLACE_PREFIXES` is `("T3:",)` again; MUTATION D2 `_try_drop` does not call the rule (`recipe_raw` ignored).
 
@@ -232,7 +232,7 @@ def test_the_export_writes_the_audited_table_without_the_column_lists_the_step_a
     original, audited = tsv(members, "U/T1_data.tsv"), tsv(members, "U/T1_data_audited.tsv")
     assert "weight" in original.columns and audited.columns == [c for c in original.columns if c != "weight"] and audited.height == original.height, (original.columns, audited.columns)
     assert sorted(n for n in members if n.endswith("_audited.tsv")) == ["U/T1_data_audited.tsv"], "only the table of the place has an audited file"
-    record = yaml.safe_load(members["t3_steps.yaml"])
+    record = yaml.safe_load(members["audit_steps.yaml"])
     step = record["steps_by_place"][0]
     assert (step["written_at"], step["action"], step["column"], step["reason"]) == ("T1:U", "drop_column", "weight", "weight is not needed")
     recipe = yaml.safe_load(members["audit_recipe/tiny_audited.yaml"])

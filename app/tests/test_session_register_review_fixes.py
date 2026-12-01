@@ -74,7 +74,7 @@ def test_a_save_of_other_main_data_is_refused_at_restore_and_nothing_is_applied(
     """MUTATION R3 fails here: the register says one data, the save says another (a file moved by hand between audits)."""
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     screen.manager.write_t3_ghost(KEY, [a_step(reason="x")], {})
-    save = next((screen.manager.root / KEY).glob("audits/*/t3_*.json"))
+    save = next((screen.manager.root / KEY).glob("audits/*/audit_*.json"))
     data = json.loads(save.read_text())
     data["main_data_hash"] = "f" * 64
     save.write_text(json.dumps(data))
@@ -91,7 +91,7 @@ def test_a_save_of_other_main_data_is_refused_at_restore_and_nothing_is_applied(
 def test_a_save_with_no_data_hash_is_refused_too(tmp_path, monkeypatch):
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     screen.manager.write_t3_ghost(KEY, [a_step(reason="x")], {})
-    save = next((screen.manager.root / KEY).glob("audits/*/t3_*.json"))
+    save = next((screen.manager.root / KEY).glob("audits/*/audit_*.json"))
     data = json.loads(save.read_text())
     del data["main_data_hash"]
     save.write_text(json.dumps(data))

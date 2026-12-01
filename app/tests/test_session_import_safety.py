@@ -428,7 +428,7 @@ def test_a_zip_with_saves_but_no_register_is_refused_and_nothing_is_written(tmp_
     sm = SessionManager(tmp_path / "user")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        z.writestr(f"{KEY}/t3_20261128.json", json.dumps({"schema_version": SESSION_FORMAT_VERSION, "audit_pipeline": []}))
+        z.writestr(f"{KEY}/audit_20261128.json", json.dumps({"schema_version": SESSION_FORMAT_VERSION, "audit_pipeline": []}))
     for mode in (None, "keep_both", "replace"):
         with pytest.raises(SessionImportRefused, match="no session.json"):
             sm.import_session_zip(buf.getvalue(), limits=BIG, on_exists=mode)

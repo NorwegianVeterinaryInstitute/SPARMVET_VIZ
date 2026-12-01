@@ -36,7 +36,7 @@ def _put_steps(home, *reasons):
 
 
 def _saves(home, session_id):
-    return sorted((home.manager.root / session_id).glob("audits/*/t3_*.json"))
+    return sorted((home.manager.root / session_id).glob("audits/*/audit_*.json"))
 
 
 def _reasons(path):

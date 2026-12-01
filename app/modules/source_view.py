@@ -1,0 +1,45 @@
+"""A source table opened from "Path of the data" to be SEEN, read-only (HOME-SOURCE-TABLE-READONLY-1; D-0842, D-0860, D-0632; pure code, no Shiny).
+
+The original file of a table is the node `DS:<table>` of the recipe graph. It is never a place where an audit step can be written (`RecipeGraph.places()` leaves it out, and
+`chosen_places_problem` refuses it), it is not a node of the lineage drawing, and it is never in the audit copy or the export of audit places. In Audit mode the user may
+SHOW it: it becomes the shown item like any place, its table is the file as read (`audit_place_view.table_for`, tier "Source"), and the screen says plainly that no audit step
+can be written there. This module holds the words and the two small rules around that, so that they can be tested without a browser.
+
+PROVISIONAL (the builder's choices; no ledger line decides them): all the words; that the source file of the metadata table can be shown too (it is only seen, no step is
+written there: D-0632 is about places for steps); that the entry is a list of buttons under the lineage map ("Source files (read-only)"), not dots on the map.
+"""
+from __future__ import annotations
+
+from typing import List, Optional, Tuple
+
+from utils.recipe_graph import RecipeGraph
+
+SOURCE_PREFIX = "DS:"
+
+PANEL_TITLE = "Source files (read-only)"
+PANEL_NOTE = ("The file of a table as it is read, before any step of the recipe. You can look at it here; "
+              "no audit step can be written at a source file.")                                     # PROVISIONAL words
+BAND_LINE = "This is the file as read, before any step of the recipe. No audit step can be written here."   # PROVISIONAL words
+TRY_REFUSAL = ("The item shown is a source file, read-only: no audit step can be written there. "
+               "Show a table (T1 or T2) or the Result data (T3) of a plot, then try the step. Nothing was tried.")   # PROVISIONAL words
+TITLE_TAG = "source file, read-only"                                                                 # PROVISIONAL words
+
+
+def is_source_place(place: Optional[str]) -> bool:
+    """True for the id of a source file node (`DS:<table>`)."""
+    return bool(place) and str(place).startswith(SOURCE_PREFIX)
+
+
+def source_entries(graph: RecipeGraph) -> List[Tuple[str, str]]:
+    """The source files that can be shown: (node id, table id) in graph order. Every original table of the recipe, the metadata's included (it is only seen)."""
+    return [(nid, graph.node(nid).name) for nid in graph.nodes() if is_source_place(nid)]
+
+
+def try_refusal(shown_place: Optional[str]) -> Optional[str]:
+    """The one plain sentence that Try gives when the item shown is a source file; None otherwise. To be called by the step bar / the trial before any trial is computed."""
+    return TRY_REFUSAL if is_source_place(shown_place) else None
+
+
+def source_name(table: str) -> str:
+    """The name of a shown source file, for the title and the band."""
+    return f"{table} ({TITLE_TAG})"

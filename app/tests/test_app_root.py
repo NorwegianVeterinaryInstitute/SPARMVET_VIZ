@@ -50,7 +50,7 @@ def test_only_what_is_missing_is_created(tmp_path):
     shutil.rmtree(app_folder(user, "logs"))
     (app_folder(user, "tables") / "T.parquet").write_bytes(b"x")
     report = build_app_root(user)
-    assert report.created == ["logs", "logs/id_logs"] and app_folder(user, "id_logs").is_dir()
+    assert report.created == ["logs", "logs/id_logs", "logs/audit_logs"] and app_folder(user, "id_logs").is_dir() and app_folder(user, "audit_logs").is_dir()
     assert (app_folder(user, "tables") / "T.parquet").read_bytes() == b"x"
     assert "logs/id_logs" in report.text()
 

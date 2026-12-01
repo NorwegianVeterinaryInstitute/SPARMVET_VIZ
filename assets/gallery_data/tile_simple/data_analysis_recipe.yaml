@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: Tile Simple
   description: >-
-    The 'Interaction Matrix'. Visualizes relationships between two categories using color intensity.
+    Shows one value for each pair of two categories as a colour: here the mean growth index of the isolates of a species and an antibiotic class.
   submission_date: '2026-04-10'
 data_schemas:
   example:
@@ -20,7 +20,14 @@ data_schemas:
       species: {type: String}
       amr_class: {type: String}
       growth_index: {type: Float64}
-    tier1: {steps: []}
+    tier1:
+      steps:
+        - action: polars_group_by
+          by: [species, amr_class]
+          maintain_order: true
+          named_aggs:
+            mean_growth_index: pl.col('growth_index').mean()
+            isolates: pl.len()
 plot_defaults:
   theme: theme_bw
 
@@ -32,10 +39,13 @@ analysis_groups:
       tile_simple:
         ui_label: Tile Simple
         description: >-
-          Drawn with geom_tile; fill is growth_index, x is species, y is amr_class.
-        taxonomy: {family: Correlation, pattern: '1 Numeric, 2 Categorical', difficulty: Simple, show: relationship,
+          Drawn with geom_tile; fill is mean_growth_index (the mean of each species and class, made in tier 1), x is species, y is amr_class; the number in each tile is the number of isolates.
+        taxonomy: {family: Comparison, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: comparison,
           sample_size: any}
         target_dataset: example
-        mapping: {fill: growth_index, x: species, y: amr_class}
+        mapping: {fill: mean_growth_index, x: species, y: amr_class, label: isolates}
         layers:
           - {name: geom_tile, params: {}}
+          - {name: geom_text, params: {color: black, size: 11}}
+          - name: labs
+            params: {x: Species, y: Antibiotic class, fill: Mean growth index (arbitrary units)}

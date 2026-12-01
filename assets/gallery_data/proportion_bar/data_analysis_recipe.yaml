@@ -5,9 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Proportion Bar Chart
   description: >-
-    Compare the proportional composition across groups when total counts vary and the relative share matters more
-    than absolute values. Ideal for showing AMR class distribution profiles across species regardless of collection
-    size.
+    Compare the composition of the recorded resistances across groups when the total counts differ and the share
+    matters more than the absolute count.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -38,5 +37,5 @@ analysis_groups:
         layers:
           - {name: geom_col, params: {}}
           - {name: position_fill, params: {}}
-          - {name: labs, params: {x: Species, y: Proportion, fill: AMR Class}}
+          - {name: labs, params: {x: Species, y: Share of recorded resistances, fill: Antibiotic class}}
           - {name: theme_minimal, params: {}}

@@ -143,10 +143,10 @@ def test_the_panel_without_a_collision_has_no_notice(tmp_path, monkeypatch):
 def test_a_zip_whose_t3_file_holds_another_key_is_refused_and_nothing_is_written(tmp_path):
     sm = SessionManager(tmp_path / "user")
     members = [(f"{KEY_A}/session.json", json.dumps({"session_id": KEY_A, "data_analysis_recipe_id": "t", "schema_version": SESSION_FORMAT_VERSION})),
-               (f"{KEY_A}/t3_20261118T000000.json", json.dumps({"session_id": KEY_B, "schema_version": SESSION_FORMAT_VERSION}))]
+               (f"{KEY_A}/audit_20261118T000000.json", json.dumps({"session_id": KEY_B, "schema_version": SESSION_FORMAT_VERSION}))]
     before = _tree(sm.root) if sm.root.exists() else []
     with pytest.raises(SessionImportRefused) as err:
         sm.import_session_zip(_zip_of(members), limits=BIG)
-    assert f"{KEY_A}/t3_20261118T000000.json" in str(err.value) and KEY_B in str(err.value) and "nothing was written" in str(err.value)
+    assert f"{KEY_A}/audit_20261118T000000.json" in str(err.value) and KEY_B in str(err.value) and "nothing was written" in str(err.value)
     assert (_tree(sm.root) if sm.root.exists() else []) == before
     assert not sm.root.exists() or not [p for p in sm.root.iterdir()]

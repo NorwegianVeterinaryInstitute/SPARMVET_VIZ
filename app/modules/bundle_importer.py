@@ -218,7 +218,10 @@ def import_bundle(zip_bytes: bytes, *, bootloader) -> ImportResult:
 
         # AUDIT-RAWYAML-REMOVE-1: a bundle whose audit record holds a step the app cannot apply is refused before anything is written.
         from app.modules.renamed_keys import refused_audit_step_problem
-        for steps_name in (n for n in names if n.endswith("/t3_steps.yaml") or n == "t3_steps.yaml"):
+        old_names = [n for n in names if n.endswith("/t3_steps.yaml") or n == "t3_steps.yaml"]
+        if old_names:      # D-0823: the file of the audit steps is `audit_steps.yaml` now; a bundle with the older name was made by an older app and is refused as a whole, not read
+            raise BundleImportError(f"This bundle holds {old_names[0]}, the audit record of an older version of the app (it is called audit_steps.yaml now). It is not read: nothing was imported. Export the session again with this version.")
+        for steps_name in (n for n in names if n.endswith("/audit_steps.yaml") or n == "audit_steps.yaml"):
             record = yaml.safe_load(zf.read(steps_name).decode()) or {}
             problem = refused_audit_step_problem(record.get("steps_by_place") or [], f"The bundle's {steps_name}", type_key="action", flat=True, list_name="steps_by_place")
             if problem:

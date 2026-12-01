@@ -567,9 +567,9 @@ def test_restore_does_not_change_the_saved_file(tmp_path, monkeypatch):
     async def scenario():
         s = Screen(tmp_path, monkeypatch, raw=REAL)
         s.write(SAVED)
-        before = sorted(p.read_bytes() for p in (tmp_path / "user").rglob("t3_*.json"))
+        before = sorted(p.read_bytes() for p in (tmp_path / "user").rglob("audit_*.json"))
         await s.restore()
-        assert sorted(p.read_bytes() for p in (tmp_path / "user").rglob("t3_*.json")) == before
+        assert sorted(p.read_bytes() for p in (tmp_path / "user").rglob("audit_*.json")) == before
     asyncio.run(scenario())
 
 

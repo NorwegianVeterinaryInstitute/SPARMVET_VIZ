@@ -39,3 +39,23 @@ def test_the_gallery_app_files_hold_no_copy_of_the_taxonomy_terms():
 def test_the_sidebar_mounts_the_slot_for_the_left_out_examples():
     from app.modules.gallery_viewer import GalleryViewer
     assert 'id="gallery_left_out_notice"' in str(GalleryViewer().build_sidebar_ui())
+
+
+def test_the_two_new_tag_values_are_read_by_the_taxonomy_and_listed_in_the_filter(tmp_path):
+    """D-0896: the pattern "2 Categorical" and the show value "comparison" are in the vocabulary, the cheat sheet, the shipped index and the filter panels."""
+    import json
+
+    from viz_gallery.taxonomy import example_taxonomy, filter_panels
+    from utils.config_loader import ConfigManager
+    terms = spec()["gallery"]["terms"]
+    assert "2 Categorical" in terms["pattern"] and "comparison" in terms["show"]
+    cheatsheet = (ROOT / "assets/gallery_data/TAXONOMY_CHEATSHEET.md").read_text()
+    assert "| `2 Categorical` |" in cheatsheet and "| `comparison` |" in cheatsheet
+    index = json.loads((ROOT / "assets/gallery_data/gallery_index.json").read_text())
+    pivot = index["pivot"]
+    assert pivot["by_pattern"]["2 Categorical"] == ["bar_simple"]
+    assert {"bar_grouped", "tile_simple"} <= set(pivot["by_show"]["comparison"])
+    panels = {panel["axis"]: panel["choices"] for panel in filter_panels(pivot)}
+    assert "2 Categorical" in panels["pattern"] and "comparison" in panels["show"]
+    recipe = ConfigManager(str(ROOT / "assets/gallery_data/bar_simple/data_analysis_recipe.yaml")).raw_config
+    assert example_taxonomy(recipe)["pattern"] == "2 Categorical"

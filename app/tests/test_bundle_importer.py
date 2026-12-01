@@ -460,3 +460,16 @@ def test_an_older_session_folder_does_not_stop_the_import_and_is_not_touched(tmp
     result = import_bundle(zb, bootloader=bl)
     assert result.session_id != key and (bl.get_app_folder("sessions") / result.session_id / "session.json").exists()
     assert old.read_bytes() == old_bytes
+
+
+def test_a_bundle_with_the_old_name_of_the_audit_record_is_refused_not_read():
+    """D-0823: `t3_steps.yaml` became `audit_steps.yaml`; a bundle that holds the older name was made by an older app and is refused as a whole (MUTATION: the importer reads it as before)."""
+    import io
+    import zipfile
+    from app.modules.bundle_importer import BundleImportError, import_bundle
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zf:
+        zf.writestr("b/effective_run.yaml", "data_batch_hash: x\n")
+        zf.writestr("b/data_analysis_recipes/t3_steps.yaml", "steps_by_place: []\n")
+    with pytest.raises(BundleImportError, match="audit record of an older version"):
+        import_bundle(buffer.getvalue(), bootloader=None)

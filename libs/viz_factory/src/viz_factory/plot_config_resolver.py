@@ -1,11 +1,11 @@
 # engine: python-plotnine (the plot settings cascade on plain dicts; it imports no plotnine and imports pandas only inside a function, for column type checks)
 # @deps
-# provides: function:resolve_plot_config, function:compute_optimisation_layer,
+# provides: function:resolve_plot_config, function:compute_optimisation_layer, function:default_titles, constant:TITLED_AESTHETICS,
 #           function:_dedupe_layers, constant:_BUILTIN_DEFAULTS,
 #           function:normalise_plot_spec, function:serialise_plot_spec, function:unknown_spec_keys, function:spec_key_names,
 #           function:layers_have_random (REPRO-SEED-2), function:recipe_pins_random_state (REPRO-RESHUFFLE-1),
 #           function:resolve_layer_seeds, function:apply_pin_to_layers, function:fixed_seed_of, class:LayerSeed (SEED-HOLDS-1)
-# consumes: libs/utils/src/utils/errors.py (VisualizationError — hard error on legacy keys), libs/utils/src/utils/recipe_check.py (plot_keys: the entry keys and the content keys of a plot entry; plot_defaults_keys: the allowed and the removed keys of plot_defaults)
+# consumes: libs/utils/src/utils/display_names.py (readable_name: the rule for default titles), libs/utils/src/utils/errors.py (VisualizationError — hard error on legacy keys), libs/utils/src/utils/recipe_check.py (plot_keys: the entry keys and the content keys of a plot entry; plot_defaults_keys: the allowed and the removed keys of plot_defaults)
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py,
 #              libs/viz_factory/tests/test_plot_config_resolver.py,
 #              libs/viz_factory/tests/test_plot_spec_roundtrip.py
@@ -432,6 +432,36 @@ def serialise_plot_spec(canonical: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Default axis and legend titles (D-0892)
+# ---------------------------------------------------------------------------
+
+# The aesthetics that have an axis or a legend title. `group`, `label`, `sample` and the interval ends (ymin, ymax, xend ...) have none.
+TITLED_AESTHETICS = ("x", "y", "color", "colour", "fill", "size", "shape", "alpha", "linetype", "stroke")
+
+
+def default_titles(mapping: dict) -> dict:
+    """`{aesthetic: title}` for each mapped aesthetic whose readable title differs from the column name (D-0892).
+
+    When a recipe writes no title for an axis or a legend, plotnine shows the column name as it is ("mean_resistance"); the factory
+    shows the column name with its underscores written as spaces ("mean resistance"), the same rule as `utils.display_names`. Only TITLES
+    change: tick values, legend entries and facet labels are data and are never rewritten, and the names of the columns are not touched.
+    A title the author writes (a `labs`, `xlab`, `ylab` or `ggtitle` layer, a scale `name`, a guide `title`, the spec's `labels` block)
+    always wins: `VizFactory.render` applies these defaults first and everything the author writes comes after them.
+    A column whose name holds no underscore needs no entry: plotnine already shows its name. A mapping value that is not text is left alone.
+    """
+    from utils.display_names import readable_name
+    titles: dict = {}
+    for aesthetic in TITLED_AESTHETICS:
+        column = mapping.get(aesthetic)
+        if not isinstance(column, str):
+            continue
+        title = readable_name(None, column)
+        if title != column:
+            titles[aesthetic] = title
+    return titles
+
+
+# ---------------------------------------------------------------------------
 # L3 — Optimisation layer
 # ---------------------------------------------------------------------------
 
@@ -442,8 +472,7 @@ def compute_optimisation_layer(
 ) -> list[dict]:
     """Compute visual-only L3 optimisation layers from data characteristics.
 
-    Currently implements axis text auto-adjustment (same logic as the legacy
-    _auto_adjust_axis_labels() in viz_factory.py — preserved verbatim).
+    Currently implements the axis text auto-adjustment (size, rotation and alignment of the tick text; never a title).
 
     Returns a list of element_text layer dicts.  These are positioned at L3
     and will be overridden by any matching L4/L5 element_text layers via dedup.

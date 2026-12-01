@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-12-01 (coordinator's restructure: blocking questions on top, in the order the build needs them; duplicates removed; answered lists and deferred list kept; the ledger line D-0895 (all big HOME and GALLERY changes before the demo) is applied to every item below). Earlier refreshes, newest first: 2026-12-01 (scribe: H-10, H-11, H-12 added from the builder reports of branch task/lane-r-checks and task/gallery-review; H-9 added from study b65bd282, D-0887; Q-039 answered, D-0894; H-1 to H-8 answered, D-0886 to D-0893; D-1 answered, D-0882); 2026-11-30 (Eve's second and first answers, D-0837 to D-0868 and D-0870 to D-0879); 2026-11-29 (answers D-0742 to D-0835 and D-0775 to D-0801); 2026-11-28 (D-0742 to D-0749 and the first questions).
+Owner: the coordinator. Last refreshed: 2026-12-01 (scribe: Eve's answers to the Blocking list, items 1 to 11, recorded D-0896 to D-0913; coordinator's restructure: blocking questions on top, in the order the build needs them; duplicates removed; answered lists and deferred list kept; the ledger line D-0895 (all big HOME and GALLERY changes before the demo) is applied to every item below). Earlier refreshes, newest first: 2026-12-01 (scribe: H-10, H-11, H-12 added from the builder reports of branch task/lane-r-checks and task/gallery-review; H-9 added from study b65bd282, D-0887; Q-039 answered, D-0894; H-1 to H-8 answered, D-0886 to D-0893; D-1 answered, D-0882); 2026-11-30 (Eve's second and first answers, D-0837 to D-0868 and D-0870 to D-0879); 2026-11-29 (answers D-0742 to D-0835 and D-0775 to D-0801); 2026-11-28 (D-0742 to D-0749 and the first questions).
 
 Rule (coordinator, 2026-12-01): before a question is added here, the ledger and the answered lists below are searched for it; each new question names the ledger lines checked (or "none found").
 
@@ -14,6 +14,8 @@ How a question is written: What (what the user sees first), Options (with pros a
 
 Rule for this list (coordinator, 2026-12-01, ledger D-0895): all big HOME and GALLERY changes are built before the demo (Tuesday 2026-12-08); the fall-back is the tag `demo-1-minimum`. So "before or after the demo" is no longer asked: a question blocks when its CONTENT is not decided. Until you answer, the build goes on with the recommendation, marked PROVISIONAL. The audit batch has no open question (D-0886). Order: what the build needs first.
 
+@eve : what we can do now is all in home and gallery - Blueprint and LAB remain defered. 
+
 Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-0771, D-0801, D-0830, D-0842, D-0844, D-0854, D-0860, D-0862, D-0882, D-0887, D-0888, D-0889, D-0892, D-0895.
 
 ### 1. H-10. Stored files of two recipes (D-0771)
@@ -21,93 +23,34 @@ Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-
 - **Options.** a. The recipe id in the file name, as your decision D-0771 says (about 30 code places and 300 test places; old files removed at the first opening). b. One sub-folder per recipe (fewer changes, same separation; differs from your wording).
 - **Recommendation.** a. It is built as a unless you say b.
 - **Waits for it.** The build of the stored file names (after the audit batch is merged).
+- Answer in chat: not a session problem; stored tables are a cache rebuilt from the data; option a built (branch task/stored-files-per-recipe) — keep a?
+- Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-@eve:
+@eve: Question : is it not a session problem ? We need to ensure that there is a mechanism that prevent deleting stored files that are shared by recipes. Which means we should should have a mechanism (at a minimum a warning) so that deletion only deletes files that are not necessary to other recipes - my thoughts are that the solution is a the session level - that the session delete files that are specific to this session and and  keeps files that are used by other sessions. Or did I missunderstadn the problem ? 
 
-### 2. H-9. Following a full join in "Path of the data" (study `.claude/design/studies/full_join_follow/study.md`)
-- **What.** "Path of the data" cannot follow a full join: the other table's key shows red. No demo recipe uses a full join.
-- **Questions.** (1) Follow a full join only when the recipe writes `coalesce: true` (one id column), and also follow a right join? (yes / no) (2) A sample removed from only one table before a full join keeps its row in the joined table, with empty values there. Should the app warn? (yes / no; touches D-0499 and D-0501)
-- **Recommendation.** Yes to both.
-- **Waits for it.** The full-join build.
-
-@eve:
-
-### 3. Read-only source files in Audit mode (D-0842; built on branch task/source-readonly, in review)
-- **What.** Under the lineage map, a list "Source files (read-only)" with one Show button per original table. Show opens the file as read; the screen says no audit step can be written there. The metadata's source file is in the list too.
-- **Questions.** (a) A list of Show buttons, not dots on the map: fine? (b) The metadata's source file may be viewed (only viewed; it is never a place for a step, D-0632): fine?
-- **Recommendation.** Yes to both: the map stays as it is, and seeing the metadata as read helps checking it.
-- **Waits for it.** The merge of the read-only source files.
-
-@eve:
-
-### 4. Q-050 d. What the colours of the map show first
-- **What.** The map colours today say the tier (grey T1, blue T2, green result). The legend under the map now explains them. Other colours were proposed: risky places, steps that can be followed.
-- **Options.** a. Keep the tier colours, with the legend. b. Colour the risky places first (for example a place where a step would reach many plots). c. Colour the places that hold an audit step.
-- **Recommendation.** a for the demo; b and c are ideas without a decided rule.
-- **Waits for it.** The map colours.
-
-@eve:
-
-### 5. Q-050 f. The range line of the filter dialog on unusual columns
+### 2. Q-050 f. The range line of the filter dialog on unusual columns
 - **What.** Beside the value boxes the dialog shows the range of the column. An empty decimal column shows "0.0 to 1.0" (a range that does not exist); a column with one value only is shown widened around it.
 - **Options.** a. Say it plainly: "no values" for an empty column, "all values are X" for a constant column. b. Leave as built.
 - **Recommendation.** a.
 - **Waits for it.** The range line fix.
+- Use case in chat: an all-empty column shows "0.0 to 1.0", a one-year column shows "2018.5 to 2019.5"; fix the text only (yes/no)?
+- Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-@eve:
+@eve: ok - will that ever exist ? what would that change for the selection process - if all the range is fixed value is not the range value-value ? or missing-missing ? I do not understand what is the use case problem. 
 
-### 6. H-12. Gallery review (D-0892)
-- **What.** All 34 examples have readable labels, corrected guidance texts (each says the data are invented) and, for 10, corrected data. The pictures are applied and merged into dev (D-0895); you check them on the compare page `.claude/worktrees/gallery-review/tmpAI/gallery_review/compare.html` (old and new picture, the changes, each sentence old and new). Any picture can be reverted.
-- **Questions.** (a) Any example to revert? (list, or none) (b) The data contract: an example's table must equal its data file read plainly, so the fixes went into the data files (a day number instead of a date; tile means computed in advance) and not into recipe steps. Keep it, or allow recipe steps in Gallery examples (a design change)? (c) Add three tag values to the tag list: the pattern "2 Categorical" (bar_simple) and the show value "comparison" (bar_grouped, tile_simple)? (d) A log2 axis for the MIC box and violin examples (only the statistician proposed it; on a plain axis the violins look flat)?
-- **Recommendation.** (a) none, after your look; (b) keep; (c) yes; (d) yes, as already done in beeswarm_sina.
-- **Also.** Plots without a title layer, in HOME too, now show column names with spaces instead of underscores.
+### 3. Lineage map scheme: cases to confirm
+- The coordinator lists the cases in chat (2026-12-01): the colour of the source files (green in item 3, grey in item 4), the plot figure as a non-editable place, and the reading of "red" (a place where the lineage cannot be followed). Recorded: D-0898 (the scheme) and D-0899 (the metadata). Waits for her yes or changes.
+- Open points of the coordinator (short): (a) the colour of the source files: her item said green, her later item said grey; grey is built. (b) "built from the selected place": proposal keep a ring, another shade. (c) a T2 no plot reads: proposal grey. (d) a table no plot reads: green. (e) a place holding an audit step keeps its "*" mark.
+- Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-@eve:
+### 4. Gallery info view: which fields
+- Recorded: D-0902 (the info view is wanted). What to show (whom to contact and the information needed) is NOT decided. Waits for her list of fields.
+- Proposal: name, short description, contact, submission date, link to the source.
+- Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-### 7. H-11. The virulence bar plot (D-0889, built on branch task/lane-r-checks)
-- **What.** The bar plot now counts genes per sample (one row per sample), not rows. Pictures: `tmpAI/reports/virulence_bar_before.png` and `virulence_bar_after.png`.
-- **Questions.** (a) No colour by gene any more: fine? (b) The genes are joined with ", " in alphabetical order: fine? (c) Only the 11 genes of the APEC/STEC list are counted (48 in the file; no sample dropped in the demo); the plot description says so: fine? (d) The one-row-per-sample form is made only for the bar plot. Making the virulence table itself one row per sample before the join would break the gene heatmap (one row per gene). Keep as built?
-- **Recommendation.** Yes to all four.
-- **Waits for it.** Nothing blocks the merge; your answer can change it later.
-
-@eve:
-
-### 8. The demo recipes
-- **FIG-1. Figshare start tab.** The figshare demo opens on its first tab, "Plot A Phenotype Bar". The cheatsheet tells you to open the tab "Plot C" yourself. Should the app open directly on Plot C? Options: a. yes (the deployment names the tab to open first; a small change); b. no, you click the tab. Recommendation: b, it is one click and needs no new setting.
-- **CGM-1. cgMLST recipe** (`assets/demo_recipes/cgmlst_hamming.yaml`). (a) No entity id is declared (a pair has two isolates, and one declared key would miss the second), so "remove from all the data" is not offered for isolates. Fine for the demo? Recommendation: yes. (b) An isolate with no count of missing alleles would fall in a category "missing" that the plot's axis does not show, so it would vanish silently. It cannot happen on your two data sets. Add "missing" to the axis? Recommendation: yes. (c) The title of plot a1, "Number of isolates per category of missing alleles", is PROVISIONAL: keep or give yours.
-
-@eve:
-
-### 9. D-2. Isolate1 and Isolate2 under one column "Isolate" (confirm)
-- **What.** The two isolate columns, with their typed and missing alleles, sit under one column "Isolate". Built without a new action: the two columns are concatenated into a list, then exploded (`assets/demo_recipes/cgmlst_hamming.yaml`, merged 3a242fd2).
-- **Options.** Built this way, without a new action (yes). Or ask for the new action (a).
-- **Recommendation.** Yes.
-- **Waits for it.** Your yes, to close the cgMLST shape.
-
-@eve:
-
-### 10. D-3. The public home for the community part of session 2
-- **What.** Which repository is the public home for the community part of demo session 2: your fork, or the Norwegian Veterinary Institute repository?
-- **Why it matters.** It decides where the community can see and use the work, and who must accept changes.
-- **Options.**
-  - a. Your fork. Pro: you control it now. Con: less visible to the institute's community.
-  - b. The Norwegian Veterinary Institute repository. Pro: the community's own place. Con: it needs their agreement, and it is not ours to change alone.
-- **Recommendation.** None yet from the coordinator. This is your choice.
-- **Waits for it.** The plan of demo session 2 and what is shown there.
-
-@eve:
-
-### 11. D-4. A contributing guide, issue templates and automatic tests before the demo
-- **What.** Today the repository has a license (Apache-2.0), but no contributing guide, no issue templates and no automatic tests on GitHub.
-- **Why it matters.** The community part of demo session 2 shows how others can contribute.
-- **Options.**
-  - a. A short contributing guide and two issue templates (bug, request) before the demo; automatic tests after the demo. Pro: small, visible, low risk. Con: tests come later.
-  - b. All three before the demo. Pro: complete. Con: more work in the last week.
-  - c. Nothing before the demo; all three after. Pro: no work now. Con: the demo shows none of it.
-- **Recommendation.** a.
-- **Waits for it.** The last-week plan (Q-050 in the answered list below).
-
-@eve:
+### 5. H-11. Virulence: the per-sample form and its tier (D-0905, D-0906)
+- Virulence: keep the per-sample form in the bar plot's own tier 3 (as built), or move it to tier 2 so other plots can share it?
+- Coordinator's answer in chat 2026-12-01; awaits her reply.
 
 ## Not blocking
 
@@ -128,6 +71,19 @@ The build goes on. Your answer can change the words later.
 - **Q-040. Limits of the test machine: confirm the rules.** `.claude/workflows/eve-test-env.md` (2026-11-29): three weights of task; at most one heavy task at a time; start a heavy task only when the load is below 6 and memory is free; note the load when a browser test fails; the headless suite threshold "load below 10" to 6. Options: a. confirm; b. change the numbers; c. tighten the headless threshold to 6. Recommendation a and c. The coordinator follows the page until you answer (PROVISIONAL).
 
 @eve:
+
+- **Ledger history test.** One old commit (151e4d99) holds D-0852 with one field too many; the test that reads every past version fails. a. Start the check after that commit (recommended). b. An exception for that one commit. Waits for her choice.
+
+## Answered on 2026-12-01 (ledger D-0896 to D-0913; items 2, 3, 6, 7, 8, 9, 10, 11 of the Blocking list)
+- Item 2 (H-9, full join): no change now; a study of use cases first, one of the last steps, maybe after 2 - DEMO. D-0897.
+- Item 3 (read-only source files): dots at the start of the map, another colour (green in her item; see item 12); the metadata is never a place and shows only as "+ meta". D-0898, D-0899.
+- Item 6 (Gallery review): examples kept; steps in recipes where the data needs them; info view wanted (fields open, item 13); tags added; log2 axis for MIC box and violin. D-0900 to D-0904.
+- Item 7 (virulence bar plot): no colour by gene; genes joined ", " alphabetical; only the 11 APEC/STEC genes; per-sample form in the correct tier (build to confirm). D-0905, D-0906.
+- Item 8 (demo recipes): FIG-1 no demo setting; CGM-1 no entity now, no "missing" on the axis, title "Isolates with missing alleles". D-0907 to D-0910.
+- Item 9 (D-2): the two isolate columns stacked under "Isolate" accepted; schema and schema_origin must have a value on every line. D-0911.
+- Item 10 (D-3): her fork first, then the Norwegian Veterinary Institute; public afterwards. D-0912.
+- Item 11 (D-4): option c, the contributing guide, issue templates and tests right after 2 - DEMO. D-0913.
+- Build scope: HOME and GALLERY now; BLUEPRINT and TEST_LAB deferred. D-0896.
 
 ## Answered on 2026-12-01 (H-1 to H-8, Q-039, Q-050 b, c, e, g, h; ledger D-0886 to D-0894)
 - Q-050 a, the testing folder move (`testing/`): before the demo, D-0895.
@@ -229,5 +185,5 @@ One line each: what she deferred, the ledger line, the task (all in `.claude/tas
 2. Not blocking: HOME, GALLERY, BLUEPRINT, TEST_LAB, session management, tests and housekeeping
 3. Answered lists, then the deferred list
 
-## Counts (2026-12-01)
-Blocking now: 11 (items 1 to 11 at the top: H-10, H-9, the read-only source files (item 4, source not in this file), Q-050 d, Q-050 f, H-12, H-11, FIG-1 (source not in this file), CGM-1 (source not in this file), D-2, D-3, D-4). Not blocking: N-1 to N-6 and Q-026 to Q-031 and Q-040 (BLUEPRINT and TEST_LAB on hold; the tests and housekeeping items wait for nothing). Answered: see the three answered lists. Deferred after the demo: the list at the end. D-1 answered (D-0882). Q-048 point 0 merged into item 1 (Q-050 a).
+## Counts (2026-12-01, after Eve's answers of 2026-12-01, ledger D-0896 to D-0913)
+Blocking now: 5 (1 H-10 stored files; 2 Q-050 f range line; 3 lineage map scheme; 4 Gallery info view; 5 virulence tier; the answered items 2, 3, 4, 6 to 11 were removed from the list, see "Answered on 2026-12-01"). Earlier count, before her answers: 11 (items 1 to 11 at the top: H-10, H-9, the read-only source files (item 4, source not in this file), Q-050 d, Q-050 f, H-12, H-11, FIG-1 (source not in this file), CGM-1 (source not in this file), D-2, D-3, D-4). Not blocking: N-1 to N-6 and Q-026 to Q-031 and Q-040 (BLUEPRINT and TEST_LAB on hold; the tests and housekeeping items wait for nothing). Answered: see the three answered lists. Deferred after the demo: the list at the end. D-1 answered (D-0882). Q-048 point 0 merged into item 1 (Q-050 a).

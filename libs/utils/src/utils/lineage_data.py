@@ -68,6 +68,7 @@ class LineageNode:
     columns: Optional[Tuple[Tuple[str, str], ...]]
     columns_note: str
     shown: str
+    made_of: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -230,6 +231,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         label = str(body.get("ui_label") or "") if isinstance(body, dict) else ""
         text = str(body.get("description") or "") if isinstance(body, dict) else ""
         choosable, reason = True, ""
+        made_of: List[str] = []
         if node.kind == "T3":
             kind, table_kind, tier = "T3", "plot", 3
             target = shown_of(graph.parents(nid)[0])
@@ -242,17 +244,17 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
                 kind = "result"
             steps_words = _count(n, "step", "steps") if n else "no step"
             if node.kind == "T2":
-                what = f"Table {shown_of(nid)} after its tier 2 ({steps_words})."
+                what = f"Table {shown_of(nid)} after its T2 ({steps_words})."
                 if not node.read_by_plot:
                     choosable, reason = False, "no plot reads this tier 2, so its steps run nowhere and no audit step can be written here (recipe check S07 for a table, J14 for a join)"
             elif table_kind == "original":
-                what = f"Original table {shown_of(nid)}, after its tier 1 ({steps_words})."
+                what = f"Original table {shown_of(nid)}, after its T1 ({steps_words})."
             else:
                 made_of = [shown_of(p) for p in graph.parents(nid) if graph.node(p).name != METADATA]
-                what = f"Table {shown_of(nid)}, built by joining {', '.join(made_of) or 'no other table'}" + (" and the metadata" if brings_metadata(nid) else "") + f", after its tier 1 ({steps_words})."
+                what = f"Table {shown_of(nid)}, built by joining {', '.join(made_of) or 'no other table'}" + (" and the metadata" if brings_metadata(nid) else "") + f", after its T1 ({steps_words})."
             if kind == "result":
                 what += " Nothing is built from it: it is a result table of its own."
-        nodes.append(LineageNode(nid, kind, tier, node.name, table_kind, what, label, text, choosable, reason, brings_metadata(nid), n, columns, note, shown_of(nid)))
+        nodes.append(LineageNode(nid, kind, tier, node.name, table_kind, what, label, text, choosable, reason, brings_metadata(nid), n, columns, note, shown_of(nid), tuple(made_of) if table_kind == "joined" else ()))
     by_id = {n.id: n for n in nodes}
     edges = tuple((p, nid) for nid in ids for p in parents[nid])
 

@@ -5,9 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Bubble Chart
   description: >-
-    Encode three numeric variables simultaneously: position (x, y) and magnitude (bubble size). Use when you want
-    to show the relationship between two continuous axes while also conveying a third quantity (e.g. sample size,
-    % resistant, confidence).
+    Encode three numeric variables at once: position (x, y) and size of the bubble. Use it for a few groups; with so
+    few points no correlation can be claimed.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -38,11 +37,11 @@ analysis_groups:
         mapping: {x: sample_size, y: mean_resistance, size: pct_resistant, color: species}
         layers:
           - {name: geom_point, params: {alpha: 0.7}}
-          - {name: scale_size, params: {range: [4, 20], name: '% Resistant'}}
+          - {name: scale_size, params: {range: [4, 20], name: Fraction resistant}}
           - name: labs
             params:
-              x: Sample Size
-              y: Mean Resistance (%)
+              x: Isolates tested (n)
+              y: Resistant isolates (%)
               color: Species
-              size: '% Resistant'
+              size: Fraction resistant
           - {name: theme_minimal, params: {}}

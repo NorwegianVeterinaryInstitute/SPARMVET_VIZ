@@ -136,7 +136,7 @@ def _write_old_ghost(root, sm):
              "saved_at": "2026-11-01T10:00:00", "schema_version": SESSION_FORMAT_VERSION,
              "audit_pipeline": steps, "t3_plot_overrides": {},
              "notification_log": [], "audit_steps_sha256": canonical_hash({"audit_pipeline": steps, "t3_plot_overrides": {}})}
-    write_raw_save(sm, "k_k", ghost, "t3_20261101T100000000000.json")
+    write_raw_save(sm, "k_k", ghost, "audit_20261101T100000000000.json")
 
 
 def test_an_old_session_gives_the_same_rows_as_before_and_shows_remove(tmp_path):

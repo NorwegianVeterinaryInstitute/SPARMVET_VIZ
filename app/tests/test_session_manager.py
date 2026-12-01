@@ -188,7 +188,7 @@ def test_write_list_t3_ghosts(sm, tmp_path):
     assert len(ghosts) == 2
     assert ghosts[0]["saved_at"] >= ghosts[1]["saved_at"]      # sorted newest-first
     audit = sm.read_register(sid)["audits"][0]
-    assert audit["audit_of"] == sid and len(audit["saves"]) == 2 and audit["saves"][0].startswith(f"audits/{audit['id']}/t3_")
+    assert audit["audit_of"] == sid and len(audit["saves"]) == 2 and audit["saves"][0].startswith(f"audits/{audit['id']}/audit_")
 
 
 def test_a_save_into_a_session_with_no_register_is_refused_and_writes_nothing(sm):
@@ -383,7 +383,7 @@ def test_stored_register_key_names(sm, tmp_path):
     raw = json.loads((sm.root / sid / "session.json").read_text())
     assert {"schema_version", "session_id", "revision", "data_analysis_recipe_id", "data_analysis_recipe_sha256", "main_data", "metadata_versions",
             "current_metadata_version", "audits", "current_audit", "events"} <= set(raw)
-    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 7
+    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 8
 
 
 def test_stored_t3_ghost_key_names(sm, tmp_path):

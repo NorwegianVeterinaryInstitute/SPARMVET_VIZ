@@ -72,6 +72,7 @@ from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed,
 from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
 from app.modules import audit_try
 from dataclasses import replace as _dc_replace
+from app.modules.source_view import BAND_LINE, source_name
 from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, plot_area_title, table_shown_lines
 from app.modules.lineage_view import line_text
 from app.handlers.id_warning_handlers import define_server as define_id_warning_server
@@ -182,7 +183,7 @@ def define_server(input, output, session, *,
                   notification_log=None,
                   session_processing_issues=None,
                   recipe_gate_version=None, shown_recipe=None,
-                  gallery_state=None):
+                  gallery_state=None, audit_initials=None):
     """Register all Home Theater reactive handlers.
 
     Parameters
@@ -725,6 +726,8 @@ def define_server(input, output, session, *,
         """The data choice as the readers of the preview understand it: in Exploration the choice of "Table to view"; in Audit mode the tier of the item shown (the choice is hidden)."""
         if _in_audit():
             shown = _audit_viewed_safe()
+            if shown is not None and shown.tier == "Source":
+                return "SRC"
             return shown.tier if shown is not None and shown.tier in ("T1", "T2", "T3") else "T3"
         return data_view.get()
 
@@ -744,6 +747,8 @@ def define_server(input, output, session, *,
 
     def _shown_name(shown: Viewed) -> str:
         """The name of the item shown, as the lineage panel writes it (`lineage_view.line_text`)."""
+        if shown.tier == "Source":
+            return source_name(shown.table or "")      # a source file opened read-only (D-0842)
         lineage, _ = _lineage_calc()
         if lineage is not None and shown.place and any(n.id == shown.place for n in lineage.nodes):
             return line_text(lineage.node(shown.place))
@@ -1693,6 +1698,9 @@ def define_server(input, output, session, *,
         if shown.shown_plot:
             name = display_names.shown_name(names, display_names.PLOT, shown.shown_plot)
             return _audit_area_frame(plot_area_title(name), ui.output_ui(f"plot_cell_{shown.shown_plot}"), extra=ui.output_ui("trial_plot_label_ui", inline=True))
+        if shown.tier == "Source":
+            # a source file opened to be seen (D-0842): the figure area says so and nothing else
+            return _audit_area_frame("Source file shown", ui.p(BAND_LINE, class_="spv-view-note m-0"))
         lineage, _ = _lineage_calc()
         plot_names = []
         if lineage is not None and shown.place:
@@ -2315,7 +2323,7 @@ def define_server(input, output, session, *,
             has_t2 = has_tier2_steps(active_cfg().raw_config, shown_item_view.table)
             has_plot_own_steps = has_plot_steps(active_cfg().raw_config, shown_item_view.shown_plot)
             audit_steps = _audited_step_count(f"subtab_{shown_item_view.shown_plot}") if shown_item_view.shown_plot else 0
-            view = shown_item_view.tier
+            view = "SRC" if shown_item_view.tier == "Source" else shown_item_view.tier
             try:
                 shown_state = _audit_shown_table(with_trial=True)[1].state
                 audit_state = (shown_state == AUDITED) if view in ("T1", "T2") else None
@@ -2326,7 +2334,10 @@ def define_server(input, output, session, *,
             has_t2 = has_tier2_steps(active_cfg().raw_config, (spec or {}).get("target_dataset"))
             view = data_view.get()
         try:
-            table = _effective_source_table(p_id) if view == "SRC" else None
+            if view == "SRC" and shown_item_view is not None:
+                table = shown_item_view.table
+            else:
+                table = _effective_source_table(p_id) if view == "SRC" else None
         except Exception:
             table = None   # the table itself says why it cannot be shown
         # D-0488: rows and hidden columns of exactly the table the grid is cut from. A table that cannot be built gives no sentence: the grid
@@ -2933,12 +2944,10 @@ def define_server(input, output, session, *,
                         style="background:#fffde7;"
                     ),
                     ui.div(
+                        ui.output_ui("trial_entry_ui"),          # the step being added: counter, reason, initials, "Confirm and add" at each pending place (D-0778, D-0782)
                         ui.output_ui("audit_nodes_header_ui"),
                         # PROP-2: effective filter summary (sidebar + T3 nodes)
                         ui.output_ui("filter_inventory_ui"),
-                        ui.h6("Inherited (Tier 2)", class_="text-muted spv-label-caps"),
-                        ui.output_ui("audit_nodes_tier2"),
-                        ui.hr(class_="spv-divider"),
                         ui.output_ui("audit_nodes_tier3"),
                         class_="p-2 spv-scroll-flex",
                     ),
@@ -3337,6 +3346,8 @@ def define_server(input, output, session, *,
         current_view_key=_current_view_key,
         save_session=_save_session_after_step,
         recipe_raw=_recipe_raw,
+        user_data=lambda: bootloader.get_location("user_data"),
+        initials_state=audit_initials,
     )
 
     # ── The step bar: the one entry that creates an audit step (D-0663, D-0672); its button Try is handled by `define_trial_server` above ──

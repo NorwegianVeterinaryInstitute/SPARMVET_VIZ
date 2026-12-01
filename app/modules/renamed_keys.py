@@ -260,7 +260,7 @@ FIX_IN_APP = "start a new session from the recipe and add the filter or the colu
 def audit_step_defect(step, type_key: str = "node_type", flat: bool = False, place_required: bool = False) -> str | None:
     """Why the app cannot apply this audit step, in a few words, or None when it can.
 
-    `type_key` is `node_type` in a session file and in the audit list and `action` in the `t3_steps.yaml` of a bundle, where the
+    `type_key` is `node_type` in a session file and in the audit list and `action` in the `audit_steps.yaml` of a bundle, where the
     parameters sit in the step itself (`flat`). `place_required`: a step of a session file must say where it is written (`T1:<table>`, `T2:<table>` or `T3:<plot>`):
     every audit step is written at a place, none in a per-plot list.
     """

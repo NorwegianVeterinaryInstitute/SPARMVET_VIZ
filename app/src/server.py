@@ -128,6 +128,7 @@ def server(input, output, session):
     gallery_state = reactive.Value({})         # what the user left in the Gallery; survives a switch of space
     data_refresh_trigger = reactive.Value(0)   # incremented after data import to bust plot cache
     notification_log = reactive.Value([])      # UX-NOTIF-1: persistent alert log (last 20)
+    audit_initials = reactive.Value("")        # the initials typed once per session for the audit log (D-0677: not checked); read by the entry (trial_handlers) and by the removal (audit_stack)
     session_processing_issues = reactive.Value([])  # DIAG-RUNTIME-AUDIT-1: structured PipelineError log
 
     # §13 Home Module State Object — see orchestrator_helpers.DEFAULT_HOME_STATE for schema
@@ -237,6 +238,7 @@ def server(input, output, session):
         session_processing_issues=session_processing_issues,
         recipe_gate_version=recipe_gate_version,
         shown_recipe=shown_recipe,
+        audit_initials=audit_initials,
     )
 
     # Pipeline Audit: the recipe's tier 2 steps and the audit steps that were added (requires t3_sandbox_enabled)
@@ -253,6 +255,7 @@ def server(input, output, session):
             notification_log=notification_log,
             bootloader=bootloader,
             session_processing_issues=session_processing_issues,
+            audit_initials=audit_initials,
         )
 
     # Blueprint Architect: data analysis recipe import, TubeMap, Lineage Rail, upload/save/download

@@ -246,7 +246,7 @@ def test_a_step_at_a_result_table_no_plot_reads(ready: Page):
     stage_condition(page, "total_reads_after", "gt", 0)
     try_staged(page)
     expect(page.locator(".spv-trial-panel")).to_contain_text("No table or plot is built from these places", timeout=15_000)
-    add_to_pipeline(page, "check the table of the quality metrics", mark=True, expected_places=1)
+    add_to_pipeline(page, "check the table of the quality metrics", expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("No plot is built from there", timeout=10_000)
     expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at Quality metrics: Table, T1")
     expect(_line(page, "T1:Quality_metrics").locator(".spv-lin-mark")).to_contain_text("audit step", timeout=10_000)
@@ -366,6 +366,21 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
 
 
 @NEEDS_AUDIT
+def test_legend_joined_tag_and_figure_lines(ready: Page):
+    page = ready
+    _open_panel(page)
+    _clear_choice(page)
+    legend = page.locator("#lineage_root .spv-lin-legend").inner_text()
+    assert "circle: a table" in legend and "square: a plot" in legend and "grey:" in legend and "blue:" in legend and "green:" in legend
+    tag = page.locator("#lineage_root .spv-lin-madeof")
+    assert tag.count() >= 1 and tag.first.inner_text().startswith("= "), "a joined table says what it is made of"
+    figs = page.locator("#lineage_root .spv-lin-figure")
+    assert figs.count() >= 1 and figs.first.inner_text() == "The figure: not selectable yet"
+    figs.first.click()
+    assert page.locator("#lineage_root .spv-lin-line.chosen").count() == 0
+
+
+@NEEDS_AUDIT
 def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     page = ready
     _open_panel(page)
@@ -373,7 +388,7 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     heads = page.eval_on_selector_all("#lineage_root .spv-lin-head", "els => els.filter(e => e.style.display !== 'none').map(e => Array.from(e.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(''))")
     assert heads[0] == "Original tables" and heads[1] == "Level 1" and not any("Tier" in h or "Plot" in h for h in heads), heads
     titles = page.eval_on_selector_all("#lineage_root .spv-lin-head title", "els => els.map(e => e.textContent)")
-    assert any("not a tier" in t and "plots (tier 3)" in t for t in titles)
+    assert any("not a tier" in t and "plots (T3)" in t for t in titles)
     nums = page.eval_on_selector_all("#lineage_root .spv-lin-gnum-svg", "els => els.filter(e => e.style.display !== 'none').map(e => e.textContent)")
     assert nums == [str(i) for i in range(1, N_GRAPHS + 1)], nums
     head_texts = page.eval_on_selector_all("#lineage_root .spv-lin-group-title", "els => els.map(e => e.textContent.split(' ')[2])")
@@ -530,10 +545,13 @@ def test_a_step_on_a_plot_says_where_it_was_written(ready: Page):
     # the section of the audit steps: its own block below the recipe's steps, a heading in the style of a recipe tier, the place under it
     mine = page.locator("#audit_nodes_tier3 .spv-audit-mine")
     expect(mine.locator("h6")).to_have_text("My Adjustments — AMR Heatmap")
-    assert _style(mine.locator("h6"), ["color", "fontWeight"]) == _style(page.locator("#audit_sidebar h6", has_text="Inherited"), ["color", "fontWeight"]) == {"color": "rgb(52, 91, 235)", "fontWeight": "700"}
+    assert _style(mine.locator("h6"), ["color", "fontWeight"]) == {"color": "rgb(52, 91, 235)", "fontWeight": "700"}
     assert mine.locator(".spv-audit-place").count() == 1 and "Written at" in mine.inner_text()
-    heading_y = page.locator("#audit_sidebar h6", has_text="Inherited").bounding_box()["y"]
-    assert mine.bounding_box()["y"] > heading_y, "below the recipe's steps"
+    tiers = page.locator("#audit_tier_accordion .accordion-item")       # D-0779: one accordion for each tier of the plot shown, the recipe's own steps and the audit steps at their place
+    expect(tiers).to_have_count(3)
+    expect(tiers.nth(0)).to_contain_text("Tier 1")
+    expect(tiers.nth(2)).to_contain_text("Tier 3 (the plot)")
+    assert "Written at" in tiers.nth(2).inner_text() and "Written at" not in tiers.nth(0).inner_text(), "the step written at the plot's tier 3 is listed under Tier 3"
     place = _style(page.locator("#audit_nodes_tier3 .spv-audit-place").first, ["fontWeight", "fontSize", "color"])
     assert place["fontWeight"] == "600" and place["color"] == "rgb(26, 26, 26)", place
     assert "rows with no identity records are removed" in page.locator("#audit_nodes_tier3").inner_text()

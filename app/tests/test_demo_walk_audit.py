@@ -23,7 +23,7 @@ The walk (each stage is a small function, so that a later slice changes one stag
                   "Add to audit pipeline": the notice, the card with its mark, the rows equal an independent count of BOTH steps
   5a drop         (the same way) a column drop at the Result data (T3) of the plot: Try the drop, reason, Add: the column is gone from the table, no row changed
   6 compare       Compare shows the two panes with their labels (three steps now)
-  7 export        an export made in Audit mode holds the audited table file, the audit recipe, the mark of the added step in t3_steps.yaml and its sentence in README.txt
+  7 export        an export made in Audit mode holds the audited table file, the audit recipe, the mark of the added step in audit_steps.yaml and its sentence in README.txt
 The steps are removed at the end (the bin of their cards) and the mode goes back to Exploration, so that the next test finds the page as it was.
 
 The expected rows are computed in the test with polars from the same recipe and data (the engine's own tables), never typed in.
@@ -143,7 +143,7 @@ def stage_add_table(page: Page, expected: dict) -> None:
     stage_condition(page, "identity", "lt", expected["threshold"])
     try_staged(page)
     expect(page.locator(".spv-trial-panel")).to_contain_text("TRIAL: Nothing applied, saved, nor exported", timeout=30_000)
-    add_to_pipeline(page, REASON, mark=True, expected_places=1)
+    add_to_pipeline(page, REASON, expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at ResFinder: Table, T1", timeout=20_000)
     expect(_line(page, PLACE).locator(".spv-lin-mark")).to_contain_text("audit step", timeout=15_000)
     show_place(page, f"T3:{PLOT}", keep_chosen=False)
@@ -168,17 +168,13 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     panel = page.locator(".spv-trial-panel")
     expect(panel).to_contain_text(f"the step removes {expected['removed2']} rows of {expected['after']} here", timeout=60_000)
     wait_preview_rows(page, expected["after2"], timeout=60_000)
-    expect(panel).to_contain_text("0 of 1 place user verified")
-    expect(page.locator("#trial_add")).to_be_disabled()
-    page.locator("input[id^='trial_verified_']").check()
-    _wait_shiny(page)
-    expect(panel).to_contain_text("1 of 1 place user verified")
+    expect(page.locator("button[id^='place_add_']")).to_be_disabled()
     page.locator("input[id^='trial_reason_']").fill(REASON_NEW)
     page.locator("input[id^='trial_reason_']").press("Tab")
-    expect(page.locator("#trial_add")).to_be_enabled(timeout=15_000)
-    page.locator("#trial_add").click()
+    expect(page.locator("button[id^='place_add_']")).to_be_enabled(timeout=15_000)
+    page.locator("button[id^='place_add_']").click()
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Step added to the audit pipeline at 1 place (1 of 1 place user verified).", timeout=30_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Step added to the audit pipeline at", timeout=30_000)
     expect(panel).to_have_count(0, timeout=15_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("User verified", timeout=20_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at AMR Heatmap: Result data, T3")
@@ -193,7 +189,7 @@ def stage_drop(page: Page, expected: dict) -> None:
     show_place(page, f"T3:{PLOT}", keep_chosen=False)
     wait_preview_rows(page, expected["after2"], timeout=60_000)
     assert page.evaluate("() => Object.keys(document.getElementById('preview_col_selector').selectize.options).includes('overlap')")
-    drop_columns(page, ["overlap"], REASON_DROP, mark=True)
+    drop_columns(page, ["overlap"], REASON_DROP)
     page.wait_for_function("() => !Object.keys(document.getElementById('preview_col_selector').selectize.options).includes('overlap')", timeout=30_000)
     wait_preview_rows(page, expected["after2"], timeout=60_000)             # no row changed
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Drop Column", timeout=20_000)
@@ -228,15 +224,15 @@ def stage_export(page: Page, expected: dict) -> None:
     assert len(plot_table.strip().splitlines()) - 1 == expected["after2"], "the data file of the plot is the audited table HOME shows (the rows of both filters)"
     assert "overlap" not in plot_table.splitlines()[0].split("\t"), "the data file of the plot lacks the dropped column, as the table HOME shows"
     import yaml
-    steps = yaml.safe_load(z.read(next(n for n in names if n.endswith("/t3_steps.yaml"))))["steps_by_place"]
+    steps = yaml.safe_load(z.read(next(n for n in names if n.endswith("/audit_steps.yaml"))))["steps_by_place"]
     by_reason = {r["reason"]: r for r in steps}
     assert set(by_reason) == {REASON, REASON_NEW, REASON_DROP}, "one record for each added step, at its place"
-    assert all(r["user_verified"] is True and r["verified_at"] for r in by_reason.values()), "the mark of every added step is in t3_steps.yaml (all three were marked)"
+    assert all(r["user_verified"] is True and r["verified_at"] for r in by_reason.values()), "the mark of every added step is in audit_steps.yaml (all three were marked)"
     assert by_reason[REASON_DROP]["action"] == "drop_column" and by_reason[REASON_DROP]["written_at"] == f"T3:{PLOT}"
     readme = z.read(next(n for n in names if n.endswith("/README.txt"))).decode()
-    assert "1 of 1 place user verified" in readme, "README says how many places of the added step were user verified"
+    assert "written at 1 of 1 place" in readme and "PARTIAL" not in readme, "README says, for each decision, at how many places it is written (D-0782 point 5)"
     report = z.read(next(n for n in names if n.endswith("report.qmd"))).decode()
-    assert "1 of 1 place user verified" in report
+    assert "written at 1 of 1 place" in report
     recipes = [n for n in names if "/audit_recipe/" in n and n.endswith("_audited.yaml")]
     assert len(recipes) == 1, f"the audit recipe is in the bundle: {recipes}"
 

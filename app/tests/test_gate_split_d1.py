@@ -266,3 +266,53 @@ def test_s11_unused_metadata_is_refused_by_home_gate_only(tmp_path, monkeypatch,
     assert any("S11" in text for text in b.rejected_data_analysis_recipes["unused_meta"]["problems"])
     assert not any("S11" in str(p) for p in validate_data_analysis_recipe(path))
     assert any("S11" in str(p) for p in validate_data_analysis_recipe(path, home_gate=True))
+
+
+def _two_table_recipe(data_a: Path, data_b: Path, joined: bool) -> dict:
+    """A (text column a) and B (text columns a and b); with `joined`, a left join J of A with B on a, and the plot reads J."""
+    from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema
+    rel = lambda p: "./" + os.path.relpath(p, REPO)
+    schemas = {"A": minimal_schema(rel(data_a), {"a": {"type": "String", "ui_label": "A"}}, label="A"),
+               "B": minimal_schema(rel(data_b), {"a": {"type": "String", "ui_label": "A"}, "b": {"type": "String", "ui_label": "B"}}, label="B")}
+    for s in schemas.values():
+        s["description"] = "One row per a."
+    joins = {"J": minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["a"], "how": "left", "maintain_order": "left_right"}])} if joined else None
+    plot = minimal_plot("J" if joined else "A", {"x": "a"}, [{"name": "geom_bar", "params": {}}], label="P")
+    plot["description"] = "Count."
+    recipe = minimal_recipe("late", label="Two", schemas=schemas, joins=joins, plots={"p": plot})
+    recipe["info"]["description"] = "Two tables."
+    group = recipe["analysis_groups"].pop("main")
+    group.update({"ui_label": "G", "description": "The one group."})
+    recipe["analysis_groups"] = {"g": group}
+    return recipe
+
+
+def _start_two(tmp_path, monkeypatch, recipe):
+    dep, root = _deployment(tmp_path)
+    write_tiny(root / "data_analysis_recipes", recipe)
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    return Bootloader()
+
+
+@pytest.mark.parametrize("joined", [False, True])
+def test_an_empty_table_beside_a_full_one_is_warned_about_by_name_and_refuses_nothing(tmp_path, monkeypatch, data_dir, joined):
+    """D-0745: only the table with no rows is named; the recipe, the other table and a join that reads the empty table stay valid."""
+    a, b_file = data_dir / "A.tsv", data_dir / "B.tsv"
+    a.write_text("a\nx\ny\n")
+    b_file.write_text("a\tb\n")                                      # header, no row
+    b = _start_two(tmp_path, monkeypatch, _two_table_recipe(a, b_file, joined))
+    assert "late" in b.available_data_analysis_recipes
+    status = b.data_status("late")
+    assert status.usable and status.missing == () and status.wrong == ()
+    (warning,) = status.warnings
+    assert "'B'" in warning and "no rows" in warning
+
+
+def test_a_file_with_no_header_and_no_bytes_is_still_refused(tmp_path, monkeypatch, data_dir):
+    """Nothing else changes: a zero-byte file is a wrong file, not an empty table (D-0745 only accepts a header with no rows)."""
+    data = data_dir / "A.tsv"
+    data.write_text("")
+    b, _ = _start(tmp_path, monkeypatch, data)
+    assert "late" in b.available_data_analysis_recipes
+    status = b.data_status("late")
+    assert not status.usable and status.wrong and "empty" in status.wrong[0]

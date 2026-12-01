@@ -190,9 +190,16 @@ def define_session_server(input, output, session, *,
             ),
         )
 
+        growth = session_manager.growth()      # one quiet line above the cards, red above the strong limit; never blocks (D-0722; PROVISIONAL limits and words)
+        growth_box = ui.div(*[ui.tags.small(line, class_="d-block " + ("text-danger" if growth["level"] == "strong" else "text-muted"))
+                              for line in growth["lines"]], class_="mb-1 spv-growth-warning") if growth["lines"] else ui.div()
+        if session_manager.index_write_problem:
+            growth_box = ui.div(growth_box, ui.tags.small(session_manager.index_write_problem, class_="text-muted d-block mb-1"))
+
         if not sessions:
             return ui.div(
                 header,
+                growth_box,
                 ui.p("No saved sessions.", class_="text-muted small"),
             )
 
@@ -242,6 +249,11 @@ def define_session_server(input, output, session, *,
                             if sk in clashing else ui.div(),
                             ui.tags.small(
                                 f"Data: {', '.join(s.get('data_names') or []) or batch_short} · {_size_text(s.get('data_size', 0))}",
+                                class_="text-muted d-block",
+                                style="font-size:0.7em;",
+                            ),
+                            ui.tags.small(
+                                f"{s.get('metadata_version') or 'no metadata'} · session takes {_size_text(s.get('size', 0))} on disk",
                                 class_="text-muted d-block",
                                 style="font-size:0.7em;",
                             ),
@@ -296,6 +308,7 @@ def define_session_server(input, output, session, *,
 
         return ui.div(
             header,
+            growth_box,
             notice_box,
             ui.accordion(*cards, id="session_groups_accordion", multiple=True),
             # HOM-54: unlike the per-session Delete, this is confirm-gated (a modal) since

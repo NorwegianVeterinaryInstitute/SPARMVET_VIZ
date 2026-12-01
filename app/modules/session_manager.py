@@ -369,6 +369,14 @@ class SessionsNotWritable(RuntimeError):
     """The sessions folder cannot be written: nothing is saved, exported or imported (D-0581)."""
 
 
+def words_metadata_version(register: dict) -> str:
+    """The metadata of a session on its card: "metadata m2: file.tsv (date)", or "no metadata" (PROVISIONAL words)."""
+    current = sr.current_metadata(register)
+    if not current:
+        return "no metadata"
+    return f"metadata {current.get('id')}: {current.get('original_name') or 'file'} ({current.get('date') or 'no date'})"
+
+
 class SessionManager:
     """Manages the registers of the sessions and the saves of their audit steps.
 
@@ -380,6 +388,7 @@ class SessionManager:
     # are not the ones an earlier session of the recipe was made on (`found_on_disk_notice` words it).
     created_register: bool = False
     found_on_disk: dict | None = None
+    index_write_problem: str | None = None      # S3: why `sessions/index.json` could not be written at the last scan (None when it could)
 
     def __init__(self, location_4: Path):
         self.root = app_folder(location_4, "sessions")
@@ -675,6 +684,9 @@ class SessionManager:
             return [], []
         sessions = []
         unreadable = []
+        index = sr.refresh_index(self.root)      # S3: never the truth, rebuilt from the registers; the cards read their size from it
+        self.index_write_problem = index.get("index_write_problem")
+        index_entries = index.get("sessions") or {}
         legacy_row = lambda name, why: {"session_id": name, "legacy_problem": why, "data_analysis_recipe_id": "", "data_analysis_recipe_sha256": "",   # noqa: E731
                                         "main_data_hash": "", "assembled_at": "", "latest_t3_saved_at": "", "t3_count": 0}
         for folder in sorted(p for p in self.root.iterdir() if p.is_dir() and not p.name.startswith(".")):
@@ -704,6 +716,8 @@ class SessionManager:
                     "latest_t3_saved_at": latest_t3,
                     "t3_count": len(t3_ghosts),
                     "label": register.get("label", ""),
+                    "metadata_version": words_metadata_version(register),
+                    "size": int((index_entries.get(folder.name) or {}).get("size") or 0),
                 })
             except LegacySessionError as exc:
                 # shown in the session panel with the fix, never skipped silently
@@ -713,6 +727,14 @@ class SessionManager:
                 continue
         sessions.sort(key=lambda s: s["latest_t3_saved_at"] or s["assembled_at"], reverse=True)
         return sessions, unreadable
+
+    def growth(self) -> dict:
+        """The warning that the stored sessions and data are growing (`session_growth.growth_report`): `{"level", "lines"}`. Nothing is blocked or deleted by it (D-0722)."""
+        from app.modules import session_growth
+        if not self.writable:
+            return {"level": None, "lines": []}
+        index = sr.refresh_index(self.root)
+        return session_growth.growth_report(index, session_growth.app_folder_bytes(self.root.parent), limits=session_growth.LIMITS)
 
     # ------------------------------------------------------------------
     # 22-A-12: Export session as zip

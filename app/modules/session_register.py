@@ -478,3 +478,95 @@ def found_on_disk(earlier: dict, now_files: Mapping) -> list[dict]:
             continue
         out.append({"table": table, "recorded": dict(recorded[table]), "found": dict(found)})
     return out
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The index of the sessions (S3). NEVER THE TRUTH: the registers are. A missing, corrupt, older or stale index is rebuilt from them.
+# ----------------------------------------------------------------------------------------------------------------------
+
+INDEX_FILE = "index.json"
+INDEX_FORMAT = 1      # PROVISIONAL
+
+
+def index_path(root: Path) -> Path:
+    return Path(root) / INDEX_FILE
+
+
+def folder_size(folder: Path) -> int:
+    """The bytes of every file under `folder` (a file that vanishes while it is counted counts 0)."""
+    total = 0
+    for path in Path(folder).rglob("*"):
+        try:
+            if path.is_file():
+                total += path.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def _index_entry(register: Mapping, folder: Path, size: int) -> dict:
+    main = register.get("main_data") or {}
+    return {"revision": int(register.get("revision") or 0), "recipe_id": register.get("data_analysis_recipe_id", ""),
+            "main_data_hash": main.get("data_hash", ""), "label": register.get("label", ""), "last_used": register.get("last_used", ""),
+            "created_at": register.get("created_at", ""), "metadata_version": register.get("current_metadata_version"), "size": size}
+
+
+def read_index(root: Path) -> dict | None:
+    """The index on disk, or None when it is missing, unreadable, not a mapping, of another format number or without its `sessions` mapping. No error: the caller rebuilds it."""
+    try:
+        data = json.loads(index_path(root).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("format") != INDEX_FORMAT or not isinstance(data.get("sessions"), dict):
+        return None
+    return data
+
+
+def build_index(root: Path, previous: dict | None = None, skipped: list | None = None) -> dict:
+    """The index of the registers under `root`, made by reading them. An entry of `previous` is reused only when its revision equals the register's AND it holds a size (the size is the
+    slow part: a walk of the folder). A folder with no register, with a refused or unreadable one, is not in the index; with `skipped` a list it is added as in `find_registers`."""
+    old = (previous or {}).get("sessions") or {}
+    sessions: dict = {}
+    root = Path(root)
+    if root.exists():
+        for folder in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")):
+            try:
+                register = read_register(folder)
+            except Exception as exc:
+                if skipped is not None:
+                    skipped.append({"session_id": folder.name, "reason": str(exc) or type(exc).__name__})
+                continue
+            if register is None:
+                continue
+            kept = old.get(folder.name)
+            if isinstance(kept, dict) and kept.get("revision") == int(register.get("revision") or 0) and isinstance(kept.get("size"), int):
+                size = kept["size"]
+            else:
+                size = folder_size(folder)
+            sessions[folder.name] = _index_entry(register, folder, size)
+    return {"format": INDEX_FORMAT, "sessions": sessions}
+
+
+def refresh_index(root: Path, skipped: list | None = None, *, write: bool = True) -> dict:
+    """The index made right now from the registers; written to `index.json` when it differs from the one on disk (atomic). Never raises for a file that cannot be written: the index is
+    for speed and for the maintenance views; the in-memory result is the answer and `index_write_problem` is None or one plain line.
+
+    Returns the index; the key `index_write_problem` is added to it (not stored) so that the caller can tell the user (D-0050)."""
+    previous = read_index(root)
+    index = build_index(root, previous, skipped)
+    problem = None
+    if write and previous != index:
+        tmp = Path(root) / f".{INDEX_FILE}.{uuid.uuid4().hex}.tmp"
+        try:
+            tmp.write_text(json.dumps(index, indent=2))
+            os.replace(tmp, index_path(root))
+        except OSError as exc:
+            problem = f"The index of the sessions could not be written ({exc.strerror or exc}); it is rebuilt from the sessions each time."
+        finally:
+            tmp.unlink(missing_ok=True)
+    return {**index, "index_write_problem": problem}
+
+
+def sessions_of(index: Mapping, recipe_id: str, main_data_hash: str) -> list[str]:
+    """The session ids the index lists for this recipe on this main data. The index can be stale: the register is read before it is used."""
+    return sorted(sid for sid, e in (index.get("sessions") or {}).items() if e.get("recipe_id") == recipe_id and e.get("main_data_hash") == main_data_hash)

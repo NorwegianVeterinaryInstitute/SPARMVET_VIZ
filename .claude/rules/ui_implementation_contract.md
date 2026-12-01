@@ -576,7 +576,9 @@ Accessible from the **Session Management** accordion panel in the left sidebar (
 **Session list view:** All sessions in `sessions/` displayed as cards, grouped by `data_analysis_recipe_id`, sorted by most-recent T3 ghost `saved_at` within each group. Each card shows:
 - User `label` (editable inline; the default is built from the recipe's name and the main data file names and dates)
 - The data: file names with their dates, and the size (a short hash is never the only thing that identifies data)
-- The audit: "none yet", or the number of steps of the newest save and the number of saves; "last used" date (S1; the recipe is the title of the group; the metadata version, the sortable maintenance panel and the growth warning are S3 and later, `.claude/design/session_register.md`)
+- The metadata version ("metadata m1: file (date)" or "no metadata") and the size of the session on disk (S3, PROVISIONAL words)
+- The audit: "none yet", or the number of steps of the newest save and the number of saves; "last used" date (S1; the recipe is the title of the group; the sortable maintenance panel is S11, later)
+- Above the cards one quiet line when the stored sessions and data are growing (S3, D-0722; limits in `app/modules/session_growth.py`; red above the strong limit; it deletes and blocks nothing). `sessions/index.json` serves these lines and is never the truth: it is rebuilt from the registers (`.claude/design/session_register.md` section 8b).
 
 **Per-session actions:**
 - **Restore** — restores the newest save of the session's audit (§12d); refused when the session was made on other main data or belongs to another recipe. (The picker of older saves and "Start fresh T3" are not built.)

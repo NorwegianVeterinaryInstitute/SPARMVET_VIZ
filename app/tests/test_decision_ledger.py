@@ -269,7 +269,7 @@ def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimu
 
 
 def test_every_version_of_the_ledger_in_git_follows_the_one_before_it(tmp_path):
-    walk_versions(tmp_path, REAL_LEDGER, baseline=HISTORY_START)
+    walk_versions(tmp_path, REAL_LEDGER, baseline=HISTORY_START, minimum=2)
 
 
 def _scratch_repo(root, versions):

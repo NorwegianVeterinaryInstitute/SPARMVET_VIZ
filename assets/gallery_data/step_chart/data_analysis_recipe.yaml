@@ -5,9 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Step Chart
   description: >-
-    Ideal for data that changes abruptly at discrete time points rather than continuously. Clinical breakpoints,
-    regulatory threshold changes, and policy decisions all change in steps — the step chart makes these discontinuities
-    explicit.
+    Ideal for values that change abruptly at set moments and stay constant in between, such as clinical breakpoints
+    or regulatory thresholds. The step chart shows the jumps and draws no slope between revisions.
   submission_date: '2026-05-03'
 data_schemas:
   example:

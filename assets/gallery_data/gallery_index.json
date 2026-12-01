@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-11-15 13:11:10",
+    "generated_at": "2026-12-01 07:22:48",
     "count": 34,
     "coverage": [
       "actions",
@@ -21,7 +21,7 @@
         "difficulty": "Simple",
         "geom": "geom_area",
         "show": "trend",
-        "sample_size": "medium+"
+        "sample_size": "any"
       }
     },
     "bar_grouped": {
@@ -30,7 +30,7 @@
       "has_preview": true,
       "has_thumb": true,
       "taxonomy": {
-        "family": "Ranking",
+        "family": "Comparison",
         "pattern": "1 Numeric, 2 Categorical",
         "difficulty": "Intermediate",
         "geom": "geom_col",
@@ -58,11 +58,11 @@
       "has_preview": true,
       "has_thumb": true,
       "taxonomy": {
-        "family": "Ranking",
+        "family": "Comparison",
         "pattern": "1 Numeric, 1 Categorical",
         "difficulty": "Simple",
         "geom": "geom_bar",
-        "show": "ranking",
+        "show": "frequency",
         "sample_size": "any"
       }
     },
@@ -147,7 +147,7 @@
         "difficulty": "Intermediate",
         "geom": "geom_bin_2d",
         "show": "relationship",
-        "sample_size": "large"
+        "sample_size": "medium+"
       }
     },
     "density_simple": {
@@ -189,7 +189,7 @@
         "difficulty": "Intermediate",
         "geom": "stat_ecdf",
         "show": "distribution",
-        "sample_size": "medium+"
+        "sample_size": "individual points"
       }
     },
     "error_bar": {
@@ -217,7 +217,7 @@
         "difficulty": "Simple",
         "geom": "geom_freqpoly",
         "show": "frequency",
-        "sample_size": "medium+"
+        "sample_size": "individual points"
       }
     },
     "heatmap_correlation": {
@@ -287,7 +287,7 @@
         "difficulty": "Simple",
         "geom": "geom_line",
         "show": "trend",
-        "sample_size": "medium+"
+        "sample_size": "any"
       }
     },
     "lollipop_advanced": {
@@ -299,7 +299,7 @@
         "family": "Ranking",
         "pattern": "1 Numeric, 1 Categorical",
         "difficulty": "Intermediate",
-        "geom": "geom_segment",
+        "geom": "geom_pointrange",
         "show": "ranking",
         "sample_size": "any"
       }
@@ -310,11 +310,11 @@
       "has_preview": true,
       "has_thumb": true,
       "taxonomy": {
-        "family": "Comparison",
-        "pattern": "2 Numeric, 1 Categorical (Faceted)",
+        "family": "Evolution",
+        "pattern": "1 Year, 1 Numeric, 1 Categorical",
         "difficulty": "Intermediate",
         "geom": "geom_point",
-        "show": "relationship",
+        "show": "trend",
         "sample_size": "individual points"
       }
     },
@@ -324,11 +324,11 @@
       "has_preview": true,
       "has_thumb": true,
       "taxonomy": {
-        "family": "Correlation",
-        "pattern": "2 Numeric",
+        "family": "Evolution",
+        "pattern": "1 Year, 1 Numeric, 1 Categorical",
         "difficulty": "Simple",
         "geom": "geom_point",
-        "show": "relationship",
+        "show": "trend",
         "sample_size": "individual points"
       }
     },
@@ -357,11 +357,11 @@
         "difficulty": "Advanced",
         "geom": "geom_qq",
         "show": "normality",
-        "sample_size": "medium+"
+        "sample_size": "individual points"
       }
     },
     "ridgeline_advanced": {
-      "name": "Ridgeline Advanced",
+      "name": "Density in Stacked Panels",
       "path": "assets/gallery_data/ridgeline_advanced/data_analysis_recipe.yaml",
       "has_preview": true,
       "has_thumb": true,
@@ -395,10 +395,10 @@
       "has_thumb": true,
       "taxonomy": {
         "family": "Evolution",
-        "pattern": "1 Numeric, 2 Categorical",
+        "pattern": "1 Year, 1 Numeric, 1 Categorical",
         "difficulty": "Intermediate",
         "geom": "geom_area",
-        "show": "proportion",
+        "show": "trend",
         "sample_size": "medium+"
       }
     },
@@ -412,7 +412,7 @@
         "pattern": "1 Numeric, 2 Categorical",
         "difficulty": "Intermediate",
         "geom": "geom_col",
-        "show": "proportion",
+        "show": "frequency",
         "sample_size": "any"
       }
     },
@@ -423,7 +423,7 @@
       "has_thumb": true,
       "taxonomy": {
         "family": "Evolution",
-        "pattern": "1 Numeric, 1 Categorical",
+        "pattern": "1 Year, 1 Numeric, 1 Categorical",
         "difficulty": "Simple",
         "geom": "geom_step",
         "show": "trend",
@@ -436,9 +436,9 @@
       "has_preview": true,
       "has_thumb": true,
       "taxonomy": {
-        "family": "Correlation",
+        "family": "Comparison",
         "pattern": "1 Numeric, 2 Categorical",
-        "difficulty": "Simple",
+        "difficulty": "Intermediate",
         "geom": "geom_tile",
         "show": "relationship",
         "sample_size": "any"
@@ -455,7 +455,7 @@
         "difficulty": "Intermediate",
         "geom": "geom_violin",
         "show": "distribution",
-        "sample_size": "medium+"
+        "sample_size": "individual points"
       }
     },
     "violin_faceted": {
@@ -493,13 +493,23 @@
         "area_simple",
         "line_grouped",
         "line_simple",
+        "point_faceted",
+        "point_simple",
         "stacked_area",
         "step_chart"
       ],
-      "Ranking": [
+      "Comparison": [
         "bar_grouped",
-        "bar_horizontal",
         "bar_simple",
+        "boxplot_faceted",
+        "dumbbell",
+        "error_bar",
+        "jitter_strip",
+        "tile_simple",
+        "violin_faceted"
+      ],
+      "Ranking": [
+        "bar_horizontal",
         "lollipop_advanced"
       ],
       "Distribution": [
@@ -514,22 +524,12 @@
         "violin_boxplot",
         "violin_simple"
       ],
-      "Comparison": [
-        "boxplot_faceted",
-        "dumbbell",
-        "error_bar",
-        "jitter_strip",
-        "point_faceted",
-        "violin_faceted"
-      ],
       "Correlation": [
         "bubble",
         "connected_scatter",
         "density_2d_bin",
         "heatmap_correlation",
-        "point_simple",
-        "scatter_smooth",
-        "tile_simple"
+        "scatter_smooth"
       ],
       "Part-to-Whole": [
         "proportion_bar",
@@ -545,7 +545,6 @@
         "bar_grouped",
         "dumbbell",
         "proportion_bar",
-        "stacked_area",
         "stacked_bar",
         "tile_simple"
       ],
@@ -561,7 +560,6 @@
         "lollipop_advanced",
         "qq_plot",
         "ridgeline_advanced",
-        "step_chart",
         "violin_boxplot",
         "violin_simple"
       ],
@@ -575,8 +573,7 @@
       ],
       "2 Numeric": [
         "connected_scatter",
-        "density_2d_bin",
-        "point_simple"
+        "density_2d_bin"
       ],
       "1 Numeric": [
         "density_simple",
@@ -586,10 +583,11 @@
         "heatmap_correlation"
       ],
       "1 Year, 1 Numeric, 1 Categorical": [
-        "line_grouped"
-      ],
-      "2 Numeric, 1 Categorical (Faceted)": [
-        "point_faceted"
+        "line_grouped",
+        "point_faceted",
+        "point_simple",
+        "stacked_area",
+        "step_chart"
       ]
     },
     "by_difficulty": {
@@ -606,7 +604,6 @@
         "point_simple",
         "scatter_smooth",
         "step_chart",
-        "tile_simple",
         "violin_simple"
       ],
       "Intermediate": [
@@ -625,6 +622,7 @@
         "proportion_bar",
         "stacked_area",
         "stacked_bar",
+        "tile_simple",
         "violin_boxplot",
         "violin_faceted"
       ],
@@ -680,7 +678,8 @@
         "ecdf"
       ],
       "geom_pointrange": [
-        "error_bar"
+        "error_bar",
+        "lollipop_advanced"
       ],
       "geom_freqpoly": [
         "freqpoly"
@@ -694,9 +693,6 @@
       ],
       "geom_jitter": [
         "jitter_strip"
-      ],
-      "geom_segment": [
-        "lollipop_advanced"
       ],
       "geom_qq": [
         "qq_plot"
@@ -716,13 +712,21 @@
         "connected_scatter",
         "line_grouped",
         "line_simple",
+        "point_faceted",
+        "point_simple",
+        "stacked_area",
         "step_chart"
       ],
       "ranking": [
         "bar_grouped",
         "bar_horizontal",
-        "bar_simple",
         "lollipop_advanced"
+      ],
+      "frequency": [
+        "bar_simple",
+        "freqpoly",
+        "histogram_simple",
+        "stacked_bar"
       ],
       "distribution": [
         "beeswarm_sina",
@@ -740,8 +744,6 @@
         "bubble",
         "density_2d_bin",
         "heatmap_correlation",
-        "point_faceted",
-        "point_simple",
         "scatter_smooth",
         "tile_simple"
       ],
@@ -751,38 +753,16 @@
       "uncertainty": [
         "error_bar"
       ],
-      "frequency": [
-        "freqpoly",
-        "histogram_simple"
-      ],
       "proportion": [
-        "proportion_bar",
-        "stacked_area",
-        "stacked_bar"
+        "proportion_bar"
       ],
       "normality": [
         "qq_plot"
       ]
     },
     "by_sample_size": {
-      "medium+": [
-        "area_simple",
-        "boxplot_faceted",
-        "boxplot_simple",
-        "density_simple",
-        "ecdf",
-        "freqpoly",
-        "histogram_simple",
-        "line_grouped",
-        "line_simple",
-        "qq_plot",
-        "ridgeline_advanced",
-        "stacked_area",
-        "violin_boxplot",
-        "violin_faceted",
-        "violin_simple"
-      ],
       "any": [
+        "area_simple",
         "bar_grouped",
         "bar_horizontal",
         "bar_simple",
@@ -791,6 +771,7 @@
         "dumbbell",
         "error_bar",
         "heatmap_correlation",
+        "line_simple",
         "lollipop_advanced",
         "proportion_bar",
         "stacked_bar",
@@ -799,13 +780,26 @@
       ],
       "individual points": [
         "beeswarm_sina",
+        "ecdf",
+        "freqpoly",
         "jitter_strip",
         "point_faceted",
         "point_simple",
-        "scatter_smooth"
+        "qq_plot",
+        "scatter_smooth",
+        "violin_boxplot"
       ],
-      "large": [
-        "density_2d_bin"
+      "medium+": [
+        "boxplot_faceted",
+        "boxplot_simple",
+        "density_2d_bin",
+        "density_simple",
+        "histogram_simple",
+        "line_grouped",
+        "ridgeline_advanced",
+        "stacked_area",
+        "violin_faceted",
+        "violin_simple"
       ]
     }
   }

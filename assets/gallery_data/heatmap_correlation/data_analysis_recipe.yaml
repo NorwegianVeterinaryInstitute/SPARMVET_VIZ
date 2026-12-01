@@ -5,7 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Heatmap Correlation
   description: >-
-    Displays correlation intensity between variables. Essential for multi-dimensional data exploration.
+    Shows how strongly pairs of variables move together: each tile is one pair, the colour and the number are the
+    correlation coefficient.
   submission_date: '2026-04-10'
 data_schemas:
   example:

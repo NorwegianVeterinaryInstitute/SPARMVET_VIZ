@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: ECDF Plot
   description: >-
-    The Empirical Cumulative Distribution Function shows what fraction of values fall below any given threshold.
-    Essential for comparing MIC distributions across species — allows reading off %S, %I, %R directly from breakpoints.
+    The empirical cumulative distribution function shows the share of values at or below any threshold. Useful for
+    comparing MIC distributions of several species without choosing bins.
   submission_date: '2026-05-03'
 data_schemas:
   example:

@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Connected Scatter Plot
   description: >-
-    Connects scatter points with lines ordered by a third implicit variable (usually time). Reveals how the relationship
-    between two variables evolves — ideal for showing consumption-resistance feedback loops.
+    Joins scatter points with a line, one point after the other, and labels each point with its year. Shows how two
+    numbers move together over time; it shows co-movement, not cause.
   submission_date: '2026-05-03'
 data_schemas:
   example:

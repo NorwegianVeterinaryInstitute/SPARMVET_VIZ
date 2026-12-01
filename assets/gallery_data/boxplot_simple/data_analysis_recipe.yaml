@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: Boxplot Simple
   description: >-
-    The 'Quality Control' plot. Displays median, quartiles, and outliers for numeric distributions.
+    Summarises the distribution of a number for each group: median, quartiles and unusual values.
   submission_date: '2026-04-10'
 data_schemas:
   example:

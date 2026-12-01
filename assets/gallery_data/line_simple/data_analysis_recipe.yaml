@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Line Chart (Simple)
   description: >-
-    Use when you have a single numeric variable measured over time and want to reveal a trend or trajectory. Ideal
-    for longitudinal AMR resistance rates, annual incidence, or cumulative counts at one aggregation level.
+    Use it when one number is measured over time and you want to show the trend. Ideal for yearly resistance rates
+    and other values already summarised to one number for each time point.
   submission_date: '2026-05-03'
 data_schemas:
   example:

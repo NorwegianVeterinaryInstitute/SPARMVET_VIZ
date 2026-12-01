@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: Boxplot Faceted
   description: >-
-    Breaking down distribution by species using facets. A 'Comparative' example.
+    Compares the distribution of a number between antibiotic classes, with one panel for each species.
   submission_date: '2026-04-10'
 data_schemas:
   example:

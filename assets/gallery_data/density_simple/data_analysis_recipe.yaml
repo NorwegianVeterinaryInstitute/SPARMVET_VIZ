@@ -5,7 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Density Simple
   description: >-
-    The 'Flavor Profile'. Shows the smooth distribution of a single numeric variable.
+    Shows the smooth distribution of a single numeric variable, for several groups drawn over each other with
+    transparent fills.
   submission_date: '2026-04-10'
 data_schemas:
   example:

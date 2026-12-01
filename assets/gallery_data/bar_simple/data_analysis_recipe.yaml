@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Bar Simple
   description: >-
-    Essential for comparing counts across categories. In the Scientific Cookbook, this is the 'Staple' for categorical
-    distribution.
+    Counts the rows of each category. Use it to compare how many isolates fall in each group; the fill splits each
+    bar by a second category.
   submission_date: '2026-04-10'
 data_schemas:
   example:

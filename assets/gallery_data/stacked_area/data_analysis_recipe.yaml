@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Stacked Area Chart
   description: >-
-    Shows how the total and composition of a numeric value evolves over time. Ideal for surveillance data where
-    both overall trends and species/group contributions matter simultaneously.
+    Shows how the total and the composition of a count change over time. Useful for surveillance data where the
+    overall trend and the contribution of each species both matter.
   submission_date: '2026-05-03'
 data_schemas:
   example:

@@ -5,9 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Jitter Strip Plot
   description: >-
-    Show individual data points distributed across categories. Ideal for small to medium datasets (n < 500 per group)
-    where you want to reveal the raw distribution rather than summary statistics. Pairs well with a boxplot overlay
-    (see boxplot_simple).
+    Show individual data points across categories. Ideal for small to medium datasets, where you want to reveal the
+    raw values rather than a summary. Pairs well with a boxplot overlay (see boxplot_simple).
   submission_date: '2026-05-03'
 data_schemas:
   example:

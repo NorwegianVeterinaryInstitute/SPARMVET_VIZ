@@ -11,13 +11,13 @@ data_schemas:
   example:
     ui_label: Example data
     description: >-
-      The data of this example: 100 rows and 5 columns (id, date, growth_index, species, amr_class).
+      The data of this example: 100 rows and 5 columns (id, day, growth_index, species, amr_class).
     source: {type: local_tsv, path: ./assets/gallery_data/point_faceted/example_data.tsv}
     null_values: []
     strip: true
     input_fields:
       id: {type: String}
-      date: {type: Date}
+      day: {type: Int64}
       growth_index: {type: Float64}
       species: {type: String}
       amr_class: {type: String}
@@ -33,13 +33,13 @@ analysis_groups:
       point_faceted:
         ui_label: Point Faceted
         description: >-
-          Drawn with geom_point; x is date, y is growth_index; one panel for each species.
-        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Intermediate,
+          Drawn with geom_point; x is day, y is growth_index; one panel for each species.
+        taxonomy: {family: Evolution, pattern: '2 Numeric, 1 Categorical (Faceted)', difficulty: Intermediate,
           show: trend, sample_size: individual points}
         target_dataset: example
-        mapping: {x: date, y: growth_index}
+        mapping: {x: day, y: growth_index}
         layers:
           - {name: geom_point, params: {}}
           - {name: facet_wrap, params: {facets: species, ncol: 2}}
           - name: labs
-            params: {x: Date, y: Growth index (arbitrary units)}
+            params: {x: Day (days since 1 January 2024), y: Growth index (arbitrary units)}

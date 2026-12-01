@@ -9,8 +9,8 @@ Rank categories by a numeric value when category labels are long or numerous. Th
 - `amr_class`: categorical, the ranked items
 - `mean_resistance`: numeric, the mean percentage of resistant isolates in that class (the value determining rank)
 
-### Transformation Logic (Tier 1)
-- Sorting the rows is not enough: a bar chart orders its categories alphabetically unless the column is a category with an order. So this recipe sorts by the value (`polars_sort`) and then declares the class column as `Categorical` (`polars_cast`); the chart takes the order of the sorted rows.
+### Transformation Logic (Tier 2)
+- None. A bar chart orders its categories alphabetically, and sorting the rows of the table does not change that. The order of the bars is written in the recipe: `scale_x_discrete` with `limits` lists the classes from the smallest to the largest value (`coord_flip` then puts the largest at the top). If you change the data, change this list too.
 
 ### Interpretations
 - Longest bar = highest value, read from the top: the bars are in order of size.

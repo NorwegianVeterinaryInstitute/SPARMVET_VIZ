@@ -21,10 +21,7 @@ data_schemas:
       species: {type: String}
       avg_growth: {type: Float64}
       y_zero: {type: Float64}
-    tier1:
-      steps:
-        - {action: polars_sort, by: [avg_growth], maintain_order: true}
-        - {action: polars_cast, columns: [species], dtype: Categorical}
+    tier1: {steps: []}
 analysis_groups:
   example:
     ui_label: Example
@@ -40,6 +37,7 @@ analysis_groups:
         mapping: {x: species, y: avg_growth, ymin: y_zero, ymax: avg_growth}
         layers:
           - {name: geom_pointrange, params: {color: darkred, size: 1}}
+          - {name: scale_x_discrete, params: {limits: [P. aeruginosa, E. coli, K. pneumoniae, S. aureus]}}
           - {name: coord_flip, params: {}}
           - name: labs
             params: {x: Species, y: Average growth index (arbitrary units)}

@@ -21,9 +21,7 @@ data_schemas:
       year: {type: Int64}
       resistance_rate: {type: Float64}
       consumption_ddd: {type: Float64}
-    tier1:
-      steps:
-        - {action: polars_sort, by: [drug_class, year], maintain_order: true}
+    tier1: {steps: []}
 plot_defaults:
   theme: theme_bw
 

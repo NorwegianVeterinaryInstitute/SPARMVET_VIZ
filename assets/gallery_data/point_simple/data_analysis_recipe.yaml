@@ -11,13 +11,13 @@ data_schemas:
   example:
     ui_label: Example data
     description: >-
-      The data of this example: 100 rows and 4 columns (id, date, growth_index, species).
+      The data of this example: 100 rows and 4 columns (id, day, growth_index, species).
     source: {type: local_tsv, path: ./assets/gallery_data/point_simple/example_data.tsv}
     null_values: []
     strip: true
     input_fields:
       id: {type: String}
-      date: {type: Date}
+      day: {type: Int64}
       growth_index: {type: Float64}
       species: {type: String}
     tier1: {steps: []}
@@ -32,12 +32,12 @@ analysis_groups:
       point_simple:
         ui_label: Point Simple
         description: >-
-          Drawn with geom_point; color is species, x is date, y is growth_index.
-        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Simple, show: trend,
+          Drawn with geom_point; color is species, x is day, y is growth_index.
+        taxonomy: {family: Evolution, pattern: '2 Numeric, 1 Categorical', difficulty: Simple, show: trend,
           sample_size: individual points}
         target_dataset: example
-        mapping: {color: species, x: date, y: growth_index}
+        mapping: {color: species, x: day, y: growth_index}
         layers:
           - {name: geom_point, params: {}}
           - name: labs
-            params: {x: Date, y: Growth index (arbitrary units), color: Species}
+            params: {x: Day (days since 1 January 2024), y: Growth index (arbitrary units), color: Species}

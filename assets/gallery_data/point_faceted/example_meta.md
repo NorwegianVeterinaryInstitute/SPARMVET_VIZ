@@ -6,7 +6,7 @@
 Compares the same measurement over time in several groups by giving each group a panel of its own. Use it when one colour scale would crowd a single panel.
 
 ### Data Schema (Tier 1)
-- `example_data.tsv` contains headers: id, date, growth_index, species, amr_class. The column `date` is read as a date; `amr_class` is not drawn.
+- `example_data.tsv` contains headers: id, day, growth_index, species, amr_class. `day` is a number: the days since 1 January 2024 (the earlier file held the date as text, so each date was its own category). `amr_class` is not drawn.
 
 ### Transformation Logic (Tier 2)
 - None. `facet_wrap` splits the table by species (four panels of about 25 dots each). An earlier version also split by antibiotic class: 16 panels of 2 to 11 dots, too few to read a pattern in.

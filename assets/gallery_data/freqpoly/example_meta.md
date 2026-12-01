@@ -9,11 +9,12 @@ A line-based alternative to the histogram. It joins the bin counts with lines in
 | Column | Type | Description |
 |--------|------|-------------|
 | species | Categorical | Organism or group |
-| mic_value | Numeric | MIC value (two-fold dilution steps); the recipe adds `log2_mic`, its log2 |
+| mic_value | Numeric | MIC value (two-fold dilution steps) |
+| log2_mic | Numeric | log2 of `mic_value`, already in the data file (one step is one dilution) |
 
 ### Interpretation
 Peaks mark the most common values. The lines show counts, not densities: compare groups of equal size only (here 15 isolates each).
-MIC values come in two-fold steps, so the recipe computes the log2 of the MIC in tier 1 (`log2_mic`) and `binwidth: 1` makes one bin one dilution step. A bin width of 0.5 on the raw values, used before, gave spikes and empty bins.
+MIC values come in two-fold steps, so the data file holds the log2 of the MIC (`log2_mic`) and `binwidth: 1` makes one bin one dilution step. A bin width of 0.5 on the raw values, used before, gave spikes and empty bins.
 
 ### About the data
 The data are invented for this example; no number here is a measurement.

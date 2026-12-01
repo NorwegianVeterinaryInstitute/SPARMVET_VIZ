@@ -10,7 +10,7 @@ refuses it with a message that names the step and says the type was removed:
 
 - the audit list (`audit_copy_for`: the one entry of the audit copy that the table, the plot, the bundle, the export check and the filter dialog read);
 - a stored session file and an imported session zip (`SessionManager`);
-- the audit record `t3_steps.yaml` of an imported bundle (`import_bundle`);
+- the audit record `audit_steps.yaml` of an imported bundle (`import_bundle`);
 - the translator has no branch for it any more (an unknown type like any other);
 - and no code path knows the name but the one refusal table (`renamed_keys.py`).
 
@@ -113,7 +113,7 @@ def _bundle(steps_yaml: dict | None) -> bytes:
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("b/effective_run.yaml", yaml.safe_dump({"audit_steps_sha256": "x"}))
         if steps_yaml is not None:
-            zf.writestr("b/t3_steps.yaml", yaml.safe_dump(steps_yaml))
+            zf.writestr("b/audit_steps.yaml", yaml.safe_dump(steps_yaml))
     return buf.getvalue()
 
 
@@ -151,7 +151,7 @@ def test_the_screens_do_not_offer_or_label_the_removed_type():
 # -- the round trip: what the export writes is what the importer's check reads (B1 of the FLOW-3 review) ------------------
 
 def _real_export_record(steps: list[dict]) -> dict:
-    """The `t3_steps.yaml` content as the export builds it: place_step_records -> steps_by_place_yaml, through yaml like a real file."""
+    """The `audit_steps.yaml` content as the export builds it: place_step_records -> steps_by_place_yaml, through yaml like a real file."""
     from app.modules.audit_places import place_step_records, steps_by_place_yaml
 
     class _G:
@@ -190,7 +190,7 @@ def _full_bundle(record: dict) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("b/effective_run.yaml", yaml.safe_dump({"audit_steps_sha256": "x"}))
-        zf.writestr("b/t3_steps.yaml", yaml.safe_dump(record))
+        zf.writestr("b/audit_steps.yaml", yaml.safe_dump(record))
         zf.writestr("b/data_analysis_recipes_reproducibility/tiny.yaml", yaml.safe_dump({"id": "tiny"}))
         zf.writestr("b/data_reproducibility/t.tsv", "a\tb\n1\t2\n")
     return buf.getvalue()

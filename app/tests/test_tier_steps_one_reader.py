@@ -54,7 +54,7 @@ MUST_USE_THE_HELPER = {
     "app/modules/view_badge.py": {"tier2_steps": 1, "tier3_steps": 1},
     "app/modules/audit_run.py": {"tier2_steps": 3},   # 3: the original's stored tier 2 table of a table is read by `original_table` (the trial of a step compares with it)
     "app/modules/session_manager.py": {"recipe_join_keys": 1},   # `extract_primary_keys` returns the shared rule; it read `step_list` itself before the merge of slice B
-    "app/handlers/audit_stack.py": {"tier2_steps": 1},
+    "app/modules/audit_tiers.py": {"step_list": 1, "tier3_steps": 1},   # the right panel per tier lists the steps of each tier of the item shown (D-0779)
     "app/handlers/export_handlers.py": {"tier2_steps": 3, "tier3_steps": 2},
     "libs/utils/src/utils/recipe_graph.py": {"step_list": 4},
     "libs/utils/src/utils/recipe_tiers.py": {"step_list": 5},

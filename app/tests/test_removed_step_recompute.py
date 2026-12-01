@@ -4,7 +4,7 @@ Her words (D-0817): "verify removed from the audit_recipe and that all calculati
 (`audit_stack._handle_delete`, driven here through the real handler, `Screen` of test_removed_applied_step_is_saved.py). What remains is handed to the readers HOME and the export use.
 
 What is proved, on the small staged recipe of `test_audit_run.World` (A and B, the join J with a tier 2, X, plots pj, px, pa; pa has a tier 3 of its own), never on the demo recipe:
-- the audit recipe the export writes (`audit_places.audit_recipe_of`) and `steps_by_place` of `t3_steps.yaml` (`place_step_records`, `steps_by_place_yaml`) hold no trace of the removed step (its id, its
+- the audit recipe the export writes (`audit_places.audit_recipe_of`) and `steps_by_place` of `audit_steps.yaml` (`place_step_records`, `steps_by_place_yaml`) hold no trace of the removed step (its id, its
   reason) and equal what they are made from a list the step was never added to; run alone by a fresh orchestrator, the recipe gives the tables HOME shows;
 - every table at T1 and T2 and every plot table (T3) that the step reached is recomputed without it: after the removal each equals the same table computed with the step never added, on a fresh folder;
   a table the step did not reach is untouched; this for the only step, for one of two steps at different tiers (the other still applies) and for a step written at several places (every copy goes);
@@ -103,15 +103,18 @@ def remove_through_the_bin(tmp_path, monkeypatch, nodes, remove_id):
         s = Screen(tmp_path / "screen", monkeypatch)
         with reactive_isolate():
             s.state.set({**s.state.get(), "audit_pipeline": list(nodes)})
-        for node_id in {n["id"] for n in nodes}:
-            s.input.set(f"t3_delete_{node_id}", 0)
+        bin_of = lambda n: f"t3_delete_{n['id']}_{n['place'].replace(':', '_')}"   # noqa: E731 - the bin of a card is per (decision, place), D-0780
+        for n in nodes:
+            s.input.set(bin_of(n), 0)
         await _flush()
-        s.input.set(f"t3_delete_{remove_id}", 1)
+        for n in nodes:
+            if n["id"] == remove_id:                                       # a decision written at several places is removed from all of them by removing it at each
+                s.input.set(bin_of(n), 1)
         await _flush()
         with reactive_isolate():
             remaining = list(s.state.get()["audit_pipeline"])
         import json
-        saved = json.loads(sorted(s.manager.session_dir(KEY).glob("audits/*/t3_*.json"))[-1].read_text())["audit_pipeline"]
+        saved = json.loads(sorted(s.manager.session_dir(KEY).glob("audits/*/audit_*.json"))[-1].read_text())["audit_pipeline"]
         assert [n["id"] for n in saved] == [n["id"] for n in remaining], "the session file holds what the screen holds"
         return remaining
     return asyncio.run(scenario())
@@ -123,7 +126,7 @@ def reactive_isolate():
 
 
 def export_texts(world, nodes):
-    """What the export writes of the steps: the audit recipe and the `steps_by_place` of `t3_steps.yaml`, as the YAML text the files hold."""
+    """What the export writes of the steps: the audit recipe and the `steps_by_place` of `audit_steps.yaml`, as the YAML text the files hold."""
     raw = world.original_raw()
     recipe = audit_recipe_of(raw, nodes, RECIPE, "2026-11-29", None)
     records = place_step_records(build_graph(raw), nodes)

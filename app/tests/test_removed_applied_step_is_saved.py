@@ -22,7 +22,7 @@ import pytest
 from shiny import reactive, render, ui
 
 import app.handlers.audit_stack as audit_stack
-from app.modules.audit_add import stamp_marks
+from app.modules.audit_add import stamp_added
 from app.modules.session_manager import SessionManager, make_audit_step
 from app.tests.register_seed import data_files, write_register
 from app.tests.test_session_clicks_once import LiveInput
@@ -53,16 +53,16 @@ class Screen:
         self.steps = [_node("a"), _node("b", "T2:ResFinder")]
         self.state = reactive.Value({"data_analysis_recipe_sha256": RECIPE_HASH, "data_batch_hash": DATA_HASH, "data_analysis_recipe_id": "tiny", "session_id": KEY,
                                      "audit_pipeline": list(self.steps), "audit_saves_count": 0})
-        for node in self.steps:
-            self.input.set(f"t3_delete_{node['id']}", 0)
-        bootloader = SimpleNamespace(get_automation_setting=lambda *a: ghost_save)
+        for node in self.steps + [_node("m1", "T1:ResFinder"), _node("m1", "T2:ResFinder")]:
+            self.input.set(f"t3_delete_{node['id']}_{node['place'].replace(':', '_')}", 0)      # the bin of a card is per (decision, place): D-0780, D-0782 point 6
+        bootloader = SimpleNamespace(get_automation_setting=lambda *a: ghost_save, get_location=lambda key: tmp_path / "user")
         audit_stack.define_server(self.input, lambda fn: fn, SimpleNamespace(), wrangle_studio=SimpleNamespace(logic_stack=reactive.Value([]), apply_logic=0),
                                   active_cfg=lambda: SimpleNamespace(raw_config={}),
                                   active_collection_id=lambda: "x", home_mode=reactive.Value("audit"), home_state=self.state, session_manager=self.manager,
                                   notification_log=reactive.Value([]), bootloader=bootloader)
 
     def files(self):
-        return sorted((self.manager.session_dir(KEY)).glob("audits/*/t3_*.json"))
+        return sorted((self.manager.session_dir(KEY)).glob("audits/*/audit_*.json"))
 
     def latest_steps(self):
         import json
@@ -79,11 +79,11 @@ def test_removing_an_applied_step_writes_the_session_without_it_and_a_restore_do
         s = Screen(tmp_path, monkeypatch)
         await _flush()
         assert s.files() == [], "nothing was saved yet"
-        s.input.set("t3_delete_a", 1)
+        s.input.set("t3_delete_a_T1_ResFinder", 1)
         await _flush()
         assert s.committed() == ["b"], "the removal is in the state"
         assert s.latest_steps() == ["b"], "the session file holds the steps that remain: a Restore of it does not bring 'a' back"
-        s.input.set("t3_delete_b", 1)
+        s.input.set("t3_delete_b_T2_ResFinder", 1)
         await _flush()
         assert s.committed() == [] and s.latest_steps() == [], "removing the last step saves an empty list, not the old one"
     asyncio.run(scenario())
@@ -97,43 +97,64 @@ def test_a_removal_that_saves_moves_the_count_of_saves_and_touches_nothing_else_
         with reactive.isolate():
             s.state.set({**s.state.get(), "audit_shown_place": "T1:ResFinder"})
         await _flush()
-        s.input.set("t3_delete_a", 1)
+        s.input.set("t3_delete_a_T1_ResFinder", 1)
         await _flush()
         with reactive.isolate():
             state = s.state.get()
         assert state["audit_saves_count"] == 1 and state["audit_shown_place"] == "T1:ResFinder" and state["data_batch_hash"] == DATA_HASH
-        s.input.set("t3_delete_b", 1)
+        s.input.set("t3_delete_b_T2_ResFinder", 1)
         await _flush()
         with reactive.isolate():
             assert s.state.get()["audit_saves_count"] == 2
     asyncio.run(scenario())
 
 
-def test_a_step_added_with_marks_is_removed_the_same_way_and_the_rest_keeps_its_marks(tmp_path, monkeypatch):
+def test_a_decision_written_at_two_places_is_removed_one_place_at_a_time_and_the_rest_keeps_its_marks(tmp_path, monkeypatch):
+    """D-0780, D-0782 point 6, D-0790: the bin of a card removes the step at THAT place; the other place of the decision keeps it (with its mark) until it is removed there."""
     async def scenario():
         s = Screen(tmp_path, monkeypatch)
-        added = stamp_marks([_node("m1", "T1:ResFinder"), _node("m1", "T2:ResFinder")], {"T1:ResFinder": "2026-11-27T09:00:00"})
-        for n in added:
-            n["id"] = "m1"
+        added = stamp_added([_node("m1", "T1:ResFinder")], "2026-12-01T09:00:00", "AB", ["T1:ResFinder", "T2:ResFinder"], None) + stamp_added([_node("m1", "T2:ResFinder")], "2026-12-01T09:01:00", "AB",
+                                                                                                                                                 ["T1:ResFinder", "T2:ResFinder"], None)
         with reactive.isolate():
             s.state.set({**s.state.get(), "audit_pipeline": s.steps + added})
-        s.input.set("t3_delete_m1", 0)
         await _flush()
-        s.input.set("t3_delete_a", 1)
+        s.input.set("t3_delete_a_T1_ResFinder", 1)
         await _flush()
         import json
         saved = json.loads(s.files()[-1].read_text())["audit_pipeline"]
-        assert [n["id"] for n in saved] == ["b", "m1", "m1"] and [n.get("user_verified") for n in saved] == [None, True, False]
-        s.input.set("t3_delete_m1", 1)
+        assert [(n["id"], n["place"]) for n in saved] == [("b", "T2:ResFinder"), ("m1", "T1:ResFinder"), ("m1", "T2:ResFinder")] and [n.get("user_verified") for n in saved] == [None, True, True]
+        s.input.set("t3_delete_m1_T1_ResFinder", 1)
         await _flush()
-        assert s.latest_steps() == ["b"], "removing a decision removes every copy of it, from the file too"
+        assert [(n["id"], n["place"]) for n in json.loads(s.files()[-1].read_text())["audit_pipeline"]] == [("b", "T2:ResFinder"), ("m1", "T2:ResFinder")], \
+            "ONE place was removed: the other place of the decision keeps the step (MUTATION: the removal takes every copy of the id)"
+        assert any("this step until you remove it there" in m for _t, m in s.notes), "the notice says which place keeps the step"
+        s.input.set("t3_delete_m1_T2_ResFinder", 1)
+        await _flush()
+        assert s.latest_steps() == ["b"]
+    asyncio.run(scenario())
+
+
+def test_a_removal_is_marked_in_the_audit_log_with_no_reason(tmp_path, monkeypatch):
+    """D-0817, D-0684: a removed applied step is marked in the audit log: a short record (which step at which place, by whom), no reason asked, the step still written elsewhere named."""
+    async def scenario():
+        from app.modules import audit_log as L
+        from app.modules.app_root import app_folder
+        s = Screen(tmp_path, monkeypatch)
+        await _flush()
+        s.input.set("t3_delete_a_T1_ResFinder", 1)
+        await _flush()
+        log = L.AuditLog(L.log_path(app_folder(tmp_path / "user", "audit_logs"), KEY))
+        records = log.read()
+        removed = [r for r in records if r["event"] == L.EVENT_REMOVED]
+        assert [r["event"] for r in records] == [L.EVENT_OPENED, L.EVENT_REMOVED] and len(removed) == 1
+        assert removed[0]["step_id"] == "a" and removed[0]["place"] == "T1:ResFinder" and "reason" not in removed[0] and removed[0]["who"] == "not recorded"
     asyncio.run(scenario())
 
 
 def test_with_ghost_save_off_nothing_is_written_and_the_removal_stands(tmp_path, monkeypatch):
     async def scenario():
         s = Screen(tmp_path, monkeypatch, ghost_save=False)
-        s.input.set("t3_delete_a", 1)
+        s.input.set("t3_delete_a_T1_ResFinder", 1)
         await _flush()
         assert s.committed() == ["b"] and s.files() == []
         with reactive.isolate():
@@ -144,7 +165,7 @@ def test_with_ghost_save_off_nothing_is_written_and_the_removal_stands(tmp_path,
 def test_a_session_that_cannot_be_written_is_told_in_one_plain_line_and_the_removal_stands(tmp_path, monkeypatch):
     async def scenario():
         s = Screen(tmp_path, monkeypatch, writable=False)
-        s.input.set("t3_delete_a", 1)
+        s.input.set("t3_delete_a_T1_ResFinder", 1)
         await _flush()
         assert s.committed() == ["b"]
         warnings = [m for t, m in s.notes if t == "warning"]

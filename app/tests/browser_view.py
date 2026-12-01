@@ -187,24 +187,30 @@ def stage_condition(page: Page, column: str, op: str, value) -> None:
     wait_shiny(page)
 
 
-def add_to_pipeline(page: Page, reason: str, mark: bool = False, expected_places: int | None = None) -> None:
-    """The staged step (a condition built with `stage_condition`, or columns deselected for `drop_columns`) is TRIED already (its panel is on the page): mark "User verified" on every place when
-    `mark`, write the reason, press "Add to audit pipeline" and wait for the notice that says it was added. `expected_places`: the number of places the notice must name."""
+def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None) -> None:
+    """The staged step (a condition built with `stage_condition`, or columns deselected for `drop_columns`) is TRIED already (its panel is on the page): type the reason ONCE (right panel, D-0778) and press
+    "Confirm and add" at each pending place, one place at a time (D-0782), waiting for its notice, until the decision is complete and the trial is gone. `expected_places`: the number of places the
+    decision must be written at (the last notice says "Written at N of N places")."""
     panel = page.locator(".spv-trial-panel")
     expect(panel).to_be_visible(timeout=60_000)
-    if mark:
-        for tick in page.locator("input[id^='trial_verified_']").all():
-            tick.check()
-        wait_shiny(page)
     box = page.locator("input[id^='trial_reason_']")
     box.fill(reason)
     box.press("Tab")
     wait_shiny(page)
-    expect(page.locator("#trial_add")).to_be_enabled(timeout=15_000)
-    page.locator("#trial_add").click()
-    wait_shiny(page, 60_000)
-    text = f"{ADD_NOTICE} {expected_places} place" if expected_places is not None else ADD_NOTICE
-    expect(page.locator("#shiny-notification-panel")).to_contain_text(text, timeout=30_000)
+    written = 0
+    while True:
+        button = page.locator("button[id^='place_add_']").first
+        expect(button).to_be_enabled(timeout=15_000)
+        button.click()
+        written += 1
+        wait_shiny(page, 60_000)
+        expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
+        if page.locator("button[id^='place_add_']").count() == 0:
+            break
+    if expected_places is not None:
+        assert written == expected_places, f"the step was written at {written} places, expected {expected_places}"
+        word = "place" if expected_places == 1 else "places"
+        expect(page.locator("#shiny-notification-panel")).to_contain_text(f"Written at {expected_places} of {expected_places} {word}", timeout=30_000)
     expect(panel).to_have_count(0, timeout=15_000)
 
 
@@ -225,15 +231,15 @@ def try_staged(page: Page) -> None:
     expect(page.locator(".spv-trial-panel")).to_be_visible(timeout=60_000)
 
 
-def add_condition_step(page: Page, column: str, op: str, value, reason: str, mark: bool = False, expected_places: int | None = None) -> None:
-    """The whole way, for a condition: stage it on the table shown, Try, (mark), reason, Add to audit pipeline."""
+def add_condition_step(page: Page, column: str, op: str, value, reason: str, expected_places: int | None = None) -> None:
+    """The whole way, for a condition: stage it on the table shown, Try, reason, Confirm and add at each place."""
     stage_condition(page, column, op, value)
     try_staged(page)
-    add_to_pipeline(page, reason, mark, expected_places)
+    add_to_pipeline(page, reason, expected_places)
 
 
-def drop_columns(page: Page, columns: list, reason: str, mark: bool = False) -> None:
-    """The whole way, for a column drop: deselect the columns in the column chooser of the Result data (T3) shown, Try (kind Drop columns), (mark), reason, Add to audit pipeline."""
+def drop_columns(page: Page, columns: list, reason: str, expected_places: int | None = None) -> None:
+    """The whole way, for a column drop: deselect the columns in the column chooser of the Result data (T3) shown, Try (kind Drop columns), reason, Confirm and add at each place."""
     for column in columns:
         page.evaluate("(c) => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(c); }", column)
     wait_shiny(page)
@@ -241,4 +247,4 @@ def drop_columns(page: Page, columns: list, reason: str, mark: bool = False) -> 
     expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
     page.locator("#step_try").click()
     wait_shiny(page, 90_000)
-    add_to_pipeline(page, reason, mark)
+    add_to_pipeline(page, reason, expected_places)

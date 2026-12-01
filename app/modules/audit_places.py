@@ -168,8 +168,8 @@ def t3_file_sentence(folder: str, plot_id: str, audited: bool, recipe_steps: boo
 
 
 def place_step_records(graph: RecipeGraph, nodes: Iterable[dict]) -> List[Dict[str, Any]]:
-    """One record per committed node written at a place, in commit order, for `t3_steps.yaml`, the README and the report: id, place (as a node id and in words), the plot it was
-    started from, the action it is (`node_type`) with its parameters, the reason, the date it was APPLIED (`applied_at`; `created_at`, the staging time, for a step stored before that key existed) and the plots built from the place (`plots`), and, for a step added with "Add to audit pipeline", `user_verified` (and `verified_at` when it was). A place the graph does not have lists no plot."""
+    """One record per committed node written at a place, in commit order, for `audit_steps.yaml`, the README and the report: id, place (as a node id and in words), the plot it was
+    started from, the action it is (`node_type`) with its parameters, the reason, the date it was APPLIED (`applied_at`; `created_at`, the staging time, for a step stored before that key existed) and the plots built from the place (`plots`), and, for a step added with "Confirm and add", `user_verified`, `verified_at`, `verified_by`, `decision_places` and the rows and columns before and after at the place (D-0782). A place the graph does not have lists no plot."""
     records: List[Dict[str, Any]] = []
     for node in nodes:
         place = node.get("place") or ""
@@ -179,20 +179,27 @@ def place_step_records(graph: RecipeGraph, nodes: Iterable[dict]) -> List[Dict[s
             "committed_at": node.get("applied_at") or node.get("created_at", ""),
             "plots": plots_below(graph, [place]) if graph.has_node(place) else [],
         })
-        if "user_verified" in node:        # a step added with "Add to audit pipeline" says whether its place was user verified (FLOW-2, D-0670); a step of the old way carries nothing
+        if "user_verified" in node:        # a step added with "Confirm and add" says that its place was user verified (D-0782 point 2); a step of the old way carries nothing
             records[-1]["user_verified"] = bool(node["user_verified"])
             if node.get("verified_at"):
                 records[-1]["verified_at"] = node["verified_at"]
+            if "verified_by" in node:
+                records[-1]["verified_by"] = node["verified_by"]
+        for extra in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after"):   # what the decision was tried at and what the user saw at this place (D-0782 point 5)
+            if extra in node:
+                records[-1][extra] = list(node[extra]) if extra == "decision_places" else node[extra]
     return records
 
 
 def steps_by_place_yaml(records: Iterable[dict]) -> List[Dict[str, Any]]:
-    """The `steps_by_place` list of `t3_steps.yaml` from the records of `place_step_records`: the parameters of a step sit in the step itself (flat), next to the action. The importer's check reads this shape (`renamed_keys.refused_audit_step_problem(..., type_key="action", flat=True)`): one function writes it, so the two cannot differ."""
+    """The `steps_by_place` list of `audit_steps.yaml` from the records of `place_step_records`: the parameters of a step sit in the step itself (flat), next to the action. The importer's check reads this shape (`renamed_keys.refused_audit_step_problem(..., type_key="action", flat=True)`): one function writes it, so the two cannot differ."""
     return [
         {"id": r["id"], "written_at": r["place"], "written_at_words": r["place_words"], "started_from_plot": r["started_from"],
          "action": r["action"], **r["params"], "reason": r["reason"], "committed_at": r["committed_at"],
          "plots_built_from_it": r["plots"],
-         **({"user_verified": r["user_verified"], **({"verified_at": r["verified_at"]} if r.get("verified_at") else {})} if "user_verified" in r else {})}
+         **({"user_verified": r["user_verified"], **({"verified_at": r["verified_at"]} if r.get("verified_at") else {}), **({"verified_by": r["verified_by"]} if "verified_by" in r else {})}
+            if "user_verified" in r else {}),
+         **{k: r[k] for k in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after") if k in r}}
         for r in records
     ]
 
@@ -200,7 +207,7 @@ def steps_by_place_yaml(records: Iterable[dict]) -> List[Dict[str, Any]]:
 def bake_place_steps(raw: dict, nodes: Iterable[dict], plans: PlanBook) -> dict:
     """A deep copy of the recipe in which each node written at a place is a plain step at the END of that tier (`tier1.steps` or `tier2.steps` of its table, `tier3.steps` of its plot), so
     that the recipe alone, run by the engine with no audit machinery, builds the audited tables and plots (the reproducibility part of the export). The table or plot says so in its `comment`, with
-    the ids of the audit steps (the reasons are in `t3_steps.yaml`). The argument is not changed; the loader's root-level `plots` mirror is left out. Raises what `audit_copy_for` raises (`AuditCopyError`: a defective step, a place the recipe does not have, the metadata, a join key dropped where a join reads it, a missing reason; `UntranslatableNode`).
+    the ids of the audit steps (the reasons are in `audit_steps.yaml`). The argument is not changed; the loader's root-level `plots` mirror is left out. Raises what `audit_copy_for` raises (`AuditCopyError`: a defective step, a place the recipe does not have, the metadata, a join key dropped where a join reads it, a missing reason; `UntranslatableNode`).
     `plans`: REQUIRED, the engine's plan book of the ORIGINAL recipe, for the rule of a key drop (a caller without the engine passes `declared_plans.declared_plan_book(graph)` on purpose: names only, stricter)."""
     nodes = list(nodes)
     audit_copy_for(raw, nodes, plans)    # the same checks as "Add to audit pipeline" (one function, no second copy of the rules): a step of an old, edited or damaged session file is refused here, never written

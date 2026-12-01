@@ -18,7 +18,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_server (audit_stack), output:audit_nodes_header_ui, output:audit_nodes_tier2, output:audit_nodes_tier3, output:processing_issues_ui, effect:_handle_delete
+# provides: function:define_server (audit_stack), output:audit_nodes_header_ui, output:audit_nodes_tier3, output:processing_issues_ui, effect:_handle_delete
 # consumes: app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Add to audit pipeline), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (place_line, plots_below: the audit steps of every tier), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py)
 # consumed_by: app/src/server.py
 # doc: .claude/rules/ui_implementation_contract.md#12a-12c, .claude/knowledge/architecture_decisions.md#ADR-044, .claude/knowledge/architecture_decisions.md#ADR-094
@@ -31,11 +31,12 @@ from utils.recipe_graph import RecipeGraphError, build_graph
 from utils import display_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
-from app.modules.audit_add import verified_card_line
+from app.modules.audit_add import decisions, removal_notice, verified_card_line
+from app.modules.audit_log_use import record_removed
+from app.modules.audit_tiers import recipe_lines, tier_title, tiers_of
 from app.modules.audit_places import nodes_reaching_node, place_line, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
-from app.modules.cache_keys import tier2_steps
 
 # Node type display config: (icon, label)
 _NODE_META = {
@@ -43,6 +44,11 @@ _NODE_META = {
     "exclusion_row":     ("🚫", "Exclusion"),
     "drop_column":       ("✂️",  "Drop Column"),
 }
+
+
+def _delete_suffix(node: dict) -> str:
+    """The suffix of the bin's input id: the decision id and the place, so that a removal is per place (D-0780, D-0782 point 6, D-0790: the other places of a decision are found by the id the app writes)."""
+    return _safe_input_suffix(f"{node.get('id', '')}_{node.get('place', '')}")
 
 
 def _safe_input_suffix(node_id: str) -> str:
@@ -138,12 +144,30 @@ def plot_target_dataset(raw_config: dict, p_id: str) -> str | None:
     return top_plot.get("target_dataset") if top_plot else None
 
 
+def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict):
+    """The right panel of Audit mode per tier (D-0779; HOME-PLACE-ACCORDION-1): one accordion panel for each tier of the item shown, holding the recipe's own steps of that tier (violet) and, after them, the
+    audit steps written at that tier (the yellow cards, each with its place and its bin). With no item shown (no tier) the cards are listed as they were. Every tier is open when the panel is drawn."""
+    shown = tuple(tiers) if tiers else tuple(t for t in ("T1", "T2", "T3") if cards_by_tier.get(t))
+    if not shown:
+        return ui.span()
+    panels = []
+    for tier in shown:
+        lines = recipe_lines(raw, tier, table, plot_id)
+        cards = cards_by_tier.get(tier, [])
+        body = [ui.div(f"[{tier}] {line}", class_="audit-node-tier2") for line in lines]
+        if not lines:
+            body.append(ui.div("The recipe writes no steps of its own here." if tier != "T2" else "The recipe writes no tier 2 steps: this table is the same as its tier 1.", class_="text-muted spv-text-sm"))
+        body.extend(cards)
+        panels.append(ui.accordion_panel(tier_title(tier, len(lines), len(cards)), *body, value=f"audit_tier_{tier}"))
+    return ui.accordion(*panels, id="audit_tier_accordion", open=[f"audit_tier_{t}" for t in shown], multiple=True, class_="spv-audit-tiers")
+
+
 def define_server(input, output, session, *,
                   wrangle_studio,
                   active_cfg, active_collection_id, home_mode,
                   home_state=None, session_manager=None,
                   notification_log=None, bootloader=None,
-                  session_processing_issues=None):
+                  session_processing_issues=None, audit_initials=None):
     """Register all Pipeline Audit reactive handlers."""
     from app.modules.notification_utils import make_notifier
     _notify = make_notifier(notification_log)
@@ -200,32 +224,6 @@ def define_server(input, output, session, *,
             ui.div(f"Collection: {collection_id}", class_="audit-node-tier2"),
             class_="mb-1",
         )
-
-    # ------------------------------------------------------------------
-    # audit_nodes_tier2 — Violet nodes (immutable T1/T2 steps)
-    # ------------------------------------------------------------------
-
-    @output
-    @render.ui
-    def audit_nodes_tier2():
-        cfg = active_cfg()
-        collection_id = _active_target_ds()
-        # The violet nodes are the inherited Tier 2 steps (ui_implementation_contract.md section 1),
-        # the ones the Result view applies on top of Tier 1; Tier 1 steps are not listed here.
-        audit_steps = tier2_steps(cfg.raw_config, collection_id)
-
-        if not audit_steps:
-            return ui.div(ui.div("No Tier 2 steps defined.", class_="audit-node-tier2"))
-
-        nodes = []
-        for step in audit_steps:
-            action = step.get("action", "unknown")
-            label = step.get("label") or step.get("right_ingredient") or action
-            nodes.append(ui.tooltip(
-                ui.div(f"[Tier 2] {action}: {label}", class_="audit-node-tier2"),
-                f"Action: {action}", placement="left"
-            ))
-        return ui.div(*nodes)
 
     # ------------------------------------------------------------------
     # audit_nodes_tier3 — the audit steps that were added (My Adjustments)
@@ -294,10 +292,13 @@ def define_server(input, output, session, *,
         else:
             plot_name = display_names.shown_name(display_names.shown_names(active_cfg().raw_config), display_names.PLOT, open_plot) if open_plot else "plot"
             no_steps_text = f"No T3 adjustments for {plot_name} yet."
+        raw_now = active_cfg().raw_config
+        table_of_item, shown_tiers = tiers_of(table_place, open_plot, plot_target_dataset(raw_now, open_plot) if open_plot else None)
         if not all_nodes:
             return ui.div(
                 ui.h6(f"My Adjustments — {plot_name}"),
                 ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;"),
+                _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, {}),
                 class_="spv-audit-mine",
             )
 
@@ -306,13 +307,15 @@ def define_server(input, output, session, *,
             class_="spv-audit-card-row",
         )
 
-        node_els = []
-        seen_ids: set[str] = set()  # one card for each decision on this list
+        cards_by_tier: dict[str, list] = {"T1": [], "T2": [], "T3": []}
+        seen_keys: set[tuple] = set()  # one card for each (decision, place): a decision written at several places has one card at each, and each has its own bin (D-0780, D-0782 point 6)
+        coverage = {d["id"]: d for d in decisions(steps)}
         for node in reversed(all_nodes):  # newest first
             nid = node.get("id", "")
-            if nid and nid in seen_ids:
+            key = (nid, node.get("place") or "")
+            if nid and key in seen_keys:
                 continue
-            seen_ids.add(nid)
+            seen_keys.add(key)
 
             is_active = node.get("active", True)
             nt = node.get("node_type", "unknown")
@@ -335,22 +338,28 @@ def define_server(input, output, session, *,
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
             reason_line = ui.div(f"Reason: {reason}", class_="spv-audit-reason") if reason else ui.span()
 
-            id_suffix = _safe_input_suffix(nid)
+            id_suffix = _delete_suffix(node)
+            decision = coverage.get(str(nid))
+            partial_line = ui.div(f"Written at {len(decision['written'])} of {len(decision['intended'])} places of this decision; not at: "
+                                  f"{', '.join(place_line(p, active_cfg().raw_config) for p in decision['not_written'])}.", class_="spv-audit-partial", role="status") \
+                if decision and decision["partial"] else ui.span()
 
-            node_els.append(
+            tier_of_card = (node.get("place") or "T1:")[:2]
+            cards_by_tier.setdefault(tier_of_card if tier_of_card in cards_by_tier else "T1", []).append(
                 ui.div(
                     ui.div(
                         ui.span(f"{icon} {label}", class_="fw-bold spv-text-sm"),
                         ui.input_action_button(
                             f"t3_delete_{id_suffix}", "🗑",
                             class_="btn btn-sm btn-link p-0 ms-auto text-danger",
-                            title="Remove this audit step (it is removed at every place it was written at)",
+                            title="Remove this audit step at this place only (the other places of the decision keep it until you remove it there)",
                         ),
                         class_="spv-audit-header-row",
                     ),
                     pk_banner,
                     place_banner,
                     verified_line,
+                    partial_line,
                     ui.div(
                         summary,
                         class_="spv-text-sm mt-1",
@@ -367,7 +376,7 @@ def define_server(input, output, session, *,
                 )
             )
 
-        return ui.div(adj_header, *node_els, class_="spv-audit-mine")
+        return ui.div(adj_header, _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, cards_by_tier), class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
     # Delete-step handler: removal of an added step, from every place it was written at
@@ -381,32 +390,33 @@ def define_server(input, output, session, *,
 
     @reactive.Effect
     def _handle_delete():
-        """Permanent removal of a step from every place it was written at (the copies share the id; D-0314: one control, "Remove step", no reason asked)."""
+        """Permanent removal of an added step AT ONE PLACE (D-0780, D-0782 point 6: one place removed at a time; the other places of the decision keep it until the user removes it there; D-0314 and
+        D-0817: no reason is asked, the session is saved)."""
         if home_state is None:
             return
         state = home_state.get()
         steps: list[dict] = list(state.get("audit_pipeline", []) or [])
-        all_known_ids: set[str] = {n.get("id", "") for n in steps if n.get("id")}
 
-        ids_to_delete: set[str] = set()
-        for nid in all_known_ids:
-            sid = _safe_input_suffix(nid)
+        to_delete: list[dict] = []
+        for node in steps:
+            sid = _delete_suffix(node)
             try:
                 clicks = int(getattr(input, f"t3_delete_{sid}")() or 0)
             except Exception:
                 continue
-            prev = _last_delete_clicks.get(nid, 0)
+            prev = _last_delete_clicks.get(sid, 0)
             if clicks > prev:
-                ids_to_delete.add(nid)
-            _last_delete_clicks[nid] = clicks
+                to_delete.append(node)
+            _last_delete_clicks[sid] = clicks
 
-        if not ids_to_delete:
+        if not to_delete:
             return
 
-        new_steps = [n for n in steps if n.get("id") not in ids_to_delete]
+        gone = {(str(n.get("id")), str(n.get("place"))) for n in to_delete}
+        new_steps = [n for n in steps if (str(n.get("id")), str(n.get("place"))) not in gone]
         removed_count = len(steps) - len(new_steps)
         # REMOVED-APPLIED-STEP-NOT-SAVED (D-0680): removing an applied step is a change of what the session holds, so the session is saved as an Add saves it (a Restore then no longer brings
-        # the step back). A removal needs no reason (D-0314). The count of saves moves too (AUDIT-REMOVAL-SESSION-COUNT-1): the session panel counts the saves of the session, and nothing
+        # the step back). A removal needs no reason (D-0314, D-0817). The count of saves moves too (AUDIT-REMOVAL-SESSION-COUNT-1): the session panel counts the saves of the session, and nothing
         # else is touched (the staged condition of the Filters panel is not cleared by a removal).
         saves = int(state.get("audit_saves_count", 0))
         will_save = session_manager is not None and _ghost_save_enabled and bool(removed_count)
@@ -420,11 +430,15 @@ def define_server(input, output, session, *,
                 if ghost_warning:
                     _notify(ghost_warning, type="warning", duration=8)
         with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
-            _notify(
-                f"🗑 {len(ids_to_delete)} audit step(s) removed "
-                f"({removed_count} place(s) it was written at).",
-                type="message", duration=3,
-            )
+            raw = active_cfg().raw_config
+            for node in to_delete:
+                _notify(removal_notice(node, new_steps, lambda p: place_line(p, raw)), type="message", duration=6)
+                if bootloader is not None:
+                    # D-0817: a removed applied step is MARKED in the audit log (a short record: who, when, which step at which place; no reason is asked, D-0684)
+                    log_warning = record_removed(bootloader.get_location("user_data"), state, str(raw.get("id") or ""), node, place_words=place_line(node.get("place") or "", raw),
+                                                 initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps)
+                    if log_warning:
+                        _notify(log_warning, type="warning", duration=10)
 
     # ------------------------------------------------------------------
     # processing_issues_ui — DIAG-RUNTIME-AUDIT-1 structured error log

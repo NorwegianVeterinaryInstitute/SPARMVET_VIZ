@@ -127,7 +127,7 @@ def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_aud
 # ------------------------------------------------------------------ the session keeps a step written at a table
 def test_a_saved_and_restored_session_keeps_the_step_with_its_place_and_the_format_number_is_the_current_one(tmp_path):
     from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionManager, split_key_drops
-    assert SESSION_FORMAT_VERSION == 7, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3): an older file is refused, never converted"
+    assert SESSION_FORMAT_VERSION == 8, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3): an older file is refused, never converted"
     sm = SessionManager(tmp_path)
     from app.tests.register_seed import data_files, write_register
     key = "s_20261128T100215_aaaaaa"
@@ -140,7 +140,20 @@ def test_a_saved_and_restored_session_keeps_the_step_with_its_place_and_the_form
     assert back == [step] and back[0]["place"] == "T1:ResFinder" and back[0]["started_from"] == "subtab_amr_heatmap" and back[0]["reason"]
 
 
-@pytest.mark.parametrize("old_number", [3, 4, 5, 6])
+def test_a_save_with_the_old_file_name_is_not_read(tmp_path):
+    """D-0823: the save of the audit steps is `audits/<id>/audit_<time>.json`; a file named `t3_<time>.json` is of an older version and is not read (MUTATION: the scan reads both names)."""
+    from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionManager
+    from app.tests.register_seed import write_raw_save
+    sm = SessionManager(tmp_path)
+    key = "s_20261128T100215_aaaaaa"
+    ghost = {"session_id": key, "saved_at": "2026-12-01T00:00:00", "schema_version": SESSION_FORMAT_VERSION, "audit_pipeline": [], "t3_plot_overrides": {}}
+    write_raw_save(sm, key, ghost, "t3_20261201T000000.json")
+    assert sm.scan_t3_ghosts(key)[0] == [], "an older file name is not a save"
+    write_raw_save(sm, key, ghost, "audit_20261201T000001.json")
+    assert len(sm.scan_t3_ghosts(key)[0]) == 1
+
+
+@pytest.mark.parametrize("old_number", [3, 4, 5, 6, 7])
 def test_a_file_of_the_older_format_is_refused_not_converted(tmp_path, old_number):
     """3: before the steps written at a table; 4: before the steps written at a plot's tier 3 went into the same list (format 5); 5: before the one flat list `audit_pipeline` (format 6, FLOW-3)."""
     import json
@@ -148,7 +161,7 @@ def test_a_file_of_the_older_format_is_refused_not_converted(tmp_path, old_numbe
     sm = SessionManager(tmp_path)
     from app.tests.register_seed import write_raw_save
     key = "s_20261128T100215_aaaaaa"
-    write_raw_save(sm, key, {"session_id": key, "saved_at": "2026-11-01T00:00:00", "schema_version": old_number, "audit_pipeline": [], "t3_plot_overrides": {}}, "t3_20261101T000000.json")
+    write_raw_save(sm, key, {"session_id": key, "saved_at": "2026-11-01T00:00:00", "schema_version": old_number, "audit_pipeline": [], "t3_plot_overrides": {}}, "audit_20261101T000000.json")
     with pytest.raises(LegacySessionError, match="older version of the app and cannot be opened"):
         sm.scan_t3_ghosts(key)
 

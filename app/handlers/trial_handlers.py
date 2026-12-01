@@ -4,15 +4,18 @@ Two-Category Law (ADR-045): this module holds @render.* and @reactive.* only; th
 the computation is the engine's (`app/modules/audit_trial.py`, `PlaceTrial`).
 
 WHAT THE USER SEES (Audit mode only). A staged step is TRIED with the one button "Try" of the STEP BAR (`step_try`, drawn by `step_bar_handlers`; the switch `step_kind` says whether it is the staged condition or a column drop, one at a time). The step is written
-at the place shown, plus the other places chosen in "Path of the data" when the place shown is among them (all of them, D-0669), and never at a place where the condition does not fit (that is told and
-nothing is tried). While the engine counts, a line says so (`app/src/www/trial_counting.js` shows it at the click; the answer comes after). The answer is the fold-out of the bar
-(`trial_panel_ui`, a `details` element that can be folded; not a pop-up): the condition, the rows the step removes at each place, each with the mark "User verified" (advice, D-0670), what the places reach (information, never ticks), the
-summary "N of M places user verified", the field "Reason" (required), the button "Add to audit pipeline" (FLOW-2, D-0672) and "Discard".
-The item shown shows the trial (`home_theater`: the preview, the band, the badge, the figure and Compare read it through the one reader, `audit_place_view`).
+at the place shown, plus the other places chosen in "Path of the data" when the place shown is among them, and never at a place where the condition does not fit (that is told and
+nothing is tried). While the engine counts, a line says so (`app/src/www/trial_counting.js` shows it at the click; the answer comes after). The answer has TWO parts (D-0778: build and Try on the
+left, check the places in the centre, reason and add on the right):
+  - the CENTRE (`trial_panel_ui`, the fold-out of the bar): the condition, the rows the step removes at each place, what the places reach (information, never ticks) and "Discard";
+  - the RIGHT PANEL (`trial_entry_ui`, mounted by `home_theater` in the Pipeline Audit panel): the counter ("written at 2 of 4 places, still pending ..."), the ONE reason of the decision (typed once, D-0782),
+    the initials (typed once per session, not checked, D-0677) and, for each pending place, the button "Confirm and add".
 
-ADD (FLOW-2). "Add to audit pipeline" applies the step through `PlaceTrial.apply_trial` (the tables the trial computed are moved into the audit folder when their keys are the keys now wanted: never a second
-computation path) and writes it at ALL the places of the trial, also those not marked (D-0669), as committed nodes (the list `audit_pipeline`), each with `user_verified` (and
-`verified_at`). Then the trial ends, the staged condition (a condition trial) and the reason are cleared, the session is saved, and one notice says what was added. Anything that goes wrong leaves
+ADD, ONE PLACE AT A TIME (D-0780, D-0782; replaces D-0669 "all places at once" and the separate tick of D-0670). "Confirm and add" at a place is ONE act: it records "User verified" (the moment of the
+click, D-0815) and writes the step at that place through `PlaceTrial.apply_trial(..., only=<the nodes of the place>)` (the tables the trial computed are reused where their key is the key now wanted: never a
+second computation path). The other places stay pending and unchanged; the trial of the places still pending is RECOMPUTED on the new state and the notice says so. The reason is locked once the first place is
+written (the same comment at every place). When the last place is written the trial ends, the staged condition (a condition trial) and the reason are cleared. Leaving a decision with places pending (Discard)
+asks once ("N places have no step. Leave them out?"); any other end of the trial names the pending places in its notice. The session is saved after each Add; anything that goes wrong leaves
 NOTHING applied (`apply_trial` is all or nothing for a reader; the committed list and the session file are written only after it succeeded).
 
 THE ONE WAY (FLOW-3, D-0662, D-0663, D-0672). This is the only way to create an audit step: show an item, stage the step, Try, (mark), reason, Add; one step at a time. A staged CONDITION is tried
@@ -31,16 +34,18 @@ R1 to R4 (ui_implementation_contract.md section 14): the Try runs in an effect o
 own, so a trial never draws the Filters form again (the typed value would be lost).
 
 PROVISIONAL (the builder's words and choices; the owner reads them): the labels, the panel and its place, the notices; that the effect computes in the event loop (HOME does the same for a table); the order of
-the causes; that a new Try resets the marks even with the same condition and places; that the reason typed is kept as a draft (not lost when a trial ends or is tried again) and cleared only by an Add.
+the causes; that the reason typed is kept as a draft (not lost when a trial ends or is tried again) and cleared only when the decision is complete or discarded; that the question when leaving with pending places
+is asked at Discard only (a change of mode, recipe or condition ends the trial with a notice that names the pending places); that the reason is one for every staged row of the trial (each row is a decision
+of its own and all of them are written at a place together); that the optional note of a place (D-0782 point 1) is NOT built.
 
-Why the marks and the reason are inputs with the number of the Try in their id (`trial_verified_<serial>_<i>`, `trial_reason_<serial>`): Shiny keeps the last value of an input whose widget left the page; a
-new trial with the same ids could read a mark ticked in an OLDER trial before the new widget reports its own value. A new id has no value yet, so a mark is never inherited.
+Why the reason, the initials and the buttons are inputs with the number of the Try in their id (`trial_reason_<serial>`, `place_add_<serial>_<i>`): Shiny keeps the last value of an input whose widget left the page; a
+new trial with the same ids could read a click or text of an OLDER trial before the new widget reports its own value. A new id has no value yet, so nothing is inherited.
 
 # @deps
-# provides: function:define_trial_server, output:trial_panel_ui, output:trial_marks_summary_ui, output:trial_add_ui, effect:_try_step (the one button Try of the step bar; it runs _try or _try_drop), effect:_discard, effect:_add, effect:_track_marks, effect:_track_reason, effect:_watch_the_world
+# provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the one button Try of the step bar; it runs _try or _try_drop), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
 # consumes: app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused, now_iso), app/modules/audit_places.py (nodes_signature), app/modules/notification_utils.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try)
 # consumed_by: app/handlers/home_theater.py
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671)
+# doc: .claude/rules/ui_implementation_contract.md#2, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
 """
 from __future__ import annotations
@@ -51,13 +56,15 @@ from typing import Callable, Optional
 from shiny import reactive, render, ui
 
 from app.modules.frame_widths import HOME as HOME_SPACE
-from app.modules.audit_add import (ADD_LABEL, REASON_LABEL, REASON_PLACEHOLDER, VERIFIED_LABEL, VERIFIED_LEGEND, added_notice, can_add, marks_summary, stamp_marks)
+from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, counter_line, decision_ids, leave_question, pending_places, stamp_added,
+                                   written_places)
 from app.modules.audit_places import nodes_signature
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused, now_iso
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary, kind_of_input
+from app.modules.audit_log_use import entity_id_columns, record_added
 from app.modules.audit_try import (DISCARD_LABEL, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
-                                   trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of)
+                                   trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence)
 from app.modules.notification_utils import make_notifier
 from app.modules.plan_composer import PlanComposerBug
 from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, rows_built_elsewhere
@@ -68,7 +75,7 @@ def define_trial_server(input, output, session, *,
                         trial_state, trial_left_original, in_audit, home_state, pending_filters, safe_input,
                         recipe_id: Callable[[], str], recipe_keys: Callable[[], tuple], open_graph, lineage_calc, recipe_plans,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
-                        get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None):
+                        get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None):
     """Register the Try button's effect, the panel and the ends of a trial.
 
     Parameters (kwargs):
@@ -90,12 +97,14 @@ def define_trial_server(input, output, session, *,
       restored_steps        reactive.Value: the band's note of a restored session, cleared when the user shows something
       recipe_raw()          the resolved dictionary of the open recipe, for the rule of a key drop at Try (`utils.key_drop`); None: no drop is refused here (the engine still refuses it when it runs)
       save_session(state)   writes the session file as the old Apply writes it and returns a plain warning when it could not (None when saved or when ghost save is off); None: nothing is saved
+      user_data()           the user's directory (the audit log of the session is written in its app folder, D-0748); None: no log is written
+      initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
     """
     _notify = make_notifier(notification_log)
-    _counter = [0]                                      # the number of the last Try: the ids of the marks and of the reason of a trial carry it
-    trial_marks = reactive.Value({})                    # {place: the time the mark "User verified" was set} of the trial that exists
-    reason_text = reactive.Value("")                    # the reason typed so far (a draft kept across trials; cleared by an Add)
-    reason_ok = reactive.Value(False)                   # whether the draft can be added (not empty): the button's state (an equality-guarded copy, R3)
+    _counter = [0]                                      # the number of the last Try: the ids of the reason, the initials and the buttons of a trial carry it
+    reason_text = reactive.Value("")                    # the reason typed so far (a draft kept across trials; cleared when the decision is complete or discarded)
+    reason_ok = reactive.Value(False)                   # whether the draft can be added (not empty): the buttons' state (an equality-guarded copy, R3)
+    initials_text = initials_state if initials_state is not None else reactive.Value("")   # the initials typed once per session (D-0677: not checked; "" = not recorded)
 
     def _chosen() -> list:
         value = safe_input(input, "lineage_chosen", [])
@@ -119,20 +128,35 @@ def define_trial_server(input, output, session, *,
                          nodes_signature(committed_nodes()), str((state or {}).get("t3_ghost_file") or ""))
         return dataclasses.replace(world, rows=drop_of.world.rows) if drop_of is not None and drop_of.kind == KIND_DROP else world
 
+    def _decision_state(record) -> tuple:
+        """(the decision ids of the trial, the places already written for them, the places still pending). Reads the committed list: callers isolate it."""
+        ids = decision_ids(record.nodes)
+        applied = list(committed_nodes())
+        intended = tuple(record.intended or record.places)
+        return ids, written_places(applied, ids), pending_places(intended, applied, ids)
+
     def _end(notice: Optional[str]) -> None:
-        """End the trial (empty its folder, forget it) and say why when it was not the user's own Discard. Idempotent: no trial, no notice."""
+        """End the trial (empty its folder, forget it) and say why when it was not the user's own Discard. Idempotent: no trial, no notice. A decision that is written at some places and not at others
+        says so in the notice (the pending places are named: nothing is written there)."""
         with reactive.isolate():
-            if trial_state.get() is None:
+            record = trial_state.get()
+            if record is None:
                 return
+            extra = ""
+            if notice:
+                try:
+                    _ids, written, pending = _decision_state(record)
+                    if written and pending:
+                        extra = f" The step is written at {len(written)} of {len(written) + len(pending)} places; no step at: {', '.join(place_name(p) for p in pending)}."
+                except Exception:
+                    extra = ""
             try:
                 get_trial().discard()
             finally:
                 trial_state.set(None)
                 trial_left_original.set(False)
-                if trial_marks.get():
-                    trial_marks.set({})
             if notice:
-                _notify(notice, type="warning", duration=10)
+                _notify(notice + extra, type="warning", duration=10)
 
     # ── Try ─────────────────────────────────────────────────────────────────────────────────────────────────────
     def _ready_to_try():
@@ -148,8 +172,9 @@ def define_trial_server(input, output, session, *,
             return None
         return graph, lineage
 
-    def _compute(kind: str, places, nodes, condition, world) -> None:
-        """Run the engine on the tried nodes and keep the answer as THE trial. A failure of the engine is one plain notice and no trial."""
+    def _compute(kind: str, places, nodes, condition, world, intended=()) -> None:
+        """Run the engine on the tried nodes and keep the answer as THE trial. A failure of the engine is one plain notice and no trial. `intended`: every place the decision was first tried at (the
+        places of the first Try); empty for a new Try."""
         try:
             result = get_trial().try_step(recipe_id(), committed_nodes(), nodes, recipe_plans())
         except Exception as exc:
@@ -158,9 +183,7 @@ def define_trial_server(input, output, session, *,
             return
         trial_left_original.set(False)
         _counter[0] += 1
-        if trial_marks.get():
-            trial_marks.set({})                                         # a new Try never inherits a mark
-        trial_state.set(TrialRecord(world, places, tuple(nodes), result, condition, _counter[0], kind))
+        trial_state.set(TrialRecord(world, places, tuple(nodes), result, condition, _counter[0], kind, tuple(intended or places)))
 
     @reactive.Effect
     @reactive.event(input.step_try)
@@ -240,11 +263,36 @@ def define_trial_server(input, output, session, *,
         if trial_state.get() is not None:
             _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and Add to audit pipeline).", type="message", duration=8)
 
-    # ── Discard (her own: no notice) ────────────────────────────────────────────────────────────────────────
+    # ── Discard (her own: no notice; one question when places are still pending, D-0782 point 4) ────────────────────────────────────────────────
     @reactive.Effect
     @reactive.event(input.trial_discard)
     def _discard():
+        with reactive.isolate():
+            record = trial_state.get()
+            if record is None:
+                return
+            _ids, written, pending = _decision_state(record)
+        if written and pending:
+            ui.modal_show(ui.modal(ui.p(leave_question(len(pending))), ui.p("No step is written at: " + ", ".join(place_name(p) for p in pending) + ".", class_="text-muted"),
+                                   ui.input_action_button("leave_pending_yes", "Leave them out", class_="btn-primary btn-sm"),
+                                   ui.input_action_button("leave_pending_no", "Keep going", class_="btn-outline-secondary btn-sm ms-2"),
+                                   title="Places without the step", easy_close=False, footer=None))
+            return
         _end(None)
+
+    @reactive.Effect
+    @reactive.event(input.leave_pending_yes)
+    def _leave_yes():
+        ui.modal_remove()
+        _end(None)
+        with reactive.isolate():
+            reason_text.set("")
+            reason_ok.set(False)
+
+    @reactive.Effect
+    @reactive.event(input.leave_pending_no)
+    def _leave_no():
+        ui.modal_remove()
 
     # ── The trial ends when what it was made for changes ───────────────────────────────────────────────────────
     @reactive.Effect
@@ -302,65 +350,75 @@ def define_trial_server(input, output, session, *,
         return ui.tags.button("Show", type="button", class_="spv-lin-show ms-2", title="Show this item with the step you are trying",
                               onclick=f"Shiny.setInputValue('trial_show', {{place: {node!r}, t: Date.now()}}, {{priority: 'event'}})")
 
-    # ── The marks "User verified" (advice, D-0670): one tick for each place of the trial ──────────────────────────────────────────────────────────────
-    def _places_of(record) -> list:
-        return [e.place for e in record.result.effects] if trial_has_state(record) else []
+    # ── The reason and the initials: inputs with the number of the Try in their id ──────────────────────────────────────────────────────────────────
+    _last_typed = {}                                    # {("reason" | "initials", serial of the Try): the last raw value its box reported}
 
-    def _marks_now(record, before: dict) -> dict:
-        """{place: the time it was ticked} read from the ticks of THIS trial now (their ids carry its number, so no tick of an older trial is read: a new widget has no value yet, which is not ticked).
-        The time of a mark that stays ticked is kept (`before`). Reads the inputs, so the caller decides whether that is a reactive dependency."""
-        found: dict = {}
-        for number, place in enumerate(_places_of(record)):
-            if safe_input(input, f"trial_verified_{record.serial}_{number}", False):
-                found[place] = before.get(place) or now_iso()
-        return found
+    def _decision_reason(record) -> str:
+        """The reason of a decision that is already written at some place (locked, the same at every place), else ""."""
+        ids = set(decision_ids(record.nodes))
+        for node in committed_nodes():
+            if str(node.get("id")) in ids and str(node.get("reason") or "").strip():
+                return str(node.get("reason"))
+        return ""
 
-    @reactive.Effect
-    def _track_marks():
-        """Copy the ticks of the panel into `trial_marks` (the summary line reads it). Reads the trial (so it runs again when a trial begins) and the ticks of this trial."""
-        record = trial_state.get()
-        with reactive.isolate():
-            before = dict(trial_marks.get())
-        found = _marks_now(record, before) if record is not None else {}
-        with reactive.isolate():
-            if trial_marks.get() != found:
-                trial_marks.set(found)
-
-    _last_typed = {}                                    # {serial of the Try: the last raw value its box reported}
+    def _typed_if_user(name: str, record) -> Optional[str]:
+        """The text the user typed in the box of this trial (`reason` or `initials`), or None when the box has not reported a value the user changed. A box that leaves the page (the user goes to another
+        user space) is reported by Shiny as empty text, and that stale empty value is still there when the user comes back: only a raw value that CHANGED while the panel is on the page is the user's
+        (D-0050: a text typed is never dropped silently)."""
+        typed = safe_input(input, f"trial_{name}_{record.serial}", None)
+        space = safe_input(input, "sidebar_nav", HOME_SPACE)
+        changed = _last_typed.get((name, record.serial)) != typed
+        _last_typed[(name, record.serial)] = typed
+        on_page = space in (None, HOME_SPACE)
+        if typed is None or not (changed and on_page):
+            return None
+        return str(typed)
 
     @reactive.Effect
     def _track_reason():
-        """Copy the reason typed into the draft and into `reason_ok` (equality-guarded, R3). The input of THIS trial only (its id carries the number of the Try); before its widget has reported a value the
-        draft stands. A box that leaves the page (the user goes to another user space) is reported by Shiny as empty text, and that stale empty value is still there when the user comes back: only a raw value
-        that CHANGED while the panel is on the page is the user's, so only that one is kept (the same rule as the reason boxes of the old way; D-0050: a text typed is never dropped silently)."""
+        """Copy the reason typed into the draft and into `reason_ok` (equality-guarded, R3), and the initials into `initials_text`. The inputs of THIS trial only (their ids carry the number of the Try)."""
         record = trial_state.get()
         if record is None:
             return
-        typed = safe_input(input, f"trial_reason_{record.serial}", None)
-        space = safe_input(input, "sidebar_nav", HOME_SPACE)
+        reason = _typed_if_user("reason", record)
+        initials = _typed_if_user("initials", record)
         with reactive.isolate():
-            changed = _last_typed.get(record.serial) != typed
-            _last_typed[record.serial] = typed
-            on_page = space in (None, HOME_SPACE)
-            text = reason_text.get() if (typed is None or not (changed and on_page)) else str(typed)
+            text = reason_text.get() if reason is None else reason
             if text != reason_text.get():
                 reason_text.set(text)
-            ok = can_add(text)[0]
+            locked = _decision_reason(record)
+            ok = can_add(locked or text)[0]
             if ok != reason_ok.get():
                 reason_ok.set(ok)
+            if initials is not None and initials.strip() != initials_text.get():
+                initials_text.set(initials.strip())
 
-    # ── Add to audit pipeline (FLOW-2; D-0656, D-0669, D-0672) ────────────────────────────────────────────────────────────────────────────────────────
-    @reactive.Effect(priority=1)       # before the trackers of the marks and the reason on purpose: Add reads the ticks and the reason itself, so it never depends on the order the effects run in
-    @reactive.event(input.trial_add)
+    # ── Confirm and add, ONE PLACE AT A TIME (D-0780, D-0782; D-0815; D-0790) ─────────────────────────────────────────────────────────────────────────
+    _last_clicks = {}                                   # {(serial, index of the place): clicks seen}
+
+    @reactive.Effect(priority=1)       # before the trackers of the reason on purpose: Add reads the reason itself, so it never depends on the order the effects run in
     def _add():
-        """Apply the trial (the tables it computed are reused, `PlaceTrial.apply_trial`) and write the step at ALL the places of the trial as committed nodes, each with its mark. Everything is checked
-        BEFORE anything is written; a failure leaves the committed list, the session file and the audit folder as they were (the engine's apply is all or nothing for a reader)."""
-        if not in_audit():
-            return
+        """The buttons "Confirm and add" of the pending places of the trial that exists: a click at place p writes the step at p, records "User verified" with the moment of the click, and recomputes the
+        trial of the places still pending on the new state. Everything is checked BEFORE anything is written; a failure leaves the committed list, the session file and the audit folder as they were."""
         record = trial_state.get()
         if record is None or not trial_has_state(record):
-            return                                              # no trial (a second click after the first Add lands here: a step is added once)
-        reason = str(safe_input(input, f"trial_reason_{record.serial}", "") or "").strip()
+            return
+        clicked = None
+        for index, place in enumerate(record.places):
+            clicks = int(safe_input(input, f"place_add_{record.serial}_{index}", 0) or 0)
+            if clicks > _last_clicks.get((record.serial, index), 0):
+                clicked = place
+            _last_clicks[(record.serial, index)] = clicks
+        if clicked is None:
+            return
+        with reactive.isolate():
+            _add_at(record, clicked)
+
+    def _add_at(record, place: str) -> None:
+        if not in_audit():
+            return
+        locked = _decision_reason(record)
+        reason = locked or str(safe_input(input, f"trial_reason_{record.serial}", "") or "").strip()
         ok, why = can_add(reason)
         if not ok:
             _notify(why, type="warning", duration=8)
@@ -370,9 +428,18 @@ def define_trial_server(input, output, session, *,
             _end(cause)
             return
         applied = list(committed_nodes())
-        marks = _marks_now(record, dict(trial_marks.get()))      # the ticks as they are NOW (read here, not from `trial_marks`: a tick and the click on Add can arrive in one flush, before the tracker has run)
+        here = [n for n in record.nodes if n.get("place") == place]
+        if not here:
+            return                                              # a second click on a place that is written already lands here
+        moment = now_iso()                                      # D-0815: the time of "User verified" is the moment of the click
+        removed = None
+        if record.kind == KIND_FILTER and user_data is not None:
+            try:                                                # the entities that lost all their rows at this place, read BEFORE apply empties the trial's folder (D-0688)
+                removed = get_trial().removed_ids(place, entity_id_columns(recipe_raw() if recipe_raw is not None else {}))
+            except Exception as exc:
+                removed = {"column": None, "ids": None, "distinct": None, "why": f"not computed: {exc}"}
         try:
-            stored = get_trial().apply_trial(recipe_id(), applied, list(record.nodes), reason, recipe_plans())
+            stored = get_trial().apply_trial(recipe_id(), applied, list(record.nodes), reason, recipe_plans(), only=here)
         except TrialRefused as exc:
             _end(None)
             _notify(f"{exc}", type="warning", duration=12)
@@ -381,39 +448,58 @@ def define_trial_server(input, output, session, *,
             _end(None)
             _notify(f"The step could not be added: {exc}. Nothing was applied. Try the step again.", type="error", duration=12)
             return
-        added = stamp_marks(stored[len(applied):], marks)
-        _end(None)                                              # the trial's folder is empty already; the marks and the trial are forgotten
+        effects = {e.place: e for e in record.result.effects}
+        added = stamp_added(stored[len(applied):], moment, initials_text.get(), record.intended or record.places, effects)
         state = home_state.get()
         steps = [dict(n) for n in ((state or {}).get("audit_pipeline") or [])] + added
         new_state = {**state, "audit_pipeline": steps, "audit_saves_count": int((state or {}).get("audit_saves_count", 0)) + 1}
         home_state.set(new_state)                               # the count is the saves of the session (the session panel reads it)
-        if record.kind == KIND_FILTER:
-            pending_filters.set([])                             # the condition was added: the staged rows go (a drop leaves them: they are another step)
-        reason_text.set("")
-        reason_ok.set(False)
         if save_session is not None:
             warning = save_session(new_state)
             if warning:
                 _notify(warning, type="warning", duration=10)
-        places = len({n.get("place") for n in added})
-        verified = sum(1 for n in added if n.get("user_verified"))
-        _notify(added_notice(places, verified), type="message", duration=8)
+        remaining_places = tuple(p for p in record.places if p != place)
+        remaining = [n for n in record.nodes if n.get("place") != place]
+        intended = tuple(record.intended or record.places)
+        written_now = len(intended) - len(remaining_places)
+        _notify(added_notice(place_name(place), written_now, len(intended)), type="message", duration=8)
+        if user_data is not None:
+            panel_warnings = [{"name": "same_step", "text": w} for w in panel_model(record.result, record.condition, place_name, record.kind, nodes=here, applied=applied).warnings]
+            reaches = [{"node": r.node, "words": place_name(r.node), "kind": r.kind, "state": r.state} for r in record.result.reaches]
+            for number, node in enumerate(added, start=1):
+                extra = [{"name": "join_key", "text": "this step targets a join key: tables joined to it change"}] if node.get("primary_key_warning") else []
+                what = f"drop the column {node['params'].get('column')}" if node.get("node_type") == "drop_column" else stage_sentence(node.get("params") or {})
+                with reactive.isolate():
+                    state_now = home_state.get()
+                log_warning = record_added(user_data(), state_now, recipe_id(), node, what_words=what, place_words=place_name(place), initials=initials_text.get(), reaches=reaches,
+                                           warnings=panel_warnings + extra, removed_ids=removed, place_number=(written_now, len(intended)))
+                if log_warning:
+                    _notify(log_warning, type="warning", duration=10)
+        if not remaining:
+            _end(None)                                          # the decision is complete: the trial's folder is empty already
+            if record.kind == KIND_FILTER:
+                pending_filters.set([])                         # the condition was added at every place: the staged rows go (a drop leaves them: they are another step)
+            reason_text.set("")
+            reason_ok.set(False)
+            return
+        # the places still pending are tried again on the new state (the first place is audited now); the panel says so
+        _compute(record.kind, remaining_places, remaining, record.condition, _world_now(record), intended)
+        if trial_state.get() is not None:
+            _notify(f"The trial of the {len(remaining_places)} pending {'place' if len(remaining_places) == 1 else 'places'} was recomputed on the new state: the rows below are counted after the step written at {place_name(place)}.",
+                    type="message", duration=8)
 
-    # ── The panel ───────────────────────────────────────────────────────────────────────────────────────────────
+    # ── The centre: the answer of Try, the places and what they reach ───────────────────────────────────────────────────────────────────────────────
     @output
     @render.ui
     def trial_panel_ui():
-        """The answer of Try, the fold-out of the step bar: the three-state words, the condition, the rows the step removes at each place with its mark "User verified", what the places reach (information), the
-        summary of the marks, the reason, "Add to audit pipeline" and Discard. It reads the trial only (R4): the ticks and the reason are inputs it mounts and never reads; the summary and the button are outputs
-        of their own."""
+        """The answer of Try, the fold-out of the step bar (the CENTRE, D-0778): the three-state words, the condition, the rows the step removes at each place, what the places reach (information) and
+        Discard. The reason and "Confirm and add" are in the right panel (`trial_entry_ui`). It reads the trial only (R4)."""
         if not in_audit():
             return ui.div()
-        safe_input(input, "sidebar_nav", HOME_SPACE)    # the user space: the panel is drawn again when the user comes back to HOME, so that its box holds the draft and its ticks stay (D-0050); never read by the widgets
+        safe_input(input, "sidebar_nav", HOME_SPACE)    # the user space: the panel is drawn again when the user comes back to HOME (D-0050); never read by the widgets
         record = trial_state.get()
         if record is None:
             return ui.div()
-        with reactive.isolate():
-            marked = dict(trial_marks.get())
         with reactive.isolate():
             already = list(committed_nodes())
         model = panel_model(record.result, record.condition, place_name, record.kind, nodes=record.nodes, applied=already)
@@ -425,41 +511,63 @@ def define_trial_server(input, output, session, *,
         if model.error:
             body.append(ui.div(model.error, class_="spv-trial-error"))
         else:
-            body.append(ui.tags.ul(*[ui.tags.li(line, _show_button(node), ui.div(ui.input_checkbox(f"trial_verified_{record.serial}_{number}", VERIFIED_LABEL, value=node in marked), class_="spv-trial-mark"))
-                                     for number, (line, node) in enumerate(zip(model.effects, model.effect_nodes))], class_="spv-trial-effects"))
-            body.append(ui.div(VERIFIED_LEGEND, class_="spv-trial-note"))
-            body.append(ui.output_ui("trial_marks_summary_ui"))
+            body.append(ui.tags.ul(*[ui.tags.li(line, _show_button(node)) for line, node in zip(model.effects, model.effect_nodes)], class_="spv-trial-effects"))
+            body.append(ui.div("Reason and \"Confirm and add\" are in the Pipeline Audit panel on the right: one place at a time.", class_="spv-trial-note"))
             body.append(ui.div(model.reach_summary, class_="spv-trial-reach"))
             if model.reach_items:
                 body.append(ui.tags.details(ui.tags.summary("Show what they reach"), ui.tags.ul(*[ui.tags.li(item, _show_button(node)) for item, node in zip(model.reach_items, model.reach_nodes)], class_="spv-trial-items")))
-            with reactive.isolate():
-                draft = reason_text.get()
-            body.append(ui.input_text(f"trial_reason_{record.serial}", REASON_LABEL, value=draft, placeholder=REASON_PLACEHOLDER, width="100%"))
-            body.append(ui.output_ui("trial_add_ui"))
         body.append(ui.input_action_button("trial_discard", DISCARD_LABEL, class_="btn-outline-secondary btn-sm"))
         # a `details` element: the user can fold the answer away to see the table under it; it is drawn open again by every new Try (PROVISIONAL)
         return ui.tags.details(ui.tags.summary(fold_summary(record.kind), class_="spv-trial-summary-line"), ui.div(*body, class_="spv-trial-body"), open=True, class_="spv-trial-panel")
 
+    # ── The right panel: the counter, the reason, the initials and one button for each pending place (D-0778, D-0782) ───────────────────────────────────
     @output
     @render.ui
-    def trial_marks_summary_ui():
-        """"N of M places user verified" (D-0670). An output of its own: a tick redraws this line and never the panel (R4). Reads the marks and the trial."""
-        record = trial_state.get()
-        places = _places_of(record)
-        if not places:
+    def trial_entry_ui():
+        """The entry of the step in the right panel: the counter (written at N of M places, the pending ones named), the ONE reason of the decision (locked as text once a place is written), the
+        initials and the list of the pending places (`trial_places_ui`). Reads the trial and the committed list (isolated: a removal ends the trial anyway); the reason box is mounted here and never read
+        here, the buttons' state is its own output (R4)."""
+        if not in_audit():
             return ui.div()
-        marks = trial_marks.get()
-        return ui.div(marks_summary(sum(1 for p in places if p in marks), len(places)), class_="spv-trial-summary", role="status")
+        safe_input(input, "sidebar_nav", HOME_SPACE)
+        record = trial_state.get()
+        if record is None or not trial_has_state(record):
+            return ui.div()
+        with reactive.isolate():
+            _ids, written, pending = _decision_state(record)
+            locked = _decision_reason(record)
+            draft = reason_text.get()
+            initials = initials_text.get()
+        intended = tuple(record.intended or record.places)
+        title = "; ".join(record.condition) if record.condition else "audit step"
+        body = [ui.tags.h6("Add the step to the audit pipeline", class_="spv-trial-entry-title"),
+                ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
+        if locked:
+            body.append(ui.div(ui.tags.b("Reason (written at the first place, the same at every place): "), locked, class_="spv-trial-reason-locked"))
+        else:
+            body.append(ui.input_text(f"trial_reason_{record.serial}", REASON_LABEL, value=draft, placeholder=REASON_PLACEHOLDER, width="100%"))
+        body.append(ui.input_text(f"trial_initials_{record.serial}", INITIALS_LABEL, value=initials, width="100%"))
+        body.append(ui.output_ui("trial_places_ui"))
+        if written:
+            body.append(ui.div("Written already: " + ", ".join(place_name(p) for p in written) + ". Remove one with the bin of its card below.", class_="spv-trial-note"))
+        return ui.div(*body, class_="spv-trial-entry")
 
     @output
     @render.ui
-    def trial_add_ui():
-        """The button "Add to audit pipeline": enabled only with a reason, and when it is not, one plain line says why (never a silent grey). An output of its own that reads `reason_ok` (an equality-guarded copy of
-        "the reason is not empty"), so typing redraws it only when the answer changes, and never the field the user types in (R4)."""
+    def trial_places_ui():
+        """One line and one button "Confirm and add" for each pending place; enabled only with a reason, and when it is not, one plain line says why (never a silent grey). An output of its own that reads
+        `reason_ok` (an equality-guarded copy of "the reason is not empty"): typing redraws it only when the answer changes, and never the field the user types in (R4)."""
         record = trial_state.get()
         if not in_audit() or not trial_has_state(record):
             return ui.div()
-        ok, why = can_add("x" if reason_ok.get() else "")
-        button = ui.input_action_button("trial_add", ADD_LABEL, class_="btn-primary btn-sm", disabled=not ok,
-                                        title="Applies the step you tried (the tables it computed are reused) and writes it at every place of the trial, with your reason.")
-        return ui.div(button, ui.div(why, class_="spv-trial-note", role="status") if why else ui.span(), class_="spv-trial-add")
+        with reactive.isolate():
+            locked = _decision_reason(record)
+        ok, why = can_add("x" if (locked or reason_ok.get()) else "")
+        model = panel_model(record.result, record.condition, place_name, record.kind)
+        rows = []
+        for index, (line, node) in enumerate(zip(model.effects, model.effect_nodes)):
+            rows.append(ui.tags.li(ui.div(line, class_="spv-trial-line"),
+                                   ui.input_action_button(f"place_add_{record.serial}_{index}", ADD_LABEL, class_="btn-primary btn-sm", disabled=not ok,
+                                                          title=f"{ADD_HELP} Place: {place_name(node)}."),
+                                   class_="spv-trial-place"))
+        return ui.div(ui.tags.ul(*rows, class_="spv-trial-places"), ui.div(why, class_="spv-trial-note", role="status") if why else ui.span(), class_="spv-trial-add")

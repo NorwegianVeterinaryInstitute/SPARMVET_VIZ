@@ -38,7 +38,7 @@
 
 ## 2. The register file (as S1 writes it: a real example, hashes shortened; RAN on 2026-11-28)
 
-One file per session, `<user data>/SPARMVET-VIZ_APP/sessions/<session id>/session.json` (JSON). The saves of the audit steps are files beside it, `audits/<audit id>/t3_<time>.json`.
+One file per session, `<user data>/SPARMVET-VIZ_APP/sessions/<session id>/session.json` (JSON). The saves of the audit steps are files beside it, `audits/<audit id>/audit_<time>.json`.
 
 ```json
 {
@@ -223,7 +223,7 @@ The key `cache` is required and resolved but **read by no code** (`libs/connecto
 ## 9. What S1 built and what differs from the design above
 
 The register and the lookup are as section 2 and 3. **Differences and PROVISIONAL choices (the owner has not seen them):**
-- **File layout:** `session.json` and `audits/<audit id>/t3_<time>.json`; the id is `s_<YYYYmmddTHHMMSS>_<6 hex>` (only letters, digits and underscore: it is a folder name and part of a Shiny input id). The save keeps the name `t3_<time>.json` (the kind of file). The top-level key names are flat (`data_analysis_recipe_id`, `data_analysis_recipe_sha256`, `main_data`), not a nested `recipe` block.
+- **File layout:** `session.json` and `audits/<audit id>/audit_<time>.json`; the id is `s_<YYYYmmddTHHMMSS>_<6 hex>` (only letters, digits and underscore: it is a folder name and part of a Shiny input id). The save keeps the name `t3_<time>.json` (the kind of file). The top-level key names are flat (`data_analysis_recipe_id`, `data_analysis_recipe_sha256`, `main_data`), not a nested `recipe` block.
 - **The lookup scans the folders** (no `index.json` yet): one scan per open.
 - **The writer retries** a stale write up to three times (`update_register`); the check and the replace are two steps, so two processes writing in the same instant are not covered.
 - **A damaged record of the open session raises** and is told; it is never rewritten from nothing (the old code rewrote it and lost the label). A new session may then be made on the same recipe and data (the damaged one is listed as unreadable in the panel).

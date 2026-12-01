@@ -49,7 +49,7 @@ def write_register(manager: SessionManager, session_id: str, files: dict, recipe
     return sr.write_register(manager.root / session_id, register)
 
 
-def write_raw_save(manager: SessionManager, session_id: str, ghost: dict, name: str = "t3_20261115T100000000000.json", recipe_id: str = "tiny") -> Path:
+def write_raw_save(manager: SessionManager, session_id: str, ghost: dict, name: str = "audit_20261115T100000000000.json", recipe_id: str = "tiny") -> Path:
     """Write `ghost` (any content: a test of a refused or old save) as a file of the active audit of the session; the register and its audit are made when they are missing."""
     from app.modules import session_register as sr
     folder = manager.root / session_id

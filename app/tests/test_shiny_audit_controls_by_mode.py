@@ -36,12 +36,12 @@ def _a_tried_step_with_a_typed_reason(page: Page, url: str, reason: str) -> None
     set_view(page, "T3")
     stage_condition(page, "year", "gt", 2000)
     try_staged(page)
-    expect(page.locator("#trial_add")).to_be_disabled(timeout=10_000)         # no reason yet
+    expect(page.locator("button[id^='place_add_']")).to_be_disabled(timeout=10_000)         # no reason yet
     box = page.locator("input[id^='trial_reason_']")
     box.fill(reason)
     box.press("Tab")                                                           # the box sends its text when it is left
     _wait_shiny(page)
-    expect(page.locator("#trial_add")).to_be_enabled(timeout=10_000)
+    expect(page.locator("button[id^='place_add_']")).to_be_enabled(timeout=10_000)
 
 
 def test_the_controls_of_a_step_are_in_audit_mode_only(page: Page, shiny_app: ShinyAppProc):
@@ -85,7 +85,7 @@ def test_a_reason_typed_and_not_added_is_kept_when_the_user_goes_to_exploration_
     stage_condition(page, "year", "gt", 2000)                                  # a change of mode clears the staged condition (D-0361): it is built again
     try_staged(page)
     expect(page.locator("input[id^='trial_reason_']")).to_have_value("poor quality, notebook 12", timeout=10_000)
-    expect(page.locator("#trial_add")).to_be_enabled(timeout=10_000)
+    expect(page.locator("button[id^='place_add_']")).to_be_enabled(timeout=10_000)
 
 
 def test_a_reason_typed_and_not_added_is_kept_when_the_user_goes_to_the_gallery_and_back(page: Page, shiny_app: ShinyAppProc):
@@ -98,4 +98,4 @@ def test_a_reason_typed_and_not_added_is_kept_when_the_user_goes_to_the_gallery_
     box = page.locator("input[id^='trial_reason_']")
     expect(box).to_have_count(1, timeout=15_000)
     expect(box).to_have_value("outlier, see log", timeout=10_000)
-    expect(page.locator("#trial_add")).to_be_enabled(timeout=10_000)
+    expect(page.locator("button[id^='place_add_']")).to_be_enabled(timeout=10_000)

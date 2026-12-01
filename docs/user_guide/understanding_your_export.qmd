@@ -37,7 +37,7 @@ engines:                               # which engine ran each table tier and dr
   library_versions: ...
 ```
 
-`seeds_per_plot` holds, for every exported plot that uses random scatter (jitter), the seed that was really used to draw it. `seed_source_per_plot` says where it comes from; see [Reproducible plots](reproducible_plots.qmd). `seeds_per_layer` has one entry per jitter layer. `seeds_added_to_recipe` lists the seeds the export wrote into the reproducibility recipe (the file does not show which numbers were added). A plot marked `default` has no number in your recipe (its seed was 0): write the number there. A seed fixed by an audit step is also a `random_seed` step in `t3_steps.yaml` and in the audit trail of the report.
+`seeds_per_plot` holds, for every exported plot that uses random scatter (jitter), the seed that was really used to draw it. `seed_source_per_plot` says where it comes from; see [Reproducible plots](reproducible_plots.qmd). `seeds_per_layer` has one entry per jitter layer. `seeds_added_to_recipe` lists the seeds the export wrote into the reproducibility recipe (the file does not show which numbers were added). A plot marked `default` has no number in your recipe (its seed was 0): write the number there. A seed fixed by an audit step is also a `random_seed` step in `audit_steps.yaml` and in the audit trail of the report.
 
 These are **fingerprints** — mathematical summaries of a file, a set of files, or a decision. This page explains what each one means and why your export includes them.
 
@@ -81,7 +81,7 @@ This is the fingerprint of your **raw source data files** — the TSV files that
 
 ### 3. audit_steps_sha256 — "Which audit decisions were applied?"
 
-This is the fingerprint of your full T3 audit trail — every filter, exclusion, column drop and plot-style override you sent to audit, with its reason, exactly as it appears in `t3_steps.yaml` and the report's Methods section.
+This is the fingerprint of your full T3 audit trail — every filter, exclusion, column drop and plot-style override you sent to audit, with its reason, exactly as it appears in `audit_steps.yaml` and the report's Methods section.
 
 **What it guarantees:** If this hash matches between two exports, the exact same set of audited decisions was applied, in the same order, with the same reasons. A single word changed in a reason text, or one more filter sent to audit, changes this fingerprint.
 
@@ -234,6 +234,13 @@ When you open a data analysis recipe, the app checks that every table names the 
 The warning gives the place of the log of the ids (the file in your user folder) and lets you read it on the spot. The button **I have read this** blocks nothing: the app works before and after you click, and the lines are added either way. The click is written in the log with its date. The warning then becomes a quiet line ("Id warnings read on ...") that you can open again with "Show again". It comes back in red when the recipe or the data change.
 
 Every export holds the log (`id_log.yaml`). The README and the report say whether the warning was read in the app, or whether the log was only written automatically ("automatic, no user"). The export is never refused because a warning was not read. In a deployment that nobody opens (a static one) only a person who reads the logs can act on a mismatch of the ids.
+
+## The audit log and the decisions of the audit {#the-audit-log}
+
+Every export holds, at its top level, the **audit log** of the session: `audit_log.jsonl` (one record per line: a step added at a place, a step removed at a place, the session restored, the export itself; each record is chained to the one before by a hash, so an edit in the middle is found) and `audit_log.md`, its readable view, made from the file at each export (a summary, the steps with their state, the events in order; with no audit step it says plainly "NO AUDIT STEP WAS APPLIED in this session"). A record says what, why, where, who (the initials typed once in the app, **not checked**; "not recorded" when none) and when, the rows before and after, what the step reached, the warnings shown and that the place was "user verified - marked", and, for a condition, the ids of the removed samples (all of them). A step you only tried is not in the log. The hash of the last record is written in the README, in the view and in `effective_run.yaml` (block `audit_log`): keep it with the export, it is how you can tell later whether the end of the log was cut. The log can not show who typed the initials or that the computer's clock was right.
+
+For each **decision** (a step written at several places) `audit_steps.yaml` (`decisions`), the README and the report say the places where it is written and the places where it is not, with the rows before and after at each written place. A decision written at only some of its places is flagged **PARTIAL DECISION**: the tables and figures built from the places without the step still hold the rows it removes elsewhere, so they may disagree on the number of samples.
+
 
 ## Practical tip: keep your export bundle intact
 

@@ -71,7 +71,7 @@ def _add_step_at(page: Page, place: str, column: str = "identity", op: str = "lt
     """FLOW-3: write a filter at `place` the one way: show the place (nothing else chosen), build the condition on the table shown, Try, mark "User verified", reason, Add to audit pipeline;
     then show the AMR plot again, as the old dialog left the page (the plot's Result data on screen)."""
     show_place(page, place, keep_chosen=False)
-    add_condition_step(page, column, op, value, reason, mark=True, expected_places=1)
+    add_condition_step(page, column, op, value, reason, expected_places=1)
     _amr_plot(page)
 
 
@@ -133,7 +133,7 @@ def _stage_and_apply_step_at_resfinder(page: Page) -> None:
 
 
 def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe_that_builds_it(ready: Page, expected):
-    """Demo step 4: the exported data file of the plot is the audited table of HOME (same rows), t3_steps.yaml, README and report say where the step is written and why, the
+    """Demo step 4: the exported data file of the plot is the audited table of HOME (same rows), audit_steps.yaml, README and report say where the step is written and why, the
     other plot has no T3 file, and the reproducibility recipe holds the step as a plain step at the end of the tier 1 of ResFinder."""
     import io
     import zipfile
@@ -167,7 +167,7 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
         audited_t1 = next(z.read(n).decode() for n in names if n.endswith("/ResFinder/T1_data_audited.tsv"))
         assert 0 < len(audited_t1.strip().splitlines()) - 1 < expected["amr_before"], "the audited T1 file of ResFinder holds fewer rows than the original"
         assert [n.split("/")[-2] for n in names if n.endswith("_audited.tsv")] and all(n.split("/")[-2] not in ("MLST",) for n in names if n.endswith("_audited.tsv")), "a table beside the place has no audited file"
-        steps = yaml.safe_load(next(z.read(n).decode() for n in names if n.endswith("/t3_steps.yaml")))
+        steps = yaml.safe_load(next(z.read(n).decode() for n in names if n.endswith("/audit_steps.yaml")))
         (record,) = steps["steps_by_place"]
         assert record["written_at"] == "T1:ResFinder" and record["written_at_words"] == "Table ResFinder (tier 1)" and record["reason"] == REASON
         assert record["column"] == "identity" and "amr_heatmap" in record["plots_built_from_it"] and "mlst_bar" not in record["plots_built_from_it"]
@@ -206,7 +206,7 @@ def test_the_added_lines_of_resfinder_are_removed_by_a_filter_on_its_marker_at_t
     page.locator("#filter_add_row").click()
     _wait_shiny(page)
     try_staged(page)
-    add_to_pipeline(page, "the added lines are not results of the tool: left out of the analyses", mark=True, expected_places=1)
+    add_to_pipeline(page, "the added lines are not results of the tool: left out of the analyses", expected_places=1)
     _amr_plot(page)
     try:
         wait_preview_rows(page, expected["amr_no_added"], timeout=60_000)
@@ -244,7 +244,7 @@ def test_a_column_drop_at_the_result_data_of_the_plot_is_tried_and_added_and_the
     page.locator("#preview_col_selector-selectized, #preview_col_selector").first.wait_for(state="attached", timeout=10_000)
     before = page.evaluate("() => Object.keys(document.getElementById('preview_col_selector').selectize.options)")
     assert "overlap" in before
-    drop_columns(page, ["overlap"], "overlap is not used by this check", mark=True)
+    drop_columns(page, ["overlap"], "overlap is not used by this check")
     try:
         expect(page.locator("#audit_nodes_tier3")).to_contain_text("Drop Column", timeout=20_000)
         expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at AMR Heatmap: Result data, T3")

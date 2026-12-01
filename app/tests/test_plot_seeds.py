@@ -339,7 +339,7 @@ def test_other_overrides_are_kept_next_to_the_seed():
 
 
 # ---------------------------------------------------------------------------
-# the audit pin is a step of the audit trail (Eve, 2026-11-15): listed in t3_steps.yaml, the Methods text and the
+# the audit pin is a step of the audit trail (Eve, 2026-11-15): listed in audit_steps.yaml, the Methods text and the
 # audit trail table of the report, whatever the audit-trail flag
 # ---------------------------------------------------------------------------
 

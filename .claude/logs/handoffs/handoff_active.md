@@ -1,5 +1,6 @@
 # Handoff: active state (last update 2026-12-01)
 
+- 2026-12-01 evening (ledger D-0914 to D-0922, Eve's answers to FOR_EVE/QUESTIONS.md Blocking items 1-9): open with Eve: item 1 mechanism of the unique recipe id, item 2 range line cause, two points of the lineage legend (red editability, hover and focus); new tasks in tasks.md "From Eve's evening answers ... 2026-12-01".
 - 2026-12-01 (ledger D-0896 to D-0913, Eve's answers to FOR_EVE/QUESTIONS.md Blocking items 1-11): build HOME and GALLERY only; new tasks in tasks.md "From Eve's answers ... 2026-12-01"; items 1, 4, 5 still open with Eve.
 
 - 2026-12-01 (ledger D-0895, Eve): all big HOME and GALLERY changes are built before the demo (Tue 2026-12-08), each merged into dev when reviewed; fall-back tag `demo-1-minimum` (dev 7d8c361f). Blocking questions are at the top of `FOR_EVE/QUESTIONS.md`.

@@ -14,8 +14,9 @@ left, check the places in the centre, reason and add on the right):
 ADD, ONE PLACE AT A TIME (D-0780, D-0782; replaces D-0669 "all places at once" and the separate tick of D-0670). "Confirm and add" at a place is ONE act: it records "User verified" (the moment of the
 click, D-0815) and writes the step at that place through `PlaceTrial.apply_trial(..., only=<the nodes of the place>)` (the tables the trial computed are reused where their key is the key now wanted: never a
 second computation path). The other places stay pending and unchanged; the trial of the places still pending is RECOMPUTED on the new state and the notice says so. The reason is locked once the first place is
-written (the same comment at every place). When the last place is written the trial ends, the staged condition (a condition trial) and the reason are cleared. Leaving a decision with places pending (Discard)
-asks once ("N places have no step. Leave them out?"); any other end of the trial names the pending places in its notice. The session is saved after each Add; anything that goes wrong leaves
+written (the same comment at every place). When the last place is written the trial ends, the staged condition (a condition trial) and the reason are cleared. Leaving a decision with places pending by a click of the user (Discard, or a new Try that would replace
+the trial) asks once ("N places have no step. Leave them out?"); any other end of the trial (Shiny cannot ask before a mode switch, a recipe change, a changed condition or places, a restore) is ONE notice that
+names the places where the step was NOT written. The session is saved after each Add; anything that goes wrong leaves
 NOTHING applied (`apply_trial` is all or nothing for a reader; the committed list and the session file are written only after it succeeded).
 
 THE ONE WAY (FLOW-3, D-0662, D-0663, D-0672). This is the only way to create an audit step: show an item, stage the step, Try, (mark), reason, Add; one step at a time. A staged CONDITION is tried
@@ -35,7 +36,7 @@ own, so a trial never draws the Filters form again (the typed value would be los
 
 PROVISIONAL (the builder's words and choices; the owner reads them): the labels, the panel and its place, the notices; that the effect computes in the event loop (HOME does the same for a table); the order of
 the causes; that the reason typed is kept as a draft (not lost when a trial ends or is tried again) and cleared only when the decision is complete or discarded; that the question when leaving with pending places
-is asked at Discard only (a change of mode, recipe or condition ends the trial with a notice that names the pending places); that the reason is one for every staged row of the trial (each row is a decision
+is asked at Discard and at a new Try (the two clicks of the user; Shiny cannot ask before a change of mode, recipe, condition, places or a restore, so those end the trial with ONE notice that names the places NOT written); that the reason is one for every staged row of the trial (each row is a decision
 of its own and all of them are written at a place together); that the optional note of a place (D-0782 point 1) is NOT built.
 
 Why the reason, the initials and the buttons are inputs with the number of the Try in their id (`trial_reason_<serial>`, `place_add_<serial>_<i>`): Shiny keeps the last value of an input whose widget left the page; a
@@ -148,7 +149,7 @@ def define_trial_server(input, output, session, *,
                 try:
                     _ids, written, pending = _decision_state(record)
                     if written and pending:
-                        extra = f" The step is written at {len(written)} of {len(written) + len(pending)} places; no step at: {', '.join(place_name(p) for p in pending)}."
+                        extra = f" The step is written at {len(written)} of {len(written) + len(pending)} places. It was NOT written at: {', '.join(place_name(p) for p in pending)}."
                 except Exception:
                     extra = ""
             try:
@@ -196,6 +197,18 @@ def define_trial_server(input, output, session, *,
         if refusal:
             _notify(refusal, type="warning", duration=10)
             return
+        # A new Try replaces the trial that exists. When that trial is a decision written at some places and not at others, the new Try would drop the pending places without a word: ask once
+        # (D-0782 point 4), the same question as Discard. PROVISIONAL.
+        with reactive.isolate():
+            record = trial_state.get()
+            if record is not None and trial_has_state(record):
+                _ids, written, pending = _decision_state(record)
+                if written and pending:
+                    _ask_leave(pending, then=_run_try)
+                    return
+        _run_try()
+
+    def _run_try():
         with reactive.isolate():
             kind = kind_of_input(safe_input(input, "step_kind", KIND_FILTER))
         if kind == KIND_DROP:
@@ -269,6 +282,15 @@ def define_trial_server(input, output, session, *,
             _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and Add to audit pipeline).", type="message", duration=8)
 
     # ── Discard (her own: no notice; one question when places are still pending, D-0782 point 4) ────────────────────────────────────────────────
+    _after_leave = [None]       # what to do once the user agrees to leave the pending places out (Discard: nothing more; a new Try: run it)
+
+    def _ask_leave(pending, then=None) -> None:
+        _after_leave[0] = then
+        ui.modal_show(ui.modal(ui.p(leave_question(len(pending))), ui.p("No step is written at: " + ", ".join(place_name(p) for p in pending) + ".", class_="text-muted"),
+                               ui.input_action_button("leave_pending_yes", "Leave them out", class_="btn-primary btn-sm"),
+                               ui.input_action_button("leave_pending_no", "Keep going", class_="btn-outline-secondary btn-sm ms-2"),
+                               title="Places without the step", easy_close=False, footer=None))
+
     @reactive.Effect
     @reactive.event(input.trial_discard)
     def _discard():
@@ -278,10 +300,7 @@ def define_trial_server(input, output, session, *,
                 return
             _ids, written, pending = _decision_state(record)
         if written and pending:
-            ui.modal_show(ui.modal(ui.p(leave_question(len(pending))), ui.p("No step is written at: " + ", ".join(place_name(p) for p in pending) + ".", class_="text-muted"),
-                                   ui.input_action_button("leave_pending_yes", "Leave them out", class_="btn-primary btn-sm"),
-                                   ui.input_action_button("leave_pending_no", "Keep going", class_="btn-outline-secondary btn-sm ms-2"),
-                                   title="Places without the step", easy_close=False, footer=None))
+            _ask_leave(pending)
             return
         _end(None)
 
@@ -289,14 +308,18 @@ def define_trial_server(input, output, session, *,
     @reactive.event(input.leave_pending_yes)
     def _leave_yes():
         ui.modal_remove()
+        then, _after_leave[0] = _after_leave[0], None
         _end(None)
         with reactive.isolate():
             reason_text.set("")
             reason_ok.set(False)
+        if then is not None:
+            then()
 
     @reactive.Effect
     @reactive.event(input.leave_pending_no)
     def _leave_no():
+        _after_leave[0] = None
         ui.modal_remove()
 
     # ── The trial ends when what it was made for changes ───────────────────────────────────────────────────────

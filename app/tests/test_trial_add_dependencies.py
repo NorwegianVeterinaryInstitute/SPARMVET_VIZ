@@ -335,7 +335,45 @@ def test_another_end_of_the_trial_names_the_pending_places(monkeypatch):
     with reactive.isolate():
         w.mode.set(False)
     _flush()
-    assert len(w.notes) == 1 and "You left Audit mode" in w.notes[0] and "written at 1 of 3 places; no step at: name of T2:ResFinder, name of T3:amr_heatmap" in w.notes[0]
+    assert len(w.notes) == 1 and "You left Audit mode" in w.notes[0] and "written at 1 of 3 places. It was NOT written at: name of T2:ResFinder, name of T3:amr_heatmap" in w.notes[0]
+
+
+def test_a_new_try_with_places_pending_asks_the_same_question_before_it_replaces_the_trial(monkeypatch):
+    """D-0782 point 4: a new Try would drop the pending places without a word. The user's click can be asked, so it is: 'Keep going' leaves the trial, 'Leave them out' ends it and runs the Try.
+    MUTATION P1 (the question is not asked at Try) fails here."""
+    w = _written_one(monkeypatch)
+    w.notes.clear()
+    w.modals.clear()
+    w.live.set("step_try", 1)
+    _flush()
+    assert _peek(w.trial_state) is not None and w.fake.tries[-1][1] != [] and len(w.modals) == 1 and "2 places have no step. Leave them out?" in str(w.modals[0]), "asked, nothing replaced"
+    tries = len(w.fake.tries)
+    w.live.set("leave_pending_no", 1)
+    _flush()
+    assert _peek(w.trial_state) is not None and len(w.fake.tries) == tries and w.notes == [], "'Keep going' leaves the trial, runs nothing"
+    w.live.set("step_try", 2)
+    _flush()
+    w.live.set("leave_pending_yes", 1)
+    _flush()
+    assert _peek(w.trial_state) is None, "the old trial ended; the new Try then ran (here the path of the data cannot be drawn, so no new trial: the notice says so)"
+    assert any("path of the data cannot be drawn" in n for n in w.notes), w.notes
+    assert len(_nodes(w)) == 1, "the place written stays written"
+
+
+def test_a_new_try_with_nothing_written_asks_nothing(monkeypatch):
+    w = _setup(monkeypatch)
+    w.live.set("step_try", 1)
+    _flush()
+    assert w.modals == [], "nothing is written yet: no question (the Try just runs)"
+
+
+def test_every_other_end_names_the_places_not_written_in_one_notice(monkeypatch):
+    """The ends Shiny cannot ask about (condition, places, recipe, restore) all go through `_end` and its one notice."""
+    w = _written_one(monkeypatch)
+    w.notes.clear()
+    w.pending.set([])                                                   # the staged condition changed
+    _flush()
+    assert len(w.notes) == 1 and "NOT written at: name of T2:ResFinder, name of T3:amr_heatmap" in w.notes[0] and _peek(w.trial_state) is None
 
 
 # -- the audit log (D-0679, D-0688, D-0748): one record for each place written, short and complete; a log that cannot be written never stops the step ---------------

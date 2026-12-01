@@ -59,6 +59,7 @@ from app.modules.frame_widths import HOME as HOME_SPACE
 from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, counter_line, decision_ids, leave_question, pending_places, stamp_added,
                                    written_places)
 from app.modules.audit_places import nodes_signature
+from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused, now_iso
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary, kind_of_input
@@ -190,6 +191,10 @@ def define_trial_server(input, output, session, *,
     def _try_step():
         """The one button Try of the step bar: the kind of step the switch names (a condition, or a column drop; one at a time, D-0672) is tried."""
         if not in_audit():
+            return
+        refusal = step_place_refusal(shown_place())     # FIRST: a source file shown (D-0842), or any item that is not a place, is never tried: one plain sentence, nothing computed
+        if refusal:
+            _notify(refusal, type="warning", duration=10)
             return
         with reactive.isolate():
             kind = kind_of_input(safe_input(input, "step_kind", KIND_FILTER))

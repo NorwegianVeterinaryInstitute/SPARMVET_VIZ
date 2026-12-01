@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from app.modules.audit_places import step_key
-from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits
+from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
 from app.modules.t3_audit_engine import audit_params_from_row, describe_filter
 from utils.lineage_data import Lineage
@@ -62,6 +62,10 @@ def trial_places(shown_place: Optional[str], chosen: Sequence[str], graph: Recip
     picks = tuple(dict.fromkeys(c for c in chosen if c))
     if not shown_place and not picks:
         return (), NOTHING_SHOWN
+    for candidate in (shown_place, *picks):                 # a node that is only SHOWN (a source file, any id that is not a place) is never tried
+        refusal = step_place_refusal(candidate)
+        if refusal:
+            return (), refusal
     problem = selection_problem(picks, shown_place)
     if problem:
         return (), problem

@@ -109,3 +109,26 @@ def test_leaving_audit_mode_forgets_the_source_file(ready: Page):
     set_mode(page, "audit")
     _open_panel(page)
     expect(page.locator("#shown_band_ui")).not_to_contain_text("No audit step can be written here", timeout=30_000)
+
+
+@NEEDS_AUDIT
+def test_try_on_a_source_file_shows_the_sentence_and_writes_nothing(ready: Page):
+    """D-0842: with a source file shown the button Try is off and says why in the bar; a click that reaches the server anyway (sent by hand) gets the same sentence as a notice, computes no trial and
+    writes no step. MUTATION S3 (the guard removed from `_try_step` and `try_state`) fails here."""
+    from app.modules.source_view import TRY_REFUSAL
+    page = ready
+    set_mode(page, "audit")
+    _open_panel(page)
+    _show_source(page, "ResFinder")
+    expect(page.locator("#home_data_preview_title")).to_contain_text("source file", timeout=30_000)
+    expect(page.locator("#step_try")).to_be_disabled(timeout=15_000)
+    expect(page.locator(".spv-stepbar-actions .spv-stepbar-why")).to_contain_text("source file, read-only", timeout=15_000)
+    before = page.locator("#right_sidebar_content_ui").inner_text()
+    page.evaluate("Shiny.setInputValue('step_try', Date.now(), {priority: 'event'})")
+    expect(page.locator(".shiny-notification")).to_contain_text("no audit step can be written there", timeout=15_000)
+    wait_shiny(page)
+    assert TRY_REFUSAL.split(".")[0] in page.locator(".shiny-notification").first.inner_text()
+    assert page.locator("#trial_panel_ui .spv-trial-panel").count() == 0, "no trial was computed"
+    assert page.locator("#trial_entry_ui .spv-trial-entry").count() == 0, "nothing to add: no step can be written"
+    after = page.locator("#right_sidebar_content_ui").inner_text()
+    assert before == after, "the audit panel did not change"

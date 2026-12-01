@@ -1,166 +1,290 @@
-# Handoff — Active State (2026-05-10 continued session)
+# Handoff: active state (last update 2026-12-01)
 
-**Branch:** dev  
-**Working tree:** clean (all changes committed)  
-**Status:** Session focus: Audit-driven quick wins. Completed 3 library/dependency tasks.
+## OPEN STATE 2026-12-01 night — PARKED for Eve's updates (scribe; read this block first)
 
-## Session Accomplishments (2026-05-10 afternoon)
+**Where things stand.** Eve stops all sessions for updates. `dev` head e84bfcc6 (the scribe's record commit is MADE: e84bfcc6). Fall-back tag `demo-1-minimum` (7d8c361f, local, not pushed). Demo: Tuesday 2026-12-08. HOME and GALLERY only; BLUEPRINT and TEST_LAB are on hold (D-0896, D-0848).
 
-### Completed Tasks
+**Read next:** the coordinator note `tmpAI/coordinator/progress_2026-12-01.md` (not in git) and `FOR_EVE/QUESTIONS.md` (cleaned: 7 open questions, none blocking; deferred list; answered index).
 
-1. **LIB-TESTS-BLUEPRINT-1** ✅ `[sonnet/medium]`  
-   188 pytest failures → **0 failures (194/194 tests passing)**  
-   Root cause: Test file was importing `AVAILABLE_WRANGLING_ACTIONS` (function dict) instead of `ACTION_SCHEMAS` (schema dict) from transformer.actions.base  
-   Fix: Changed imports and `register()` call in `libs/blueprint_arch/tests/test_schema_registry.py`  
-   Result: All 58 action catalog tests + 36 component catalog tests + semantic rule tests now pass
-   
-2. **PKG-PLOTNINE-PATCH-1** ✅ `[haiku/low]`  
-   Upgraded plotnine 0.15.3 → 0.15.4 per ADR-036 (Plotnine Parity Mandate)  
-   Pinned version in pyproject.toml: `plotnine>=0.15.4,<0.16.0`  
-   Re-ran parity audit: 222 plotnine symbols, 168 registered (75% coverage)  
-   New components identified (geom_bin2d, stat_bin2d, stat_pointdensity) — registration deferred to BP-ACTION-PARITY-1
-   
-3. **PKG-IMPORTLIB-MAJOR-1** ✅ `[sonnet/low]`  
-   Investigated importlib_metadata 9.0.0 upgrade (MAJOR version bump)  
-   Found breaking change: opentelemetry-api 1.41.1 (pulled by shiny) requires importlib-metadata<8.8.0  
-   Solution: Pinned importlib_metadata to >=6.0,<9.0.0 in pyproject.toml  
-   Verified: `pip check` reports no broken requirements
+**FIRST WORK for the next session, in this order:**
+1. Check `.claude/design/current_limits.md` and `.claude/design/home_audit_what_is_true_now.md` against today's merges (audit entry: Confirm and add per place, removal per place, right panel per tier, audit log in the app folder (801bd68c); stored file names with the recipe id (de9fbdb6); range line (28df5dd1); lineage colours and source/figure nodes (d49e31e8)) and fix them.
+2. In `FOR_EVE/QUESTIONS.md` "Deferred", remove HOME-PLACE-ACCORDION-1 and HOME-AUDIT-LOG-MARK-1 (done in 801bd68c).
+3. `task/lineage-legend-once`: add the hover outline (LINEAGE-HOVER-OUTLINE-1, D-0926), merge dev, review, merge.
+4. `task/audit-followups`: full review from the start (the earlier one was stopped), then merge.
+5. Full check of dev (headless and the whole browser list, about 2 h).
+6. The `testing/` move, last.
+7. Then RECIPE-ID-CHECK-SCRIPT-1, GALLERY-INFO-LIKE-HOME-1, GALLERY-VIOLIN-TRIM-BOX-FILL-1, USER-GUIDE-METADATA-COMPLETE-1, CGMLST-TITLE-1.
+Note: a builder's stray background test script may have been left (`/tmp/claude-1000/run_af.sh`); ignore it.
 
-**Next session:** Remaining audit-driven items in "Do Now":
-  - **DOC-GAP-1** `[sonnet/medium]` — Expand `docs/workflows/ui_persona.qmd` with 4 missing items (Eight Personas, ADR-076 agent flags, ADR-077 cascade table, panel type table)
-  - **DOC-GAP-4** `[haiku/low]` — Triage 8 orphaned `.qmd` files not in `_quarto.yml`
+**Merged to `dev` today, in order:** 0acc8ab5 (lane R checks), 0d20a27f (lineage items, source read-only), 707a564a (Gallery review), 1638ec44 (Gallery data script), 3fc5229a (ledger and debug fix), fd1b8c7d (Gallery steps, tags, log2), 06bc9ec2 (smoke selector), 801bd68c (audit entry redesign and audit log), d49e31e8 (lineage colours), de9fbdb6 (stored file names per recipe), 1666e83e (ledger format), 28df5dd1 (range line).
 
----
+**PARKED branches (not merged; each has its next step):**
+- `task/audit-followups`, worktree `.claude/worktrees/audit-followups`, head a16559f3, with `dev` de9fbdb6 merged in. Eight follow-up items built. NEXT: full review (headless with `-n 2`; browser list in `tmpAI/reports/audit-followups_builder.md`), then merge. Eve answered the column-drop question: refuse (D-0927).
+- `task/lineage-legend-once`, worktree `.claude/worktrees/lineage-legend-once`, head 4423d0fc. NEXT: add the hover outline (LINEAGE-HOVER-OUTLINE-1, D-0926), merge `dev`, review, merge.
+- Worktree kept for Eve: `.claude/worktrees/gallery-review` (compare page `tmpAI/gallery_review/compare.html`; its branch is merged).
 
-## What this session accomplished
+**Next, in this order:** (1) full check of `dev` (headless and the whole browser list, about 2 hours) after both parked merges; (2) the `testing/` move (Q-050 a, D-0895), last, when no branch is open; (3) RECIPE-ID-CHECK-SCRIPT-1 (D-0923); (4) GALLERY-INFO-LIKE-HOME-1, GALLERY-VIOLIN-TRIM-BOX-FILL-1, USER-GUIDE-METADATA-COMPLETE-1, CGMLST-TITLE-1. RECIPE-ID-DEPLOYMENT-TYPE-1 (D-0924) after the demo unless Eve says otherwise.
 
-This session was a dedicated audit triage session. Two agents ran:
+**Waits for Eve** (all in `FOR_EVE/QUESTIONS.md`, section "Open questions", 7 items): deleting a session and the stored files other recipes use (D-0914 note); session names and numbers (PROVISIONAL); Gallery after HOME; times with offset; small authorizations (Q-031); test machine limits (Q-040); test error types (housekeeping).
 
-1. **This agent (main session):** Ran Routines §10–12 (library tests, package deps, parity coverage), defined and ran Routines §17–19 (agent-based: semantic doc sync, ADR compliance, three-source persona consistency). Filed all findings as tasks. Updated registry.
+**Process notes.** Worktree tests need `PYTHONPATH=$PWD:$(ls -d $PWD/libs/*/src | paste -sd:)`, because the venv's editable installs point at the main checkout. After every ledger edit run `PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_decision_ledger.py -q`. One full test run at a time on this machine (`-n 2`). The ledger header total is now 927 (EVE 909); the scribe could not run that test (no shell), so it must be run first thing.
 
-2. **Parallel agent (documentation audit):** Ran a 4-part documentation audit (READMEs, docstrings, propagation, docs_tree). Fixed DOC-DRIFT-1 (6 files) and DOC-DRIFT-EMOJI (9 emoji violations) in-session. Filed DOC-GAP-1 through DOC-GAP-4 as tasks.
+**Not touched today, owner to decide:** old worktrees `check-demo1`, `nightly`, `one-python`, `formula-d`, and the two outside the repo, `SPARMVET_VIZ_wt_bp_dup` and `SPARMVET_VIZ_wt_id_across`.
 
-**All 19 audit routines now have a first-run result.** All audit log files start with `Status: PROCESSED`. The audit infrastructure is fully operational.
+**Records changed by the scribe tonight (committed in e84bfcc6):** `.claude/knowledge/decision_ledger.md` (D-0923 to D-0927), `FOR_EVE/QUESTIONS.md` (cleaned), `.claude/tasks/tasks.md` (merged tasks marked done; three new tasks), this handoff. Not checked: the design pages `current_limits.md` and `home_audit_what_is_true_now.md` against today's merges (the audit entry, the range line, the lineage colours). A contradiction there is open.
 
----
+- 2026-12-01 evening (ledger D-0914 to D-0922, Eve's answers to FOR_EVE/QUESTIONS.md Blocking items 1-9): open with Eve: item 1 mechanism of the unique recipe id, item 2 range line cause, two points of the lineage legend (red editability, hover and focus); new tasks in tasks.md "From Eve's evening answers ... 2026-12-01".
+- 2026-12-01 (ledger D-0896 to D-0913, Eve's answers to FOR_EVE/QUESTIONS.md Blocking items 1-11): build HOME and GALLERY only; new tasks in tasks.md "From Eve's answers ... 2026-12-01"; items 1, 4, 5 still open with Eve.
 
-## Open tasks filed this session (priority order)
+- 2026-12-01 (ledger D-0895, Eve): all big HOME and GALLERY changes are built before the demo (Tue 2026-12-08), each merged into dev when reviewed; fall-back tag `demo-1-minimum` (dev 7d8c361f). Blocking questions are at the top of `FOR_EVE/QUESTIONS.md`.
 
-### Highest priority — ADR violation
+## OPEN STATE 2026-12-01, running branches and what waits for Eve (scribe, read first; newest)
 
-- **ADR-078-ACTIONS-1** `[sonnet/medium]` — Retrofit `SPARMVET_DiagnosticError` into 5 transformer actions that silently `return lf` on invalid input instead of raising the required error type. Files:
-  - `libs/transformer/src/transformer/actions/cleaning/expressions.py:40` — `action_regex_extract`
-  - `libs/transformer/src/transformer/actions/cleaning/expressions.py:187` — `action_mutate`
-  - `libs/transformer/src/transformer/actions/cleaning/analytical.py:29` — `action_window_agg`
-  - `libs/transformer/src/transformer/actions/cleaning/analytical.py:64` — `action_shift`
-  - `libs/transformer/src/transformer/actions/cleaning/advanced.py:27` — `action_split_and_explode`
-  - After those 5, scan rest of `analytical.py` and `advanced.py` for the same pattern.
+- BUILT, IN REVIEW, NOT MERGED: `task/lane-r-checks` (head 9238d648; METADATA-DUPLICATE-IDS-REFUSED, VIRULENCE-GENES-SHAPE, METADATA-UNUSED-REFUSED; PLOT-FILES-PER-RECIPE hazard tests only). Report `tmpAI/reports/lane-r-checks_builder.md`.
+- BUILT, IN REVIEW, NOT MERGED: `task/gallery-review` (head 58cc4dbe; GALLERY-TEXT-REVIEW, GALLERY-AXES-STUDY-1, GALLERY-CHART-TYPE-1, VISUALS-AXES-LABELS-1). Pictures NOT applied; the picture-key tests fail until Eve says yes. Report `tmpAI/reports/gallery-review_builder.md`.
+- STARTED: `task/lane-h-lineage` (Lane H). Full-join study done (b65bd282); H-9 waits for Eve.
+- AUDIT BATCH (earlier today): `task/audit-entry-redesign`, must merge by Friday 2026-12-04 18:00 or move after the demo.
+- WAITS FOR EVE (`FOR_EVE/QUESTIONS.md` section 0b): H-9 (full join walk), H-10 (stored files of two recipes: option a or b; the PLOT-FILES build waits), H-11 (virulence bar choices, figures in `tmpAI/reports/`), H-12 (Gallery: apply the 34 pictures; data contract; cheatsheet tags; log2 axis). Also: Q-050 a, d, f; D-2 confirm; D-3; D-4; the figshare start tab; the cgMLST open points; N-1 to N-6.
+- OPEN, NOT A QUESTION: the docstring of `compute_optimisation_layer` (`libs/viz_factory/src/viz_factory/plot_config_resolver.py:445-446`) still says "same logic as the legacy _auto_adjust_axis_labels()", though the builder reported it fixed. A code fix for a builder.
+- RECORDS UPDATED today by the scribe: `.claude/design/plot_config_cascade.md`, `.claude/rules/rules_viz_factory.md` (section 4 axis rule, default titles marked not merged), `.claude/design/current_limits.md` (title line, not merged), `.claude/tasks/tasks.md` (Lanes R, G, H).
 
-### Documentation gaps (content creation)
+## OPEN STATE 2026-12-01 (earlier today)
 
-- **DOC-GAP-5** `[haiku/low]` — Fix ExcelHandler class claim in `libs/ingestion/README.md` (no class exists, only `main()` CLI) and "Comparison Theater" stale terminology in `libs/transformer/README.md`. Both READMEs need rewriting to match actual implementation.
-- **DOC-GAP-1** `[sonnet/medium]` — Expand `docs/workflows/ui_persona.qmd`: 8 personas, ADR-076 blueprint agent flag, ADR-077 cascade table, ADR-073 panel type table.
-- **DOC-GAP-2** `[haiku/low]` — Add demo-vetinst and web-demo rows to `persona_traceability_matrix.md`.
-- **DOC-GAP-3** `[haiku/low]` — Add ADR-074 lineage API note to `docs/deployment/deployment_guide.qmd`.
-- **DOC-GAP-4** `[haiku/low]` — Triage 8 orphaned `.qmd` files not in `_quarto.yml`.
+- ANSWERED by Eve (FOR_EVE/QUESTIONS.md answers H-1 to H-8 and D-1): ledger D-0886 (H-1 audit entry redesign and audit log before the demo, option a, the fall-back is the commit "1. DEMO Minimum demo ready"), D-0887 (H-2 full join: a study now, then her decision), D-0888 (H-3 duplicated metadata id: the file is refused), D-0889 (H-4 virulence: identity and coverage first, else one row per id with the unique genes as a string), D-0890 (H-5 one place at a time, then several places chosen; LINEAGE-SELECT-SHOW-1 and HOME-CHOSEN-SEVERAL-1 not built), D-0891 (H-6 withdrawn, D-0810 stands), D-0892 (H-7 the data science and statistician panels choose the axes; labels human readable; timing vs D-0830 to confirm), D-0893 (H-8 the filter form stays in the Filters panel; HOME-STEP-BAR-FORM-IN-BAR not built). D-1 answered by D-0882 (agents may read USER_DIRECTORY, read only).
+- STARTED (coordinator's brief, 2026-12-01; to check with `git worktree list`): (1) the batch audit entry redesign and audit log, branch `task/audit-entry-redesign`, worktree `.claude/worktrees/audit-entry-redesign`; it must merge by Friday 2026-12-04 18:00 or move after the demo. The start of the audit log build lifts the wait on the quotas (D-0682); the new file names that refuse existing sessions (D-0823) are accepted. (2) Lane R, recipe check and stored files (METADATA-DUPLICATE-IDS-REFUSED, VIRULENCE-GENES-SHAPE, and the rest of the lane), branch `task/lane-r-checks`, worktree `.claude/worktrees/lane-r-checks`.
+- Records done today: DEMO-NO-BLUEPRINT marked done (merged 7d8c361f). Branches deleted after merge and listed in `.claude/logs/branches_deleted.md`: task/demo-no-blueprint, task/cgmlst-recipe, task/demo-best-hit, task/demo-plan. Lane H: HOME-RIGHT-PANEL-OPEN-1 and HOME-PLACE-ACCORDION-1 are done inside the audit entry batch (D-0779). Lane G (Gallery) may start after the two batches.
+- WAITS FOR EVE: Q-050 a, d, f (testing move before or after the demo; the extras; the range line edge cases); D-2 confirm (the isolate shape built without a new action); D-3 (the public home for the community part of demo session 2); D-4 (contributing guide, issue templates, tests); the figshare start tab; the cgMLST open points; N-1 to N-6 (non-blocking). Lane G the axes and chart types after D-0892 timing confirmed.
+- NEXT: the full-join study (LINEAGE-FULL-JOIN-FOLLOW-1, `[opus/high]`, study first, D-0887), then the Gallery lane (GALLERY-TEXT-REVIEW first) after these two batches; then Eve's decision on the full-join solution before or after the demo.
 
-### Library tests & infrastructure
+## OPEN STATE 2026-11-30, Blueprint out of the demo (records of Eve's message, read first; newest)
 
-- **LIB-TESTS-BLUEPRINT-1** `[sonnet/medium]` — 188 pytest failures in `blueprint_arch/tests/test_schema_registry.py`. Root cause: `@register_plot_component` decorators missing `allow_extra_params` / `wraps` ui_schema fields (ADR-075). Fix: add fields to viz_factory component registrations.
-- **LIB-TESTS-VIZ-TIMEOUT-1** `[haiku/low]` — Increase timeout for viz_factory integrity suite in `audit_library_tests.py` (currently times out at 120s; suite renders 193+ components).
-- **PKG-PLOTNINE-PATCH-1** `[haiku/low]` — Upgrade plotnine 0.15.3 → 0.15.4 (parity mandate); check changelog; re-run parity audit.
-- **PKG-IMPORTLIB-MAJOR-1** `[sonnet/low]` — Investigate `importlib_metadata` MAJOR update (8.7.1 → 9.0.0); determine if safe to allow.
+- DISPATCHED: DEMO-NO-BLUEPRINT `[sonnet/medium]`, builder in worktree `.claude/worktrees/demo-no-blueprint`, branch `task/demo-no-blueprint`: the demo deployment loads neither Blueprint nor Test Lab; HOME and GALLERY must work without them (D-0884). Blueprint is not used in the demo; if shown, it is said to be being rebuilt.
+- RECORDED for after the demo: BLUEPRINT-REBUILD-STUDY `[opus/max]` in `.claude/tasks/tasks.md` (direction D-0885, details OPEN). Its failing test waits for the rebuild.
 
----
+## OPEN STATE 2026-11-30, after the merge of batch-7 (merge commit a401cd5a; read after the newest)
 
-## Known open questions / things to verify next session
+- MERGED on `dev` as `a401cd5a` (2026-11-30, not pushed): `task/batch-7` (review batch) with `task/audit-drop-t1-t2` (drops at a T1 and T2 table shown, a refused join-key drop shown on screen with its reason, D-0878, D-0861, D-0358) and `task/register-s8` (S8: an upload of other main data asks first in a dialog with Cancel and Apply; Apply starts a new session and the earlier one is unchanged; D-0720, D-0743, D-0746); and `task/demo-screens` (`be92e4ac`: branded static deployment `config/deployment/demo/demo-vetinst-figshare.yaml`, logo plate, cheatsheet). Review `tmpAI/reports/batch-7_review.md`; merge `tmpAI/reports/batch-7_merge.md`. Branches deleted and logged in `.claude/logs/branches_deleted.md` (second section 2026-11-30).
+- DONE in `.claude/tasks/tasks.md`: AUDIT-DROP-T1-T2-1, HOME-DROP-KEY-REASON-1, SESSION-REGISTER-S8, BATCH-7-REVIEW. OPEN: FLAKY-SEED-PLACES `[sonnet/low]` (`app/tests/test_shiny_seed_places.py`, 2 tests time out on dev ecb1f65b too: pre-existing); QUESTIONS-BATCH-7-PROVISIONAL `[haiku/low]` (non-blocking: the S8 dialog words, the 10-second key notice, the lists in the review, to Eve after `FOR_EVE/QUESTIONS.md`).
+- RECORDS: the contract (section 2 table and the drop notes) and `session_register.md` (S8 built, PROVISIONAL dialog) and `current_limits.md` (upload of other main data) follow the built state.
+- WHAT RUNS: the full check for the commit "1. DEMO Minimum demo ready" (no result of it in these records yet).
+- NOT MERGED, waits for Eve's review: branch `task/cgmlst-recipe` (a recipe and two deployments for cgMLST). Its data is in USER_DIRECTORY (D-0882), not in the repo.
+- NEXT: (1) commit 1 "DEMO Minimum demo ready" and its tag, once the full check is green; (2) then the lanes of "Towards 2 - DEMO Improved" (D-0883).
 
-### Transformer integrity suite 60/62 internal failures
+## OPEN STATE 2026-11-30, after the merge of batch-6 (merge commit ecb1f65b; read after the newest)
 
-The transformer integrity suite exits 0 (audit script sees PASS) but internally reports 60/62 action failures. Root cause: ADR-078 — actions now raise `SPARMVET_DiagnosticError` when run without proper test TSV data, but the integrity suite was written pre-ADR-078 and doesn't provide the required data context. The suite's exit code doesn't reflect these internal failures.
+- MERGED on `dev` as `ecb1f65b` (2026-11-30, not pushed): batch-6 (task/home-layout-demo: strip below the plots, mode control centred; task/no-plot-holder: holder "No plot for this table", the Try sentence; task/audit-tests-demo; task/flaky-tests). Branches deleted and logged in `.claude/logs/branches_deleted.md`.
+- DONE in `.claude/tasks/tasks.md`: HOME-NO-PLOT-NOTE-1, HOME-TABLE-STRIP-POSITION-1, HOME-MODE-CONTROL-CENTRE-1, HOME-TRY-SENTENCE-1 (all four demo tasks of batch-6).
+- RECORDED, open: (a) LEDGER-HISTORY-EXCEPTION `[sonnet/low]`: commit b5ed50ab holds D-0852 with 11 fields; the history test fails on it; history is not rewritten; needs Eve's yes for a named exception (as for commit 48cc102e). (b) BATCH-7-REVIEW `[sonnet/medium]`: review and merge of task/batch-7 (drops at T1 and T2, S8).
+- RECORDS: ledger header counts corrected to the computed 879 / 861 / 12 / 2 / 4 (no D- line touched); the contract and the CSS spec describe the strip position, the centred mode control, the holder and the Try sentence; ADR-043 line on the strip position marked superseded by D-0851/D-0852.
 
-**This needs a decision:** is the fix (a) update the integrity suite to provide test data for each action so ADR-078 diagnostic errors don't fire, or (b) reclassify these as expected failures and document them? Not filed as a task yet — needs discussion first. This is connected to ADR-078-ACTIONS-1: fixing the 5 silent-passthrough actions is independent, but the broader suite/ADR-078 relationship needs resolution.
+## OPEN STATE 2026-11-30, latest of the day (earlier block, read after the newest)
 
-### Routine §9 (Documentation & README Sync) still `[ ] Planned`
+- MERGED on `dev` as `bf408553` (2026-11-30, not pushed): `task/lib-test-copies` (RECIPES-CONSOLIDATE-ST22 part 2, slice 2; tip 32065f19, branch deleted and logged). Library tests use their own data; shipped-recipe tests moved to `app/tests`; no test lost.
+- LEDGER FORMAT REPAIRED: D-0852 had "Exploration | Audit" inside its decision field (11 fields); now "Exploration / Audit", content unchanged. D-0837 to D-0869 checked: 10 fields each.
+- RUNNING: `task/home-layout-demo` (builder), `task/flaky-tests` (builder). BUILT, WAITING FOR ONE BATCH REVIEW: `task/no-plot-holder`, `task/audit-tests-demo`.
+- WAITS FOR EVE (`FOR_EVE/QUESTIONS.md`): Q-047, Q-048 (the testing/ move; slices 3 and later wait), Q-049 (drops at T1/T2), and the older BLUEPRINT, TEST_LAB, sessions and tests items. Q-046 confirm still open (D-0864 PROVISIONAL).
+- AFTER THE DEMO: LIB-TESTS-APP-IMPORTS `[sonnet/low]` (tasks.md): library tests that import `app.modules`, and two debug scripts that default to shared app data.
 
-Routine §9 is the *script-based* doc sync (checks paths, Violet Law references, `@deps` doc links). It is distinct from Routine §17 (agent-based semantic doc sync, which ran this session). The script for §9 (`scripts/audit_docs_sync.py`) has not been written yet. Status matrix correctly shows `[ ] Planned`. No urgency — Routine §17 covers the semantic layer; §9 adds structural/path checking. File a task when ready to implement.
+## OPEN STATE 2026-11-30, second answers of Eve (read first; newest)
 
-### viz_factory README component count drift (175 → 195)
+- SECOND ANSWERS OF EVE 2026-11-30 (FOR_EVE/QUESTIONS.md, commit c9a47c8d) RECORDED in the ledger: D-0860 (the three before-demo requests yes; source table read-only after the demo), D-0861 (drop of a join key stays refused, D-0358; replaces D-0843, the rest of the audit not blocked), D-0862 (names from an unpivot plain; colour meaning reviewed after the demo), D-0863 (filters follow the column types), D-0864 (Q-046 reading, AGENT, PROVISIONAL), D-0865 (wording 2 for an empty column; the dialog gets the recipe's missing-value list), D-0866 (list order = data flow), D-0867 (empty plot holder "No plot for this table"), D-0868 (Show buttons kept for the demo).
+- TASKS: HOME-MISSING-WORDS-1 added (before the demo if time); LINEAGE-LEGEND-1 carries the colour review (D-0862); HOME-DROP-KEY-REASON-1 changed to D-0861; HOME-NO-PLOT-NOTE-1, HOME-TABLE-STRIP-POSITION-1, HOME-MODE-CONTROL-CENTRE-1, HOME-TRY-SENTENCE-1 are "in build 2026-11-30 (branches task/no-plot-holder, task/home-layout-demo)"; HOME-SOURCE-TABLE-READONLY-1 is after the demo.
+- TWO BUILDERS RUNNING: task/no-plot-holder and task/home-layout-demo.
+- WAITS FOR EVE: Q-046 confirm (FOR_EVE/QUESTIONS.md, section 2): "the data preview keeps showing the true values (2024.0); only the Filters dialog shows 2024; yes / no". Until she answers, D-0864 stays PROVISIONAL. Q-040 keeps its empty `@eve:` line.
 
-Routine §17 flagged viz_factory README claiming 175 components vs 195 actual. Marked informational — count drifts naturally with new `@register_plot_component` additions (DECO-2 wave added 20). No task filed; update at next viz_factory sprint.
+## OPEN STATE 2026-11-30, newest (the block below it is the same day, earlier)
 
----
+- BATCH-5 MERGED on `dev` as `a03f475a` (2026-11-30, not pushed): the range line follows every value (task/whole-range-line, c16ced05; shared `all_whole_decimals`, D-0812), DEMO-WORDS-STALE-COMMENTS done (task/demo-words-comments, bbc1ee85; comments only). Review `tmpAI/reports/batch-5_review.md`: MERGE; headless 15353 passed, 5 skipped, 31 xfailed; 12 browser files passed (one per process, qa), the other 50 not run. Branches 504affc5, c16ced05, bbc1ee85 deleted and logged in `.claude/logs/branches_deleted.md`.
+- NEW TASK HOME-RANGE-LINE-EDGE-CASES `[sonnet/low]` in `.claude/tasks/tasks.md` (from the batch-5 review): an all-null decimal column shows an invented "0.0 to 1.0"; a constant column shows "2024 to 2025"; a browser assertion is missing. A defect fix, not new behaviour; before or after the demo: Eve decides.
+- IN REVIEW, NOT MERGED: `task/lib-test-copies` (RECIPES-CONSOLIDATE-ST22 part 2, slice 2: library tests get their own small copies; a62ce8a3).
+- WAITS FOR EVE: `FOR_EVE/QUESTIONS.md` updated (1e4ca32b, answers of 2026-11-30 recorded as D-0837 to D-0859 above). The open points O1 to O7 of the testing/ layout (survey `tmpAI/reports/testing_layout_survey.md`, listed in `.claude/tasks/tasks.md` under RECIPES-CONSOLIDATE-ST22 part 2) wait for her before slices 3 and later.
 
-## Audit infrastructure state (for reference)
+## OPEN STATE 2026-11-30, latest (earlier block of the same day)
 
-All 19 routines registered and run at least once:
-- §1–16: script-based, most scheduled weekly/monthly. All PASS on first run except §10 (FAIL) and §11 (FAIL/WARNING).
-- §17 Semantic doc sync: FIRST RUN ⚠️ — 3 STALE items found, all converted to tasks (DOC-GAP-5 + viz_factory count informational).
-- §18 ADR compliance: FIRST RUN ❌ — ADR-078 VIOLATION in 5 actions → ADR-078-ACTIONS-1.
-- §19 Three-source persona consistency: FIRST RUN ✅ — all 8 personas clean.
+- ANSWERS OF EVE 2026-11-30 (FOR_EVE/QUESTIONS.md, commit b5ed50ab) RECORDED in the ledger: D-0837 (Try is a test, never recorded; sentence), D-0838 (no reason to Try; reason only to Add; a typed reason is dropped with the trial), D-0839 (showing another item keeps the condition and trial, option A, with a test), D-0840 (Try disabled cases kept), D-0841 (step bar stays until her manual test; revisit after the demo), D-0842 (source table openable read-only from the lineage), D-0843 (drop of a key a later step needs shows the reason, not blocked; replaces in part D-0358), D-0844 (full join key red until the walk follows full joins), D-0845 (zero rows: warn with both readings, never block), D-0846 (Q-042 b, c, d deferred to the BLUEPRINT design), D-0847 (BLUEPRINT must not disturb HOME; separate recipes), D-0848 (BLUEPRINT visible and loads, not used to make recipes yet), D-0849 (Q-044 Restore before the demo if time, else reopen after), D-0850 (Q-045 points 1 to 3; refines D-0808), D-0851 and D-0852 (her requests h and i, before the demo if small), D-0853 to D-0859 (after-demo orders a to g).
+- TASKS ADDED in `.claude/tasks/tasks.md`, section "From Eve's answers in FOR_EVE/QUESTIONS.md, 2026-11-30": before the demo (small): HOME-TABLE-STRIP-POSITION-1, HOME-MODE-CONTROL-CENTRE-1, HOME-TRY-SENTENCE-1, HOME-TRIAL-SHOW-OTHER-TEST-1, HOME-DROP-KEY-REASON-1, HOME-SOURCE-TABLE-READONLY-1, BLUEPRINT-VISIBLE-LOAD-1; after the demo: HOME-REOPEN-LAST-SESSION-1, LINEAGE-PLOT-PLACE-LATER-1, LINEAGE-LEGEND-1, LINEAGE-SELECT-SHOW-1, ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1, BLUEPRINT-ENGINE-STUDY-1, LINEAGE-FULL-JOIN-FOLLOW-1, VISUALS-AXES-LABELS-1, LINEAGE-TIER-NAMES-T1-T2-T3-1 (may come before the demo if time).
+- WAITS FOR CLARIFICATION (nothing recorded): Q-018 c, f, g, m; Q-046; her remark on the "Show" buttons in Audit mode; the follow-up of Q-045 (how to see a table when there is no plot). Eve's remark at the top of Q-017 t is in D-0841 as an order.
 
-Exclusions file: `.claude/workflows/audit_exclusions.yaml` — added `theme_legend_position` and `theme_publication` as SPARMVET-specific custom components (not plotnine exports). These prevented false-positive stale component alerts in Routine §12.
+- BATCH-3 MERGED on `dev` as `5a580479` (2026-11-30, not pushed): MODE-ROW-REDRAW-1 (the mode row is its own output `home_mode_row_ui` above `dynamic_tabs`; the Audit click is no longer undone by a redraw), HOME-SAME-STEP-WARN-1 (D-0819: Try warns when the same step is already applied at the same place; blocks nothing), HOME-REMOVED-STEP-TEST-1 (D-0817: tests only; its log mark stays in HOME-AUDIT-LOG-MARK-1, after the demo). Branches deleted and logged in `.claude/logs/branches_deleted.md`.
+- MERGED on `dev` as `b4c27ae9` (2026-11-30, not pushed): demo-words (the words of the three states, D-0806; the band line for unshown chosen places, D-0803). Branch `task/demo-words` (head c8884c98) deleted, logged in `.claude/logs/branches_deleted.md`.
+- MERGED on `dev` as `6b66cd0a` (2026-11-30, not pushed): batch-4 (recipe-integration 87117733 and home-demo-small aa640753). RECIPES-CONSOLIDATE-ST22 part 1: one demo recipe `1_test_data_ST22_dummy` (PlasmidFinder table, multi-resistance flag: 3 or more antimicrobial categories, 1 of 42 samples, 16632098, 4 categories); `2_test_data_ST22_dummy`, `demo_abromics` and `1_Abromics_general_pipeline` are dropped. HOME-WHOLE-DECIMAL-1 (D-0812, whole numbers in the filter dialog, display only). Review: headless 15351 passed, 5 skipped, 31 xfailed; full browser list 62 of 62 passed. Branches deleted and logged in `.claude/logs/branches_deleted.md`.
+- RUNNING NOW: task/whole-range-line (the range line follows all values, not only the two ends, plus a handler test of the line in `filter_and_audit_handlers.py`); task/demo-words-comments (stale comments, DEMO-WORDS-STALE-COMMENTS).
+- RECIPES-CONSOLIDATE-ST22 part 2 (data folders, layout B in `testing/`, D-0801) is NOT done.
+- OPEN FOR EVE: (a) the data preview grid and the band still show "2024.0" for a decimal column whose values are all whole numbers: should they too? Not decided. (b) the full stop at the end of the D-0803 sentence "...Select individually to show." (the builder put it; the ledger has none; the refusal then says "Nothing was tried.").
+- NEW OPEN TESTS (before the demo): TEST-PLOT-ERRORS-EXPORT-ORDER (order-dependent timeout in `test_shiny_plot_errors.py`, also on dev 8cc3fdb1), TEST-STEP-ORDER-FLAKY (`test_shiny_step_order.py`, one failure in a full run, 5 of 5 on rerun), HOME-SAME-STEP-WARN-WIRING-TEST (no test of the wiring in `trial_handlers.py`). All in `.claude/tasks/tasks.md`.
+- `task/small-words-decl` (HOME-FILTER-WORDS-1, GALLERY-PLOTNINE-DECL-1) is merged in `8cc3fdb1`; its tip hash is not recorded in `branches_deleted.md` (see the note there).
 
----
+## OPEN STATE 2026-11-29, latest (earlier block; records update of this block)
 
-## Files modified this session
+- MERGES OPEN AGAIN: NIGHTLY-FIX-1 merged fee756c6 (the two nightly failures of 2026-11-29 from run 7f0e02eb: hardening of two tests; the failures could not be reproduced; the cause behind file 2 is MODE-ROW-REDRAW-1).
+- TEST-SELECTION merged as 7f0e02eb (done; its local branch is already gone).
+- CLOSED 2026-11-30 (merged 6b66cd0a): RECIPE-INTEGRATION FIXES (RECIPES-CONSOLIDATE-ST22 part 1, same worktree): 2 headless guards (test_shipped_recipes_pass_the_checker.py); 39 browser files with new failures (tests assume the plot is in the first group tab); the equality oracle misses the ResFinder identity threshold. Science itself checked: 1 of 42 recomputed independently, correct.
+- S5 MERGED aed76158 (review: 15498 headless passed; 61 browser files, 480 passed, 0 failed). S5-F1-UNREADABLE MERGED b337307c (review: 15501 headless passed, 10 browser files green; a copy used only by an unreadable session stays in the store). F3/F4 after the demo, open.
+- CLOSED 2026-11-30: RECIPE-INTEGRATION fixes (above); MODE-ROW-REDRAW-1 (mode row outside dynamic_tabs, before the demo).
+- UNDER REVIEW: task/small-words-decl (33bf9db2, ec03d5ac): HOME-FILTER-WORDS-1 and GALLERY-PLOTNINE-DECL-1.
+- Eve's open question Q-044 is F2 of the S5 review: after a reload the upload comes back only by Restore.
+- NEXT after these: layout B part 2 (D-0801), then the 9 before-demo tasks from Eve's answers.
 
-- `.claude/tasks/tasks.md` — added: `Audit Fixes — Documentation (DOC-GAP-5)`, `Audit Fixes — Library Tests & Dependencies (LIB-TESTS-BLUEPRINT-1, LIB-TESTS-VIZ-TIMEOUT-1, PKG-PLOTNINE-PATCH-1, PKG-IMPORTLIB-MAJOR-1)`, `Audit Fixes — ADR Compliance (ADR-078-ACTIONS-1)`
-- `.claude/workflows/audit_routine_registry.md` — updated §17, §18, §19 status from `[ ] Planned` to `[x] Active` with first-run results in both status matrix and routine definitions
-- `.claude/workflows/audit_exclusions.yaml` — added `theme_legend_position` and `theme_publication` to `custom_viz_components`
-- `.claude/logs/audits/audit_doc_sync_2026-05-09.md` — created (Routine §17)
-- `.claude/logs/audits/audit_adr_compliance_2026-05-09.md` — created (Routine §18)
-- `.claude/logs/audits/audit_persona_consistency_2026-05-09.md` — created (Routine §19)
-- `.claude/logs/audits/audit_library_tests_2026-05-09.md` — created (Routine §10)
-- `.claude/logs/audits/audit_package_deps_2026-05-09.md` — created (Routine §11)
-- `.claude/logs/audits/audit_parity_coverage_2026-05-09.md` — created (Routine §12)
+## OPEN STATE 2026-11-29, after the export-recheck merge (earlier block)
 
----
+- MERGED on `dev` as `045a318b` (2026-11-29, not pushed; D-0784): EXPORT-RECHECK. Before the export writes the audit recipe and the reproducibility recipe it re-runs the checks of "Add to audit pipeline" on every committed step; a failing step gives `audit_recipe/ERROR.txt` and a notice, the rest of the bundle is written. `plans` is a required argument of `bake_place_steps` and `audit_recipe_of`. Controls: headless 15412 passed, 5 skipped, 31 xfailed; ruff clean; targeted browser set (11 export and audit files plus smoke) 114 passed, 5 skipped, 0 failed. Branch and worktree removed; logged in `.claude/logs/branches_deleted.md`.
+- RUNNING (recipe-integration: closed 2026-11-30, see the top block): test-selection (two fixes F1 and F2, then merge).
+- NEXT, in this order: the first nightly full browser run with the coverage map (`assets/scripts/build_browser_map.py`); then SESSION-REGISTER-S5 (builder-opus, alone), then S3, S9, S10. Also waiting for merge: `task/demo-best-hit` (waits for Eve on the multi-resistance plots, M747 point 3).
 
-*Appended 2026-05-09 — audit sweep session.*
+## OPEN STATE 2026-11-29 (earlier block, before the export-recheck merge)
 
----
+- MERGED on `dev` as `bbe25ac3` (2026-11-29, not pushed): D1 and D2 (ADR-107; the recipe structure is checked at start, the data when the recipe is chosen; the 2-second poll is gone; a plot that fails keeps its recipe in the list; `app/modules/flush_now.py`). Tasks D1 and D2 marked done in `tasks.md` (HOME-DEMO-UPLOAD). Reviewer's controls before the merge: headless 15406 passed, 5 skipped, 31 xfailed; ruff clean; browser list (qa, one process) 481 passed, 10 skipped, 2 xfailed, zero failed.
+- NEXT, in this order: (1) `task/export-recheck` (a builder brings `dev` into it now; then review and the full runs); (2) `task/demo-best-hit` (waits for Eve on the multi-resistance plots, M747 point 3); (3) D3 to D6 of HOME-DEMO-UPLOAD, after the sessions options page.
 
-## Session 2026-05-22 — Legacy removals + TEST_LAB scaffold
+## OPEN STATE 2026-11-28 (coordinator session 728f05ae, Opus; the newest block before 2026-11-29)
 
-### Completed this session
+- 2026-11-28, new Opus coordinator session 728f05ae: Cline branches being merged one at a time (M738): stage 1 merged f7a44405, review and full headless run running; then the gate, pt011-match, small-fixes, safe-cleanups, unused-vars; then the cleanup of merged branches (M739 point 2); then S1 (`task/register-s1`) after `git merge dev`.
+- 2026-11-28 evening: merged S1 (d8c95ec4), duplicate rows (2959a998), debug_gallery (7bbb1d3d), Gallery test (b48e0f18), facet fix (6bf12e94); tmpAI permanent docs moved (004a77f0); S2 merged (eb8fb315); S4 in its final review; then the full browser run; then D1+D2 (done 2026-11-29, `bbe25ac3`).
 
-**TL-UI-SCAFFOLD-1** — Manifest Scaffolding panel fully wired in `app/handlers/test_lab_handlers.py`. Replaced 3-line stub with full reactive panel: multi-file upload, project ID, join key, optional metadata TSV, reconciliation bake-in controls (conditional on `_recon_results()`), run gate, ZIP download. Stateless tool principle maintained.
+## READ THIS FIRST: what is true now about HOME, the audit and the lineage (2026-11-26)
 
-**LEGACY-FLAT-WRANGLING-1** — Flat `wrangling: []` lists now raise `ManifestError` in `_resolve_tier()`. Two manifests migrated. 8 tests added in `libs/transformer/tests/test_data_wrangler.py`. Docs swept: `rules_data_engine.md`, `Standards_yaml.qmd`, `transformer/README.md`, `architecture_decisions.md ADR-024`.
+The full one-page version, trusted over any older text on the same subject: `.claude/design/home_audit_what_is_true_now.md`. The model in six sentences:
+1. An audit step is applied in data, never "in a plot"; a plot's own drawing steps are not changed.
+2. Where it is applied is a place: a table after its tier 1 (T1), after its tier 2 (T2), or the Result data (T3) of a plot (the last data table, the data that arrives at that plot).
+3. The scope of a step is the place or places the user chooses in the panel "Path of the data"; nothing else says where a step goes.
+4. What is built from a place follows by the recipe and is shown as information ("what the step reaches"); it is not chosen and not ticked.
+5. At most one place on a path; the metadata is not a place; a step in several plots separately means choosing the Result data (T3) of each.
+6. What the user verifies is the table at the place; Exploration never changes a plot and is never exported; the export holds the Result plus the applied audit steps.
 
-**LEGACY-TYPE-ALIASES-1** — Previously completed (carried over from prior session).
+| Say | Do not say |
+|---|---|
+| Result data (T3) | plot data, the plot's table |
+| the table the plot reads (T1, T2 or T3) | the plot's table |
+| place; the places chosen; what the step reaches | "This plot only", "All plots", "All plots except" (old thinking of ADR-049; removed in FLOW-3, 2026-11-27) |
+| applied step, audit step, trial | "My view" (gone since 2026-11-20) |
 
-### Open legacy tasks remaining
-- `LEGACY-AUDIT-FLAG-1`: `audit_report_enabled` flag removal (marked done earlier this session — verify tasks.md)
-- Next candidate: check tasks.md for any remaining `[ ]` legacy items
 
-### Files modified this session
-- `app/handlers/test_lab_handlers.py` — scaffold panel implementation
-- `libs/transformer/src/transformer/data_wrangler.py` — flat list rejection
-- `libs/transformer/tests/test_data_wrangler.py` — NEW (8 tests)
-- `config/manifests/pipelines/demo_abromics.yaml` — wrangling migration
-- `config/manifests/pipelines/1_Abromics_general_pipeline.yaml` — wrangling migration
-- `.claude/rules/rules_data_engine.md §3` — enforcement mandate
-- `docs/appendix/Standards_yaml.qmd` — REMOVED tombstone
-- `libs/transformer/README.md` — flat-list rejection note
-- `.claude/knowledge/architecture_decisions.md ADR-024` — Phase 34 enforcement note
-- `.claude/knowledge/project_conventions.md` — scaffolder.py added to registry
-- `.claude/tasks/tasks.md` — TL-UI-SCAFFOLD-1 and LEGACY-FLAT-WRANGLING-1 marked `[x]`
+Branch `dev`, not pushed; the owner pushes. Start here: the section OPEN STATE 2026-11-26 below (the section of 2026-11-25 after it is kept as history); one-screen state in `.claude/design/studies/scratch_records_2026-11/coordinator/progress_2026-11-25.md`; older blocks in `.claude/logs/handoffs/archive/handoff_archive_2026-11-25.md` (a local file: that folder is git-ignored).
 
-*Appended 2026-05-22 — legacy removals + TEST_LAB scaffold session.*
+## OPEN STATE 2026-11-28, S1 of the session register (the newest block; branch `task/register-s1`, NOT merged, from `dev` e39a77c4)
 
-## Handoff 2026-11-05 (end of day, testing and fixing session on dev)
+DONE (S1): a session is a register with a stable id (`app/modules/session_register.py`, `session.json`, saves `audits/<audit id>/t3_<time>.json`); saves by register id and audit id; steps cannot mix across datasets, live and at Restore (`test_steps_cannot_mix_live.py`, `test_steps_cannot_mix_restore.py`); `audit_of`; one audit on screen, `audits` a list; reopening notice; default label and "Audit of <label>"; `who` = "not recorded"; `last_used`; `stored`; first form of the session card. Format number 7: older sessions are refused (listed with Delete). `compute_session_key`, `restore_t1t2` and the assembly record are removed. The design page `.claude/design/session_register.md` holds every decision with its block (section 0) and the slices S2 to S12 with sizes (section 8); tasks `SESSION-REGISTER-S1` to `S12`. Ledger lines are owed (another job): decisions 1 to 14 of the page and the reopening of D-0434.
+NEXT: the reviewer reviews the branch; merge; then S2 (the app root) and S4, then S5 (the store, the largest). Not done in S1: see the page section 9. Browser tests run for the session files only (restore 3, keep_both, panel_stays_open, audit_add 5): the full browser suite was NOT run; the full headless run is in the builder's report.
 
-State: everything is committed and pushed on `dev` (last code commit: top_n_other, then the test-manifest fix). Untracked and left on purpose: `.claude/logs/audits/audit_manifest_*_2026-11-04.md` (need `Status: PROCESSED`, Eve writes that commit) and `docs/demo/` (Eve's).
+## OPEN STATE 2026-11-27, night (the newest block, read it first)
 
-Waiting for Eve's retest and close: #18 (rename a header in a test data file, open Home: "Data Assembly Failed" banner; she did this), #21 (MLST_counts_bar shows real sequence types), #23 (action only, not used in a manifest yet).
+MERGED on `dev`, NOT pushed, head `8d32cf1e`: the whole new Audit flow: slices 1, 3a, 3b, FLOW-1 (Try), FLOW-2 (User verified, reason, Add to audit pipeline), FLOW-3 (the old way removed; session format 6), and the step bar (the form of a condition stays in the Filters panel, her choice a/b/c is task HOME-STEP-BAR-FORM-IN-BAR). Also on `dev`: the limits page `.claude/design/current_limits.md` and the statistician viewpoint (`panel-statistician`, merged on her yes, hook lists by the review session, bc439edb; never Opus by default). On branch `docs/guardrails` (records only, worktree `SPARMVET_VIZ_wt_lineage_look`, to be reviewed and merged): the guardrails page `.claude/design/home_guardrails.md`, the ledger lines D-0692 to D-0708, the new tasks, the contract section 8 correction, the limits page update.
+NEXT, in this order: (1) the light review and merge of `docs/guardrails`, then tell the review session the head for her push and her manual test; (2) after the quota reset (2026-11-28 13:00): the full check on the final head (headless, then the browser files ONE process at a time) and the walk; (3) the demo-case slices D1 and D2 together, then D3, D4, D5, D6 (task HOME-DEMO-UPLOAD); (4) the sessions options page (read-only lane, her real files in `tmpAI/demo_upload_study/real_case/`); (5) the Gallery checks and the text review with claims verified (GALLERY-TEXT-REVIEW), then the sharing study and `panel-security` (their merge waits for her typed word in the coordinator session). ON HOLD: RECIPE-STEPS-TRIED until she gives the path of her recipe; the row-count assertion after the demo. UML edits need StarUML open and her Allow click.
+WHERE THE STATE IS (main checkout, not in git): `tmpAI/coordinator/STATE_NOW.md`, `.claude/design/studies/status_2026-11/PLAN_TO_GOOD_ENOUGH_2026-11-27.md`, `.claude/design/studies/status_2026-11/FOR_HER_RETURN.md`, `tmpAI/demo_upload_study/` (the two study pages and her real files). Note: the main checkout holds 49 old session json files under `tmpAI/browser_state/**/_sessions/` (format 5): browser tests run there fail on them until removed.
 
-Next step (planned for tomorrow), demo plot "variants by year and production type" on the dummy project `1_test_data_ST22_dummy` (option A of issue #19, a dodged bubble matrix; the true scatter-pie is deferred):
-1. Add a `variant` column (ST + serotype, format `ST95-O25:H4`) with a mutate step. MLST gives `sequence_type`, VirulenceFinder gives `serotype`.
-2. New collection with one row per sample: year, source (Broiler / Layer / Parent), grouped variant via `top_n_other` (with `count_distinct: sample_id`, because a sample has several virulence rows).
-3. Count isolates per year, variant and source (`count_by_group` or `summarize`), size classes like the R legend.
-4. Plot file and `analysis_groups` entry; the render test (`app/tests/test_render_every_plot.py`) then covers it automatically. Tier 2 stored data (#10) is not built, so aggregate in the assembly or the plot.
-Dummy data facts: 42 samples, 40 distinct variants (so the top-N step is needed), 13 serotypes, years 2022 to 2024.
+## OPEN STATE 2026-11-27, the step bar (as built; the block above it is newer)
 
-Open issues: #10 (Tier 2 parquet), #15 (Plot Style, deferred), #19, #20 (deferred), #22 (replace_values deprecation). Drafts left in `issue-drafts/`: 003 (year axis continuous in My view, HOM-44), 004 (cache-busting script tags), blank page without manifests, broken manifest stops the app, import writes to the default data path, export records what was used, reshuffle jitter. R reference code: github.com/NorwegianVeterinaryInstitute/2025_PAWH_APEC1 (commit f04a429).
+MERGED on `dev` (not pushed): up to FLOW-3 (`fbe88433`). IN WORK / BUILT, waiting for the review and the merge: the STEP BAR on branch `task/step-bar` (worktree `SPARMVET_VIZ_wt_lineage_look`, from `dev` `fbe88433`; not pushed). What the user sees in Audit mode: a region "Create an audit step" with the data preview, above its title: the band that names the item shown (the names of the other places chosen on hover), the plain switch "Condition on rows | Drop columns", the step in words, the ONE button "Try" (off, with one plain sentence, when it cannot be tried) and the fold-out of the answer (places, "User verified", reason, "Add to audit pipeline", "Discard"; it can be folded). The buttons "Try" and "Try the drop" and the trial panel under the Filters buttons are gone. **THE CONDITION FORM DID NOT MOVE into the bar** (the brief's fall-back): moving it gave "Duplicate output ID" client errors at each mode switch (an id must be mounted once); it stays in the Filters panel in both modes and the bar names the staged condition. The owner chooses (task HOME-STEP-BAR-FORM-IN-BAR, three options in the contract section 2). Files: `app/handlers/step_bar_handlers.py`, `app/modules/step_bar.py`, `app/src/www/step_bar.js`, `config/ui/theme.css` section 33, the edits of `trial_handlers.py`, `filter_and_audit_handlers.py`, `home_theater.py`; tests `app/tests/test_step_bar.py`, `test_step_bar_browser.py` and the helpers of `browser_view.py`. NEXT: the guardrails document, the records pass, the full check (the reviewer runs the whole browser suite once), then the demo-case mechanisms D1 to D5.
+
+## OPEN STATE 2026-11-27, FLOW-3 (the block before the step bar)
+
+FLOW-3 of the new Audit flow is BUILT on branch `task/audit-old-way-out` (worktree `SPARMVET_VIZ_wt_lineage_look`, from `dev` 1136ab1a), waiting for the review and the merge; not pushed. Two commits of work: stage A (`refactor(audit)!: remove the old ways of creating an audit step`, plus `feat(audit): try a column drop like a condition`) and stage B (`refactor(audit)!` the one rename of the stored names, session format number 6). What the user sees: a step is created in ONE way (stage the condition in the Filters panel or the columns to drop in the column chooser, Try, mark each place "User verified", write the reason, "Add to audit pipeline"); the pop-up of "Send to Audit", the lineage button and its small form, the staged cards, the separate Apply, the Pending badge and the Plot Style panel are gone. The stored names (PROVISIONAL): the steps are ONE list `audit_pipeline` (state and session file), no `plot_scope`, `audit_saves_count`, `audit_steps_sha256`, `t3_steps.yaml` with `steps_by_place` and `plot_seeds`, one report section "Audit steps", session format number 6 (an older file is refused as a whole). The name `audit_steps` was not used for the list on purpose: it is the recipe tier key of D-0329 and a guard test looks for it. Not renamed: the file names `t3_<time>.json`, `t3_steps.yaml`, `T3_data_<plot>.tsv`, the leg name `t3_steps` of the bundle import, `t3_plot_overrides` (it holds the Reshuffle pin). Records changed in the same branch: the contract (sections 2, 3, 4, 7, 12a-12g, 13), `rules_ui_dashboard.md`, `rules_app_structure.md`, `rules_css_style_spec.md`, `home_audit_what_is_true_now.md`, the user guide pages, `changelog.md`, `tasks.md` (AUDIT-OLD-SCOPE-REMOVE-1, AUDIT-REMOVAL-SESSION-COUNT-1, AUDIT-PENDING-BADGE-STARTS-ON closed; TOMBSTONE-AUDIT-OLD-WAY and four small tasks opened). The DEPRECATED banners that named the removal task are REMOVED tombstones (expiry Phase 40, PROVISIONAL). Next: the review, the merge, HOME-SLICE-S-BAR-STEP-BAR (the step bar), the UML session removes the elements named "(built, to go)".
+
+## OPEN STATE 2026-11-27, later (FLOW-2; the newest block, read it first)
+
+Merged on `dev` (not pushed; the owner pushes): slices 1, 3a, 3b and FLOW-1 (ebc5c0ee, "Try an audit step before it is applied"). In work: FLOW-2 on branch `task/audit-add` (worktree `SPARMVET_VIZ_wt_lineage_look`), waiting for the review and the merge: the mark "User verified" for each place of a trial, the summary "N of M places user verified", the required reason, the button "Add to audit pipeline" (it applies the trial through `PlaceTrial.apply_trial` and writes the step at ALL the places, each node with `user_verified`; session saved as the old Apply saves it; a failure leaves nothing applied), the marks in the export (`t3_steps.yaml`, README, report), the key check of a stored audited table (two tabs on one folder), and the save of the session when an applied step is removed (REMOVED-APPLIED-STEP-NOT-SAVED). The old way is untouched (the pop-up of Send to Audit, the staged cards and Apply, the lineage button, the column drop). Next: FLOW-3 (AUDIT-OLD-SCOPE-REMOVE-1: the old way goes, one rename of the stored names with a new session format number, the Pending badge decided), then the step bar (HOME-SLICE-S-BAR-STEP-BAR); the audit log and "who" (D-0677) after the demo flow. Page to trust: `.claude/design/home_audit_what_is_true_now.md`; contract section 2 ("Add to audit pipeline"). New tasks: AUDIT-REMOVAL-SESSION-COUNT-1, AUDIT-PENDING-BADGE-STARTS-ON, TEST-TRIAL-FILES-START-OF-BOOTLOADER, AUDIT-WHO-IN-USER-VERIFIED.
+
+## OPEN STATE 2026-11-27 (FLOW-1; the newest block, read it before the one below)
+
+Merged on `dev` (not pushed; the owner pushes): slice 1 (f445cd30, the mode row and Compare), slice 3a "the shown item" (9e82a623), slice 3b "one plot area, no plot tabs in Audit mode" (577b5638), the trial engine, the `info.audit_of` checks. In work: FLOW-1 "Try an audit step before it is applied" on branch `task/audit-try` (worktree `SPARMVET_VIZ_wt_lineage_look`; see `.claude/design/home_audit_what_is_true_now.md` "Built" and `.claude/rules/ui_implementation_contract.md` section 2): the button Try in the Filters panel, the panel of the trial (rows removed at each place, what the places reach, Show, Discard), the item shown shows the trial in words, Compare beside a trial; also the fix HOME-SESSION-PANEL-REDRAWS-ON-ANY-STATE. Next: FLOW-2 (Add to audit pipeline with the reason, reuse of the trial's tables through `PlaceTrial.apply_trial`, the mark "User verified"), FLOW-3 (remove the pop-up, the staged cards, the separate Apply, the Plot Style code; rename the stored names with a new format number), then the step bar (one entry). The one-screen state is `tmpAI/coordinator/STATE_NOW.md`, the owner's return list `.claude/design/studies/status_2026-11/FOR_HER_RETURN.md` (main tree, not in git).
+
+## OPEN STATE 2026-11-26 (coordinator session sparmvet-viz-44; records round of branch `task/records-2026-11-26`) — READ THIS FIRST
+
+1. **Git.** `dev` head is `8d7eba49` (it holds the one reader, `app/modules/audit_place_view.py`, merged and not yet wired into HOME, the records pass and the cleanup wave 1); not pushed, the owner pushes, agents never push. The ledger on `dev` runs to D-0671; branch `task/outdated-wave-tasks` (not merged) adds D-0672 to D-0691 (the separate Apply goes; the audit log; block M708 as the source of D-0669 to D-0671; the place model replaces D-0316, D-0359, D-0451; the tasks rule; "who" is initials; a configurable log place). The page "what is true now" is `.claude/design/home_audit_what_is_true_now.md`.
+2. **On `dev` since the close of 2026-11-25:**
+   - the every-recipe test (`app/tests/test_every_recipe_follows_the_spec.py`, merge `1f0da79c`) and the recipe fixes (merge `c7d5998d`: empty `test_logic.yaml` deleted, plot ids unique, example data for three templates, refusals on purpose declared beside the recipes; the table of exceptions is empty; D-0638);
+   - the UML model cleaned (Mermaid shells and the default Model removed, GALLERY-BUNDLE moved; every element a build or a decision), the names rule (no line break, at most 45 characters, check in `assets/scripts/audit_uml_model.py`; D-0642), the one diagram `DM-KEYS-HOME-AUDIT`, the four old key diagrams deleted (D-0643, D-0659), "Result data (T3)" in the diagrams (D-0646); `audit_uml_model.py` finds no discrepancy;
+   - the lineage panel look (merge `0a6965ae`: resizable areas, a visible "Chosen" line, list and map in sync, pan and zoom, graph numbers, level headings, plain names) and the section "My adjustments" with table and tier on every audit step (D-0644, D-0647).
+3. **In progress (worktrees, not merged):** `task/strip-toggle-compare` (`../SPARMVET_VIZ_wt_lineage_look`: the toggle beside the recipe title and the Compare switch, slice 1 of the demo plan); `task/trial-engine` (`../SPARMVET_VIZ_wt_trial`: the effect of a pending step); `task/outdated-wave-tasks` (`../SPARMVET_VIZ_wt_outdated`: the cleanup wave of the task list and these records). Merged: the one reader (slice 2), `task/records-2026-11-26`, `task/outdated-wave1`.
+4. **Where the plan and the questions are (all in `tmpAI/`, not in git):** the build plan `tmpAI/status/DEMO_BUILD_PLAN_2026-11-26.md` (about ten days; the review list is built before the demo, D-0658, to be confirmed); the questions for the owner `.claude/design/studies/status_2026-11/QUESTIONS_HOME_2026-11-26.md` and `QUESTIONS_GALLERY_2026-11-26.md`; the header-strip design `tmpAI/panel/header_strip_audit/DESIGN_FOR_THE_OWNER.md` (its two UPDATE sections hold her answers, D-0652 to D-0657); the review-list study `.claude/design/studies/scratch_records_2026-11/panel/review_queue/DESIGN_FOR_THE_OWNER.md`.
+5. **The target of the audit (owner's correction M702, D-0662; the hold is RELEASED by D-0672, block M709, 2026-11-26 evening):** the behaviour page `.claude/design/studies/scratch_records_2026-11/panel/review_queue/BEHAVIOUR.md` replaces the flow of the study page in the same folder. The scope of a step is the place (a table at T1, a table at T2, or the Result data T3 of a plot), applied in data, never "in a plot"; a mark means the table at that place was verified; the dialog choices "this plot only / all plots / all plots except" go. Decided since: at "Add to audit pipeline" the step is written at all the chosen places (D-0669); the mark is called "User verified" and is written in the log (D-0670); Compare beside a trial shows "before this step" on the left with a switch to the original (D-0671) (all three: block M708); the separate Apply with the staged cards GOES, steps are added one at a time through the step bar (D-0672, block M709), so slice 4, Q2, Q3, the removal of the pop-ups and the one rename are free to build in the order of the plan (`tmpAI/status/DEMO_BUILD_PLAN_2026-11-26.md`, latest block: 3a, 3b, FLOW-1, FLOW-2, FLOW-3, S-bar); the audit log keeps the mark per place and is part of every export (D-0673, blocks M707 and M708; design page first, not decided: its structure, what "who" holds). "Who" in the log is initials typed once per session, accepted for now (D-0677); the old ticks at opening and the table-no-plot-reads line of the dialog are replaced by the place model (D-0675). The audit log design is accepted (D-0679: one history file per session, a view generated at each export, both in every export; no reason to remove an applied step, D-0684; the log goes with its session, D-0683); its BUILD WAITS until she is sure the quotas allow it (D-0682); removing an applied step does not save the session, to be fixed, not an emergency (D-0680). The log place is the key `locations.logs`, required for a shared deployment, write test at start on (D-0685); how a deployment says it is shared goes with the deployment study after the demo (D-0686); the ids of the removed rows: all of them, complete, confirmed by her (D-0688). They are stored inside the step's record in `audit_log.jsonl`, one list per place, with a size warning (D-0689). The recipe switch (read the original or the audit recipe) is her direction, parked until after the demo (D-0690, task RECIPE-SWITCH-AUDIT-RECIPE). Still open: the limits and words of that warning; how many ids the human view shows; a recipe of tables only.
+6. **The task list was cleaned on 2026-11-26 (wave 2, branch `task/outdated-wave-tasks`, not merged):** `tasks.md` went from 499 open tasks to 400 (393 kept, 7 new) by the owner's rule (D-0676), after one correction round: 152 done tasks moved to the archive files of their unit (62 found done and 90 ticked), 44 superseded or duplicate tasks removed (listed with their evidence in `.claude/outdated/manifests/wave_2_tasks.md`), 146 tasks that wait for her carry a "Waits for" line, 28 a "Verdict needed" line; nine tasks the first pass had removed or archived are open again (S2-3 with D-0088, RECIPE-OVERVIEW-2, EXPORT-RECIPE-REFUSE-1, AUDIT-VIEW-1, RECIPE-RULE-ONE-NAME-ONE-MEANING, AUDIT-SAVE-RULE-TEXT-1, ENTITY-DECL-1, FILTER-PICKERS-1, FILTER-CONTROLS-TYPE); a top block "What is open now" says the demo order. Also 75 scratch study files moved to `.claude/outdated/` (part C). **New tasks of the records round** (in `tasks.md`): AUDIT-OLD-SCOPE-REMOVE-1 (open since D-0672) and the slices HOME-SLICE-1, 2, 3A, 3B, Q1, 4, Q2, Q3, S-BAR; also DECISION-HASH-REMOVE-1, METADATA-DUPLICATE-ID-MULTIPLIES-ROWS, RECIPE-UPLOAD-HANDLER-OVERWRITES, DATED-COPIES-VS-UNIQUE-PLOT-IDS, HOME-PREVIEW-FALLBACK-FIRST-PLOT, RECIPE-OF-TABLES-ONLY-REFUSED, AUDIT-DIALOG-TABLE-NO-PLOT-READS, PLOT-ID-ACROSS-RECIPES-APP-CHECK. Closed with evidence: GALLERY-RECIPES-1, RECIPES-SMALL-1, GALLERY-SUBMIT-EXAMPLE-UNUSED, GALLERY-STUDY-RECHECK, LINEAGE-UML-SYNC, AUDIT-UML-STALE-TAGS.
+7. **Found, for others:** one test file name is used twice (`app/tests/test_id_completion.py` and `libs/utils/tests/test_id_completion.py`), so `pytest libs app/tests` in one run aborts at collection (the documented command of `rules_verification_testing.md` and `rules_toolchain.md`); the four old pictures `docs/UML/diagrams/DM-KEYS*.png` were removed from git in the second records pass (nothing referenced them); two decided lines disagree (dated copies of a recipe, D-0390 and D-0393, against plot ids unique across a deployment, D-0534).
+8. **Records that were wrong and are corrected** (commits of this branch): `rules_data_engine.md`, the session examples of the contract section 12d, ADR-101 (status, and which points have no ledger line: they stay "not decided"), `decision_hash` (retired in the design, still written; marker and removal task), the notes on D-0358 and D-0501, the Gallery rule file and cheatsheet, the pointers to the deleted key diagrams.
+
+## CLOSED STATE 2026-11-25 (history; replaced by the section above)
+
+The state as it was at the close of coordinator session sparmvet-viz-98 (3ce2c163), kept unchanged except where a note says it is out of date:
+
+1. **Git.** `dev` head is the closing record commit after `09db4e42`. Not pushed; the owner pushes. Agents never push. Ledger runs to D-0637.
+2. **Done 2026-11-24 and 2026-11-25** (merges `80443853` and `578d69d2`, decisions D-0618 to D-0637):
+   - typed values trimmed (D-0626); NOT DETECTED in `amr_heatmap` (D-0623); id-less lines removed from `demo_abromics` (D-0624); `left_join_lesson` deleted (D-0625);
+   - T1 and T2 views show the audited tables in Audit mode; the audit recipe runs on its own (D-0622);
+   - lineage data function `libs/utils/src/utils/lineage_data.py` and the panel "Path of the data" in HOME, Audit mode (list plus dots, mock-up G; D-0629 to D-0631; PROVISIONAL words and colours);
+   - the metadata is not an audit place (D-0632); recipe checks J16, J17, S10 (D-0633, D-0636, D-0637); `figshare_integration` declares `metadata_schema`.
+   - Records: `406c1bbc`, `09db4e42`; the lineage research in `.claude/design/studies/lineage_scope_2026-11/`.
+3. **Running:** nothing.
+4. **Branches not merged (parked), nine:** see item 6 of EVERYTHING STILL OPEN. Deleted on 2026-11-25 (restorable from `.claude/logs/branches_deleted.md`: name, tip hash, last subject, reason): the 50 local branches already merged into `dev`, and `task/remove-from-all-ticked` (95b6285e) and `trial/default-ticks` (07b8a9f1), superseded, with their worktrees. No remote branch was touched. Left alone: `/home/evezeyl/work/SPARMVET_VIZ_retest` (detached, e509c330, not the coordinator's).
+5. **Waits for the owner, in this order:**
+   1. Her manual test of HOME (the panel "Path of the data"; screenshots in `tmp/2026-11-25/lineage_view_G/`) and her push of `dev`.
+   2. Open points (tasks in `tasks.md`): LINEAGE-OLD-SESSION-META-STEP; LINEAGE-STEP-AT-TABLE-NO-PLOT-LISTING; LINEAGE-SMALL-FORM-TYPES; LINEAGE-INCOMPARABLE-PLACES; HOME-MODE-SWITCH-SCROLL; METADATA-NO-JOIN-LISTS-IT (not decided, D-0637); EQUALITY-DIRTY-DATA-GENERATOR; the panel's words and three tier colours (PROVISIONAL); row order of `figshare_integration` (to confirm).
+   3. The files she changed herself, still uncommitted (she decides): `CLAUDE.md`, `.claude/hooks/coordinator_guard.py`, `.claude/agents/panel-*.md`, `.claude/workflows/agent_dispatch_howto.md`, `.vscode/extensions.json`.
+   4. Older: HOME-TABS-DRAWN-TWICE; AUDIT-ONE-FAILING-STEP-BREAKS-ALL-PLOTS; REMOVE-FROM-ALL-MISSES-TABLES; AUDIT-RECIPE-BESIDE-ORIGINAL; DATA-IMPORT-OVERWRITE.
+6. **Next step for a new session:** [done 2026-11-26: the UML sync and the stale tags] UML: the 5 stale tags of `audit_uml_model.py` and the new panel (LINEAGE-UML-SYNC). Then the open points above, as she decides. BLUEPRINT held. Test Lab left alone (D-0637).
+7. **Standing notes:**
+   - BLUEPRINT held; Test Lab left alone (D-0637).
+   - Incident: one builder ran `pkill -f "shiny run app/src/main.py"` once; it may have stopped another session's app; no file affected. Briefs must forbid `pkill -f` and `pgrep -f`.
+   - Test state at close: app headless 5959 passed, 0 failed; browser run before the last three commits 534 passed, 3 failed (two load-sensitive, passing alone; one fixed in `25b5116c`), not rerun in full. `audit_uml_model.py` FAILS (5 stale tags) [out of date: it finds no discrepancy since 2026-11-26]. `audit_old_words.py --check` fails since before.
+
+## EVERYTHING STILL OPEN at the close of 2026-11-25 (one list; each item says where its detail lives)
+
+1. The owner's manual test of HOME: the panel "Path of the data" (Audit mode). Screenshots: `tmp/2026-11-25/lineage_view_G/`; mock-ups: `tmp/2026-11-24/lineage_mockups/`.
+2. The owner's push of `dev` (agents never push).
+3. Four tasks that say they wait for the owner while a ledger line names them (detail: `.claude/logs/records_2026-11-25/possible_contradictions.md`). Each: decided by a ledger line; task to close or reword; the owner to confirm. Only the titles were read, nothing more is judged:
+   - DATA-IMPORT-OVERWRITE: decided by ledger lines D-0432 (HOME Data Import: replacing a data file, option B) and D-0434 (same subject, "decided"); task to close or reword; the owner to confirm.
+   - TESTLAB-REVIEW-1: decided by ledger line D-0396 (TEST_LAB: a review to plan its rebuild); task to close or reword; the owner to confirm. Note: D-0637 says Test Lab is left alone.
+   - BLUEPRINT-REMOVED-BUTTON-AND-HINT-1: decided by ledger line D-0305 (the button "Add plot wrangling" points to tier 3); task to close or reword; the owner to confirm. Note: BLUEPRINT is held (D-0636).
+   - AUDIT-REMOVE-FROM-ALL-DATA: decided by ledger lines D-0498 to D-0501 (HOME audit, "remove from all the data": the table with a column of the key's name, untick and responsibility, what counts as the key, no warnings about natural consequences); task to close or reword; the owner to confirm.
+4. 80 items marked done whose own text says something is open: `.claude/logs/records_2026-11-25/done_but_not_finished.md`.
+5. 44 open tasks without a model/effort tag: `.claude/logs/records_2026-11-25/open_items.md` (lines marked `tag=NO`).
+6. Nine parked branches, to keep or delete (the owner decides). Deleted already: see item 4 of the OPEN STATE.
+   - `task/blueprint-duplicate-id` (349d1474): BLUEPRINT tells a plot id written in two groups; BLUEPRINT is held (D-0636); its review must be redone (REVIEWS-D0534-TO-REDO). Worktree `../SPARMVET_VIZ_wt_bp_dup`.
+   - `task/plot-id-across-recipes` (fdc6380f): the gate refuses the same plot id in two recipes (D-0534); review to redo. Worktree `../SPARMVET_VIZ_wt_id_across`.
+   - `task/one-python` (5bb9f719): removes the unused interpreter key of the deployment (D-0263); ready, waits for the owner's wording (ONE-PYTHON-RULE-WORDING-1). Worktree `.claude/worktrees/one-python`.
+   - `task/audit-slice1-effects-log` (42d5ae6d): the measure of an audit step's effects and a log; on hold (D-0551); partly replaced by the places build; its fix so that `plot_columns` reads facet layers (09e988f7) may still be wanted. Worktree `../SPARMVET_VIZ_wt_audit_s1`.
+   - `study/whole-picture-goals` (0744cafb): two plan documents (`AUDIT_FIRST_BUILD.md`, `BUILD_ORDER.md`) not on dev; likely partly stale; keep as a study or drop. Worktree `../SPARMVET_VIZ_wt_goals`.
+   - `trial/formula-d` (bd1697cb): formulas built without eval; waits for the owner (FORMULA-BUILD-D-1). Worktree `.claude/worktrees/formula-d`.
+   - `trial/axis-text` (0fb0b61e): trial of axis-text behaviours; its question waits for the owner. No worktree.
+   - `trial/path-check` (f9f066bd): trial of the allowed-folders check; no task or ledger line closes it. Worktree `.claude/worktrees/path-check`.
+   - `trial/stat-function-polars` (6f9b9def): deferred by the owner (D-0275). No worktree.
+7. Two failing audits [the first passes since 2026-11-26]: `assets/scripts/audit_uml_model.py --project-root .` (5 stale tags: 3 cite ADR-098; `_clear_filters_on_recipe_change`; `test_audited_rows_and_drops_are_exported`) and `assets/scripts/audit_old_words.py --check` (fails since before merge 578d69d2).
+8. The table `figshare_triple_join` of `figshare_integration`: same content, other column and row order after D-0636 (golden records renewed, commit f47d52bc in merge 578d69d2); accepted by the coordinator; the owner to confirm.
+9. The lineage tasks in `tasks.md`: LINEAGE-OLD-SESSION-META-STEP, LINEAGE-STEP-AT-TABLE-NO-PLOT-LISTING, LINEAGE-SMALL-FORM-TYPES, LINEAGE-INCOMPARABLE-PLACES, LINEAGE-UML-SYNC, HOME-MODE-SWITCH-SCROLL, METADATA-NO-JOIN-LISTS-IT, EQUALITY-DIRTY-DATA-GENERATOR; the words and the three tier colours of the panel are PROVISIONAL.
+10. Files changed by the owner, not committed, hers to decide: `CLAUDE.md`, `.claude/hooks/coordinator_guard.py`, `.claude/agents/panel-*.md`, `.claude/workflows/agent_dispatch_howto.md`, `.vscode/extensions.json`.
+11. Older open tasks (in `tasks.md`): HOME-TABS-DRAWN-TWICE, AUDIT-ONE-FAILING-STEP-BREAKS-ALL-PLOTS, REMOVE-FROM-ALL-MISSES-TABLES, AUDIT-RECIPE-BESIDE-ORIGINAL, DATA-IMPORT-OVERWRITE.
+12. The scratch sort of 2026-11-25, done: `.claude/logs/scratch_sort_2026-11-25/TRASH_LIST.md` (250 entries, about 300 MB moved, nothing deleted; the owner empties it; it also holds `agent_channel_removed_blocks_2026-11-25.md`, the 493 channel blocks removed today); `.claude/logs/scratch_sort_2026-11-25/KEEP_LIST.md` (61 entries kept, and 12 unclear entries for the owner). Commit 1811921d copied 789 scratch documents (10.8 MB) into `.claude/design/studies/scratch_records_2026-11/`, `whole_picture_2026-11/sources/` and `lineage_scope_2026-11/sources/`, each with `README.md` and `MAP.tsv` (old path to new path), and replaced 130 paths in 64 design files. The owner may look at that commit before she pushes (one commit, can be reverted alone). STILL TO DO: about 190 lines of `tasks.md`, about 85 lines of the ledger (never rewritten), 4 lines of `architecture_decisions.md` and 2 lines of this handoff still name the old `tmpAI/` or `tmp/` paths (the originals are kept in place, so the old paths still work on this machine); a few sentences in design files still say "scratch, not in git" (for example `.claude/design/engine_boundary_map.md`); the copied documents were not read for word-for-word quotations of the owner.
+13. The handoff archive folder is git-ignored (`.gitignore` line 71): to track it or not is the owner's choice.
+14. One test failed once while agents changed files in the tree: `app/tests/test_migrate_display_names.py::test_the_dry_run_on_the_real_tree_changes_no_file`; a reviewer reruns it on the quiet tree at the end of this round (the result is in the coordinator's closing message).
+15. `tasks.md` is about 494 KB with 483 open items: a full pass needs a session with the owner (task RECORDS-TASKS-FULL-PASS).
+
+
+**Weekly line (coordinator, week of 2026-11-23):** coordinator model Fable; quota at start and end: not known. Work: merges `80443853` and `578d69d2`, and the records. Mistakes the checks caught: golden records not renewed after a recipe change (caught by the reviewer's full run); a browser test that compared a screenshot cut by the scroll position (caught by the browser run); 28 failing tests after the metadata stopped being a place (caught by the first review); a headless run that ignored too many files (caught, rerun after the merge).
+
+**The older blocks (everything dated before 2026-11-25) were moved unchanged on 2026-11-25 to `.claude/logs/handoffs/archive/handoff_archive_2026-11-25.md`.**
+
+- 2026-11-25, after merge 578d69d2 (detail): on `dev` now: the lineage data function `libs/utils/src/utils/lineage_data.py`; the panel "Path of the data" in HOME, Audit mode, collapsed, list plus dots (`app/modules/lineage_view.py`, `lineage_step.py`, `app/handlers/lineage_handlers.py`, `app/src/www/lineage_view.js`); the metadata is not an audit place (D-0632); recipe checks J16, J17, S10 (D-0633, D-0636, D-0637); `figshare_integration` declares `metadata_schema`, its table has the same content with another column and row order, golden records renewed; remove-from-all leaves the metadata alone. `dev` is NOT pushed (the owner pushes). Screenshots for her: `tmp/2026-11-25/lineage_view_G/`. All words and the three tier colours of the panel are PROVISIONAL. Open tasks: LINEAGE-OLD-SESSION-META-STEP, LINEAGE-STEP-AT-TABLE-NO-PLOT-LISTING, LINEAGE-SMALL-FORM-TYPES, LINEAGE-INCOMPARABLE-PLACES, LINEAGE-UML-SYNC, HOME-MODE-SWITCH-SCROLL, METADATA-NO-JOIN-LISTS-IT, EQUALITY-DIRTY-DATA-GENERATOR. Load-sensitive browser tests (pass alone): `test_opening_browser.py::test_while_a_recipe_opens_the_previous_recipe_is_not_on_the_screen`, `test_shiny_step_order.py`, two tests of `test_shiny_seed_places.py`. `assets/scripts/audit_old_words.py --check` fails on `dev` since before this merge; `app/src/server.py` is above its line limit since before.
+- 2026-11-25: after the build for the demo (NEWEST; RESTART FROM HERE): dev head `80443853`, NOT pushed (the owner pushes). The ledger runs to D-0628 (commit `f3b9298e`).
+  A. Merged 2026-11-24/25 (merge `80443853`). Review: non-browser app suite 5775 passed; 4 browser files 20 passed. The builder's run: libs 8780; all 52 browser files 528 passed.
+  - Typed values trimmed (D-0626).
+  - The category NOT DETECTED in `amr_heatmap`, as a tier-3 step of the plot (D-0623).
+  - The three lines with no usable id removed from the metadata of `demo_abromics` (D-0624).
+  - The template `left_join_lesson`, its data and its test deleted (D-0625).
+  - In Audit mode the T1 and T2 views show the audited tables (D-0622).
+  - An export made in Audit mode writes `audit_recipe/<id>_audited.yaml`: the original recipe with every audit step at its place and its reason in the step's comment; it runs on its own (D-0622).
+  - A plot whose recipe has its own tier-3 steps gets its `T3_data_<plot>.tsv` in every export. README and report say whether a file is after the recipe's own steps or after the audit steps (D-0623).
+  B. RESEARCH DONE, waiting for the owner: the complete lineage in HOME, to choose the scope of an audit step. Files in `.claude/design/studies/lineage_scope_2026-11/` (copied from `tmpAI/panel/lineage_scope/`): `01_architect.md`, `02_data_scientist.md` (its headline is withdrawn by `05_review_of_test_logic.md`), `03_user.md`, `04_possibilities.md` (package survey; licences and sizes NOT verified online), `05_review_of_test_logic.md`, `TABLE_FOR_THE_OWNER.md`. Eight clickable mock-ups: `tmp/2026-11-24/lineage_mockups/index.html`. She looks at the mock-ups and chooses the skeleton. Nothing is built. The mock-ups stay in `tmp/` (not copied).
+  C. Findings of `05_review_of_test_logic.md` that stay open: (1) the library option "remove from all the data" (`libs/utils/src/utils/remove_from_all.py`), run without the engine's plan, reaches only 17 places and misses MLST, VirulenceFinder, Summary and Detailed_summary; its own list breaks the rule of places; it is on no screen today. (2) The lineage must show each parent's role in a join (starting table, right-hand side, look-up); the graph does not hold it. (3) After a removal at ResFinder, a figure that left-joins ResFinder shows the entity with an empty status, while a completed entity shows "Not Found".
+  D. WAITING for her choice of the lineage: an audit step at a result table with no plot (D-0627).
+  E. For the owner (provisional choices of this merge, her decision):
+    1. the NOT DETECTED tiles are grey, with a legend entry "nan" (the fill is the predicted phenotype, empty for them);
+    2. the audit recipe is one file, `<id>_audited`, written only in an export made in Audit mode;
+    3. a step that removes nothing still makes its table count as audited in the view badge;
+    4. the reason typed in the audit panel is not trimmed;
+    5. no notice yet when a step removes no row or every row;
+    6. "fill empty values" is not added to the closed list of step readings (D-0351): her choice;
+    7. dropping `<id>_audited.yaml` beside the original in the recipes folder gives two recipes with the same plot ids, and the app does not warn (the rule file says plot ids are unique across recipes);
+    8. a failing tier-3 step shows its error also in the T1 and T2 views of the plot's table.
+  F. Not built, decided earlier: the original recipe beside the audit recipe in the bundle; the audit log beside it (D-0478); the hash of the audit recipe in the run file.
+  G. Worktrees merged and removable: `../SPARMVET_VIZ_wt_names`, `wt_entity_id`, `wt_ids`, `wt_warn`, `wt_audit_places`, `wt_dialog_path`, `wt_small`. Held, not used: `wt_audit_s1`.
+
+Older blocks are in this archive file: .claude/logs/handoffs/archive/handoff_archive_2026-11-25.md

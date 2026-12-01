@@ -1,1 +1,1 @@
-from viz_factory.scales.core import *
+from viz_factory.scales import core

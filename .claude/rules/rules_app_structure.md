@@ -11,7 +11,7 @@ deps:
 **Authority:** @dasharch
 **Status:** FINALIZED / ARCHITECTURAL LOCK (2026-04-23)
 
-This rulebook governs the internal structure of the `app/` package. It enforces the decomposition of `app/src/server.py` into a thin orchestrator plus focused handler modules and a pure manifest introspection module.
+This rulebook governs the internal structure of the `app/` package. It enforces the decomposition of `app/src/server.py` into a thin orchestrator plus focused handler modules and a pure data analysis recipe introspection module.
 
 ---
 
@@ -21,11 +21,11 @@ All code in `app/` falls into exactly one of two categories. **Mixing them is a 
 
 | Category | Where it lives | Rule |
 |---|---|---|
-| **Pure manifest introspection** | `libs/blueprint_arch/src/blueprint_arch/manifest_navigator.py` (Phase 29 move — ADR-067) | Zero Shiny imports. Zero `input`/`output`/`session`. Pure Python functions — importable from headless scripts, test suites, CLI tools, and export handlers without side effects. Formally shared infrastructure (ADR-074). |
+| **Pure data analysis recipe introspection** | `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` (Phase 29 move — ADR-067) | Zero Shiny imports. Zero `input`/`output`/`session`. Pure Python functions — importable from headless scripts, test suites, CLI tools, and export handlers without side effects. Formally shared infrastructure (ADR-074). |
 | **Shiny reactive wiring** | `app/handlers/<concern>.py` | Contains `@render.*`, `@reactive.Effect`, `@reactive.Calc`. Receives shared state via explicit `define_server(...)` keyword arguments. **Never imported by non-Shiny contexts.** |
 
 **Violation examples:**
-- Adding a `@render.ui` decorator inside `manifest_navigator.py` → FORBIDDEN.
+- Adding a `@render.ui` decorator inside `data_analysis_recipe_navigator.py` → FORBIDDEN.
 - Importing from `app/handlers/blueprint_handlers.py` in a headless debug script → FORBIDDEN (handler files carry Shiny registration side-effects).
 - Calling `build_sibling_map()` directly inside `server.py` without going through a handler → ALLOWED (it is a pure function), but new callers in `server.py` should be delegated to handlers.
 
@@ -36,27 +36,55 @@ All code in `app/` falls into exactly one of two categories. **Mixing them is a 
 ```
 app/
 ├── src/
-│   ├── server.py          # Thin orchestrator only (~120 lines). See §3.
+│   ├── server.py          # Thin orchestrator only (242 lines; hard limit ~250, see §3).
 │   ├── ui.py              # Static Shiny UI shell. CSS. No reactive logic.
-│   └── bootloader.py      # Path authority & persona bootstrap (ADR-031).
+│   └── bootloader.py      # Path authority & app features bootstrap (ADR-031).
 │
 ├── modules/               # App-layer modules: importable and testable. May import Shiny for UI-helper classes (by design — app layer only).
-│   ├── orchestrator.py         # DataOrchestrator — Tier 1 assembly bridge.
-│   ├── wrangle_studio.py       # WrangleStudio — Blueprint Architect UI class.
+│   ├── orchestrator.py         # DataOrchestrator — Tier 1/Tier 2 assembly bridge, cache keys.
+│   ├── orchestrator_helpers.py # Pure helpers for server.py (safe_input, DEFAULT_HOME_STATE).
+│   ├── cache_keys.py           # DataAnalysisRecipeKeys, chained content keys (ADR-089).
+│   ├── wrangle_studio.py       # WrangleStudio — Blueprint Architect UI class (~2360 lines, the largest module).
 │   ├── gallery_viewer.py       # GalleryViewer — static gallery browser.
 │   ├── test_lab_studio.py      # TestLabStudio — TEST_LAB tools (renamed from dev_studio.py).
-│   └── exporter.py             # SubmissionExporter — gallery submission.
+│   ├── exporter.py             # SubmissionExporter — gallery submission (imported only by tests today, F-20).
+│   ├── session_manager.py      # SessionManager — session ghost files, legacy format refusal.
+│   ├── bundle_importer.py      # import_bundle() — reproducibility bundle import + 4-leg hash verification (ADR-097, #48).
+│   ├── sidebar_registry.py     # PANEL_REGISTRY — panel type → gate flag → label (ADR-073).
+│   ├── sidebar_validator.py    # SidebarValidator — startup check of the slot registry.
+│   ├── app_features_validator.py # AppFeaturesValidator — startup check of the flags.
+│   ├── data_analysis_recipe_info.py # info_lines() — renders a data analysis recipe's info: block.
+│   ├── data_analysis_recipe_validator.py # validate_data_analysis_recipe[_data]() — headless checks.
+│   ├── data_import_check.py    # Data Import: a file is accepted iff the ingestion reads it; all files or none; writes where the orchestrator reads (no Shiny).
+│   ├── t3_audit_engine.py      # Pure helpers for T3 (filter/drop application). No Shiny.
+│   ├── audit_add.py            # The audit entry, one place at a time: "Confirm and add", the pending places, the coverage of a decision (no Shiny).
+│   ├── audit_log.py            # The audit log of a session: records, hash chain, human view, size warning (no Shiny).
+│   ├── audit_log_use.py        # Where the log is and the writes the entry, the bin, the restore and the export make; never stops a step (no Shiny).
+│   ├── audit_tiers.py          # The right panel of Audit mode per tier: which tiers the item shown has, the recipe's own steps (no Shiny).
+│   ├── view_badge.py           # What a data/plot panel shows (e.g. "T2 identical to T1").
+│   ├── notification_utils.py   # make_notifier() — shared notification/alert helper.
+│   ├── renamed_keys.py         # Old configuration key/flag/name refusal (ADR-091/092).
+│   ├── deployment_error.py     # DeploymentError, exit_if_errors — fail-fast error records.
+│   └── help_registry.py        # Help content registry (not wired into the running app, F-20).
 │
 ├── handlers/              # Shiny wiring only. One concern per file.
 │   ├── __init__.py
-│   ├── home_theater.py         # Home mode: tabs, sidebar, filters, plots, tables.
-│   ├── audit_stack.py          # Pipeline Audit: T2/T3 nodes, Apply gate, Revert.
-│   ├── blueprint_handlers.py   # Blueprint Architect: manifest import, lineage, TubeMap.
+│   ├── home_theater.py         # Home mode: tabs, sidebar, plots, tables, panel dispatch.
+│   ├── audit_stack.py          # Pipeline Audit: the recipe's tier 2 steps, the audit steps that were added (cards, the bin that removes one and saves the session).
+│   ├── filter_and_audit_handlers.py # Filter builder: the condition (the form, mounted once in the Filters panel in both modes) and Apply (Exploration). (FLOW-3, D-0662, D-0672: the audit step is made in the step bar and `trial_handlers.py`.)
+│   ├── step_bar_handlers.py    # The step bar (Audit mode): the band, the switch Condition | Drop columns, the step in words, the ONE button Try; mounts the fold-out. Words: app/modules/step_bar.py.
+│   ├── trial_handlers.py       # The effects of the ONE way to create an audit step: Try (a condition, or a column drop), the marks, the reason, Add to audit pipeline; the fold-out of the step bar.
+│   ├── session_handlers.py     # Session panel: import, restore, delete.
+│   ├── export_handlers.py      # Export panel and bundle; the key check (ADR-089).
+│   ├── data_import_handlers.py # Data Import panel: upload, assign, replace metadata.
+│   ├── blueprint_handlers.py   # Blueprint Architect: data analysis recipe import, lineage, TubeMap (~2800 lines).
 │   ├── gallery_handlers.py     # Gallery: filtering, preview, clone, submission.
-│   └── ingestion_handlers.py   # Manifest file ingestion (btn_ingest).
+│   ├── ingestion_handlers.py   # Data analysis recipe file ingestion (btn_ingest).
+│   └── test_lab_handlers.py    # Test Lab tools: scaffolding, ID reconciliation, synthetic data.
 │
 └── assets/                # Static/utility scripts (no Shiny).
-    └── normalize_manifest_fields.py
+    ├── normalize_data_analysis_recipe_fields.py
+    └── report_template.qmd    # Quarto template for the export bundle's report.qmd.
 ```
 
 ---
@@ -67,8 +95,8 @@ app/
 
 1. **Imports** of modules, handlers, and libraries.
 2. **Module initialisation**: `WrangleStudio(session.id)`, `TestLabStudio()`, `DataOrchestrator(...)`, `VizFactory(...)`.
-3. **Shared reactive state** (`reactive.Value`): `anchor_path`, `recipe_pending`, `snapshot_recipe`, `gallery_refresh_trigger`, `current_persona`.
-4. **Shared reactive calcs** (`@reactive.Calc`): `active_collection_id`, `active_cfg`, `tier1_anchor`. These are shared because multiple handlers depend on them. (`tier_reference` and `tier3_leaf` were removed 2026-11-06: they fed outputs that no UI mounted; Tier 2 and My view data are resolved in `home_theater.py` and the orchestrator.)
+3. **Shared reactive state** (`reactive.Value`): `anchor_path`, `snapshot_steps`, `current_app_features`, and the HOME view state `home_mode` (Exploration or Audit), `data_view` (Source, T1, T2, T3) and `source_table` (D-0016, D-0310; built 2026-11-20, slice B).
+4. **Shared reactive calcs** (`@reactive.Calc`): `active_collection_id`, `active_cfg`, `tier1_anchor`. These are shared because multiple handlers depend on them. (`tier_reference` and `tier3_leaf` were removed 2026-11-06: they fed outputs that no UI mounted; the tables of each view are resolved in `home_theater.py` and the orchestrator; there is no "My view" any more, D-0179.)
 5. **Shared utility functions**: `_safe_input`, `_apply_tier2_transforms`. These are pure helpers used by multiple handlers.
 6. **Five `define_server(...)` delegation calls** — one per handler module, in dependency order.
 
@@ -76,25 +104,25 @@ app/
 
 ---
 
-## 4. `libs/blueprint_arch/src/blueprint_arch/manifest_navigator.py` — Public API
+## 4. `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` — Public API
 
 **Moved to `libs/blueprint_arch/` in Phase 29 (ADR-067).** The module is formally shared infrastructure (ADR-074) — importable from any context without Shiny side-effects.
 
-The `ManifestNavigator (manifest_navigator.py)` module exports seven public functions (no leading underscore). Internal sub-helpers within those functions remain private.
+The `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)` module exports seven public functions (no leading underscore). Internal sub-helpers within those functions remain private.
 
 | Public Function | Signature | Returns |
 |---|---|---|
-| `build_sibling_map(manifest_path_str)` | `str → dict` | `rel_path → {role, schema_id, schema_type, siblings, ingredients}` |
-| `build_schema_registry(manifest_path_str, includes_map)` | `str, dict → dict` | `schema_id → {schema_type, input_fields, wrangling, output_fields, …}` |
+| `build_sibling_map(data_analysis_recipe_path_str)` | `str → dict` | `rel_path → {role, schema_id, schema_type, siblings, ingredients}` |
+| `build_schema_registry(data_analysis_recipe_path_str, includes_map)` | `str, dict → dict` | `schema_id → {schema_type, input_fields, wrangling, output_fields, …}` |
 | `build_lineage_chain(selected_rel, ctx_map)` | `str, dict → list[dict]` | Ordered `[{rel, schema_id, role, label, is_active}]` |
 | `load_fields_file(abs_path)` | `Path → dict` | ADR-041 Rich Dict with ADR-014 unnesting |
 | `resolve_fields_for_schema(schema_id, ctx_map, inc_map)` | `str, dict, dict → dict` | ADR-041 Rich Dict, recursive with cycle guard |
-| `build_plot_lineage(plot_id, manifest_path)` | `str, str → list[dict]` | Backward trace from a plot to its T1 root (ADR-074). Used by export bundle lineage graph. |
-| `get_plot_ids_in_group(group_id, manifest_path)` | `str, str → list[str]` | Forward trace — all plot IDs declared in an analysis group (ADR-074). |
+| `build_plot_lineage(plot_id, data_analysis_recipe_path)` | `str, str → list[dict]` | Backward trace from a plot to its T1 root (ADR-074). Used by export bundle lineage graph. |
+| `get_plot_ids_in_group(group_id, data_analysis_recipe_path)` | `str, str → list[str]` | Forward trace — all plot IDs declared in an analysis group (ADR-074). |
 
 **Import pattern** (from any context):
 ```python
-from blueprint_arch.manifest_navigator import (
+from blueprint_arch.data_analysis_recipe_navigator import (
     build_sibling_map, build_schema_registry, build_lineage_chain,
     load_fields_file, resolve_fields_for_schema,
     build_plot_lineage, get_plot_ids_in_group
@@ -124,7 +152,7 @@ def define_server(input, output, session, *, <explicit_dependencies>):
 # app/handlers/home_theater.py
 def define_server(input, output, session, *,
                   active_cfg, tier1_anchor,
-                  current_persona, anchor_path, recipe_pending, snapshot_recipe,
+                  current_app_features, anchor_path, snapshot_steps,
                   wrangle_studio, orchestrator, viz_factory, bootloader):
 ```
 
@@ -134,20 +162,28 @@ def define_server(input, output, session, *,
 
 | I need to change... | Edit this file |
 |---|---|
-| How the Home tabs are built / left sidebar shows | `app/handlers/home_theater.py` |
-| Filter recipe builder (add row / apply / reset) | `app/handlers/home_theater.py` |
+| How the Home tabs are built / dynamic tabs / plots / data preview | `app/handlers/home_theater.py` |
+| Left sidebar panel dispatch (which panel renders for which workspace) | `app/handlers/home_theater.py` (`sidebar_tools_ui`, `_build_left_sidebar`) |
+| Filter builder (add row / apply / reset) | `app/handlers/filter_and_audit_handlers.py` |
+| The step bar (the entry that creates an audit step: what it acts on, the kind switch, the step in words, the button Try) | `app/handlers/step_bar_handlers.py` (words: `app/modules/step_bar.py`) |
+| What Try, the marks, the reason and Add to audit pipeline do (a condition or a column drop), the fold-out | `app/handlers/trial_handlers.py` (rules: `app/modules/audit_try.py`, `audit_add.py`; engine: `audit_trial.py`) |
 | Data preview column selector | `app/handlers/home_theater.py` |
-| Export results bundle (zip / plots / data / Quarto) | `app/handlers/home_theater.py` |
-| The Pipeline Audit stack (Violet/Yellow nodes, Apply gate) | `app/handlers/audit_stack.py` |
-| Blueprint Architect manifest import / TubeMap / Lineage Rail | `app/handlers/blueprint_handlers.py` |
+| Export results bundle (zip / plots / data / Quarto) | `app/handlers/export_handlers.py` |
+| Import a reproducibility bundle + per-leg hash verification (ADR-097, #48) | `app/modules/bundle_importer.py` (pure logic) / `app/handlers/export_handlers.py` (Import control in the Export panel) |
+| Session save / restore / import / delete | `app/handlers/session_handlers.py` |
+| Data Import panel (upload, assign, replace metadata) | `app/handlers/data_import_handlers.py` |
+| The Pipeline Audit stack (Violet recipe steps, the cards of the added steps, the bin) | `app/handlers/audit_stack.py` (the session save: `app/modules/audit_session_save.py`) |
+| Blueprint Architect data analysis recipe import / TubeMap / Lineage Rail | `app/handlers/blueprint_handlers.py` |
 | Gallery filtering, preview, clone, submission | `app/handlers/gallery_handlers.py` |
 | Data ingestion (btn_ingest) | `app/handlers/ingestion_handlers.py` |
-| How manifests are parsed structurally (sibling map, registry, lineage) | `libs/blueprint_arch/src/blueprint_arch/manifest_navigator.py` |
+| Test Lab tools (scaffolding, ID reconciliation, synthetic data) | `app/handlers/test_lab_handlers.py` |
+| Which panel types exist, their gate flag, their label | `app/modules/sidebar_registry.py` (ADR-073) |
+| How data analysis recipes are parsed structurally (sibling map, registry, lineage) | `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` |
 | BLUEPRINT form catalog + `ui_schema` registry at startup | `libs/blueprint_arch/src/blueprint_arch/schema_registry.py` (ADR-075) |
 | The static Shiny HTML shell / CSS | `app/src/ui.py` |
-| Path authority / persona bootstrap | `app/src/bootloader.py` |
+| Path authority / app features bootstrap | `app/src/bootloader.py` |
 | Shared reactive state or tier calcs | `app/src/server.py` (§3 only) |
-| Tier 1 assembly / Parquet materialization | `app/modules/orchestrator.py` |
+| Tier 1/Tier 2 assembly / Parquet materialization / cache keys | `app/modules/orchestrator.py`, `app/modules/cache_keys.py` |
 | Visual plot composition / predicate pushdown ops | `libs/viz_factory/` |
 | Data wrangling actions | `libs/transformer/` |
 
@@ -157,17 +193,17 @@ def define_server(input, output, session, *,
 
 `app/handlers/home_theater.py` implements the unified Home Theater (ADR-043/ADR-044/ADR-047).
 
-### Filter Recipe Builder (Phase 21-F)
+### Filter builder (Phase 21-F)
 
 | Reactive | Type | Purpose |
 |---|---|---|
 | `_pending_filters` | `reactive.Value[list]` | Staging area — rows added but not yet applied |
-| `applied_filters` | `reactive.Value[list]` | Committed filters — consumed by plots and data preview |
+| `applied_filters` | `reactive.Value[list]` | Exploration filters applied to the table viewed — consumed by the data preview only, never by a plot (D-0327); emptied when the viewed table changes (D-0311) |
 
 Each filter row: `{column: str, op: str, value: str|list, dtype: str}`.
 
 **Shell stability pattern** (mandatory — see `project_conventions.md §3a`):
-- `sidebar_filters` (shell): reads only `current_persona.get()`. Mounts `output_ui` slots for sub-outputs.
+- `sidebar_filters` (shell): reads only `current_app_features.get()`. Mounts `output_ui` slots for sub-outputs.
 - `filter_rows_ui`, `filter_form_ui`, `filter_controls_ui`, `filter_t3_btn_ui`: independent `@output @render.ui` functions reading only what they need.
 - Reason: re-rendering the shell destroys child `output_ui` DOM nodes — Shiny cannot rebind destroyed IDs.
 
@@ -188,7 +224,7 @@ Each filter row: `{column: str, op: str, value: str|list, dtype: str}`.
 | `export_bundle_download` | `@render.download` (async) | Generates and yields zip bundle bytes |
 | `_export_bundle_filename()` | helper | Reactive-safe filename: `YYYYMMDD_HHMMSS_<name>_results.zip` |
 
-**Bundle contents**: `plots/` (SVG or PNG), `data/` (T1; T2 when the join has tier2 steps; `T3_data_<plot>.tsv` per plot with audited steps), `recipes/` (project YAMLs), `report.qmd` (Quarto source), `README.txt`. Exploration filters are never exported (no `FILTERS.txt` since 2026-11-06).
+**Bundle contents**: `plots/` (SVG or PNG), `data/` (T1; T2 when the join has tier2 steps; `T3_data_<plot>.tsv` per plot with audited steps), `data_analysis_recipes/` (data analysis recipe YAMLs), `report.qmd` (Quarto source), `README.txt`. Exploration filters are never exported (no `FILTERS.txt` since 2026-11-06).
 
 ---
 
@@ -197,5 +233,5 @@ Each filter row: `{column: str, op: str, value: str|list, dtype: str}`.
 The decomposition refactor (Phase 22) is **behaviour-neutral** — no logic changes, only structural relocation. Verification complete (2026-04-23):
 
 1. **Import check**: `python -c "from app.src.server import server"` — ✅ passed.
-2. **Navigator unit check**: `python -c "from blueprint_arch.manifest_navigator import build_sibling_map; print('OK')"` — ✅ passed (import path updated Phase 29, ADR-067).
+2. **Navigator unit check**: `python -c "from blueprint_arch.data_analysis_recipe_navigator import build_sibling_map; print('OK')"` — ✅ passed (import path updated Phase 29, ADR-067).
 3. **Live UI check**: UI smoke test by user — no major regressions detected. ✅

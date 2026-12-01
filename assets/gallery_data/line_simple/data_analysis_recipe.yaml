@@ -1,0 +1,41 @@
+id: line_simple
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Line Chart (Simple)
+  description: >-
+    Use it when one number is measured over time and you want to show the trend. Ideal for yearly resistance rates
+    and other values already summarised to one number for each time point.
+  submission_date: '2026-05-03'
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 7 rows and 3 columns (year, mean_resistance, n_isolates).
+    source: {type: local_tsv, path: ./assets/gallery_data/line_simple/example_data.tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      year: {type: Int64}
+      mean_resistance: {type: Float64}
+      n_isolates: {type: Int64}
+    tier1: {steps: []}
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      line_simple:
+        ui_label: Line Chart (Simple)
+        description: >-
+          Drawn with geom_line; x is year, y is mean_resistance.
+        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric', difficulty: Simple, show: trend, sample_size: any}
+        target_dataset: example
+        mapping: {x: year, y: mean_resistance}
+        layers:
+          - {name: geom_line, params: {size: 1.2}}
+          - {name: geom_point, params: {size: 3}}
+          - name: labs
+            params: {x: Year, y: Resistant isolates (%), title: Resistance over time}
+          - {name: theme_minimal, params: {}}

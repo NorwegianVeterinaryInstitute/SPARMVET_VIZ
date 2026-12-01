@@ -11,15 +11,15 @@ Display rules
 -------------
 - testing_mode == False  (pipeline-static, pipeline-exploration-simple):
     Read-only display of the configured/injected data paths derived from
-    the active manifest's data_schemas. The user cannot override paths;
+    the active data analysis recipe's data_schemas. The user cannot override paths;
     they are fixed by the deployment configuration.
 - testing_mode == True   (developer, qa, pipeline-exploration-advanced,
-    project-independent):
+    standalone):
     Same listing but framed as the *current default* and accompanied by
-    the manifest replacement upload (gated by metadata_ingestion_enabled)
+    the data analysis recipe replacement upload (gated by metadata_ingestion_enabled)
     and the multi-file ingestion slot (gated by data_ingestion_enabled).
 
-Reactive value passed in: active_cfg (so the listing refreshes on project
+Reactive value passed in: active_cfg (so the listing refreshes on switch of the data analysis recipe
 switch).
 """
 
@@ -27,17 +27,18 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_data_import_server, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui
-# consumes: app/modules/orchestrator.py, app/src/bootloader.py, transformer.metadata_validator, shiny
+# consumes: app/modules/orchestrator.py (session_files: the copies this view reads), app/modules/data_import_check.py (the check, and the copy kept in the app's store, S5), app/modules/data_import_session.py (S8: what an Apply of other main data does to the session, told before Apply), app/modules/session_manager.py (files_now), app/src/bootloader.py (get_app_folder("data_hashed")), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-052
 # @end_deps
 
-import shutil
 from pathlib import Path
 
-import polars as pl
 from shiny import reactive, render, ui
 
+from app.modules.recipe_start import recipe_choice
+from app.modules import data_import_session as dis
+from app.modules.data_import_check import Candidate, apply_import, check_candidates, refresh_replaced
 from app.src.bootloader import bootloader
 
 
@@ -45,8 +46,8 @@ from app.src.bootloader import bootloader
 def import_error_block(error: str):
     """Readable banner for a rejected import file (issue #14).
 
-    The validator joins the message and its hint with " — "; show them on separate lines so the
-    missing columns and the suggestion are easy to tell apart. Style: .spv-import-error.
+    The check joins the reason and the way out with " — "; show them on separate lines so the
+    reason and the suggestion are easy to tell apart. Style: .spv-import-error.
     """
     message, _, hint = error.partition(" — ")
     parts = [ui.div(message, class_="spv-import-error-message")]
@@ -57,7 +58,9 @@ def import_error_block(error: str):
 def define_data_import_server(input, output, session, *,
                               orchestrator, active_cfg, safe_input,
                               data_refresh_trigger=None,
-                              notification_log=None):
+                              notification_log=None,
+                              home_state=None,
+                              session_manager=None):
     """Register the Data Import panel render handler.
 
     Parameters
@@ -67,6 +70,11 @@ def define_data_import_server(input, output, session, *,
     safe_input : callable
     data_refresh_trigger : reactive.Value[int] | None
         Increment after a successful import to invalidate plot renders.
+    home_state : reactive.Value[dict] | None
+        Not read any more (S5): the record of an upload is the per-session mapping of the orchestrator (one per recipe), which HOME's sync reads. Kept in the
+        signature for the callers.
+    session_manager : SessionManager | None
+        S8: read only, to tell the user, before Apply, what an upload of other main data does to the session (its registers are looked up, never written here).
     """
     from app.modules.notification_utils import make_notifier
     _notify = make_notifier(notification_log)
@@ -74,18 +82,18 @@ def define_data_import_server(input, output, session, *,
     # Pending upload state: list of {name, tmp_path, ds_id, error}
     _import_pending: reactive.Value[list] = reactive.Value([])
 
-    # ── Main panel UI (stable — refreshes only on project switch) ────────────
+    # ── Main panel UI (stable — refreshes only on data analysis recipe switch) ────────────
 
     @output
     @render.ui
     def data_import_ui():
-        cfg = active_cfg()  # subscribe to project switches
-        proj_id = safe_input(input, "project_id", bootloader.get_default_project())
+        cfg = active_cfg()  # subscribe to data analysis recipe switches
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         testing_mode = bootloader.get_testing_mode()
-        prefer_discovery = bootloader.connector_config.get("prefer_discovery", False)
+        by_dataset_id = bootloader.data_lookup == "by_dataset_id"
 
         # ── Source-file listing ─────────────────────────────────────────────
-        if prefer_discovery:
+        if by_dataset_id:
             raw_data_dir = bootloader.get_location("raw_data")
             files_block = ui.div(
                 ui.tags.small(
@@ -100,21 +108,25 @@ def define_data_import_server(input, output, session, *,
             )
         else:
             try:
-                source_files = orchestrator.get_source_files(proj_id) if proj_id else {}
+                source_files = orchestrator.get_source_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
             except Exception:
                 source_files = {}
 
+            kept = orchestrator.session_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
             if source_files:
+                # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the place in the store is not the user's file)
                 file_rows = [
                     ui.div(
                         ui.tags.small(
                             f"{ds_id}: ",
                             class_="text-muted fw-semibold spv-text-meta",
                         ),
-                        ui.tags.code(
+                        (ui.tags.span(f"your upload '{kept[ds_id].original_name}', kept by the app", class_="spv-text-meta spv-word-break")
+                         if ds_id in kept else
+                         ui.tags.code(
                             str(path),
                             class_="spv-text-meta spv-word-break",
-                        ),
+                        )),
                         class_="mb-1",
                     )
                     for ds_id, path in sorted(source_files.items())
@@ -125,7 +137,7 @@ def define_data_import_server(input, output, session, *,
                 )
             else:
                 files_block = ui.tags.small(
-                    "No source files resolved for this manifest.",
+                    "No source files resolved for this data analysis recipe.",
                     class_="text-muted px-2 d-block spv-text-meta",
                 )
 
@@ -152,7 +164,7 @@ def define_data_import_server(input, output, session, *,
             hint = (
                 "💡 Hold Ctrl (Windows/Linux) or ⌘ Cmd (Mac) to select multiple files."
                 if multi else
-                "Select a TSV/CSV metadata file to replace the active manifest source."
+                "Select a tab-separated (.tsv) file to use as the data of this session (the app keeps a copy; your files are not changed)."
             )
             upload_blocks.append(
                 ui.div(
@@ -165,6 +177,11 @@ def define_data_import_server(input, output, session, *,
                         accept=accept, multiple=multi,
                     ),
                     ui.tags.small(hint, class_="text-muted d-block spv-text-micro"),
+                    ui.tags.small(
+                        "The file must have the column headers the recipe reads from its data file. "
+                        "CSV and Excel files are refused: convert them to a tab-separated file first.",
+                        class_="text-muted d-block spv-text-micro",
+                    ),
                     # Assignment table + Apply rendered separately (stable DOM node)
                     ui.output_ui("data_import_assignment_ui"),
                     class_="mb-2 px-2",
@@ -252,116 +269,118 @@ def define_data_import_server(input, output, session, *,
 
     # ── Reactive: validate + write on Apply ──────────────────────────────────
 
+    # S8: the files of an Apply that waits for the user's yes (other main data: a new session); nothing of them is kept until the yes
+    _asked: dict = {}
+
+    def _candidates_of(pending: list) -> list[Candidate]:
+        return [
+            Candidate(name=entry["name"], tmp_path=Path(entry["tmp_path"]), ds_id=safe_input(input, f"data_import_assign_{i}", ""))
+            for i, entry in enumerate(pending)
+        ]
+
+    def _impact_of(recipe_id: str, verdicts: list) -> "dis.ImportImpact":
+        """What this Apply does to the session (S8), read only. When the files the view reads now cannot be read the impact says so (and asks)."""
+        from app.modules.session_manager import files_now
+        label = ""
+        try:
+            sid = (home_state.get().get("session_id") if home_state is not None else "") or ""
+            earlier = session_manager.read_register(sid) if (session_manager is not None and sid) else None
+            label = (earlier or {}).get("label") or ""
+        except Exception:      # noqa: BLE001 - the name is information; the dialog is shown without it
+            label = ""
+        try:
+            now = files_now(orchestrator, recipe_id)
+            hashes = dis.hashes_of_uploads(verdicts)
+        except Exception:      # noqa: BLE001 - a kept copy that is gone, a file that cannot be read: told in the dialog, never guessed
+            now, hashes = None, {}
+        return dis.import_impact(now, verdicts, hashes, recipe_id=recipe_id,
+                                 sessions_root=(session_manager.root if session_manager is not None else None), earlier_label=label)
+
+    def _show_new_session_dialog(impact: "dis.ImportImpact") -> None:
+        confirm_label = dis.CONFIRM_LABEL_REOPEN if impact.reopens else dis.CONFIRM_LABEL
+        ui.modal_show(ui.modal(
+            *[ui.p(line, class_="mb-2") for line in dis.dialog_lines(impact)],
+            title=dis.dialog_title(impact),
+            easy_close=True,
+            footer=ui.TagList(
+                ui.modal_button(dis.CANCEL_LABEL),
+                # a button of its own click count: an action button drawn again restarts at its old count (as the id warning's buttons)
+                ui.tags.button(confirm_label, type="button", class_="btn btn-primary btn-sm", id="data_import_confirm_new_session",
+                               onclick="Shiny.setInputValue('data_import_new_session_yes', Date.now(), {priority: 'event'});"),
+            ),
+        ))
+
+    def _finish(pending: list, candidates: list, verdicts: list | None) -> None:
+        """Keep the files and make the view read them (the old Apply after the check); a refusal or a copy that cannot be made leaves everything as it was."""
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        anchor_dir = bootloader.get_app_folder("tables")
+
+        # The check is the ingestion's own read of each file, for its dataset (app/modules/data_import_check.py); every file is checked before any is kept.
+        # S5: an accepted file is COPIED into the app's store and this view reads it from there; the recipe's own file is never written (D-0720).
+        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, bootloader.get_app_folder("data_hashed"), verdicts)
+        verdicts = outcome.verdicts
+        updated = [dict(entry, ds_id=v.ds_id, error=v.error) for entry, v in zip(pending, verdicts)]
+
+        if not outcome.ok:
+            _import_pending.set(updated)
+            n_err = sum(1 for v in verdicts if not v.ok)
+            _notify(
+                f"⚠️ Nothing was imported: {n_err} of {len(verdicts)} file(s) cannot be used — see the reasons above. "
+                "Fix or re-assign the files and apply again.",
+                type="warning", duration=8,
+            )
+            return
+
+        if outcome.write_error:
+            # nothing was kept: no table reads anything new
+            _notify(f"⚠️ {outcome.write_error}", type="warning", duration=10)
+            return
+
+        # Every table that now reads a kept copy is refreshed; HOME's sync reads the per-session mapping and records the upload in the session (S4, S5)
+        if refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset) and data_refresh_trigger is not None:
+            data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+
+        _import_pending.set([])
+        # PROVISIONAL words (S5): what was kept, by name, and that the user's own files were not touched
+        names = "; ".join(f"{v.name} -> {', '.join(v.tables)}" for v in verdicts)
+        _notify(
+            f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. Plots are refreshing now. {names}. "
+            "This data is a session of its own (Session Management panel).",
+            type="success", duration=10,
+        )
+
     @reactive.Effect
     @reactive.event(input.data_import_apply)
     def _handle_apply():
         pending = list(_import_pending.get())
         if not pending:
             return
+        _asked.clear()
 
         _notify(
-            f"⏳ Validating and importing {len(pending)} file(s) — please wait…",
+            f"⏳ Checking {len(pending)} file(s) — please wait…",
             type="message", duration=8,
         )
 
-        cfg = active_cfg()
-        raw = cfg.raw_config
-        proj_id = safe_input(input, "project_id", bootloader.get_default_project())
-        anchor_dir = bootloader.get_location("user_sessions") / "anchors"
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        candidates = _candidates_of(pending)
+        verdicts = check_candidates(orchestrator, data_analysis_recipe_id, candidates)
+        if all(v.ok for v in verdicts):
+            # S8: other main data is another session: the user is told before anything is kept, and says yes or no. A file that fails the check never gets here (it writes nothing, as before).
+            impact = _impact_of(data_analysis_recipe_id, verdicts)
+            if impact.asks:
+                _asked.update(pending=pending, candidates=candidates)
+                _show_new_session_dialog(impact)
+                return
+        _finish(pending, candidates, verdicts)
 
-        from transformer.metadata_validator import MetadataValidator
-        validator = MetadataValidator()
-
-        any_error = False
-        updated = []
-
-        for i, entry in enumerate(pending):
-            ds_id = safe_input(input, f"data_import_assign_{i}", "")
-            entry = dict(entry, ds_id=ds_id, error="")
-
-            if not ds_id:
-                entry["error"] = "No dataset selected."
-                any_error = True
-                updated.append(entry)
-                continue
-
-            # Resolve input_fields contract for this dataset
-            all_schemas = {}
-            all_schemas.update(raw.get("data_schemas", {}))
-            if "metadata_schema" in raw:
-                all_schemas["metadata_schema"] = raw["metadata_schema"]
-            ds_schema = all_schemas.get(ds_id, {})
-            input_fields = ds_schema.get("input_fields", {})
-
-            # Read uploaded file
-            tmp = Path(entry["tmp_path"])
-            try:
-                name_lower = entry["name"].lower()
-                if name_lower.endswith((".xlsx", ".xls")):
-                    lf = pl.read_excel(tmp).lazy()
-                else:
-                    sep = "\t" if name_lower.endswith(".tsv") else ","
-                    lf = pl.scan_csv(tmp, separator=sep)
-            except Exception as e:
-                entry["error"] = f"Could not read file: {e}"
-                any_error = True
-                updated.append(entry)
-                continue
-
-            # Validate against contract
-            try:
-                validator.validate(lf, input_fields, context=f"[{ds_id}]")
-                validator.validate_types(lf, input_fields, context=f"[{ds_id}]")
-            except Exception as e:
-                tip = getattr(e, "tip", "")
-                entry["error"] = str(e) + (f" — {tip}" if tip else "")
-                any_error = True
-                updated.append(entry)
-                continue
-
-            # Determine target write path
-            source = ds_schema.get("source", {})
-            source_path = source.get("path")
-            if source_path:
-                target = Path(source_path)
-            else:
-                raw_data_dir = bootloader.get_location("raw_data")
-                ext = Path(entry["name"]).suffix or ".tsv"
-                target = raw_data_dir / f"{ds_id}{ext}"
-
-            try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(tmp, target)
-            except Exception as e:
-                entry["error"] = f"Could not write to {target}: {e}"
-                any_error = True
-                updated.append(entry)
-                continue
-
-            # Bust the parquet cache so next render re-materializes
-            parquet_cache = anchor_dir / f"{ds_id}.parquet"
-            if parquet_cache.exists():
-                parquet_cache.unlink()
-            bootloader.set_cached_asset(proj_id, ds_id, "anchor", "lf", None)
-
-            entry["error"] = ""
-            updated.append(entry)
-
-        _import_pending.set(updated)
-
-        if any_error:
-            n_err = sum(1 for e in updated if e.get("error"))
-            _notify(
-                f"⚠️ {n_err} file(s) failed validation — see errors above. "
-                "Fix and re-upload the failing files.",
-                type="warning", duration=8,
-            )
-        else:
-            n = len(updated)
-            _import_pending.set([])
-            if data_refresh_trigger is not None:
-                data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-            _notify(
-                f"✅ {n} file(s) imported — plots are refreshing now.",
-                type="success", duration=6,
-            )
+    @reactive.Effect
+    @reactive.event(input.data_import_new_session_yes)
+    def _handle_new_session_yes():
+        ui.modal_remove()
+        asked = dict(_asked)
+        _asked.clear()
+        if not asked:
+            return
+        # checked again: the files are the user's, the recipe may have changed while the dialog was open
+        _finish(asked["pending"], asked["candidates"], None)

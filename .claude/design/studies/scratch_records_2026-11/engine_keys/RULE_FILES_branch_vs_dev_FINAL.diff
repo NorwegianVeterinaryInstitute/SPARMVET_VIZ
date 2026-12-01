@@ -1,0 +1,492 @@
+diff --git a/.claude/rules/rules_agent_role_bioscientist.md b/.claude/rules/rules_agent_role_bioscientist.md
+index b89f09f4..40ec780c 100644
+--- a/.claude/rules/rules_agent_role_bioscientist.md
++++ b/.claude/rules/rules_agent_role_bioscientist.md
+@@ -97,15 +97,16 @@ The agent MUST NOT generate YAML until the following parameters are clarified:
+ Always tiered. `tier1:` is mandatory (even if empty):
+ 
+ ```yaml
+-wrangling:
+-  tier1:
++tier1:
++  steps:
+     - action: filter_range
+       columns: [identity]
+       min: 90
+     - action: cast
+       columns: [Year]
+       dtype: String
+-  tier2: []   # Optional; omit if empty
++tier2:
++  steps: []   # Optional; omit if empty
+ ```
+ 
+ **Silent Skip Warning**: If an `input_fields` slug does not match any column name in the source TSV, the engine silently skips it — no error, no warning. Before writing wrangling steps that reference a field, verify the column name exists in the actual TSV file. Use `head -1 <tsv_file>` to inspect the raw headers.
+@@ -115,26 +116,27 @@ wrangling:
+ One canonical step per action. Use `right_ingredient:` (not `dataset_id:`). Quote `'on'`. **Column ordering matters**: you can only reference a column in a step if it exists at that point in the pipeline. Columns from a right ingredient are only available AFTER the join step that brings them in.
+ 
+ ```yaml
+-steps:
+-  - action: mutate
+-    column: predicted_phenotype_clean
+-    expression: "pl.col('predicted_phenotype').str.strip_chars().str.to_lowercase()"
+-  - action: join
+-    right_ingredient: metadata_schema
+-    'on': sample_id
+-    how: inner
+-  # Year arrives from metadata_schema — cast AFTER the join, not before
+-  - action: cast
+-    columns: [Year]
+-    dtype: Int64
+-  - action: cast
+-    columns: [Year]
+-    dtype: String
+-  - action: mutate
+-    column: Multiresistant
+-    expression: "pl.when(pl.col('is_multi_resistant_bool')).then(pl.lit('Yes')).otherwise(pl.lit('No'))"
+-  - action: sort
+-    columns: [Year, Source, Country]
++tier1:                                 # a join's tier is its own key: `steps` is the list (the file is included as `tier1: !include <file>`)
++  steps:
++    - action: mutate
++      column: predicted_phenotype_clean
++      expression: "pl.col('predicted_phenotype').str.strip_chars().str.to_lowercase()"
++    - action: join
++      right_ingredient: metadata_schema
++      'on': sample_id
++      how: inner
++    # Year arrives from metadata_schema — cast AFTER the join, not before
++    - action: cast
++      columns: [Year]
++      dtype: Int64
++    - action: cast
++      columns: [Year]
++      dtype: String
++    - action: mutate
++      column: Multiresistant
++      expression: "pl.when(pl.col('is_multi_resistant_bool')).then(pl.lit('Yes')).otherwise(pl.lit('No'))"
++    - action: sort
++      columns: [Year, Source, Country]
+ ```
+ 
+ **Never batch multiple columns into one `mutate` step.**
+@@ -153,23 +155,23 @@ steps:
+ Use grammar-of-graphics format (ADR-083): explicit `geom_*` layer first, all aesthetics under `mapping:`.
+ 
+ ```yaml
+-spec:
+-  target_dataset: AMR_Profile_Joint
+-  mapping:
+-    x: Year
+-    fill: Multiresistant
+-    facet_by: Country
+-  theme: theme_light
+-  layers:
+-    - name: geom_bar
+-      params: {}
+-    - name: position_dodge
+-      params: {}
+-    - name: labs
+-      params:
+-        title: "Multi-Resistance by Country"
+-        fill: "Multiresistant"
+-        x: "Year"
++ui_label: "Multi-Resistance by Country"   # the short name of the tab (there is no `spec:` key)
++target_dataset: AMR_Profile_Joint
++mapping:
++  x: Year
++  fill: Multiresistant
++  facet_by: Country
++theme: theme_light
++layers:
++  - name: geom_bar
++    params: {}
++  - name: position_dodge
++    params: {}
++  - name: labs
++    params:
++      title: "Multi-Resistance by Country"
++      fill: "Multiresistant"
++      x: "Year"
+ ```
+ 
+ **`position` and `labels` as flat keys are NOT supported.** They must appear as named layers. See registered components in `libs/viz_factory/src/viz_factory/`.
+@@ -181,11 +183,9 @@ spec:
+ ```yaml
+ analysis_groups:
+   AMR_Insight:
+-    label: "AMR Profiling Insight"
++    ui_label: "AMR Profiling Insight"
+     plots:
+-      multi_resistance_by_country:
+-        label: "Multi-Resistance by Country"
+-        spec: !include 2_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml
++      multi_resistance_by_country: !include 2_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml   # the file holds the whole plot entry
+ ```
+ 
+ - `group_id` and `plot_id`: snake_case only, no spaces, no emoji.
+diff --git a/.claude/rules/rules_data_analysis_recipe_structure.md b/.claude/rules/rules_data_analysis_recipe_structure.md
+index c9cd2d61..d50707dd 100644
+--- a/.claude/rules/rules_data_analysis_recipe_structure.md
++++ b/.claude/rules/rules_data_analysis_recipe_structure.md
+@@ -2,7 +2,7 @@
+ trigger: always_on
+ deps:
+   provides: [rule:canonical_steps_syntax, rule:directory_taxonomy, rule:analysis_groups_structure, rule:final_contract]
+-  documents: [libs/transformer/src/transformer/data_assembler.py, app/handlers/home_theater.py]
++  documents: [libs/transformer/src/transformer/data_assembler.py, app/handlers/home_theater.py, libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/recipe_check.py]
+   consumed_by: [.claude/rules/rules_agent_role_bioscientist.md, docs/appendix/data_analysis_recipe_structure.yaml, .claude/knowledge/dependency_index.md]
+ ---
+ 
+@@ -22,10 +22,10 @@ To maintain modularity and prevent YAML bloat, **high-complexity data analysis r
+ When decomposition is triggered, components must be strictly categorized into subdirectories based on their logical keywords. Specifically:
+ 
+ - `input_fields/`: Defines raw incoming schemas.
+-- `wrangling/`: Defines all Transformation (`tier1`, `tier2`) operations for individual data sources.
++- `wrangling/`: Defines all Transformation (`tier1`, `tier2`) operations for individual data sources, one file per tier; a tier file holds `steps` (and an optional `data_engine`) and is included as `tier1: !include <file>`.
+ - `output_fields/`: Defines the terminal contract schemas.
+-- `join/`: Defines the join steps (`steps:` key only) for joining multiple ingredients into a collection. One file per join block (e.g., `AMR_Profile_Joint.yaml`). Top-level data analysis recipe key: `joins:`.
+-- `plots/`: Contains visualization specifications for `analysis_groups`. Each file contains a single `spec:` block.
++- `join/`: Defines the join steps (the `steps` of a tier, included as `tier1: !include <file>`) for joining multiple ingredients into a collection. One file per join block (e.g., `AMR_Profile_Joint.yaml`). Top-level data analysis recipe key: `joins:`.
++- `plots/`: Contains the plot entries of `analysis_groups` that are written in their own file. Each file contains the whole plot entry (there is no `spec:` key).
+ 
+ ## 3. Structural Authority Reference
+ 
+@@ -56,19 +56,20 @@ The file `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml` se
+ ### ✅ Canonical (ONLY valid format)
+ 
+ ```yaml
+-steps:
+-  - action: cast
+-    columns: [Year]
+-    dtype: String
+-  - action: mutate
+-    column: predicted_phenotype_clean
+-    expression: "pl.col('predicted_phenotype').str.strip_chars().str.to_lowercase()"
+-  - action: join
+-    right_ingredient: metadata_schema
+-    'on': sample_id
+-    how: inner
+-  - action: sort
+-    columns: [Year, Source, Country]
++tier1:
++  steps:
++    - action: cast
++      columns: [Year]
++      dtype: String
++    - action: mutate
++      column: predicted_phenotype_clean
++      expression: "pl.col('predicted_phenotype').str.strip_chars().str.to_lowercase()"
++    - action: join
++      right_ingredient: metadata_schema
++      'on': sample_id
++      how: inner
++    - action: sort
++      columns: [Year, Source, Country]
+ ```
+ 
+ ### ❌ Forbidden shorthand (silently broken)
+@@ -128,18 +129,19 @@ The `analysis_groups` top-level key defines the groups and plots rendered in the
+ ```yaml
+ analysis_groups:
+   <group_id>:                         # Snake_case, no spaces
+-    label: "Human-readable group name"
++    ui_label: "Human-readable group name"
+     plots:
+       <plot_id>:                      # Snake_case; unique across ALL data analysis recipes
+-        label: "Human-readable plot name"
+-        spec: !include <basename>/<subdir>/<plot_id>.yaml
++        ui_label: "Human-readable plot name"
++        # the plot content is written here (target_dataset, mapping, layers, ...), or the WHOLE entry is in a file:
++      <other_plot_id>: !include <basename>/<subdir>/<other_plot_id>.yaml
+ ```
+ 
+ **Rules:**
+ - `plot_id` must be snake_case (ASCII identifier — letters, digits, underscore) and **globally unique across all data analysis recipes** (the app registers `@render.plot` by ID at startup).
+ - `group_id` (the dict key) is auto-sanitised to a Shiny-safe internal ID via `_safe_id()`. **Spaces, emoji, and punctuation are allowed** — they're stripped from the internal ID but preserved verbatim in the visible label. (Updates ADR-036: previously hardcoded sanitisation; now general regex sanitisation.)
+-- Each `spec: !include` points to a file in `plots/` subdirectory.
+-- The included plot file must contain a single `spec:` root key. `ConfigManager` auto-unnests it.
++- Each plot entry written as `!include` points to a file in `plots/` subdirectory.
++- The included plot file holds the whole plot entry (`ui_label`, `target_dataset`, `mapping`, `layers`, ...) and no wrapper key; there is no `spec:` key.
+ 
+ ### Visible labels (icons & emoji are encouraged)
+ 
+@@ -154,12 +156,10 @@ All three preserve any unicode, including emoji and CJK. Data Analysis Recipe au
+ ```yaml
+ analysis_groups:
+   Cat 🐱:                              # Internal id auto-sanitised to "cat"
+-    label: "🐱 Cat"                    # ← Tab shows "🐱 Cat"
++    ui_label: "🐱 Cat"                 # ← Tab shows "🐱 Cat"
+     description: The boss's favourites
+     plots:
+-      miaou:                           # plot_id stays snake_case (unique-id contract)
+-        label: "Miaou 🐱"              # ← Tab shows "Miaou 🐱"
+-        spec: !include cat/miaou.yaml
++      miaou: !include cat/miaou.yaml   # plot_id stays snake_case (unique-id contract); the file holds the whole entry, e.g. ui_label: "Miaou 🐱" (Tab shows "Miaou 🐱")
+ ```
+ 
+ Reserve `description:` for longer prose; use `label:` for short emoji-rich tab text.
+@@ -174,23 +174,24 @@ Reserve `description:` for longer prose; use `label:` for short emoji-rich tab t
+ Plot specs use a grammar-of-graphics format (ADR-083): explicit `geom_*` layers in `layers:`, all aesthetics in a `mapping:` block.
+ 
+ ```yaml
+-spec:
+-  target_dataset: <join_id>      # Must match a joins key
+-  mapping:
+-    x: <column>                  # Aesthetic mapping — column must exist in target_dataset
+-    fill: <column>               # Optional
+-    facet_by: <column>           # Optional — triggers facet_wrap(~<column>)
+-  theme: theme_light             # Optional — must be a registered theme component
+-  layers:
+-    - name: geom_bar             # Primary geom — always first. See registered components.
+-      params: {}
+-    - name: position_dodge       # For side-by-side bars
+-      params: {}
+-    - name: labs
+-      params:
+-        title: "Plot Title"
+-        fill: "Legend Label"
+-        x: "X Axis Label"
++ui_label: "Plot name"            # Required — the short name of the tab
++ui_title: "Plot Title"           # Optional — the longer name the report uses (else ui_label)
++target_dataset: <join_id>        # Must match a joins key
++mapping:
++  x: <column>                    # Aesthetic mapping — column must exist in target_dataset
++  fill: <column>                 # Optional
++  facet_by: <column>             # Optional — triggers facet_wrap(~<column>)
++theme: theme_light               # Optional — must be a registered theme component
++layers:
++  - name: geom_bar               # Primary geom — always first. See registered components.
++    params: {}
++  - name: position_dodge         # For side-by-side bars
++    params: {}
++  - name: labs
++    params:
++      title: "Plot Title"
++      fill: "Legend Label"
++      x: "X Axis Label"
+ ```
+ 
+ Common primary geoms: `geom_bar`, `geom_col` (needs `y`), `geom_point`, `geom_tile`, `geom_boxplot`, `geom_violin`. See `libs/viz_factory/src/viz_factory/geoms/` for the full registered list.
+@@ -217,7 +218,7 @@ Common primary geoms: `geom_bar`, `geom_col` (needs `y`), `geom_point`, `geom_ti
+ 
+ ## 10. `plot_defaults` Block (ADR-081, BP-COLOR-3, VIZFAC-PLOT-CASCADE-1)
+ 
+-The optional `plot_defaults:` top-level key in a data analysis recipe sets defaults applied to every plot in that data analysis recipe. Individual plot specs may override any key. `plot_defaults` participates as **L2** in the five-tier resolution cascade (L5 T3 override > L4 spec > L3 optimisation > L2 plot_defaults > L1 built-ins). Full cascade spec: [.claude/design/plot_config_cascade.md §7a](../design/plot_config_cascade.md).
++The optional `plot_defaults:` top-level key in a data analysis recipe sets defaults applied to every plot in that data analysis recipe. Individual plot specs may override any key. `plot_defaults` participates as **L2** in the five-tier resolution cascade (L5 T3 override > L4 plot entry > L3 optimisation > L2 plot_defaults > L1 built-ins). Full cascade spec: [.claude/design/plot_config_cascade.md §7a](../design/plot_config_cascade.md).
+ 
+ ### 10a. Allowed keys (authoritative — extend by ADR amendment only)
+ 
+@@ -226,21 +227,13 @@ plot_defaults:
+   # Visual style
+   palette:             nvi_official       # deployment palette name or matplotlib name (see §10b)
+   theme:               theme_light        # registered theme component name (e.g. theme_bw)
+-  default_font_family: "Liberation Sans"  # plotnine default font family
+-
+-  # Layout
+-  facet_panel_spacing: 0.1    # float 0–1; plotnine default 0.05; increase for dense facets
+-  legend_position:     "right" # "right" | "top" | "bottom" | "left" | "none"
+-
+-  # Optimisation toggles (reserved — disabled by default except auto_axis_text)
+-  optimisation:
+-    auto_axis_text: true   # auto-rotate axis labels when text is long (default true)
+-    density_jitter: false  # jitter geom_point on dense scatter (default false)
+-    panel_spacing:  false  # auto-adjust facet panel spacing (default false)
+-    legend_ncol:    false  # auto-set legend column count (default false)
++  layers:              []                 # layers added to every plot (a theme layer sets font, legend position, panel spacing)
++  random_state:        0                  # the one seed of the random layers of the recipe
+ ```
+ 
+-**Unknown key warning:** keys not in the list above emit `PipelineError(severity: warning, who: data_analysis_recipe_author, surface: notification)`. Non-fatal — experimental keys are allowed — but the warning prevents silent typos.
++**Removed keys (D-0220, D-0242, 2026-11-17):** `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation` did nothing and are not keys of `plot_defaults`. Font, legend position and panel spacing are set through a theme layer in `layers:`; the automatic axis-text adjustment has no switch of its own: an `element_text` layer for an axis overrides it.
++
++**Unknown key warning:** keys not in the list above emit `PipelineError(severity: warning, who: data_analysis_recipe_author, surface: notification)`. Non-fatal — experimental keys are allowed — but the warning prevents silent typos. Each of the four removed keys is refused with a tombstone text (PD02).
+ 
+ ### 10b. `palette` key
+ 
+@@ -252,7 +245,8 @@ plot_defaults:
+ ### 10c. `theme` key
+ 
+ - Value must be a registered theme component name. Examples: `theme_bw`, `theme_light`, `theme_minimal`, `theme_dashboard`.
+-- Per-plot `theme:` in the spec overrides this default (L4 wins over L2).
++- Per-plot `theme:` in the plot entry overrides this default (L4 wins over L2).
++- With no theme in the data analysis recipe, a plot is drawn with plotnine's own default (`theme_gray`): the app injects no theme (D-0258).
+ 
+ ### Built-in palettes (always available, no `config/palettes.yaml` required)
+ 
+diff --git a/.claude/rules/rules_data_engine.md b/.claude/rules/rules_data_engine.md
+index 9843b5f1..9349dc59 100644
+--- a/.claude/rules/rules_data_engine.md
++++ b/.claude/rules/rules_data_engine.md
+@@ -2,7 +2,7 @@
+ trigger: always_on
+ deps:
+   provides: [rule:3tier_lifecycle, rule:wrangling_block_structure, rule:decorator_standards, rule:polars_parity]
+-  documents: [libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/data_assembler.py, libs/transformer/src/transformer/actions/]
++  documents: [libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/data_assembler.py, libs/transformer/src/transformer/actions/, libs/transformer/src/transformer/engine_python_polars.py, app/modules/cache_keys.py, app/modules/engine_registry.py]
+   consumed_by: [.claude/rules/rules_agent_role_bioscientist.md, .claude/knowledge/dependency_index.md]
+ ---
+ 
+@@ -18,13 +18,13 @@ To resolve 22-minute render bottlenecks and orchestrate Polars data hand-offs, t
+ 
+ - **Definition:** Logic applied to a common data source (identified by ID or Path) that is shared by ALL plots dependent on that source. This guarantees the fully composed and joined dataset remains highly generic.
+ - **Persistence:** Materialized to disk via `pl.sink_parquet("tmp/session_anchor.parquet")`.
+-- **Cache key:** the Tier 1 parquet is valid only while its `tier1_key` matches (resolved data analysis recipe minus downstream-only parts, plus data hash and engine version; ADR-089). Never reuse an anchor by file name alone.
++- **Cache key:** the Tier 1 parquet is valid only while its `tier1_key` matches (resolved data analysis recipe minus downstream-only parts, plus data hash, engine version and the effective data engine of every table and join; ADR-089). A key contains the engine of what it stores and nothing else: the engine is an argument of the key function, and the plot engine is in no table key (D-0240). Never reuse an anchor by file name alone.
+ - **Instruction:** To minimize recalculation, always suggest a wrangling sequence that prioritizes shared transformations as early as possible (Tier 1) based on the common data source ID/Path.
+ 
+ ### Tier 2 (The Branch): Plot-Specific Anchor
+ 
+ - **Definition:** Logic or pre-aggregation shared by a Functional Group of plots (e.g., all Heatmaps using the same filtered subset).
+-- **Persistence:** Stored as one Parquet per join with a non-empty `tier2` (`<name>__T2.parquet`), keyed by the chained `tier2_key` (ADR-089); an empty `tier2` means T2 equals T1 and nothing is stored. Implemented 2026-11-06 (fork issue #10): `DataOrchestrator.materialize_tier2()` reads the stored file when its key matches, otherwise recomputes it from the valid Tier 1.
++- **Persistence:** Stored as one Parquet per join with a non-empty `tier2` (`<name>__T2.parquet`), keyed by the chained `tier2_key`, which takes the effective data engine of that tier 2 as an argument (ADR-089, D-0240); an empty `tier2` means T2 equals T1 and nothing is stored. Implemented 2026-11-06 (fork issue #10): `DataOrchestrator.materialize_tier2()` reads the stored file when its key matches, otherwise recomputes it from the valid Tier 1.
+ - **The Bifurcation Point Rule:** If logic is shared globally by a data source, it lives in the Trunk (Tier 1). If it strictly serves a defined functional plotting group or a unique set of visuals, it branches here into Tier 2.
+ 
+ ### Tier 3 (The Leaf): Interactive UI View
+@@ -44,22 +44,24 @@ To resolve 22-minute render bottlenecks and orchestrate Polars data hand-offs, t
+ 
+ ## 3. The Tiered Data Analysis Recipe Mandate (ADR-024)
+ 
+-To ensure consistency across the 3-Tier Lifecycle, all `wrangling` blocks in YAML data analysis recipes MUST adopt the tiered nesting structure.
++To ensure consistency across the 3-Tier Lifecycle, the tiers of every table and join in YAML data analysis recipes MUST be written as keys of their own (`tier1`, `tier2`), each a mapping with an optional `data_engine` (first key) and `steps`.
+ 
+ ### Structure Requirement
+ 
+-- **`tier1`**: Required (even if empty). Contains relational foundations (cleaning, joining, column renaming). This is the shared "Trunk" of the data tree. MUST be a Sequential List of actions.
+-- **`tier2`**: Optional. Contains plot-specific transformations (aggregations, reshaping to long format, specific subsetting). This is the "Branch". MUST be a Sequential List of actions.
++- **`tier1`**: Required (even if its `steps` are empty). Contains relational foundations (cleaning, joining, column renaming). This is the shared "Trunk" of the data tree. Its `steps` MUST be a Sequential List of actions.
++- **`tier2`**: Optional. Contains plot-specific transformations (aggregations, reshaping to long format, specific subsetting). This is the "Branch". Its `steps` MUST be a Sequential List of actions.
++- **`data_engine`**: Optional, the first key of a tier. The engine that runs the tier; without it the `data_engine` at the top of the data analysis recipe applies. The list of engine names is open: a new name ships with an app release, and an app without its library refuses the value with "no library for this engine in this app" (D-0239).
+ 
+ ```yaml
+-wrangling:
+-  tier1: [ ...ordered actions... ]
+-  tier2: [ ...ordered actions... ] # Optional: skipped via Identity Logic if omitted
++tier1:
++  steps: [ ...ordered actions... ]
++tier2:                               # Optional: skipped via Identity Logic if omitted
++  steps: [ ...ordered actions... ]
+ ```
+ 
+ ### Flat List Rejection (LEGACY-FLAT-WRANGLING-1, Phase 34)
+ 
+-The engine rejects flat `wrangling:` lists with a `DataAnalysisRecipeError`. All data analysis recipes must use the tiered structure. If a legacy data analysis recipe is encountered with a flat list, migrate it before running.
++The engine rejects a tier written as a flat list, and the old container `wrangling:`, with a `DataAnalysisRecipeError`. All data analysis recipes must use the tiered structure. If a legacy data analysis recipe is encountered with a flat list, migrate it before running.
+ 
+ ## 4. The Data analysis recipe Data Contract (ADR-013 & Identity Logic)
+ 
+diff --git a/.claude/rules/rules_gallery_standards.md b/.claude/rules/rules_gallery_standards.md
+index a78a35ae..037cc7aa 100644
+--- a/.claude/rules/rules_gallery_standards.md
++++ b/.claude/rules/rules_gallery_standards.md
+@@ -68,22 +68,30 @@ Examples use the VizFactory data analysis recipe format. **Do NOT use `geom:` as
+ 
+ Correct:
+ ```yaml
+-plots:
+-  my_plot:
+-    mapping:
+-      x: column_a
+-      y: column_b
+-    layers:
+-      - name: geom_point
++analysis_groups:
++  example:
++    ui_label: Example
++    plots:
++      my_plot:
++        ui_label: My plot      # the plot entry holds the content directly: there is no `spec:` key
++        mapping:
++          x: column_a
++          y: column_b
++        layers:
++          - name: geom_point
+ ```
+ 
+ Wrong (both errors):
+ ```yaml
+-plots:
+-  my_plot:
+-    layers:
+-      - geom: geom_point        # ← wrong key
+-        mapping: {x: column_a}  # ← mapping belongs at plot level
++analysis_groups:
++  example:
++    ui_label: Example
++    plots:
++      my_plot:
++        ui_label: My plot
++        layers:
++          - geom: geom_point        # ← wrong key
++            mapping: {x: column_a}  # ← mapping belongs at plot level
+ ```
+ 
+ ## 5. The Pivot-Index Integrity Gate
+diff --git a/.claude/rules/rules_test_lab.md b/.claude/rules/rules_test_lab.md
+index d3866db2..4609d56c 100644
+--- a/.claude/rules/rules_test_lab.md
++++ b/.claude/rules/rules_test_lab.md
+@@ -131,7 +131,7 @@ The Data analysis recipe Bootstrapper generates **boilerplate only**.
+ | `data_schemas:` entries | Yes | One per uploaded file |
+ | `source: type:` and `source: path:` | Yes | |
+ | `input_fields:` with inferred types | Yes | From TSV headers + sampling |
+-| `wrangling: tier1: []` / `tier2: []` stubs | Yes | Empty stubs only |
++| `tier1:` (an `!include` of a file that holds `steps`; a tier is its own key) | Yes | Empty `steps` stub only; no `tier2` (an absent tier 2 means T2 equals T1) |
+ | `output_fields: {}` stub | Yes | Empty — user fills |
+ | PK candidate hints as YAML comments | Yes | e.g. `# Candidate PK: sample_id (100% unique)` |
+ | Single-key cleaning steps | Yes | Only if `id_cleaning_steps` param provided |
+diff --git a/.claude/rules/rules_viz_factory.md b/.claude/rules/rules_viz_factory.md
+index e7f0f5e8..2a5bc9d4 100644
+--- a/.claude/rules/rules_viz_factory.md
++++ b/.claude/rules/rules_viz_factory.md
+@@ -2,7 +2,7 @@
+ trigger: always_on
+ deps:
+   provides: [rule:artist_pillar, rule:plotnine_parity, rule:core_geoms_standard]
+-  documents: [libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/viz_factory/src/viz_factory/themes/core.py, libs/viz_factory/src/viz_factory/registry.py]
++  documents: [libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/viz_factory/src/viz_factory/themes/core.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/engine_python_plotnine.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py]
+   consumed_by: [.claude/rules/rules_agent_role_bioscientist.md, .claude/knowledge/dependency_index.md]
+ ---
+ 
+@@ -85,13 +85,13 @@ plot_defaults:
+   palette: nvi_official      # applies to ALL plots in the data analysis recipe
+   # Full plot_defaults schema → rules_data_analysis_recipe_structure.md §10
+ 
+-# Per-plot override (inside analysis_groups plot spec):
++# Per-plot override (in the plot entry of analysis_groups):
+ palette: sparmvet_brand      # overrides plot_defaults.palette for this plot
+ ```
+ 
+ Resolution order: **plot-level `palette:` > `plot_defaults.palette` > none (matplotlib default)**.
+ 
+-`palette` is one of several `plot_defaults` keys. The authoritative schema (palette, theme, default_font_family, facet_panel_spacing, legend_position, optimisation toggles) is documented at `rules_data_analysis_recipe_structure.md §10`. Unknown keys emit `PipelineError(severity: warning, who: data_analysis_recipe_author, surface: notification)`.
++`palette` is one of several `plot_defaults` keys. The authoritative schema (palette, theme, layers, random_state) is documented at `rules_data_analysis_recipe_structure.md §10`. `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation` were removed (D-0220, D-0242). Unknown keys emit `PipelineError(severity: warning, who: data_analysis_recipe_author, surface: notification)`. A removed key is refused with a tombstone text (PD02).
+ 
+ ### 6c. Scale injection rules
+ 
+@@ -115,19 +115,20 @@ Plot configuration resolves through a **five-tier priority cascade** at one merg
+ | Tier | Source | Modifiable by |
+ |---|---|---|
+ | **L5** | T3 `aesthetic_override` for the active plot | Analyst (T3 sandbox) |
+-| **L4** | Plot `spec:` (`analysis_groups.<grp>.plots.<id>.spec`) | Data analysis recipe author |
+-| **L3** | Optimisation layer (computed from data + spec) — **visual/aesthetic only** | None — emitted by VizFactory |
++| **L4** | The plot entry (`analysis_groups.<grp>.plots.<id>`; the entry has no `spec:` key) | Data analysis recipe author |
++| **L3** | Optimisation layer (computed from data + the plot entry) — **visual/aesthetic only** | None — emitted by VizFactory |
+ | **L2** | Data analysis recipe `plot_defaults:` block | Data analysis recipe author |
+-| **L1** | VizFactory built-in defaults | Developer |
++| **L1** | VizFactory built-in defaults (`coord_cartesian`, `facet_null`; no theme: a plot with no theme written is drawn with plotnine's own default, `theme_gray`, D-0258) | Developer |
+ 
+-- **Names in the cascade (DECIDED, not built, D-0218)**: the `theme:` key of a plot spec and of `plot_defaults` changes, because it is a component call (D-0214). Names written as values stay plotnine's own (D-0214). It must be tested thoroughly; on an error, investigate and propose solutions (D-0214).
++- **Names in the cascade (DECIDED, not built, D-0218)**: the `theme:` key of a plot entry and of `plot_defaults` changes, because it is a component call (D-0214). Names written as values stay plotnine's own (D-0214). It must be tested thoroughly; on an error, investigate and propose solutions (D-0214).
+ 
+ **Resolution rule:** higher tier wins per key (winner-takes-all, no value merging). The `layers:` list is the exception — append-then-deduplicate by `(layer_kind, target)` keeping LAST occurrence (so L5 wins on theme/coord/facet/scale/element_text). `geom_*`/`stat_*` layers never deduplicated.
+ 
+ **Key constraints from the design:**
+ - L3 (optimisation) is **purely visual/aesthetic** — MUST NOT change `mapping`, `layers`, `geom_*`, `filters`, or `palette`. Allowed: axis text rotation/size, panel spacing, density-aware positions.
+ - L5 `aesthetic_override` has a **fixed schema** (design §6): `fill_color` ⊕ `fill_palette` (mutex with warning), `color`, `alpha`, `shape`, `size`, `theme`. `plot_scope` MUST be a single plot_id (never `__all__`).
+-- Unknown keys in `plot_defaults` emit `PipelineError(severity: warning, who: data_analysis_recipe_author, surface: notification)` per ADR-079. Non-fatal.
++- Unknown keys in `plot_defaults` emit `PipelineError(severity: warning, who: data_analysis_recipe_author, surface: notification)` per ADR-079. Non-fatal. The four removed keys are refused with a tombstone text (PD02).
++- **The engine (D-0238, D-0239):** the engine of a component is a field of its registry entry (`python-plotnine` for every component today); the plot library is chosen by the `plot_engine` of the plot entry, else of the data analysis recipe; an engine the app has no library for is refused with "no library for this engine in this app". The plot engine is in no table cache key (D-0240).
+ - §6 above describes today's `_apply_palette` behaviour — under the cascade it remains the renderer for the resolved `palette:` key (now produced by the cascade resolver, not read directly from the data analysis recipe dict). Behaviour rules in §6c are unchanged.
+ 
+ **Full design specification:** [.claude/design/plot_config_cascade.md](../design/plot_config_cascade.md). Implementation tasks: ~~VIZFAC-RESOLVER-1~~ ✓, ~~VIZFAC-DEFAULTS-DOCS-1~~ ✓, ~~VIZFAC-RENDER-WIRE-1~~ ✓, VIZFAC-T3-OVERRIDE-1, VIZFAC-T3-EXPORT-1, VIZFAC-BLUEPRINT-FORM-1.

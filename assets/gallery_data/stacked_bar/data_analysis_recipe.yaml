@@ -1,0 +1,41 @@
+id: stacked_bar
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Stacked Bar Chart
+  description: >-
+    Show absolute counts broken down by a second category. Useful for understanding both the total per primary category
+    and how sub-categories contribute to it. Here: the recorded resistances of each species broken down by antibiotic class.
+  submission_date: '2026-05-03'
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 25 rows and 3 columns (species, amr_class, count).
+    source: {type: local_tsv, path: ./assets/gallery_data/stacked_bar/example_data.tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      species: {type: String}
+      amr_class: {type: String}
+      count: {type: Int64}
+    tier1: {steps: []}
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      stacked_bar:
+        ui_label: Stacked Bar Chart
+        description: >-
+          Drawn with geom_col; x is species, y is count, fill is amr_class.
+        taxonomy: {family: Part-to-Whole, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: frequency,
+          sample_size: any}
+        target_dataset: example
+        mapping: {x: species, y: count, fill: amr_class}
+        layers:
+          - {name: geom_col, params: {}}
+          - {name: position_stack, params: {}}
+          - {name: labs, params: {x: Species, y: Recorded resistances (n), fill: Antibiotic class}}
+          - {name: theme_minimal, params: {}}

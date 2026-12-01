@@ -3,7 +3,7 @@
  *
  * Override-only stylesheet — the base theme (config/ui/theme.css) is always
  * injected first by ui.py; this file only declares deltas.
- * Point theme_css in the persona template at this file.
+ * Point theme_css in the app features file at this file.
  *
  * Sections
  *   1. Banner
@@ -19,7 +19,13 @@
     padding: 12px 24px;                     /* taller than base 6px — more presence */
     margin: 0;
 }
-.sparmvet-banner-logo { height: 40px; max-width: 160px; }  /* bigger logo */
+.sparmvet-banner-logo {
+    height: 40px; max-width: 160px;         /* bigger logo */
+    background: #ffffff;                    /* the logo text is dark: unreadable on the deep teal without a light plate */
+    border-radius: 6px;
+    padding: 3px 8px;
+    box-sizing: content-box;
+}
 .sparmvet-banner-title {
     color: #ffffff;
     letter-spacing: 0.01em;

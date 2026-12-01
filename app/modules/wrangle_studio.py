@@ -1,7 +1,11 @@
+# engine: python-polars (reads stored tables with Polars and names Polars dtypes)
 # app/modules/wrangle_studio.py
 
 # @deps
-# provides: class:WrangleStudio, method:_render_action_form, method:_extract_upstream_cols, output:bp_yaml_escape_ui, output:bp_help_panel_ui, function:_resolve_action_doc
+# provides: class:WrangleStudio, method:build_sidebar_ui (issue #42 — Blueprint's left sidebar, moved here from home_theater.py's sidebar_tools_ui(), mirrors GalleryViewer.build_sidebar_ui(); registered as the "blueprint_main" freestanding panel type), method:_render_action_form, method:_extract_upstream_cols, output:bp_yaml_escape_ui, output:bp_help_panel_ui, function:_resolve_action_doc, reactive.Value:inline_errors (ADR-079/ADR-094 PIPELINE-ERROR-WIRE-2 — blueprint_inline surface)
+# consumes: app/src/render/pipeline_error_renderers.py (render_blueprint_inline — ADR-094), libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
+# consumes: app/modules/orchestrator_helpers.py (blueprint_is_open — outputs that read HOME state compute only while BLUEPRINT is open)
+# consumes: libs/utils/src/utils/engines.py (plot_engine_slot — the plot preview dict), libs/utils/src/utils/errors.py (DataAnalysisRecipeError), method:DataWrangler.tier_steps (libs/transformer/src/transformer/data_wrangler.py — the steps of a join on a node click, D-0250)
 # provides: function:_enum_preview_legend (BP-ENUM-PREVIEW-1), constants:_LINETYPE_DASHARRAY/_POSITION_DESC
 # consumes: libs/transformer/src/transformer/actions/base.py (AVAILABLE_WRANGLING_ACTIONS)
 # consumes: libs/blueprint_arch/src/blueprint_arch/schema_registry.py (get_action_catalog, search_actions, get_actions_for_context; get_component_catalog, search_components, get_components_for_context — BP-COMPONENT-FORMS-1)
@@ -18,10 +22,14 @@
 # @end_deps
 
 from pathlib import Path
+from app.modules.orchestrator_helpers import blueprint_is_open
 from shiny import ui, reactive, render
+from app.src.render.pipeline_error_renderers import render_blueprint_inline
 import polars as pl
 import yaml
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
+from utils.action_names import JOIN
+from utils.engines import plot_engine_slot
 from blueprint_arch.join_designer import JOIN_HOW_OPTIONS
 
 
@@ -117,10 +125,17 @@ class WrangleStudio:
         # Reactive list of active nodes: [{"action": "rename", "params": {"columns": ["x"], "new_name": "y"}}]
         self.logic_stack = reactive.Value([])
 
-        # Expanded Manifest Data (ADR-031 Expansion)
+        # Expanded Data Analysis Recipe Data (ADR-031 Expansion)
         self.active_raw_yaml = reactive.Value("")
         self.active_fields = reactive.Value({"input": [], "output": []})
         self.active_viz_spec = reactive.Value({})
+
+        # ADR-079/ADR-094: structured inline error display, "blueprint_inline" surface.
+        # Keyed by scope ("import" | "yaml_hatch") -> make_render_payload() dict | None.
+        # Set by blueprint_handlers.py catch points; read by this module's render functions
+        # so the detection and guidance a PipelineError already carries actually reach the
+        # screen, instead of only being printed to the server console (PIPELINE-ERROR-WIRE-2).
+        self.inline_errors = reactive.Value({})
 
         # [ADR-040] Lineage Contract Viewer state
         # Component metadata for the currently loaded file
@@ -138,11 +153,11 @@ class WrangleStudio:
         self.active_viz_id = reactive.Value(None)
         self.data_ready_signal = reactive.Value(0)
         self.active_tubemap_mermaid = reactive.Value("")
-        # Master manifest path — set on every component import so architect_active_plot
+        # Master data analysis recipe path — set on every component import so architect_active_plot
         # can load the full resolved config via ConfigManager (not just the fragment)
-        self.active_manifest_path = reactive.Value("")
+        self.active_data_analysis_recipe_path = reactive.Value("")
         # BP-PLOT-COMMIT-1: absolute path of the loaded component FILE (the !include
-        # fragment), so Save writes back to that file — not the master manifest.
+        # fragment), so Save writes back to that file — not the master data analysis recipe.
         # Empty string when the component was loaded inline (no standalone file).
         self.active_component_path = reactive.Value("")
         # Anchor parquet path set after materialization so surgical calc reacts to it
@@ -158,6 +173,95 @@ class WrangleStudio:
         self.joint_request = reactive.Value(0)
         self.joint_edit_idx = reactive.Value(None)
 
+    def build_sidebar_ui(self):
+        """Blueprint's left sidebar (issue #42): moved here from home_theater.py's
+        sidebar_tools_ui(), mirroring GalleryViewer.build_sidebar_ui(). Registered as
+        the "blueprint_main" freestanding panel type (sidebar_registry.py,
+        _build_left_sidebar in home_theater.py) — mechanical move, same markup, same
+        ui.output_ui() string references to the separately-defined outputs that carry
+        the actual reactive content (bp_draft_status_ui, bp_meta_form_ui, etc.), so no
+        closure dependency on input/session was lost in the move."""
+        return ui.div(
+            ui.accordion(
+                ui.accordion_panel(
+                    "🗂️ Master data analysis recipe",
+                    ui.input_select("stored_data_analysis_recipe_selector", None,
+                                    choices=["Scanning config/..."]),
+                    ui.input_action_button(
+                        "btn_bp_new_data_analysis_recipe", "+ New",
+                        class_="btn-outline-primary btn-sm w-100 mt-1",
+                    ),
+                    ui.tags.small(
+                        "Select a data analysis recipe. Click any node in the TubeMap to navigate.",
+                        class_="text-muted d-block mt-1"),
+                    ui.output_ui("bp_draft_status_ui"),
+                    ui.output_ui("bp_import_error_ui"),
+                    icon=ui.tags.i(class_="bi bi-diagram-3")
+                ),
+                ui.accordion_panel(
+                    "📝 Data analysis recipe Info",
+                    ui.output_ui("bp_meta_form_ui"),
+                    icon=ui.tags.i(class_="bi bi-info-square")
+                ),
+                ui.accordion_panel(
+                    "📋 Groups & Plots",
+                    ui.output_ui("bp_groups_inventory_ui"),
+                    icon=ui.tags.i(class_="bi bi-collection")
+                ),
+                ui.accordion_panel(
+                    # VOCAB NOTE (issue #53, 2026-11-10): renamed from "External Exchange" --
+                    # that name was generic enough that Eve looked here first for the
+                    # reproducibility bundle import, which correctly lives in HOME's
+                    # "Export / Import" panel instead (export_handlers.py system_tools_ui).
+                    # These two features are deliberately separate (BLUEPRINT = recipe-building
+                    # IDE; reproducibility import/export = scientist-facing HOME work, per
+                    # Eve's own framing) -- the fix was making the SEPARATION legible in the
+                    # UI, not merging them. If you add a third "exchange"-shaped feature
+                    # anywhere, give it a name specific enough not to repeat this.
+                    "📤 Recipe File Exchange",
+                    ui.tags.small(
+                        "The recipe YAML only — not a reproducibility bundle. To import/export "
+                        "a reproducibility bundle (data + recipe + hashes), use the Export panel "
+                        "in HOME instead.",
+                        class_="text-muted d-block mb-1",
+                    ),
+                    ui.input_file("data_analysis_recipe_uploader", "Select YAML...",
+                                  accept=[".yaml"], multiple=False),
+                    ui.input_action_button("btn_upload_replace", "📥 Upload (Replace)",
+                                           class_="btn-info btn-sm w-100 mb-1"),
+                    ui.input_action_button("btn_upload_append", "➕ Upload & Append",
+                                           class_="btn-outline-primary btn-sm w-100"),
+                    ui.hr(),
+                    ui.download_button("btn_download_data_analysis_recipe", "💾 Download/Export",
+                                       class_="btn-outline-primary w-100"),
+                    icon=ui.tags.i(class_="bi bi-cloud-arrow-up")
+                ),
+                ui.accordion_panel(
+                    "🔍 Validate",
+                    ui.output_ui("bp_validate_ui"),
+                    icon=ui.tags.i(class_="bi bi-check-circle")
+                ),
+                ui.accordion_panel(
+                    "🔤 YAML Escape Hatch",
+                    ui.output_ui("bp_yaml_escape_ui"),
+                    icon=ui.tags.i(class_="bi bi-code-slash")
+                ),
+                id="wrangle_sidebar_accordion"
+            ),
+            # Hidden controls — kept in DOM so Shiny bridge can programmatically
+            # update the selection and fire the import trigger via js_eval.
+            ui.div(
+                ui.input_select("dataset_pipeline_selector", None,
+                                choices=["Select a Master first"]),
+                ui.input_action_button("btn_import_data_analysis_recipe", "Import",
+                                       class_="btn-info btn-sm"),
+                ui.input_action_button("btn_save_internal", "Save",
+                                       class_="btn-success btn-sm"),
+                style="display:none;",
+                id="blueprint_hidden_controls"
+            ),
+        )
+
     def render_ui(self):
         actions = list(AVAILABLE_WRANGLING_ACTIONS.keys())
 
@@ -165,7 +269,7 @@ class WrangleStudio:
             ui.div(
                 ui.span("👣 Blueprint Architect Flight Deck", class_="banner-title"),
                 ui.span(
-                    "Pipeline overview — helps you build manifests.",
+                    "Pipeline overview — helps you build data analysis recipes.",
                     class_="banner-subtitle"
                 ),
                 class_="view-title-banner"
@@ -175,7 +279,7 @@ class WrangleStudio:
             ui.div(
                 ui.accordion(
                     ui.accordion_panel(
-                        "🗺️ Project Lineage (TubeMap)",
+                        "🗺️ Data analysis recipe lineage (TubeMap)",
                         ui.div(
                             # ── Toolbar ──────────────────────────────────────────
                             ui.div(
@@ -253,7 +357,7 @@ class WrangleStudio:
                             ui.input_select("action_selector",
                                             "Select action:", choices=actions),
                             ui.panel_conditional(
-                                "input.action_selector == 'join' || input.action_selector == 'join_filter'",
+                                "input.action_selector == 'polars_join'",
                                 ui.div(
                                     "Joins are authored in the dedicated Joint "
                                     "Designer tab. Click Add Node to open it.",
@@ -337,7 +441,7 @@ class WrangleStudio:
                 ui.nav_panel(
                     "3. YAML (Raw Source)",
                     ui.card(
-                        ui.card_header("Manifest Source Inspector"),
+                        ui.card_header("Data analysis recipe Source Inspector"),
                         ui.output_ui("yaml_source_viewer_ui")
                     )
                 ),
@@ -467,20 +571,22 @@ class WrangleStudio:
             # --- Logic Discovery ---
             found_logic = []
 
-            # 1. Check Assemblies (Tier 2 Junctions)
-            join_defs = full_cfg.get("join_manifests", {})
+            # 1. Check joins: the steps of their tier 1 (D-0250)
+            join_defs = full_cfg.get("joins", {})
             if node_id in join_defs:
-                recipe = join_defs[node_id].get("recipe", [])
                 from transformer.data_wrangler import DataWrangler
-                found_logic = DataWrangler._resolve_tier(recipe, "tier1")
+                from utils.errors import DataAnalysisRecipeError
                 self.active_viz_id.set(None)  # Not a plot
-
-            # 2. Check Plots (Terminals)
-            elif node_id in full_cfg.get("plots", {}):
-                found_logic = []  # Logic is in the parent assembly
-                self.active_viz_id.set(node_id)
-                # Find parent assembly and load its logic too?
-                # For now, we just focus on the plot aesthetics
+                try:
+                    found_logic = DataWrangler.tier_steps(join_defs[node_id], "tier1")
+                except DataAnalysisRecipeError as exc:
+                    # a join in an old shape is not read (no shim): tell the user and show no steps, instead of an effect that
+                    # raises and leaves the screen as it was
+                    ui.notification_show(
+                        f"The steps of the join '{node_id}' cannot be shown: {exc.message} {exc.tip}",
+                        type="error", duration=12)
+                    self.logic_stack.set([])
+                    return
 
             # Update the surgical stack
             ui_nodes = []
@@ -488,13 +594,15 @@ class WrangleStudio:
                 ui_nodes.append({
                     "action": node.get("action", "unknown"),
                     "params": {k: v for k, v in node.items() if k != "action"},
-                    "comment": node.get("label", "Inherited from Manifest")
+                    "comment": node.get("label", "Inherited from Data analysis recipe")
                 })
 
             self.logic_stack.set(ui_nodes)
 
         @reactive.Calc
         def processed_data():
+            if not blueprint_is_open(input):
+                return None
             lf = get_base_data()
             if lf is None:
                 return None
@@ -509,9 +617,9 @@ class WrangleStudio:
             when real data is available.
 
             Logic application rules:
-            - wrangling / plot_wrangling: apply logic_stack (transform raw ingredient)
-            - assembly / output_fields / input_fields / plot_spec: serve parquet as-is
-              (parquet IS the final product — re-applying recipe would double-transform)
+            - wrangling: apply logic_stack (transform raw ingredient)
+            - join / input_fields / plot_spec: serve parquet as-is
+              (parquet IS the final product — re-applying step list would double-transform)
             """
             anchor_path_str = self.active_anchor_path.get()
             if not anchor_path_str:
@@ -523,7 +631,7 @@ class WrangleStudio:
                 lf = pl.scan_parquet(anchor_p)
                 # Only apply in-memory logic for roles that represent a wrangling step
                 role = self.active_component_info.get().get("role", "")
-                if role in ("wrangling", "plot_wrangling"):
+                if role == "wrangling":
                     lf = self.apply_logic(lf)
                 return lf.collect()
             except Exception as e:
@@ -549,55 +657,59 @@ class WrangleStudio:
             ADR-045 / R1: the error text is computed here, in a Calc, so that the plot render and the
             error banner only read it. A @render.* must never write a reactive value.
             """
+            if not blueprint_is_open(input):
+                return None, ""
             viz_id = self.active_viz_id.get()
-            manifest_path = self.active_manifest_path.get()
-            if not viz_id or not manifest_path:
+            data_analysis_recipe_path = self.active_data_analysis_recipe_path.get()
+            if not viz_id or not data_analysis_recipe_path:
                 return None, ""
 
             # Prioritize surgical data (materialized anchor for this component)
             df = processed_data_surgical()
             if df is None or df.height == 0:
-                df = processed_data()  # Fallback to base project anchor
+                df = processed_data()  # Fallback to base anchor
 
             if df is None or df.height == 0:
                 return None, f"No data loaded for '{viz_id}' — select a plot node to materialise its dataset."
 
             try:
-                from utils.config_loader import ConfigManager as _CM
-                if not Path(manifest_path).exists():
-                    return None, f"Manifest not found: {manifest_path}"
-                full_cfg = _CM(manifest_path).raw_config
+                from app.modules.data_analysis_recipe_validator import load_config_or_problems
+                if not Path(data_analysis_recipe_path).exists():
+                    return None, f"Data analysis recipe not found: {data_analysis_recipe_path}"
+                # GATE-GAP-1: a recipe broken on disk after its data was loaded must not end the session (SystemExit)
+                loaded_cfg, load_problems = load_config_or_problems(data_analysis_recipe_path)
+                if loaded_cfg is None:
+                    return None, f"Data analysis recipe cannot be loaded: {'; '.join(load_problems[:3])}"
+                full_cfg = loaded_cfg.raw_config
 
-                # Resolve the plot spec from flat `plots:` (gallery bundles)
-                # or modern `analysis_groups:` (pipeline manifests, ADR-043).
-                render_manifest = None
-                if viz_id in full_cfg.get("plots", {}):
-                    render_manifest = full_cfg
-                else:
-                    for grp_spec in full_cfg.get("analysis_groups", {}).values():
-                        if not isinstance(grp_spec, dict):
-                            continue
-                        plot_entry = grp_spec.get("plots", {}).get(viz_id)
-                        if plot_entry is not None:
-                            spec = (plot_entry.get("spec", plot_entry)
-                                    if isinstance(plot_entry, dict) else plot_entry)
-                            render_manifest = {
-                                "plots": {viz_id: spec},
-                                "plot_defaults": full_cfg.get("plot_defaults", {}),
-                            }
-                            break
+                # Resolve the plot from `analysis_groups:` (ADR-043): the entry is the plot itself (D-0237).
+                render_data_analysis_recipe = None
+                for grp_spec in full_cfg.get("analysis_groups", {}).values():
+                    if not isinstance(grp_spec, dict):
+                        continue
+                    plot_entry = grp_spec.get("plots", {}).get(viz_id)
+                    if plot_entry is not None:
+                        render_data_analysis_recipe = {
+                            "plots": {viz_id: plot_entry},
+                            "plot_defaults": full_cfg.get("plot_defaults", {}),
+                            # the recipe's default engine; the dispatcher reads the plot's own and refuses one the app has no library for (D-0237, D-0239)
+                            **plot_engine_slot(full_cfg),
+                        }
+                        break
 
-                if render_manifest is None:
-                    available = list(full_cfg.get("plots", {}).keys())
+                if render_data_analysis_recipe is None:
+                    available = []
                     for grp in full_cfg.get("analysis_groups", {}).values():
                         if isinstance(grp, dict):
                             available.extend(grp.get("plots", {}).keys())
                     return None, (
-                        f"Plot ID '{viz_id}' not found in manifest. "
+                        f"Plot ID '{viz_id}' not found in data analysis recipe. "
                         f"Available: {', '.join(available[:5])}"
                     )
 
-                plt = viz_factory.render(df.lazy(), render_manifest, viz_id)
+                # VIZ-STANDARD-1 V7: plotnine draws after this returns; a draw error is shown in the plot's place.
+                from viz_factory.viz_factory import show_draw_errors
+                plt = show_draw_errors(viz_factory.render(df.lazy(), render_data_analysis_recipe, viz_id))
                 return plt, ""
             except Exception as e:
                 msg = str(e)
@@ -642,6 +754,8 @@ class WrangleStudio:
         @output
         @render.table
         def architect_active_table():
+            if not blueprint_is_open(input):
+                return None
             df = processed_data_surgical()
             if df is None:
                 df = processed_data()
@@ -669,7 +783,7 @@ class WrangleStudio:
             if not selected or selected == "(no matches)":
                 return
 
-            if selected in ("join", "join_filter"):
+            if selected == JOIN:
                 # BP-JOINT-1: joins are authored in the dedicated Joint Designer pane.
                 # Open a blank Designer (create mode) and switch to its tab.
                 self.joint_edit_idx.set(None)
@@ -1032,11 +1146,11 @@ class WrangleStudio:
             except Exception:
                 ui_schema = {}
 
-            # Resolve allow_external_links from deployment profile
+            # Resolve allow_external_links from deployment
             allow_external = True
             if bootloader is not None:
                 try:
-                    allow_external = bootloader.profile.get("allow_external_links", True)
+                    allow_external = bootloader.deployment_config.get("allow_external_links", True)
                 except Exception:
                     pass
 
@@ -1052,7 +1166,7 @@ class WrangleStudio:
             if description:
                 parts.append(ui.p(description, class_="bp-help-description"))
 
-            # YAML example code block (copy-paste snippet for manifest authors)
+            # YAML example code block (copy-paste snippet for data analysis recipe authors)
             if yaml_example:
                 parts.append(
                     ui.tags.pre(yaml_example, class_="bp-help-docstring bp-help-yaml-example")
@@ -1161,7 +1275,7 @@ class WrangleStudio:
             if not cy_json:
                 return ui.div(
                     ui.p("No Blueprint Lineage Loaded.", class_="text-muted fst-italic"),
-                    ui.p("Select a project to view its TubeMap.", class_="small text-muted"),
+                    ui.p("Select a data analysis recipe to view its TubeMap.", class_="small text-muted"),
                     class_="d-flex flex-column align-items-center justify-content-center h-100"
                 )
 
@@ -1193,13 +1307,20 @@ class WrangleStudio:
 
         # ── [ADR-040] Lineage Contract Viewer render functions ────────────────
 
-        _TYPE_BADGE = {
-            "categorical": ("bg-primary", "CAT"),
-            "numeric":     ("bg-success", "NUM"),
-            "string":      ("bg-secondary", "STR"),
-            "boolean":     ("bg-warning text-dark", "BOOL"),
-            "date":        ("bg-info text-dark", "DATE"),
-        }
+        def _type_badge(ftype):
+            """The badge of a Polars dtype name (recipe format 1: `Int64`, `Float64`, `String`, `Categorical`, `Date`, ...)."""
+            name = ftype.lower()
+            if name.startswith(("int", "uint", "float", "decimal")):
+                return ("bg-success", "NUM")
+            if name in ("categorical", "enum"):
+                return ("bg-primary", "CAT")
+            if name == "string":
+                return ("bg-secondary", "STR")
+            if name == "boolean":
+                return ("bg-warning text-dark", "BOOL")
+            if name in ("date", "datetime", "time", "duration"):
+                return ("bg-info text-dark", "DATE")
+            return ("bg-light text-dark border", ftype.upper() or "?")
 
         def _field_card(slug, meta):
             """Render one field as a compact info card showing all metadata."""
@@ -1207,10 +1328,10 @@ class WrangleStudio:
                 meta = {"type": str(meta) if meta else "?"}
 
             ftype = meta.get("type", meta.get("dtype", "")).lower()
-            badge_cls, badge_text = _TYPE_BADGE.get(ftype, ("bg-light text-dark border", ftype.upper() or "?"))
-            label       = meta.get("label", "")
+            badge_cls, badge_text = _type_badge(ftype)
+            label       = meta.get("ui_label", "")
             orig        = meta.get("original_name", "")
-            is_pk       = meta.get("is_primary_key", False)
+            is_pk       = meta.get("is_entity_id", False)
             description = meta.get("description", "")
 
             # Header row: slug + type badge + PK marker
@@ -1297,12 +1418,10 @@ class WrangleStudio:
 
             legacy_warning = ui.div()
             if is_legacy:
+                # The old "Fix Format" button rewrote fields into the old type names. Format 0 recipes are converted
+                # by the migration tool (`assets/scripts/migrate_recipe_format.py`), not in the form.
                 legacy_warning = ui.div(
-                    ui.span("⚠️ Legacy format. ", class_="me-2"),
-                    ui.input_action_button(
-                        "btn_normalize_fields", "⚙️ Fix Format",
-                        class_="btn btn-sm btn-warning py-0 px-2"
-                    ),
+                    ui.span("Legacy format: convert the recipe with assets/scripts/migrate_recipe_format.py.", class_="me-2"),
                     class_="alert alert-warning small py-1 px-2 mb-2 d-flex align-items-center"
                 )
 
@@ -1315,10 +1434,6 @@ class WrangleStudio:
                 legacy_warning,
                 *cards,
             )
-
-        # Keep _fields_table as alias for backward compat with assembly accordion
-        def _fields_table(fields, slot_name="fields"):
-            return _fields_cards(fields, slot_name)
 
         @output
         @render.ui
@@ -1333,9 +1448,9 @@ class WrangleStudio:
                 role = info.get("role", "unknown")
                 schema_id = info.get("schema_id", "")
                 role_colors = {
-                    "input_fields": "primary", "output_fields": "success",
+                    "input_fields": "primary",
                     "wrangling": "warning", "join": "info",
-                    "plot_wrangling": "warning", "plot_spec": "secondary",
+                    "plot_spec": "secondary",
                 }
                 return ui.div(
                     ui.span("Lineage Rail", class_="fw-bold me-2 small text-muted"),
@@ -1345,14 +1460,14 @@ class WrangleStudio:
                 )
 
             role_colors = {
-                "input_fields": "#345beb", "output_fields": "#10a395",
+                "input_fields": "#345beb",
                 "wrangling": "#ffc107", "join": "#0dcaf0",
-                "plot_wrangling": "#fd7e14", "plot_spec": "#6c757d",
+                "plot_spec": "#6c757d",
             }
             role_icons = {
-                "input_fields": "📥", "output_fields": "📤",
+                "input_fields": "📥",
                 "wrangling": "⚙️", "join": "🔗",
-                "plot_wrangling": "🔧", "plot_spec": "📊",
+                "plot_spec": "📊",
             }
             nodes_ui = []
             for i, node in enumerate(chain):
@@ -1409,8 +1524,6 @@ class WrangleStudio:
             role = info.get("role", "") if info else ""
             if role == "join":
                 label = "Ingredients"
-            elif role == "plot_wrangling":
-                label = "Join Output (Input)"
             else:
                 label = "Upstream Contract"
             return ui.span(label)
@@ -1480,8 +1593,8 @@ class WrangleStudio:
                     )
                 )
 
-            # Inline wrangling indicator
-            wrangling_slot = info.get("wrangling")
+            # Inline wrangling indicator: the tier 1 of the table or join is written in the recipe, not in a file
+            wrangling_slot = info.get("tier1")
             if isinstance(wrangling_slot, dict) and "inline" in wrangling_slot:
                 parts.append(
                     ui.div(
@@ -1489,29 +1602,6 @@ class WrangleStudio:
                         class_="mt-1"
                     )
                 )
-
-            # Plot spec: show pre_plot_wrangling status
-            if role == "plot_spec":
-                has_pre_wrn = isinstance(wrangling_slot, str)  # str = rel_path = file exists
-                if has_pre_wrn:
-                    parts.append(
-                        ui.div(
-                            ui.span("🔧 Pre-plot wrangling linked",
-                                    class_="small text-success"),
-                            class_="mt-1"
-                        )
-                    )
-                else:
-                    parts.append(
-                        ui.div(
-                            ui.input_action_button(
-                                "btn_add_plot_wrangling",
-                                "➕ Add plot wrangling",
-                                class_="btn btn-sm btn-outline-warning mt-1"
-                            ),
-                            class_="mt-1"
-                        )
-                    )
 
             return ui.div(*parts, class_="p-2")
 
@@ -1522,8 +1612,6 @@ class WrangleStudio:
             role = info.get("role", "") if info else ""
             if role in ("input_fields", "wrangling", "join"):
                 label = "Output Fields"
-            elif role == "plot_wrangling":
-                label = "→ Plot Spec (Terminal)"
             else:
                 label = "Downstream Contract"
             return ui.span(label)
@@ -1617,95 +1705,7 @@ class WrangleStudio:
                             )
                         )
 
-            # BP-FWD-HINT-1: Forward propagation hint — which downstream contracts
-            # would drop this field if it were added/renamed at the current tier?
-            manifest_path = self.active_manifest_path.get()
-            if (up_found or down_found) and manifest_path and chain:
-                try:
-                    from blueprint_arch.manifest_navigator import build_sibling_map as _bsm
-                    ctx = _bsm(manifest_path)
-                    active_idx = next(
-                        (i for i, n in enumerate(chain) if n.get("is_active")), None
-                    )
-                    fwd_warnings = []
-                    if active_idx is not None:
-                        for node in chain[active_idx + 1:]:
-                            node_rel = node.get("rel", "")
-                            entry = ctx.get(node_rel, {})
-                            sib = entry.get("siblings", {})
-                            if not isinstance(sib, dict):
-                                continue
-                            out_slot = sib.get("output_fields")
-                            if not out_slot:
-                                continue
-                            # Check inline final_contract
-                            if isinstance(out_slot, dict) and "inline" in out_slot:
-                                contract_fields = {
-                                    k.lower() for k in out_slot["inline"]
-                                }
-                                if query not in contract_fields:
-                                    fwd_warnings.append(
-                                        f"{node.get('label', node_rel)} — inline contract does not include '{query}'"
-                                    )
-                            elif isinstance(out_slot, str):
-                                # Explicit file — can't load here without inc_map, flag as "check manually"
-                                fwd_warnings.append(
-                                    f"{node.get('label', node_rel)} — has explicit output_fields file (verify '{query}' is listed)"
-                                )
-
-                    if fwd_warnings:
-                        rows.append(
-                            ui.div(
-                                ui.tags.hr(),
-                                ui.div(
-                                    ui.tags.span("Forward impact", class_="badge bg-danger me-2"),
-                                    "These downstream contracts will drop this field unless updated:",
-                                    class_="small fw-bold mb-1"
-                                ),
-                                *[
-                                    ui.div(
-                                        ui.tags.span("Update needed", class_="badge bg-warning text-dark me-2"),
-                                        w,
-                                        class_="small mb-1"
-                                    )
-                                    for w in fwd_warnings
-                                ],
-                                class_="mt-2"
-                            )
-                        )
-                    else:
-                        rows.append(
-                            ui.div(
-                                ui.tags.hr(),
-                                ui.div(
-                                    ui.tags.span("Forward clear", class_="badge bg-success me-2"),
-                                    f"No downstream contract explicitly excludes '{query}'.",
-                                    class_="small"
-                                ),
-                                class_="mt-2"
-                            )
-                        )
-                except Exception:
-                    pass
-
             return ui.div(*rows, class_="mt-2 p-1")
-
-        @reactive.Effect
-        @reactive.event(input.btn_add_plot_wrangling)
-        def handle_add_plot_wrangling():
-            """Inform the user how to scaffold a pre_plot_wrangling file.
-            Full scaffolding (Phase 18-D complete) will auto-create the file and
-            insert the pre_plot_wrangling: !include key into the manifest plot block.
-            """
-            info = self.active_component_info.get()
-            schema_id = info.get("schema_id", "this plot") if info else "this plot"
-            ui.notification_show(
-                f"To add plot wrangling for '{schema_id}': create a wrangling YAML "
-                f"and add 'pre_plot_wrangling: !include <path>' to its plot block in "
-                f"the master manifest. Then reload the manifest.",
-                type="message",
-                duration=8
-            )
 
         @reactive.Effect
         @reactive.event(input.lineage_node_rel)
@@ -1751,8 +1751,8 @@ class WrangleStudio:
             if not isinstance(yaml_obj, dict):
                 # File is a plain list or scalar — show as raw YAML
                 return ui.tags.pre(
-                    yaml.dump(yaml_obj, default_flow_style=False,
-                              allow_unicode=True),
+                    yaml.safe_dump(yaml_obj, default_flow_style=False,
+                              sort_keys=False, allow_unicode=True),
                     style="background:#1e1e2e;color:#cdd6f4;padding:15px;"
                           "border-radius:6px;overflow:auto;max-height:600px;"
                           "font-size:0.82rem;white-space:pre-wrap;"
@@ -1767,8 +1767,8 @@ class WrangleStudio:
                 is_collection = isinstance(val, (dict, list))
                 icon = "📂" if is_collection else "🔑"
                 val_yaml = (
-                    yaml.dump(val, default_flow_style=False,
-                              allow_unicode=True)
+                    yaml.safe_dump(val, default_flow_style=False,
+                              sort_keys=False, allow_unicode=True)
                     if is_collection else str(val)
                 )
                 panels.append(
@@ -1799,15 +1799,15 @@ class WrangleStudio:
         def bp_yaml_escape_ui():
             """YAML escape hatch (BP-ESCAPE-1).
 
-            Read-only pre block for all blueprint_enabled personas.
-            Editable textarea + Save when manifest_edit_enabled is true.
+            Read-only pre block for all blueprint_enabled app features files.
+            Editable textarea + Save when data_analysis_recipe_edit_enabled is true.
             """
             raw = self.active_raw_yaml.get()
-            editable = bootloader is not None and bootloader.is_enabled("manifest_edit_enabled")
+            editable = bootloader is not None and bootloader.is_enabled("data_analysis_recipe_edit_enabled")
 
             if not raw:
                 return ui.div(
-                    ui.p("No manifest loaded. Select a manifest in the left panel first.",
+                    ui.p("No data analysis recipe loaded. Select a data analysis recipe in the left panel first.",
                          class_="text-muted small fst-italic"),
                     class_="bp-escape-container p-2"
                 )
@@ -1831,6 +1831,10 @@ class WrangleStudio:
                         "Save & Re-parse",
                         class_="btn btn-primary btn-sm w-100 mt-2"
                     ),
+                    # ADR-079/ADR-094 (PIPELINE-ERROR-WIRE-2): the parse error's structured
+                    # detection + fix text, rendered inline instead of console-only.
+                    render_blueprint_inline(self.inline_errors.get().get("yaml_hatch"))
+                    if self.inline_errors.get().get("yaml_hatch") else ui.div(),
                     class_="bp-escape-container p-2"
                 )
 
@@ -1931,46 +1935,6 @@ class WrangleStudio:
                 )
             return ui.div(*ui_nodes)
 
-    def _parse_fields_safe(self, fields):
-        """Safely normalises input_fields/output_fields from either dict or list format.
-        Returns (rows: list[dict], is_legacy: bool).
-        is_legacy=True when the file uses a non-standard dict format (simple or rich).
-        Standard format is a list [{name, dtype, description}].
-        """
-        is_legacy = False
-        if isinstance(fields, dict):
-            if not fields:
-                return [], False
-            is_legacy = True
-            rows = []
-            for k, v in fields.items():
-                if isinstance(v, dict):
-                    # Rich metadata: {original_name, type/dtype, label, ...}
-                    rows.append({
-                        "field": k,
-                        "type": v.get("type", v.get("dtype", "?")),
-                        "description": v.get("label", v.get("description", ""))
-                    })
-                else:
-                    rows.append({"field": k, "type": str(v), "description": ""})
-        elif isinstance(fields, list):
-            rows = []
-            for item in fields:
-                if isinstance(item, dict):
-                    rows.append({
-                        "field": item.get("name", item.get("field", "?")),
-                        "type": item.get("dtype", item.get("type", "?")),
-                        "description": item.get("description", ""),
-                    })
-                else:
-                    # Scalar string — legacy flat list
-                    rows.append(
-                        {"field": str(item), "type": "?", "description": ""})
-                    is_legacy = True
-        else:
-            rows = []
-        return rows, is_legacy
-
     def _render_yaml_tree(self, yaml_obj, path="root"):
         """Recursively renders a YAML dict as nested Bootstrap accordion panels.
         Uses full key-path hashing to guarantee globally unique DOM IDs."""
@@ -2028,8 +1992,8 @@ class WrangleStudio:
         """
         upstream = self.active_upstream.get()
         cols: dict = {}
-        _NUMERIC = {"numeric", "float", "int", "float64", "int64", "int32",
-                    "float32", "integer", "number"}
+        def _is_numeric(dtype):
+            return str(dtype).lower().startswith(("int", "uint", "float", "decimal"))
 
         if isinstance(upstream, dict):
             for name, props in upstream.items():
@@ -2037,13 +2001,13 @@ class WrangleStudio:
                     dtype = str(props.get("type") or props.get("dtype", "string")).lower()
                 else:
                     dtype = "string"
-                cols[name] = "numeric" if dtype in _NUMERIC else "categorical"
+                cols[name] = "numeric" if _is_numeric(dtype) else "categorical"
         elif isinstance(upstream, list):
             for item in upstream:
                 if isinstance(item, dict):
                     name = item.get("name") or item.get("field", "?")
                     dtype = str(item.get("type") or item.get("dtype", "string")).lower()
-                    cols[name] = "numeric" if dtype in _NUMERIC else "categorical"
+                    cols[name] = "numeric" if _is_numeric(dtype) else "categorical"
                 elif isinstance(item, str):
                     cols[item] = "categorical"
         return cols
@@ -2212,13 +2176,13 @@ class WrangleStudio:
                 )
 
             elif widget_type == "color":
-                # BP-COLOR-1/2: composite color widget with project palette support
+                # BP-COLOR-1/2: composite color widget with deployment palette support
                 # Sub-IDs follow the pattern bp_form_{param_key}_*
                 mode_id = f"bp_form_{param_key}_mode"      # column | literal
                 col_id = f"bp_form_{param_key}_col"        # column selector
-                lit_mode_id = f"bp_form_{param_key}_lmode" # palette | project | custom
+                lit_mode_id = f"bp_form_{param_key}_lmode" # palette | deployment | custom
                 palette_id = f"bp_form_{param_key}_palette"
-                project_palette_id = f"bp_form_{param_key}_project_palette"
+                deployment_palette_id = f"bp_form_{param_key}_deployment_palette"
                 hex_id = f"bp_form_{param_key}_hex"
 
                 # Runtime matplotlib palette names (authoritative)
@@ -2230,11 +2194,11 @@ class WrangleStudio:
                     "Set1", "Set2", "Set3", "Paired", "Dark2", "Accent",
                 ]
 
-                # Project palettes from deployment registry (BP-COLOR-2)
-                _project_palettes = {}
+                # Deployment palettes from deployment registry (BP-COLOR-2)
+                _deployment_palettes = {}
                 if self._bootloader is not None:
-                    _project_palettes = self._bootloader.get_palettes()
-                _has_project_palettes = bool(_project_palettes)
+                    _deployment_palettes = self._bootloader.get_palettes()
+                _has_deployment_palettes = bool(_deployment_palettes)
 
                 cat_cols = [k for k, v in upstream_cols.items()
                             if v == "categorical"]
@@ -2246,9 +2210,9 @@ class WrangleStudio:
                     cur_col = current_val.get("column", cat_cols[0])
                     cur_lmode = current_val.get("literal_mode", "palette")
                     cur_palette = current_val.get("palette", _LIB_PALETTES[0])
-                    cur_project_palette = current_val.get(
-                        "project_palette",
-                        next(iter(_project_palettes), "")
+                    cur_deployment_palette = current_val.get(
+                        "deployment_palette",
+                        next(iter(_deployment_palettes), "")
                     )
                     cur_hex = current_val.get("hex", "#345beb")
                 elif isinstance(current_val, str) and current_val in upstream_cols:
@@ -2256,38 +2220,38 @@ class WrangleStudio:
                     cur_col = current_val
                     cur_lmode = "palette"
                     cur_palette = _LIB_PALETTES[0]
-                    cur_project_palette = next(iter(_project_palettes), "")
+                    cur_deployment_palette = next(iter(_deployment_palettes), "")
                     cur_hex = "#345beb"
                 else:
                     top_mode = "literal"
                     cur_col = cat_cols[0]
                     cur_lmode = "palette"
                     cur_palette = _LIB_PALETTES[0]
-                    cur_project_palette = next(iter(_project_palettes), "")
+                    cur_deployment_palette = next(iter(_deployment_palettes), "")
                     cur_hex = str(current_val or "#345beb")
 
-                # Build source radio choices: "project" only when palettes are defined
+                # Build source radio choices: "deployment" only when palettes are defined
                 _lmode_choices = {"palette": "Palette library"}
-                if _has_project_palettes:
-                    _lmode_choices["project"] = "Project palette"
+                if _has_deployment_palettes:
+                    _lmode_choices["deployment"] = "Deployment palette"
                 _lmode_choices["custom"] = "Custom hex"
 
-                # Project palette selector (inside literal mode conditional)
-                if _has_project_palettes:
-                    _project_palette_names = list(_project_palettes.keys())
-                    _project_palette_widget = ui.panel_conditional(
-                        f"input['{lit_mode_id}'] === 'project'",
+                # Deployment palette selector (inside literal mode conditional)
+                if _has_deployment_palettes:
+                    _deployment_palette_names = list(_deployment_palettes.keys())
+                    _deployment_palette_widget = ui.panel_conditional(
+                        f"input['{lit_mode_id}'] === 'deployment'",
                         ui.input_select(
-                            project_palette_id, "Project palette",
-                            choices={p: p for p in _project_palette_names},
-                            selected=(cur_project_palette
-                                      if cur_project_palette in _project_palettes
-                                      else _project_palette_names[0])
+                            deployment_palette_id, "Deployment palette",
+                            choices={p: p for p in _deployment_palette_names},
+                            selected=(cur_deployment_palette
+                                      if cur_deployment_palette in _deployment_palettes
+                                      else _deployment_palette_names[0])
                         )
                     )
                 else:
-                    # No project palettes — placeholder slot kept for layout stability
-                    _project_palette_widget = ui.span("")
+                    # No deployment palettes — placeholder slot kept for layout stability
+                    _deployment_palette_widget = ui.span("")
 
                 elem = ui.div(
                     ui.p(label, class_="fw-bold small mb-1"),
@@ -2315,7 +2279,7 @@ class WrangleStudio:
                                 choices=_lmode_choices,
                                 selected=cur_lmode, inline=True
                             ),
-                            _project_palette_widget,
+                            _deployment_palette_widget,
                             ui.panel_conditional(
                                 f"input['{lit_mode_id}'] === 'palette'",
                                 ui.input_select(
@@ -2334,6 +2298,17 @@ class WrangleStudio:
                             ),
                         )
                     ),
+                )
+
+            elif widget_type in ("list", "mapping", "any"):
+                # A list, a mapping or a value of any form is typed as one line of YAML and saved as that value
+                # (blueprint_arch.widget_text); a string widget would save the text as a string.
+                from blueprint_arch.widget_text import value_to_text
+                elem = ui.input_text_area(
+                    input_id, label,
+                    value=value_to_text(param_def, current_val),
+                    placeholder=param_def.get("hint", ""),
+                    rows=2,
                 )
 
             else:  # "string" default

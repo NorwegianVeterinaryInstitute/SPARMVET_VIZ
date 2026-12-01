@@ -2,6 +2,10 @@
 # provides: app_ui (Shiny UI definition, page_fillable layout)
 # consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes
 # consumes: app/src/www/bp_expr_editor.js (BP-EXPR-EDITOR-1, included via ui.tags.script)
+# consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
+# consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
+# consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/step_bar.js (the switch of the step bar), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
+# consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths)
 # consumed_by: app.src.main
 # doc: ADR-027, ADR-029a, ADR-030, ADR-039, ADR-052
 # @end_deps
@@ -9,24 +13,48 @@
 from pathlib import Path
 from shiny import ui
 from app.src.bootloader import bootloader
+from app.modules import frame_widths
 
 print("--- LOADING UI VERSION V5.1 (Aggressive Centering) ---")
 # 1. System Aesthetics (ADR-027, ADR-030)
-# Base theme is always injected first.  If the persona points to a different
+# Base theme is always injected first.  If the app features points to a different
 # CSS file it is injected as a second <style> block so it only needs overrides
 # — no @import required (which wouldn't resolve when injected as a string).
 _BASE_THEME = Path("config/ui/theme.css")
 _base_css = _BASE_THEME.read_text(encoding="utf-8")
-_persona_theme_path = bootloader.get_theme_css_path()
-_persona_extra_css = (
-    _persona_theme_path.read_text(encoding="utf-8")
-    if _persona_theme_path.resolve() != _BASE_THEME.resolve()
+_app_features_theme_path = bootloader.get_theme_css_path()
+_app_features_extra_css = (
+    _app_features_theme_path.read_text(encoding="utf-8")
+    if _app_features_theme_path.resolve() != _BASE_THEME.resolve()
     else ""
 )
 
 
+_WWW_DIR = Path(__file__).parent / "www"
+
+
+def _versioned(served_path: str) -> str:
+    """Append ?v=<mtime> to a /-rooted static asset path served from app/src/www/.
+
+    Issue #37 (Eve): an edited first-party or vendored script kept running the
+    old version after a hard refresh — Shiny's static_assets mount serves the current
+    file from disk every request, but the browser can still treat the URL itself as
+    cacheable. Appending the file's own mtime makes the URL change whenever the file
+    does, forcing a real fetch — no cache-busting needed when nothing changed either.
+    Falls back to the bare path if the file can't be stat'd (e.g. missing at import
+    time) rather than raising — a missing script is a 404 either way.
+    """
+    local_path = _WWW_DIR / served_path.lstrip("/")
+    try:
+        mtime = int(local_path.stat().st_mtime)
+    except OSError:
+        return served_path
+    sep = "&" if "?" in served_path else "?"
+    return f"{served_path}{sep}v={mtime}"
+
+
 def _resolve_logo_src(logo_url: str) -> str:
-    """Return a usable <img src> value for logo_url from persona config.
+    """Return a usable <img src> value for logo_url from app features config.
 
     Remote URLs (http/https) are returned as-is.
     Local paths are read from disk and returned as a base64 data URI so no
@@ -46,21 +74,65 @@ def _resolve_logo_src(logo_url: str) -> str:
     b64 = base64.b64encode(p.read_bytes()).decode()
     return f"data:{mime};base64,{b64}"
 
+def export_ready_script_tags() -> list:
+    """The script of the Export button, only where the Export panel can exist (ADR-071 rule 2: positive inclusion).
+
+    The script reads the panel that export_enabled gates; loading it elsewhere would put code on a page that has no
+    such panel.
+    """
+    if not bootloader.is_enabled("export_enabled"):
+        return []
+    return [ui.tags.script(src=_versioned("/export_ready.js"))]
+
+
+def panel_widths_script_tags() -> list:
+    """The drag of the side panels: limit, keep and restore the widths in the browser (D-0381, D-0382, D-0384). The numbers come from
+    `app/modules/frame_widths.py` as data attributes of a hidden element, never from a string built into a style."""
+    return [ui.tags.script(src=_versioned("/panel_widths.js"))]
+
+
+def panel_widths_data() -> object:
+    """The hidden element that carries the numbers of `panel_widths_script_tags` (in the body: a head cannot hold a div)."""
+    return ui.div(id="spv_frame_widths", hidden=True, **frame_widths.data_attributes())
+
+
+def gallery_script_tags() -> list:
+    """The script of the Gallery filter groups, only where the Gallery can exist (ADR-071 rule 2: positive inclusion)."""
+    if not bootloader.is_enabled("gallery_enabled"):
+        return []
+    return [ui.tags.script(src=_versioned("/gallery_select_all.js"))]
+
+
 app_ui = ui.page_fillable(
     ui.head_content(
         ui.tags.style(_base_css),
-        *([ui.tags.style(_persona_extra_css)] if _persona_extra_css else []),
+        *([ui.tags.style(_app_features_extra_css)] if _app_features_extra_css else []),
         # Vendored locally — air-gap / restricted-network safe (DEPLOY-CDN-1).
         # Source: app/src/www/vendor/ — pinned versions, no CDN dependency.
         ui.tags.link(
-            rel="stylesheet", href="/vendor/bootstrap-icons.css"),
+            rel="stylesheet", href=_versioned("/vendor/bootstrap-icons.css")),
         # [BP-EXPR-EDITOR-1] Expression widget column autocomplete — vanilla JS, no CDN.
-        ui.tags.script(src="/bp_expr_editor.js"),
+        # Cache-busted by mtime (issue #37) so an edit during development is always
+        # picked up on reload, without needing "Disable cache" in DevTools.
+        ui.tags.script(src=_versioned("/bp_expr_editor.js")),
+        # [D-0270] Export button is ready only when the server holds the values on the screen — vanilla JS, no CDN.
+        *export_ready_script_tags(),
+        # [GALLERY-CHECK-1] "Select all" of a Gallery filter group is done in the page, not by a server answer that can arrive late.
+        *gallery_script_tags(),
+        *panel_widths_script_tags(),
+        # the "All rows" switch of the data preview sits in a panel header: its click must not fold the panel
+        ui.tags.script(src=_versioned("/preview_switch.js")),
+        # the places of the audit dialog as the path of the lineage; the places that follow from a ticked place are derived (greyed)
+        # the lineage panel of HOME in Audit mode: the list and the map of dots to choose the place of an audit step (D-0629, D-0634)
+        ui.tags.script(src=_versioned("/lineage_view.js")),
+        # the line "Counting the rows each place loses..." at the click on Try (FLOW-1): the server cannot show a line while it works
+        ui.tags.script(src=_versioned("/trial_counting.js")),
+        ui.tags.script(src=_versioned("/step_bar.js")),
         # [ADR-039] Cytoscape.js Tube-Map Integration (replaces Mermaid + svg-pan-zoom)
         # Cytoscape core + dagre layout plugin for ranked-LR hierarchical DAG.
-        ui.tags.script(src="/vendor/cytoscape.min.js"),
-        ui.tags.script(src="/vendor/dagre.min.js"),
-        ui.tags.script(src="/vendor/cytoscape-dagre.js"),
+        ui.tags.script(src=_versioned("/vendor/cytoscape.min.js")),
+        ui.tags.script(src=_versioned("/vendor/dagre.min.js")),
+        ui.tags.script(src=_versioned("/vendor/cytoscape-dagre.js")),
         ui.tags.script("""
 // ── [ADR-039] Cytoscape TubeMap Bridge ──────────────────────────────────────
 //
@@ -277,7 +349,7 @@ window.cyFit     = cyFit;
         """)
     ),
 
-    # Optional persona banner — logo + title injected from ui_banner key in persona template
+    # Optional deployment banner: logo, ui_label and description from branding.banner of the deployment file
     *([ui.div(
         *([ui.tags.img(
             src=_resolve_logo_src(bootloader.get_ui_banner().get("logo_url", "")),
@@ -285,15 +357,17 @@ window.cyFit     = cyFit;
             alt="Logo",
         )] if _resolve_logo_src(bootloader.get_ui_banner().get("logo_url", "")) else []),
         *([ui.tags.span(
-            bootloader.get_ui_banner()["title"],
+            bootloader.get_ui_banner()["ui_label"],
             class_="sparmvet-banner-title",
-        )] if bootloader.get_ui_banner().get("title") else []),
+        )] if bootloader.get_ui_banner().get("ui_label") else []),
         *([ui.tags.span(
-            bootloader.get_ui_banner()["subtitle"],
+            bootloader.get_ui_banner()["description"],
             class_="sparmvet-banner-subtitle",
-        )] if bootloader.get_ui_banner().get("subtitle") else []),
+        )] if bootloader.get_ui_banner().get("description") else []),
         class_="sparmvet-banner",
     )] if bootloader.get_ui_banner() else []),
+
+    panel_widths_data(),
 
     # 3-Zone Shell (ADR-029a)
     ui.layout_sidebar(
@@ -312,15 +386,18 @@ window.cyFit     = cyFit;
                 class_="h-100 w-100 d-flex flex-column"
             ),
             class_="sidebar-content p-0",
-            width="340px",
+            width=frame_widths.css_width(frame_widths.LEFT),
             id="nav_sidebar"
         ),
         # 3. Right sidebar — excluded from DOM when not visible (ADR-073).
         # Structural exclusion (not CSS hide) so the center column fills full width.
-        # Visibility is driven by workspaces.home.right_sidebar.visible in persona template;
+        # Visibility is driven by workspaces.home.right_sidebar.visible in app features file;
         # replacing the prior t3_sandbox_enabled flag check (ADR-053 violation, task 25-O).
         (
             ui.div(
+                # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
+                ui.output_ui("id_warning_ui"),
+                ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                 ui.output_ui("dynamic_tabs"),
                 class_="central-theater p-0 bg-transparent h-100",
                 id="main_layout_inner",
@@ -332,11 +409,15 @@ window.cyFit     = cyFit;
                     ui.output_ui("right_sidebar_content_ui"),
                     id="audit_sidebar",
                     bg="#c0c0c0",
-                    width="340px",
-                    position="right"
+                    width=frame_widths.css_width(frame_widths.RIGHT),
+                    position="right",
+                    # HOME starts in Exploration: closed; the server opens it with the mode (D-0375, D-0385)
+                    open="closed"
                 ),
                 # 2. Central Theater (Center)
                 ui.div(
+                    ui.output_ui("id_warning_ui"),
+                    ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                     ui.output_ui("dynamic_tabs"),
                     class_="central-theater p-0 bg-transparent h-100"
                 ),

@@ -2,11 +2,15 @@
 
 > **Vocabulary note (ADR-088, 2026-11-05):** in older entries below, "persona" means what is now called the **app features template** (the file in `config/ui/templates/` that switches features on or off), and "connector" or "profile" means the **deployment profile**. These entries are history and keep their original wording. "Persona" for an AI agent role (`@dasharch`, `@bioscientist`) is unchanged and is called "AI agent persona" where it could be confused.
 
+> **Vocabulary note (ADR-091, 2026-11-07):** the final names replace those of ADR-088. Old word -> new word: persona / app features template / `SPARMVET_PERSONA` -> **app features** / `SPARMVET_APP_FEATURES` (files in `config/app_features/`, switches called flags); deployment profile / connector config / `SPARMVET_PROFILE` -> **deployment** / `SPARMVET_DEPLOYMENT`; manifest -> **data analysis recipe** / `SPARMVET_DATA_ANALYSIS_RECIPE` (folder `config/data_analysis_recipes/`, `join_manifests` -> `joins`, `recipe:` step list -> `steps:`); recipe in its other meanings -> audit steps (T3), example (gallery), id transformation (id reconciliation). Entries below keep the words of their time.
+
 # Last Updated: 2026-04-23 (Session 3) by @dasharch
 >
 > all paths must be provided relative to the project root. Absolute paths or symlinks are not allowed.
 
-## ADR 001: Decorator-Based Action Registry
+## ADR-001: Decorator-Based Action Registry
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the rule "all registered actions MUST support a `columns` argument" no longer holds: a `polars_` action takes the Polars parameter names (ADR-100, DEC32), `modif_` and `step_` actions take one name per role, ~~`column` for one input column~~ **[corrected 2026-11-14 after review: `column` or `columns` for one input column is OPEN, see ADR-100 point 8; the code uses `column`]** (ADR-100 point 8, DEC15, DEC39); column-name aliases are removed (DEC14). The decorator registry stays.
 
 **Status:** IMPLEMENTED
 **Context:** The Transformer module required a way to execute declarative YAML-based wrangling rules without a monolithic `registry.py`.
@@ -18,7 +22,9 @@
 - **Multi-Column Support:** All registered actions MUST support a `columns` argument that accepts either a single string or a List[str].
 - **Polars Implementation:** Actions must use `pl.col(columns)` to enable parallel execution across the target list.
 
-## ADR 002: Tidy Data Contract (Long Format)
+## ADR-002: Tidy Data Contract (Long Format)
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** `derive_categories` is removed **[from the code only; Eve has not confirmed the removal, OPEN, see ADR-100 point 7; corrected 2026-11-14 after review]** and `split_and_explode` is replaced by Polars actions (ADR-100 point 7, 2026-11-13). The tidy-data rule stays.
 
 **Status:** ENFORCED
 **Context:** Multi-species dashboards with variable gene counts (AMR) require a data format that remains stable even if species columns change.
@@ -26,7 +32,7 @@
 
 - **Transformer Implementation:** Actions like `split_and_explode` and `derive_categories` are designed specifically to operate on or produce long-format Polars LazyFrames.
 
-## ADR 003: "Thin" Shiny Frontend & Project-Agnostic Mandate
+## ADR-003: "Thin" Shiny Frontend & Project-Agnostic Mandate
 
 **Status:** IMPLEMENTED (April 9, 2026)
 **Context:** Heavy data processing (Polars) should not slow down the UI rendering, and the system must be applicable to any project schema.
@@ -35,7 +41,9 @@
 - **Rule:** No raw data wrangling or complex plotting logic allowed inside the `server.py` reactive blocks; all logic must be deferred to `libs/`.
 - **Agnostic Mandate:** The system MUST NOT assume domain-specific column names (e.g., 'species', 'sample_id'). All UI elements and logic chains must derive their structure from manifest introspection (**ADR-004**) or Polars schema discovery (**ADR-029b**).
 
-## ADR 004: YAML-Only Configuration & Registry Recognition
+## ADR-004: YAML-Only Configuration & Registry Recognition
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** "prefer the key `columns: []`" is replaced by the parameter rules of ADR-100 (DEC14, DEC15, DEC32, DEC39; `column` or `columns` for one input column is OPEN, ADR-100 point 8). YAML-only configuration and registry recognition stay.
 
 **Status:** ENFORCED
 **Context:** The "Four-Pillar Strategy" originally mentioned JSON Schema, but the current code architecture is strictly **YAML-driven**.
@@ -45,20 +53,20 @@
 - **Mapping**: The YAML `action` key acts as the look-up token. There is no intermediate JSON schema; the YAML is parsed directly into Python dictionaries for processing.
 - **Manifest Schema:** The YAML `wrangling` block for any action should prefer the key `columns: []` to allow batch processing.
 
-## ADR 005: Universal Wrangler Runner
+## ADR-005: Universal Wrangler Runner
 
 - **Agnostic Logic:** `libs/transformer/tests/debug_wrangler.py` must not contain decorator-specific hardcoding.
 - **Dynamic Dispatch:** It must initialize the `DataWrangler`, parse the provided `--manifest`, and apply whatever rules are defined therein to the `--data` TSV.
 - **CLI Standard:** It must always support `--data`, `--manifest`, and `--output` arguments via `argparse` to ensure manual reproducibility.
 
-## ADR 006: Asset-Driven Prototyping Strategy
+## ADR-006: Asset-Driven Prototyping Strategy
 
 **Status:** DEPRECATED (Moved to ADR-032)
 **Context:** For the "Walking Skeleton" to be interactive without real Galaxy data, we required a robust synthetic data layer.
 **Decision:** Use the `./assets/` layer to drive the prototype lifecycle.
 **Note:** This strategy has been superseded by the "Library Autonomy" logic in ADR-032.
 
-## ADR 007: Minimal Dataset & Manual UI Deferral
+## ADR-007: Minimal Dataset & Manual UI Deferral
 
 **Status:** ENFORCED
 **Context:** To achieve a functional prototype by March 21st, we must reduce implementation debt.
@@ -68,7 +76,7 @@
 - **Manual UI Deferral**: The dashboard will initially support manual file loading and sidebar selection of synthetic assets, avoiding the immediate need for the BioBlend/Galaxy API Mode B.
 - **Pillar 4 Shift**: Formal JSON Schema validation is deferred in favor of direct YAML manifest interpretation.
 
-## ADR 008: Visualisation Library - Plotnine Primary
+## ADR-008: Visualisation Library - Plotnine Primary
 
 **Status:** ENFORCED
 **Context:** Previous ADR prioritized Plotly. After re-evaluating the "Artist" pillar, Plotnine is chosen for consistency with the Tidy data logic.
@@ -77,7 +85,9 @@
 - **Plotly Status**: Moved to **[DEFERRED]** list.
 - **Implementation**: Factory functions will return `ggplot` objects. Interactivity is sacrificed for Phase 1 to ensure standard "walking skeleton" data-visual flow.
 
-## ADR 009: Multi-Source Ingestion
+## ADR-009: Multi-Source Ingestion
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** never accepted; `join_on` is now `on` or `left_on`/`right_on`, `is_primary_key` is now `is_entity_id` (first `is_entity_key` in ADR-100, DEC13; renamed `is_entity_id` on 2026-11-23, D-0562, and the old name is refused with the new one), and an undeclared join key is refused (ADR-102, J10).
 
 **Status:** PROPOSED
 **Context:** Multi-species dashboards require combining core analytical data (e.g., ResFinder, MLST) with metadata and other additional datasets.
@@ -88,7 +98,7 @@
 - **Primary Key Rule:** The field referenced by `join_on` MUST be defined in the fields manifest with `is_primary_key: true`.
 - **Implementation:** The `DataWrangler` or an Orchestrator must loop through all defined sources, apply respective wrangling rules, and perform Polars-based joins before handing off to the visualization factory.
 
-## ADR 010: Polars as the Universal Engine
+## ADR-010: Polars as the Universal Engine
 
 **Status:** ENFORCED
 **Context:** To maintain scalability, the entire transformation chain must remain in **Polars**.
@@ -97,7 +107,7 @@
 - **Legacy Rule**: No Pandas calls allowed in `libs/transformer/` or `libs/ingestion/`.
 - **Hand-off Rule**: Conversion to Pandas is only permitted at the final moment inside the `viz_factory` for Plotnine compatibility.
 
-## ADR 011: Modular Monorepo & Independent Package Management
+## ADR-011: Modular Monorepo & Independent Package Management
 
 **Status:** ENFORCED
 **Context:** The project is a monorepo where each subdirectory in `libs/` and the main `app/` are designed to be independent Python packages.
@@ -116,7 +126,9 @@
 - **TYPE_CHECKING guard (clarified 2026-05-11):** A domain lib may reference another domain lib's type **for static analysis only** if guarded by `if TYPE_CHECKING:`. The annotated type must never be instantiated at runtime in the domain lib — the instance is injected by the Tier 3 orchestration layer (caller). Documented in `@deps` with `consumes_typeonly:` keyword. This is NOT a violation of the Clear Lines policy.
 - **Compliance status (2026-05-11):** All previously tracked violations resolved. `transformer→ingestion` was TYPE_CHECKING-only (not a runtime violation). All `"libs/utils"` pyproject entries corrected to `"utils"`.
 
-## ADR 012: Staged Data Assembly
+## ADR-012: Staged Data Assembly
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** never accepted as written; `join_on` is now `on` or `left_on`/`right_on` (ADR-102).
 
 **Status:** PROPOSED
 **Context:** Multi-source data ingestion and complex joins can lead to monolithic, hard-to-maintain code if handled within a single class.
@@ -131,7 +143,9 @@
   - Applying final cross-dataset wrangling rules (e.g., calculated fields across joined tables).
 - **Benefit:** Decouples cleaning logic from assembly logic, enabling independent testing and reuse of atomic wrangling actions.
 
-## ADR 013: Dual-Validation Manifests
+## ADR-013: Dual-Validation Manifests
+
+> **SUPERSEDED (ADR-100, decided 2026-11-13, DEC23 and DEC24, `recipe_format_spec.md` section 2.1):** `input_fields` is now the typed list of the columns that are read (strict import); `output_fields` and `final_contract` are removed and refused; the published columns are the last tier-1 step (`polars_select` or `polars_drop`). The text below is history.
 
 **Status:** ENFORCED
 **Context:** To maintain robust data lineage between raw ingestion and final presentation, we must track schema state at two distinct points.
@@ -142,7 +156,9 @@
 **Wrangling Rule:** The `wrangling` block remains the operational bridge between these two states.
 - **`input_fields`** -> **`wrangling`** -> **`output_fields`**.
 
-## ADR 014: Identity Logic for Wrangling
+## ADR-014: Identity Logic for Wrangling
+
+> **SUPERSEDED (ADR-100, decided 2026-11-13, DEC23 and DEC45; `recipe_format_spec.md` 7.3 and 7.5):** a missing `wrangling`, `wrangling: []` and a flat list are refused (check S06); an empty tier list (`tier1: []`) means "equal to the previous node"; `input_fields: {}` means every column of the file is read; `output_fields` is gone, so its identity rule is gone. The text below is history.
 
 **Status:** ENFORCED
 **Context:** Some reference datasets (e.g., APEC Virulence) should be imported "as-is" without transformations or column filtering.
@@ -155,7 +171,7 @@
 - **Implementation:** Codified in [Data Engine Protocol — §4 "The Manifest Data Contract"](./.claude/rules/rules_data_engine.md) (Identity Transformations section).
 - **The Contract Guard:** The `output_fields` block is a strict Polars `.select()` contract, protecting the `DataAssembler` from Column Drift.
 
-## ADR 015: Flexible Source Resolution (Manifest-First)
+## ADR-015: Flexible Source Resolution (Manifest-First)
 
 **Status:** IMPLEMENTED
 **Context:** Multi-source ingestion required explicit path resolution.
@@ -165,7 +181,7 @@
 - **Implementation:** Prototyped in `DataIngestor` and finalized via `wrangle_debug.py`.
 - **Reference:** See Section 3 (Manifest Data Contract) of the [Data Engine Protocol](./.claude/rules/rules_data_engine.md).
 
-## ADR 016: Package-First Authority (Editable Mode)
+## ADR-016: Package-First Authority (Editable Mode)
 
 **Status:** IMPLEMENTED
 **Context:** Fragmented library imports required a standard, reusable interface.
@@ -175,7 +191,9 @@
 - **Standard:** All execution locked to root `.venv` ([Runtime Environment — §1 & §5](./.claude/rules/rules_runtime_environment.md)).
 - **Execution:** Validated via `assets/scripts/wrangle_debug.py` acting as an orchestration layer.
 
-## ADR 018: Unified Transformer Model (Shared Registry)
+## ADR-018: Unified Transformer Model (Shared Registry)
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the example actions `strip_whitespace` and `split_column` no longer exist (ADR-100 points 6 and 7, DEC35, 2026-11-13). One shared registry stays.
 
 **Status:** IMPLEMENTED
 **Context:** The expansion from atomic cleaning (Layer 1) to multi-source assembly (Layer 2) required consistent transformation logic across both stages without code duplication.
@@ -185,7 +203,7 @@
 - **Homogeneity:** Any atomic decorator (e.g., `strip_whitespace`, `split_column`) is natively available as an operation within an assembly recipe.
 - **Benefit:** Simplifies library maintenance and ensures that "Wrangling" is treated as a single unified discipline across all pipeline layers.
 
-## ADR 019: Decorator-Based Plot Component Registry
+## ADR-019: Decorator-Based Plot Component Registry
 
 **Status:** PROPOSED
 **Context:** The Viz Factory requires a modular way to build plots without a monolithic plotting script.
@@ -195,7 +213,7 @@
 - **Categories:** Components are registered by type: `geoms`, `scales`, `themes`, `facets`, and `coords`.
 - **Benefits:** Allows the UI to dynamically list available "Plot Layers" for user selection.
 
-## ADR 020: Data-Agnostic Plotting Manifest
+## ADR-020: Data-Agnostic Plotting Manifest
 
 **Status:** PROPOSED
 **Context:** Plots must be reusable across different datasets (e.g., boxplots for different species).
@@ -205,7 +223,9 @@
 - **Layers Block:** An ordered list of dictionaries defining the plot construction.
 - **Example:** A `geom_boxplot` layer is a dictionary of parameters passed to the registered function.
 
-## ADR 021: Reactive State Management (Anchor vs. Filter)
+## ADR-021: Reactive State Management (Anchor vs. Filter)
+
+> **SUPERSEDED (ADR-098, 2026-11-11; ADR-099 and ADR-105, decided 2026-11-11 to 2026-11-14):** the "filtered view" is replaced by Exploration (a temporary filter on the table of the stage viewed, never saved) and audit mode (recorded steps in a copy of the recipe). The original tables stay unchanged, as this entry intended. Never accepted; the text below is history.
 
 **Status:** PROPOSED
 **Context:** Users need to explore data by filtering without losing the "Master" view.
@@ -215,7 +235,7 @@
 - **The Filtered View:** A temporary LazyFrame created by the Transformer for exploration.
 - **Reactivity:** The Viz Factory re-renders the *same* manifest against whichever state is active (Unmodified vs. Filtered).
 
-## ADR 022: The Violet Law (Documentation Standard)
+## ADR-022: The Violet Law (Documentation Standard)
 
 **Status:** ENFORCED
 **Context:** Consistent verbal and written communication is necessary when identifying core architectural classes and files.
@@ -225,7 +245,7 @@
 - **Strict Boundary:** This format is strictly DOCUMENTATION-ONLY. It MUST NOT be used for functional class names, variables, filenames, or high-level docstrings in the actual codebase logic.
 - **Reference:** Workspace Rules `rules_aesthetic.md` (The Violet Law).
 
-## ADR 023: Statistical Transformations (Stats) Delegation
+## ADR-023: Statistical Transformations (Stats) Delegation
 
 **Status:** ENFORCED
 **Context:** The `stat_*` layer logic in Plotnine often mimics or operates directly on geometric layers. Creating an entirely separate complex abstract registry mechanism for `stats` components would needlessly complicate the declarative YAML manifest structure.
@@ -234,7 +254,11 @@
 - **Benefit:** Simplifies the manifest structure by injecting stats logic as parameter arguments into existing geom factories (e.g. `geom_bar` handling `stat="count"`).
 - **Compliance:** This explicitly preserves the ggplot2 (R) "Grammar of Graphics" while eliminating overhead from maintaining disjointed duplicate state.
 
-## ADR 024: Tiered Wrangling & Data Lifecycle (ADR-024 Refinement)
+## ADR-024: Tiered Wrangling & Data Lifecycle (ADR-024 Refinement)
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** Tier 3 is no longer a transient leaf: T1, T2 and T3 are defined alike, an ordered step list with a key, and the plot entry holds an optional `steps: {tier3: [...]}` (`home_audit_steps.md` 5a point 15, 2026-11-12; ADR-100 point 9; keys ADR-101). Not built. The banner below still holds.
+
+> **To be amended by ADR-099 (not yet built):** audit mode adds audit stages (audit T1, audit T2) as derived, cached stages next to the original T1/T2. The original tiers and their rules are unchanged.
 
 **Status:** IMPLEMENTED (April 10, 2026)
 **Context:** Plotnine's 22-minute render time for >200k rows necessitates a data reduction strategy. Users require "instant" UI filtering without re-running heavy Layer 1/2 joins.
@@ -259,7 +283,7 @@ All `wrangling` blocks in YAML manifests MUST use nested tier keys to separate l
 - The `DataWrangler` uses `_resolve_tier()` to extract the correct sequence, ensuring structural homogeneity.
 - **Enforcement (LEGACY-FLAT-WRANGLING-1, Phase 34, 2026-05-22):** Flat list `wrangling: [...]` is now **rejected** by `_resolve_tier()` with a `ManifestError`. All manifests must use the tiered structure. Two legacy manifests were migrated (`demo_abromics.yaml`, `1_Abromics_general_pipeline.yaml`). Test coverage added: `libs/transformer/tests/test_data_wrangler.py`.
 
-## ADR 025: The Gallery & Recipe Pattern (Visual Cookbook)
+## ADR-025: The Gallery & Recipe Pattern (Visual Cookbook)
 
 **Status:** PROPOSED --- Target: Next Session
 **Context:** Users without deep ggplot2 knowledge need a way to discover, understand, and adapt plot manifests for their own AMR datasets. Static documentation is insufficient --- examples must be executable and inspectable.
@@ -280,7 +304,9 @@ All `wrangling` blocks in YAML manifests MUST use nested tier keys to separate l
 
 **Low-Level Coding Design Note:** This pattern is explicitly designed to support **Low-Level Coding** --- a practice where domain scientists (veterinary epidemiologists, microbiologists) interact with the system at the YAML abstraction layer rather than the Python layer. The YAML manifest *is* the code. A user who can edit a text file can produce a custom AMR visualisation. The Gallery provides the examples needed to make this self-teaching.
 
-## ADR 026: Reactive State, Persona Logic & Reporting
+## ADR-026: Reactive State, Persona Logic & Reporting
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** "sidebar filters modify the Leaf view" is replaced by Exploration (the table of the stage viewed only) and audit mode (ADR-098, ADR-099, ADR-105). The persona wording is history (ADR-091).
 
 **Status:** ENFORCED (April 7, 2026)
 **Context:** Decoupling production rigidity from developer flexibility while maintaining sub-5s responsiveness for 200k+ rows.
@@ -291,7 +317,7 @@ All `wrangling` blocks in YAML manifests MUST use nested tier keys to separate l
 - **Immutable Audit**: "No Trace, No Export" rule. Manual exclusions require a mandatory 'User Note'.
 - **Persistence**: YAML is the authoritative format for all saved 'Recipes' to ensure human-readability and Git compatibility.
 
-## ADR 027: Multi-Module UI Orchestration & Aesthetics
+## ADR-027: Multi-Module UI Orchestration & Aesthetics
 
 **Status:** PROPOSED (April 8, 2026)
 **Context:** Need a scalable UI supporting different Personas (User/Developer) while adhering to the "Thin Frontend" rule.
@@ -307,7 +333,7 @@ All `wrangling` blocks in YAML manifests MUST use nested tier keys to separate l
   - **Tooltips/Help**: Light Yellow (#fff9c4) or Light Green (#e8f5e9).
   - **Prohibition**: No "Deep Violet" themes in the UI (Documentation only).
 
-## ADR 028: Gallery Content & Logic Separation
+## ADR-028: Gallery Content & Logic Separation
 
 **Status:** PROPOSED (April 8, 2026)
 **Context:** Need an expandable gallery with proper attribution and licensing.
@@ -355,7 +381,7 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 
 - **Right Sidebar (Audit Stack):** Logic Color-Coding differentiates Inherited Tier 2 steps (Light violet background `#f3e5f5`) from User-added Tier 3 steps (Light Yellow background `#fffde7`). User steps must include a mandatory comment field. Each step has a trash icon (Remove). Removing Tier 2 steps requires warning + confirmation. Restore button (**Reset Sync**) is blue (`#0d6efd`) and resets Tier 3 state to match Tier 2. Centered header alignment is mandatory for all sidebar categories.
 
-## ADR 029b: Dynamic Discovery & Interaction Logic
+## ADR-029b: Dynamic Discovery & Interaction Logic
 
 **Status:** PROPOSED (April 8, 2026)
 **Decision:** Implement manifest-driven discovery and standardized interactivity.
@@ -364,7 +390,7 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 - **Auto-Discovery:** UI MUST introspect the Polars schema to identify all columns; all columns (except Primary Keys) must be hideable via a picker and include top-level filter boxes.
 - **Persistence:** Sidebars are open by default but must be collapsible to allow 100% theater width.
 
-## ADR 029c: Interaction & Visibility Logic
+## ADR-029c: Interaction & Visibility Logic
 
 **Status:** PROPOSED (April 8, 2026)
 **Decision:** Standardize how users hide/show data and outliers.
@@ -373,7 +399,7 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
   - Search/Filter boxes at the top of every column directly affect the Tier 3 (Leaf) view.
 - **Sidebar Persistence:** Sidebars must be "Collapsible" (Open by default on Desktop) to allow the Theater to occupy 100% of the width during visualization.
 
-## ADR 030: Manifest & External Data Ingestion
+## ADR-030: Manifest & External Data Ingestion
 
 **Status:** PROPOSED (April 8, 2026)
 **Decision:** Expand `DataConnector (ingestor.py)` to handle custom user inputs beyond standard pipelines.
@@ -381,7 +407,10 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 - **Manifest Upload:** Support uploading predefined YAML manifests to override default pipeline logic.
 - **External Data Joins:** Allow adding "Additional Data" files. The UI MUST provide a joining helper that uses `libs/transformer` relational logic to verify Primary Key matching before merging. (eg.can reuse parts of scripts in .assets/scripts)
 
-## ADR 031: Data Tier, Session Persistence & Path Authority
+## ADR-031: Data Tier, Session Persistence & Path Authority
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** Location 5 no longer receives cloned recipes (the Gallery clone was removed, ADR-093, 2026-11-08). The `decision_hash` that later ADRs attach to this entry is retired in the design (ADR-101, 2026-11-12; D-0025) and still written until the audit export texts are rebuilt (D-0345; `libs/transformer/src/transformer/anchor.py:154`, `app/handlers/export_handlers.py:443`).
+> **DEPRECATED (ADR-101, 2026-11-12; D-0025, D-0345; marker added 2026-11-26):** `decision_hash` / `sparmvet_decision_hash`. Use the key of the stored table (`tier1_key`, `tier2_key`, the plot's tier-3 key; `app/modules/cache_keys.py`). **Removal task:** DECISION-HASH-REMOVE-1 (`.claude/tasks/tasks.md`).
 
 **Status:** IMPLEMENTED (April 9, 2026)
 **Context:** Need a configurable, reliable way to handle session recovery and multi-location data storage.
@@ -394,7 +423,7 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 - **Location 4 (User & Tiers 3):** User-accessible directory for session states, active UI leaf interaction, and ghost saves.
 - **Location 5 (Gallery):** Assets gallery for cloned/submitted recipes (`assets/gallery_data/`).
 
-## ADR 032: Library Autonomy & Script Internalization
+## ADR-032: Library Autonomy & Script Internalization
 
 **Status:** IMPLEMENTED (April 9, 2026) — scope clarified 2026-04-24
 **Decision:** All core utility scripts (Synthetic Data Generation, Excel Parsing) MUST reside within their respective library `src/` directories to ensure package self-sufficiency (**ADR-011**).
@@ -405,7 +434,7 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 
 **Scope clarification (2026-04-24):** The deletion mandate applies only to scripts that duplicated library-internal logic during early prototyping. `assets/scripts/` is **not deprecated** as a location — it is the designated home for **user-facing workspace helper scripts** (manifest creation, manifest validation, data verification, deployment debugging). These are not library functions and must not be moved into `libs/`. Library-internal test/debug runners belong inside their respective `libs/` packages. Cross-library dev utilities with no clear library owner may go in `libs/utils/`.
 
-## ADR 033: Educational Gallery & Structured Metadata
+## ADR-033: Educational Gallery & Structured Metadata
 
 **Status:** IMPLEMENTED (April 18, 2026)
 **Context:** Users need more than just technical recipes; they need context on *how* and *why* to use specific visualizations.
@@ -422,7 +451,7 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 - **Governance:** High-density analysis "Theaters" focus on discovery, while the Gallery focuses on "Visual Literacy."
 - **Visual Polish**: Centering of the Guidance pane content using `mx-auto` and `text-center` is required for all recipes.
 
-## ADR 034: Unified Diagnostic Layer & Aesthetic Error Handling
+## ADR-034: Unified Diagnostic Layer & Aesthetic Error Handling
 
 **Status:** IMPLEMENTED (April 10, 2026)
 **Context:** Silent failures in large Polars pipelines lead to user frustration and "Black Box" analytical profiles.
@@ -434,6 +463,8 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 - **Fail-Fast Viz**: The VizFactory must pre-validate manifest aesthetics against the incoming dataset columns before attempting (ggplot) plotnine construction to prevent crashing the render reactive.
 
 ## ADR-035: Gallery Taxonomy & Visual Discovery System
+
+> **Note (2026-11-14, ADR-SYNC-1):** `rules_data_engine.md` section 5 and several docs cite "ADR-035" for the Polars parity mandate. That citation is wrong: this ADR is the gallery taxonomy. See ADR-106. **Partly stale:** the taxonomy now lives in `taxonomy` on the plot entry, five axes, `geom` derived, the tag strip generated (ADR-100 point 9; DEC21, DEC47, DEC48, 2026-11-13), not in `recipe_meta.md`.
 
 **Status:** IMPLEMENTED (April 18, 2026)
 **Context:**  As the Gallery grows, users require a structured way to discover recipes beyond simple folder browsing. ADR-033 established the split-pane view, but not the classification of plots.
@@ -447,12 +478,36 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 
 ## ADR-036: Persistent UI Integrity (ID Sanitation Pivot)
 
+> **Note (2026-11-14, ADR-SYNC-1):** `rules_viz_factory.md` section 1, ADR-083 and several docs cite "ADR-036" for the plotnine "Artist Parity Mandate". That citation is wrong: this ADR is the ID sanitation pivot and is CURRENT. The parity rule is replaced by ADR-106 (V9).
+
 **Status:** IMPLEMENTED (April 18, 2026)
 **Context:** Switching between heavy-state modules (e.g., Wrangle Studio vs. Theater) can lead to 'ghost' elements (stale headers or metrics) if the DOM is not forcefully cleared by the reactive engine.
 **Decision:** Implement a **Dynamic ID Pivot** for main orchestration containers.
 
 - **Rule**: The ID of the primary `navset_card_tab` MUST be derived from the active sidebar selection (e.g., `id=f"central_theater_tabs_{sidebar_name}"`).
 - **Effect**: This forces Shiny to treat each module's theater as a distinct DOM entity, ensuring all previous module artifacts are flushed upon context switch.
+
+## ADR-037: Gallery Taxonomy & Indexing — Pivot-Index Strategy (April 19, 2026)
+
+**Status:** IMPLEMENTED (April 19, 2026). Written 2026-11-07 (issue evezeyl/SPARMVET_VIZ#29 follow-up,
+finding F-21 of `.claude/tasks/uml_findings.md`): the decision was made and cited by number across 4
+files on 2026-04-19, but no `## ADR-037` heading was ever added here — this entry reconstructs it
+from the rule text, the task log and the code it has governed since, which all agree.
+
+**Context:** As the Gallery grows, scanning the filesystem or parsing YAML on every filter change does
+not scale, and the Gallery is required to be a static reference browser with no runtime computation
+(`rules_ui_dashboard.md` section 5, Gallery Isolation Boundary TBD-03).
+
+**Decision:** The Gallery UI MUST NOT perform direct filesystem scans or YAML parsing for filtering.
+
+- Filtering relies exclusively on a pre-computed `gallery_index.json` (the Pivot-Index).
+- The UI performs set-intersections against the pivot IDs for zero-latency responses.
+- The index is maintained by `libs/viz_gallery/assets/refresh_gallery.py` (`GalleryIndexer`,
+  integrated in `GalleryManager`), which also runs the Scientific Triplet integrity audit.
+- Taxonomy fields (Family, Pattern, Difficulty, and the rest of the 6-axis taxonomy of ADR-063)
+  live in each bundle's `info:` block and are what the index is built from.
+
+> **Note (2026-11-14, ADR-SYNC-1):** the last point is stale: the taxonomy is the `taxonomy` key on the plot entry, five axes, `geom` derived (ADR-100 point 9, DEC21, DEC47, 2026-11-13). The Pivot-Index rule stays.
 
 ## ADR-038: Contextual Sidebar Masking (Focus Mode)
 
@@ -480,6 +535,8 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 
 ## ADR-041: Unified Manifest Standard (Keyed-Schema & Ordered-Logic)
 
+> **Partly stale (2026-11-14, ADR-SYNC-1):** point 1 names `output_fields`, which is removed (ADR-100 point 5, DEC23). Points 1 (for `input_fields`) to 3 are confirmed by DEC08 (2026-11-13).
+
 **Status:** ENFORCED (April 20, 2026)
 **Context:** Ambiguity between List-of-Dicts and Dictionary formats for manifest components led to inconsistent structural integrity and potential backend performance penalties.
 **Decision:** Standardize on a hybrid model that respects the functional requirements of each manifest layer:
@@ -502,6 +559,8 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 ---
 
 ## ADR-040: Bidirectional Lineage Navigation & Blueprint Interface Fields
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the right column shows `output_fields` and `final_contract`, both removed (ADR-100 point 5, DEC23, 2026-11-13); the published columns are the last tier-1 step. `mutate` and `pre_plot_wrangling` are old names (ADR-100 point 6).
 
 **Status:** PARTIALLY IMPLEMENTED (April 20, 2026 — Phases 18-A through 18-D, 18-B-fixes, 18-C, 18-F complete; 18-E pending)
 **Context:** Phase 18 work on the Blueprint Architect Interface (Fields) tab revealed that a flat "view one component's fields" model cannot represent the real manifest topology: multi-ingredient assemblies (many Tier 1 → one Tier 2), per-plot wrangling steps, and branching outputs. More importantly, the most natural scientific workflow is **reverse lineage** — starting from a desired plot output and tracing backwards to find where a missing field must be added or computed.
@@ -681,9 +740,15 @@ The current Mermaid.js + svg-pan-zoom stack works but has limitations:
 - **Selector Handling:** Both `DataAssembler` and `DataWrangler` now explicitly check for `rule.get(True)` when resolving column selectors like `on`, `source`, or `columns`.
 - **Hygiene:** Manifests SHOULD quote `"on"`, but the codebase MUST handle unquoted variants to ensure stability across diverse YAML loaders and human error.
 
+> **SUPERSEDED for the point above (ADR-100, decided 2026-11-13, DEC02 "unknown keys fail, no compatibility default"; check T07, `recipe_format_spec.md`:590):** an unquoted `on` is refused by the checker with the fix; the code no longer has to accept it. Not fully built: `ConfigManager` still repairs it (`config_loader.py`, ADR-100 point 3). The defensive `isinstance` checks above stay.
+
 ---
 
 ## ADR-043: Unified Home Theater — Elimination of Redundant "Analysis Theater" Nav Mode
+
+> **Note 2026-11-26 (records pass; ledger D-0657, DECIDED, not built):** the tabs that come from the plot groups of the recipe stay in Exploration. In Audit mode there are no tabs for all the plots: one item at a time (a plot with its Compare, or a table at a place), chosen from the lineage; whether this replaces the tab rule of this ADR for Audit mode is to be confirmed by the owner. The tabs are still built in Audit mode today (slice 3b of the demo plan).
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the tier toggle and comparison model below were replaced by ADR-086 (2026-11-05), whose target is in turn replaced by ADR-099 and ADR-105 (Exploration and audit mode). Collapsible plot and data panels stay.
 
 **Status:** IMPLEMENTED (2026-04-30) — Phase 21-A through 21-H complete. All sub-phases verified (21-H headless: 76/76 PASS).
 **Context:** The dashboard had two top-level navigation modes — "Home" and "Analysis Theater (Viz)" — that shared the same `dynamic_tabs()` render function and differed only in their header text. The `analysis_groups` manifest-driven tabs (QC, AMR, etc.) were appended identically to both modes. The "Viz" nav item was a stub falling through to Home logic. This created dead weight in the navigation, user confusion over the distinction, and a maintenance surface with no benefit.
@@ -702,7 +767,7 @@ Home
 
 ### Tier Toggle (replaces ref_tier_switch + view_toggle)
 
-A unified **radio-button strip** above the theater content area controls which data tier is active. The available states are **persona-gated**:
+A unified **radio-button strip** above the theater content area controls which data tier is active. (Superseded on this point by D-0851/D-0852 (2026-11-30): the strip "Table to view" now sits below the plots area and above the Data Preview; the mode control is centred in the banner.) The available states are **persona-gated**:
 
 | State | Plot Pane Shows | Data Pane Shows | Persona Gate |
 |---|---|---|---|
@@ -745,6 +810,10 @@ A unified **radio-button strip** above the theater content area controls which d
 
 ## ADR-044: Persona-Gated Audit Stack & Right Sidebar Visibility
 
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the content of the audit stack (T2 Violet nodes, Yellow nodes, `btn_revert`, "T3 recipe pre-filled from T2") is replaced by ADR-099 and ADR-105 (step list, lineage, affected list); not built. The visibility gate stays.
+
+> **To be amended by ADR-099 (not yet built):** the content of the right Pipeline Audit panel changes (step list, lineage chain, affected list). Its gate (the sandbox flag) and the visibility rule stay.
+
 **Status:** IMPLEMENTED (2026-04-30) — Phase 21-G verified. Right sidebar suppression live in `home_theater.py:right_sidebar_content_ui`. `btn_revert` superseded by per-node 🗑 delete (Phase 22-I).
 **Context:** The Pipeline Audit (right sidebar) previously displayed T2 Blueprint nodes (Violet) as a persistent reference for all personas. For lower-privilege personas (`pipeline_static`, `pipeline_exploration_simple`), the T3 sandbox is inaccessible and the T3 recipe silently mirrors T2. The right sidebar therefore contains no actionable information for these personas — it adds visual noise, consumes screen real estate, and misrepresents the interaction model by implying the user has an audit trail to manage.
 **Decision:** Apply a two-level persona gate to the right sidebar.
@@ -781,6 +850,8 @@ A unified **radio-button strip** above the theater content area controls which d
 ---
 
 ## ADR-045: Server Decomposition — Handlers Directory & Manifest Navigator Module
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the navigator moved to `blueprint_arch` (ADR-067) and is to be rebuilt on the shared `utils.recipe_graph` (ADR-099 point 16(d), 2026-11-12; not built). `tier_reference` and `tier3_leaf` were removed on 2026-11-06 (`rules_app_structure.md` section 3).
 
 **Status:** IMPLEMENTED (2026-04-23) — Phase 22 complete. UI smoke test passed; no regressions.
 **Context:** `app/src/server.py` had grown to ~2,362 lines containing five functionally distinct concerns: manifest introspection helpers, Home Theater UI wiring, Blueprint Architect UI wiring, Gallery UI wiring, and shared reactive state/calcs. This monolith made targeted development difficult, slowed orientation for new work, and violated the principle of modular separation already established by `WrangleStudio`, `GalleryViewer`, and `DataOrchestrator`. As Phase 21 adds further Home Theater logic, the file would grow further without decomposition.
@@ -859,6 +930,8 @@ Per the documentation standard: `ManifestNavigator (manifest_navigator.py)` for 
 
 ## ADR-046: Scientific Audit Protocol & Manifest Precision
 
+> **Partly stale (2026-11-14, ADR-SYNC-1):** `final_contract` as a strict projection guard is removed (ADR-100 point 5, DEC23, 2026-11-13): column selection is a visible `polars_select` or `polars_drop` step at the end of tier 1.
+
 **Status:** PROPOSED (2026-04-23)
 **Context:** Development of complexity-heavy AMR lineages (e.g. ST22) requires fine-grained scientific auditability. Initial builds revealed friction from "silently dropped" columns, imprecise naming (phenotype), and continuous-scale plot errors (float years).
 
@@ -883,6 +956,8 @@ Per the documentation standard: `ManifestNavigator (manifest_navigator.py)` for 
 - **Rationale:** Prevents Plotnine/ggplot from treating them as continuous scales, which causes "stretched" x-axes and incorrect legend rendering.
 
 ## ADR-047: Tier-Aware Export Bundle
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the target bundle in audit mode is described in ADR-099 point 8 and `home_audit_steps.md` section 11 (original and audit data, `exclusions.tsv`, attrition, the forked recipe; 2026-11-12); not built. ADR-097 holds the two export modes.
 
 **Status:** IMPLEMENTED (2026-04-23) — **Extended 2026-05-04** (EXPORT-REDESIGN-1/2)
 **Context:** Users require a reproducible, self-contained output package from the Home Theater — plots, data, recipes, and a Quarto report — that can be used for publication and archiving without re-running the full pipeline.
@@ -1181,6 +1256,11 @@ prefer_discovery: true
 
 ## ADR-049: Per-Plot T3 Audit Scoping & Join-Key Propagation (Phase 22-J, 2026-04-25)
 
+> **Note 2026-11-26 (records pass; ledger D-0662, D-0665, D-0667): SUPERSEDED by D-0662** (ADR-105 was the earlier target and is itself changed by D-0662). The scope of a step is the place chosen in "Path of the data" (a table at T1, at T2, or the Result data (T3) of a plot), never "this plot only / all plots / all plots except" (these words are in no ledger line; they come from this ADR and from the rule file). The pop-up this ADR describes, the plot choices, the staged cards and the colour and shape pop-up are REMOVED (FLOW-3, 2026-11-27: a step is tried and added one at a time, `trial_handlers.py`); the stored names (`plot_scope`, the per-plot list) are renamed once with a new session format number in the same slice (`.claude/knowledge/changelog.md`). ADR-049a (a filter on a key column is allowed, with a warning) stays. The body below is history.
+
+> **To be amended by ADR-099 (not yet built):** the propagation dialog "this plot / all plots / all except" is replaced by a reach selector and a stage that follows from the kind of step; plot-level steps become level 3.
+> **Correction (2026-11-14, ADR-SYNC-1):** the reach selector and levels of the banner above were themselves superseded on 2026-11-12: the target is ADR-105 (a filter on a field, tick lines on every node of the lineage that has it, written at T1, T2 or T3). Per-plot stacks, the propagation dialog and `plot_scope` are history once it is built. ADR-049a (a filter on a key column is allowed, with a warning) stays.
+
 **Status:** IMPLEMENTED at HEAD `94bb917`, live-UI verified 2026-04-30 (§1 per-plot scoping passed). **AMENDED 2026-04-30 (AUDIT-1)**: the §12g.3 "silent conversion" rule for PK-column filters is removed — see [ADR-049a](#adr-049a-2026-04-30-amendment-pk-filter-allowed) below.
 
 ### Problem
@@ -1232,7 +1312,7 @@ The "All except" choice captures the justification-plot case directly without re
 
 ### Relationship to existing ADRs
 
-- **ADR-037** (Gallery Browser): Gallery transplants now also receive a propagation dialog when targeting non-key columns. Existing gallery clone behaviour preserved as the default per-plot choice.
+- **ADR-037** (Gallery Browser): Gallery transplants now also receive a propagation dialog when targeting non-key columns. Existing gallery clone behaviour preserved as the default per-plot choice. **REMOVED by ADR-093 (2026-11-08):** the Gallery clone/transplant feature this point describes no longer exists.
 - **ADR-044** (Persona-Gated Audit Stack): Unchanged. Persona gates the right-sidebar visibility; per-plot scoping is orthogonal.
 - **ADR-046** (Scientific Audit Protocol): Strengthened. The audit protocol now records propagation choices and primary-key warnings explicitly.
 - **ADR-047** (Tier-Aware Export Bundle): The export Methods generator now recognises `primary_key_warning: true` and prepends a textual marker.
@@ -1254,6 +1334,8 @@ The "All except" choice captures the justification-plot case directly without re
 ---
 
 ## ADR-050: Orchestrator Three-Path Materialization & Join-Key Normalisation (2026-04-30)
+
+> **SUPERSEDED in part (ADR-102, decided by Eve 2026-11-14, `tasks.md` JOIN-KEY-TYPES-1, built `bddaf76a`):** the section "Join key normalisation" and the rationale "`String` cast before join is the safe common denominator" no longer hold: a join keeps the types the recipe declares, and differing types fail with a message. Path C ("legacy fallback") and "all schemas as ingredients" are listed as silent paths to remove (`recipe_format_spec.md` section 16, J04, issue #76; not built). Path A, Path B and the ordering law stay.
 
 **Status:** IMPLEMENTED — `app/modules/orchestrator.py`, discovered and fixed in session 7.
 
@@ -1396,6 +1478,8 @@ for `tier1_anchor`, `active_cfg`, etc.
 
 ## ADR-052: Left Sidebar Restructure & Persona Template Extensions — Phase 25
 
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the flag cascade gains new rules (ADR-099 point 11, P1, 2026-11-12): audit mode requires comparison, sessions and export; comparison requires the audit flag. Validator rules not built.
+
 **Status:** FULLY IMPLEMENTED (steps A–O, 2026-05-01). All substeps complete including cascade enforcement (25-L), doc rewrite (25-M), and persona name anti-pattern elimination (25-O). Remaining tech debt: 25-N (legacy test stubs).
 
 **Implementation audit (2026-05-01):**
@@ -1518,7 +1602,7 @@ Seven violation sites were found across 5 files: `ui.py`, `gallery_handlers.py`,
 
 1. **Prohibition:** Runtime application code MUST NOT compare `bootloader.persona` against name strings. All behavioral branching must use `bootloader.is_enabled(flag_name)`.
 
-2. **New flag `t3_sandbox_enabled`:** Added to all six persona templates and the `PersonaValidator._REQUIRED_FLAGS` list. Controls: T3 wrangling tier visibility in the tier toggle, right sidebar audit panel inclusion in the layout, Gallery "Send to T3" button, T3 data slice inclusion in export bundle.
+2. **New flag `t3_sandbox_enabled`:** Added to all six persona templates and the `PersonaValidator._REQUIRED_FLAGS` list. Controls: T3 wrangling tier visibility in the tier toggle, right sidebar audit panel inclusion in the layout, T3 data slice inclusion in export bundle. (The fourth control this flag originally had, the Gallery "Send to T3" button, was removed by ADR-093, 2026-11-08 — the feature it gated no longer exists.)
    - `false`: `pipeline-static`, `pipeline-exploration-simple`
    - `true`: `pipeline-exploration-advanced`, `project-independent`, `developer`, `qa`
 
@@ -1697,7 +1781,7 @@ The authoritative CSS design token specification is `.claude/rules/rules_css_sty
 
 1. **Gallery filter UI moves to `#nav_sidebar`** via the `sidebar_tools_ui` Gallery branch in `home_theater.py`. The filter accordion is structured as three `ui.accordion_panel()` sections — Family, Data Pattern, Difficulty — plus a bottom Apply button, mirroring Home's Filters panel layout.
 
-2. **Recipe selector and clone button** move to the top of the `sidebar_tools_ui` Gallery branch (above the filter accordion) — they are the primary navigation controls for the view and belong with the nav tools, not embedded in the content.
+2. **Recipe selector and clone button** move to the top of the `sidebar_tools_ui` Gallery branch (above the filter accordion) — they are the primary navigation controls for the view and belong with the nav tools, not embedded in the content. (The clone button itself was removed by ADR-093, 2026-11-08; the recipe selector's position is unchanged by that removal.)
 
 3. **Gallery main content** (`gallery_tech_tabs` + educational pane) is rendered as a plain full-width `ui.div()` — no `ui.layout_sidebar()` wrapper.
 
@@ -1784,6 +1868,8 @@ Note: `breaks_integer` must be nested under `params:` — VizFactory reads `laye
 
 ## ADR-060: Notification Log Pattern — `make_notifier` + Right Sidebar Alert Accordion (UX-NOTIF-1, 2026-05-02)
 
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the notification log moved from the right to the left sidebar on 2026-11-08 (issue #33); the amendment is recorded in ADR-073.
+
 **Status:** IMPLEMENTED
 
 **Context:** `ui.notification_show()` toasts disappear after a few seconds. Users were missing failure notifications (e.g. session import errors, export problems, T3 apply blocks). No persistent log existed.
@@ -1864,6 +1950,8 @@ Bslib positions the toggle correctly via its own `position: absolute` + CSS vari
 ---
 
 ## ADR-063: Gallery 6-Axis Taxonomy (2026-05-03)
+
+> **SUPERSEDED (ADR-100 point 9; DEC21, DEC47, DEC48, decided by Eve 2026-11-13):** gallery examples are standard recipes in profile `gallery`; the classification is the `taxonomy` key on the plot entry, not the bundle's `info:` block; it has five axes and `geom` is derived from the first layer, not typed; the tag strip of `example_meta.md` is generated from `taxonomy`, not written by hand; the checker runs at index rebuild, at app start and in the tests. The text below is history.
 
 **Status:** Accepted
 
@@ -2016,6 +2104,8 @@ Additionally, CSS `border-radius: 0 0 7px 7px` was applied to inner navset-cards
 
 ## ADR-067: Extract `libs/blueprint_arch/` — Blueprint Architect Pure-Python Logic (2026-05-05)
 
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the navigator is to be rebuilt on the shared `utils.recipe_graph` in `libs/utils`, one source of truth for HOME and Blueprint (ADR-099 point 16(d), 2026-11-12); not built.
+
 **Status:** IMPLEMENTED (2026-05-05)
 
 **Context:** `blueprint_mapper.py` lived in `libs/utils/` — a general-purpose headless lib — alongside config loading, hashing, and error utilities. `manifest_navigator.py` lived in `app/modules/`, violating the Two-Category Law (ADR-045) even though it has zero Shiny dependency and was already declared headless-safe. Both files exist solely to serve the Blueprint Architect feature.
@@ -2062,6 +2152,8 @@ Additionally, CSS `border-radius: 0 0 7px 7px` was applied to inner navset-cards
 ---
 
 ## ADR-069: Complete Export Audit Trail Standard (2026-05-05)
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** `decision_hash` is retired in the design (ADR-101, 2026-11-12) and still written by the code until the audit export texts are rebuilt (D-0345; `app/handlers/export_handlers.py:443`, `libs/transformer/src/transformer/anchor.py:154`; removal task DECISION-HASH-REMOVE-1); the provenance record of today is the one of ADR-097 (four legs, `effective_run.yaml`). Not checked here: whether rule 1 (no opt-out) still holds for both export modes of ADR-097.
 
 **Status:** DECIDED — implementation pending
 
@@ -2161,6 +2253,8 @@ The primary concept is the **user functionality** — a coherent capability the 
 ---
 
 ## ADR-071: Deployment Hardening Standard — Air-Gap Safety and Positive Inclusion (2026-05-05)
+
+> **Security, two layers (DECIDED 2026-11-15 by Eve, channel M86; chosen here because it is a deployment rule):** (1) in the app, nobody may misuse it to run anything but data science (the allow-list and the checks: formulas, paths, `!include` confinement). (2) At the deployment, who is allowed to deposit new recipes, and which options the user has, is gated by the system where the app is deployed. The app's checks do not replace controlling who may add recipes. The docs state both layers plainly (`DOCS-SECURITY-1`). A security review by a viewpoint that tries to find holes is for the end of the app (`SECURITY-REVIEW-END-1`).
 
 **Status:** DECIDED + PARTIALLY IMPLEMENTED (DEPLOY-CDN-1 done; DEPLOY-MODULES-1 + DEPLOY-LIBS-1 pending)
 
@@ -2410,6 +2504,50 @@ A `PANEL_REGISTRY` dict in `app/modules/sidebar_registry.py` maps panel type nam
 
 New panel types are registered by adding an entry to `PANEL_REGISTRY` — no sidebar wiring changes needed.
 
+> **Amendment (2026-11-08, issue #33):** `notification_log` moved from the right sidebar slot
+> to the left for every workspace (Home, Gallery, Blueprint, Test Lab) — the right sidebar is
+> structurally absent for some app features (`pipeline-static`/`pipeline-exploration-simple`
+> for Home) or for an entire workspace (Test Lab's right sidebar is always `visible: false`),
+> which made alerts unreachable there. The table row above is kept as the original 2026-05-09
+> decision record; current placement is `any left` in `ui_implementation_contract.md §11d`.
+> Also added that session: a new `test_lab_info` panel type (gate: none), a Test-Lab-only
+> static placeholder, deliberately distinct from `data_analysis_recipe_info` (formerly
+> `project_info` in this table) since Test Lab tools never operate on an open recipe.
+
+> **Amendment (2026-11-08, issue #42, same day as the one above):** the registry stopped
+> being optional. Until this point, Gallery's and Blueprint's sidebars — both sides — bypassed
+> `PANEL_REGISTRY`/`_build_left_sidebar` entirely via hardcoded branches in
+> `sidebar_tools_ui()`/`right_sidebar_content_ui()`, while their yaml files (`gallery_focus_left.yaml`,
+> `blueprint_standard_left.yaml`, `blueprint_standard_right.yaml`) were validated at startup by
+> `SidebarValidator` and had zero effect on what rendered. That was treated as settled, intentional
+> design in the amendment above and in `ui_implementation_contract.md §11d`'s note on finding F-01. It
+> wasn't: `blueprint_standard_right.yaml` declared `[blueprint_logic, blueprint_agent_chat]` —
+> `blueprint_logic` was never a real panel type, and the actual branch always built five different
+> cards regardless. `gallery_focus_right.yaml` declared `panels: []` while a "Gallery Explorer" card
+> always rendered anyway. Eve, walking through why this bothered her: "still somewhat its bother me a
+> bit that we have 2 different mechanisms in the app that differ." Decision, after the tradeoffs were
+> laid out: unify rather than keep documenting the split as acceptable.
+>
+> Every workspace, both sides, now goes through `_build_left_sidebar(workspace_key, open_panels)` /
+> `_build_right_sidebar(workspace_key)` (both in `home_theater.py`). A new **freestanding panel**
+> category (left side only) lets a panel type's renderer return a complete, already-formed UI block
+> (its own accordion, its own id) instead of one `ui.accordion_panel()` to merge into the shared
+> `nav_accordion` — needed because Gallery's and Blueprint's sidebar content is each one cohesive
+> bespoke unit, not a list of independent panels; forcing a real decomposition would have been fake
+> consistency, not real separation of concerns. `gallery_main` and `blueprint_main` are the two
+> freestanding types; Blueprint's inline UI (previously ~140 lines living in `home_theater.py`) moved
+> into `WrangleStudio.build_sidebar_ui()`, mirroring `GalleryViewer.build_sidebar_ui()`, consistent with
+> `rules_app_structure.md`'s "handlers wire, modules own UI" rule. The right sidebar needed no
+> freestanding concept — there's no shared outer accordion there to merge into, so every right panel
+> (generic or bespoke) is already just one block appended to a flat list; Blueprint's five cards became
+> five real registered panel types (`blueprint_surgeon`, `blueprint_action_help`,
+> `blueprint_plot_defaults`, `blueprint_branch_node`, reusing `blueprint_agent_chat`). Full panel table
+> in `ui_implementation_contract.md §11d`. No visible behaviour changed — same widgets, same DOM
+> structure, same CSS classes per workspace — proven by the full Playwright/headless suites passing
+> unchanged plus mutation-testing each new wiring. `blueprint_nav`, `blueprint_logic`, `gallery_search`
+> removed from `PANEL_REGISTRY` as genuinely superseded; `test_lab` (a fourth, older unused entry, not
+> created by either amendment) was checked and left alone as out of scope.
+
 ### Rule 5 — Sidebar visibility and structural exclusion
 
 `left_sidebar.visible: false` hides the sidebar entirely (DOM excluded, not CSS hidden). This replaces the current implicit "nearly empty sidebar for static personas" with an explicit choice.
@@ -2467,6 +2605,8 @@ All 6 existing persona templates receive `workspaces:` sections whose default sl
 ---
 
 ## ADR-074: Lineage Infrastructure as Shared Provision (2026-05-09)
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the placement of the lineage code in `blueprint_arch` is superseded in part: the recipe graph is new shared code in `libs/utils` and the navigator is rebuilt on it (ADR-099 point 16(d), 2026-11-12); not built.
 
 **Status:** DECIDED — implementation pending
 
@@ -2577,6 +2717,8 @@ SVG/PNG export of the manifest DAG for use in pipeline publications is a **BLUEP
 ---
 
 ## ADR-075: BLUEPRINT IDE Build Mode — Design Specification (2026-05-09)
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** action names now carry the prefixes `polars_`, `modif_`, `step_`, and the registry has the field `polars` beside `wraps` (ADR-100 point 6, DEC31, 2026-11-13); old action names in the examples below no longer exist.
 
 **Status:** DECIDED — implementation pending (Phase 31+)
 
@@ -2772,6 +2914,8 @@ The "Add node" picker in BLUEPRINT is a searchable, filtered catalog driven by `
 ---
 
 ## ADR-076: BLUEPRINT AI Agent Helper — Adapter Architecture and Conversational Design (2026-05-09)
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the tool `get_field_contract` returns `output_fields`, and the manifest rules name `final_contract`; both are removed (ADR-100 point 5, DEC23).
 
 **Status:** MVP-1 IMPLEMENTED (2026-05-09). All six BP-AGENT-* tasks complete. Chat panel live in `app/handlers/blueprint_handlers.py`; wired into Blueprint right sidebar via `home_theater.py`. Tool-call loop (3 rounds max, `asyncio.to_thread` for non-blocking subprocess). `instructions_file` read exclusively from `bootloader.get_agent_config()` — no hardcoded path fallback (raises `ValueError` if key absent). Smoke tests: 14 passed, 3 skipped.
 
@@ -3093,6 +3237,8 @@ Because Claude Code scopes session history per project directory, running the su
 
 ## ADR-077: Configuration Validation Discipline — Fail-Fast over Silent Suppression (2026-05-09)
 
+> **Partly stale (2026-11-14, ADR-SYNC-1):** new cascade rules for audit mode are decided (ADR-099 point 11, 2026-11-12; see ADR-052 note); not built.
+
 **Status:** DECIDED — applied to Group D cascades from this date forward. **Scope note (ADR-087, 2026-11-05):** applies to deployment configuration only; manifest errors raise an exception and never exit the app.
 
 **Context:** While implementing BP-AGENT-FLAG-1 we initially copied the existing cascade pattern: when a child flag (`blueprint_agent_enabled`) was declared `True` while its master gate (`blueprint_enabled`) was `False`, the bootloader silently forced the child to `False` and logged a `[Bootloader] WARNING:` line. The same pattern already existed for several other cascades (`interactivity_enabled` → t3/comparison/session/audit, `import_helper_enabled` → data_ingestion, planned `blueprint_enabled` → manifest_edit).
@@ -3313,6 +3459,7 @@ Tracked as **ADR-079: Runtime Error Discipline** (placeholder authored alongside
 ## ADR-079: Runtime Error Discipline — Pipeline Failures Inside a Running Session (2026-05-10)
 
 **Status:** DECIDED — design complete. Implementation tracked as `DIAG-RUNTIME-*` task family (Phase 1 = base class + helpers in `libs/utils/`; Phase 2 = per-component retrofits; Phase 3 = UI surface + audit-trail capture).
+**Implementation status (2026-11-08, ADR-094):** Phase 1 complete (`pipeline_error.py`, `pipeline_error_renderers.py`, `dispatch_pipeline_error()` — all built and unit-tested). `PipelineError` is already raised at all 7 production sites. The catch/dispatch side (what this ADR calls Phase 3's missing half) was entirely unwired — nothing anywhere did `except PipelineError` — until ADR-094 wired the `DataOrchestrator` materialization path (the one HOME needs most: a recipe that passed the load gate but still fails while actually running). **Same day, second pass (Eve: "if it is built then it should be wired"):** the 3 `blueprint_inline` sites in `blueprint_handlers.py` also already built a `PipelineError` on every failure but only printed it server-side — now wired to actually render inline (`render_blueprint_inline()`, extended to include the fix text, not just the problem). Three retrofit targets remain open (`viz_factory` beyond the one path, T3 Apply, Data Import panel), tracked as `PIPELINE-ERROR-WIRE-2`, along with the full audit-trail/ghost-format capture.
 
 **Authority:** @dasharch
 **Companion:** ADR-077 (no silent suppression), ADR-078 (startup error discipline). ADR-079 is the *runtime-mode* counterpart to ADR-078. Together they define the error discipline for the two distinct classes of failure: pre-session (ADR-078) and in-session (this ADR).
@@ -3450,22 +3597,22 @@ Each renderer has a fallback: if `evidence` is `None`, the panel hides the "Insp
 A new app-level reactive value:
 
 ```python
-session_pipeline_errors = reactive.Value([])   # list[PipelineError]
+session_processing_issues = reactive.Value([])   # list[PipelineError]
 ```
 
 Lives in `app/src/server.py` alongside the other shared reactive values; passed as a kwarg to handlers that emit or render pipeline errors.
 
 **Capture rule:** every `PipelineError` instance, at the moment it is raised and caught at a UI boundary, is appended to this list (with `timestamp` populated). Errors raised inside library code (no Shiny context) are caught by the handler that called the library, which adds `timestamp` and appends.
 
-**Rendering rule:** the `audit_panel` surface always includes the live tail of `session_pipeline_errors` filtered by the active analysis group. The right sidebar audit panel shows a sub-section "Pipeline Issues" beneath the T3 audit trail when this list is non-empty.
+**Rendering rule:** the `audit_panel` surface always includes the live tail of `session_processing_issues` filtered by the active analysis group. The right sidebar audit panel shows a sub-section "Processing Issues" beneath the T3 audit trail when this list is non-empty.
 
 **Export rule** (extends ADR-069 §report.qmd):
 
-- `report.qmd` gains a new section `## Pipeline Issues During Session` after the T3 Audit Trail section.
+- `report.qmd` gains a new section `## Processing Issues During Session` after the T3 Audit Trail section.
 - One sub-section per affected plot (or "Session-wide" for un-scoped errors).
 - Each error rendered as: severity icon · timestamp · `problem` · `who` chip · collapsible `evidence` table · `fix` blockquote.
-- Section is omitted from `report.qmd` if `session_pipeline_errors` is empty for the export scope.
-- The bundle's `README.txt` reports a count: `Pipeline issues captured: N (M errors, K warnings)`.
+- Section is omitted from `report.qmd` if `session_processing_issues` is empty for the export scope.
+- The bundle's `README.txt` reports a count: `Processing issues captured: N (M errors, K warnings)`.
 
 **Cleared on session restore.** Each session has its own log; restoring an older session loads that session's captured errors as part of the ghost (extends T3 Ghost format with `pipeline_errors:` list).
 
@@ -3498,8 +3645,8 @@ Existing `SPARMVET_Error` subclasses (`IngestionError`, `TransformationError`, `
 
 | Deliverable | Task |
 |---|---|
-| `session_pipeline_errors` reactive value in `server.py`; pass to handlers that emit / render | `DIAG-RUNTIME-AUDIT-1` `[sonnet/medium]` |
-| Audit panel "Pipeline Issues" sub-section render | bundled with `DIAG-RUNTIME-AUDIT-1` |
+| `session_processing_issues` reactive value in `server.py`; pass to handlers that emit / render | `DIAG-RUNTIME-AUDIT-1` `[sonnet/medium]` |
+| Audit panel "Processing Issues" sub-section render | bundled with `DIAG-RUNTIME-AUDIT-1` |
 | Export bundle `report.qmd` extension (new section after T3 Audit Trail) | bundled with `DIAG-RUNTIME-AUDIT-1` |
 | T3 Ghost format extension (`pipeline_errors:` list) | bundled with `DIAG-RUNTIME-AUDIT-1` |
 | Plot-overlay renderer wired into `home_theater.py` plot renders (replace bare exception traces) | bundled with each Phase-2 task that affects plots |
@@ -3532,12 +3679,12 @@ Existing `SPARMVET_Error` subclasses (`IngestionError`, `TransformationError`, `
 | `libs/utils/src/utils/pipeline_error.py` | Authoritative dataclass + helpers + render-payload converter. Do not duplicate. |
 | `libs/utils/src/utils/errors.py` | Existing `SPARMVET_Error` subclasses gain `to_pipeline_error()` adapter; otherwise unchanged. |
 | `app/src/render/pipeline_error_renderers.py` | Per-surface renderers; consumed by handlers via `make_render_payload()`. |
-| `app/src/server.py` | Owns `session_pipeline_errors` reactive value; passes to relevant handlers. |
-| `app/handlers/home_theater.py` | `plot_overlay` surface; reads `session_pipeline_errors` for plot card overlays. |
+| `app/src/server.py` | Owns `session_processing_issues` reactive value; passes to relevant handlers. |
+| `app/handlers/home_theater.py` | `plot_overlay` surface; reads `session_processing_issues` for plot card overlays. |
 | `app/handlers/audit_stack.py` | `audit_panel` surface; T3 Apply error capture. |
 | `app/handlers/blueprint_handlers.py` | `blueprint_inline` surface. |
 | `app/handlers/ingestion_handlers.py` | `data_import_panel` surface. |
-| `app/handlers/export_handlers.py` | Reads `session_pipeline_errors`; writes "Pipeline Issues During Session" section into `report.qmd`. |
+| `app/handlers/export_handlers.py` | Reads `session_processing_issues`; writes "Pipeline Issues During Session" section into `report.qmd`. |
 | `libs/ingestion/**`, `libs/transformer/**`, `libs/viz_factory/**` | Phase 2 retrofit targets — raise existing exceptions; UI boundary converts. |
 | `.claude/rules/rules_persona_bioscientist.md` | §7 (Debug Workflow) error-diagnosis table is the canonical reference for `fix:` text on `who: manifest_author` errors — keep aligned. |
 
@@ -3660,7 +3807,9 @@ Resolution order: **plot-level palette > `plot_defaults.palette` > no palette (m
 
 ## ADR-082: BLUEPRINT Full Feature Set & Build-Mode Contract (2026-05-20)
 
-**Status:** ACCEPTED — decided with Eve 2026-05-20. Supersedes the research draft `.claude/design/blueprint_full_feature_set_research.md` (now RESOLVED). Umbrella ADR over ADR-039/040/056/067/071/074/075/076.
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the 3-column viewer shows `output_fields`, removed by ADR-100 (DEC23). Q2 "BLUEPRINT never authors or previews T3": OPEN, awaiting Eve (see ADR-100: a recipe maker may write any action in the plot entry's tier-3 list, DEC17, 2026-11-13).
+
+**Status:** ACCEPTED — decided with Eve 2026-05-20. Supersedes the research draft `.claude/design/outdated/blueprint_full_feature_set_research.md` (now RESOLVED). Umbrella ADR over ADR-039/040/056/067/071/074/075/076.
 
 **Context:** BLUEPRINT is a visual IDE for building and editing SPARMVET manifests without writing code. Prior ADRs locked individual pieces (TubeMap navigation, lineage rail, shared infrastructure, the IDE build-mode design, the AI agent). No single ADR named the *full* feature set or how the parts compose into one user experience, and the design had drifted ahead of the docs: between 2026-05-09 and 2026-05-11 the form builder, searchable action picker (BP-ACTION-PARITY-1), Field Gap Analysis (BP-FIELD-GAP-1), forward-propagation hints (BP-FWD-HINT-1), and Visual Fork (BP-VISUAL-FORK-1) all shipped without an umbrella contract. A 2026-05-20 verification pass against the running implementation surfaced four mismatches with the redefined design (below). This ADR locks the feature set so a new contributor can read one document end-to-end, and so the remaining build work is scoped against an agreed target.
 
@@ -3688,7 +3837,7 @@ Resolves §6 of the research draft. Two were already settled by the May 10–11 
 | Q | Decision | Source |
 |---|---|---|
 | **Q1 — Preview trigger** | **On-Apply only.** Editing a node marks it pending; the Glimpse + plot recompute on Apply. Matches the HOME T3 Apply mental model and the existing `btn_bp_apply_node` gate. | Ratified (implemented) |
-| **Q2 — T3 authoring scope** | **Manifest only (T1/T2 + plots).** BLUEPRINT never authors or previews T3. T3 is HOME-only (publication finisher). Clean separation of concerns: BLUEPRINT = pipeline author, HOME = analyst. | Decided |
+| **Q2 — T3 authoring scope** | **Manifest only (T1/T2 + plots).** BLUEPRINT never authors or previews T3. T3 is HOME-only (publication finisher). Clean separation of concerns: BLUEPRINT = pipeline author, HOME = analyst. (superseded 2026-11-15, see the note at ADR-100) | Decided |
 | **Q3 — Branch storage** | **LOCKED (2026-05-20): branch = lineage bifurcation at a node.** A "branch" (Eve's manifest sense) splits one lineage into two **at a chosen node**: everything *upstream* of the node stays **shared** (the Tier 1 trunk is materialized once via `sink_parquet`; branches read it via `scan_parquet` — no recompute), and the child lineages **diverge downstream**. Physically this is the existing **fragment-per-component** structure — each branch is a new `!include` fragment (`wrangling/`, `output_fields/`, `assembly/`, `plots/`) wired into the master manifest; the canonical example is `Summary` / `Summary_quality` (shared source + `input_fields`, divergent wrangling/`output_fields`). This is the **Bifurcation Point Rule** (`rules_data_engine.md`) made interactive. NOT whole-file duplication: duplicating an entire manifest is the *rare* path, used only when adding genuinely new data (the usual start is a boilerplate template). Terminology: the TubeMap graph *fan-out* is the visual; the *manifest branch* is the lineage split. | Locked |
 | **Q4 — Comments / intent documentation** | **`comment:` keys (data-level), not `#` comments.** Intent documentation is a first-class **free-text `comment` field on every node / step / group / plot**, surfaced in the BLUEPRINT form. It is written into the manifest YAML as a `comment:` data key and is **preserved by the ingest** (PyYAML `SafeLoader` keeps data keys; round-trip-safe with no new dependency). The comment input MUST carry a **hover tooltip** nudging good-comment practice (e.g. "Write your intent — *why* this step, not what"). Hand-written **`#` free-form comments are NOT preserved** through a form round-trip (PyYAML strips them on load and `yaml.dump` on save) — accepted limitation. *v2:* adopt `ruamel.yaml` round-trip across loader + save paths only if `#`-comment preservation becomes a real need. Build task: BP-COMMENTS-1. | Decided 2026-05-20 |
 | **Q5 — Join authoring** | **Dedicated Joint Designer pane.** A BLUEPRINT sub-surface showing left + right ingredient schemas side-by-side with a live key-match preview, producing a canonical `join` recipe step. Not just a generic action form. | Decided |
@@ -3746,8 +3895,8 @@ Each of the functionalities listed in `BLUEPRINT.md` is classified MVP (ships in
 ### 4. T1/T2 vs T3 Boundary Statement (authoritative)
 
 - **BLUEPRINT writes the manifest:** `input_fields`, `wrangling.tier1`, `wrangling.tier2`, `join_manifests` (assembly), `output_fields`/`final_contract`, `analysis_groups`, and plot specs.
-- **BLUEPRINT never writes T3.** T3 audit nodes (filters, exclusions, column drops, aesthetic overrides) are authored exclusively in HOME by the analyst (ui_implementation_contract.md §12). BLUEPRINT does not preview, simulate, or read T3.
-- This boundary is a hard invariant. Any future request to surface T3 in BLUEPRINT requires a superseding ADR.
+- **BLUEPRINT never writes T3.** T3 audit nodes (filters, exclusions, column drops, aesthetic overrides) are authored exclusively in HOME by the analyst (ui_implementation_contract.md §12). BLUEPRINT does not preview, simulate, or read T3. (superseded 2026-11-15, see the note at ADR-100)
+- This boundary is a hard invariant. Any future request to surface T3 in BLUEPRINT requires a superseding ADR. (superseded 2026-11-15, see the note at ADR-100)
 
 ---
 
@@ -3801,6 +3950,7 @@ Verification found the form layer is **half-built**: the rich 8-widget renderer 
 
 **Status:** ACCEPTED. Authority: @dasharch. Full design: `.claude/design/plot_authoring_model.md`.
 **Refines:** ADR-082 §5 (form unification), ADR-081 / `plot_config_cascade.md` (render cascade), ADR-036 (Artist parity).
+> **Note (2026-11-14, ADR-SYNC-1), partly stale:** "ADR-036 (Artist parity)" is a wrong citation; the parity rule was only in `rules_viz_factory.md` and is replaced by ADR-106 (V9). The `_meta` passthrough of point 1 is retired: spec keys are declared (`comment`, `taxonomy`), unknown keys fail (ADR-100, DEC02; `recipe_format_spec.md` section 16, PS01). Point 5 ("HOME authors only `aesthetic_override`") is superseded for data: the audit writes filter and drop steps (ADR-105); it never writes a plot spec. Axis and legend titles default to the field `label` (ADR-100 point 9, DEC22, decided, not built).
 
 **Context.** BP-COMPONENT-FORMS-1 ("configure plot/geom nodes via the shared form") surfaced a deeper
 question: a plot spec mixes abstraction levels — the primary geom is hidden behind `factory_id`, the
@@ -3857,6 +4007,8 @@ already exists — it just isn't named, shared, or invertible.
   un-gated) already fits the cascade's append-then-dedupe.
 
 ## ADR-084: TEST_LAB Toolbox Architecture (2026-05-21)
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the bootstrapper output named here (`type:` key, `output_fields`, `final_contract`, old action names) is format 0; recipes must now be format 1 (ADR-100; `type:` removed by ADR-092). Test Lab is to be adapted later (Eve 2026-11-14: Blueprint and Test Lab last).
 
 **Status:** ACCEPTED. Authority: @dasharch. Design authority: `.claude/design/spaces/TEST_LAB.md`.
 **Extends:** ADR-011 (modular monorepo), ADR-016 (Clear Lines), ADR-071 (positive inclusion), ADR-074 (shared provision principle).
@@ -3940,6 +4092,11 @@ following the basename mirroring standard (`rules_manifest_structure.md §1`).
 
 ## ADR-085: "My View" (T3) Decoupled from Audit Capability + T1/T2 Tier Isolation (2026-08-10)
 
+> **SUPERSEDED, replacement BUILT (2026-11-20, ledger D-0350):** there is no "My view" any more (D-0179). Slice B built the mode switch Exploration | Audit (only with `t3_sandbox_enabled`) and the data choice Source | T1 | T2 | T3 (D-0016, D-0310). Exploration filters change only the table viewed and never a plot (D-0327); audit nodes apply only in Audit mode. This entry no longer describes the app.
+
+> **HISTORICAL in part (superseded by ADR-098, 2026-11-11):** decision 1 below, for *exploration* filters (`applied_filters`), no longer holds: they now preview on every view. The rule for audit-committed nodes (My view only) and decisions 2-3 stay active until ADR-099 is built, which replaces My view by audit mode.
+> **SUPERSEDED as the target design (ADR-099 points 1 and 2, 2026-11-11; ADR-105, 2026-11-12, confirmed 2026-11-14):** My view, the scratchpad without the sandbox flag (decision 2) and Send to Audit from My view (decision 3) are replaced by Exploration (table only, data viewed only) and audit mode. This entry describes the app as built until ADR-099 and ADR-105 are built.
+
 **Status:** ACCEPTED. Authority: @dasharch, decided with @evezeyl during live-app testing (`test_plan_2026-06.md` HOM-41/HOM-43).
 **Amends:** `ui_implementation_contract.md §4` (Interaction & Event Mapping), `§5` (Theater Layout Model), `§8` (Filter Recipe Builder), `§12a` (T3 Scope Lock). `rules_persona_feature_flags.md` (Group B). `rules_ui_dashboard.md §1`.
 
@@ -4021,6 +4178,11 @@ frozen T1/T2 references — and once `_filter_apply` was fixed to route all comm
 
 ## ADR-086: Separate "Plot to show" from "Data to show"; Comparison Mode is T2 vs My view (2026-11-05)
 
+> **SUPERSEDED, replacement BUILT (2026-11-20, ledger D-0350):** "Data to show" and "Plot to show" are replaced by the mode (Exploration: one plot, the Result; Audit: the audited plot) and the data choice "Table to view: Source | T1 | T2 | T3" (D-0016, D-0019, D-0180, D-0310; D-0310 also supersedes the "Raw | Result" choice of ADR-099). Compare is a switch of Audit mode, "Original" vs "Audited" (gate `comparison_mode_enabled`, which requires the audit, D-0018). Still true: plots never show T1 (a plot is drawn from its T3); the panel badge is built (`view_badge.py`).
+
+> **To be amended by ADR-099 (not yet built):** the header choices "Plot to show" and "Data to show" are replaced by Exploration (Data: Raw | Result); My view and Compare move to audit mode (Compare as an on/off toggle).
+> **SUPERSEDED as the target design (2026-11-14, ADR-SYNC-1):** decided by ADR-099 points 1 and 2 (2026-11-11), P2 of 2026-11-12 (Exploration has one plot, the Result, immutable; audit mode shows the Result and the audited plot; handoff 2026-11-12) and ADR-105. Point 4 (tier isolation) was already replaced for exploration filters by ADR-098. Points 2 ("plots never show T1") and 7 (the badge) still hold. The text below describes the app as built. The older notes in this block (the "To be amended by ADR-099 (not yet built)" note above and the "The text below describes the app as built" sentence) are history and no longer describe the app; this SUPERSEDED note stands.
+
 **Status:** ACCEPTED (2026-11-05, confirmed by @evezeyl). Authority: @dasharch, decided with @evezeyl during live-app testing (`test_plan_2026-06.md` HOM-40, HOM-42, CSS-07).
 **Amends:** `ui_implementation_contract.md §2` (Tier Toggle Strip, Comparison Mode), `§5` (Theater Layout Model). Refines ADR-043/ADR-044 (single tier toggle) and ADR-085 (the open "Viewing:" indicator note).
 
@@ -4074,7 +4236,7 @@ separate "Compare T2 vs T3" switch (visible only in My view) split the plots in 
 
 **Status:** ACCEPTED (2026-11-05, confirmed by @evezeyl). Authority: @dasharch, decided with @evezeyl while testing manifest handling (fork issue evezeyl/SPARMVET_VIZ#8).
 **Refines:** ADR-077 (fail-fast over silent suppression) and ADR-078 (diagnostic error discipline). ADR-077 is unchanged for deployment configuration.
-**Implementation status:** NOT YET IMPLEMENTED. `ConfigManager` still calls `exit_if_errors` (`libs/utils/src/utils/config_loader.py`); tracked in the fork issues for the manifest error handling and the empty-state start.
+**Implementation status:** PARTIALLY IMPLEMENTED by ADR-094 (2026-11-08) — see that entry; the HOME gate is now ADR-107 (2026-11-29), which supersedes ADR-094 on it: the structure is checked at start, the data when a recipe is chosen. `Bootloader` now validates every recipe at startup and never offers a broken one to HOME, which closes the practical gap this ADR was written for. `ConfigManager` itself still calls `exit_if_errors` on a bad recipe (unchanged) — HOME simply never hands it one. BLUEPRINT's own recipe-load path is untouched by design (BLUEPRINT is meant to show you the error, not hide it).
 
 **Context.** ADR-077 made contradictory configuration a fatal startup error: wrong operator flags, a missing profile, a bad persona template. That is right for deployment configuration, which an operator must fix before anything runs. `ConfigManager` then applied the same exit to **manifests**, which are user content that is loaded while the app runs (project list, project switch, BLUEPRINT upload). Observed on 2026-11-05 with a scratch manifests folder:
 1. One manifest without `analysis_groups:` in the folder ended the session with `SystemExit: 1`. The page never showed its project selector, and the reason appeared only in the server terminal. One bad file blocked the app for every user.
@@ -4100,6 +4262,7 @@ separate "Compare T2 vs T3" switch (visible only in My view) split the plots in 
 
 **Status:** ACCEPTED (2026-11-05, confirmed by @evezeyl). Authority: @dasharch, decided with @evezeyl after reviewing ADR-048, ADR-052 and the deployment docs against the code.
 **Amends:** ADR-048 (deployment profile schema, §7 manifest selection), ADR-052 (`manifest_selector`), and the use of the word "persona" for configuration (ADR-030, ADR-052, ADR-053, ADR-073). Builds on ADR-077 and ADR-087.
+> **HISTORICAL for points 1, 3 and 4 (replaced by ADR-091, 2026-11-07):** the vocabulary table, the manifest identity and the startup order below use the words that ADR-091 retires (persona, manifest, `SPARMVET_DEPLOYMENT_PROFILE`). Current rules are in ADR-091 only. Points 2, 5, 6 and 7 are unchanged.
 **Implementation status:** NOT YET IMPLEMENTED. Tracked in fork issues for the vocabulary rename, the manifest selection, and the data hash check.
 
 **Context.** Review found four mismatches between design, documentation and code:
@@ -4138,6 +4301,12 @@ separate "Compare T2 vs T3" switch (visible only in My view) split the plots in 
 ---
 
 ## ADR-089: Cache chain, chained content keys for Tier 1, Tier 2 and the loaded manifest (2026-11-05)
+
+> **Status note (2026-11-20, ledger D-0350):** the series of labelled parts of ADR-101 is BUILT (a key per stored table, cache version 6, `app/modules/cache_keys.py:77`), and the engine of a tier is an argument of its key while the plot engine is in no table key (D-0240). Points 3 to 7 below stay.
+
+> **To be amended by ADR-099 (not yet built):** the original cache keeps these rules; a separate audit cache with chained keys is added next to it (key = hash of the upstream key and the operations that will run, stored in the file).
+> **Amended by ADR-099 point 16 (Eve, 2026-11-12, not yet built):** a key is a **series of labelled parts** joined in execution order, not a hash of hashes: `E . rC . dC . [a1] . [s2] . [a2] . [s3] . [a3]`, 128 bits per part, an empty part is left out (T3 = T2 = T1); the T1 key is per collection with precise parts from the recipe graph (point 2 of the decision below stays fail-safe for a collection whose inputs cannot be listed); T3 and audit nodes have keys; `data_batch_hash` stays the full content hashed once per session (point 8, no stat cache; later maybe a pre-hash when new data arrives); the plot input key of the table below is dropped (never built); the older `decision_hash` is retired. Model: `.claude/design/home_evidence/home_hash_model_2026-11-12.md`, diagram `DM-KEYS-HOME-AUDIT` (the older `DM-KEYS*` diagrams were deleted on 2026-11-26).
+> **Correction (2026-11-14, ADR-SYNC-1):** the banner above cites ADR-099 point 16, which does not hold this text. The series-of-parts model is recorded in **ADR-101** (decided 2026-11-12). It supersedes decision points 1 and 2 below and the "key = hash of the upstream key and the operations" wording of the first banner; points 3 to 7 stay.
 
 **Status:** ACCEPTED (2026-11-05, confirmed by @evezeyl). Authority: @dasharch, decided with @evezeyl after a verified bug (fork issues evezeyl/SPARMVET_VIZ#9 and #10).
 **Extends:** ADR-024 (tiers), the reproducibility hash schema (`docs/foundations/reproducibility_hash_schema.qmd`), ADR-031 (decision hash in Parquet metadata), ADR-088 point 6.
@@ -4190,6 +4359,10 @@ manifest  ───┤                       -> stored as the Tier 1 parquet
 
 ## ADR-090: Reproducibility, the same data and manifest give the same rows and the same picture (2026-11-05)
 
+> **Status note (2026-11-20, ledger D-0350):** in point 2 below, "The seed is a default, never a rule: `random_state: null` (or `random`) ... asks for a different arrangement on every render" no longer holds. The seed is fixed at 0 by default and written in the recipe; every seed that is used is written in the recipe or the audit recipe; HOME draws no seed per session (D-0056, which replaces that part of D-0004; built, merge 653e70b1). `random_state: null` or `random` on a random layer or in `plot_defaults` is refused by the checker and the render (built). A seed written in the recipe holds (D-0052). The Reshuffle button is offered only in Audit mode (D-0341, built); how a reshuffle is written as an audit step is not decided (D-0341).
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** decision points 1 and 3 are amended by ADR-100 (DEC34, 2026-11-13): the order rule is a required parameter written in each step, with the Polars name, and the action adds no default (`polars_group_by`, `polars_sort`, `polars_join`, `polars_unique`, `polars_sample`; `summarize`, `drop_duplicates`, `join_filter`, `value_counts` no longer exist). The full new wording is in `.claude/design/adr_100_recipe_format_1_draft.md`, section "ADR-090, proposed new wording". Point 5: the cache version is now "4". Point 2: a seed written in the recipe holds in every view (ADR-104, 2026-11-14; HOME does not follow it yet, SEED-HOLDS-1). **The default when the recipe writes no seed is OPEN, awaiting Eve:** this point says 0; ADR-097 point 2 and HOME's code draw one per session (see ADR-104).
+
 **Status:** ACCEPTED (2026-11-05, confirmed by @evezeyl: "it should be reproducible"; a fixed seed for tests is required). Authority: @dasharch.
 **Implementation status:** IMPLEMENTED 2026-11-05 on `dev`.
 **Extends:** ADR-089 (cache chain, `ENGINE_CACHE_VERSION` raised to 2), `rules_data_engine.md`, `rules_viz_factory.md`.
@@ -4210,7 +4383,7 @@ manifest  ───┤                       -> stored as the Tier 1 parquet
    | `drop_duplicates` | keeps the first row of each duplicate group, in input order (`maintain_order: false` is an explicit opt-out) |
    | `value_counts` | values in first-appearance order |
    | `sample` | fixed default seed 0; another `seed` gives another sample |
-2. **Plots.** Every random component is seeded by default. `DEFAULT_RANDOM_STATE = 0` in `viz_factory.py`; a layer sets its own `random_state`; `VizFactory(random_state=...)` changes the default for a whole factory (**the handle for tests** that need a known arrangement, or a deliberately different one). **The seed is a default, never a rule:** `random_state: null` (or `random`) on a layer, or `VizFactory(random_state=None)`, asks for a different arrangement on every render, because jitter can be useful to try again. A user-facing reshuffle (with the seed recorded in the export so the report stays reproducible) is a possible later feature. The seed is passed to plotnine as a numpy generator object, never as a bare number, because of the zero trap above. Routes covered: `position: jitter` and `jitterdodge` on a geom, `geom_jitter`, `position_jitter`, `position_jitterdodge`.
+2. **Plots.** Every random component is seeded by default. `DEFAULT_RANDOM_STATE = 0` in `viz_factory.py`; a layer sets its own `random_state`; `VizFactory(random_state=...)` changes the default for a whole factory (**the handle for tests** that need a known arrangement, or a deliberately different one). **The seed is a default, never a rule:** `random_state: null` (or `random`) on a layer, or `VizFactory(random_state=None)`, asks for a different arrangement on every render, because jitter can be useful to try again. A user-facing reshuffle (with the seed recorded in the export so the report stays reproducible) is a possible later feature. **Built 2026-11-09 (#49, ADR-097):** a "Reshuffle arrangement" button next to any plot with an unpinned jitter layer draws and pins a new seed into that plot's T3 `aesthetic_override.random_state` — recorded in `effective_run.yaml` via the same `seeds_per_plot` mechanism REPRO-SEED-2 already built for the unpinned-`random` case. The seed is passed to plotnine as a numpy generator object, never as a bare number, because of the zero trap above. Routes covered: `position: jitter` and `jitterdodge` on a geom, `geom_jitter`, `position_jitter`, `position_jitterdodge`.
 3. **A new action that can reorder rows** (grouping, deduplication, joins, sorting, sampling, anything with parallel execution) must state its order rule in its description and have a test of that rule. A new random component must be seeded.
 4. **Guards.** `app/tests/test_anchor_determinism.py` builds every collection of the shipped test manifests several times in empty folders and requires identical rows in identical order. Each fix was switched off once and the matching test failed (including the original bug).
 5. **Cache.** `ENGINE_CACHE_VERSION` is raised to "2", so anchors built with the old, unordered behaviour are rebuilt (ADR-089).
@@ -4220,3 +4393,1046 @@ manifest  ───┤                       -> stored as the Tier 1 parquet
 - Row order of anchors is now defined, so "first 100 rows", factor levels, legends and exported data hashes no longer change between sessions.
 - A manifest author who wants another jitter arrangement sets `random_state` on the layer.
 - Performance: stable sort, ordered `group_by` and ordered joins are slightly slower than their unordered forms; correctness comes first. `maintain_order: false` remains available for `drop_duplicates`.
+
+---
+
+Note 2026-11-15 (Eve): the seed is fixed at 0 by default; HOME draws no seed per session; every seed that is used is written in the recipe or in the audit recipe; the gallery's jitter is fixed and written in its recipes. OPEN: whether a seed field linked to each jitter step carries the audit pin into the exported recipe (being answered by a panel on branch task/seed-holds). Not built yet.
+
+## ADR-091: Final configuration names, launch variables, and where each setting lives (2026-11-07)
+
+**Status:** ACCEPTED (2026-11-07, reviewed by @evezeyl; the review decisions are listed at the end of this entry; two design gaps found during the review are open). The names were agreed with @evezeyl in chat; the entry becomes ACCEPTED when Eve has reviewed it together with the issue evezeyl/SPARMVET_VIZ#27 (the IRIDA check is evezeyl/SPARMVET_VIZ#28). Authority: @dasharch.
+**Replaces:** the vocabulary table (point 1), the manifest identity and startup order (points 3 and 4) of ADR-088. ADR-088 keeps its text as history under a HISTORICAL banner; the live rules exist only here, in the new terms.
+**Amends:** ADR-048 (deployment profile becomes "deployment"; its IRIDA token assumption is flagged below), ADR-052 (`manifest_selector.fixed_manifest` leaves the app features files).
+**Implementation status:** IMPLEMENTED on the branch `rename/config-vocabulary` (2026-11-07, phases 0 to 9, tags `rename-phase-N`), waiting for the full retest and the merge into `dev`. Plan and phases: `.claude/tasks/outdated/config_rename_strategy.md`.
+
+**Context.** ADR-088 fixed the three kinds of configuration but left three problems:
+1. Several settings sit in the wrong file (verified in code, 2026-11-07):
+
+   | Setting | Where it is | Problem |
+   |---|---|---|
+   | `default_manifest` | deployment profile | read in `bootloader.py:103`, never used |
+   | `fixed_manifest` | each app features template | the code uses it (`get_default_project`), so a preset names a project; `pipeline-static` pins `1_test_data_ST22_dummy`, so a real pipeline deployment opens the test data unless the template is edited |
+   | `data_ingestion_enabled` | deployment profile | a feature switch in the system file, as a one-off key |
+   | `logic_access`, `persona_name` | app features templates | no code reads them |
+   | branding | `deployment_name` in the profile, `theme_css` in the template | split over two files |
+
+2. The words "profile" and "persona" are ambiguous. "Profile" means three different things in the field (Nextflow: the settings of where a run happens; Snakemake: a folder of default command-line options; Docker Compose: which optional services start). "Persona" is a UX design term for a fictional type of user, not a configuration (sources below).
+3. The word "manifest" is overloaded outside the project (Kubernetes and Docker manifests, package manifests) and no replacement is free of collisions inside it (counts below).
+
+**Decision.**
+
+1. **Three kinds of configuration, final names.**
+
+   | What it answers | Name | Environment variable | Folder (file = `<name>.yaml`) | Old name |
+   |---|---|---|---|---|
+   | Where and how it runs, folders, how data arrives, the operator's defaults | **deployment** | `SPARMVET_DEPLOYMENT` | `config/deployment/` | deployment profile, connector config, `SPARMVET_PROFILE` |
+   | What the user may do | **app features** (a named set of **feature flags**) | `SPARMVET_APP_FEATURES` | `config/app_features/` (the `_template` suffix is dropped: a template is copied, these are selected as they are) | persona, app features template, `SPARMVET_PERSONA`, `config/ui/templates/` |
+   | The data-to-plots definition (inputs, tier steps, joins, plots) | **data analysis recipe** | `SPARMVET_DATA_ANALYSIS_RECIPE` | `config/data_analysis_recipes/` (entry point `<name>.yaml`, its mirrored folder `<name>/`) | manifest, `SPARMVET_MANIFEST`, `config/manifests/`, `locations.manifests` |
+
+   "App features", not "features": a feature is a data column in machine learning and a genomic annotation in bioinformatics.
+2. **Variable values.** A bare name is a file in the folder of that concept; anything with a `/` or ending in `.yaml` is a path (the convention `SPARMVET_PERSONA` already has, and the one Snakemake uses for `--profile`). The prefix `SPARMVET` is a single constant in the bootloader, so renaming the application changes one line. An old variable (`SPARMVET_PROFILE`, `SPARMVET_PERSONA`, `SPARMVET_DEPLOYMENT_PROFILE`) or an old profile key (`default_persona`) stops the app at startup with a message naming the new one. There is no silent alias (ADR-077, ADR-088).
+3. **Where each setting lives, and the precedence.** One home per setting. A launch variable overrides the file default for that one choice and nothing else, so the three choices stay independent (twelve-factor "granular, orthogonal controls"; Hydra overrides one config group on the command line).
+
+   | Choice | Order, first match wins |
+   |---|---|
+   | deployment file | `SPARMVET_DEPLOYMENT`, then `~/.sparmvet/deployment.yaml`, then `/etc/sparmvet/deployment.yaml`, then the development fallback (ADR-048 chain, file names updated) |
+   | app features | `SPARMVET_APP_FEATURES`, then `default_app_features` in the deployment file, otherwise a fatal startup error |
+   | data analysis recipe | `SPARMVET_DATA_ANALYSIS_RECIPE`, then `default_data_analysis_recipe` in the deployment file, then the data analysis recipe selector when the app features show it, then the empty state (ADR-087), otherwise a fatal startup error naming both keys |
+
+   The old `fixed_manifest` leaves the app features files: a preset names no data analysis recipe. A features file that still carries it, or a deployment file that still carries `default_manifest`, stops the app at startup with the migration message. The deployment key `default_data_analysis_recipe` finally takes effect (the old key was read and never used). Whether the user may choose a recipe (the selector, formerly `manifest_selector`, now `data_analysis_recipe_selector`) stays an app features flag, because it describes a type of user. A recipe is identified by its file name without `.yaml` in the location `data_analysis_recipes` (formerly `locations.manifests`); the entry point and its mirrored folder belong together as before (basename mirroring).
+4. **Path expansion.** Every path in the deployment file accepts `~` and `${VAR}`. After expansion, a path that still contains `$` stops the app at startup with the name of the unset variable (Python's `os.path.expandvars` leaves an unset reference unchanged, so without this check a typo would become a folder called `${HOME}`). This solves "each person starts their own copy on their own computer". It does not give one web user a folder of their own on a shared server: the server process has one home directory, and Shiny for Python has no built-in login. That needs the system to supply the identity (Galaxy offers the user id and e-mail to the tool, Posit Connect a username in the session). It is a connector task for later, not a configuration key.
+5. **"Persona" is retired for the application.** In code, configuration, rules, docs and tests the word is replaced by "app features"; in prose that describes a type of user, "user type" is used. `PersonaValidator` becomes `AppFeaturesValidator` and `persona_manager`-style names follow the table in the issue. The word stays only for the two AI agent role files under `.claude/rules/` (`dasharch.md`, `rules_persona_bioscientist.md`), written "AI agent persona" so the two meanings cannot be confused. Claude Code's own documentation calls such a definition a "subagent" (a Markdown file whose body is the system prompt), not a persona; ours are role instructions read as rules, so "agent role" is the better word. Renaming them is optional and left to Eve (open point 4).
+6. **Dead and vestigial keys are deleted, not renamed.** `logic_access`, `persona_name` and the vestigial `data_import_panel_visible` (task LEGACY-DATAIMPORT-FLAG-1) go now. An inventory of every key in the deployment files and the app features files, each marked used, unused or in the wrong home, is produced first (read-only) and reviewed by Eve before any deletion.
+7. **One pass, no hybrid.** The rename of points 1 to 6 and the rename of "manifest" to "data analysis recipe" run together, in one scripted pass and one issue. After it, code, class and module names, folder and file names, configuration keys, user interface labels, rules, docs, tests and tooling use the same words; a half-renamed state (for example folders still called `manifests/` while the variable says recipe) is not allowed to reach a shared branch. Everything with the old word is in scope, including:
+   - folders and files: `config/manifests/`, `assets/template_manifests/`, `rules_manifest_structure.md`, `manifest_data_contract_rules.md`, `manifest_validator.py`, `manifest_navigator.py`, the audit scripts and report names (`audit_manifest_*`), `persona_*` design and knowledge files, `config/ui/templates/`;
+   - classes and keys: `ManifestNavigator`, `join_manifests`, `manifest_selector`, `locations.manifests`, `default_manifest`, `manifest_sha256`, `PersonaValidator`;
+   - the gallery bundle (`recipe_manifest.yaml`, `recipe_meta.md`) takes the full name too, for example `data_analysis_recipe.yaml`, so the bare word "recipe" is free;
+   - the inner uses of "recipe" are renamed in the same run so the long name cannot be shortened into a collision: the `recipe:` step list becomes `steps:`, the T3 "recipe" becomes audit steps, the "Filter Recipe Builder" becomes the filter builder, `t3_recipe_engine.py` follows, `TransformationRecipe` is decided in the mapping table.
+   Stored formats change (YAML files, `manifest_sha256` in sessions and exports, saved sessions and audit files, gallery bundles). A migration script rewrites shipped files and an error that names the fix handles old files and old sessions (ADR-083 precedent, `migrate_plot_specs.py --apply`). Immutable history is exempt and marked: old ADR text, archived task files, audit logs, `docs/_freeze/`; the vocabulary note at the top of this log maps old words to new. Rough size (2026-11-07): about 290 tracked paths contain "manifest" (most are generated audit reports), 13 contain "persona", 76 contain "recipe"; word counts: manifest 2414 (one meaning), recipe 791 (four meanings), persona in 51 Python files and 87 doc and rule files.
+8. **Mechanics.** As ADR-088 point 2: a script lists every use with its meaning, the mapping table (words, paths, keys) is approved by Eve before any change, files move with `git mv`, replacements run as a dry run first, and a check proves that no old word is left in a live file or path outside the exclusions (the two AI agent files, immutable history). The check stays in the repository as an audit so the old words cannot return. Because there is no second pass, every open point below is decided before the run.
+
+**Names considered and rejected.**
+
+| Name | Why not |
+|---|---|
+| one variable that names everything (a profile that contains the features) | a copy of the profile for each feature set on the same machine; the combinatorial explosion twelve-factor warns about |
+| a third "project" file | the recipe already is the project file: it names its datasets and data paths |
+| a launch file that composes the other three (Hydra style) | one more layer; named setups belong in a launcher outside the configuration |
+| `profile`, `persona`, `template`, `environment` | see Context 2; "environment" is also the Python environment, and twelve-factor discourages named bundles |
+| `features`, `feature set` alone | a data column or genomic feature in this field |
+| `recipe` alone, `project`, `pipeline`, `workflow`, `blueprint`, `study` | four internal meanings; `project_root` and IRIDA's `project_id`; the upstream program; Galaxy's term; a user space; ENA/ISA metadata object (not checked) |
+| `data_processing_recipe`, `analysis_recipe` | the first leaves the plots out; the second may collide with IRIDA analysis objects (not checked) |
+
+**External checks (2026-11-07).** Confirmed: twelve-factor config (12factor.net/config); Hydra config groups and command-line overrides (hydra.cc); Galaxy tool XML `<environment_variables>` reach the container (Galaxy training material); `os.path.expandvars` leaves unset references unchanged (docs.python.org); `profile` in Nextflow, Snakemake and Docker Compose; persona as a UX design term; Kubernetes ConfigMap and manifests. **Not confirmed:** that IRIDA injects an OAuth2 token into the container at launch (the IRIDA documentation found describes the password grant for command-line tools and the `authorization_code` flow for web services; ADR-048's `SPARMVET_IRIDA_TOKEN` design must be checked with someone who knows IRIDA before the IRIDA connector is built); which Galaxy reserved variables reach the container environment; how Shiny for Python shares module-level variables across sessions of one process.
+
+**Open points (parked by Eve; all must be decided before the single run, because there is no second pass).**
+1. Key renames inside the files: `curated_data` to `cache`, `user_sessions` to `user_data`, `prefer_discovery` to a named choice (for example `data_lookup: by_dataset_id | manifest_paths`), the `features:` block to `flags:`, `show_persona_badge` to `show_app_features_badge`, one `name` instead of `persona_name` and `persona_id`.
+2. A launcher with named launch configurations (`./launch dev`, `./launch retest`), the VS Code `launch.json` convention. It sits outside the configuration model.
+3. A general operator lock (a block of feature overrides in the deployment file) instead of the one-off `data_ingestion_enabled`.
+4. "Agent role" instead of "AI agent persona" for the two agent files.
+5. The IRIDA connector assumption above.
+
+**Consequences.**
+- A deployment is one file; a Galaxy tool wrapper sets one variable. A developer can start the same deployment with other app features by setting one more variable.
+- The words in the UI, the code and the docs mean one thing each; the retired words fail early instead of working silently.
+- The rename is large but mechanical: "persona" is in 51 Python files and 87 documentation and rule files, "manifest" in most of the code base. The tests (1215 headless, 37 browser) plus the old-words audit are the safety net.
+- Memory notes and the project instruction file that use "persona" or "manifest" are updated in the same run.
+
+**Review decisions (Eve, 2026-11-07).**
+- Scope rule: the rename covers the application configuration and what reads, writes or shows it; names of wrapped Python libraries, data content and domain terms, and external tools' own terms (for example the Posit Connect `manifest.json`) are kept. Wrapper libraries are reviewed per file, never replaced blind.
+- "Connector" names two things: the adapter library `libs/connector` keeps its name; the deployment-file sense (`connector_path`, `connector_config`, `_load_connector_config`, `connector_template.yaml`, `local_connector`) is renamed to `deployment_*`; `SPARMVET_CONNECTOR` is removed; `docs/workflows/connector.qmd` is split or renamed. It is a fifth retired word in the audit.
+- Open points 1 to 4 accepted as proposed: key renames (`curated_data` to `cache`, `user_sessions` to `user_data`, `features:` to `flags:`, `persona_id` to `name` with `persona_name` deleted, `show_persona_badge` to `show_app_features_badge`, `prefer_discovery` to `data_lookup`); the launcher as a later small issue; an `app_features_override:` block in the deployment file instead of the one-off `data_ingestion_enabled`; "agent role" for the two AI agent files. Open point 5 (IRIDA) is issue evezeyl/SPARMVET_VIZ#28.
+- Unused or unfinished keys become tasks, not silent deletions: the timed autosave of `user_preferences.qmd` was never built, the saving is event-driven (Apply, leaving Home, assembly), so the key `ghost_save.frequency_minutes` is deleted and the Quarto page corrected (task CONFIG-GHOST-DOC-1); the four `blueprint_agent.*` keys stay, marked "reserved, not implemented" (task CONFIG-AGENT-BACKENDS-1); dead `scripts.*` keys and `get_script_path()` are deleted.
+- Stale entries of `.claude/settings.json` are removed (task CONFIG-SETTINGS-CLEAN-1). The history folders `.claude/baselines/` and `.claude/conversations/` are excluded from the audit.
+- Design records under `.claude/design/`: live ones are rewritten, history ones get a HISTORICAL banner (the live list is confirmed in the mapping step).
+
+**Gaps found during the review (open, tracked as tasks).**
+1. *Recipes location write access.* The deployment guide says the recipes location is read-only for the app, but BLUEPRINT writes component files and branch fragments into it (`blueprint_handlers.py`, around lines 1104 and 1412). The app features and the deployment can therefore be a combination that fails at the first save. Eve's direction (2026-11-07): never overwrite what matters silently. Interim: warn and keep a timestamped backup before overwriting a recipe file. Target design: BLUEPRINT works on a draft copy in the user data location, the manifest validation (issue evezeyl/SPARMVET_VIZ#26) runs on it, and an explicit publish step copies it into the recipes location when it is good. The recipes location can then stay read-only for production and static deployments (CONFIG-RECIPES-WRITE-1).
+2. *Application resources are found relative to the working directory.* The app features folder, `config/ui/theme.css`, the sidebars and the development fallback are all read as relative paths (`bootloader.py`, `ui.py`), so a container or an installed copy started from another folder fails. They belong to the code, not to the operator's data, and should be located from the code root, with an explicit setting only if a deployment needs another folder (CONFIG-APP-RESOURCES-1).
+3. *Branding is read from the app features file, but belongs to the deployment.* The base stylesheet `config/ui/theme.css` is always loaded and a second stylesheet is layered on top when `theme_css` names another file (`ui.py` lines 18 to 25), which is the intended "default plus optional override" for sites that need their own banner. But `theme_css` and the banner (`get_ui_banner()`, `logo_url`) are read from the app features file, so a static site that needs its own banner would need a copy of a features file; ADR-055 says the deployment overrides it, which the code does not do. Decision (Eve, 2026-11-07): a `branding:` block in the deployment file (`theme_css`, banner title, `logo_url`); the default stylesheet always loads from the code root and the deployment stylesheet only has to hold the differences; the old keys in an app features file stop the app at startup with the migration message. Part of the behaviour phase of the rename (CONFIG-BRANDING-1). The characterization tests of phase 0 already run with the repository as working directory.
+
+**Implementation notes (2026-11-07).**
+- Deployment values: `data_lookup` is `data_analysis_recipe_paths` (default) or `by_dataset_id`; `default_data_analysis_recipe` holds the recipe **name** (file name without `.yaml`), not a path; the unused connector method for the default recipe path was removed.
+- Names of the old meanings of "recipe": `steps` (the `recipe:` key, `steps_tier1`), `audit_steps` (T3: `t3_audit_steps_by_plot`, `AuditStep`), `example` (gallery: `data_analysis_recipe.yaml`, `example_meta.md`, `example_data.tsv`), `IdTransformation` (libs/id_reconciliation). A name shared between files has one meaning in all of them.
+- Old names fail loudly: `app/modules/renamed_keys.py` (launch variables, deployment keys, locations, app features keys, session keys), `libs/utils/src/utils/legacy_keys.py` (recipe file keys, gallery file names). `assets/scripts/migrate_config_vocabulary.py` converts recipes, saved sessions and gallery bundles (dry run by default).
+- Two demo deployments (`config/deployment/demo/`) carry the banner and stylesheet the two demo app features used to hold.
+- Kept on purpose, with a phrase in the audit: the vendored assets list (`VENDOR_MANIFEST.md`), Posit Connect's `manifest.json`, `AMR_Profile_Joint` and other biology words.
+- Not done here (own tasks): the launcher (open point 2), CONFIG-RECIPES-WRITE-1, CONFIG-APP-RESOURCES-1, CONFIG-CACHE-LOCATION-1, CONFIG-AGENT-BACKENDS-1, CONFIG-IRIDA-CHECK-1.
+
+
+
+### ADR-091 follow-up: the word "project" (2026-11-07, issue evezeyl/SPARMVET_VIZ#29)
+
+"Project" was the generic word that replaced "species" (Terminology, ADR-003/ADR-029b). Today it was a second name for the data analysis recipe, and IRIDA and Galaxy have their own project, so it is retired for the recipe.
+
+1. `project_id` and related names become `data_analysis_recipe_id`; the text says "data analysis recipe" or "recipe id" where the identifier is meant.
+2. The sidebar panel `project_info` (it showed only the deployment name) becomes `data_analysis_recipe_info` ("Info"). It shows the `info:` mapping of the open recipe as written: any keys, nested mappings indented, no fixed field list. `info:` is outside the cache keys.
+3. The top-level recipe key `type:` (species, project, pipeline, audit) was read by no code and is removed; `legacy_keys.py` refuses it and the migration script drops it.
+4. "Project palette" becomes "Deployment palette"; the app features name `project-independent` becomes `standalone`.
+5. Kept: IRIDA's project (`irida.project_id`), `pyproject`, `project_root`, "this project" for the repository.
+6. Old names are refused with a "renamed to" message (`renamed_keys.py`); the old-words audit counts "project". Mapping: `.claude/tasks/outdated/project_word_mapping.md`.
+
+Lesson: a panel renderer that reads `active_cfg()` re-renders the whole sidebar (shell stability pattern, ADR-045 R4): the Info content is its own output slot.
+
+## ADR-092: One flag for the Blueprint Architect, one identifier for a data analysis recipe (2026-11-07)
+
+**Status:** ACCEPTED (Eve, 2026-11-07), implemented on branch `rename/config-vocabulary`. Drafts: `issue-drafts/one-flag-for-the-blueprint-architect.md`, `issue-drafts/one-identifier-per-data-analysis-recipe.md`.
+
+**Context 1 (flags).** Three flags covered the same Blueprint Architect: `developer_mode_enabled`, `wrangle_studio_enabled` (the tab) and `blueprint_enabled` (the panels and handlers). In seven of the eight shipped app features they were equal. In `standalone` the tab was off while the panels were on, so the Blueprint Architect was set up and unreachable. `developer_mode_enabled` was read by nothing except the creation of the `WrangleStudio` state object, and `standalone` and `pipeline-exploration-advanced` (Pipeline Audit on, developer mode off) opened a blank page, because the audit panel reads that object (found 2026-11-07; the old code behaved the same).
+
+**Decision 1.**
+1. `blueprint_enabled` alone controls the Blueprint Architect: the tab, the panels, the handlers and the Blueprint state. `test_lab_enabled` controls the Test Lab, `t3_sandbox_enabled` the audit panel.
+2. `WrangleStudio` (the state object) exists when `blueprint_enabled` or `t3_sandbox_enabled` is on.
+3. `developer_mode_enabled` and `wrangle_studio_enabled` are retired. An app features file that still carries them stops the app with a message that names the replacement (`renamed_keys.RETIRED_FLAG_KEYS`, ADR-077: no silent alias).
+4. `standalone` now has the Blueprint Architect tab (its `blueprint_enabled` was already true).
+5. Tests: `test_every_app_features_starts.py` starts every shipped app features (and opens the Blueprint tab where the flag is on); `test_flag_matrix_doc.py` keeps the flag table in the rules equal to the files.
+
+**Context 2 (identifier).** The file name is the identifier of a data analysis recipe everywhere (selector, cache keys, sessions, export, `data_analysis_recipe_id`). The `id:` key inside the file was read only for the audit panel header and differed from the file name in two shipped recipes (and in all templates). Two identifiers for one thing.
+
+**Decision 2.** The `id:` key stays (it marks the root of a recipe, `rules_test_lab.md` §3a) and must equal the file name. `validate_data_analysis_recipe` reports a difference with a tip; a test checks every shipped recipe and template; the shipped ones are corrected (`1_test_data_ST22_dummy`, `figshare_integration`, `audit`, `e_coli`, `simple_template`, `universal_template`, `complex_template`). The include folder of `complex_template` is renamed to match the file (basename mirroring).
+
+**Not done (tracked in tasks.md):** the Blueprint selector still lists file paths instead of ids (CONFIG-BLUEPRINT-ID-DISPLAY-1); `complex_template` lacks `analysis_groups:` and does not load; the templates are not covered by a load test.
+
+## ADR-093: Remove Gallery's T3 clone — GALLERY is a static reference browser, no interactive handoff to any other space (2026-11-08)
+
+**Status:** ACCEPTED and IMPLEMENTED (Eve, 2026-11-08).
+
+**Context.** GALLERY had one interactive feature (`handle_gallery_clone`, the "Clone to Sandbox"
+button, `app/handlers/gallery_handlers.py`): it sent the active example's whole `wrangling` block
+into HOME's T3 as a `developer_raw_yaml` audit node. Investigating a doc discrepancy about it
+(`.claude/tasks/uml_findings.md` F-22, then F-23) surfaced two problems with the feature itself,
+not just its documentation:
+
+1. Two rule files disagreed about T3's own scope — `rules_ui_dashboard.md §1` named four node
+   types (filters, exclusions, column visibility, aesthetic overrides); `ui_implementation_contract.md
+   §12a` named five, `developer_raw_yaml` being the fifth, built for BLUEPRINT's own YAML-escape-hatch
+   save path. Gallery's clone only fit the five-type contract, not the four-type summary.
+2. Eve's clarification settled which was right: **T3 is audited modifications a HOME user makes to
+   their own running analysis** — never a place to import recipe content from anywhere. BLUEPRINT has
+   no T3 and no audit stack at all; it is the IDE for building T1/T2 recipes. Gallery pushing a whole
+   example into T3 was recipe-authoring wearing a T3 costume — one level deeper than what ADR-082 §4
+   ("BLUEPRINT never authors T3 — T3 is HOME-only") already said, extended here to "no recipe-building
+   content in T3, regardless of source." (superseded 2026-11-15, see the note at ADR-100: Blueprint may author the plot entry's tier 3; the Gallery rule of this ADR is not changed by it)
+
+Eve also declined the alternative of building a real Gallery→BLUEPRINT handoff: GALLERY now serves
+purely as inspiration and a demonstration of what the app can plot; a builder who wants to reuse a
+recipe fragment copies the YAML by hand, same as any other file-based handoff
+(`.claude/design/developer_workflow.md §7`). This keeps the user spaces independent with no special
+case to maintain.
+
+**Decision.**
+1. `handle_gallery_clone` and its `btn_clone_gallery` button are removed (`gallery_handlers.py`,
+   `gallery_viewer.py`). GALLERY has zero interactive handoff into any other space.
+2. `rules_ui_dashboard.md §5`'s Gallery Isolation Boundary carve-out ("The ONLY permitted interactive
+   functionality is the transplantation...into the Tier 3 active sandbox") is deleted — GALLERY is now
+   unconditionally the static reference browser the rest of that rule already said it must be.
+3. `ui_implementation_contract.md §12e` ("Gallery → T3 Transplant Rules") is marked REMOVED.
+4. `.claude/design/spaces/GALLERY.md`'s Non-Goals, Key Design Constraints, Current State and Open
+   Questions sections are corrected to match (no transplant, no BLUEPRINT handoff, inspiration only).
+5. `t3_sandbox_enabled`'s "Gallery 'Send to T3' button" control (ADR-052/053-era flag definition,
+   this log, 2026-04/05) no longer applies — the flag's other three controls (T3 tier visibility, right
+   sidebar audit panel, T3 export data) are unchanged.
+6. `developer_workflow.md §7` reverts to its general rule with no exception: every cross-space
+   handoff is file-based.
+
+**Consequences.** F-22 and F-23 (`uml_findings.md`) are closed by removal rather than by picking one of
+the open options. `rules_test_lab.md`-style module independence now also holds for GALLERY↔HOME and
+GALLERY↔BLUEPRINT: no space writes into another space's state at runtime, ever. If a future need for
+machine-assisted "start a new recipe from this gallery example" emerges, it is a new BLUEPRINT feature
+(e.g. an import-from-YAML entry point alongside `btn_bp_new_data_analysis_recipe`), decided and
+designed on its own — not a revival of the T3 clone.
+
+## ADR-094: HOME gates automatically on load (structure + data contract); BLUEPRINT stays manual; runtime failures get a real surface, not a traceback (2026-11-08)
+
+> **Superseded by ADR-107 on the HOME gate (2026-11-29, ledger D-0760 to D-0768).** No longer true: point 1 (the data check at start removes a recipe from the list; the data is checked when the user chooses the recipe, and a wrong FILE is refused, not the recipe), point 2 for data problems (only a recipe with a bug is shown under the selector), point 5 (a named default with a bug: HOME opens on the empty choice and shows its error, no fall-through), and the first consequence below ("available" now means "passed the structure check"). Still true: the structure check at start, points 3 and 4 (the contact), 7 (pre-release testing) and 8 (the ADR-079 wiring). The text below is kept as history; read ADR-107 for the rule.
+
+> **Partly stale (2026-11-14, ADR-SYNC-1):** the gate's checks are now the one checker `check_recipe` of `libs/utils` (ADR-100 point 3, DEC03, 2026-11-13); "data vs declared contract" no longer includes `output_fields` (DEC23). The gate itself stays.
+
+**Status:** SUPERSEDED by ADR-107 (2026-11-29) on the HOME gate (points 1, 2 for data problems, 5); points 3, 4, 7, 8 stand. Was: ACCEPTED and IMPLEMENTED (Eve, 2026-11-08). Authority: @dasharch, decided with @evezeyl.
+**Completes:** ADR-087 ("Data analysis recipe errors raise an exception; the app reports and skips, it never exits") — extends its scope from structural load errors to include the data-vs-contract check, and implements what ADR-087 left as "NOT YET IMPLEMENTED". **Begins wiring:** ADR-079 (Runtime Error Discipline) — the renderer side was already fully built and unit-tested; this ADR starts the catch/dispatch side, for the path HOME needs most.
+
+**Context.** Eve: *"Home is the production place — I have a recipe and some data and I want to view and eventually do some refinement. Blueprint is the IDE to create new recipes."* The two spaces need opposite failure behaviour, not the same one tuned differently:
+
+- **BLUEPRINT** — errors are the expected, normal state while building. The existing "Validate" action (BP-VALIDATE-1 / VALIDATE-UI-1, this log, 2026-11-08) is manual and advisory: press it, see what's wrong, fix it, press it again. This is unchanged by this ADR.
+- **HOME** — *"we want a system to safeguard the quality of the science behind the app: we want to avoid that a problem with data or recipe go through silently and that the results are not what they ought to be."* A HOME user runs an already-built recipe; they did not write it and may not be able to fix it. The check must be automatic, not a button they have to remember to press, and a failure must never mean "the app crashed" or "the plot rendered anyway, silently wrong."
+
+A real gap made this concrete, not hypothetical: *"the user might not be able to fix it in blueprint because it might not have the possibility (e.g. deployment without blueprint)."* `pipeline-static` and `pipeline-exploration-simple` app features have `blueprint_enabled: false` — a HOME user there has no BLUEPRINT to be pointed at. The rejection message needs someone to contact instead, and until this ADR no deployment had anywhere to declare one.
+
+**Decision.**
+
+1. **[SUPERSEDED by ADR-107 points 1 and 2, 2026-11-29: only the structure check runs at start; the data is checked when the user chooses the recipe and never removes it from the list.]** **HOME's load gate runs automatically, once per recipe, at app startup.** `Bootloader` (the module-level singleton, created once per app process, not per session) runs both `validate_data_analysis_recipe()` (structure) and `validate_data_analysis_recipe_data()` (data vs. declared contract — the same two functions VALIDATE-UI-1 wired into BLUEPRINT's button, same module) against every discovered data analysis recipe. A recipe that fails either check is excluded from `bootloader.available_data_analysis_recipes` — it can never be selected, never becomes the default, never reaches `ConfigManager` through the normal HOME path. It is recorded in a new `bootloader.rejected_data_analysis_recipes` dict (per name: the problem list, the resolved contact) instead.
+2. **[For data problems SUPERSEDED by ADR-107 points 3 and 4: a missing file waits and is named, a wrong file is refused as a file; only a recipe with a bug is shown under the selector.]** **Never crashes, never silent.** Excluding a recipe is not an error the app reports and halts on — the app keeps running on whatever recipes did pass. HOME's "Data analysis recipe Choice" panel (`home_theater.py`) shows rejected recipes beneath the selector: name, the first two problems, and who to contact. A recipe that fails is simply not an option, with a visible reason — never a silent wrong plot, never a crash.
+3. **Contact resolution, two tiers, no fabrication.** `resolve_contact(info, deployment_contact)` (`data_analysis_recipe_validator.py`): the failing recipe's own `info.contact` first, else the deployment's new `branding.contact` field, else nothing shown (never an invented placeholder). `info.contact` already existed as an unenforced convention (`data_analysis_recipe_info.py`, demonstrated in a test since before this ADR); `branding.contact` is new (`config/deployment/templates/deployment_template.yaml`, documented as "strongly recommended for any deployment that hides the recipe selector" — exactly Eve's static-deployment case).
+4. **Reading the contact must survive a badly broken recipe.** `read_data_analysis_recipe_header(path)` reads just `id:`/`info:` via a bare `yaml.safe_load` — no `ConfigManager`, no `!include` resolution, no engine involvement — so a recipe whose `data_schemas:`/`wrangling:` is malformed still shows who to contact. Only a YAML syntax error bad enough to break the whole file falls back to the deployment contact alone.
+5. **[The visible-selector half SUPERSEDED by ADR-107 point 8, D-0767: HOME opens on the empty choice and shows the error of the named recipe; no fall-through. The hidden-selector half stands.]** **The operator-named default gets the same gate, with sharper error text, not a bypass.** If `default_data_analysis_recipe` / `SPARMVET_DATA_ANALYSIS_RECIPE` names a recipe that exists on disk but fails the gate: with the selector visible, HOME falls through to the first recipe that *does* pass (the user can pick differently) — it never silently opens the broken one. With the selector hidden (the exact case with no escape hatch), this is still fatal at startup, same severity as today's "name not found", but the message now says *what failed and who to contact* instead of suggesting a spelling mistake — because it is not one.
+6. **Scope boundary, stated plainly:** if literally every discovered recipe fails the gate, the app still raises at the point a recipe is needed (`get_default_data_analysis_recipe()`, unchanged exception type, improved message) rather than a new graceful empty-state screen. Building that empty state is a real, separate, larger piece of work (`home_theater.py` has no empty-state rendering path today, for this or for the pre-existing "zero recipes exist on disk at all" case) — out of scope here. The common case (some recipes valid, some not) is what this ADR makes safe; the degenerate all-fail case is unchanged from before, not worse.
+
+   **Closed (issue #38, 2026-11-09):** `get_default_data_analysis_recipe()` itself no longer raises
+   since D2 (2026-11-29, D-0741): it returns None when no recipe is chosen (visible selector and
+   none named) or none passed the gate, and HOME then shows a plain "No data analysis recipe is
+   chosen yet" line (or the "No data analysis recipes yet" message when none passed). At the time
+   of issue #38 it raised `FileNotFoundError`, and the session-startup path was made safe: the two
+   places that ran it eagerly, outside any
+   `@render`/`@reactive` error boundary — `home_theater.py`'s eager `reactive.Value(...)` at
+   session init, and the always-on `_sync_session_provenance` effect — now use it. `active_cfg()`
+   (`app/src/server.py`), read by every handler that touches the active recipe, now returns an
+   empty stand-in (`SimpleNamespace(raw_config={})`) instead of raising when there is no usable
+   recipe and no explicit selection, which fixes every one of its ~15 call sites in one place
+   (all of them only ever read `.raw_config`). `dynamic_tabs()`'s Home branch checks the new
+   `bootloader.has_usable_data_analysis_recipe` and renders a short "No data analysis recipes
+   yet" message naming Blueprint/Test Lab (whichever this deployment actually enables) instead
+   of reaching the assembly `try/except` at all. BLUEPRINT, Test Lab, and Gallery's own nav and
+   sidebars were already recipe-independent by construction (confirmed by reading
+   `wrangle_studio.render_ui()`/`build_sidebar_ui()`) — no change needed there, consistent with
+   point 2 of the "What should happen" framing in the issue (they are where recipes are
+   authored). Rescan cadence (the issue's other open question): documented, not changed — the
+   `bootloader` singleton still scans once per process at `__init__` time
+   (`_discover_data_analysis_recipes`, comment added); picking up a newly added or fixed recipe
+   needs a restart, same as any other app features/deployment change today. A few remaining raw
+   `get_default_data_analysis_recipe()` call sites stay as they were: they are either reachable
+   only via a user-initiated event (`@reactive.event`, e.g. the Data Import "Apply" button) or
+   only from plot-id-specific handlers that are never registered when zero recipes exist
+   (`_collect_all_group_plot_ids` returns `[]`) — a real gap only if a feature built for
+   "a recipe is open" is used with none open, a materially smaller and different problem than
+   "the app won't start."
+7. **Pre-release testing is a separate, earlier line of defense, not replaced by this gate.** Eve: a static deployment should ideally catch a bad recipe during deployment testing, before it ever reaches a user. This ADR's gate is the second line — for drift after release (a data file changes shape on disk, a recipe is hand-edited on the server). Neither replaces the other.
+8. **ADR-079 wiring begins, scoped to the path HOME needs most.** The renderer side (`libs/utils/src/utils/pipeline_error.py`, `app/src/render/pipeline_error_renderers.py`, `dispatch_pipeline_error()`) was already complete and unit-tested; `PipelineError` was already raised at all 7 production sites; nothing caught it anywhere. This ADR wires the catch point for data materialization (`DataOrchestrator`, the path a recipe that passed the load gate still goes through to actually run) using the `notification` surface. The remaining five retrofit targets (`viz_factory` render failures, T3 Apply, Blueprint inline, Data Import panel, plus the full audit-trail/export/ghost-format capture of ADR-079 Phase 3) are **not** done here — tracked as `PIPELINE-ERROR-WIRE-2` (`tasks.md`), not silently dropped.
+
+**Consequences.**
+- `bootloader.__init__` now does real work (two validation passes per recipe) once per app process — measured 2026-11-08: 6 shipped recipes, ≈0.76 s total including Python import time. Acceptable as a one-time startup cost; would need revisiting for a deployment shipping dozens of large recipes.
+- **[SUPERSEDED by ADR-107: "available" now means "found at start and passed the STRUCTURE check".]** `bootloader.available_data_analysis_recipes` changes meaning: "exists on disk" becomes "exists on disk **and** passed the load gate". Anything that iterated it assuming the former (none found at audit time) would need updating.
+- `rules_data_analysis_recipe_structure.md §11`'s "Implementation status: target behaviour" banner is corrected — the data-vs-contract half and the HOME-side gate are implemented; the full graceful-degradation promise of ADR-087 (catch *any* `ConfigManager` exit, anywhere, including inside BLUEPRINT's own load path) is **not** fully implemented by this ADR — only the HOME discovery-time gate is. `ConfigManager` itself still calls `exit_if_errors`; BLUEPRINT's own recipe-load path is untouched (correct, per the BLUEPRINT-is-permissive principle above).
+- `info.contact` goes from an undocumented convention to a documented, recommended field (`rules_data_analysis_recipe_structure.md §11`).
+
+**Files touched:** `app/src/bootloader.py` (`_validate_data_analysis_recipes`, `get_contact`, `_resolve_default_data_analysis_recipe`, `get_default_data_analysis_recipe`), `app/modules/data_analysis_recipe_validator.py` (`read_data_analysis_recipe_header`, `resolve_contact`), `app/handlers/home_theater.py` (`_render_data_analysis_recipe_choice`), `app/modules/orchestrator.py` (ADR-079 catch point), `config/deployment/templates/deployment_template.yaml`, `config/deployment/local/local.yaml`, `config/deployment/demo/demo-vetinst.yaml`, `.claude/rules/rules_data_analysis_recipe_structure.md §11`, `docs/UML/data_contract_and_failures.md`, `docs/UML/quality_goals.md`.
+
+## ADR-095: `PipelineError` survives the raise — `SPARMVET_Error` carries the original instance instead of discarding it (2026-11-08)
+
+**Status:** ACCEPTED and IMPLEMENTED (Eve, 2026-11-08: "if it is built then it should be wired").
+**Found while completing:** `PIPELINE-ERROR-WIRE-2` (ADR-094). **Corrects an unstated assumption in:** ADR-079.
+
+**Context.** Finishing `PIPELINE-ERROR-WIRE-2`'s remaining three targets (VizFactory beyond the
+one wired path, T3 Apply, Data Import) surfaced something more fundamental than a missing catch
+point. Every one of the 24 `PipelineError(...)` construction sites across the 4 library files
+(`ingestor.py` ×4, `data_assembler.py` ×7, `data_wrangler.py` ×5, `viz_factory.py` ×8) follows the
+identical pattern:
+
+```python
+pe = PipelineError(component=..., problem=..., fix=..., who=..., ...)
+print(pe.format())
+raise TransformationError(pe.problem, tip=pe.fix)   # <- the rich pe is discarded here
+```
+
+A full `PipelineError` is built, printed to the server console, and then thrown away in favour of
+a plain `SPARMVET_Error` subclass (`IngestionError`/`TransformationError`/`VisualizationError`)
+carrying only `message`+`tip`. ADR-079's own migration section anticipated this exact problem —
+"New `to_pipeline_error()` adapter is opt-in; library code can keep raising the existing
+exceptions" — but that adapter was never built anywhere (`grep -rn "to_pipeline_error" libs/ app/`
+returns nothing). The practical consequence: `home_theater.py`'s `isinstance(e, PipelineError)`
+check, added earlier today while wiring the HOME data-materialization catch point, could **never
+actually be true** for a real library failure — the exception reaching that `except` block is
+always `TransformationError`/`IngestionError`/`VisualizationError`, never a bare `PipelineError`.
+The fix built on a false premise about what the library layer actually raises.
+
+**Decision.**
+1. **`SPARMVET_Error.__init__` gains an optional `pipeline_error: PipelineError | None = None`
+   kwarg** (`libs/utils/src/utils/errors.py`), stored as `self.pipeline_error`. Every subclass
+   (`IngestionError`, `TransformationError`, `VisualizationError`, `DataAnalysisRecipeError`)
+   forwards it. **No breaking change**: the kwarg is optional, every existing call site that
+   doesn't pass it keeps working exactly as before, `self.message`/`self.tip`/`self.context` are
+   unchanged.
+2. **Not the ADR-079 adapter-method design — a carried instance instead.** `to_pipeline_error()`
+   as originally specified would reconstruct a `PipelineError` from `message`+`tip`+`context`
+   alone, which loses `who`, `category`, `evidence`, and `severity` — information the raise site
+   already computed once and would otherwise be rebuilt worse. Carrying the original `pe` object
+   directly is strictly more information, for the same one-line change at each raise site.
+3. **All 24 raise sites updated**: `raise TransformationError(pe.problem, tip=pe.fix)` becomes
+   `raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)` (mechanical, bulk-applied,
+   verified by diff count matching the construction count per file).
+4. **New shared helper `capture_entry(exc, fallback_component, fallback_location) -> dict`**
+   (`libs/utils/src/utils/pipeline_error.py`): `getattr(exc, "pipeline_error", None)` — if present,
+   `pe.with_timestamp().to_audit_row()` (the real fields); otherwise a minimal fallback entry from
+   the exception's own string, same shape either way. Replaces the hand-rolled
+   `isinstance(e, PipelineError)` check (which could never fire) and the duplicated
+   construct-a-dict code that existed at each catch point.
+5. **Every catch point updated to use it**: `home_theater.py`'s two `_group_plot_handler` blocks
+   (data materialization + VizFactory render) and the previously-unwired `_cmp_baseline_handler`
+   (Comparison Mode's T2 reference plot — same two failure points, found to have the data-
+   materialization capture missing entirely and the render capture still using the old
+   hand-rolled dict). `audit_stack.py`'s `processing_issues_ui` now shows `fix`/`who` when present,
+   not just `component`/`problem`. `export_handlers.py`'s per-plot export error stub
+   (`{p_id}_ERROR.txt`) now includes the fix text when the caught exception carries a
+   `PipelineError` — a file nobody can ask a follow-up question about needs the guidance in the
+   file itself.
+6. **T3 Apply's two existing-but-silent `PipelineError` constructions, found along the way, also
+   fixed:** the gatekeeper-blocked notification (`handle_apply()`) showed only "N node(s) require
+   a reason" — the `pe.fix` text ("Fill in the Reason text field...") was built, printed, and
+   discarded exactly like the library pattern above; now included in the toast and
+   `notification_log`. **Caveat, stated plainly:** this path is effectively unreachable through
+   normal browser interaction today — `btn_apply` renders with the real HTML `disabled` attribute
+   while blocked (`audit_stack.py` `btn_apply_ui`), so a user cannot click it into firing this
+   branch. Fixed anyway as defensive depth (dev tools, a race between render and click), not
+   because it closes a reachable gap. `_write_t3_ghost()` (session ghost save failure — T3 state
+   silently not surviving a page refresh) previously printed to console only and returned nothing;
+   now returns a warning string the caller shows via `_notify()`. This one **is** reachable (a
+   read-only or missing session directory at the wrong moment).
+7. **Not done, scoped out deliberately:** the "warning" (non-raising) `PipelineError` constructions
+   in `ingestor.py` and `viz_factory.py` (4 sites total — e.g. ingestion's documented "Silent Skip
+   Warning", `rules_agent_role_bioscientist.md §3-A`) print to console and nothing else, same as
+   before. These don't raise, so there's no exception to carry a `pipeline_error` through — fixing
+   them needs a different mechanism (a return value or collected-warnings list from
+   `DataIngestor.ingest()`/`VizFactory.render()`), a distinct, smaller piece of work, not a mechanical
+   extension of this fix. Tracked as `PIPELINE-WARNING-SURFACE-1`.
+
+**Consequences.**
+- `PIPELINE-ERROR-WIRE-2`'s three remaining targets are now closed: VizFactory (both call sites in
+  `home_theater.py` now wired, the second one — `_cmp_baseline_handler` — was the literal "beyond
+  the one existing catch point" gap), T3 Apply, Data Import. The originally-scoped "Data Import
+  panel (`ingestion_handlers.py`)" target turned out to be based on an imprecise premise: real
+  `IngestionError` failures from `DataIngestor.ingest()` already flow through
+  `DataOrchestrator.prepare_ingredient()` → `materialize_tier1`, the same path the HOME
+  data-materialization catch point already covers — there was no separate unwired catch point in
+  `ingestion_handlers.py` to wire. `data_import_handlers.py`'s own per-file upload-assignment flow
+  (a different, already-reasonable mechanism, generic exceptions with `.tip` shown inline via the
+  existing `import_error_block()`) is a separate concern, not touched here.
+- The outstanding items from `PIPELINE-ERROR-WIRE-1`/`-2` are now: reconciling
+  `pipeline_error_renderers.py`'s `dispatch_pipeline_error()` with the dict-shape capture pattern
+  now used consistently everywhere (a real design choice — are these renderers the intended future,
+  or should they be retired in favour of the pattern actually in production use); the full
+  audit-trail/ghost-format capture (T3 Ghost's `pipeline_errors:` list) from ADR-079 Phase 3; and
+  the new `PIPELINE-WARNING-SURFACE-1` for the 4 non-raising warning sites.
+- No change to any existing exception's public shape (`message`, `tip`, `context` unchanged) — a
+  caller matching on `except TransformationError` or reading `.tip` today is unaffected.
+
+**Files touched:** `libs/utils/src/utils/errors.py` (the carry-through kwarg),
+`libs/utils/src/utils/pipeline_error.py` (`capture_entry()`), `libs/ingestion/src/ingestion/ingestor.py`,
+`libs/transformer/src/transformer/data_assembler.py`, `libs/transformer/src/transformer/data_wrangler.py`,
+`libs/viz_factory/src/viz_factory/viz_factory.py` (19 raise sites), `app/handlers/home_theater.py`
+(3 catch points), `app/handlers/audit_stack.py` (`processing_issues_ui`, `handle_apply`,
+`_write_t3_ghost`), `app/handlers/export_handlers.py` (export error stub). Tests:
+`libs/utils/tests/test_pipeline_error.py` (carry-through + `capture_entry`, mutation-proven),
+`app/tests/test_write_t3_ghost_warning.py` (new, mutation-proven).
+
+## ADR-096: Ship the full Quarto book with the app — one book, one link, built at release time (2026-11-08)
+
+**Status:** IMPLEMENTED (2026-11-08)
+
+**Context:** The `? Help` button (HELP-INLINE-1) shows a short, per-workspace markdown
+quick-reference in a modal — useful, but not the full documentation. `docs/` is already a Quarto
+**book** (sidebar navigation + full-text search already configured in `docs/_quarto.yml`), built
+separately from the app and never shipped with it. A half-built stub for bundling it already
+existed in `app/src/main.py`: a `docs_available` flag computed by checking whether `docs/_site`
+exists, with a comment describing the intended mechanism — but never wired to anything. Found
+while planning this with Eve (2026-11-08):
+
+- The flag was computed but never read anywhere — `static_assets=_www` in `App(...)` never
+  conditionally added a second mount, and the help modal never checked the flag or showed a link.
+- **Path mismatch**: `docs/_quarto.yml`'s `project.output-dir` was `../_book` (repo-root `_book/`),
+  but `main.py` checked for `docs/_site/` — these never pointed at the same place, so the flag
+  would always resolve `False` even after a real `quarto render docs/`.
+- The stub's own comment cited "ADR-061" as the governing decision. ADR-061 is about Gallery
+  Theater collapsible panes — unrelated. A dangling citation, the same bug class as F-21
+  (`ADR-037`) and F-25 (34 mis-headed ADRs) found earlier this session: a citation with nothing
+  real behind it. This ADR is that missing decision, written for real this time.
+
+**Decision:**
+
+1. **One book, not deep-linked pages.** The "Full Documentation" link always opens the book's
+   root (`index.html`), in a new tab. Simpler than tracking a per-workspace → doc-page mapping,
+   and Quarto's own sidebar + search (already configured) get the user to the right chapter from
+   there — building a second navigation layer on top would duplicate what the book already does.
+2. **Two buttons, not one modal with two tabs.** `? Help` (left, existing) stays the short
+   per-workspace quick reference. A second button/link, shown only when `docs_available` is
+   `True`, opens the book. Kept as two separate, independently-gated affordances rather than
+   merging them — the short help has zero build dependency and must keep working even when the
+   book hasn't been rendered for this deployment; conflating them would make the quick reference's
+   availability depend on a Quarto build existing, which defeats its purpose as the always-there
+   fallback.
+3. **Built at release time, not at runtime.** `quarto render docs/` runs as a build/release step
+   (Docker image build, or a pre-deploy script — folds into the already-pending `DOCKER-RELEASE-1`
+   task), not inside the running app. Each shipped version carries the docs snapshot that matches
+   its own code, the way the walking-skeleton's other build artifacts work. A deployment that
+   skips the render simply doesn't show the link (`docs_available = False`) — fails closed, not
+   with a broken link.
+4. **Fix the path mismatch by changing the Quarto output, not the app's check.** `output-dir` in
+   `docs/_quarto.yml` changes to `_site` (so Quarto writes to `docs/_site/`, inside the project,
+   next to the source) rather than changing `main.py`'s check to match `../_book`. Keeps the built
+   output inside the same project subtree it documents, consistent with how `docs/_site/` was
+   already the name the stub's own comment used — the comment was right, the config just never
+   matched it.
+
+**Consequences:**
+
+- `app = App(app_ui, server, static_assets={...})` becomes a dict mount: `_www` at `/`, and
+  `docs/_site` at `/docs` only when `docs_available` is `True` — Shiny's `static_assets` already
+  accepts a `Mapping[str, Path]`, so this needed no new serving infrastructure, only using what
+  was already imported.
+- `check_doc_links.py`'s ignore list already excludes `_book/`; add `docs/_site/` to it too, so the
+  rendered HTML output is never scanned as if it were source markdown.
+- Does not touch the short-help content staleness (separate, already logged — `home.md` still
+  describes the pre-ADR-086 tier toggle, `gallery.md` still describes the ADR-093-removed Gallery→
+  Blueprint clone). That is a content fix, independent of this plumbing.
+- `DOCKER-RELEASE-1` gains a concrete sub-step: run `quarto render docs/` as part of the image
+  build, before the app starts.
+
+**Files touched:** `app/src/main.py` (dict `static_assets`), `docs/_quarto.yml` (`output-dir`),
+`app/handlers/home_theater.py` (the second link, `sidebar_nav_ui`), `assets/scripts/check_doc_links.py`
+(ignore list).
+
+## ADR-097: Reproducible export & import — two export modes, T3 reaches the engine only through a forked copy, verification warns rather than blocks (2026-11-09)
+
+> **Status note (2026-11-20, ledger D-0350):** decision 2 below (for `random_state: random`, the seed actually drawn is remembered per session and per plot) is replaced: the seed is fixed at 0 by default and written; HOME draws no seed per session; `random` is refused (D-0056; built, merge 653e70b1). Decision 4 (T3 steps reach the engine through a forked copy of the join's tier 2) is to be replaced: when audit steps have been added, the export holds the audit recipe as the recipe that produced the figures, the original may be added as the baseline, and an audit record with the hash of the audit recipe goes with it (D-0324, D-0333; DECIDED, not built). The old name `decision_hash` is retired with the bundle texts when the export of an audit is built (D-0345).
+
+> **To be amended by ADR-099 (not yet built):** the forked-recipe mechanism gains shared late insertion (level 2) and early source insertion (levels 0-1); the importer's verification legs are to be re-specified for audit steps.
+
+**Status:** ACCEPTED, implemented 2026-11-09. Tracked by
+[#44](https://github.com/evezeyl/SPARMVET_VIZ/issues/44) (parent) and sub-issues
+[#39](https://github.com/evezeyl/SPARMVET_VIZ/issues/39) (4A),
+[#45](https://github.com/evezeyl/SPARMVET_VIZ/issues/45) (4B),
+[#46](https://github.com/evezeyl/SPARMVET_VIZ/issues/46) (4C),
+[#47](https://github.com/evezeyl/SPARMVET_VIZ/issues/47) (4D),
+[#48](https://github.com/evezeyl/SPARMVET_VIZ/issues/48) (4E) — all done; related, independent
+[#49](https://github.com/evezeyl/SPARMVET_VIZ/issues/49) (reshuffle control — done) and
+[#50](https://github.com/evezeyl/SPARMVET_VIZ/issues/50) (Session Management labels — done). Decided
+by Eve, with @dasharch. Full discussion, grounding citations, and the audit that checked this
+design before anything was built: `.claude/design/reproducible_export_design.md` — this ADR is
+the settled summary; that file is the working history and stays more detailed.
+
+**Implementation status (2026-11-09):** REPRO-SEED-1/2, REPRO-PROV-1, and
+REPRO-RESTORE-HASH-1 (all of #39/4A) are done. REPRO-TRANSLATOR-1 (#47/4D, decision 4) has
+its core — `libs/blueprint_arch/src/blueprint_arch/t3_translator.py` — built, tested (40 unit
+tests), and verified live end-to-end against the real engine (`DataOrchestrator`'s actual
+`materialize_tier1`/`materialize_tier2`, not a mock): a forked join's materialized Tier 2
+output was confirmed byte-identical to manually filtering the original join's Tier 1 the same
+way, using the real shipped `2_test_data_ST22_dummy` recipe and data. Two things found while
+building it, not assumed in the original design:
+
+1. **A real engine-coverage gap**, not approximated — the registered wrangling actions only
+   cover `eq`, inclusive `ge`/`le`, and `in`. There is no action for `ne`, strict `gt`/`lt`, or
+   `not_in`. Filed as [#52](https://github.com/evezeyl/SPARMVET_VIZ/issues/52) rather than
+   approximated (e.g. strict `gt` as inclusive `ge` would silently include one extra boundary
+   value — a correctness bug, not a translator detail). A plot whose T3 steps use one of these
+   ops is reported in `build_mode2_recipe()`'s `skipped` dict, never silently exported as
+   falsely "fully reproducible". **Closed 2026-11-09 (ACTIONS-FILTER-GAPS-1):** `filter_ne`,
+   `filter_gt`, `filter_lt` and `not_in` actions added following the existing pattern; all
+   eight T3 filter ops are now translatable. `_TRANSLATABLE_OPS` extended accordingly.
+2. **`ConfigManager` injects a root-level `plots:` key into `raw_config`** as an internal
+   convenience mirror of `analysis_groups` (`config_loader.py`'s own comment: "engine detail
+   only... for VizFactory"). Confirmed live, not hypothetical: dumping a `raw_config` with this
+   key present and reloading it trips `LEGACY-FLAT-PLOTS-1`'s own fatal check. `t3_translator.py`
+   strips this key unconditionally so its output is always safe to dump and reload — this
+   matters for #45's Mode 2 writer and #48's Import too, not just this translator.
+
+The fork-vs-per-plot-tier3 choice (option B of two, decision 4) remains the implemented
+default; option A (a genuine per-plot tier3 recipe concept) is not ruled out as a longer-term
+alternative. The marker convention is a structured `_t3_origin` dict key on the forked join
+(not a YAML comment) — chosen because it round-trips through plain `yaml.safe_dump`/`safe_load`
+and is directly machine-readable on read-back, closing the "we do not read T3" gap more
+robustly than a comment would.
+
+**#45 (export mode split) is also done — corrected once already, 2026-11-09, after Eve's
+review of the first pass.** First pass kept Mode 1's recipe copy unchanged, reasoning that
+changing existing output needed its own go-ahead. Eve corrected this directly: Mode 1 must
+never contain the recipe at all (only report/plots/hashes — "the point is for the user to
+provide evidence that its the same and where things come from"), and the two modes are
+**complements, not alternatives** — minimizing repeats between them, not keeping two near-
+identical recipe copies side by side. Settled design, confirmed against a native StarUML
+diagram (`docs/UML/app.mdj`, HOME package, `EXP-MODES Export bundle contents by mode`) built
+and iterated live with her before any code changed:
+
+- **Mode 1 (Publication)** never includes the recipe or raw data — only `report.qmd` (plots +
+  Methods prose), `plots/`, `README.txt`, `t3_steps.yaml` (the human-readable audit record).
+- **`effective_run.yaml` is written unconditionally, identical content either way** — not
+  scattered hash values restated as prose, the literal shared file both modes carry. This is
+  the actual mechanism for Eve's requirement that two *separately* exported bundles (Mode 1
+  today, Mode 2 next week) can be proven to correspond: diff the file field by field (not
+  eyeball, not one collapsed code — #48's per-leg verify logic is the real comparison tool).
+  If recipe/data/T3-steps hashes match but `engine_fingerprint`/`git_commit` differ, that is
+  itself the evidence that a software change (e.g. a bug fix) explains a result difference,
+  not a problem with the analysis — Eve: "can justify that yeah was a bug of the software for
+  a user... not my logic problem but now its fixed."
+- **Mode 2 (Reproducibility)** adds the translator's frozen recipe and the actual data files
+  (not just hashes — "needs all to be fully reproducible") under
+  `data_analysis_recipes_reproducibility/` and `data_reproducibility/`. Never plots or report.
+- `git_commit` was already in `effective_run.yaml` since the first pass (REPRO-PROV-1) — Eve's
+  "that is why we need also to include the commit id" confirmed the requirement was already
+  met, not a new gap.
+
+#48 (Import) still needs this translator and the Mode 2 bundle shape; it has not started.
+
+**Context.** Issue #39 started narrow — "record the random seed and the data files used at
+export" — and widened once its own open questions were answered: the data-provenance half was
+already mostly built (`data_source_paths`, `decision_hashes`, `data_analysis_recipe_sha256`,
+`data_batch_hash`, `git_commit` all already existed in `export_handlers.py`), but two deeper
+gaps surfaced. First, export today conflates two different jobs under one button: producing
+plots for a paper (with the T3 audit trail's human justification, "why was this row excluded")
+and producing something someone else can later reconstruct and verify (which needs the recipe,
+the data, and the seed, not just the plots). Second, T3 state — row filters, exclusions, column
+drops committed during interactive analysis in HOME — exists only inside a running Shiny
+session; the headless engine (`ConfigManager`/`DataAssembler`) has never had a way to replay it
+without the app running, so a "reproducibility" export containing only a recipe copy was not
+actually reproducible for the T3-adjusted result.
+
+**Decision.**
+
+1. **Two export modes, combinable into one zip.** Mode 1 (Publication — today's export,
+   unchanged 3-way scope global/group/plot, T3 content stays human prose in the Methods
+   section) and Mode 2 (Reproducibility/reimport — new, `export_scope` forced to `global`,
+   carries the full recipe, the data, and a consolidated provenance record). A single export
+   action can produce both at once.
+
+2. **Seed-in-effect, per plot, via the existing T3 cascade.** `random_state` is added to the
+   `aesthetic_override` data shape (L5 of the plot-config cascade) — reusing the per-plot,
+   session-level, already-exported mechanism that `fill_color`/`theme`/`alpha`/etc. already
+   use, rather than inventing a parallel one. For the default case (`random_state: random`, no
+   pinned override), the seed actually drawn is remembered automatically per session, per plot
+   — captured via a `@reactive.Calc` and persisted via a separate, idempotency-guarded
+   `@reactive.Effect` (never inside the `@render.plot` itself — Reactive Write Discipline R1,
+   `ui_implementation_contract.md §14`), in an ordinary per-session `reactive.Value`, never the
+   bootloader's process-wide asset cache. Multiple jittered layers in one plot continue to
+   share one seed (unchanged behaviour).
+   > **Note (2026-11-14, ADR-SYNC-1):** this point is written for the unpinned case. A seed written in the recipe holds (ADR-104); HOME draws over it today (verified by running, `tmpAI/results.md` section 1, task SEED-HOLDS-1). For the unpinned case, the drawn seed (this point) against the default 0 (ADR-090 point 2) is OPEN, awaiting Eve; the run showed that the recorded seed does not reproduce the exported plot. DECIDED 2026-11-15 (Eve): fixed at 0 by default, HOME draws no seed per session; see the note at the end of ADR-090. Still open: the seed field per jitter step (panel).
+
+3. **A consolidated provenance record carries four hash legs, not three.** Recipe (file-set
+   hash, already computed), data (content hash per dataset, already computed), engine
+   (environment-aware: a containerized run records image name + tag + digest — the digest
+   being the only real pin, tags are mutable — a source-clone run records `git_commit` +
+   `uv.lock` + Python version; release-based pinning is deferred until the project has a mature
+   release process to pin to), and — newly added here — **the T3 steps themselves**
+   (`t3_audit_steps_sha256`). This field was specified once in the original design
+   (`ui_implementation_contract.md §12f`'s own example front-matter) and never actually wired
+   into `export_handlers.py` — confirmed absent by grep, not assumed. The hash is a snapshot,
+   recomputed on every save or export, exactly like the existing recipe/data hashes — it never
+   freezes T3, which stays fully editable during the live session. The same fourth check
+   (T3-steps mismatch) extends to ordinary session restore (`session_handlers.py`), not only
+   to Mode 2 import — reopening a saved T3 ghost deserves the same integrity check as the
+   recipe-sha/data-batch-hash checks it already gets. Field names in this record should reuse
+   RO-Crate's Provenance Run Crate profile vocabulary (`arXiv:2312.07852`, W3C-PROV-aligned)
+   where it naturally overlaps — not full adoption, but aligned naming with the source cited
+   inline, so a future move to full adoption starts from something traceable.
+
+4. **T3 steps reach the engine only through a forked, export-time copy of the join — never
+   through the live, shared recipe.** Tier 2 is shared across every plot using a given join
+   (`rules_data_engine.md`'s Bifurcation Point Rule); T3 steps are per-plot. Writing a plot's T3
+   steps directly into that join's shared `tier2:` would wrongly affect every other plot
+   sharing the branch. The chosen mechanism (option B of two considered in the design doc;
+   option A — a genuine new per-plot "tier3" concept taught to `DataAssembler` — stays on the
+   table as a longer-term alternative, not ruled out): for each plot carrying T3 steps, fork
+   just that one join under a plot-specific id, append the plot's own translated actions to the
+   end of the fork's `tier2:` list (after the join's existing tier2 steps — T2-then-T3, exactly
+   today's live ordering; when the original tier2 is empty, T2≡T1, the fork's tier2 is just the
+   translated actions alone), and repoint only that plot's `target_dataset` at the fork. This
+   reuses the Bifurcation Point Rule mechanically — no new engine code, `debug_assembler.py`
+   needs no changes. Because T3 nodes can propagate across several plots (sharing one `id` but
+   living in each plot's own ordered per-plot list, and potentially spanning different joins),
+   **the fork must be keyed by each plot's own fully-resolved, ordered action sequence for a
+   given join — never by "which plots received a given node."** Two plots may share one fork
+   only when their resulting sequences for the same join turn out byte-identical; that is a
+   deduplication step performed *after* independent per-plot computation, never the primary
+   grouping. Exact marker convention distinguishing translated-from-T3 steps from native recipe
+   steps on read-back is left open, to be decided inside #47.
+
+5. **This never touches BLUEPRINT's own invariant, and is not a new crossing of ADR-093's
+   boundary** — worth stating explicitly since an early read of this design mistakenly flagged
+   it as one. ADR-082 §4 forbids BLUEPRINT from writing T3; decision 4 above is the opposite
+   direction, HOME's own T3 (which HOME legitimately owns) flowing *out* into an export
+   artifact, and only into a frozen, export-time copy — never back into the live recipe on
+   disk. ADR-093 removed a third, different direction (Gallery content flowing *into* T3). None
+   of the three ADRs' forbidden directions is what decision 4 does.
+
+6. **Import is file-based only — this is where ADR-093's boundary does apply.** ADR-093: *"every
+   cross-space handoff is file-based... no space writes into another space's state at runtime,
+   ever."* Import reads a Mode 2 bundle, writes a new recipe file plus a new session under
+   `_sessions/`, and the user opens it through the existing selector/restore entry points —
+   it never injects parsed bundle content directly into a live `wrangle_studio`/`home_state`
+   object. This is a hard rule for #48, not a UX preference.
+
+7. **Verification warns, it never blocks.** Both Import (#48) and ordinary session restore
+   (#50, decision 3) report each hash leg's match/fail individually and let the user proceed
+   regardless — a mismatch is a loud, hard-to-miss warning, matching this project's existing
+   non-blocking pattern (the `random_state: random` export warning). Import is a genuinely
+   distinct capability from `SessionManager`'s existing `export_session_zip`/`import_session_zip`
+   (confirmed by reading `session_manager.py`: those only ever zip ghost metadata and *paths*
+   to source files, never the recipe or the data itself) — #48 should state explicitly whether
+   it extends that machinery or builds a parallel importer.
+
+8. **Sensitive data is a documentation concern, not a code-enforced one.** The app cannot know
+   what counts as sensitive in a given dataset. Mode 2 gets one non-blocking in-app
+   notification when it will copy real data into a shareable bundle; the user guide gets a new
+   section recommending anonymisation before data ever reaches the app, with any
+   de-anonymisation key kept outside it entirely.
+
+**Consequences.**
+- `export_handlers.py` gains a fourth hash field (`t3_audit_steps_sha256`) and a consolidated
+  record structure; `session_handlers.py` gains a third restore-mismatch check; `viz_factory.py`
+  / `plot_config_resolver.py` gain `random_state` as a recognised `aesthetic_override` key;
+  `home_theater.py` gains the per-session seed-bookkeeping Calc+Effect pair. None of this is
+  built yet — this ADR fixes the shape, not the code.
+- Left genuinely open, to decide inside the relevant sub-issue, not fixed by this ADR: option A
+  vs. B for #47 (join-forking is the current default, not an exclusion of the per-plot-tier3
+  alternative); the exact marker convention for translated-vs-native recipe steps (#47); the
+  consolidated record's filename and full field list beyond the four hash legs (#39); whether
+  Mode 2 copies data into the bundle or references+hashes it, and whether Mode 1 keeps a
+  lightweight recipe reference (#45); Import's exact UI placement (#48).
+- Supersedes nothing. Clarifies, for the record, that ADR-082 §4 and ADR-093 do not block
+  decision 4 above, and that ADR-093 does govern decision 6 — both findings came from an
+  explicit audit pass that checked this design against the ADR set before implementation,
+  not from the original design discussion.
+
+**Files touched (updated 2026-11-09 as #39/#45–#48 shipped — see `tasks.md`'s REPRO-* entries
+for the full per-task detail):** `app/handlers/export_handlers.py` (provenance record,
+`effective_run.yaml`, Mode 2 add-on, Import UI); `app/modules/cache_keys.py`
+(`engine_fingerprint`); `app/handlers/home_theater.py` + `app/src/server.py`
+(`last_drawn_seeds` Calc+Effect, REPRO-SEED-2); `libs/blueprint_arch/src/blueprint_arch/t3_translator.py`
+(new — T3→recipe-action translator, `build_mode2_recipe`); `app/modules/bundle_importer.py`
+(new — Import + four-leg verification); `app/tests/test_bundle_importer.py` (new),
+`libs/blueprint_arch/tests/test_t3_translator.py` (new), `app/tests/test_export_download.py`
+(Mode 2 + Import coverage); `docs/user_guide/understanding_your_export.qmd` and
+`docs/user_guide/reproducible_plots.qmd` (rewritten for the two-mode/`effective_run.yaml`
+shape — both had gone stale describing the pre-#45 single-bundle design).
+
+
+Note 2026-11-15 (Eve): the seed is fixed at 0 by default; HOME draws no seed per session; every seed that is used is written in the recipe or in the audit recipe; the gallery's jitter is fixed and written in its recipes. OPEN: whether a seed field linked to each jitter step carries the audit pin into the exported recipe (being answered by a panel on branch task/seed-holds). Not built yet.
+
+## ADR-098: Exploration filters preview on every view; only audited steps are permanent (2026-11-11)
+
+> **SUPERSEDED for exploration filters, replacement BUILT (2026-11-20, ledger D-0350):** an exploration filter is built on the table viewed (Source, T1, T2 or T3), changes only that table and never a plot, a stored table or the export, and is removed when the viewed table changes (D-0178, D-0310, D-0311, D-0327; slice B). Point 1 ("plots only on My view") no longer holds; there is no My view (D-0179).
+
+> **Built on dev 2026-11-11. To be amended by ADR-099 (not yet built).** It was first numbered ADR-087 by mistake and renumbered the same day, because ADR-087 is the manifest-errors decision. It describes what the app does today; ADR-099 is the target.
+> **Target superseded in part (2026-11-14, ADR-SYNC-1):** point 1 (exploration filters change plots on My view) by ADR-099 point 1 (the table only; the plot is the recipe's plot) and P2; points 7 and 8 (a step belongs to one plot's T3 and is propagated by "this plot / all / all except") by ADR-105 (the user ticks the nodes of the lineage). **Point 4 (a filter on a column absent from the view is skipped) CONTRADICTS ADR-104 ("no silent error", 2026-11-14).** ~~Its replacement is OPEN, awaiting Eve (D1, see ADR-104).~~ **[Corrected 2026-11-14 after review: point 4 no longer holds. A filter that cannot run is never skipped silently; it gives a plain error (ADR-104 point 1). D1 (a value of another type than its column) was decided the same day: the engine stays strict and gives a plain error (ADR-104 point 7).]** Point 9 is settled by ADR-099 (My view is replaced). Points 2, 3, 5, 6 describe today's app.
+
+**Status:** ACCEPTED (2026-11-11, confirmed by @evezeyl). Authority: @dasharch. Issues: evezeyl/SPARMVET_VIZ#56 (behaviour), evezeyl/SPARMVET_VIZ#57 (operator labels).
+**Supersedes:** ADR-085 decision 1 and ADR-086 point 4 for **exploration filters** (`applied_filters`). Audit-committed nodes keep the ADR-085 rule.
+
+**Context.** ADR-085 hid exploration filters on Raw and Result: the filter was accepted, listed as applied, and changed nothing (found in HOM-09). A control that shows and does nothing breaks the logic of the tiers. The contract table (`ui_implementation_contract.md` section 4) already said "visual-only filter for inspection" and contradicted ADR-085.
+
+**Decision.**
+1. Row filters (and the preview column selector) are a temporary preview. **In the data table** they apply on every view: Raw, Result, My view. **In plots** they apply only on My view (and the right pane of Compare): Raw and Result plots are the recipe's plots (Eve, 2026-11-11). They are applied to a lazy copy at render time, never written to Parquet, never exported (only audited steps are exported).
+2. Audit-committed nodes (`filter_row`, `exclusion_row`, `drop_column`) still apply only on My view. "Send to Audit" with a reason is the only way a step becomes permanent: applied to the exported plot and data and recorded in the audit trail. The T1/T2 Parquet files stay cache files keyed by recipe and data hash.
+3. Compare: the left pane (Result) never applies preview filters or audit nodes; the right pane is My view (preview filters + audited steps).
+4. A filter naming a column absent from the active view (T1 wide, T2 maybe long) is skipped, not an error. **[No longer holds, 2026-11-14: a filter that cannot run gives a plain error, ADR-104 point 1.]** A filter leaving zero rows gives an empty table.
+5. The Raw/Result data badge says "N preview filter(s) on, not saved"; the Result plot badge says the filters change the table only and plots change on My view.
+7. Scope (Eve, 2026-11-11): a preview filter belongs to a **dataset** (the dataset the plot targets; plots sharing it share the filter); today it is one global list (to change). An audited step belongs to **one plot's T3** (T3 = that plot's T2 + its audited steps, derived, not stored); the scope option (this plot / all / all except) propagates it into every concerned plot, concerned = the column is in that plot's T2 (follows the lineage). T1 and T2 never change.
+8. Column drops follow the same logic as filters: preview on Raw/Result/My view is table-only; drop to audit is offered like Send to Audit, with the same scope options, and a warning listing the plots that use the column (issue #59).
+9. Still to confirm: My view without audit capability (ADR-085 scratchpad vs "My view only when audit is on"); what Apply of an audit clears. See `.claude/design/outdated/home_filter_scoping_concept.md` and the HOME-FILTER-* / HOME-AUDIT-* diagrams.
+6. One operator vocabulary (`OP_WORDS` in `t3_audit_engine.py`): dropdown, staged list and help use the same words; a one-value set reads "column = value".
+
+**Consequences.** Tier-isolation tests flipped; `TestPreviewFiltersOnReferenceViews` guards the behaviour (mutation-tested). Help (`app/src/help/home.md`), user guide, FAQ, contract updated.
+
+
+## ADR-099: Exploration and audit mode — original and audit data, four levels of audit step, no draft (2026-11-11)
+
+> **Note 2026-11-26 (records pass; ledger D-0652 to D-0657, D-0663): point 2, the position of the mode switch.** "Mode switch at the left of the group-tabs row" is replaced by the toggle "Exploration | Audit" in a row beside the recipe title, with "Table to view" in Exploration only and "Compare with the original" as a switch above the plot area (decided 2026-11-26, to be confirmed as a whole, D-0652; in build: slice 1 on branch `task/strip-toggle-compare`). The single entry that creates an audit step is the step bar next to the preview title (D-0663). Read `.claude/design/home_audit_what_is_true_now.md` first.
+
+> **Status note (2026-11-20, ledger D-0350):** BUILT in part. Slice A: a key per stored table, the plot's T3 reader, the audit copy in memory. Slice B: Exploration with the data choice Source | T1 | T2 | T3 (D-0310 supersedes the "Raw and Result" choice of point 1), Audit mode with Compare, the flag rule of point 8 (fatal, D-0018). Refined on 2026-11-20 by D-0310 to D-0347: filters cleared on a view change (D-0311); old and other-recipe sessions refused (D-0312, D-0317); one undo control "Remove step" (D-0314); the audit log (D-0315); the dialog: all places ticked, table and picture changed, distinct tables with their reach, the lineage walk (D-0316, D-0318, D-0337, D-0346, D-0347); the entity key and the join columns (D-0313); only filters and drops (D-0322); the audit recipe file: folder, comments kept, id counter, `info.audit_of`, `audit_comment`, `audit_steps`, tamper check, audit record (D-0319, D-0320, D-0321, D-0328, D-0329, D-0331, D-0332, D-0333, D-0339, D-0340); places by the engine's plan (D-0325); the build at opening (D-0326, D-0334, D-0335, D-0336, D-0343); exploration never changes a plot (D-0327); the export of an audit (D-0324). NOT BUILT: the audit recipe file and its record, the new dialog and its walk, the opening build, the export of an audit.
+
+> **[HISTORICAL title words, 2026-11-14: "four levels of audit step" no longer holds. A step is written at T1 or T2 of a table or at T3 of a plot, on the nodes the user ticks (point 12, 2026-11-12, and ADR-105).]**
+
+**Status:** ACCEPTED in principle by @evezeyl (2026-11-11). **Not built.** Items marked [confirm] in
+`.claude/design/home_audit_steps.md` section 16 need her OK before the code starts. Authority: @dasharch.
+Tracked by evezeyl/SPARMVET_VIZ#60 (parent), #56 (Exploration), #59 (helper and message). Full text:
+`.claude/design/home_preview_filters.md` and `.claude/design/home_audit_steps.md`; diagrams HOME-EXPLORATION,
+HOME-VIEW-MATRIX, HOME-AUDIT-LINEAGE, HOME-AUDIT-FLOW, HOME-AUDIT-EFFECT, HOME-AUDIT-CACHE, UI-HOME-EXPLORATION,
+UI-HOME-AUDIT. Archive tag before the redesign: `archive/home-filters-uml-2026-11-11`.
+**Amends:** ADR-098 (what is built today becomes the starting point), ADR-085 (My view), ADR-086 (header choices,
+Compare), ADR-049 (propagation dialog), ADR-044 (content of the right panel), ADR-024 (audit stages), ADR-089 (audit
+cache), ADR-097 (forked recipe modes, verification legs). **Consistent with:** ADR-082 (T3 is HOME-only; BLUEPRINT
+never authors it) (superseded 2026-11-15, see the note at ADR-100), ADR-093 (no recipe content comes from anywhere else; the forked recipe is generated from the
+user's own steps). **Not changed:** BLUEPRINT, GALLERY, VizFactory, the original cache, the original T1/T2.
+
+> **Reading guide (2026-11-14, ADR-SYNC-1; Eve's rule: the latest record holds).** This entry was written on 2026-11-11 and extended on 2026-11-12 (points 11 to 16, printed in reverse order until 2026-11-14, now in order 1 to 16; no text removed). Later points and later records supersede some earlier sentences, which stay below with an inline **[HISTORICAL ...]** marker. What holds now:
+> - **Where a step goes and how far it reaches:** point 12 and ADR-105 (field, lineage, tick lines, written at T1, T2 or T3). Point 4 (reach selector, levels 0 to 3, "early at the sources") and the title words "four levels of audit step" are HISTORICAL. "No tick boxes" in point 12 is HISTORICAL: the tick lines of the same point hold (`home_audit_steps.md` 5a point 7, "safe mode").
+> - **Keys of entities:** declared, never guessed (point 6), but the key is information, not mechanism (point 16(i), ADR-105); the field is `is_entity_id` (first `is_entity_key` in ADR-100, DEC13; renamed `is_entity_id` on 2026-11-23, D-0562, and the old name is refused with the new one).
+> - **Node keys:** ADR-101 (series of labelled parts). The formula in point 5 and `hash(previous key, steps)` in point 12 are HISTORICAL.
+> - **Source of truth of the audit:** the copy of the recipe with its marked audit steps, plus an event log (ADR-105 point 6, 2026-11-13). "The step list is the source of truth" (point 5) is HISTORICAL.
+> - **Missing values:** ADR-103 (2026-11-14). The sentence on missing values in point 12 and "the NA rule (missing values are a visible, selectable value)" in "The software's role" are HISTORICAL; "never silent" holds.
+> - **Unknown recipe keys fail** (point 16(i) and ADR-100, DEC02); "unknown keys are warnings" in point 16(g) is HISTORICAL.
+> - **Column drops** follow the filter logic at any level (point 16(i); `home_audit_steps.md` 5a point 6); "Drops are not recommended outside plot level" (point 7) is HISTORICAL.
+> - **"BLUEPRINT never authors T3"** (header, from ADR-082): OPEN, see ADR-100 (a recipe maker may write any action in the plot entry's tier-3 list, DEC17). (superseded 2026-11-15, see the note at ADR-100)
+> - **Point 15, items left open:** the entity noun (AR4, `home_audit_steps.md` 5a point 17), special datasets (AR1) and the action-registry test (AR2) were closed on 2026-11-12 (`home_audit_steps.md` section 16 item 7); the check on the plotted variable was withdrawn (point 16(e)). The rest: `home_audit_steps.md` section 16.
+> - **Status:** still not built, except what ADR-098 built.
+
+**Context.** Testing HOM-09 and a review of the filter diagrams found a science problem in the audit as built. An
+audited step is a per-plot filter on a column of that plot's T2. A bad sample removed with "all plots" is skipped on
+every plot whose data has no such column (for example counts per year or aggregates), and those plots still show
+the sample. The user cannot tell which plots changed, and nothing keeps the project consistent. Also: "My view"
+mixed three things (a view, a preview and the place where changes are made), the preview filter list was global,
+and a filter built on Raw can be wrong on Result (wide vs long, renamed columns, Year 2022.0 vs "2022").
+
+**Decision.**
+1. **Exploration (preview) and audit are two different things.** Exploration (Data: Raw (T1) | Result (T2)) is for
+   looking: filters and column choices change the **table only**, per view and dataset, are cleared on a view or
+   recipe change (reason: a filter is built against one stage's columns, names and types), and are never saved or
+   exported. The plot is the recipe's plot. Everything that changes a plot, the data or the export is an audit step.
+2. **Audit mode** replaces My view and Compare. It is a mode of HOME (mode switch at the left of the group-tabs
+   row), exclusive with Exploration, and gated by the sandbox flag. It reuses the Filters panel (button "Create
+   audit step"), the centre plot and table components, and the right Pipeline Audit panel (step list, chain,
+   affected list); a dialog replaces the propagation dialog. Compare is an on/off toggle (flag
+   `comparison_mode_enabled`, which becomes a child of the sandbox flag). Without the sandbox flag only Exploration
+   exists.
+3. **No draft.** A step is made in a dialog that shows the chain, the plots and datasets affected, the rows
+   before/after and the warnings, needs a **reason**, and takes effect on **Apply** (Cancel changes nothing).
+   Removing a step is the undo (recompute without it; later steps are kept and re-checked; statuses applied / not
+   concerned / broken; a broken step blocks the export). Controls: Undo last, Revert to step N, Remove all.
+4. **[HISTORICAL: this whole point is superseded by point 12 (2026-11-12, P5) and ADR-105.]** **Reach and stage, four internal levels.** The user picks the **reach** (nothing preselected): selected plots (a
+   checklist built from the recipe's plots; one checked = only this plot), all plots that use the same table,
+   every plot in the project [confirm: three options with a checklist; where the selector sits is open]. The **stage** follows from the kind of
+   step: *remove samples (by ID)* is early, at the sources inside the build of each reached collection (level 0
+   project, level 1 this collection); value filters and column drops are late, on T2 (level 2), or on the plot
+   frame (level 3); value filters and drops are never early [confirm]. Order: levels 0-1, the recipe's own steps,
+   level 2, level 3. A key exclusion on a plot reach is a level 3 row filter on the key column.
+5. **Original and audit data.** Original T1/T2 are never changed. Audit T1/T2 are **recomputed** (nothing is
+   copied) and live in a **separate audit cache** with chained keys: key = SHA-256(upstream key + the canonical
+   list of operations that will run) **[HISTORICAL: the key is a series of labelled parts, ADR-101, 2026-11-12]**; the reason, initials and date are not hashed; the key is stored in the file
+   and checked on read. N = 5 recent states by default (a setting); a missing entry is recomputed from the step
+   list. The step list is the source of truth. **[HISTORICAL: the copy of the recipe with its marked audit steps is the source of truth, with an event log; ADR-105 point 6, 2026-11-13.]**
+6. **[HISTORICAL in part: the field is now `is_entity_id` (first `is_entity_key` in ADR-100, DEC13; renamed `is_entity_id` on 2026-11-23, D-0562, and the old name is refused with the new one); the key is information, not a mechanism of removal, and a key-less schema keeps the full audit (point 16(i), ADR-105). "Declared, never guessed" holds.]** **Keys are declared, not guessed** [confirm]: a key is a field with `is_primary_key: true` in a data schema's
+   `input_fields` (this works in recipes without any join), and the join steps link differently named columns into
+   one key family; never found from column names. A key exclusion applies to every ingredient of a reached collection
+   that has the key (left joins); a data schema with no declared key falls back to a row filter on a column the user
+   picks; a missing key or value is a reported no-op; a renamed key in tier-1 is refused with a message. Recipe
+   practice (documented): same ID name everywhere, `is_primary_key` set, key never renamed in tier-1. Filter
+   columns and values come from the data (T3 frame, audit T2, key values of the sources), never from the plots.
+7. **Project consistency is shown, never silent:** a chain drawing with the changed stages in bold and colour, the
+   affected list, a project overview (collections x steps) and a coverage check for key exclusions. Drops are not
+   recommended outside plot level **[HISTORICAL: drops follow the filter logic at any level, `home_audit_steps.md` 5a point 6 and P3, 2026-11-12]**; a warning lists the plots and steps that use the column (#59).
+8. **Export** carries the steps with reasons, original and audit data, an attrition table, the coverage check, the
+   audit keys and the forked recipe. Exploration is never exported. The forked recipe is generated from the user's
+   steps through `t3_translator` (extended with shared late and early source insertion); the user's recipe files
+   are never edited.
+9. **Names kept:** the flag `t3_sandbox_enabled`, `t3_steps.yaml`, `T3_data_<plot>.tsv`, the ghost `t3_*.json` and
+   `t3_audit_engine.py` keep their names for now; a rename is a separate task (`renamed_keys` mechanism).
+10. **Intended use:** publication-ready results with a justified "data not shown" (poor-quality samples, or data that makes no sense in a plot, with a reason), not exploration and not a way to clean messy,
+    non-standardised fields (that is a recipe change; wording corrected 2026-11-12, Eve). Help says so and advises "use the lowest reach that fits". **[HISTORICAL, 2026-11-14: there is no reach selector any more (point 12 and ADR-105); the help advice on reach no longer applies. The intended use in the first sentence holds.]**
+11. **Configuration (Eve, 2026-11-12, P1):** audit mode requires comparison, sessions and export (the user compares the effect, saves unfinished work, exports what is finished so others can verify); comparison requires the audit flag.
+12. **Where a step goes (Eve, 2026-11-12, P5, revised the same day):** an audit is every change with a recorded reason, expressed as the original recipe plus steps written into its own lists; a step changes data, not a plot. Every plot has a T3 and every table a T2, all defined the same way: an ordered step list, key = hash(previous key, steps) **[HISTORICAL: series of labelled parts, ADR-101, same day 17:19]**, an empty list keeps the previous key (T3 = T2 = T1 when empty); the recipe file has an explicit optional T3 container at the plot entry, with any registered action allowed (the maker is responsible for good practice, we for transparency), while the audit writes only filters, drops and removals by key (this amends ADR-089, ADR-024 and the contract text on wrangling in T3); equal keys imply identical data, different keys do not imply different data, and the T1 key must include the collection (today one key serves the whole recipe: verified); a step is written at T1 or T2 of a table or at T3 of a plot, chosen by the user, who is shown the lineage backwards to the roots and forwards to every descendant, with rows and samples before and after. The only automatic placement is "remove these entities from all tables" (T1 of every plotted table that has the key, whatever the recipe names it). The dialog lists every place a step will be written as a tick line stating exactly the write; nothing is written that is not ticked (safe mode), and tables with the same T1 definition are listed unticked. No tick boxes **[HISTORICAL: the tick lines of this same point hold, `home_audit_steps.md` 5a point 7, decided 2026-11-12 "safe mode"]**, no earliest-safe-point rule, no per-action locality registry; checks run on the data after Apply. No pinning, no hiding; labels and descriptions uniform on every recipe element. Missing values are a value: "not x" keeps them, "only x" and comparisons remove them, always reported. **[HISTORICAL: superseded by ADR-103, Eve 2026-11-14: the engine follows Polars, every filter states `na: keep|remove`.]** Full text: `.claude/design/home_audit_steps.md` sections 5a and 19.
+13. **Reason (Eve, 2026-11-12, P7):** free text, required, a good justification; no fixed categories (data-agnostic); the help suggests a hashtag convention (`#technical failure: sequencing run bad`) with examples; `home_audit_steps.md` section 19.
+14. **Import and recipe text (Eve, 2026-11-12, P9):** Import is its own functionality, on only by the configuration file and only for an authorised person; recipes normally come from a system manager's directory; protection is warn and validate, with one new rule in the existing recipe validation (formulas only from an allowed list of Polars operations, by function name), which also covers the load gate and Blueprint's Validate; `home_audit_steps.md` section 11.
+    **DECIDED 2026-11-15 (Eve, channel M86, D22 and D23):** the allow-list as built (`formula_check.py`, fe856c26) is accepted for now; FORMULA-SAFETY-1 and ADR-099 point 14 are one decision and are closed. No time or size limit now; the known limit (processor and memory use) is stated in the docs.
+15. **Small items after the independent review (Eve, 2026-11-12):** remove by an attribute = select with the filter on a table that carries it, resolve to keys, remove by key; a plot is affected when its data differs; step order is the position in the dataflow; exact rule for the early-versus-late data check; limits of the first version (one key family); steps are built from named parameterised actions, never from formula text with user values; `exclusions.tsv` in the bundle; the older word T3 is used again (see point 12). Which samples a selector finds, the check on the plotted variable, the caption count for key-less plots (the caption count is decided: Eve's "Ok proposal" of 2026-11-12, attrition per step; what stays open is N7-4, which samples a removal by a property takes), the entity noun, the action-registry oracle test and special datasets stay open (`home_audit_steps.md` section 16 item 7). Full text: `home_audit_steps.md` sections 4, 5a (points 10-14), 11, 16.
+16. **Development rules (Eve, 2026-11-12):** (a) during development a wrong recipe is corrected, never protected by a compatibility default or a shim, so that errors stay understandable; Claude may write recipes and the user messages for testing; (b) every step is complete, no half fixes; (c) the tests are adapted to the decided architecture **before** they are run, and each must fail for the right reason on the current code first, otherwise it cannot capture the problem; (d) the recipe graph is new shared code in `libs/utils` (`utils.recipe_graph`: pure, headless, tested), by the existing rule that a primitive needed by two domain libraries goes to `libs/utils` (`rules_test_lab.md` 2c); HOME and Blueprint both import it, and Blueprint's navigator is rebuilt on it so there is one source of truth (this supersedes in part the placement of the navigator in `blueprint_arch`, ADR-067 and ADR-074); HOME never calls Blueprint's screens. (f) Attrition per step, derived and never stored, composes the figure caption (Eve, "Ok proposal"); one reason per user action. (j) The recipe declares `data_engine` and `plot_engine` (required, unknown = failure, names carry the language, overrides later by collection and plot entry); the engines and versions are parts of the engine fingerprint. (i) One mechanism for every removal (Eve, 2026-11-12): a filter on a field, with the lineage showing every node where the field exists as tick lines; "remove by key" and "remove by attribute" are no longer separate kinds; the key is information (counts, population, suggestions, the join-break warning); drops use the same logic; the recipe graph knows the columns of every node; fail instead of warn (HOME rejects, BLUEPRINT reports); every table has T1, T2, T3 with or without a join and a dataset's own tier-2 is applied. See `home_audit_steps.md` 5a points 3, 18, 19 and section 9. (h) The audit step type `developer_raw_yaml` is removed (task AUDIT-RAWYAML-REMOVE-1); the node popup and the project overview are a popup in its own window built as a pure content function (position changeable later); the step compiler is defined in `home_audit_steps.md` section 2. (g) Confirmed by Eve 2026-11-12: the loader builds the recipe and stops on errors, the validator reports every problem (one rule set `check_recipe` in `libs/utils`, unknown keys are warnings **[HISTORICAL: unknown keys fail, point 16(i) the same day and ADR-100, DEC02, 2026-11-13]**); the read-only popup per node, kept open; permission to change `libs/transformer` (retire `decision_hash`, the persistence action, per-collection keys) with tests first; the rule texts reworded (Tier 1 dependencies, T3 in the contract); the configuration stage at the end. (e) Selecting by the value of a plotted variable is an ordinary audit step; the check C2 is withdrawn; transparency (reason, attrition table, caption count, original plot beside the audited one) lets the reader judge.
+
+**Alternatives not chosen.** Filtering the stored T1 file by key (cheaper, but not exact when a tier-1 step
+aggregates across samples); keeping per-plot propagation only (the failure above); showing levels to the user (too
+many words for the same question); a draft or staged list in audit (Eve: every step is validated and reversible);
+keeping My view as a scratchpad without the sandbox flag (plots would change without a reason or a record); editing
+the original data or the recipe files; early value filters (column names at the sources differ from what the user
+sees).
+
+**Review as a scientist and a data scientist (2026-11-11), details in `home_audit_steps.md` section 18:** the design is
+not to be trusted for publication figures until these are built: explicit missing-value rule in every step (#63) and
+correct integer thresholds (#62), both in today's engine; entities counted as well as rows; a post-condition check
+after every key exclusion; a warning when samples are removed downstream of population statistics (z-score,
+percentile, rank, top-N, pivot, summaries); a sample census; reason categories and the event log; "no effect" and
+zero-row statuses; export self-checks; a canonical hash; atomic cache writes. Proposed change, to confirm: stage = the
+table the user looks at (T1, T2 or plot) with a reach that depends on the stage, replacing the levels 0-3 by (stage,
+reach). **[Settled 2026-11-12 by point 12 (P5) and P7: see ADR-105.]**
+
+**The software's role (Eve, 2026-11-11), issue #64:** the software informs, warns and lets the user decide; a risky
+choice needs a written reason that is recorded and exported; only technical problems block. Three levels since 2026-11-12 (info,
+warning, block; the level "confirm with a reason" is dropped, one reason per user action); a guard-rail registry (one module, one entry and one test per check) feeds
+the dialog, the help and the export; the NA rule (missing values are a visible, selectable value, never silent) **[HISTORICAL in part: ADR-103, 2026-11-14; "never silent" holds, the `na` tick replaces the selectable value]**; a
+read-only lineage map in audit mode so the user understands how the recipe is built: it reuses the pure lineage data
+code of `blueprint_arch` but has its own renderer in HOME's own dialog (the cross-panel rule forbids mounting
+Blueprint's panel; Blueprint is not modified).
+
+**Review as the software developer (2026-11-11), `home_audit_steps.md` section 20:** the rules hold, the architecture changes: one
+recipe graph that every feature queries; an event-sourced, append-only log from which the step list is derived; a step
+compiler (steps become existing registered recipe actions, used for the hash, the execution, the forked recipe and the
+lineage highlight); a three-step dialog (what, check with an effect preview, why); a pre-export review gate; a policy
+block in the configuration; honest wording of the checks; executable guarantees as property tests; format versions; a
+build order with the user interface last. To confirm before code.
+
+**Added during the review (2026-11-11):** Apply is atomic (the step list changes only if the recomputation
+succeeds); an append-only event log records creations, removals and reverts and is exported [confirm].
+
+**Verified facts it rests on (2026-11-11).** `extract_primary_keys` returns an empty list on tiered join steps,
+verified with the real `ConfigManager` (issue #61), so the key safeguards of ADR-049 do not fire today;
+`is_primary_key: true` is set on `sample_id` in 10 of the 11 ST22 data schemas, not on the reference table; the
+engine accepts `on`, `left_on`/`right_on`; `3_test_no_joins` has a data schema used directly and declares its key. `prepare_ingredient` runs once per collection build, so an early step is
+local to the collections reached; a join cannot be an ingredient of another join (T2 is a leaf); the existing
+translator already forks the join per plot because T2 is shared; `1_test_data_ST22_dummy` has `sample_id` in all
+collections, casts it to String at tier-1 in two places, renames it nowhere, and has no tier-1 step that
+aggregates across samples; the right sidebar is configured by slot and visible in every configuration that has the
+sandbox flag on today; `pipeline-exploration-simple` has comparison on and sandbox off (a dead flag under this
+decision).
+
+**Consequences.** Impact and retest list: `home_audit_steps.md` section 14 (handlers, session, orchestrator and
+cache, export and importer, translator, flags and validator, rules, docs, tests, the older UML). New validator
+rules: comparison requires the sandbox flag; the sandbox flag requires the `audit_stack` slot. A filter and audit
+test suite with a data oracle and screenshots, with a mutation check per rule, is part of the work. Recipe good
+practice (declare only the ingredients a collection uses) goes into the docs, and later a Blueprint check.
+
+**Open.** Wording of the reach options and kinds (to test with a user); manual key mapping and secondary keys
+(later); where the project overview opens (DECIDED 2026-11-15 (Eve): the "recipe overview" (the name replaces "project overview") is built as accordions in the right panel, with one switch that moves it into a dialog); what stays of the existing right panel; the importer's verification legs
+with levels 0-2. **[HISTORICAL in part, 2026-11-14: the reach options and the levels 0 to 3 no longer exist (point 12, ADR-105), so "wording of the reach options" and "levels 0-2" no longer apply. The state of the other items is kept in `home_audit_steps.md` section 16, not here.]**
+
+
+## ADR-100: Recipe format version 1 (decided 2026-11-12 to 2026-11-14)
+
+> **Status note (2026-11-20, ledger D-0350):** point 9 below is out of date in two places: the engine reads `tier3` (`DataOrchestrator.materialize_tier3`, built) and P05 is retired (`recipe_check.py:1064`); the tier-3 container is written `tier3: {steps: [...]}` since the amendment of 2026-11-17 (D-0236, D-0250). An audit recipe is a recipe of format 1 and the format number stays 1; `audit_steps`, `audit_comment` and `info.audit_of` are refused in every other recipe (DECIDED, not built; D-0354). The axis-title default of DEC22 is NOT built, and D-0253 (figure text only in `labs`) is in tension with it: listed for Eve.
+
+**Status:** DECIDED by @evezeyl, decision by decision (DEC01 to DEC49, each dated in `.claude/design/recipe_format_spec.md` section 2.1). Recorded here on 2026-11-14 (ADR-SYNC-1) from the draft `.claude/design/adr_100_recipe_format_1_draft.md`, which keeps the per-item build table (checked against the code at `27f7a2e3`; not re-checked here). Eve reads this wording. Mostly BUILT on `feat/recipe-format-1`; items NOT BUILT are named below.
+**Supersedes:** ADR-013 and ADR-014 (DEC23, DEC24, DEC45); the last point of ADR-042 (an unquoted `on` is refused, DEC02 and check T07).
+**Amends:** ADR-090 points 1 and 3 (DEC34: order rules are required parameters; the new wording is in the draft, section "ADR-090, proposed new wording"); ADR-001 and ADR-004 (the `columns` rule, DEC14, DEC15, DEC32); ADR-041 point 1 (`output_fields` is gone; the rest is confirmed by DEC08); ADR-046 (`final_contract`); ADR-037 and ADR-063 (gallery taxonomy, DEC21, DEC47, DEC48); ADR-094 (one checker, DEC03); ADR-099 point 16(g) (unknown keys fail, DEC02).
+**Consistent with:** ADR-041 (containers), ADR-099 point 16 (development rules: correct a wrong recipe, no shim).
+
+**Context.** A recipe could be wrong without anyone knowing: the loader tolerated old keys and forms, unknown keys were ignored, actions had hidden defaults (missing values dropped, keys put first, the text `NA` read as missing), four type lists disagreed, and `final_contract` was a second hidden column selection. Eve's rule (spec, 2026-11-13): the recipe describes the science; what it specifies must be done; nothing may be hidden.
+
+**Decision.**
+1. **Scope and version.** Every recipe is in format 1, in the app and in the tests (DEC01). `spec_version: 1` is required; another version is refused and the message names the migration tool (DEC04). `data_engine: python-polars` and `plot_engine: python-plotnine` are required; an unknown engine fails (DEC05; `home_audit_steps.md` 5a point 21, 2026-11-12).
+2. **Strict file shape.** Unknown keys fail; old names are refused at once and the message names the new one; no compatibility default (DEC02). Containers follow ADR-041, a wrong form is refused with the corrected text (DEC08). ~~`label` on every element,~~ a missing `description` is advice only (DEC06). **[Corrected 2026-11-14 after review: DEC06 (`recipe_format_spec.md` line 92) says `description` on every element, a missing one is advice; `label` is the short name. It does not require `label` on every element.]** A `comment` key, `#` comments kept by every tool (DEC07). Schema-level `info`, `category`, `sub_category` dropped (DEC20). `is_primary_key` becomes `is_entity_key` (DEC13); renamed `is_entity_id` on 2026-11-23 (D-0562).
+3. **One checker** `check_recipe` in `libs/utils` for HOME, Blueprint, importer, gallery, scripts and tests, with profiles `run`, `build`, `gallery`, `audit` (DEC03, DEC18). HOME refuses a failing recipe; Blueprint reports and never blocks building (`home_audit_steps.md` 5a point 19, 2026-11-12). PARTLY BUILT: `ConfigManager` still repairs an unquoted `on` and unwraps fragments (draft row 40).
+4. **Fields and reading.** Strict import: only declared `input_fields` are read, a declared column missing from the file fails (DEC24, built `9bfdaf4c`). `type` is required and is a Polars dtype (DEC27). `null_values` and `strip` are always stated, no default (DEC28). Paths: no engine change, the deployment's `data_lookup` decides (DEC30). A float-to-integer cast that would drop decimals fails (DEC49).
+5. **Published columns.** `final_contract` and the schema `output_fields` are removed; the published columns are the last tier-1 step, `polars_select` or `polars_drop`; display names go in `labels` on the collection (DEC23). BUILT (cache version "4").
+6. **Actions.** Prefixes `polars_`, `modif_`, `step_` and a registry field `polars` (DEC31). A `polars_` action is exactly Polars, proved by a test against the direct call (DEC32). No hidden choice: a parameter that changes the result is required or has the Polars default (DEC33). Determinism is a required parameter (DEC34). One name per action (DEC35). No action returns the table unchanged on a missing parameter or column (DEC36). `polars_select`/`polars_drop` (DEC37), `polars_with_columns` (DEC38), `modif_filter` with `column`, `op`, `value`, `na` (DEC39, DEC29), `percentile` removed (DEC40), `polars_fill_nan`/`polars_drop_nans` added (DEC41), `scan_parquet`/`sink_parquet` engine-only (DEC42).
+   **[Note 2026-11-14: DEC41 (2026-11-13) also says that the other Polars methods without an action are deferred. That part no longer holds. Eve, 2026-11-14 (channel M77 point 4): start them now, without further decisions. `polars_fill_nan` and `polars_drop_nans` exist. Next: `head`, `tail`, `slice`, `limit`, `top_k`, `bottom_k`, `reverse`, `gather_every`, `with_row_index`, `remove`, the table aggregations (`sum`, `min`, `max`, `mean`, `median`, `std`, `var`, `quantile`, `count`, `null_count`, `first`, `last`), `rank`, then `join_asof`, `join_where`, `group_by_dynamic`, `rolling`, each as a `polars_` action under the rules of this point. See `tasks.md` for the state.]**
+7. **Where Polars can do it, the Polars action and nothing else** (Eve, 2026-11-13, relayed in `tmpAI/agent_channel.md` M56; commit `d07fe567`; later than DEC36). `polars_group_by` and `polars_str_splitn` replace `summarize`, `split_column`, `split_column_to_parts`; ~~`derive_categories` is removed;~~ **[Corrected 2026-11-14 after review: "`derive_categories` is removed as dead" in M56 point 2 is the remark of the session that relayed Eve's rule, not a decision of Eve. The spec (section 2.4, Q2, line 189) says "read it, then decide". The action is gone from the code. Its removal is OPEN, see below.]** `step_` is only `step_top_n_other`. BUILT: 41 actions (39 `polars_`, 1 `modif_`, 1 `step_`). The spec 7.5.1 count ("about 12 `step_`") is out of date.
+8. **Parameter names in `modif_` and `step_` actions.** One name per role (DEC15). ~~For the input column the later DEC39 (same day) holds: `column` (`modif_filter`; the code follows it, also `step_top_n_other`). DEC15's sentence "input columns are `columns` (a list)" is superseded on this point.~~ **[Corrected 2026-11-14 after review: the name of the input column is OPEN. DEC15 and DEC39 are both dated 2026-11-13 (`recipe_format_spec.md` lines 107 and 141), so neither is the later one. DEC15 says input columns are `columns` (a list). DEC39 gives `modif_filter` the parameter `column`. The code follows DEC39 (`modif_filter` and `step_top_n_other` take `column`). The draft lists this as discrepancy D2.]**
+9. **Plot entry.** A schema plotted directly applies its own tier 2 (DEC16; NOT BUILT in the engine, RECIPE-DATASET-TIER2-1). The plot entry holds `steps: {tier3: [...]}`; until the engine reads it a non-empty list is refused, P05 (DEC17; reader NOT BUILT, STAGE2-SPEC-1). `taxonomy` is on the plot entry (DEC21); gallery examples are standard recipes in profile `gallery`, five taxonomy axes, `geom` derived, the tag strip generated (DEC47, DEC48). Axis and legend titles default to the field `label` (DEC22): DECIDED, NOT BUILT (no code found; draft D3).
+10. **Security.** A bad recipe must not run code or read or write where it should not (DEC44). Formulas may use only an allowed list of Polars functions, by name (ADR-099 point 14, 2026-11-12; ~~FORMULA-SAFETY-1 of 2026-11-13 is the same decision~~ **[corrected 2026-11-14 after review: FORMULA-SAFETY-1 of 2026-11-13 is believed to be the same decision; Eve to confirm. `tasks.md` FORMULA-SAFETY-1 says her confirmation of option A, the allow-list, is still pending]**). The allow-list is BUILT (`fe856c26`, `libs/utils/src/utils/formula_check.py`); a time or size limit is still listed as open in `tasks.md` (FORMULA-SAFETY-1). **DECIDED 2026-11-15 (Eve, channel M86, D22 and D23): the allow-list as built is accepted for now; FORMULA-SAFETY-1 and ADR-099 point 14 are one decision and are closed; no time or size limit now; the known limit is stated in the docs.**
+11. **Process.** Migration by one tool with a golden baseline and one cache bump (DEC43; built as four runs A to D, draft D5). Data-science errors of a recipe are fixed, not documented (DEC10; NOT BUILT, RECIPE-ST22-FIX-1). The two legacy recipes are removed (DEC12).
+
+**OPEN, awaiting Eve.**
+- **`categorical`.** Record 1: DEC27 (Eve, 2026-11-13, `recipe_format_spec.md`:124): `categorical` is refused with the message "this was String". Record 2: commit `e9ac815f` (2026-11-13 22:15, an agent): the migration writes `Categorical` ("String would change the level order of plots"); 75 shipped fields hold `type: Categorical`. No later record by Eve settles it. Note 2026-11-15 (Eve): DEC27 was a refactoring choice for the shipped recipes, not a rule of the standard. The recipe standard follows Polars: both `Categorical` and `String` are usable and written as such; the type names are Polars' names. The shipped recipes change to `String` where the field is plain text and stay `Categorical` where the order of the categories or memory matters; the list is being prepared by the scientist viewpoint and nothing is migrated before Eve has seen it. (see the note of 2026-11-15: the standard follows Polars; the capitalised `Categorical` and `String` are both valid types. The old lower-case word `categorical` is still not a type name of the format.)
+- ~~**Whether Blueprint may author a plot entry's tier 3.**~~ **[DECIDED 2026-11-15 by Eve: see the note below.]** Record 1: ADR-082 point 4 and ADR-099 header (2026-11-11): "BLUEPRINT never authors T3". Record 2: `home_audit_steps.md` 5a point 15 (2026-11-12) and DEC17 (2026-11-13): a recipe maker may write any registered action in the tier-3 list.
+- **`column` or `columns` for the input column of `modif_` and `step_` actions** (point 8). Record 1: DEC15 (2026-11-13): `columns`, a list. Record 2: DEC39 (2026-11-13, same day): `modif_filter` takes `column`; the code follows it. Added 2026-11-14 after review.
+- **Whether FORMULA-SAFETY-1 (2026-11-13) and ADR-099 point 14 (2026-11-12) are one decision** (point 10), and **a time or size limit for formulas** (`tasks.md` FORMULA-SAFETY-1). Added 2026-11-14 after review. **CLOSED: DECIDED 2026-11-15 by Eve (channel M86, D22 and D23): one decision, the allow-list as built is accepted for now, no time or size limit now, the known limit is stated in the docs.**
+- **`derive_categories`** (point 7). Spec Q2 (line 189): "read it, then decide". The action is gone from the code; no record of Eve deciding it. Added 2026-11-14 after review.
+- The recommendations R1 to R11 of the spec (section 2.3) are not decisions. (The spec lists them as "Recommended, awaiting Eve".)
+
+Note 2026-11-15 (Eve): `polars_join_where` becomes `modif_join_where` (it fixes the order of its result; DEC31, DEC32); being built on branch task/row-order.
+Note 2026-11-15 (Eve): an empty `exprs` of `polars_select`, an empty `on` of `polars_unpivot`, an empty `by` of `polars_top_k` / `polars_bottom_k` are refused with the reason (a writing error in the recipe); being built.
+Note 2026-11-15 (Eve): row order: the user is informed; warnings are clearly distinct from errors in the checker, HOME and Blueprint; the wording for ties in `top_k` waits for a test of what Polars does.
+
+**Note 2026-11-15 (Eve), tier 3 of a plot entry (channel M84, points 10e and 10a to 10c; supersedes the "no" of ADR-082 point 4, ADR-093 and ADR-099 header where they say Blueprint never authors tier 3).** Blueprint MAY author the plot entry's tier 3. Tier 3 is the data step that goes to a plot (a per-plot data preparation), NOT the plot recipe (geoms, mapping, theme). Good practice: steps shared by several plots go in the lower tiers (1 or 2); tier 3 holds what only that plot needs. Spec: `.claude/design/recipe_format_spec.md`, plot entry `steps`.
+
+**Note 2026-11-15 (Eve), the three removed actions and the shipped examples.** `beeswarm_sina` is converted to the new form (not removed). Small synthetic data is made for `complex_template`. The orphan fragment `ResFinder_Abromics_wrangling.yaml` is converted, not deleted: find what the three removed actions were, then convert the fragment accordingly.
+
+**Consequences.** Every recipe says what it does; an error names the place and the fix. Rule files and documents that still describe format 0: `.claude/design/decisions_2026-11-14/adr_sync_changes.md`.
+
+
+## ADR-101: Node keys are a series of labelled parts (decided 2026-11-12)
+
+> **Status note (2026-11-20, ledger D-0350):** BUILT for the stored tables and the plot's T3 (slice A: a key per stored table, cache version 6, `app/modules/cache_keys.py`; `DataAnalysisRecipeKeys.plot_key_of`); the audit parts a1, a2, a3 are built for the audit copy in memory (`cache_keys.py` with `utils.audit_copy`). The "NOT BUILT" of the status line below is out of date. The engine of a tier is an argument of its key (D-0240). The retirement of `decision_hash` is done with the bundle texts when the export of an audit is built (D-0345; not built).
+
+**Status:** DECIDED by @evezeyl on 2026-11-12 (`.claude/design/home_evidence/home_hash_model_2026-11-12.md` section 5, points 1 to 5; commit `4e1407bb`, 17:19). Recorded here 2026-11-14 (ADR-SYNC-1). PARTLY BUILT (status corrected 2026-11-26): the key of every stored table and of the plot's Tier 3 table as a series of labelled parts (cache version 6, `app/modules/cache_keys.py`, `DataAnalysisRecipeKeys.plot_key_of`; the precise parts come from the recipe graph, `libs/utils/src/utils/recipe_graph.py`), and the audit parts a1, a2, a3 of a copy of a recipe that holds audit steps (`cache_keys.py:224-250`, `libs/utils/src/utils/audit_copy.py`, read by HOME through `app/modules/audit_view.py`). NOT BUILT: the points that need an audit export (point 5 of the decision: the content hash of a frame as a stored value, the hash of the ordered audit operations, the record hash, the audit recipe hash) and the retirement of `decision_hash` (point 7), which waits for the audit export texts (D-0345).
+**Supersedes:** ADR-089 decision points 1 and 2 (a key as a hash of the upstream key and inputs; the "plot input" key); the key formula of ADR-099 point 5 ("SHA-256(upstream key + the canonical list of operations)"); the wording `hash(previous key, steps)` of ADR-099 point 12 and `home_audit_steps.md` 5a point 15 (same day, earlier). Retires `decision_hash` (ADR-031, ADR-069, ADR-089 consequence 2).
+**Keeps:** ADR-089 points 3 to 7 (fail-safe default, file-set hash, in-memory check, stored Tier 2, every read key-checked).
+
+**Context.** Verified 2026-11-12: today one T1 key serves the whole recipe (three collections, three tables, one stored key), there is no key for T3 or for audit steps, no content hash, and two mechanisms (`decision_hash` and the keys).
+
+**Decision.**
+1. **Two families.** Identity hashes say "is this the same project state": `R` (recipe file set, checkable with `sha256sum`), `D` (content of all data files), `E` (declared `data_engine` and `plot_engine` with versions and the cache version); `session_key = R[:12]:D[:12]`. They never decide what to rebuild. Node keys decide what to rebuild, in every deployment mode.
+2. **A node key is a series of labelled parts joined in execution order, not hashed again:** `T1 = E . rC . dC . [a1]`, `T2 = key(T1) . [s2] . [a2]`, `T3 = key(T2) . [s3] . [a3]` (`rC`, `dC`: definition and data of collection C; `s`: recipe steps; `a`: audit operations, without reasons, dates or initials). An empty part is left out, so an empty T3 has the key of T2 and an empty T2 the key of T1. Each part is 128 bits (32 hex characters). The key is stored in the file and compared on read; a mismatch recomputes and removes the stale file.
+3. **Precise parts** come from the recipe graph in `libs/utils`, built first; a collection whose inputs cannot be listed safely keeps a coarse part (fail-safe). A property test is the gate: changing any input of a collection changes its key.
+4. **Data hash:** the full content, once per session; no stat cache now; later maybe a pre-hash when new data arrives.
+5. **On demand or at export:** a content hash `c` of a frame (is a plot really affected); `A` (ordered audit operations); `Rec` (steps with reasons, initials, dates and the event log: tamper evidence); `AR` (the audit recipe file).
+6. **Identity rule:** equal keys imply identical data; different keys do not imply different data. A plot is affected when the content of its T3 differs between the original and the audit run (`home_audit_steps.md` 5a point 10).
+7. `decision_hash` is retired after checking that nothing else calls it; the plot input key (documented, never built) is dropped.
+
+**Consequences.** Property tests first (same inputs same key; any upstream change changes a part; an empty list adds no part; order matters; equal keys give equal content). `docs/foundations/reproducibility_hash_schema.qmd` and the ADR-089 text describe the older model. UML: `DM-KEYS-HOME-AUDIT` (the one diagram of the chain of keys and hashes for HOME and the audit; it replaces `DM-KEYS`, `DM-KEYS-CHAIN`, `DM-KEYS-USE` and `DM-KEYS-EXPORT`, which were deleted on 2026-11-26, owner's order M700; what is only proposed is marked "not decided" in it).
+
+> **Note 2026-11-26 (records, owner's order M700 point 4): which points of this ADR have NO ledger line.** Ledger `D-0025` carries the series of labelled parts, the 128 bits, the empty part left out, the precise parts from the recipe graph, the data hash as the full content once per session, the retirement of `decision_hash` and the dropped plot input key; `D-0023` and `D-0024` carry the affected plot (its T3 content differs) and the T1/T2/T3 definition; `D-0331` and `D-0333` carry the hash of the audit recipe (it detects hand editing, it travels in the run file of the bundle) and the audit record beside it. No ledger line decides: the content hash `c` of a table or frame as a value kept or exported (point 5), the hash `A` of the ordered audit operations ("steps"), the hash `Rec` of the steps with their reasons, initials and dates ("record", tamper evidence) as a hash of its own (`D-0333` decides that a record is written and that the hash of the audit recipe is in the run file; it names no hash of the record), the identity hashes `R`, `D`, `E` as three named values of point 1 (the session key built from `R[:12]:D[:12]` exists in code, `app/modules/session_manager.py:345`). The owner has not answered whether these were decided: they are **not decided** until she says so, and a diagram or a record must show them as such. Built and unrelated to this ADR's point 5: `t3_audit_steps_sha256`, the hash of the audit steps of a session or an export (`app/handlers/export_handlers.py:204`, `app/modules/session_manager.py:577`).
+
+
+## ADR-102: A join keeps the declared key types; no join step is skipped silently (2026-11-14)
+
+**Status:** DECIDED by @evezeyl on 2026-11-14 (`.claude/tasks/tasks.md` JOIN-KEY-TYPES-1). Recorded here 2026-11-14 (ADR-SYNC-1). BUILT: the cast removed (`bddaf76a`), build checks extended (`77538c54`), checker J09 to J11 (CHECKER-JOIN-KEYS-1), Blueprint preview gives the build's verdict (JOIN-PREVIEW-STRICT-1). Point 4 is decided as a rule (no join step is skipped without a message); whether a same-key self-join is refused or runs as written with an advice is open (see below).
+**Supersedes:** ADR-050 section "Join key normalisation" and the rationale sentence "`String` cast before join is the safe common denominator". The rest of ADR-050 (Path A, Path B, the ordering law) stays.
+
+**Context.** The orchestrator cast every join key to String before the join. Run 2026-11-14: a key declared Float64 merges "001", "1" and "1.0" into one sample (4 rows from 2); the shipped `complex_template` declared `sample_id` as Float64. The assembler skipped every first join step whose right table is the base table ("redundant init"), including a real self-join, without a message.
+
+**Decision.**
+1. **A join keeps the types the recipe declares.** The hidden cast is removed. A change of type is a step written in the recipe (`polars_cast`; before a join it changes only the left table).
+2. **Differing key types fail.** The build refuses differing types, a key column missing on one side, and `left_on`/`right_on` of unequal length (`77538c54`). The checker refuses them at load: J09 (types differ), J10 (key not declared on a side), J11 (unequal lengths). The checker gives no J09 when a type cannot be known from the declarations; the build still refuses differing types when it runs.
+3. A non-key column present in both tables of a join is an error (J08, DEC19, ADR-100). PARTLY BUILT: the check needs the recipe graph.
+4. **No join step is skipped silently** (Eve, 2026-11-14: "No silent error: that is the rule"; "self-join skipped silently" is in her list of flags to fix, `tmpAI/coordinator/progress_2026-11-14_session3.md` "EVE DIRECT 00:30").
+5. **A float join key is not silent either** (same list, "float join key").
+
+~~**Built on another branch, not merged into `feat/recipe-format-1` at `70b01370`:**~~ **[Corrected 2026-11-14 after review: merged into `feat/recipe-format-1` as `af5560a9` (2026-11-14 20:04), with `38fa288e` (advice J12 made true for every self-join). The merge message says that whether a same-key self-join should be refused instead is still open for Eve. See `tasks.md` for the current state.]** Branch `task/join-flags`: a first join step whose right table is the base table runs as written, with the checker advice J12 for a self-join on the same key (`b27f89e4`); the advice J13 for a float join key and both advices shown in HOME's recipe choice and Blueprint's Validate (`7be8bf76`); the complex template's key declared String (`8a534a4c`).
+
+**OPEN, awaiting Eve.**
+- **Form of point 4.** (DECIDED 2026-11-15, Eve, N3 (a): see the dated note below: one error, the anti-join on the same key; every other case a warning with the row numbers.) Record 1: proposal D9 (`.claude/design/decisions_2026-11-14/proposals_for_eve.md`:115-126, 2026-11-14): fail with a plain message, recommended by all three viewpoints; whether a real self-join on different keys is allowed is left to Eve. Record 2: the build on `task/join-flags` (`b27f89e4`, merged as `af5560a9`): the step runs as written, with advice J12. No record of Eve choosing between them was found.
+- D7 (one join-key rule in `libs/utils`, or three copies with parity tests) and D8 (confirm the refusal J10) are listed as open in channel M72.
+- Path C of ADR-050 and "all schemas as ingredients" are listed as silent paths to remove (`recipe_format_spec.md` section 16, J04, issue #76); not built. **[2026-11-14 after review: this item waits for no choice of Eve. A silent path is an error by ADR-104 point 1; only the build is missing.]**
+
+**Consequences.** The 14 baseline records changed only by the type of `sample_id`; no joined table or plot changed (`tasks.md` JOIN-KEY-TYPES-1). Statements of the removed cast remain in rule and knowledge files (DOC-JOIN-CAST-1).
+**2026-11-15 (Eve, channel M94, N3, decided (a)):** a table anti-joined with itself on the same key is an ERROR (always empty); every other join of a table with itself runs with a warning that gives the row numbers when the step runs. Not built yet.
+
+
+## ADR-103: Missing values in filters follow Polars; every filter states `na` (2026-11-14)
+
+**Status:** DECIDED by @evezeyl on 2026-11-14 (channel `tmpAI/agent_channel.md` M65; recorded in `.claude/tasks/tasks.md` NA-RULE-63 and `.claude/design/home_audit_steps.md` section 19, commit `412e7d4a`). The tick replacing "NA (missing)" was decided the same day (M69, quoted in `home_audit_steps.md` section 19 and `tasks.md` NA-RULE-63). The follow-up questions Q-NA3 to Q-NA6 were settled the same day (points 7 to 10, added after review). Recorded here 2026-11-14 (ADR-SYNC-1).
+**Supersedes:** the rule of 2026-11-12 ("missing values are a value: 'not x' keeps them, 'only x' and comparisons remove them"; "NA (missing)" as a selectable value; "NaN follows the same rule"), written in ADR-099 point 12, the ADR-099 paragraph "The software's role", `home_audit_steps.md` 5a point 14 and section 19.
+**Consistent with:** ADR-100 (DEC28 reading of missing values, DEC29 `na` required, DEC41 NaN actions).
+
+**Context.** The 2026-11-12 rule said `!=` and "none of" keep rows with a missing value. Checked by running (Polars 1.40.1): Polars removes them for `!=` and "not in" too, and NaN is a number larger than every number (`> 1` keeps NaN rows).
+
+**Decision.**
+1. **The engine follows Polars.** `==`, `!=`, "in", "not in", `>`, `<`, between all remove rows with a missing value unless the step says otherwise.
+2. **Every filter step states `na: keep|remove`**, required, no default (`modif_filter`). "Keep" adds `| is_null()`; for equality filters it equals Polars `ne_missing` or `is_in(nulls_equal=True)`; Polars has no such switch for `>`, `<`, between.
+3. **All filter options are offered; the information is clear.** HOME may preselect by operator (`!=`, "not in": keep; others: remove) as a visible tick the user can flip. The tick replaces "NA (missing)" as a selectable value in value lists. The tick and the export translator ship together (Eve 2026-11-14: the frozen files may be edited for this).
+4. **Counts and warnings.** Blueprint and the checker show the number of missing and NaN rows at the step and warn when the column has missing values and the operator is `!=` or "not in". The sentence names what happens: "N rows have no value in <column>: they are kept / removed".
+5. **NaN is reported on its own** ("N rows have a failed calculation"), never folded into "missing"; it is treated by explicit steps (`polars_fill_nan`, `polars_drop_nans`); `na` does not touch NaN.
+6. **Documentation is part of the work:** help text and user documentation state what an empty cell, NaN and the text "NA" mean, the Polars equivalents, and that `na: keep` adds rows Polars would drop.
+
+**Build status.** `na` required in `modif_filter`: BUILT (ADR-100 point 6). Part 1 (tests of the rule in the engine, HOME table and plot; `libs/utils/src/utils/missing_values.py`; help and docs): BUILT, merge `4b41b719`. Part 2 (the tick with counts in HOME's filter dialog; HOME table and plot read `na`; the translator writes the chosen `na`): built on branch `task/na-rule-b` (`c2cf1851`, `d3938877`, `22a0dc14`), not merged into `feat/recipe-format-1` at `70b01370` (see `tasks.md` NA-RULE-63 for the current state).
+~~**Not settled here:** Q-NA3 to Q-NA6 (old steps without `na`, exploration filters, "keep" for comparisons, which table is counted) are listed in `tasks.md` NA-RULE-63 as waiting; `d3938877` carries an old step as `remove`.~~ **[Corrected 2026-11-14 after review: Q-NA3 to Q-NA6 are decided.]**
+
+**Follow-up questions, DECIDED by @evezeyl on 2026-11-14.** Source: her words relayed in channel message M70 ("four of my six NA questions needed no question"), quoted in `tmpAI/coordinator/progress_2026-11-14_session3.md` line 161: the answers follow from her decision above. They are the recommendations of `.claude/design/decisions_2026-11-14/proposals_for_eve.md` lines 161-164, listed to build in channel M77 point 2.
+7. **Old steps (Q-NA3).** A HOME filter row, a saved session or an old audit step that has no `na` is carried as `na: remove`. That is what it did when it was made, so no result changes. The step says so when it is shown and exported.
+8. **Every filter (Q-NA4).** Every filter in HOME, in exploration and in audit, makes the user choose `na`; every audit step records the choice.
+9. **Every operator (Q-NA5).** The choice is offered for every operator, `>`, `<` and between included; the sentence says what happens.
+10. **The count (Q-NA6).** The count is taken on the rows the filter acts on (the table the filter runs on).
+
+
+## ADR-104: No silent error; the recipe is the scientific document (2026-11-14)
+
+**Status:** DECIDED by @evezeyl on 2026-11-14, in the evening (the channel message and the progress note label it "2026-11-15 00:30" by a clock error, corrected by the coordinator) (channel M72 points 1, 3, 5, 6; `tmpAI/coordinator/progress_2026-11-14_session3.md` "EVE DIRECT 00:30" points 1, 4, 5, 6, 8). Recorded here 2026-11-14 (ADR-SYNC-1). Mostly NOT BUILT (tasks named below).
+**Builds on:** ADR-077 (fail-fast over silent suppression), ADR-099 "The software's role" (2026-11-11: inform, warn, let the user decide; only technical problems block), the RULE of `recipe_format_spec.md` (2026-11-13: what the recipe specifies must be done).
+**Contradicts, later wins:** ADR-098 point 4 (a filter on a column absent from the view is skipped); ~~its replacement waits for D1 below.~~ **[Corrected 2026-11-14 after review: a filter that cannot run gives a plain error (point 1); D1 is decided, point 7.]**
+**Later sources, same day (added after review):** channel M74 points 1 and 2 (Eve's words, relayed by the review session), M76 ("Decided by Eve"), M77 points 2 and 3 (points 3, 4 and 7 below).
+
+**Decision.**
+1. **"No silent error: that is the rule."** The flags found by the proposals and the visualisation plan must be fixed, not only listed: the plot ignores a filter on a dropped column; plot `in`/`not_in` compares as text; the visualisation library's silent paths (unknown filter operator or column among them); HOME accepted what the gallery refused; a raw drawing error; a float join key; a self-join skipped silently; a failing gallery example shown; a stale Blueprint view.
+2. **The recipe is the scientific document.** The app makes what the recipe says happen and adds warnings that help build good recipes; it does not overwrite what the recipe states.
+3. **A seed fixed in the recipe holds** (R4). HOME, the export and the gallery must use the recipe's `random_state`. NOT BUILT: today HOME replaces it by a seed drawn per session (verified by running, `tmpAI/results.md` section 1; task SEED-HOLDS-1; see `tasks.md` for the current state).
+   **A seed pinned by an audit step is the same everywhere** (Eve, 2026-11-14, channel M74 point 1; added after review): in the HOME table and plot, the results bundle, the reproducibility export and its re-run. It is tested: one test per place, and a mutation check (change the seed in one place and a test must fail). Eve's yes covers the frozen `export_handlers.py`, edited through a builder (M76).
+4. **Every operator the engine has must be usable from the screens** (HOME filter dialog, audit, export translation). NOT BUILT: gaps found by running (`between` not translated, `closed: none` lost on Send to Audit, Boolean filters keep wrong rows, Date and Boolean steps refused, comparisons on text and dates not offered; `tmpAI/results.md` section 5; task OPERATORS-SCREENS-1; see `tasks.md` for the current state).
+   **All operators are offered in HOME** (Eve, 2026-11-14, channel M74 point 2, M76 and M77 point 3; added after review). `between` is kept: it is a real Polars operator (`Expr.is_between(lo, hi, closed=...)`), offered with its four `closed` values (`both`, `left`, `right`, `none`). The export translator must carry `between`, its `closed` value and the chosen `na`. Today "Send to Audit" loses `closed: none`; this must be fixed. The frozen `t3_translator.py` and `export_handlers.py` may be edited for this, through a builder.
+5. **Reviewers break the code themselves** to see a test fail, in every review.
+6. **The ADR log follows the latest decisions and is unambiguous;** where records disagree, the source is found and the latest decision holds.
+7. **A filter value has the type of its column (D1, "Q9 Option 1"; Eve, 2026-11-14, channel M76 from the review session and M77 point 2; added after review).** The filter panel keeps a map from the text it shows to the real value, and stores the real value in the column's type. The engine stays strict: a value of another type gives a plain error. The checker checks a value against the declared type. Old audit nodes are given their type at export, from the dtype they carry. The screen shows the column's type. On a numeric column the comparison operators use the number box, also when the plot uses the column as a discrete axis. The type comes from the schema of the table at that node, not from a sample of rows. Native widgets per type ("Option 3") are not chosen, because a user picks several values with `>` and `<` (for example "> 1998 and < 2003"). Eve: keep it as simple as possible. **Not part of this decision:** Date and Boolean comparisons. Eve asked for the options first; nothing is built for them (M76). BUILT 2026-11-15 on branch `task/typed-values` (not merged): the panel keeps the real value (`dialog_value`), the type and the list come from the table (schema, whole column), the type is shown, a comparison on a number column that is a discrete axis uses the number box; `modif_filter` is strict with a plain error; the checker has ST12; an old step is typed at export from its `dtype` (a date stays year-month-day text in the row and is typed at export). Point 4 is built for the operators of the decided scope: `between` with its four `closed` values in HOME, audit, export and report; Date, Boolean and text comparisons stay open (below).
+
+**OPEN, awaiting Eve.**
+- **Seed when the recipe writes none.** Record 1: ADR-090 point 2 and `rules_viz_factory.md` section 8 (2026-11-05): default seed 0; the gallery and the export use 0. Record 2: ADR-097 point 2 (2026-11-09) and HOME's code: one seed drawn per session and plot, recorded in `effective_run.yaml`. Run 2026-11-14: the recorded seed does not reproduce the exported plot (`tmpAI/results.md` section 2). DECIDED 2026-11-15 (Eve): fixed at 0 by default, HOME draws no seed per session; see the note at the end of ADR-090. Still open: the seed field per jitter step (panel).
+- ~~**D1, a filter value of another type than its column** (`.claude/design/decisions_2026-11-14/proposals_for_eve.md`, FILTER-UNIFY-1): the engine converts it (coordinator's recommendation, with a plain error when it cannot) or refuses it (scientist viewpoint). Record against record: ADR-098 point 4 and VizFactory skip such a filter today; point 1 above forbids a silent skip.~~ **[Corrected 2026-11-14 after review: D1 is DECIDED, point 7 above. It is no longer open.]**
+- **Date and Boolean comparisons in the filter panel** (point 7). Eve asked for the options before any choice; nothing is built (M76, 2026-11-14). Added 2026-11-14 after review.
+- **[DECIDED 2026-11-15 by Eve, channel M84 point 9; the Date and Boolean items above are answered by it]** Text greater/less is not offered in the HOME filter (reversible). Date uses a date picker, Boolean a two-choice control; every type is usable with the control that fits it.
+
+**Note 2026-11-15 (S2-1):** the order of audit steps (recorded order, an error and never a skip, the dialog does not offer a dropped column) is decided and recorded in full in ADR-105, the note after point 8 (ADR-105 holds the audit order, point 7; this ADR's point 1 is the rule it applies). Tracked in `.claude/tasks/tasks.md` section 7.
+
+
+## ADR-105: Audit acts along the lineage, chosen by the user; exploration acts only on the data viewed (2026-11-12, confirmed 2026-11-14)
+
+> **Note 2026-11-26 (records pass; ledger D-0662, D-0663, D-0649):** the scope of a step is the place or places chosen in the lineage (D-0662); the single entry that creates a step is a step bar (D-0663); tick lines on every node of the lineage are not the target; D-0316 and D-0359 (every place ticked when the dialog opens) would be replaced, TO BE CONFIRMED (D-0649). The body below is unchanged.
+
+> **Status note (2026-11-20, ledger D-0350):** refined, NOT BUILT: the tick lines are only distinct tables, the lowest level of the lineage that really has steps, each with its reach, plus a line for one plot only; a join that no plot reads is not offered (D-0346); every place starts ticked (D-0316), a place with another type too, with its type stated (D-0337); the places are found by the engine's plan (D-0325) and a walk back, forward and back again (D-0347); the dialog says "table changed" and "picture changed" per plot (D-0318). Point 6 ("the copy minus its marked audit steps must equal the original") is kept, with the file form of D-0332: the author's `steps` untouched and a second list `audit_steps` per tier, `audit_comment` as the reason (D-0329), tamper check by hash (D-0331); an audit recipe is a recipe of format 1 and those keys are refused in every other recipe (D-0354; DECIDED, not built). The walk may read, beside the engine's plan, a short fixed list of what a step itself writes, each reading checked against the plan, a disagreement shown grey with the reason (D-0351); a column is judged at the tier it is on, when both renames are within the same tier it is the same column (D-0352; what holds across two tiers: [not decided: a rename across two tiers]); a column recomputed under its own name is the same column, with a note (D-0353). Built today: exploration acts only on the data viewed (slice B); the audit writes at T3 of a plot with the old dialog.
+
+**Status:** DECIDED by @evezeyl. The design: `.claude/design/home_audit_steps.md` sections 3, 4 and 5a (2026-11-12, P1, P3, P5, P7; 2026-11-13, point 22). Confirmed 2026-11-14 as R1 (channel M73, her words: "We decided the lineage for audit. For exploration it is only the data that is viewed. That is the rule."). Recorded here 2026-11-14 (ADR-SYNC-1). NOT BUILT (stage 2, STAGE2-SPEC-1; the recipe graph, RECIPE-GRAPH-UTILS-1).
+**Supersedes:** ADR-099 point 4 (reach selector, levels 0 to 3, "remove samples by ID is early, at the sources"), point 6 as a mechanism (the key is information, not mechanism), point 7 sentence "Drops are not recommended outside plot level"; ADR-098 points 7 and 8 (a step propagated by "this plot / all / all except"); ADR-049 (propagation dialog, `plot_scope`).
+**Keeps:** ADR-099 points 1, 2, 3, 8 to 16 as read in its reading guide.
+
+**Decision.**
+1. **Exploration** acts only on the data being viewed: a filter or column choice changes the table of the stage shown, nothing else; it is never saved or exported. Exploration has one plot, the Result, immutable (P2, handoff 2026-11-12).
+2. **Audit** is the original recipe plus audit steps; a step changes data, not a plot. The user picks a field, an operator and a value or list; the software lists, as tick lines, every node of the lineage (backwards to the roots, forwards to every descendant) where the field exists; what is ticked is written, nothing else (5a points 3 and 7). The only automatic placement is "remove these entities from all tables". A step is written at T1 or T2 of a table or at T3 of a plot (5a point 4).
+3. **Two kinds of step:** filter rows by a value or a list, and drop a column; drops follow the same logic as filters (section 4; 5a point 6; P3). The entity key is information (counts, suggestions, the join-break warning), not a mechanism; a recipe without a declared key keeps the full audit (5a points 3 and 18).
+4. **One candidate step at a time**, previewed in a modal dialog; Apply with a reason adopts it; Cancel changes nothing (P3, section 3).
+5. **Every stage can be viewed**, original and audit T1, T2 and T3; audit filters apply to the audit table shown; the originals never change; an audit never removes or overrides a recipe step (P7, section 3).
+6. **The audit steps live in a copy of the recipe**, which is the source of truth, with an append-only event log; the copy minus its marked audit steps must equal the original, otherwise it blocks (5a point 22, 2026-11-13).
+7. A plot is affected when the content of its T3 differs; the order of steps is their position in the dataflow; checks run after Apply (5a points 10 to 12).
+8. **Flags:** audit mode requires comparison, sessions and export; comparison requires the audit flag (P1, section 3).
+
+**Note 2026-11-15 (S2-1, DECIDED by Eve, channel M116 "(a) and (a)"; built by PLOT-TABLE-ORDER-1, task/plot-table-order; the one full note, ADR-104 points here):** point 7 "the order of steps is their position in the dataflow" holds for the steps of one plot's audit list as follows. (a) **The recorded order is the order run**, everywhere: the HOME table, the HOME plot (also the Compare pane), the results bundle (`T3_data_<plot>.tsv` and its plot), the exported recipe and its re-run, the check before an export. One function builds the frame, `audited_frame` in `app/modules/t3_audit_engine.py`; the order rule is `audit_steps_in_order` only. (b) **A step that cannot run is an error, never a skip**: a filter or drop on a column that does not exist, or that an earlier step removed, gives a plain error that names the plot, the audit step (its number and reason), the column, the step that removed it and the fix; the table and the plot show it in their place and the Alerts panel holds it; the export checks every plot before it writes anything and refuses (`EXPORT_NOT_CREATED.txt` names every failing plot). (c) **The filter dialog acts on the table after the plot's audited steps** (My view only), so it does not offer a column that an earlier step dropped; steps still pending are not applied, so a list that cannot run can still be recorded, and the engine then refuses it as in (b). Verified by `app/tests/test_step_order.py`, `test_filter_dialog_after_audit.py`, `test_audit_error_names_the_plot.py` and the browser file `test_shiny_step_order.py`. Also 2026-11-15: the audit step type `developer_raw_yaml` is removed (AUDIT-RAWYAML-REMOVE-1): a session file, an imported bundle or an audit list that holds one is refused with a message naming the step.
+
+
+## ADR-106: The visualisation library follows the recipe standard (2026-11-14)
+
+**Status:** DECIDED by @evezeyl on 2026-11-14, in the evening: "V1 to V10 are OK as recommended" (channel M72 point 2; `tmpAI/coordinator/progress_2026-11-14_session3.md` "EVE DIRECT" point 2, both labelled 2026-11-15 by a clock error). The plan and its evidence: `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md` section 5. Recorded here 2026-11-14 (ADR-SYNC-1). BUILT: V5 only (VIZ-STANDARD-1, merge `70b01370`). The rest is NOT BUILT (task VIZ-STANDARD-1).
+**Replaces:** the "Artist Parity Mandate" of `.claude/rules/rules_viz_factory.md` section 1 ("1:1 Functional Parity ... MUST"), written only in the rule file (commit `342f7980`, 2026-04-17) and never in this log. Eve approved the rule-file change with V9.
+**Corrects a citation:** the rule files cite ADR-035 for Polars parity (`rules_data_engine.md` section 5) and ADR-036 for plotnine parity (`rules_viz_factory.md` section 1), and ADR-083 "Refines ... ADR-036 (Artist parity)". **ADR-035 is the gallery taxonomy and ADR-036 the ID sanitation pivot; neither holds a parity decision.**
+**Consistent with:** ADR-100 (one checker, no hidden choice, `plot_engine` declared), ADR-104 (no silent error).
+
+**Context.** Verified 2026-11-14 (plan section 3): 191 components (125 pass-through, 66 with own logic); layer parameters never judged; seven silent paths (a mistyped spec key or an unknown filter operator changes the picture without a message); HOME accepted a parameter the gallery refused; a drawing error reached the user as raw text; `plot_engine` read by nothing; 0 of 194 test recipes in format 1 and the integrity suite could not run.
+
+**Decision** (the recommendation of each question, accepted):
+1. **V1** A registry field `exact` / `modified` / `own`, shown in the help and the checker; no component is renamed.
+2. **V2** An `exact` component equals the direct plotnine call, proved by a test for each; a `modified` one states its change.
+3. **V3** Parameter lists are read from plotnine, in two steps: a compare test first, then reading from plotnine with a hand overlay for descriptions and choices.
+4. **V4** One strict rule set for layer parameters (unknown, required, shape, allowed values), shared with the data steps, used by the checker and the engine; after V3.
+5. **V5** The same full check at HOME as in the gallery (BUILT).
+6. **V6** The silent paths become errors; ~~the two filter paths wait for D1 (ADR-104).~~ **[Corrected 2026-11-14 after review: D1 is decided (ADR-104 point 7: values typed at the source, the engine strict with a plain error). The two filter paths (a filter with an unknown operator, a filter with an unknown column: both draw all rows today) no longer wait; they close when the plot uses `modif_filter` (plan section 7, step 6). See `tasks.md` VIZ-STANDARD-1 for the state.]**
+7. **V7** One error form: "what, which plot and layer, how to fix".
+8. **V8** The factory refuses a plot engine it does not implement; the export records the plotnine version.
+9. **V9** No parity "MUST": what is registered is exact, what is missing is listed, a test reports new plotnine objects at an upgrade; both spellings `color` and `colour` are accepted.
+10. **V10** The 194 old test recipes and the dead integrity suite are dropped; each component's YAML example becomes its test, through a small generated recipe. This replaces RECIPE-MIGRATE-1 for those files.
+
+**Not decided here:** V11 (the seed) and V12 (order of work). The seed: ADR-104 (a recipe seed holds; the default is OPEN).
+**Polars side:** the "Polars Parity Mandate" of `rules_data_engine.md` section 5 is qualified by ADR-100 (DEC32: a `polars_` action is exactly Polars; DEC41: Polars methods without an action are deferred **[no longer holds, 2026-11-14: Eve said to start them now, channel M77 point 4, see the note under ADR-100 point 6]**). Whether the mandate is withdrawn like V9 is not recorded: Eve to confirm in the rule file.
+
+**Note 2026-11-15 (Eve, channel M107 and M108): V1-B supersedes V1 (V1-A, 2026-11-14), and point 1 above is reversed for names.** Every true plotnine equivalent is named `plotnine_<name>`. A component with a documented change is `modif_<name>`, and the exact plotnine one stays registered next to it. A composite of several is `step_<name>`. No old name is accepted: an old name is refused with "did you mean <new name>" and the migration command. The field `exact` / `modified` / `own` stays, and a test checks that the prefix and the field agree. Eve: "the price of the transparency and reproducibility we opted for". Not built. The registry audit comes first; the rename waits for Eve to see the impact list (`.claude/tasks/tasks.md` section 7).
+
+
+## ADR-107: The recipe gate of HOME: the structure is checked at start, the data when the recipe is chosen; a wrong FILE is refused, not the recipe (2026-11-29)
+
+**Status:** DECIDED by @evezeyl on 2026-11-29 (her answers to Q-038 and to its points 1 to 3 in `FOR_EVE/QUESTIONS.md`; ledger `D-0760` to `D-0768`). BUILT on branch `task/d1-d2-checks-split` (commit `24ab67a0`), not yet merged to `dev`; the words on screen are PROVISIONAL. Written by an agent (RULES-SUPERSEDED-SWEEP, 2026-11-29); the decisions are hers, the wording of this entry is not.
+**Supersedes:** ADR-094 on the HOME gate: its point 1 (the data check at start removes a recipe from the list), point 2 for data problems, point 5 (a named default with a bug makes HOME fall through to the first recipe that passes). Its points 3 and 4 (the contact), 7 (pre-release testing) and 8 (the ADR-079 wiring) stand. ADR-094 is marked in place; its text is kept as history.
+**Refines:** `D-0698` (the D1 direction of 2026-11-27: its "a rejected recipe is taken back when its data appears, with no restart" is removed by `D-0762` and `D-0768`), the opening part of `D-0327` (a plot that cannot be drawn at opening refused the recipe: `D-0766`), `D-0741` (start with no recipe chosen, kept), `D-0745` (a table with no rows is valid, with a warning, kept).
+**Builds on:** ADR-087 (a bad recipe never ends the app), ADR-104 (no silent error; the recipe is the scientific document).
+
+**Context.** ADR-094 (2026-11-08) ran two checks on every recipe at start, the structure and the data, and a recipe that failed either was not in HOME's list. A recipe whose data is not there yet (the demo case "recipe first, data uploaded later", study `.claude/design/studies/demo_upload_study_2026-11/WHAT_HAPPENS_TODAY.md`) was therefore refused at start and could not be chosen. D1 (D-0698) listed such a recipe and re-ran the data check every 2 seconds so that HOME opened the recipe by itself when its data appeared. Her answers of 2026-11-29 change both: "The recipes should not be removed from the list" (D-0760); "So technically it is not the recipe that is refused - but the file that is refused." and "ADR-094 formulation is not good." (D-0763); the rule that HOME opens the recipe by itself is removed (D-0762) and there is no periodic check (D-0768).
+
+**Decision.**
+
+1. **The structure is checked once, at app start, for every recipe file found.** The structure check is the recipe checker and the engine's own load (`validate_data_analysis_recipe`: form, keys, steps against the registries, a missing included file, a YAML error). A recipe with a bug (its structure check fails, an included file is missing, a YAML error) is not in the list; it is shown under the selector with its reason and the contact person (D-0766). The contact is resolved as in ADR-094 points 3 and 4 (the recipe's `info.contact`, else the deployment's `branding.contact`, else nothing). Built: `Bootloader._apply_gate`, `_gate_one` (`app/src/bootloader.py:475-503`); the set of recipe files is the one found at start (a new recipe file needs a restart, as before).
+2. **The data is checked when the user chooses a recipe and its data, never at start and never by itself** (D-0768). A recipe is never removed from the list because of its data (D-0760). Built: `Bootloader.data_status(name)` (`bootloader.py:505-526`), called by HOME when a recipe is chosen; the result is kept while the recipe files and the data files keep their size and modification time (only `stat` is read to know).
+3. **A missing file waits, and is named.** A file the recipe needs and that is not there is normal: it must be provided for the recipe to work (D-0764). HOME shows the recipe as chosen, names each missing file and its table, builds and reads nothing, and says to provide the file (upload it in Data Import, or put it where the recipe expects it) and to choose the recipe again (`data_status_text`, `app/modules/data_analysis_recipe_validator.py:741-754`; `home_theater.py:1390-1397`). Missing or wrong is decided by whether the file the app reads for the table exists, not by the type of the error (`_file_problem_kind`, `data_analysis_recipe_validator.py:533-544`).
+4. **A wrong file is refused as a FILE, with what is wrong and pointers** (D-0763). A file that is there and does not meet the recipe (an input column missing, a value that does not take its declared type, a step that cannot run on it) is refused; the sentence names the file and its table, gives the engine's reason, and points at what to check: the columns and types the recipe declares, a misspelt header or a stray value in a file made by hand, and the contact when the file is right (`wrong_file_text`, `data_analysis_recipe_validator.py:716-725`). The recipe stays in the list. An upload in Data Import is checked file by file before anything is written, all files or none (`ui_implementation_contract.md` section 9, unchanged). The checks of the ids never block (D-0763; the completion and the id warnings, `rules_data_analysis_recipe_structure.md` section 13). A table with no rows is valid, with a plain warning under the selector (D-0745, D-0764).
+5. **A plot that cannot be drawn at opening keeps the recipe in the list and is reported** (D-0766: "a plot cannot be drawn at opening could be a file/data problem not a recipe problem"). The opening goes on with the other tables and plots; a notice names the plot and the reason and says it may be a problem of the data file; each plot or table that fails shows its own error in its place (`app/handlers/opening_handlers.py:153-160`, status `problems`). Nothing removes the recipe at opening any more (`Bootloader.reject_after_opening` is gone).
+6. **The empty choice is always offered.** The first entry of the selector is "Choose a data analysis recipe", always (`Bootloader.recipe_selector_choices`, `bootloader.py:692-695`); the user can go back to it from any recipe and choose another (D-0765); going back forgets the recipe shown; a check of the gate never moves the user off it (`follow_gate`, `recipe_gate_handlers.py:27-42`). With the selector visible and no recipe named, HOME opens on it (D-0741, unchanged).
+7. **The user chooses a recipe, then its data** (D-0762). When the recipe names its data (the default data) and the files are there, the recipe opens on that data: "for now because of development/demo needs" (D-0762). [As built, reasoned from the code: there is no separate control that chooses the data; the data is the file the recipe names, or a file uploaded in Data Import for a table of the recipe.]
+8. **A named default with a bug** (`SPARMVET_DATA_ANALYSIS_RECIPE` or `default_data_analysis_recipe`) makes HOME open on the empty choice and show the error of the named recipe; no other recipe is opened for the user (D-0767; `recipe_start.initial_recipe`, `Bootloader.named_recipe_failure`, `home_theater.py:1373-1382`). With the selector hidden the app does not start, and the message names the problems and the contact (unchanged from ADR-094 point 5; `bootloader.py:647-656`). A name that matches no recipe file, and a hidden selector with nothing named, stop the app as before.
+9. **No periodic check** (D-0768). The 2-second check of D1 is removed, with the rule that HOME opens a recipe by itself when its data is found (D-0762).
+10. **Two recheck paths remain, both explicit, both of the STRUCTURE of the recipes whose files changed** (`Bootloader.recheck_changed_data_analysis_recipes`, `bootloader.py:570-593`): (a) after a save in BLUEPRINT (`app/handlers/blueprint_handlers.py:287`); (b) when the user chooses a recipe or changes user space (`recipe_gate_handlers._check_gate`, `app/handlers/recipe_gate_handlers.py:167-177`). A recipe that a recheck finds broken leaves the list (shown under the selector with its reason and contact); one that is repaired comes back. The data of a recipe is not part of a recheck: it is read again when the recipe is chosen (point 2).
+
+**Consequences.**
+- `bootloader.available_data_analysis_recipes` means "found at start and passed the STRUCTURE check"; `rejected_data_analysis_recipes` holds only recipes with a bug.
+- A file uploaded or put in place while a recipe is chosen is seen when the user chooses the recipe again (the empty choice, then the recipe) or reloads the page; nothing opens by itself.
+- Pre-release testing stays the first line of defence (ADR-094 point 7); how a recipe is tested before production (edge cases) is a task to study (D-0761).
+- The rule texts that stated the old gate were rewritten in place and their old wording moved to `.claude/outdated/` (D-0769; manifest `.claude/outdated/manifests/wave_3_recipe_gate.md`).
+
+**Open, not settled by these decisions (for the owner).**
+- A recipe bug and a file problem cannot be told apart in every case (D-0765: "We will ways to distinguish what is what"). A step that cannot run on the data (for example a `polars_select` of a column that does not exist) is told today as a problem of the FILE, with "if the file is right, the recipe may need a change".
+- After a recheck drops the recipe that is open (not the empty choice), the selector moves to the first available recipe with a notice (ADR-104, as built in `follow_gate`); D-0767 covers only the named recipe at start. Whether this case should go to the empty choice is not decided.
+- The problems found at opening are told in a notice (and the Alerts log) and in each plot's place; there is no lasting list of them in the theater.

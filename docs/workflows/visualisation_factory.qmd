@@ -1,7 +1,7 @@
 # Visualisation Factory Layer
 
 The `libs/viz_factory/` module is the **Visualisation factory (Artist Pillar)**. 
-An independent, data-agnostic library that takes tidy Polars data and a declarative manifest and **returns Figure objects** (Plotnine `ggplot`).
+An independent, data-agnostic library that takes tidy Polars data and a declarative data analysis recipe and **returns Figure objects** (Plotnine `ggplot`).
 
 ## 1. Core Principles
 1.  **Data Agnostic**: The Graph Factory doesn't care if it's plotting *E. coli* or *Listeria*. It only sees columns defined in the `mapping` block.
@@ -9,12 +9,12 @@ An independent, data-agnostic library that takes tidy Polars data and a declarat
 3.  **Artist Law Evidence**: No implementation without a test triplet: `{geom}_test.tsv`, `{geom}_test.yaml`, and a materialized PNG.
 4.  **Integrity Suite Mandate**: Automated discovery of all registered components via `viz_factory_integrity_suite.py` guarantees 1:1:1 evidence loops for every class.
 5.  **Predicate Pushdown (Tier 3)**: UI-driven filters are applied as late as possible (at the VizFactory gate) to minimize memory footprint during materialization.
-6.  **Comparison Theater Support**: Native integration with the dual-pane UI that enables side-by-side verification of Tier 2 (Reference) and Tier 3 (Active) configurations.
-7.  **Gated Reactivity**: Implementation of the `btn_apply` logic to prevent redundant re-renders of complex `ggplot` objects.
+6.  **Comparison Mode Support** (Compare in Audit mode): Native integration with the dual-pane UI that enables side-by-side verification of the original plot (left, the Result, always pure) and the audited plot (right, the Result plus the audited steps).
+7.  **Gated Reactivity**: Audit steps reach the plot only after "Add to audit pipeline" (there is no separate Apply), to prevent redundant re-renders of complex `ggplot` objects.
 8.  **Annotation Gate (Phase 12-B)**: Mandatory justification modals for all Tier 3 transformations, utilizing the **Soft Note aesthetic** (`#fff9c4`) for transparent audit trails.
 9.  **Educational Split-Pane (ADR-033/Phase 14-B)**: Governance of the Gallery dual-output, pairing the **Technical Preview** (Plot/Data/YAML) with a **Visual Cookbook** (Markdown guidance) to maximize visual literacy.
 
-For a non-technical guide on how the Comparison Theater and Data Tiers interact, see: [Data Lifecycle & Theater Guide](../appendix/data_lifecycle_theater.qmd).
+For a non-technical guide on how Comparison Mode and Data Tiers interact, see: [The Audit Pipeline](../user_guide/audit_pipeline.qmd).
 
 
 
@@ -24,12 +24,12 @@ The Viz Factory uses an automated integrity suite to programmatically query the 
 
 ### Automated Verification Protocol
 - **Action Discovery**: Directly queries the `registry.py` for all decorated functions.
-- **1:1:1 Validation**: For every component, executes its manifest via `debug_runner.py`.
+- **1:1:1 Validation**: For every component, executes its data analysis recipe via `debug_runner.py`.
 - **Automated Reporting**: Generates a standardized `viz_factory_integrity_report.txt` in `tmp/`.
 
 ## 3. High-Performance Filtering (Tier 3: The Leaf)
 
-To maximize dashboard performance, the `VizFactory` supports declarative **Predicate Pushdown**. This allows analysts to define interactive filters in the manifest that are executed by the Polars engine *before* the data is materialized for Plotnine.
+To maximize dashboard performance, the `VizFactory` supports declarative **Predicate Pushdown**. This allows analysts to define interactive filters in the data analysis recipe that are executed by the Polars engine *before* the data is materialized for Plotnine.
 
 ### Leaf Filter Specification
 Filters are defined in the `filters` block of a plot configuration. Each filter requires a `column`, an `op` (operator), and a `value`.
@@ -56,11 +56,15 @@ plots:
 - `in` (Membership check — value must be a list)
 - `not_in` (Exclusion check — value must be a list)
 
-These operators are the UI contract between the Filter Recipe Builder (`home_theater.py`) and VizFactory. The `dtype` key from the filter recipe is stripped before injection — VizFactory operates on raw column values only.
+These operators are the UI contract between the Filter builder (`home_theater.py`) and VizFactory. The `dtype` key from the filter step list is stripped before injection — VizFactory operates on raw column values only.
 
-## 4. Concrete User Recipes (Registry)
+## 4. Concrete User Step lists (Registry)
 
-The registry actively maintains 120+ components. Below is the full inventory of implemented elements:
+The registry actively maintains a large and growing set of components (see
+`libs/viz_factory/src/viz_factory/` for the current count —
+`grep -c '^@register_plot_component(' libs/viz_factory/src/viz_factory/**/*.py` — it grows as
+the registry expands per the Artist Parity Mandate, ADR-036). Below is the full inventory of
+implemented elements:
 
 ### Geoms (geoms/core.py)
 - `geom_point`: Basic scatter plots.
@@ -70,7 +74,7 @@ The registry actively maintains 120+ components. Below is the full inventory of 
 - `geom_histogram`: Continuous frequency distributions.
 - `geom_boxplot`: Quartile summaries.
 - `geom_violin`: Density summaries (violin plots).
-- `geom_smooth`: Regression lines and CI ribbons.
+- `geom_smooth`: Regression lines and CI ribbons. A `formula` is a model formula over `x` and `y` (`y ~ x + I(x**2)`, `y ~ np.log(x)`, `y ~ bs(x, df=4)`); it is checked before it is used, and anything else is refused with a suggestion (a text of a recipe never runs as code).
 - `geom_density`: 1D Kernel density estimation.
 - `geom_errorbar`: Uncertainty visualization (range).
 - `geom_pointrange`: Uncertainty visualization (point + range).
@@ -84,7 +88,7 @@ The registry actively maintains 120+ components. Below is the full inventory of 
 ### Statistical Layers (geoms/core.py)
 - `stat_count`, `stat_bin`, `stat_summary`, `stat_boxplot`, `stat_ydensity`
 - `stat_smooth`, `stat_density`, `stat_qq`, `stat_ecdf`, `stat_unique`
-- `stat_function`: Renders a callable function over a range.
+- `stat_function`: BLOCKED FOR NOW when the function is written as text in a recipe (it would run recipe text as code, D-0274); the component stays registered. Suggestion: compute the values in a recipe step and draw them with `geom_line`.
 
 ### Registered Scales (scales/core.py)
 - **Continuous Color/Fill**: `scale_color_gradient`, `scale_color_gradient2`, `scale_color_gradientn`, `scale_color_distiller`, `scale_color_viridis_c`, `scale_color_continuous`, `scale_fill_continuous`, `scale_color_cmap`, `scale_color_cmap_d` (+ all `_fill_*` variants).
@@ -102,6 +106,7 @@ The registry actively maintains 120+ components. Below is the full inventory of 
 ### Faceting (facets/core.py)
 - `facet_wrap`: Wrap panels by one or more variables.
 - `facet_grid`: 2D grid of panels (rows ~ columns).
+- A facet variable is the name of a column of the plotted table. A computed value (for example `Year > 2000`) is made first by a recipe step (`polars_with_columns`) and then named; a facet written as an expression is refused with a suggestion.
 
 ### Spatial Positions (positions/core.py)
 - `position_dodge`: Side-by-side.
@@ -110,30 +115,30 @@ The registry actively maintains 120+ components. Below is the full inventory of 
 - `position_jitter`: Add noise to prevent overplotting.
 
 ### Labels & Headlining (themes/core.py)
-- `labs`: Explicitly maps `title`, `subtitle`, and `caption` from the manifest to the plot labs. Use this for dashboard headers and data provenance footnotes.
+- `labs`: Explicitly maps `title`, `subtitle`, and `caption` from the data analysis recipe to the plot labs. Use this for dashboard headers and data provenance footnotes.
 - `xlab` / `ylab` (DECO-2): Single-axis label one-liners. `params: {label: "Sample index"}`.
 - `ggtitle` (DECO-2): Title (and optional subtitle) shorthand. `params: {title: "...", subtitle: "..."}`.
 - `annotate` (DECO-2): Free-form annotation layer. `params` passes through to `plotnine.annotate`; required key `geom` selects which annotation type (e.g. `text`, `segment`, `rect`, `point`). Useful for thresholds, callouts, significance markers.
 
 ## 5. Headless Art Audits (The Gallery)
 
-To ensure visual consistency across large projects without launching the dashboard, researchers can use the **`GalleryMaterializer (assets/scripts/materialize_manifest_plots.py)`**.
+To ensure visual consistency across large data analysis recipes without launching the dashboard, researchers can use the headless art audit **`debug_gallery.py` (libs/viz_factory/tests/debug_gallery.py)**.
 
 This utility performs a "Bulk Render":
-1. Scans the master manifest for all plots in all `analysis_groups`.
-2. Automatically locates the corresponding Layer 1 (Wrangled) or Layer 2 (Assembled) data in `tmp/`.
-3. Materializes unique PNG files into `tmp/materialized_gallery/`.
+1. Scans the master data analysis recipe for all plots in all `analysis_groups`.
+2. Reads the assembled data that `debug_assembler.py` wrote (default `tmpAI/<date>/<recipe>/`, set with `--tmp`).
+3. Renders one PNG per plot (default `tmpAI/<date>/<recipe>/plots/`, set with `--output_root`).
 
 **Command:**
 ```bash
-./.venv/bin/python assets/scripts/materialize_manifest_plots.py --manifest path/to/manifest.yaml
+./.venv/bin/python libs/viz_factory/tests/debug_gallery.py --data-analysis-recipe path/to/data_analysis_recipe.yaml
 ```
 
 ## 6. Summary Table (Core Orchestrator)
 
 | Function | Role | Input | Output | Location |
 | --- | --- | --- | --- | --- |
-| `VizFactory (viz_factory.py)` | Orchestrator | LazyFrame, Manifest | ggplot | `libs/viz_factory/src/` |
+| `VizFactory (viz_factory.py)` | Orchestrator | LazyFrame, Data Analysis Recipe | ggplot | `libs/viz_factory/src/` |
 | `register_plot_component (registry.py)` | Plugin Decorator | Callable | Callable | `libs/viz_factory/src/` |
 
 ## Reasons Behind the Choices Made
@@ -143,7 +148,7 @@ This utility performs a "Bulk Render":
 
 ## 7. Automatic Axis Label Adjustment (IU-7, 2026-04-23)
 
-To prevent overlapping axis labels without requiring manual manifest tweaking, `VizFactory` applies heuristic adjustments at the end of every `render()` call.
+To prevent overlapping axis labels without requiring manual data analysis recipe tweaking, `VizFactory` applies heuristic adjustments at the end of every `render()` call.
 
 This is **automatic and silent** — you only need to act if you want to override the defaults.
 
@@ -163,9 +168,9 @@ This is **automatic and silent** — you only need to act if you want to overrid
 | > 20 unique values or label length > 20 | Size 7 |
 | > 12 unique values or label length > 12 | Size 8 |
 
-### Override in the manifest
+### Override in the data analysis recipe
 
-To suppress auto-adjustment for a specific axis, add an `element_text` layer in your manifest targeting that axis:
+To suppress auto-adjustment for a specific axis, add an `element_text` layer in your data analysis recipe targeting that axis:
 
 ```yaml
 layers:
@@ -176,20 +181,20 @@ layers:
       size: 11
 ```
 
-The auto-adjuster skips any axis that already has an explicit `element_text` layer in the manifest.
+The auto-adjuster skips any axis that already has an explicit `element_text` layer in the data analysis recipe.
 
 ## 6. Smart Defaults & Aesthetic Validation (ADR-034)
 
 To maximize user success and ensure a "Fail-Soft" experience, the `VizFactory` implements high-level governance rules during the rendering cycle.
 
-### 6.1 Manifest Default Inhertance
+### 6.1 Data analysis recipe Default Inhertance
 The factory automatically collapses three layers of configuration into every plot:
 1.  **Plot Specifics**: Defined in the individual `plots:` entry.
-2.  **Manifest Tier**: The top-level `plot_defaults` block (if present in the YAML) is merged into every plot. This is the ideal place to define project-wide themes (e.g., `theme: theme_minimal`).
-3.  **Library Fallbacks**: Hardcoded safe anchors (e.g., `theme_bw`) apply if neither of the above are defined.
+2.  **Data analysis recipe Tier**: The top-level `plot_defaults` block (if present in the YAML) is merged into every plot. This is the ideal place to define project-wide themes (e.g., `theme: theme_minimal`).
+3.  **Library Fallbacks**: Hardcoded safe anchors (`coord_cartesian`, `facet_null`) apply if neither of the above are defined. No theme is added: a plot with no theme written is drawn with plotnine's own default (`theme_gray`).
 
 ### 6.2 The Validation Gate
 The factory performs a "Pre-Flight" scan of all mapping aesthetics.
 - **Auto-Discovery**: It introspects the Polars schema to ensure every column referenced in the `mapping` exists.
 - **Fuzzy Matching**: If a column is missing, the system provides an immediate **Hint** (e.g., *"Did you mean 'species'?"*) to catch typos before the Plotnine engine is even initialized.
-- **Fail-Fast**: Invalid manifests raise a `VisualizationError` with a human-readable `tip`, preventing UI crashes or empty frames.
+- **Fail-Fast**: Invalid data analysis recipes raise a `VisualizationError` with a human-readable `tip`, preventing UI crashes or empty frames.

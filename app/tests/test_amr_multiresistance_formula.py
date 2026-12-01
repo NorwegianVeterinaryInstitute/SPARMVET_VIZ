@@ -1,0 +1,262 @@
+"""The multi-resistance flag of the demo recipe (`ResFinder_with_metadata`, steps in `wrangling/ResFinder_Metadata_wrangling.yaml`) and the three plots that count samples.
+
+Rule written in the recipe (Eve, 2026-11-29; it replaces "more than one distinct predicted phenotype", D-0172): a sample is multi-resistant when its detected hits predict
+resistance in AT LEAST 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x). The category of a drug is the one of the reference table
+`config/references/amr_phenotypes/test_amr_categories_phenotype.tsv`. A predicted phenotype `unknown[...]` is a non-detection: never a drug, never counted.
+A drug that is not in the table has no category: it is not counted, and it is told (`category_note`, `hits_without_category`), never hidden.
+
+This file runs the real shipped steps on small made-up tables where the rule decides the answer, then compares the engine on the shipped data with a plain-Polars
+count written here from the raw files, and checks the numbers of the figures (samples, k of n, the Wilson interval) against SciPy.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_amr_multiresistance_formula.py -q
+"""
+import contextlib
+import io
+from pathlib import Path
+
+import polars as pl
+import pytest
+import yaml
+
+import transformer.actions  # noqa: F401  (loads the registry)
+from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from app.modules.orchestrator import DataOrchestrator
+from transformer.data_assembler import DataAssembler
+from utils.config_loader import ConfigManager
+
+ROOT = Path(__file__).resolve().parents[2]
+PIPELINES = ROOT / "config/data_analysis_recipes/pipelines"
+DEMO = "1_test_data_ST22_dummy"
+FOLDER = PIPELINES / DEMO
+FRAGMENT = FOLDER / "wrangling/ResFinder_Metadata_wrangling.yaml"
+REFERENCE_FRAGMENT = FOLDER / "wrangling/AMR_phenotype_reference_wrangling.yaml"
+REFERENCE_FILE = ROOT / "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv"
+RAW = ROOT / "assets/test_data/1_test_data_ST22_dummy"
+
+# the categories used by the made-up tables below, as the reference table spells them (capital letters: the key is made lower case by the recipe)
+CATEGORY_OF = {"Ampicillin": "Beta-lactams", "Gentamicin": "Aminoglycosides", "Kanamycin": "Aminoglycosides", "Streptomycin": "Aminoglycosides",
+               "Tetracycline": "Tetracyclines", "Trimethoprim": "Trimethoprim", "Sulfisoxazole": "Sulfonamides"}
+
+
+def _steps(path=FRAGMENT):
+    return yaml.safe_load(path.read_text())["steps"]
+
+
+def _quiet(call, *args, **kwargs):
+    with contextlib.redirect_stdout(io.StringIO()):
+        return call(*args, **kwargs)
+
+
+def _table(hits):
+    """Run the shipped steps on {sample: [phenotype or None, ...]}; a None phenotype is a line of a sample with no hit (status no hit). Returns the table of the join."""
+    rows = []
+    for sample, phenotypes in hits.items():
+        for i, p in enumerate(phenotypes):
+            rows.append((sample, None if p is None else f"g{i}", p, None if p is None else 95.0, None if p is None else 85.0, False, "no hit" if p is None else "Detected"))
+    resfinder = pl.DataFrame(rows, schema={"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "identity": pl.Float64, "overlap": pl.Float64,
+                                           "ResFinder_not_in_original_data": pl.Boolean, "status": pl.String}, orient="row")
+    meta = pl.DataFrame({"sample_id": list(hits), "source": "Layer", "year": [2024.0] * len(hits), "country": "Norway"})
+    reference = pl.DataFrame({"phenotype_name": list(CATEGORY_OF), "amr_class": list(CATEGORY_OF.values())})
+    reference = _quiet(DataAssembler({"r": reference.lazy()}, recipe_id="t", join_id="r").assemble, _steps(REFERENCE_FRAGMENT)).collect()
+    assembler = DataAssembler({"ResFinder": resfinder.lazy(), "metadata_schema": meta.lazy(), "AMR_phenotype_reference": reference.lazy()}, recipe_id="t", join_id="t")
+    return _quiet(assembler.assemble, _steps()).collect()
+
+
+def _flags(hits):
+    table = _table(hits)
+    return {s: set(g["multiresistant"]) for (s,), g in table.group_by("sample_id")}
+
+
+def test_the_comment_and_the_formula_say_the_same():
+    text = FRAGMENT.read_text()
+    assert "AT LEAST 3 antimicrobial" in text and "Magiorakos" in text and "NON-DETECTION" in text
+    assert "pl.col('categories_per_sample') >= 3" in text
+    assert "drop_nulls().n_unique().over('sample_id')" in text
+
+
+def test_three_distinct_categories_are_multi_resistant_and_two_are_not():
+    flags = _flags({
+        "three": ["Ampicillin", "Tetracycline", "Gentamicin"],
+        "two": ["Ampicillin", "Tetracycline"],
+        "one": ["Ampicillin"],
+        "three_with_repeats": ["Ampicillin", "Ampicillin", "Tetracycline", "Gentamicin", "Gentamicin"],
+    })
+    assert flags == {"three": {"Yes"}, "two": {"No"}, "one": {"No"}, "three_with_repeats": {"Yes"}}
+
+
+def test_categories_are_counted_not_drugs():
+    """Three drugs of ONE category (the aminoglycosides) are one category: not multi-resistant. The old rule (more than one distinct drug) said Yes."""
+    assert _flags({"s": ["Gentamicin", "Kanamycin", "Streptomycin"]}) == {"s": {"No"}}
+    assert _flags({"s": ["Gentamicin", "Kanamycin", "Tetracycline", "Ampicillin"]}) == {"s": {"Yes"}}
+
+
+def test_an_unknown_value_is_a_non_detection_and_never_counted():
+    """Two categories and any number of unknown[...] values are still two: a non-detection is not a drug."""
+    flags = _flags({"s": ["Ampicillin", "Tetracycline", "unknown[qacE_1_X68232]", "unknown[sitABCD_1_AY598030]"]})
+    assert flags == {"s": {"No"}}
+    table = _table({"s": ["Ampicillin", "Tetracycline", "unknown[qacE_1_X68232]", "unknown[sitABCD_1_AY598030]"]})
+    assert table["hits_without_category"].to_list() == [2] * 4
+    assert sorted(table.filter(pl.col("category_note").is_not_null())["category_note"].to_list()) == ["non-detection", "non-detection"]
+
+
+def test_a_drug_that_is_not_in_the_reference_table_is_told_and_counted_as_without_category():
+    table = _table({"s": ["Ampicillin", "Tetracycline", "Amikacin"]})
+    assert set(table["multiresistant"]) == {"No"}, "two categories: Amikacin has none in the table"
+    assert table.filter(pl.col("predicted_phenotype") == "Amikacin")["category_note"].to_list() == ["not in the reference table"]
+    assert set(table["hits_without_category"]) == {1}
+
+
+def test_a_sample_with_no_hit_is_not_multi_resistant_and_has_no_category():
+    table = _table({"none": [None], "ok": ["Ampicillin"]})
+    row = table.filter(pl.col("sample_id") == "none")
+    assert row["multiresistant"].to_list() == ["No"] and row["categories_per_sample"].to_list() == [0]
+    assert row["category_note"].to_list() == [None] and row["hits_without_category"].to_list() == [0]
+
+
+def test_spelling_blanks_and_capitals_of_the_drug_name_do_not_split_a_category():
+    """tetracycline (ResFinder, lower case) and Tetracycline (the table) are the same drug; spaces around the name are removed."""
+    assert _flags({"s": [" tetracycline ", "AMPICILLIN", "gentamicin"]}) == {"s": {"Yes"}}
+
+
+def test_the_flag_is_the_same_on_every_row_of_a_sample():
+    assert _flags({"s": ["Ampicillin", "Tetracycline", "Gentamicin", None]}) == {"s": {"Yes"}}
+
+
+def test_the_threshold_decides_the_answer():
+    """2 categories is not enough: the rule is 3. A sample with exactly 3 is Yes, so a change of `>= 3` to `> 3` or `>= 2` moves it."""
+    assert _flags({"two": ["Ampicillin", "Tetracycline"], "three": ["Ampicillin", "Tetracycline", "Gentamicin"]}) == {"two": {"No"}, "three": {"Yes"}}
+
+
+# -- the shipped data: the engine against plain Polars written here ---------------------------------------------------------
+
+def _best_hits() -> pl.DataFrame:
+    """The detected hits of the shipped ResFinder file from the raw file with plain Polars: identity above 90, overlap above 80, the best hit per sample and gene (D-0757)."""
+    raw = pl.read_csv(RAW / "test_data_ResFinder_20260307_105756.tsv", separator="\t", infer_schema_length=0)
+    return (raw.with_columns(pl.col("%Identity").cast(pl.Float64), pl.col("%Overlap").cast(pl.Float64))
+            .filter((pl.col("%Identity") > 90) & (pl.col("%Overlap") > 80))
+            .sort(["%Identity", "%Overlap"], descending=True, maintain_order=True)
+            .unique(subset=["sample_id", "Gene"], keep="first", maintain_order=True))
+
+
+def _plain_counts(threshold: int = 3):
+    """Per sample of the metadata, from the raw files: {sample: (number of categories, multi-resistant?)}."""
+    reference = pl.read_csv(REFERENCE_FILE, separator="\t", infer_schema_length=0)
+    category = {k.strip().lower(): v for k, v in zip(reference["Predicted Phenotype"], reference["AMR Category (Class)"])}
+    meta = pl.read_csv(RAW / "test_metadata_20260307_105756.tsv", separator="\t", infer_schema_length=0)
+    categories = {s: set() for s in meta["sample_id"]}
+    for sample, phenotype in zip(_best_hits()["sample_id"], _best_hits()["Predicted Phenotype"]):
+        if phenotype is not None and phenotype.strip().lower() in category:
+            categories[sample].add(category[phenotype.strip().lower()])
+    return {s: (len(c), len(c) >= threshold) for s, c in categories.items()}
+
+
+@pytest.fixture(scope="module")
+def engine(tmp_path_factory):
+    work = tmp_path_factory.mktemp("multires")
+    clear_data_analysis_recipe_cache()
+    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    raw = ConfigManager(str(PIPELINES / f"{DEMO}.yaml")).raw_config
+    with contextlib.redirect_stdout(io.StringIO()):
+        keys = orchestrator.compute_data_analysis_recipe_keys(DEMO)
+        t1 = orchestrator.materialize_tier1(DEMO, "ResFinder_with_metadata", work / "rf.parquet", keys=keys).collect()
+        plots = {p: orchestrator.materialize_tier3(DEMO, p, work, keys=keys).collect() for p in
+                 ("multi_resistance_by_country", "multi_resistance_by_source", "plasmid_prevalence_by_country")}
+    return {"t1": t1, "plots": plots, "raw": raw}
+
+
+def test_shipped_data_the_engine_equals_the_plain_count_per_sample(engine):
+    plain = _plain_counts()
+    table = engine["t1"].unique(subset=["sample_id"], keep="first", maintain_order=True)
+    assert table.height == len(plain) == 42
+    assert {s: (n, n >= 3) for s, n in zip(table["sample_id"], table["categories_per_sample"])} == plain
+    assert {s: flag == "Yes" for s, flag in zip(table["sample_id"], table["multiresistant"])} == {s: m for s, (_, m) in plain.items()}
+    assert sum(m for _, m in plain.values()) == 1, "1 of the 42 samples has 3 categories (before 2026-11-29: 8 of 38 with the old rule)"
+
+
+def test_shipped_data_the_old_rule_and_the_threshold_would_give_other_numbers():
+    """The rule moves the answer: with a threshold of 2 the demo has 6 samples, with 1 it has 21 (it was 8 of 38 with 'more than one distinct phenotype')."""
+    assert sum(m for _, m in _plain_counts(3).values()) == 1
+    assert sum(m for _, m in _plain_counts(2).values()) == 6
+    assert sum(m for _, m in _plain_counts(1).values()) == 21
+
+
+def test_shipped_data_the_hits_without_a_category_are_the_non_detections_and_are_shown(engine):
+    t1 = engine["t1"]
+    detected = t1.filter(pl.col("status") == "Detected")
+    assert detected.height == _best_hits().height == 41
+    note = detected.filter(pl.col("category_note").is_not_null())
+    assert note.height == 8 and set(note["category_note"]) == {"non-detection"}
+    assert all(p.startswith("unknown[") for p in note["predicted_phenotype"])
+    assert t1.filter(pl.col("status") == "no hit")["category_note"].null_count() == t1.filter(pl.col("status") == "no hit").height
+
+
+def test_shipped_data_every_drug_of_the_demo_has_a_category(engine):
+    """The reference table was completed for the drugs of the demo data (kanamycin, sulfisoxazole): no antibiotic is left without a category."""
+    t1 = engine["t1"]
+    assert t1.filter(pl.col("category_note") == "not in the reference table").height == 0
+
+
+def test_the_reference_table_has_one_category_for_each_drug():
+    reference = pl.read_csv(REFERENCE_FILE, separator="\t", infer_schema_length=0)
+    names = [n.strip().lower() for n in reference["Predicted Phenotype"]]
+    assert len(names) == len(set(names)) == 19, "one row per drug: a drug listed twice would multiply the hits at the join"
+    assert {"kanamycin", "sulfisoxazole"} <= set(names)
+
+
+# -- the figures count samples ---------------------------------------------------------------------------------------------
+
+def _wilson(k, n):
+    from scipy.stats import binomtest
+    ci = binomtest(k, n).proportion_ci(confidence_level=0.95, method="wilson")
+    return ci.low * 100, ci.high * 100
+
+
+@pytest.mark.parametrize("plot,column", [("multi_resistance_by_country", "country"), ("multi_resistance_by_source", "source")])
+def test_the_multi_resistance_figures_count_samples_k_of_n_with_a_wilson_interval(engine, plot, column):
+    meta = pl.read_csv(RAW / "test_metadata_20260307_105756.tsv", separator="\t", infer_schema_length=0)
+    plain = _plain_counts()
+    group_of = dict(zip(meta["sample_id"], meta["Country" if column == "country" else "Source"]))
+    n, k = {}, {}
+    for sample, (_, multi) in plain.items():
+        n[group_of[sample]] = n.get(group_of[sample], 0) + 1
+        k[group_of[sample]] = k.get(group_of[sample], 0) + int(multi)
+    table = engine["plots"][plot]
+    # one row per group and value, with both values counted: the bars add up to the samples of the group
+    assert table["n_samples"].sum() == 42, "all samples of the metadata, no hit counted as No"
+    for group, size in n.items():
+        rows = table.filter(pl.col(column) == group)
+        assert rows["n_samples"].sum() == size and set(rows["group_n"]) == {size} and set(rows["group_k"]) == {k[group]}
+        yes = rows.filter(pl.col("multiresistant") == "Yes")["n_samples"].sum()
+        assert yes == k[group]
+        low, high = _wilson(k[group], size)
+        assert set(rows["share_low"].round(1)) == {round(low, 1)} and set(rows["share_high"].round(1)) == {round(high, 1)}
+        assert f"{k[group]} of {size} multi-resistant" in rows["group_label"][0]
+    assert table[column].to_list() == sorted(table[column].to_list()), "the groups are not ranked: alphabetical order"
+
+
+def test_the_plasmid_figure_counts_samples_not_hits_and_keeps_the_sample_with_no_hit(engine):
+    table = engine["plots"]["plasmid_prevalence_by_country"]
+    plasmid = pl.read_csv(RAW / "test_data_PlasmidFinder_20260307_105756.tsv", separator="\t", infer_schema_length=0)
+    plasmid = (plasmid.with_columns(pl.col("%Identity").cast(pl.Float64), pl.col("%Overlap").cast(pl.Float64))
+               .filter((pl.col("%Identity") > 90) & (pl.col("%Overlap") > 80)).select("sample_id", "Plasmid").unique())
+    meta = pl.read_csv(RAW / "test_metadata_20260307_105756.tsv", separator="\t", infer_schema_length=0)
+    plain = plasmid.join(meta, on="sample_id").group_by("Country", "Plasmid").agg(pl.col("sample_id").n_unique().alias("n")).sort("Country", "Plasmid")
+    shown = table.filter(pl.col("plasmid_name") != "no plasmid hit").select("country", "plasmid_name", "n_samples").sort("country", "plasmid_name")
+    assert shown.rows() == plain.rows(), "the number of samples with each plasmid type, one sample counted once"
+    assert set(table["country_n"]) == {4, 10, 28} and table.group_by("country").agg(pl.col("country_n").first())["country_n"].sum() == 42
+    # a sample with no plasmid hit (the absent one and the ones whose hits are all below the thresholds) stays visible as its own bar
+    no_hit = table.filter(pl.col("plasmid_name") == "no plasmid hit")
+    with_hit = set(plasmid["sample_id"])
+    assert no_hit["n_samples"].sum() == 42 - len(with_hit) == 5
+    # hits are more than samples: some sample has the same plasmid type twice in the raw file, counted once
+    raw_hits = pl.read_csv(RAW / "test_data_PlasmidFinder_20260307_105756.tsv", separator="\t", infer_schema_length=0).height
+    assert raw_hits > shown["n_samples"].sum()
+
+
+def test_the_plots_say_what_they_count():
+    plots = FOLDER / "plots"
+    for name in ("multi_resistance_by_country", "multi_resistance_by_source"):
+        text = (plots / f"{name}.yaml").read_text()
+        assert "Counts SAMPLES, not resistance gene hits" in text and "at least 3 antimicrobial categories" in text
+        assert "own tier 3" in text and "does not prove" in text and "not ranked" in text and "95% Wilson" in text
+    assert "Counts SAMPLES, not plasmid hits" in (plots / "plasmid_counts_by_country.yaml").read_text()

@@ -1,0 +1,4 @@
+steps:
+  - action: polars_rename
+    mapping:
+      id: sample_id

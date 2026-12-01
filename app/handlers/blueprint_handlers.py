@@ -1,3 +1,4 @@
+# engine: python-polars (the BLUEPRINT handlers; catches Polars errors and scans stored tables)
 """app/handlers/blueprint_handlers.py
 Blueprint Architect Shiny wiring (ADR-039 / ADR-045).
 
@@ -6,8 +7,8 @@ Entry point:
                   bootloader, wrangle_studio, orchestrator, safe_input,
                   includes_map, component_ctx_map, schema_registry)
 
-Concern: manifest import, TubeMap sync, Lineage Rail, upload/save/download,
-         dataset pipeline selector, normalize fields, sync_blueprint_mapper.
+Concern: data analysis recipe import, TubeMap sync, Lineage Rail, upload/save/download,
+         dataset pipeline selector, sync_blueprint_mapper.
 Two-Category Law (ADR-045): This file contains @render.* and @reactive.*
 decorators only. It MUST NOT be imported by non-Shiny contexts.
 """
@@ -17,22 +18,29 @@ from __future__ import annotations
 # @deps
 # provides: function:define_server (blueprint_handlers), output:blueprint_agent_panel_ui, output:bp_branch_ui, output:bp_branch_preview_ui, output:bp_groups_inventory_ui, effect:_bp_apply_node_handler, effect:_bp_save_yaml_hatch, effect:_load_component_from_selection, effect:_handle_branch_preview, effect:_handle_branch_write (BP-BRANCH-NODE-1 — node-level lineage bifurcation, replaces Visual Fork)
 # provides: effects:_handle_grp_action/_handle_create_group_btn/_handle_grp_submit/_handle_plt_submit/_handle_move_plt_submit (BP-GROUPS-1)
-# provides: helper:_do_refresh_blueprint (BP-GROUPS-1 — extracts manifest rebuild logic so CRUD Effects can call it after mutations)
-# provides: output:bp_meta_form_ui, effect:_handle_meta_save (BP-META-1 — manifest info: block read/edit form)
-# provides: effects:_handle_new_manifest_btn/_handle_new_manifest_submit (BP-NEW-1 — create manifest from scratch)
-# provides: output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — manifest coherence validation via subprocess)
-# provides: helpers:_draft_key/_write_bp_draft/_read_bp_draft, effect:_autosave_blueprint_draft, output:bp_draft_status_ui (BP-AUTOSAVE-1 — manifest-draft ghost save/restore)
-# consumes: libs/blueprint_arch/src/blueprint_arch/manifest_navigator.py, libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py
-# consumes: function:generate_branch_plan (libs/blueprint_arch/src/blueprint_arch/manifest_navigator.py — BP-BRANCH-NODE-1)
+# provides: helper:_do_refresh_blueprint (BP-GROUPS-1 — extracts data analysis recipe rebuild logic so CRUD Effects can call it after mutations)
+# provides: output:bp_meta_form_ui, effect:_handle_meta_save (BP-META-1 — data analysis recipe info: block read/edit form)
+# provides: effects:_handle_new_data_analysis_recipe_btn/_handle_new_data_analysis_recipe_submit (BP-NEW-1 — create data analysis recipe from scratch)
+# provides: function:_warn_on_upload, output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — three merged checks: validate_data_analysis_recipe (real engine load path, issue #53) + audit_data_analysis_recipe_coherence.py subprocess (static shape) + validate_data_analysis_recipe_data (data vs contract))
+# provides: helpers:_draft_key/_write_bp_draft/_read_bp_draft, effect:_autosave_blueprint_draft, output:bp_draft_status_ui (BP-AUTOSAVE-1 — data analysis recipe-draft ghost save/restore)
+# consumes: app/modules/blueprint_plot_view.py (plot_view: the mapping and layers of a plot node), app/modules/blueprint_tier_refusal.py (other_tier_refusal: the text of the Save refusal, PROVISIONAL), app/modules/plot_defaults_form.py (the plot_defaults form: what it shows and writes), libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/action_names.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
+# consumes: app/modules/data_analysis_recipe_validator.py (validate_data_analysis_recipe, validate_data_analysis_recipe_data — issue #53; checker_advices — J12/J13 shown in the Validate result, never blocking; uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems — BP-UPLOAD-EXIT-1; no bare ConfigManager call)
+# consumes: app/modules/validate_runner.py (run_structure_check, could_not_run_result, StructureCheckError — the child process of Validate uses sys.executable, D-0050)
+# consumes: app/modules/orchestrator_helpers.py (blueprint_is_open — outputs and effects that read HOME state compute only while BLUEPRINT is open)
+# consumes: libs/utils/src/utils/recipe_check.py (plot_keys), libs/utils/src/utils/recipe_tiers.py (author_steps) — tier keys and plot entry keys of recipe format 1 (D-0250, D-0252)
+# consumes: function:generate_branch_plan (libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py — BP-BRANCH-NODE-1)
 # consumes: libs/blueprint_arch/src/blueprint_arch/schema_registry.py (get_action_catalog — BP-FORMS-1; get_component_catalog — BP-COMPONENT-FORMS-1; __mapping__ aes form inputs bp_map_* — BP-MAPPING-FORM-1)
 # consumes: function:normalise_plot_spec, function:serialise_plot_spec (libs/viz_factory/src/viz_factory/plot_config_resolver.py — BP-PLOT-LOAD-1 + BP-PLOT-COMMIT-1)
-# consumes: libs/blueprint_arch/src/blueprint_arch/join_designer.py (compute_key_match, build_join_step, parse_join_step — BP-JOINT-1 Joint Designer pane)
+# consumes: libs/blueprint_arch/src/blueprint_arch/join_designer.py (check_join_keys, compute_key_match, build_join_step, parse_join_step — BP-JOINT-1 Joint Designer pane)
 # consumes: libs/blueprint_arch/src/blueprint_arch/group_plot_manager.py (list_groups_plots, create_group, delete_group, create_plot, delete_plot, assign_plot — BP-GROUPS-1)
+# consumes: libs/blueprint_arch/src/blueprint_arch/new_recipe.py (new_recipe_draft — BP-NEW-1, recipe format 1), libs/utils/src/utils/recipe_factory.py (write_recipe)
 # provides: outputs:joint_designer_status_ui/joint_left_schema_ui/joint_right_schema_ui/joint_key_pickers_ui/joint_preview_ui, effects:_jd_run_preview/_jd_apply/_jd_load_for_edit (BP-JOINT-1)
-# provides: function:_serialise_component_for_save (BP-PLOT-COMMIT-1 — plot_spec/wrangling commit), helper:_bundle_filename (full-manifest zip)
+# provides: function:_serialise_component_for_save (BP-PLOT-COMMIT-1 — plot_spec/wrangling commit), helper:_bundle_filename (full-data analysis recipe zip)
 # consumes: reactive.Value:active_component_path (WrangleStudio — BP-PLOT-COMMIT-1; Save target file); node marker _tier (source-tier routing on commit)
 # note: Apply handler supports multi-select enum (BP-ENUM-PREVIEW-1 — multi:true for date_extract.parts)
-# consumes: libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-BLUEPRINT-1)
+# consumes: libs/utils/src/utils/pipeline_error.py (PipelineError, make_render_payload — DIAG-RUNTIME-BLUEPRINT-1, wired to screen 2026-11-08 ADR-094), app/src/render/pipeline_error_renderers.py (render_blueprint_inline)
+# provides: output:bp_import_error_ui (ADR-094 PIPELINE-ERROR-WIRE-2 — blueprint_inline surface for component/recipe import failures)
+# consumes: libs/utils/src/utils/fix_text.py (fix_prefix), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/data_change_notice.py (inputs_changed_during_build_notice)
 # consumes: reactive.Value:selected_lineage_rel (passed from server.py — BP-LINEAGE-NAV-1; _load_component_from_selection watches it)
 # consumed_by: app/src/server.py, app/handlers/home_theater.py (ui.output_ui("blueprint_agent_panel_ui"), ui.output_ui("bp_branch_ui"), ui.output_ui("bp_groups_inventory_ui"), ui.output_ui("bp_meta_form_ui"))
 # doc: .claude/knowledge/architecture_decisions.md#ADR-039, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-075, .claude/knowledge/architecture_decisions.md#ADR-076, .claude/knowledge/architecture_decisions.md#ADR-082
@@ -42,11 +50,12 @@ import asyncio
 import hashlib
 import io
 import json
+import logging
 import re
-import subprocess
 import uuid
 import zipfile
 from collections import deque
+from contextlib import redirect_stderr
 from datetime import datetime
 from pathlib import Path
 
@@ -54,20 +63,41 @@ import polars as pl
 import yaml
 from shiny import reactive, render, ui
 
-from blueprint_arch.manifest_navigator import (
+from blueprint_arch.data_analysis_recipe_navigator import (
     build_lineage_chain,
     build_schema_registry,
     build_sibling_map,
+    recipe_structure_of_file,
     generate_branch_plan,
+    include_paths,
     load_fields_file,
     resolve_fields_for_schema,
 )
 from blueprint_arch.blueprint_mapper import BlueprintMapper
+from utils.action_names import JOIN
+from utils.recipe_check import plot_keys
+from utils.recipe_tiers import AUDIT_STEPS, author_steps
+from app.modules.orchestrator import tier1_path_for
+from app.modules.orchestrator_helpers import blueprint_is_open
+from app.modules.blueprint_plot_view import plot_view
+from app.modules.blueprint_tier_refusal import other_tier_refusal
+from app.modules.plot_defaults_form import form_values, merged_plot_defaults, theme_choices
+from app.modules.data_analysis_recipe_validator import (
+    validate_data_analysis_recipe,
+    checker_advices,
+    validate_advice_entries,
+    uploaded_recipe_report,
+    load_uploaded_recipe,
+    load_config_or_problems,
+    validate_data_analysis_recipe_data,
+    fragment_tiers,
+    _load_error_text,
+)
 from blueprint_arch.join_designer import (
-    compute_key_match, build_join_step, parse_join_step, JOIN_HOW_OPTIONS,
+    check_join_keys, compute_key_match, build_join_step, parse_join_step, JOIN_HOW_OPTIONS,
 )
 from blueprint_arch.group_plot_manager import (
-    list_groups_plots, create_group, delete_group,
+    list_groups_plots, plot_ui_label, create_group, delete_group,
     create_plot, delete_plot, assign_plot,
     _IncludeTag, _IncludeLoader, _IncludeDumper,
 )
@@ -75,22 +105,38 @@ from viz_factory.plot_config_resolver import normalise_plot_spec, serialise_plot
 from blueprint_arch.agent_context import build_system_prompt
 from blueprint_arch.agent_tools import call_tool, get_tool_definitions
 from blueprint_arch.agent_tool_parser import extract_tool_calls
-from utils.config_loader import ConfigManager
-from utils.pipeline_error import PipelineError
+from blueprint_arch.new_recipe import new_recipe_draft
+from utils.recipe_factory import write_recipe
+from app.modules.validate_runner import StructureCheckError, could_not_run_result, run_structure_check
+from app.modules.data_change_notice import inputs_changed_during_build_notice
+from utils.errors import SPARMVET_Error
+from utils.fix_text import fix_prefix
+from utils.pipeline_error import PipelineError, make_render_payload
+from app.src.render.pipeline_error_renderers import render_blueprint_inline
+
+
+def safe_dump_recipe(content) -> str:
+    """Text of a recipe file: safe dumper (no Python-only tags, a tuple becomes a list), keys in the order given."""
+    return yaml.safe_dump(content, default_flow_style=False, sort_keys=False, allow_unicode=True)
+
+
+def _plain_list(value) -> list:
+    """A multi-select value as a plain list (Shiny returns a tuple; a tuple would be saved as a Python tag)."""
+    return list(value) if isinstance(value, (list, tuple)) else [value]
 
 
 # ── BP-AUTOSAVE-1: pure draft ghost helpers ───────────────────────────────────
 
-def _draft_key(manifest_path: str) -> str:
-    """Filesystem-safe key for a manifest's draft ghost file."""
-    stem = Path(manifest_path).stem
-    h = hashlib.sha256(manifest_path.encode()).hexdigest()[:12]
+def _draft_key(data_analysis_recipe_path: str) -> str:
+    """Filesystem-safe key for a data analysis recipe's draft ghost file."""
+    stem = Path(data_analysis_recipe_path).stem
+    h = hashlib.sha256(data_analysis_recipe_path.encode()).hexdigest()[:12]
     return f"{h}_{stem}"
 
 
 def _write_bp_draft(
     draft_dir: Path,
-    manifest_path: str,
+    data_analysis_recipe_path: str,
     logic_stack: list,
     undo_list: list,
 ) -> None:
@@ -100,13 +146,13 @@ def _write_bp_draft(
     """
     try:
         draft_dir.mkdir(parents=True, exist_ok=True)
-        key = _draft_key(manifest_path)
-        manifest_sha = hashlib.sha256(
-            Path(manifest_path).read_bytes()
+        key = _draft_key(data_analysis_recipe_path)
+        data_analysis_recipe_sha = hashlib.sha256(
+            Path(data_analysis_recipe_path).read_bytes()
         ).hexdigest()
         data = {
-            "manifest_path": manifest_path,
-            "manifest_sha256": manifest_sha,
+            "data_analysis_recipe_path": data_analysis_recipe_path,
+            "data_analysis_recipe_sha256": data_analysis_recipe_sha,
             "saved_at": datetime.now().isoformat(timespec="seconds"),
             "logic_stack": logic_stack,
             "undo_stack": undo_list,
@@ -118,20 +164,151 @@ def _write_bp_draft(
         print(f"[BP-AUTOSAVE] write failed: {e}")
 
 
-def _read_bp_draft(draft_dir: Path, manifest_path: str) -> dict | None:
-    """Read a blueprint draft; returns None if absent or if manifest SHA256 changed."""
+def _read_bp_draft(draft_dir: Path, data_analysis_recipe_path: str) -> dict | None:
+    """Read a blueprint draft; returns None if absent or if data analysis recipe SHA256 changed."""
     try:
-        key = _draft_key(manifest_path)
+        key = _draft_key(data_analysis_recipe_path)
         draft_file = draft_dir / f"{key}.json"
         if not draft_file.exists():
             return None
         data = json.loads(draft_file.read_text(encoding="utf-8"))
-        current_sha = hashlib.sha256(Path(manifest_path).read_bytes()).hexdigest()
-        if data.get("manifest_sha256") != current_sha:
+        current_sha = hashlib.sha256(Path(data_analysis_recipe_path).read_bytes()).hexdigest()
+        if data.get("data_analysis_recipe_sha256") != current_sha:
             return None
         return data
     except Exception:
         return None
+
+
+_LOG = logging.getLogger(__name__)
+
+# The join preview shows these to the user as "Preview failed: <message>": the project's own errors (a dataset that
+# cannot be loaded, a transformation that fails; `SPARMVET_Error` and its subclasses), Polars refusing the data (a
+# missing column, a wrong type) and a file that is missing or cannot be read (OSError: FileNotFoundError,
+# PermissionError). A recipe file that cannot be parsed makes ConfigManager call sys.exit: run_join_preview turns that
+# SystemExit into the loader's own problem text. ValueError is not in the list: it is also what a programmer's bad
+# conversion or a JSON/Unicode decoding fault raises, and showing those as the user's mistake hides a bug.
+# An unknown join or data schema id is a recipe mistake: the orchestrator raises DataAnalysisRecipeError for it.
+JOIN_PREVIEW_USER_ERRORS = (SPARMVET_Error, OSError, pl.exceptions.PolarsError)
+
+JOIN_PREVIEW_INTERNAL_ERROR = "Preview failed: an internal error, not your recipe (details in the log)."
+
+
+def safe_join_preview(*args, **kwargs):
+    """`run_join_preview` for the reactive effect: no exception may escape.
+
+    WHY: an error that escapes a `reactive.Effect` makes Shiny close the user's session. An unexpected error (a
+    programming error) is logged with its traceback and shown with a message that does not blame the recipe.
+    A SystemExit is not an `Exception`: the one `run_join_preview` does not turn into a recipe problem is caught here too.
+    """
+    try:
+        return run_join_preview(*args, **kwargs)
+    except (Exception, SystemExit):
+        _LOG.exception("Join preview: unexpected error")
+        return {"error": JOIN_PREVIEW_INTERNAL_ERROR}
+
+
+def run_join_preview(materialise, key_rows, left_ing, right_ing, left_keys, right_keys):
+    """The result the Joint Designer shows for a key match; an expected error becomes {"error": ...}.
+
+    `materialise(ingredient_id)` returns (LazyFrame, {column: dtype}); `key_rows(lazyframe, keys)` the key tuples.
+    """
+    captured = io.StringIO()
+    try:
+        with redirect_stderr(captured):  # ConfigManager prints its [FATAL] block to stderr before it exits
+            left_lf, left_schema = materialise(left_ing)
+            right_lf, right_schema = materialise(right_ing)
+            verdict = check_join_keys(left_schema, right_schema, left_keys, right_keys, right_id=right_ing)
+            stats = (compute_key_match(key_rows(left_lf, left_keys), key_rows(right_lf, right_keys))
+                     if verdict["ok"] else {})
+    except JOIN_PREVIEW_USER_ERRORS as exc:
+        return {"error": f"Preview failed: {exc}"}
+    except SystemExit as exc:  # a recipe file that cannot be loaded: ConfigManager calls sys.exit(1)
+        return {"error": f"Preview failed: {_load_error_text(captured.getvalue(), exc)}"}
+    stats["verdict"] = verdict
+    stats["error"] = None
+    stats["_meta"] = {"left_ing": left_ing, "right_ing": right_ing,
+                      "left_keys": left_keys, "right_keys": right_keys}
+    return stats
+
+
+def _warn_on_upload(raw, name):
+    """Report the problems of an uploaded file; the nodes are still added (rules_data_analysis_recipe_structure.md 11a).
+
+    Reporting never blocks: a failure of the check or of the notification is logged and the caller goes on."""
+    try:
+        lines = uploaded_recipe_report(raw)
+    except Exception:
+        _LOG.exception("upload check failed for %s", name)
+        return
+    if not lines:
+        return
+    shown = "; ".join(lines[:3]) + (f"; and {len(lines) - 3} more" if len(lines) > 3 else "")
+    try:
+        ui.notification_show(f"Uploaded {name} has {len(lines)} problem(s): {shown}", type="warning", duration=15)
+    except Exception:
+        _LOG.exception("upload warning could not be shown for %s", name)
+
+
+def _show_load_problems(name, problems):
+    """Tell the user a recipe could not be opened (never raises)."""
+    shown = "; ".join(problems[:3])
+    try:
+        ui.notification_show(f"{name} could not be opened: {shown}", type="warning", duration=15)
+    except Exception:
+        _LOG.exception("load problems could not be shown for %s", name)
+
+
+def blank_blueprint_view(wrangle_studio, includes_map, component_ctx_map, schema_registry, keep_component=False):
+    """Clear what Blueprint keeps of the previously opened recipe: the map, the YAML view, the three stores of
+    the recipe, the lineage and the open component (GATE-GAP-1). The one function every failed load goes through,
+    so the previous recipe is never shown as if it were the one that was asked for. `keep_component` leaves the YAML
+    view and the steps of a component that was just loaded from a valid fragment file."""
+    includes_map.set({})
+    component_ctx_map.set({})
+    schema_registry.set({})
+    wrangle_studio.active_tubemap_mermaid.set("")
+    wrangle_studio.active_lineage_chain.set([])
+    if not keep_component:
+        wrangle_studio.active_raw_yaml.set("")
+        wrangle_studio.logic_stack.set([])
+
+
+def tell_inputs_changed(change, notify=None) -> None:
+    """Blueprint built a table while its recipe or data changed (STALE-KEY-STORE-1): tell the user, in the form of HOME's notice
+    (what happened, then a Suggestion). Tell only: nothing is re-read, blocked or locked."""
+    (notify or ui.notification_show)("⚠️ " + inputs_changed_during_build_notice(change.text), type="warning", duration=12)
+
+
+def tell_save_outcome(bootloader, notify) -> list[str]:
+    """After Blueprint wrote a recipe file: re-run HOME's load gate for the recipes whose files changed and tell the
+    author what it means for HOME (GATE-GAP-1). The save is never blocked: Blueprint is where a failing recipe is opened
+    and fixed. Returns the names of the recipes that were checked."""
+    before = set(bootloader.rejected_data_analysis_recipes)
+    changed = bootloader.recheck_changed_data_analysis_recipes()
+    for name in changed:
+        record = bootloader.rejected_data_analysis_recipes.get(name)
+        if record:
+            shown = "; ".join(record["problems"][:2])
+            notify(f"Saved. HOME will not use '{name}' until it passes its checks: {shown}. "
+                   "Blueprint still opens it; fix it and save again.", type="warning", duration=20)
+        elif name in before:
+            notify(f"'{name}' passes its checks again: HOME can use it.", type="message", duration=8)
+    return changed
+
+
+def _load_upload_or_report(file_info):
+    """Load the uploaded file; on problems show them in a notification and return None (no node is added)."""
+    name = file_info[0].get("name", "file")
+    raw, problems = load_uploaded_recipe(file_info[0]["datapath"])
+    if raw is not None:
+        return raw, name
+    shown = "; ".join(problems[:3]) + (f"; and {len(problems) - 3} more" if len(problems) > 3 else "")
+    try:
+        ui.notification_show(f"Uploaded {name} was not imported: {shown}", type="warning", duration=15)
+    except Exception:
+        _LOG.exception("upload problems could not be shown for %s", name)
+    return None, name
 
 
 def define_server(input, output, session, *,
@@ -159,7 +336,7 @@ def define_server(input, output, session, *,
     schema_registry : reactive.Value[dict]
         Per-session schema registry: schema_id → structural entry.
     selected_lineage_rel : reactive.Value[str | None]
-        BP-LINEAGE-NAV-1: shared signal written by lineage rail clicks and btn_import_manifest.
+        BP-LINEAGE-NAV-1: shared signal written by lineage rail clicks and btn_import_data_analysis_recipe.
         _load_component_from_selection watches it and calls _do_load_component() directly.
     """
 
@@ -173,25 +350,25 @@ def define_server(input, output, session, *,
     # BP-VALIDATE-1: last validation result {pass, checks, violations, raw_text}
     _validate_result: reactive.Value = reactive.Value(None)
 
-    # BP-AUTOSAVE-1: manifest-draft ghost save
+    # BP-AUTOSAVE-1: data analysis recipe-draft ghost save
     _ghost_enabled = bootloader.get_automation_setting("ghost_save", "enabled") is not False
-    _draft_dir = bootloader.get_location("user_sessions") / "_blueprint_drafts"
+    _draft_dir = bootloader.get_app_folder("blueprint_drafts")
     _draft_save_time: reactive.Value[str] = reactive.Value("")
 
     @reactive.Effect
     def _autosave_blueprint_draft():
         """Write active logic_stack to a draft ghost on every stack change. BP-AUTOSAVE-1.
 
-        Gated on automation.ghost_save.enabled (False in qa persona for deterministic tests).
+        Gated on automation.ghost_save.enabled (False in qa app features for deterministic tests).
         """
         stack = wrangle_studio.logic_stack.get()
         if not _ghost_enabled:
             return
         with reactive.isolate():
-            manifest_path = wrangle_studio.active_manifest_path.get()
-            if not manifest_path or not Path(manifest_path).exists():
+            data_analysis_recipe_path = wrangle_studio.active_data_analysis_recipe_path.get()
+            if not data_analysis_recipe_path or not Path(data_analysis_recipe_path).exists():
                 return
-            _write_bp_draft(_draft_dir, manifest_path, stack, list(undo_stack))
+            _write_bp_draft(_draft_dir, data_analysis_recipe_path, stack, list(undo_stack))
             _draft_save_time.set(datetime.now().strftime("%H:%M:%S"))
 
     def _snapshot_state():
@@ -209,20 +386,46 @@ def define_server(input, output, session, *,
             return True
         return False
 
-    def _do_refresh_blueprint(path: str) -> tuple[dict, dict]:
+    # GATE-GAP-1: the last load failure that was shown, so that one failing recipe is told once, not once per effect
+    # (selecting a recipe fires the refresh and the map sync).
+    _last_load_failure: dict = {"key": None}
+
+    def _fail_load(path, problems, keep_component=False):
+        """A recipe could not be opened: say which one and why, and clear what is left of the previous recipe."""
+        blank_blueprint_view(wrangle_studio, includes_map, component_ctx_map, schema_registry,
+                             keep_component=keep_component)
+        ui.update_select("dataset_pipeline_selector", choices=["No components found"])
+        with reactive.isolate():
+            _groups_refresh.set(_groups_refresh.get() + 1)
+        key = (str(path), tuple(problems))
+        if _last_load_failure["key"] == key:
+            return
+        _last_load_failure["key"] = key
+        _show_load_problems(Path(path).name, problems)
+
+    def _tell_save_outcome():
+        tell_save_outcome(bootloader, ui.notification_show)
+
+    def _do_refresh_blueprint(path: str):
         """Rebuild includes_map/ctx_map/schema_registry and bump _groups_refresh.
 
-        Called on manifest load and after any group/plot CRUD mutation.
-        Returns (ctx_map, inc_map) for callers that need the data directly.
+        Called on data analysis recipe load and after any group/plot CRUD mutation.
+        Returns (ctx_map, inc_map) for callers that need the data directly, or None when the recipe could not
+        be opened (the author was told and the view of the previous recipe was cleared, GATE-GAP-1).
         """
         if not path or not Path(path).exists():
             return {}, {}
         try:
-            manifest_path = Path(path)
-            manifest_dir = manifest_path.parent
-            raw_text = manifest_path.read_text(encoding="utf-8")
+            cfg_loaded, load_problems = load_config_or_problems(path)
+            if cfg_loaded is None:
+                _fail_load(path, load_problems)
+                return None
+            _last_load_failure["key"] = None
+            data_analysis_recipe_path = Path(path)
+            data_analysis_recipe_dir = data_analysis_recipe_path.parent
+            raw_text = data_analysis_recipe_path.read_text(encoding="utf-8")
 
-            rel_paths = re.findall(r"!include\s+['\"]([^'\"]+)['\"]", raw_text)
+            rel_paths = include_paths(raw_text)
             inc_map: dict = {}
             groups: dict = {}
             seen: set = set()
@@ -231,23 +434,26 @@ def define_server(input, output, session, *,
                 if rel_path in seen:
                     continue
                 seen.add(rel_path)
-                abs_path = (manifest_dir / rel_path).resolve()
+                abs_path = (data_analysis_recipe_dir / rel_path).resolve()
                 if not abs_path.exists():
                     print(f"[Blueprint] Included file not found: {abs_path}")
                     continue
                 inc_map[rel_path] = str(abs_path)
 
             includes_map.set(inc_map)
-            ctx_map = build_sibling_map(path)
+            _structure = recipe_structure_of_file(path)  # loaded once for both calls
+            ctx_map = build_sibling_map(path, _structure)
             component_ctx_map.set(ctx_map)
-            schema_registry.set(build_schema_registry(path, inc_map))
+            schema_registry.set(build_schema_registry(path, inc_map, _structure))
 
             for rel_path in inc_map:
                 abs_path = Path(inc_map[rel_path])
                 ctx_entry = ctx_map.get(rel_path, {})
                 if ctx_entry:
+                    # a table or a join writes its tiers in files of their own: the tier tells the two files apart
+                    tier_note = " (tier 2)" if ctx_entry.get("tier") == "tier2" else ""
                     display = (f"{ctx_entry.get('schema_id', abs_path.stem)}"
-                               f" — {ctx_entry.get('role', '?')}")
+                               f" — {ctx_entry.get('role', '?')}{tier_note}")
                 else:
                     display = abs_path.name
                 parts = Path(rel_path).parts
@@ -259,16 +465,15 @@ def define_server(input, output, session, *,
             if groups:
                 ui.update_select("dataset_pipeline_selector", choices=groups)
             else:
-                cfg_inline = ConfigManager(path)
-                raw = cfg_inline.raw_config
+                raw = cfg_loaded.raw_config
                 inline_groups: dict = {}
                 for sid in raw.get("data_schemas", {}):
                     inline_groups.setdefault("data_schemas", {})[sid] = f"{sid} — wrangling"
                 for sid in raw.get("additional_datasets_schemas", {}):
                     inline_groups.setdefault(
                         "additional_datasets_schemas", {})[sid] = f"{sid} — wrangling"
-                for sid in raw.get("join_manifests", {}):
-                    inline_groups.setdefault("join_manifests", {})[sid] = f"{sid} — join"
+                for sid in raw.get("joins", {}):
+                    inline_groups.setdefault("joins", {})[sid] = f"{sid} — join"
                 ag = raw.get("analysis_groups", {})
                 for grp, gspec in ag.items():
                     if isinstance(gspec, dict):
@@ -287,59 +492,58 @@ def define_server(input, output, session, *,
             return ctx_map, inc_map
 
         except Exception as e:
-            print(f"[_do_refresh_blueprint] Error: {e}")
-            return {}, {}
+            _fail_load(path, [f"Blueprint could not read it: {type(e).__name__}: {e}"])
+            return None
 
     # ── Local helpers (pure logic, no Shiny decorators) ──────────────────────
 
-    def _parse_logic_to_nodes(wrangling, source_name):
+    def _parse_logic_to_nodes(tiers, source_name):
         """
-        Normalizes potentially flat manifest nodes into structured UI nodes.
+        Normalizes the steps of one or two tiers into structured UI nodes.
         ADR-031: Supports both Structure (params: {}) and Flat (top-level keys) formats.
 
+        `tiers` is {tier name: [steps]} (`author_steps` of a table, the steps of a tier file, or the steps of an upload).
         BP-PLOT-COMMIT-1: each node is tagged with its source tier (``_tier``) so the
-        commit path can route it back to the same wrangling.tier{1,2} on Save. A bare
-        list (legacy flat / recipe) defaults to tier1. Legacy tier3 nodes (artifacts of
-        the pre-BP-PLOT-COMMIT-1 dump bug) are folded into tier2 — BLUEPRINT never
-        authors T3 (ADR-082 §4).
+        commit path can check it against the tier of the file Save writes to. BLUEPRINT never
+        authors T3 (ADR-082 §4): only tier1 and tier2 are read.
         """
         nodes = []
-        tagged: list = []  # (raw_node, tier_name)
-
-        if isinstance(wrangling, list):
-            tagged = [(n, "tier1") for n in wrangling]
-        elif isinstance(wrangling, dict):
-            for tier in ["tier1", "tier2", "tier3"]:
-                dest = "tier2" if tier == "tier3" else tier
-                tagged.extend((n, dest) for n in wrangling.get(tier, []))
-
-        for node, tier_name in tagged:
-            if not isinstance(node, dict):
-                continue
-            n = node.copy()
-            action = n.pop("action", "unknown_action")
-            comment = n.pop("comment", source_name)
-            params = n.pop("params", n)
-            nodes.append({
-                "action": action, "params": params,
-                "comment": comment, "_tier": tier_name,
-            })
+        for tier_name in ("tier1", "tier2"):
+            for node in (tiers or {}).get(tier_name) or []:
+                if not isinstance(node, dict):
+                    continue
+                n = node.copy()
+                action = n.pop("action", "unknown_action")
+                comment = n.pop("comment", source_name)
+                params = n.pop("params", n)
+                nodes.append({
+                    "action": action, "params": params,
+                    "comment": comment, "_tier": tier_name,
+                })
 
         return nodes
 
-    def _serialise_component_for_save(role, nodes, raw_text):
+    def _upload_tiers(raw):
+        """{tier name: steps} of an uploaded fragment: a tier file (`steps:`) goes to tier 1, as a bare list did."""
+        found = fragment_tiers(raw)
+        tiers = {t_: found[t_] for t_ in ("tier1", "tier2") if t_ in found}
+        if "steps" in found:
+            tiers["tier1"] = tiers.get("tier1", []) + found["steps"]
+        return tiers
+
+    def _serialise_component_for_save(role, nodes, raw_text, tier=None, siblings=None, file_name=""):
         """Pure: serialise the live logic_stack back to the component file's dict shape.
 
         BP-PLOT-COMMIT-1 (ADR-083 §8). Routes by component role:
-          - plot_spec     -> canonical {mapping, layers, ...} via serialise_plot_spec;
-                             wrapped in {spec: ...} iff the source file used that wrapper.
-                             Plot-level scalars / taxonomy (target_dataset, theme, palette,
-                             family, ...) are recovered from the original file; mapping +
-                             layers are taken from the live stack (authoritative).
-          - wrangling /   -> {wrangling: {tier1: [...], tier2: [...]}} (or {recipe: ...}),
-            plot_wrangling    action nodes routed to their source tier via the _tier marker.
-                              T3 is never written (ADR-082 §4) — _parse_logic_to_nodes folded
-                              any legacy tier3 into tier2 on load.
+          - plot_spec     -> the plot entry (D-0252): the keys that belong to the app (ui_label, description,
+                             taxonomy, plot_engine, ...) first, then the content with mapping + layers taken from the
+                             live stack (authoritative); the other keys of the file are kept as they are.
+          - wrangling     -> the tier file (D-0250): {data_engine (kept when the file has it), steps: [...]}.
+                              A file holds ONE tier, `tier` (from the lineage map). A step of another tier is refused:
+                              it would be written into the wrong tier, which changes the result silently.
+                              T3 is never written (ADR-082 §4). The file of a join is not saved from here (as before:
+                              joins are authored in the Joint Designer). `siblings` (the tier files of the table, from the lineage
+                              map) and `file_name` only make the refusal message true: they name the file the step belongs in.
 
         Raises ValueError for roles that cannot be saved from the logic stack.
         """
@@ -349,10 +553,7 @@ def define_server(input, output, session, *,
             original = {}
 
         if role == "plot_spec":
-            had_wrapper = (isinstance(original, dict)
-                           and isinstance(original.get("spec"), dict))
-            base = (original["spec"] if had_wrapper
-                    else (original if isinstance(original, dict) else {}))
+            base = original if isinstance(original, dict) else {}
             canonical = normalise_plot_spec(base)
 
             # Live stack is authoritative for mapping + layers.
@@ -374,62 +575,72 @@ def define_server(input, output, session, *,
             canonical["layers"] = layers
 
             spec_out = serialise_plot_spec(canonical)
-            return {"spec": spec_out} if had_wrapper else spec_out
+            # the order of the specification: the keys of the app first, then the content, then tier3
+            entry_keys = [k for k in plot_keys()[0] if k != "tier3"]
+            entry = {k: spec_out[k] for k in entry_keys if k in spec_out}
+            entry.update({k: v for k, v in spec_out.items() if k not in entry and k != "tier3"})
+            if "tier3" in spec_out:
+                entry["tier3"] = spec_out["tier3"]
+            return entry
 
-        if role in ("wrangling", "plot_wrangling"):
-            # Preserve the original container key (wrangling vs recipe) for round-trip.
-            container_key = "wrangling"
-            if isinstance(original, dict) and "recipe" in original \
-                    and "wrangling" not in original:
-                container_key = "recipe"
-
-            tiers: dict = {"tier1": [], "tier2": []}
+        if role == "wrangling":
+            if tier not in ("tier1", "tier2"):
+                raise ValueError("This file is not the tier 1 or the tier 2 of a table or a join, so the steps cannot be saved into it.")
+            steps = []
             for node in nodes:
                 if node.get("action") is None:
                     continue  # ignore stray component nodes
-                tier = node.get("_tier", "tier1")
-                if tier not in tiers:
-                    tier = "tier1"
+                node_tier = node.get("_tier", "tier1")
+                if node_tier != tier:
+                    # PROVISIONAL wording (D-0308): the refusal and its text go to the owner to be approved
+                    raise ValueError(other_tier_refusal(node["action"], node_tier, tier, file_name, siblings))
                 step = {"action": node["action"]}
                 step.update(node.get("params", {}))
                 comment = node.get("comment", "")
                 if comment:
                     step["comment"] = comment
-                tiers[tier].append(step)
+                steps.append(step)
 
-            block: dict = {"tier1": tiers["tier1"]}
-            if tiers["tier2"]:
-                block["tier2"] = tiers["tier2"]
-            return {container_key: block}
+            if isinstance(original, dict) and AUDIT_STEPS in original:
+                raise ValueError("This file holds audit steps, so it belongs to an audit recipe. Blueprint edits original recipes only: an audit recipe is changed "
+                                 "by the audit, never here. Nothing was saved.")
+            block: dict = {}
+            if isinstance(original, dict) and "data_engine" in original:
+                block["data_engine"] = original["data_engine"]
+            block["steps"] = steps
+            return block
 
         raise ValueError(
             f"Save is not supported for component role '{role}'. "
-            "Editable roles: plot_spec, wrangling, plot_wrangling."
+            "Editable roles: plot_spec, wrangling."
         )
 
     def _extract_wrangling_for_id(cfg, lid):
-        """Helper to find wrangling block in complex manifest."""
+        """The steps of both tiers of a table or a join written in the recipe: {tier name: [steps]}."""
         target = cfg.raw_config.get("data_schemas", {}).get(lid)
         if not target:
             target = cfg.raw_config.get("additional_datasets_schemas", {}).get(lid)
         if not target:
-            target = cfg.raw_config.get("join_manifests", {}).get(lid)
+            target = cfg.raw_config.get("joins", {}).get(lid)
         if not target and lid == "metadata_schema":
             target = cfg.raw_config.get("metadata_schema")
-        if not target:
-            return {}
-        return target.get("wrangling", target.get("recipe", {}))
+        # The author's steps only: Blueprint edits the ORIGINAL recipe. Its writer builds a NEW block of `data_engine` and `steps` and nothing else, so an audit list
+        # would be dropped by a save: the writer refuses a file that holds one (see `_serialise_component_for_save`).
+        return {tier: author_steps(target, tier) for tier in ("tier1", "tier2")}
 
     def _do_load_component(master_path: str, selected: str,
                            inc_map: dict, ctx_map: dict):
         """
-        Core import logic — shared by btn_import_manifest and TubeMap click.
+        Core import logic — shared by btn_import_data_analysis_recipe and TubeMap click.
 
         Mode A: `selected` is a rel_path that exists in inc_map → load the file.
         Mode B: `selected` is an inline schema_id → read directly from raw_config.
         """
         if not master_path or not selected:
             return
+        # ADR-079/ADR-094: clear any previous inline error at the start of each attempt —
+        # a retry that succeeds should not leave a stale error card on screen.
+        wrangle_studio.inline_errors.set({**wrangle_studio.inline_errors.get(), "import": None})
         if selected in inc_map:
             abs_file = Path(inc_map[selected])
             target_ds = None
@@ -440,35 +651,31 @@ def define_server(input, output, session, *,
                 except Exception:
                     file_content = {}
 
-                if isinstance(file_content, list):
-                    wrangling = file_content
-                elif isinstance(file_content, dict):
-                    wrangling = file_content.get(
-                        "wrangling",
-                        file_content.get("recipe", file_content.get("tier1", []))
-                    )
-                else:
-                    wrangling = []
-
-                nodes = _parse_logic_to_nodes(wrangling, abs_file.name)
-                wrangle_studio.logic_stack.set(nodes)
-                wrangle_studio.active_raw_yaml.set(raw_text)
-                # BP-PLOT-COMMIT-1: remember the loaded fragment file so Save writes here.
-                wrangle_studio.active_component_path.set(str(abs_file))
-
                 ctx = component_ctx_map.get().get(selected, {})
                 role = ctx.get("role", "unknown")
+                tier = ctx.get("tier")
                 sib = ctx.get("siblings", {})
                 schema_id = ctx.get("schema_id", "")
                 schema_type = ctx.get("schema_type", "")
                 ingredients = ctx.get("ingredients", [])
 
+                # The file of a tier holds `steps` (D-0250): they are the nodes of that one tier.
+                tier_steps = file_content.get("steps") if isinstance(file_content, dict) else None
+                nodes = (_parse_logic_to_nodes({tier: tier_steps if isinstance(tier_steps, list) else []}, abs_file.name)
+                         if role in ("wrangling", "join") and tier in ("tier1", "tier2") else [])
+                wrangle_studio.logic_stack.set(nodes)
+                wrangle_studio.active_raw_yaml.set(raw_text)
+                # BP-PLOT-COMMIT-1: remember the loaded fragment file so Save writes here.
+                wrangle_studio.active_component_path.set(str(abs_file))
+
                 wrangle_studio.active_component_info.set({
                     "role": role,
+                    "tier": tier,
                     "schema_id": schema_id,
                     "schema_type": schema_type,
                     "ingredients": ingredients,
-                    "wrangling": sib.get("wrangling"),
+                    "tier1": sib.get("tier1"),
+                    "tier2": sib.get("tier2"),
                 })
 
                 if role == "input_fields":
@@ -477,74 +684,41 @@ def define_server(input, output, session, *,
                     wrangle_studio.active_upstream.set([])
                     wrangle_studio.active_downstream.set(in_fields)
 
-                elif role == "output_fields":
-                    in_fields = []
-                    out_fields = load_fields_file(abs_file)
-                    wrangle_studio.active_upstream.set(out_fields)
-                    wrangle_studio.active_downstream.set([])
-
                 elif role == "wrangling":
                     inp_rel = sib.get("input_fields")
-                    out_rel = sib.get("output_fields")
                     in_fields = load_fields_file(Path(inc_map[inp_rel])) \
                         if inp_rel and inp_rel in inc_map else []
-                    out_fields = load_fields_file(Path(inc_map[out_rel])) \
-                        if out_rel and out_rel in inc_map else []
+                    out_fields = []
                     wrangle_studio.active_upstream.set(in_fields)
                     wrangle_studio.active_downstream.set(out_fields)
 
                 elif role == "join":
-                    ctx_map_now = component_ctx_map.get()
-                    id_to_out_rel = {}
-                    for rel, entry in ctx_map_now.items():
-                        if entry.get("role") == "output_fields":
-                            sid = entry.get("schema_id", "")
-                            if sid and sid not in id_to_out_rel:
-                                id_to_out_rel[sid] = rel
-
-                    ing_items = []
-                    for ing_id in ingredients:
-                        out_rel_for_ing = id_to_out_rel.get(ing_id)
-                        ing_abs = inc_map.get(out_rel_for_ing) if out_rel_for_ing else None
-                        if not ing_abs:
-                            ing_entry = ctx_map_now.get(ing_id, {})
-                            out_slot = ing_entry.get("siblings", {}).get("output_fields")
-                            if isinstance(out_slot, dict) and "inline" in out_slot:
-                                fields = list(out_slot["inline"].keys()) if isinstance(
-                                    out_slot["inline"], dict) else []
-                                ing_items.append({"id": ing_id, "fields": fields})
-                                continue
-                        fields = load_fields_file(Path(ing_abs)) if ing_abs else []
-                        ing_items.append({"id": ing_id, "fields": fields})
-
-                    out_rel = sib.get("output_fields")
-                    out_fields = load_fields_file(Path(inc_map[out_rel])) \
-                        if isinstance(out_rel, str) and out_rel in inc_map else []
-                    if not out_fields and isinstance(out_rel, dict) and "inline" in out_rel:
-                        out_fields = list(out_rel["inline"].keys()) if isinstance(
-                            out_rel["inline"], dict) else []
+                    # Recipe format 1 has no published-fields file of an ingredient (what a tier 1 publishes is its last
+                    # step, not computed here): the ingredients are listed without fields, as they were before.
+                    ing_items = [{"id": ing_id, "fields": []} for ing_id in ingredients]
+                    out_fields = []
                     in_fields = []
                     wrangle_studio.active_upstream.set(ing_items)
                     wrangle_studio.active_downstream.set(out_fields)
 
                     try:
-                        anchor_dir = bootloader.get_location("user_sessions") / "anchors"
+                        anchor_dir = bootloader.get_app_folder("tables")
                         anchor_dir.mkdir(parents=True, exist_ok=True)
-                        out_p = anchor_dir / f"{schema_id}.parquet"
-                        bp_project_id = Path(master_path).stem
+                        bp_data_analysis_recipe_id = Path(master_path).stem
+                        out_p = tier1_path_for(anchor_dir, bp_data_analysis_recipe_id, schema_id)
                         print(f"[Architect] Materializing join '{schema_id}'")
                         orchestrator.materialize_tier1(
-                            project_id=bp_project_id,
+                            data_analysis_recipe_id=bp_data_analysis_recipe_id,
                             collection_id=schema_id,
-                            output_path=out_p
+                            output_path=out_p,
+                            on_inputs_changed=tell_inputs_changed
                         )
                         wrangle_studio.active_anchor_path.set(str(out_p))
                     except Exception as e:
                         print(f"[Architect] Join materialization failed: {e}")
 
                 elif role == "plot_spec":
-                    target_ds = file_content.get("target_dataset") \
-                        if isinstance(file_content, dict) else None
+                    target_ds, plot_nodes = plot_view(file_content)
 
                     ctx_map_now = component_ctx_map.get()
                     upstream_fields: list = []
@@ -559,89 +733,30 @@ def define_server(input, output, session, *,
                     wrangle_studio.active_downstream.set([])
                     wrangle_studio.active_viz_id.set(schema_id)
 
-                    # Populate logic_stack with plot spec nodes (read-only; BP-PLOT-LOAD-1)
+                    # BP-PLOT-LOAD-1: the stack holds the mapping and the layers of the entry in the file.
                     # BP-PLOT-COMMIT-1 handles writing back. component nodes use {"component":...}
-                    if isinstance(file_content, dict):
-                        canonical = normalise_plot_spec(file_content)
-                        plot_nodes: list = []
-                        mapping = canonical.get("mapping", {})
-                        if mapping:
-                            plot_nodes.append(
-                                {"component": "__mapping__", "params": mapping, "comment": ""}
-                            )
-                        for layer in canonical.get("layers", []):
-                            plot_nodes.append({
-                                "component": layer.get("name", ""),
-                                "params": layer.get("params", {}),
-                                "comment": "",
-                            })
-                        wrangle_studio.logic_stack.set(plot_nodes)
-                    else:
-                        wrangle_studio.logic_stack.set([])
+                    wrangle_studio.logic_stack.set(plot_nodes)
 
                     if target_ds:
                         try:
-                            anchor_dir = bootloader.get_location("user_sessions") / "anchors"
+                            anchor_dir = bootloader.get_app_folder("tables")
                             anchor_dir.mkdir(parents=True, exist_ok=True)
-                            out_p = anchor_dir / f"{target_ds}.parquet"
-                            bp_project_id = Path(master_path).stem
-                            print(f"[Architect] Materializing '{target_ds}' from '{bp_project_id}'")
+                            bp_data_analysis_recipe_id = Path(master_path).stem
+                            out_p = tier1_path_for(anchor_dir, bp_data_analysis_recipe_id, target_ds)
+                            print(f"[Architect] Materializing '{target_ds}' from '{bp_data_analysis_recipe_id}'")
                             orchestrator.materialize_tier1(
-                                project_id=bp_project_id,
+                                data_analysis_recipe_id=bp_data_analysis_recipe_id,
                                 collection_id=target_ds,
-                                output_path=out_p
+                                output_path=out_p,
+                                on_inputs_changed=tell_inputs_changed
                             )
                             wrangle_studio.active_anchor_path.set(str(out_p))
                         except Exception as e:
                             print(f"[Architect] Surgical materialization failed: {e}")
 
-                elif role == "plot_wrangling":
-                    target_ds = file_content.get("target_dataset") \
-                        if isinstance(file_content, dict) else None
-
-                    ctx_map_now = component_ctx_map.get()
-                    upstream_fields: list = []
-                    if target_ds:
-                        resolved = resolve_fields_for_schema(target_ds, ctx_map_now, inc_map)
-                        if resolved:
-                            upstream_fields = resolved
-
-                    if target_ds:
-                        try:
-                            anchor_dir = bootloader.get_location("user_sessions") / "anchors"
-                            anchor_dir.mkdir(parents=True, exist_ok=True)
-                            out_p = anchor_dir / f"{target_ds}.parquet"
-                            bp_project_id = Path(master_path).stem
-                            orchestrator.materialize_tier1(
-                                project_id=bp_project_id,
-                                collection_id=target_ds,
-                                output_path=out_p
-                            )
-                            wrangle_studio.active_anchor_path.set(str(out_p))
-                        except Exception as e:
-                            print(f"[Architect] plot_wrangling materialization failed: {e}")
-
-                    if isinstance(file_content, list):
-                        wrangling = file_content
-                    elif isinstance(file_content, dict):
-                        wrangling = file_content.get(
-                            "wrangling",
-                            file_content.get("recipe", file_content.get("tier1", [])))
-                    else:
-                        wrangling = []
-                    nodes = _parse_logic_to_nodes(wrangling, abs_file.name)
-                    wrangle_studio.logic_stack.set(nodes)
-
+                else:
                     in_fields = []
                     out_fields = []
-                    wrangle_studio.active_upstream.set(upstream_fields)
-                    wrangle_studio.active_downstream.set([])
-
-                else:
-                    in_fields = file_content.get("input_fields", []) \
-                        if isinstance(file_content, dict) else []
-                    out_fields = file_content.get("output_fields", []) \
-                        if isinstance(file_content, dict) else []
                     wrangle_studio.active_upstream.set(in_fields)
                     wrangle_studio.active_downstream.set(out_fields)
 
@@ -650,14 +765,19 @@ def define_server(input, output, session, *,
                 chain = build_lineage_chain(
                     selected, component_ctx_map.get(), target_ds_override=target_ds)
                 wrangle_studio.active_lineage_chain.set(chain)
-                wrangle_studio.active_manifest_path.set(master_path)
+                wrangle_studio.active_data_analysis_recipe_path.set(master_path)
 
                 try:
-                    cfg_for_map = ConfigManager(master_path)
+                    cfg_for_map, _lp = load_config_or_problems(master_path)
+                    if cfg_for_map is None:
+                        raise RuntimeError("; ".join(_lp))
                     mapper = BlueprintMapper(cfg_for_map.raw_config, active_node=schema_id)
                     wrangle_studio.active_tubemap_mermaid.set(mapper.generate_cy_elements())
                 except Exception as _e:
-                    print(f"[TubeMap highlight] Failed: {_e}")
+                    # GATE-GAP-1: the component is new and the map would be the previous one: say so, no "Loaded".
+                    _fail_load(master_path, _lp if cfg_for_map is None else [f"the map could not be drawn: {_e}"],
+                               keep_component=True)
+                    return
 
                 msg = f"✅ Loaded '{abs_file.name}' ({len(nodes)} step(s))"
                 ui.notification_show(msg, type="message")
@@ -666,14 +786,17 @@ def define_server(input, output, session, *,
                     component="BlueprintHandlers",
                     problem=f"Failed to load component file: {type(e).__name__}: {e}",
                     location="_load_component_from_selection()",
-                    fix="Check that the selected manifest component file exists and contains valid YAML. Verify the !include path resolves correctly from the manifest root.",
-                    who="manifest_author",
+                    fix="Check that the selected data analysis recipe component file exists and contains valid YAML. Verify the !include path resolves correctly from the data analysis recipe root.",
+                    who="data_analysis_recipe_author",
                     category="blueprint_edit",
                     surface="blueprint_inline",
                     severity="error",
                     evidence={"error_type": type(e).__name__, "error_detail": str(e)[:200]},
                 )
                 print(pe.format())
+                wrangle_studio.inline_errors.set(
+                    {**wrangle_studio.inline_errors.get(), "import": make_render_payload(pe)}
+                )
                 ui.notification_show(f"❌ Failed to load file: {e}", type="error")
             return
 
@@ -681,13 +804,16 @@ def define_server(input, output, session, *,
         if not Path(master_path).exists():
             return
         try:
-            cfg = ConfigManager(master_path)
+            cfg, _lp = load_config_or_problems(master_path)
+            if cfg is None:
+                _show_load_problems(Path(master_path).name, _lp)
+                return
             raw = cfg.raw_config
 
             schema_id = selected
             target = (raw.get("data_schemas", {}).get(selected)
                       or raw.get("additional_datasets_schemas", {}).get(selected)
-                      or raw.get("join_manifests", {}).get(selected))
+                      or raw.get("joins", {}).get(selected))
 
             plot_target_ds = None
             for grp_spec in raw.get("analysis_groups", {}).values():
@@ -696,24 +822,16 @@ def define_server(input, output, session, *,
                     if selected in plots:
                         pspec = plots[selected]
                         if isinstance(pspec, dict):
-                            spec_block = pspec.get("spec", {}) if isinstance(pspec.get("spec"), dict) else {}
-                            plot_target_ds = (pspec.get("target_dataset")
-                                              or spec_block.get("target_dataset"))
+                            plot_target_ds = pspec.get("target_dataset")
                         if target is None:
                             target = pspec
                         break
-                    for _pid, pspec in plots.items():
-                        if isinstance(pspec, dict) and pspec.get("pre_plot_wrangling") == selected:
-                            spec_block = pspec.get("spec", {}) if isinstance(pspec.get("spec"), dict) else {}
-                            plot_target_ds = (pspec.get("target_dataset")
-                                              or spec_block.get("target_dataset"))
-                            break
 
             wrangling = _extract_wrangling_for_id(cfg, selected)
             nodes = _parse_logic_to_nodes(wrangling, f"Master: {selected}")
             wrangle_studio.logic_stack.set(nodes)
             wrangle_studio.active_raw_yaml.set(
-                yaml.dump(raw, default_flow_style=False, sort_keys=False))
+                safe_dump_recipe(raw))
             # BP-PLOT-COMMIT-1: inline component (no standalone file) — Save is disabled.
             wrangle_studio.active_component_path.set("")
 
@@ -723,57 +841,51 @@ def define_server(input, output, session, *,
             ingredients_b = comp_entry.get("ingredients", [])
 
             in_f = target.get("input_fields", {}) if isinstance(target, dict) else {}
-            out_f = target.get("output_fields", {}) if isinstance(target, dict) else {}
+            out_f = {}   # recipe format 1 has no published-fields key: the published columns are the last step of a tier 1
 
             if role_b == "join":
-                ing_items_b = []
-                for ing_id in ingredients_b:
-                    ing_block = (raw.get("data_schemas", {}).get(ing_id)
-                                 or raw.get("additional_datasets_schemas", {}).get(ing_id)
-                                 or raw.get("join_manifests", {}).get(ing_id))
-                    fields = ing_block.get("output_fields", {}) \
-                        if isinstance(ing_block, dict) else {}
-                    ing_items_b.append({"id": ing_id, "fields": fields})
+                # as in Mode A: the ingredients are listed without fields
+                ing_items_b = [{"id": ing_id, "fields": {}} for ing_id in ingredients_b]
                 wrangle_studio.active_upstream.set(ing_items_b)
                 wrangle_studio.active_downstream.set(out_f)
                 wrangle_studio.active_fields.set({"input": {}, "output": out_f})
                 try:
-                    anchor_dir = bootloader.get_location("user_sessions") / "anchors"
+                    anchor_dir = bootloader.get_app_folder("tables")
                     anchor_dir.mkdir(parents=True, exist_ok=True)
-                    out_p = anchor_dir / f"{selected}.parquet"
-                    bp_project_id = Path(master_path).stem
+                    bp_data_analysis_recipe_id = Path(master_path).stem
+                    out_p = tier1_path_for(anchor_dir, bp_data_analysis_recipe_id, selected)
                     print(f"[Architect Mode B] Materializing join '{selected}'")
                     orchestrator.materialize_tier1(
-                        project_id=bp_project_id,
+                        data_analysis_recipe_id=bp_data_analysis_recipe_id,
                         collection_id=selected,
-                        output_path=out_p
+                        output_path=out_p,
+                        on_inputs_changed=tell_inputs_changed
                     )
                     wrangle_studio.active_anchor_path.set(str(out_p))
                 except Exception as e:
                     print(f"[Architect Mode B] Join materialization failed: {e}")
-            elif role_b in ("plot_spec", "plot_wrangling"):
+            elif role_b == "plot_spec":
+                # a plot written inline in the recipe: the same mapping and layers as a plot in its own file (D-0252)
+                _target_b, nodes = plot_view(target)
+                wrangle_studio.logic_stack.set(nodes)
                 upstream_b: dict = {}
                 if plot_target_ds:
                     upstream_b = resolve_fields_for_schema(plot_target_ds, ctx_map_b, inc_map)
-                if not upstream_b:
-                    join_block = (raw.get("join_manifests") or {}).get(
-                        plot_target_ds or selected)
-                    if isinstance(join_block, dict):
-                        upstream_b = join_block.get("output_fields", {}) or {}
                 wrangle_studio.active_upstream.set(upstream_b)
                 wrangle_studio.active_downstream.set([])
                 wrangle_studio.active_fields.set({"input": upstream_b, "output": {}})
                 wrangle_studio.active_viz_id.set(schema_id)
                 if plot_target_ds:
                     try:
-                        anchor_dir = bootloader.get_location("user_sessions") / "anchors"
+                        anchor_dir = bootloader.get_app_folder("tables")
                         anchor_dir.mkdir(parents=True, exist_ok=True)
-                        out_p = anchor_dir / f"{plot_target_ds}.parquet"
-                        bp_project_id = Path(master_path).stem
+                        bp_data_analysis_recipe_id = Path(master_path).stem
+                        out_p = tier1_path_for(anchor_dir, bp_data_analysis_recipe_id, plot_target_ds)
                         orchestrator.materialize_tier1(
-                            project_id=bp_project_id,
+                            data_analysis_recipe_id=bp_data_analysis_recipe_id,
                             collection_id=plot_target_ds,
-                            output_path=out_p
+                            output_path=out_p,
+                            on_inputs_changed=tell_inputs_changed
                         )
                         wrangle_studio.active_anchor_path.set(str(out_p))
                     except Exception as _me:
@@ -784,14 +896,16 @@ def define_server(input, output, session, *,
                 wrangle_studio.active_fields.set({"input": in_f_val, "output": out_f_val})
                 wrangle_studio.active_upstream.set(in_f_val)
                 wrangle_studio.active_downstream.set(out_f_val)
-            wrangle_studio.active_manifest_path.set(master_path)
+            wrangle_studio.active_data_analysis_recipe_path.set(master_path)
 
             wrangle_studio.active_component_info.set({
                 "role": role_b,
+                "tier": comp_entry.get("tier"),
                 "schema_id": schema_id,
                 "schema_type": comp_entry.get("schema_type", ""),
                 "ingredients": ingredients_b,
-                "wrangling": bool(wrangling),
+                "tier1": comp_entry.get("siblings", {}).get("tier1"),
+                "tier2": comp_entry.get("siblings", {}).get("tier2"),
             })
 
             chain = build_lineage_chain(
@@ -809,16 +923,19 @@ def define_server(input, output, session, *,
         except Exception as e:
             pe = PipelineError(
                 component="BlueprintHandlers",
-                problem=f"Manifest import failed: {type(e).__name__}: {e}",
+                problem=f"Data analysis recipe import failed: {type(e).__name__}: {e}",
                 location="_load_component_from_selection() Mode B",
-                fix="Verify the manifest YAML is well-formed and all !include paths resolve. Check that the selected component ID exists in the manifest.",
-                who="manifest_author",
+                fix="Verify the data analysis recipe YAML is well-formed and all !include paths resolve. Check that the selected component ID exists in the data analysis recipe.",
+                who="data_analysis_recipe_author",
                 category="blueprint_edit",
                 surface="blueprint_inline",
                 severity="error",
                 evidence={"error_type": type(e).__name__, "error_detail": str(e)[:200]},
             )
             print(pe.format())
+            wrangle_studio.inline_errors.set(
+                {**wrangle_studio.inline_errors.get(), "import": make_render_payload(pe)}
+            )
             ui.notification_show(f"❌ Import failed: {e}", type="error")
 
     # ── Shiny reactive handlers ───────────────────────────────────────────────
@@ -826,61 +943,68 @@ def define_server(input, output, session, *,
     # --- Blueprint Architect Visual Sync (ADR-039) ---
     @reactive.Effect
     def sync_blueprint_mapper():
-        """Syncs TubeMap from the Architect's own manifest selector."""
-        if safe_input(input, "sidebar_nav", "Home") != "Wrangle Studio":
+        """Syncs TubeMap from the Architect's own data analysis recipe selector."""
+        if not blueprint_is_open(input, safe_input):
             return
-        path_str = safe_input(input, "stored_manifest_selector", None)
+        path_str = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path_str:
             return
         if not Path(path_str).exists():
             return
         try:
-            cfg = ConfigManager(str(path_str))
+            cfg, _lp = load_config_or_problems(str(path_str))
+            if cfg is None:
+                _fail_load(path_str, _lp)
+                return
+            _last_load_failure["key"] = None
             info = wrangle_studio.active_component_info.get()
             active_node = info.get("schema_id") if info else None
             mapper = BlueprintMapper(cfg.raw_config, active_node=active_node)
             cy_json = mapper.generate_cy_elements()
             wrangle_studio.active_tubemap_mermaid.set(cy_json)
             wrangle_studio.active_raw_yaml.set(
-                yaml.dump(cfg.raw_config, default_flow_style=False, allow_unicode=True)
+                safe_dump_recipe(cfg.raw_config)
             )
         except Exception as e:
-            print(f"[sync_blueprint_mapper] Failed: {e}")
+            _fail_load(path_str, [f"the map could not be drawn: {type(e).__name__}: {e}"])
 
-    # --- Phase 18: Wrangle Studio Manifest Management ---
+    # --- Phase 18: Wrangle Studio Data Analysis Recipe Management ---
     @reactive.Effect
     @reactive.event(input.sidebar_nav)
-    def _init_wrangle_manifests():
-        """Auto-discovery of Master manifests in config/ directory."""
-        if input.sidebar_nav() != "Wrangle Studio":
+    def _init_wrangle_data_analysis_recipes():
+        """Auto-discovery of Master data analysis recipes in config/ directory."""
+        if not blueprint_is_open(input, safe_input):
             return
 
-        config_dir = Path("config/manifests/pipelines")
+        config_dir = Path("config/data_analysis_recipes/pipelines")
         if not config_dir.exists():
             config_dir = Path("config")
 
-        all_yamls = list(config_dir.glob("*.yaml"))
-        master_manifests = [str(p) for p in all_yamls if p.is_file()]
-        master_manifests.sort()
-        ui.update_select("stored_manifest_selector",
-                         choices=master_manifests,
-                         selected=master_manifests[0] if master_manifests else None)
+        all_yamls = sorted(p for p in config_dir.glob("*.yaml") if p.is_file())
+        # Label by data analysis recipe id (= file name, ADR-092); value stays the path.
+        choices = {str(p): p.stem for p in all_yamls}
+        ui.update_select("stored_data_analysis_recipe_selector",
+                         choices=choices,
+                         selected=str(all_yamls[0]) if all_yamls else None)
 
     @reactive.Effect
-    @reactive.event(input.stored_manifest_selector)
+    @reactive.event(input.stored_data_analysis_recipe_selector)
     def _update_dataset_pipelines():
-        """Discovers all actual !include files referenced by the manifest.
+        """Discovers all actual !include files referenced by the data analysis recipe.
         Files are grouped by subdirectory type (wrangling/, plots/, input_fields/, ...).
         """
-        path = input.stored_manifest_selector()
+        path = input.stored_data_analysis_recipe_selector()
         if not path or not Path(path).exists():
             return
-        ctx_map, inc_map = _do_refresh_blueprint(path)
-        # UX-NOTIF-3: Project-load notification — surface component count on manifest reload
-        manifest_name = Path(path).name
+        refreshed = _do_refresh_blueprint(path)
+        if refreshed is None:
+            return  # GATE-GAP-1: told, and the view of the previous recipe is cleared: no "loaded" message
+        ctx_map, inc_map = refreshed
+        # UX-NOTIF-3: Data analysis recipe load notification — surface component count on data analysis recipe reload
+        data_analysis_recipe_name = Path(path).name
         n_components = len(ctx_map) if ctx_map else len(inc_map)
 
-        # BP-AUTOSAVE-1: restore draft ghost if SHA256 matches the manifest on disk
+        # BP-AUTOSAVE-1: restore draft ghost if SHA256 matches the data analysis recipe on disk
         draft = _read_bp_draft(_draft_dir, path)
         if draft and draft.get("logic_stack"):
             wrangle_studio.logic_stack.set(draft["logic_stack"])
@@ -891,7 +1015,7 @@ def define_server(input, output, session, *,
             _draft_save_time.set(saved_at)
             n_nodes = len(draft["logic_stack"])
             ui.notification_show(
-                f"Blueprint: {manifest_name} — draft restored "
+                f"Blueprint: {data_analysis_recipe_name} — draft restored "
                 f"({n_nodes} node(s), saved {saved_at})",
                 type="message",
                 duration=6,
@@ -899,7 +1023,7 @@ def define_server(input, output, session, *,
         else:
             wrangle_studio.logic_stack.set([])
             ui.notification_show(
-                f"Blueprint: {manifest_name} ({n_components} component(s))",
+                f"Blueprint: {data_analysis_recipe_name} ({n_components} component(s))",
                 type="message",
                 duration=4,
             )
@@ -913,9 +1037,9 @@ def define_server(input, output, session, *,
             if not node_id or str(node_id).startswith("INFO_"):
                 return
 
-            master_path = safe_input(input, "stored_manifest_selector", None)
+            master_path = safe_input(input, "stored_data_analysis_recipe_selector", None)
             if not master_path or not Path(master_path).exists():
-                ui.notification_show("⚠️ Select a Master Manifest first.", type="warning")
+                ui.notification_show("⚠️ Select a Master data analysis recipe first.", type="warning")
                 return
 
             inc_map = includes_map.get()
@@ -923,7 +1047,7 @@ def define_server(input, output, session, *,
             if not ctx_map:
                 inc_map = {}
                 raw_text = Path(master_path).read_text(encoding="utf-8")
-                for rel in re.findall(r"!include\s+['\"]([^'\"]+)['\"]", raw_text):
+                for rel in include_paths(raw_text):
                     abs_p = (Path(master_path).parent / rel).resolve()
                     if abs_p.exists():
                         inc_map[rel] = str(abs_p)
@@ -932,8 +1056,7 @@ def define_server(input, output, session, *,
                 component_ctx_map.set(ctx_map)
 
             _PRIORITY = {
-                "join": 0, "wrangling": 1, "plot_spec": 2,
-                "plot_wrangling": 3, "output_fields": 4, "input_fields": 5,
+                "join": 0, "wrangling": 1, "plot_spec": 2, "input_fields": 5,
             }
 
             best_rel: str | None = None
@@ -958,15 +1081,15 @@ def define_server(input, output, session, *,
             ui.notification_show(f"⚠️ Could not load node: {_e}", type="warning")
 
     @reactive.Effect
-    @reactive.event(input.btn_import_manifest)
-    def _handle_manifest_import():
+    @reactive.event(input.btn_import_data_analysis_recipe)
+    def _handle_data_analysis_recipe_import():
         """Write selected component to shared signal — _load_component_from_selection fires next.
 
-        BP-LINEAGE-NAV-1: btn_import_manifest no longer calls _do_load_component() directly.
+        BP-LINEAGE-NAV-1: btn_import_data_analysis_recipe no longer calls _do_load_component() directly.
         Both this effect and handle_lineage_node_click (wrangle_studio.py) write to
         selected_lineage_rel; _load_component_from_selection is the single call site.
         """
-        master_path = input.stored_manifest_selector()
+        master_path = input.stored_data_analysis_recipe_selector()
         selected    = input.dataset_pipeline_selector()
         if not master_path or not selected or selected_lineage_rel is None:
             return
@@ -977,7 +1100,7 @@ def define_server(input, output, session, *,
     def _load_component_from_selection():
         """Single call site for _do_load_component — watches the shared lineage signal.
 
-        Fires when either btn_import_manifest or a lineage rail click writes a new rel path.
+        Fires when either btn_import_data_analysis_recipe or a lineage rail click writes a new rel path.
         Reads master_path directly from input (no race: selected_lineage_rel carries the
         chosen rel, bypassing the async ui.update_select lag).
         """
@@ -986,7 +1109,7 @@ def define_server(input, output, session, *,
         rel = selected_lineage_rel.get()
         if not rel:
             return
-        master_path = safe_input(input, "stored_manifest_selector", None)
+        master_path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not master_path:
             return
         _do_load_component(
@@ -996,56 +1119,17 @@ def define_server(input, output, session, *,
         )
 
     @reactive.Effect
-    @reactive.event(input.btn_normalize_fields)
-    def _handle_normalize_fields():
-        """Normalize legacy {column: type} input_fields/output_fields in the active file."""
-        from app.assets.normalize_manifest_fields import normalize_file as _normalize_file
-
-        selected = safe_input(input, "dataset_pipeline_selector", None)
-        inc_map = includes_map.get()
-
-        if not selected or selected not in inc_map:
-            ui.notification_show(
-                "⚠️ No component file loaded. Import a blueprint component first.",
-                type="warning"
-            )
-            return
-
-        abs_path = Path(inc_map[selected])
-        changes, success, message = _normalize_file(abs_path, write=True)
-
-        if not success:
-            ui.notification_show(f"❌ Normalize failed: {message}", type="error")
-            return
-
-        if not changes:
-            ui.notification_show(f"ℹ️ {message}", type="message")
-            return
-
-        try:
-            raw_text = abs_path.read_text(encoding="utf-8")
-            file_content = yaml.safe_load(raw_text) or {}
-            in_fields = file_content.get("input_fields", []) \
-                if isinstance(file_content, dict) else []
-            out_fields = file_content.get("output_fields", []) \
-                if isinstance(file_content, dict) else []
-            wrangle_studio.active_fields.set({"input": in_fields, "output": out_fields})
-            wrangle_studio.active_raw_yaml.set(raw_text)
-        except Exception as e:
-            print(f"[_handle_normalize_fields] Reload failed after write: {e}")
-
-        ui.notification_show(f"✅ {message}", type="success")
-
-    @reactive.Effect
     @reactive.event(input.btn_upload_replace)
     def _handle_upload_replace():
-        file_info = input.manifest_uploader()
+        file_info = input.data_analysis_recipe_uploader()
         if not file_info:
             return
         try:
-            cfg = ConfigManager(file_info[0]["datapath"])
-            wrangling = cfg.raw_config.get("wrangling", {})
-            nodes = _parse_logic_to_nodes(wrangling, "Uploaded (Replace)")
+            raw, name = _load_upload_or_report(file_info)
+            if raw is None:
+                return
+            _warn_on_upload(raw, name)
+            nodes = _parse_logic_to_nodes(_upload_tiers(raw), "Uploaded (Replace)")
             wrangle_studio.logic_stack.set(nodes)
             ui.notification_show("✅ Stack Replaced.", type="success")
         except Exception as e:
@@ -1054,13 +1138,15 @@ def define_server(input, output, session, *,
     @reactive.Effect
     @reactive.event(input.btn_upload_append)
     def _handle_upload_append():
-        file_info = input.manifest_uploader()
+        file_info = input.data_analysis_recipe_uploader()
         if not file_info:
             return
         try:
-            cfg = ConfigManager(file_info[0]["datapath"])
-            wrangling = cfg.raw_config.get("wrangling", {})
-            new_nodes = _parse_logic_to_nodes(wrangling, "Uploaded (Append)")
+            raw, name = _load_upload_or_report(file_info)
+            if raw is None:
+                return
+            _warn_on_upload(raw, name)
+            new_nodes = _parse_logic_to_nodes(_upload_tiers(raw), "Uploaded (Append)")
             current_stack = wrangle_studio.logic_stack.get()
             wrangle_studio.logic_stack.set(current_stack + new_nodes)
             ui.notification_show(f"➕ Appended {len(new_nodes)} nodes.", type="success")
@@ -1069,11 +1155,11 @@ def define_server(input, output, session, *,
 
     @reactive.Effect
     @reactive.event(input.btn_save_internal)
-    def _handle_manifest_save_internal():
+    def _handle_data_analysis_recipe_save_internal():
         # BP-PLOT-COMMIT-1 (ADR-083 §8): write the LOADED component file in its native
         # shape — plot specs serialise mapping+layers; wrangling routes nodes to their
         # source tier. The legacy tier3 dump (which wiped tier1/tier2 of the master
-        # manifest) is removed: BLUEPRINT never authors T3 (ADR-082 §4).
+        # data analysis recipe) is removed: BLUEPRINT never authors T3 (ADR-082 §4).
         comp_path = wrangle_studio.active_component_path.get()
         if not comp_path:
             ui.notification_show(
@@ -1092,7 +1178,9 @@ def define_server(input, output, session, *,
         raw_text = wrangle_studio.active_raw_yaml.get()
 
         try:
-            content = _serialise_component_for_save(role, nodes, raw_text)
+            content = _serialise_component_for_save(
+                role, nodes, raw_text, info.get("tier"),
+                siblings={"tier1": info.get("tier1"), "tier2": info.get("tier2")}, file_name=Path(comp_path).name)
         except ValueError as ve:
             ui.notification_show(f"⚠️ {ve}", type="warning")
             return
@@ -1101,12 +1189,14 @@ def define_server(input, output, session, *,
             return
 
         try:
-            with open(comp_path, "w") as f:
-                yaml.dump(content, f, default_flow_style=False, sort_keys=False)
+            with open(comp_path, "w", encoding="utf-8") as f:
+                f.write(safe_dump_recipe(content))
             ui.notification_show(
                 f"✅ Saved to {Path(comp_path).name}", type="success")
         except OSError as e:
             ui.notification_show(f"❌ Save failed: {e}", type="error")
+            return
+        _tell_save_outcome()  # GATE-GAP-1: HOME's load gate runs again; the save itself is never blocked
 
     @reactive.Effect
     @reactive.event(input.btn_bp_apply_node)
@@ -1166,6 +1256,7 @@ def define_server(input, output, session, *,
 
         params_schema = ui_schema.get("params", {})
         new_params: dict = {}
+        form_errors: list = []
 
         for param_key, param_def in params_schema.items():
             widget_type = param_def.get("widget", "string")
@@ -1176,12 +1267,10 @@ def define_server(input, output, session, *,
                 if val is not None:
                     multi = param_def.get("multi", False)
                     if multi:
-                        new_params[param_key] = (
-                            val if isinstance(val, list) else [val]
-                        )
+                        new_params[param_key] = _plain_list(val)
                     else:
                         new_params[param_key] = (
-                            val[0] if isinstance(val, list) and val else val
+                            val[0] if isinstance(val, (list, tuple)) and val else val
                         )
             elif widget_type in ("expression", "string"):
                 val = safe_input(input, input_id, "")
@@ -1198,9 +1287,7 @@ def define_server(input, output, session, *,
                 val = safe_input(input, input_id, [] if multi else "")
                 if val:
                     if multi:
-                        new_params[param_key] = (
-                            val if isinstance(val, list) else [val]
-                        )
+                        new_params[param_key] = _plain_list(val)
                     else:
                         new_params[param_key] = val
             elif widget_type == "column_or_literal":
@@ -1214,7 +1301,7 @@ def define_server(input, output, session, *,
                     new_params[param_key] = val
 
             elif widget_type == "color":
-                # BP-COLOR-1/2: read composite color widget (includes project palette source)
+                # BP-COLOR-1/2: read composite color widget (includes deployment palette source)
                 mode_id = f"bp_form_{param_key}_mode"
                 top_mode = safe_input(input, mode_id, "literal")
                 if top_mode == "column":
@@ -1223,14 +1310,14 @@ def define_server(input, output, session, *,
                         new_params[param_key] = {"mode": "column", "column": col_val}
                 else:
                     lit_mode = safe_input(input, f"bp_form_{param_key}_lmode", "palette")
-                    if lit_mode == "project":
+                    if lit_mode == "deployment":
                         proj_val = safe_input(
-                            input, f"bp_form_{param_key}_project_palette", ""
+                            input, f"bp_form_{param_key}_deployment_palette", ""
                         )
                         new_params[param_key] = {
                             "mode": "literal",
-                            "literal_mode": "project",
-                            "project_palette": proj_val or "",
+                            "literal_mode": "deployment",
+                            "deployment_palette": proj_val or "",
                         }
                     elif lit_mode == "palette":
                         palette_val = safe_input(input, f"bp_form_{param_key}_palette", "")
@@ -1246,10 +1333,25 @@ def define_server(input, output, session, *,
                             "literal_mode": "custom",
                             "hex": hex_val or "#345beb",
                         }
+            elif widget_type in ("list", "mapping", "any"):
+                # Typed as one line of YAML; saved as a list or a mapping, never as the text (spec section 8, R1).
+                from blueprint_arch.widget_text import text_to_value
+                try:
+                    val = text_to_value(param_def, safe_input(input, input_id, ""))
+                except ValueError as err:
+                    form_errors.append(f"{param_def.get('label', param_key)}: {err}")
+                    continue
+                if val is not None:
+                    new_params[param_key] = val
             else:
                 val = safe_input(input, input_id, "")
                 if val:
                     new_params[param_key] = val
+
+        if form_errors:
+            ui.notification_show(
+                "Not applied. " + " | ".join(form_errors), type="error", duration=10)
+            return
 
         # No schema registered — preserve existing params
         if not params_schema:
@@ -1287,21 +1389,21 @@ def define_server(input, output, session, *,
 
     def _bundle_filename():
         try:
-            mp = wrangle_studio.active_manifest_path.get() or ""
+            mp = wrangle_studio.active_data_analysis_recipe_path.get() or ""
         except Exception:
             mp = ""
-        stem = Path(mp).stem if mp else "manifest"
+        stem = Path(mp).stem if mp else "data_analysis_recipe"
         return f"{stem}_bundle_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
 
     @render.download(filename=_bundle_filename)
-    def btn_download_manifest():
-        # BP-PLOT-COMMIT-1 (ADR-083 §8): emit the FULL multi-file manifest as a zip —
+    def btn_download_data_analysis_recipe():
+        # BP-PLOT-COMMIT-1 (ADR-083 §8): emit the FULL multi-file data analysis recipe as a zip —
         # the master .yaml plus its mirrored basename/ directory (all !include
-        # fragments: input_fields/, wrangling/, output_fields/, assembly/, plots/).
+        # fragments: input_fields/, wrangling/, assembly/, plots/).
         # Reflects the on-disk state, so the workflow is Save (commit fragment) ->
         # Download (bundle the tree). The old tier3 dump is removed.
-        master = (wrangle_studio.active_manifest_path.get()
-                  or safe_input(input, "stored_manifest_selector", None))
+        master = (wrangle_studio.active_data_analysis_recipe_path.get()
+                  or safe_input(input, "stored_data_analysis_recipe_selector", None))
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
             if master and Path(master).exists():
@@ -1321,14 +1423,16 @@ def define_server(input, output, session, *,
                     zf.write(Path(comp), arcname=Path(comp).name)
         yield buf.getvalue()
 
-    # ── BP-ESCAPE-1: YAML escape hatch Save (manifest_edit_enabled only) ──────
+    # ── BP-ESCAPE-1: YAML escape hatch Save (data_analysis_recipe_edit_enabled only) ──────
 
-    if bootloader.is_enabled("manifest_edit_enabled"):
+    if bootloader.is_enabled("data_analysis_recipe_edit_enabled"):
         @reactive.Effect
         @reactive.event(input.btn_bp_save_yaml)
         def _bp_save_yaml_hatch():
             """Re-parse edited YAML from the escape hatch and update active_raw_yaml."""
             raw = input.bp_yaml_raw_edit()
+            # ADR-079/ADR-094: clear any previous inline error at the start of each attempt.
+            wrangle_studio.inline_errors.set({**wrangle_studio.inline_errors.get(), "yaml_hatch": None})
             if not raw or not raw.strip():
                 ui.notification_show("YAML escape hatch is empty.", type="warning")
                 return
@@ -1340,31 +1444,34 @@ def define_server(input, output, session, *,
                     problem=f"YAML escape hatch parse error: {type(exc).__name__}: {exc}",
                     location="_bp_save_yaml_hatch()",
                     fix="Fix the YAML syntax error shown above. Common issues: wrong indentation, unquoted colons, missing closing brackets, or reserved word traps (e.g. 'on' must be quoted as 'on':).",
-                    who="manifest_author",
+                    who="data_analysis_recipe_author",
                     category="blueprint_edit",
                     surface="blueprint_inline",
                     severity="error",
                     evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:300]},
-                    reference="rules_manifest_structure.md §7",
+                    reference="rules_data_analysis_recipe_structure.md §7",
                 )
                 print(pe.format())
+                wrangle_studio.inline_errors.set(
+                    {**wrangle_studio.inline_errors.get(), "yaml_hatch": make_render_payload(pe)}
+                )
                 ui.notification_show(
                     f"YAML parse error: {exc}", type="error", duration=8
                 )
                 return
             wrangle_studio.active_raw_yaml.set(raw)
             wrangle_studio.data_ready_signal.set(wrangle_studio.data_ready_signal.get() + 1)
-            ui.notification_show("Manifest YAML updated and re-parsed.", type="message")
+            ui.notification_show("Data analysis recipe YAML updated and re-parsed.", type="message")
 
-    # ── BP-BRANCH-NODE-1: node-level lineage bifurcation (manifest_edit_enabled) ──
-    # Replaces the legacy Visual Fork (append-into-manifest). A branch splits one
+    # ── BP-BRANCH-NODE-1: node-level lineage bifurcation (data_analysis_recipe_edit_enabled) ──
+    # Replaces the legacy Visual Fork (append-into-data-analysis-recipe). A branch splits one
     # lineage at the selected node: shared upstream stays shared by !include
     # reference; the divergent downstream is written as new empty fragment files
     # wired into the master via fresh !include keys (ADR-082 Q3). Works WITH
-    # !include manifests — the master is edited by text-level insertion that
+    # !include data analysis recipes — the master is edited by text-level insertion that
     # leaves every existing !include tag untouched.
 
-    if bootloader.is_enabled("manifest_edit_enabled"):
+    if bootloader.is_enabled("data_analysis_recipe_edit_enabled"):
         _branch_plan: reactive.Value[dict] = reactive.Value({})
 
         def _yaml_parses_with_includes(text: str) -> tuple[bool, str]:
@@ -1388,11 +1495,11 @@ def define_server(input, output, session, *,
             if not plan or not plan.get("ok"):
                 return False, (plan or {}).get("error") or "No branch plan to write."
             master_path = (
-                (wrangle_studio.active_manifest_path.get() if wrangle_studio else "")
-                or safe_input(input, "stored_manifest_selector", None) or ""
+                (wrangle_studio.active_data_analysis_recipe_path.get() if wrangle_studio else "")
+                or safe_input(input, "stored_data_analysis_recipe_selector", None) or ""
             )
             if not master_path or not Path(master_path).exists():
-                return False, "No active manifest path."
+                return False, "No active data analysis recipe path."
 
             for frag in plan["fragments"]:
                 if Path(frag["abs_path"]).exists():
@@ -1419,7 +1526,8 @@ def define_server(input, output, session, *,
                     except OSError:
                         pass
                 return False, f"Write failed: {exc}"
-            return True, plan.get("summary") or "Branch written to manifest."
+            _tell_save_outcome()  # GATE-GAP-1: HOME's load gate runs again; the write itself is never blocked
+            return True, plan.get("summary") or "Branch written to data analysis recipe."
 
         @output
         @render.ui
@@ -1429,7 +1537,7 @@ def define_server(input, output, session, *,
             schema_id = info.get("schema_id", "")
             role = info.get("role", "")
             schema_type = info.get("schema_type", "")
-            branchable_roles = {"wrangling", "input_fields", "output_fields", "join", "plot_spec"}
+            branchable_roles = {"wrangling", "input_fields", "join", "plot_spec"}
             if not schema_id or role not in branchable_roles:
                 return ui.div(
                     ui.tags.small(
@@ -1539,8 +1647,8 @@ def define_server(input, output, session, *,
                 ui.notification_show("Enter a new branch ID first.", type="warning")
                 return
             master_path = (
-                (wrangle_studio.active_manifest_path.get() if wrangle_studio else "")
-                or safe_input(input, "stored_manifest_selector", None) or ""
+                (wrangle_studio.active_data_analysis_recipe_path.get() if wrangle_studio else "")
+                or safe_input(input, "stored_data_analysis_recipe_selector", None) or ""
             )
             plan = generate_branch_plan(master_path, schema_id, role, new_id)
             _branch_plan.set(plan)
@@ -1564,8 +1672,8 @@ def define_server(input, output, session, *,
                 _branch_plan.set({})
                 # Reload sibling map so the new branch node appears in the TubeMap.
                 master_path = (
-                    (wrangle_studio.active_manifest_path.get() if wrangle_studio else "")
-                    or safe_input(input, "stored_manifest_selector", None) or ""
+                    (wrangle_studio.active_data_analysis_recipe_path.get() if wrangle_studio else "")
+                    or safe_input(input, "stored_data_analysis_recipe_selector", None) or ""
                 )
                 try:
                     component_ctx_map.set(build_sibling_map(master_path))
@@ -1603,22 +1711,17 @@ def define_server(input, output, session, *,
 
     # ------------------------------------------------------------------
     # bp_plot_defaults_form_ui — VIZFAC-BLUEPRINT-FORM-1
-    # Shows editable plot_defaults for the active manifest (manifest root node).
+    # Shows editable plot_defaults for the active data analysis recipe (data analysis recipe root node).
     # Shown when no sub-component is selected (active_viz_id empty / None).
     # ------------------------------------------------------------------
-
-    # Allowed plot_defaults keys per rules_manifest_structure.md §10.
-    _PLOT_DEFAULT_KEYS = ["palette", "theme", "default_font_family",
-                          "facet_panel_spacing", "legend_position"]
-    _THEME_CHOICES = ["theme_light", "theme_bw", "theme_minimal",
-                      "theme_classic", "theme_dashboard"]
-    _LEGEND_CHOICES = ["right", "top", "bottom", "left", "none"]
 
     @output
     @render.ui
     def bp_plot_defaults_form_ui():
-        """Edit form for manifest-level plot_defaults (manifest root node). VIZFAC-BLUEPRINT-FORM-1."""
+        """Edit form for data analysis recipe-level plot_defaults (data analysis recipe root node). VIZFAC-BLUEPRINT-FORM-1."""
         # Only render when active_cfg is available and no sub-component is selected
+        if not blueprint_is_open(input, safe_input):
+            return ui.div()
         if active_cfg is None:
             return ui.div()
         active_id = wrangle_studio.active_viz_id.get() if wrangle_studio is not None else None
@@ -1632,26 +1735,13 @@ def define_server(input, output, session, *,
         except Exception:
             return ui.div()
 
-        palette_val = defaults.get("palette", "")
-        theme_val = defaults.get("theme", "theme_light")
-        font_val = defaults.get("default_font_family", "")
-        spacing_val = str(defaults.get("facet_panel_spacing", "0.05"))
-        legend_val = defaults.get("legend_position", "right")
+        shown = form_values(defaults)
 
         return ui.div(
-            ui.tags.small("Active manifest — plot_defaults", class_="text-muted d-block mb-2"),
-            ui.input_text("bp_pd_palette", "Palette", value=palette_val,
+            ui.tags.small("Active data analysis recipe — plot_defaults", class_="text-muted d-block mb-2"),
+            ui.input_text("bp_pd_palette", "Palette", value=shown["palette"],
                           placeholder="e.g. nvi_official or Blues"),
-            ui.input_select("bp_pd_theme", "Theme",
-                            choices={t: t for t in _THEME_CHOICES},
-                            selected=theme_val if theme_val in _THEME_CHOICES else "theme_light"),
-            ui.input_text("bp_pd_font", "Default font family", value=font_val,
-                          placeholder="e.g. Liberation Sans"),
-            ui.input_text("bp_pd_spacing", "Facet panel spacing", value=spacing_val,
-                          placeholder="0.05 – 1.0"),
-            ui.input_select("bp_pd_legend", "Legend position",
-                            choices={v: v for v in _LEGEND_CHOICES},
-                            selected=legend_val if legend_val in _LEGEND_CHOICES else "right"),
+            ui.input_select("bp_pd_theme", "Theme", choices=theme_choices(defaults), selected=shown["theme"]),
             ui.input_action_button("bp_pd_apply", "Apply to session",
                                    class_="btn-primary btn-sm w-100 mt-2"),
             ui.tags.small(
@@ -1664,7 +1754,7 @@ def define_server(input, output, session, *,
     @reactive.Effect
     @reactive.event(input.bp_pd_apply)
     def _bp_apply_plot_defaults():
-        """Write bp_plot_defaults form values into the active manifest raw_config (session-only)."""
+        """Write bp_plot_defaults form values into the active data analysis recipe raw_config (session-only)."""
         if active_cfg is None:
             return
         try:
@@ -1672,32 +1762,17 @@ def define_server(input, output, session, *,
         except Exception:
             return
         try:
-            palette = (getattr(input, "bp_pd_palette")() or "").strip()
-            theme = (getattr(input, "bp_pd_theme")() or "theme_light").strip()
-            font = (getattr(input, "bp_pd_font")() or "").strip()
-            spacing_raw = (getattr(input, "bp_pd_spacing")() or "0.05").strip()
-            legend = (getattr(input, "bp_pd_legend")() or "right").strip()
+            palette = getattr(input, "bp_pd_palette")() or ""
+            theme = getattr(input, "bp_pd_theme")() or ""
         except Exception:
             return
 
-        try:
-            spacing = float(spacing_raw)
-        except (ValueError, TypeError):
-            spacing = 0.05
-
-        new_defaults: dict = {}
-        if palette:
-            new_defaults["palette"] = palette
-        if theme:
-            new_defaults["theme"] = theme
-        if font:
-            new_defaults["default_font_family"] = font
-        if spacing != 0.05 or "facet_panel_spacing" in (cfg.raw_config.get("plot_defaults") or {}):
-            new_defaults["facet_panel_spacing"] = spacing
-        if legend and legend != "right":
-            new_defaults["legend_position"] = legend
-
-        cfg.raw_config["plot_defaults"] = new_defaults
+        # WHY: the form shows two keys; every other part of the block (the seed, the layers) is kept as it was.
+        new_defaults = merged_plot_defaults(cfg.raw_config.get("plot_defaults"), palette, theme)
+        if new_defaults:
+            cfg.raw_config["plot_defaults"] = new_defaults
+        else:
+            cfg.raw_config.pop("plot_defaults", None)
         ui.notification_show("plot_defaults updated for this session.", type="message", duration=3)
 
     @output
@@ -1727,7 +1802,7 @@ def define_server(input, output, session, *,
         if not conversation:
             log_content = ui.div(
                 ui.p("Ask me about actions, components, or field contracts "
-                     "for the active manifest.",
+                     "for the active data analysis recipe.",
                      class_="text-muted small fst-italic p-2 mb-0"),
                 class_="bp-agent-log-empty"
             )
@@ -1784,7 +1859,7 @@ def define_server(input, output, session, *,
             instructions_file = agent_cfg.get("instructions_file")
             if not instructions_file:
                 raise ValueError(
-                    "blueprint_agent.instructions_file is required in the persona template "
+                    "blueprint_agent.instructions_file is required in the app features file "
                     "when blueprint_agent_enabled=True."
                 )
             system_prompt = build_system_prompt(instructions_file)
@@ -1844,7 +1919,7 @@ def define_server(input, output, session, *,
     # ══════════════════════════════════════════════════════════════════════
     # BP-JOINT-1 (ADR-082 Q5) — Joint Designer pane
     # Left + right ingredient schemas side-by-side with a live, real-data
-    # key-match preview; emits a canonical `join` recipe step into logic_stack.
+    # key-match preview; emits a canonical `join` step into logic_stack.
     # ══════════════════════════════════════════════════════════════════════
 
     # Last computed key-match result (+ meta), rendered by joint_preview_ui.
@@ -1884,7 +1959,7 @@ def define_server(input, output, session, *,
         out = {}
         for sid, entry in reg.items():
             stype = (entry.get("schema_type") or "").lower()
-            if stype in ("join_manifests", "join", "plots", "plot_spec"):
+            if stype in ("joins", "join", "plots", "plot_spec"):
                 continue
             try:
                 fields = resolve_fields_for_schema(sid, ctx, inc)
@@ -1897,9 +1972,9 @@ def define_server(input, output, session, *,
 
     @reactive.Effect
     def _jd_populate_ingredients():
-        """Populate ingredient selects from the active manifest's schemas.
+        """Populate ingredient selects from the active data analysis recipe's schemas.
 
-        Depends only on schema_registry / ctx_map (changes on manifest import) —
+        Depends only on schema_registry / ctx_map (changes on data analysis recipe import) —
         never on the ingredient inputs, so user picks are not clobbered.
         """
         ings = list(_jd_ingredients().keys())
@@ -1918,7 +1993,7 @@ def define_server(input, output, session, *,
         wrangle_studio.joint_request.get()
         if not _jd_ingredients():
             return ui.div(
-                "Import a manifest with at least one data source to design a join.",
+                "Import a data analysis recipe with at least one data source to design a join.",
                 class_="ultra-small text-muted fst-italic")
         if edit_idx is not None:
             return ui.div(
@@ -2013,7 +2088,7 @@ def define_server(input, output, session, *,
         if not (0 <= idx < len(stack)):
             return
         node = stack[idx]
-        if node.get("action") not in ("join", "join_filter"):
+        if node.get("action") != JOIN:
             return
         params = node.get("params", {})
         parsed = parse_join_step(params)
@@ -2038,28 +2113,19 @@ def define_server(input, output, session, *,
         joint_preview.set(None)
         ui.update_navs("architect_internal_tabs", selected="joint_designer")
 
-    def _jd_extract_keys(project_id, ingredient_id, keys):
-        """Materialise an ingredient and return (rows, dtypes) for its key columns.
-
-        rows: list of String-cast key tuples (mirrors how the assembler joins).
-        dtypes: original polars dtype names, key-aligned.
-        Raises on materialisation / missing-column errors (caller surfaces them).
-        """
-        anchor_dir = bootloader.get_location("user_sessions") / "anchors"
+    def _jd_materialise(data_analysis_recipe_id, ingredient_id):
+        """Materialise an ingredient (Tier 1) and return (LazyFrame, {column: dtype name}), types as they are."""
+        anchor_dir = bootloader.get_app_folder("tables")
         anchor_dir.mkdir(parents=True, exist_ok=True)
-        out_p = anchor_dir / f"_jd_{ingredient_id}.parquet"
+        out_p = tier1_path_for(anchor_dir, data_analysis_recipe_id, f"_jd_{ingredient_id}")
         orchestrator.materialize_tier1(
-            project_id=project_id, collection_id=ingredient_id, output_path=out_p)
+            data_analysis_recipe_id=data_analysis_recipe_id, collection_id=ingredient_id, output_path=out_p, on_inputs_changed=tell_inputs_changed)
         lf = pl.scan_parquet(out_p)
-        schema = lf.collect_schema()
-        missing = [k for k in keys if k not in schema.names()]
-        if missing:
-            raise ValueError(
-                f"Ingredient '{ingredient_id}' has no column(s): {', '.join(missing)}")
-        dtypes = [str(schema[k]) for k in keys]
-        rows = (lf.select([pl.col(k).cast(pl.String) for k in keys])
-                  .unique().collect().rows())
-        return rows, dtypes
+        return lf, {name: str(dtype) for name, dtype in lf.collect_schema().items()}
+
+    def _jd_key_rows(lf, keys):
+        """Distinct key tuples as the table holds them (no cast: the build does not cast either)."""
+        return lf.select([pl.col(k) for k in keys]).unique().collect().rows()
 
     @reactive.Effect
     @reactive.event(input.btn_joint_preview)
@@ -2081,28 +2147,19 @@ def define_server(input, output, session, *,
                 f"{len(right_keys)} right. Pick an equal number on each side.")})
             return
 
-        manifest_path = wrangle_studio.active_manifest_path.get()
-        if not manifest_path:
-            joint_preview.set({"error": "No active manifest — import one first."})
+        data_analysis_recipe_path = wrangle_studio.active_data_analysis_recipe_path.get()
+        if not data_analysis_recipe_path:
+            joint_preview.set({"error": "No active data analysis recipe — import one first."})
             return
-        project_id = Path(manifest_path).stem
+        data_analysis_recipe_id = Path(data_analysis_recipe_path).stem
 
-        try:
-            with ui.Progress(min=0, max=2) as p:
-                p.set(0, message=f"Materialising {left_ing}…")
-                left_rows, left_dtypes = _jd_extract_keys(
-                    project_id, left_ing, left_keys)
-                p.set(1, message=f"Materialising {right_ing}…")
-                right_rows, right_dtypes = _jd_extract_keys(
-                    project_id, right_ing, right_keys)
-            stats = compute_key_match(
-                left_rows, right_rows, left_dtypes, right_dtypes)
-            stats["error"] = None
-            stats["_meta"] = {"left_ing": left_ing, "right_ing": right_ing,
-                              "left_keys": left_keys, "right_keys": right_keys}
-            joint_preview.set(stats)
-        except Exception as exc:
-            joint_preview.set({"error": f"Preview failed: {exc}"})
+        with ui.Progress(min=0, max=2) as p:
+            def _materialise(ingredient_id):
+                p.set(0, message=f"Materialising {ingredient_id}…")
+                return _jd_materialise(data_analysis_recipe_id, ingredient_id)
+
+            joint_preview.set(safe_join_preview(
+                _materialise, _jd_key_rows, left_ing, right_ing, left_keys, right_keys))
 
     @output
     @render.ui
@@ -2116,9 +2173,13 @@ def define_server(input, output, session, *,
             return ui.div(r["error"], class_="ultra-small",
                           style=("background:#ffe0e0;color:#d62828;padding:8px 10px;"
                                  "border-radius:4px;"))
-        if not r.get("arity_ok"):
+        verdict = r["verdict"]
+        if not verdict["ok"]:
+            # Same verdict as the build: the join would fail, so no overlap is shown.
             return ui.div(
-                "Key arity mismatch — select an equal number of keys on each side.",
+                ui.tags.strong("This join cannot be built."),
+                ui.div(verdict["problem"], style="font-size:0.72rem;margin-top:4px;"),
+                ui.div(ui.tags.strong(fix_prefix(verdict["fix"])), verdict["fix"], style="font-size:0.72rem;margin-top:4px;"),
                 class_="ultra-small",
                 style=("background:#ffe0e0;color:#d62828;padding:8px 10px;"
                        "border-radius:4px;"))
@@ -2133,12 +2194,9 @@ def define_server(input, output, session, *,
             bg, fg = "#ffe0e0", "#d62828"
 
         dtype_rows = [
-            ui.tags.li(
-                f"{p['left_key_dtype']} ↔ {p['right_key_dtype']}: "
-                + ("compatible" if p["family_match"] else "DIFFERENT family — "
-                   "values may not align (e.g. Float64 '2022.0' vs Int64 '2022')"),
-                style="font-size:0.7rem;")
-            for p in r.get("dtype_pairs", [])
+            ui.tags.li(f"{p['left_type']} = {p['right_type']}: same type",
+                       style="font-size:0.7rem;")
+            for p in verdict["type_pairs"]
         ]
         samp_left = r.get("left_only_sample", [])
         samp_right = r.get("right_only_sample", [])
@@ -2159,8 +2217,8 @@ def define_server(input, output, session, *,
                 ui.tags.li(f"Left-only (dropped by inner join): {r['left_only']}  ·  "
                            f"Right-only: {r['right_only']}",
                            style="font-size:0.72rem;"),
-                ui.tags.li([ui.tags.span("dtype compatibility:"), ui.tags.ul(*dtype_rows)]
-                           if dtype_rows else "dtype compatibility: —",
+                ui.tags.li([ui.tags.span("key types:"), ui.tags.ul(*dtype_rows)]
+                           if dtype_rows else "key types: —",
                            style="font-size:0.72rem;"),
                 ui.tags.li(f"Sample left-only: {_fmt_sample(samp_left)}",
                            style="font-size:0.7rem;color:#6c757d;"),
@@ -2202,7 +2260,7 @@ def define_server(input, output, session, *,
                                comment=comment)
         params = {k: v for k, v in step.items()
                   if k not in ("action", "comment")}
-        node = {"action": "join", "params": params, "comment": comment}
+        node = {"action": JOIN, "params": params, "comment": comment}
 
         _snapshot_state()
         stack = wrangle_studio.logic_stack.get().copy()
@@ -2228,14 +2286,14 @@ def define_server(input, output, session, *,
     def bp_groups_inventory_ui():
         """Inventory of analysis_groups/plots with CRUD affordances."""
         _groups_refresh.get()   # reactive dependency — re-render after mutations
-        path = safe_input(input, "stored_manifest_selector", None)
+        path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path or not Path(path).exists():
-            return ui.div("Load a manifest first.",
+            return ui.div("Load a data analysis recipe first.",
                           class_="ultra-small text-muted p-2")
         try:
             groups = list_groups_plots(path)
         except Exception as e:
-            return ui.div(f"Error reading manifest: {e}",
+            return ui.div(f"Error reading data analysis recipe: {e}",
                           style="font-size:0.72rem;color:#d62828;padding:8px;")
 
         def _btn(label: str, action: str, style: str = "") -> ui.Tag:
@@ -2252,14 +2310,13 @@ def define_server(input, output, session, *,
 
         group_cards = []
         for grp_id, grp in (groups or {}).items():
-            grp_label = (grp.get("label", grp_id)
+            grp_label = (grp.get("ui_label", grp_id)
                          if isinstance(grp, dict) else grp_id)
             plots = grp.get("plots", {}) if isinstance(grp, dict) else {}
 
             plot_rows = []
             for pid, pspec in (plots or {}).items():
-                plabel = (pspec.get("label", pid)
-                          if isinstance(pspec, dict) else pid)
+                plabel = plot_ui_label(path, pspec, pid)
                 plot_rows.append(
                     ui.div(
                         ui.span(plabel,
@@ -2315,7 +2372,7 @@ def define_server(input, output, session, *,
         raw = safe_input(input, "bp_grp_action", None)
         if not raw:
             return
-        path = safe_input(input, "stored_manifest_selector", None)
+        path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path or not Path(path).exists():
             return
 
@@ -2350,7 +2407,7 @@ def define_server(input, output, session, *,
                 rest = raw[len("move:"):]
                 from_grp, pid = rest.split("/", 1)
                 groups = list_groups_plots(path)
-                other = {g: (groups[g].get("label", g)
+                other = {g: (groups[g].get("ui_label", g)
                              if isinstance(groups[g], dict) else g)
                          for g in groups if g != from_grp}
                 if not other:
@@ -2397,7 +2454,7 @@ def define_server(input, output, session, *,
     @reactive.event(input.btn_bp_create_group)
     def _handle_create_group_btn():
         """Open modal to create a new analysis group."""
-        path = safe_input(input, "stored_manifest_selector", None)
+        path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path:
             return
         _grp_modal_ctx.set({"path": path})
@@ -2467,18 +2524,18 @@ def define_server(input, output, session, *,
             _do_refresh_blueprint(path)
 
     # ══════════════════════════════════════════════════════════════════════
-    # BP-META-1 — Manifest info: block form (ADR-082 Q7)
-    # Reads/writes the top-level info: dict in the master manifest.
-    # Edit mode requires manifest_edit_enabled; read-only view always shown.
+    # BP-META-1 — Data analysis recipe info: block form (ADR-082 Q7)
+    # Reads/writes the top-level info: dict in the master data analysis recipe.
+    # Edit mode requires data_analysis_recipe_edit_enabled; read-only view always shown.
     # ══════════════════════════════════════════════════════════════════════
 
     @output
     @render.ui
     def bp_meta_form_ui():
-        """Read/edit form for manifest info: block. BP-META-1."""
-        path = safe_input(input, "stored_manifest_selector", None)
+        """Read/edit form for data analysis recipe info: block. BP-META-1."""
+        path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path or not Path(path).exists():
-            return ui.div("Load a manifest first.", class_="ultra-small text-muted p-2")
+            return ui.div("Load a data analysis recipe first.", class_="ultra-small text-muted p-2")
         try:
             with open(path, encoding="utf-8") as f:
                 raw = yaml.load(f, Loader=_IncludeLoader) or {}
@@ -2486,9 +2543,9 @@ def define_server(input, output, session, *,
             return ui.div(f"Error: {e}", style="font-size:0.72rem;color:#d62828;padding:8px;")
 
         info = raw.get("info") or {}
-        can_edit = bootloader.is_enabled("manifest_edit_enabled")
+        can_edit = bootloader.is_enabled("data_analysis_recipe_edit_enabled")
 
-        name_val    = info.get("name", "")
+        name_val    = info.get("ui_label", "")
         desc_val    = info.get("description", "")
         author_val  = info.get("author", "")
         version_val = info.get("version", "")
@@ -2527,7 +2584,7 @@ def define_server(input, output, session, *,
                           placeholder="e.g. 1.0.0"),
             ui.input_text("bp_meta_tags", "Tags (comma-separated)", value=tags_val,
                           placeholder="e.g. amr, salmonella, surveillance"),
-            ui.input_action_button("btn_bp_meta_save", "Save to manifest",
+            ui.input_action_button("btn_bp_meta_save", "Save to data analysis recipe",
                                    class_="btn-primary btn-sm w-100 mt-2"),
             class_="p-2",
         )
@@ -2535,10 +2592,10 @@ def define_server(input, output, session, *,
     @reactive.Effect
     @reactive.event(input.btn_bp_meta_save)
     def _handle_meta_save():
-        """Write info: block back to the manifest file on disk. BP-META-1."""
-        path = safe_input(input, "stored_manifest_selector", None)
+        """Write info: block back to the data analysis recipe file on disk. BP-META-1."""
+        path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path or not Path(path).exists():
-            ui.notification_show("No manifest loaded.", type="warning")
+            ui.notification_show("No data analysis recipe loaded.", type="warning")
             return
         try:
             with open(path, encoding="utf-8") as f:
@@ -2556,7 +2613,7 @@ def define_server(input, output, session, *,
 
         info: dict = raw.get("info") or {}
         if name:
-            info["name"] = name
+            info["ui_label"] = name
         if desc:
             info["description"] = desc
         if author:
@@ -2570,37 +2627,39 @@ def define_server(input, output, session, *,
             with open(path, "w", encoding="utf-8") as f:
                 yaml.dump(raw, f, Dumper=_IncludeDumper,
                           default_flow_style=False, sort_keys=False, allow_unicode=True)
-            ui.notification_show("Manifest info saved.", type="message")
+            ui.notification_show("Data analysis recipe info saved.", type="message")
         except Exception as e:
             ui.notification_show(f"Save error: {e}", type="error")
+            return
+        _tell_save_outcome()  # GATE-GAP-1: HOME's load gate runs again; the save itself is never blocked
 
     # ══════════════════════════════════════════════════════════════════════
-    # BP-NEW-1 — Create new manifest from scratch (ADR-082 Q2)
-    # Writes a minimal YAML stub to config/manifests/pipelines/ and
-    # refreshes the manifest selector so the user can start editing.
+    # BP-NEW-1 — Create new data analysis recipe from scratch (ADR-082 Q2)
+    # Writes a minimal YAML stub to config/data_analysis_recipes/pipelines/ and
+    # refreshes the data analysis recipe selector so the user can start editing.
     # ══════════════════════════════════════════════════════════════════════
 
     _SLUG_RE_NEW = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 
     @reactive.Effect
-    @reactive.event(input.btn_bp_new_manifest)
-    def _handle_new_manifest_btn():
-        """Open the new-manifest modal. BP-NEW-1."""
+    @reactive.event(input.btn_bp_new_data_analysis_recipe)
+    def _handle_new_data_analysis_recipe_btn():
+        """Open the new-data analysis recipe modal. BP-NEW-1."""
         ui.modal_show(
             ui.modal(
-                ui.input_text("bp_new_slug", "Manifest ID (snake_case)",
+                ui.input_text("bp_new_slug", "Data analysis recipe ID (snake_case)",
                               placeholder="e.g. my_analysis_v2"),
-                ui.input_text("bp_new_display_name", "Display name",
+                ui.input_text("bp_new_ui_label", "Name shown in the app (ui_label)",
                               placeholder="e.g. My Analysis V2"),
                 ui.input_text_area("bp_new_desc", "Description (optional)",
-                                   rows=2, placeholder="What this manifest analyses"),
+                                   rows=2, placeholder="What this data analysis recipe analyses"),
                 ui.input_text("bp_new_author", "Author (optional)",
                               placeholder="Your name or team"),
                 ui.tags.small(
-                    "Creates a minimal manifest stub in config/manifests/pipelines/.",
+                    "Creates a minimal data analysis recipe stub in config/data_analysis_recipes/pipelines/.",
                     class_="text-muted d-block mt-1",
                 ),
-                title="Create New Manifest",
+                title="Create new data analysis recipe",
                 footer=ui.div(
                     ui.input_action_button("btn_bp_new_submit", "Create",
                                            class_="btn-primary btn-sm"),
@@ -2613,72 +2672,58 @@ def define_server(input, output, session, *,
 
     @reactive.Effect
     @reactive.event(input.btn_bp_new_cancel)
-    def _handle_new_manifest_cancel():
+    def _handle_new_data_analysis_recipe_cancel():
         ui.modal_remove()
 
     @reactive.Effect
     @reactive.event(input.btn_bp_new_submit)
-    def _handle_new_manifest_submit():
-        """Write minimal manifest stub and refresh the selector. BP-NEW-1."""
+    def _handle_new_data_analysis_recipe_submit():
+        """Write minimal data analysis recipe stub and refresh the selector. BP-NEW-1."""
         slug = (safe_input(input, "bp_new_slug", "") or "").strip()
         if not slug or not _SLUG_RE_NEW.match(slug):
             ui.notification_show(
-                "Manifest ID must be snake_case (letters/digits/underscores, "
+                "Data analysis recipe ID must be snake_case (letters/digits/underscores, "
                 "start with letter or underscore).",
                 type="warning",
             )
             return
 
-        config_dir = Path("config/manifests/pipelines")
+        config_dir = Path("config/data_analysis_recipes/pipelines")
         config_dir.mkdir(parents=True, exist_ok=True)
         dest = config_dir / f"{slug}.yaml"
         if dest.exists():
             ui.notification_show(
-                f"Manifest '{slug}.yaml' already exists. Choose a different ID.",
+                f"Data analysis recipe '{slug}.yaml' already exists. Choose a different ID.",
                 type="warning",
             )
             return
 
-        display_name = (safe_input(input, "bp_new_display_name", "") or slug).strip()
+        ui_label = (safe_input(input, "bp_new_ui_label", "") or slug).strip()
         desc    = (safe_input(input, "bp_new_desc", "") or "").strip()
         author  = (safe_input(input, "bp_new_author", "") or "").strip()
         today   = datetime.now().strftime("%Y-%m-%d")
 
-        stub: dict = {
-            "info": {
-                "name": display_name,
-                "description": desc or "",
-                "author": author or "",
-                "version": "1.0.0",
-                "created": today,
-                "tags": [],
-            },
-            "data_schemas": {},
-            "join_manifests": {},
-            "analysis_groups": {},
-        }
-
+        # a draft in recipe format 1 (id, spec_version, engines, info.ui_label); the pure part is new_recipe_draft
         try:
-            with open(dest, "w", encoding="utf-8") as f:
-                yaml.dump(stub, f, default_flow_style=False,
-                          sort_keys=False, allow_unicode=True)
+            write_recipe(dest, new_recipe_draft(
+                slug, ui_label, description=desc, author=author, created=today))
         except Exception as e:
             ui.notification_show(f"Create error: {e}", type="error")
             return
 
         ui.modal_remove()
 
-        # Refresh the selector and select the new manifest
+        # Refresh the selector and select the new data analysis recipe
         all_yamls = sorted(config_dir.glob("*.yaml"))
-        choices = [str(p) for p in all_yamls]
-        ui.update_select("stored_manifest_selector",
+        choices = {str(p): p.stem for p in all_yamls}
+        ui.update_select("stored_data_analysis_recipe_selector",
                          choices=choices,
                          selected=str(dest))
-        ui.notification_show(f"Manifest '{slug}.yaml' created.", type="message")
+        ui.notification_show(f"Data analysis recipe '{slug}.yaml' created.", type="message")
 
     # ══════════════════════════════════════════════════════════════════════
-    # BP-VALIDATE-1 — Inline manifest coherence validation (ADR-082 Q16)
-    # Runs scripts/audit_manifest_coherence.py as a subprocess and surfaces
+    # BP-VALIDATE-1 — Inline data analysis recipe coherence validation (ADR-082 Q16)
+    # Runs scripts/audit_data_analysis_recipe_coherence.py as a subprocess and surfaces
     # the result (PASS/FAIL + per-check counts) in the Blueprint sidebar.
     # The validator is a static check: no assembler, no data materialization.
     # ══════════════════════════════════════════════════════════════════════
@@ -2686,10 +2731,10 @@ def define_server(input, output, session, *,
     @output
     @render.ui
     def bp_validate_ui():
-        """Manifest coherence validation panel. BP-VALIDATE-1."""
-        path = safe_input(input, "stored_manifest_selector", None)
+        """Data analysis recipe coherence validation panel. BP-VALIDATE-1."""
+        path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path or not Path(path).exists():
-            return ui.div("Load a manifest first.", class_="ultra-small text-muted p-2")
+            return ui.div("Load a data analysis recipe first.", class_="ultra-small text-muted p-2")
 
         result = _validate_result.get()
         btn = ui.input_action_button(
@@ -2699,6 +2744,19 @@ def define_server(input, output, session, *,
 
         if result is None:
             return ui.div(btn, class_="p-2")
+
+        if result.get("could_not_run"):
+            return ui.div(
+                ui.div(
+                    ui.tags.strong("Validation could not run"),
+                    ui.tags.div(result["could_not_run"], style="font-size:0.72rem;margin-top:4px;"),
+                    style=("font-size:0.8rem;background:#fff3cd;color:#856404;border-radius:4px;"
+                           "padding:4px 8px;margin-bottom:6px;"),
+                ),
+                ui.tags.small(result.get("data_analysis_recipe_name", ""), class_="text-muted d-block mt-1 mb-2"),
+                btn,
+                class_="p-2",
+            )
 
         passed = result.get("pass", False)
         status_color = "#0b6358" if passed else "#d62828"
@@ -2716,6 +2774,29 @@ def define_server(input, output, session, *,
             for label, ok, count in checks
         ]
 
+        # Data-vs-contract problems get their own detail list (location + tip) — a count alone
+        # is not actionable; the scientist needs to know *which* column and what to do about it.
+        data_problems = result.get("data_problems", [])
+        detail_rows = [
+            ui.tags.div(
+                ui.tags.div(p["location"], style="font-size:0.72rem;font-weight:600;color:#d62828;"),
+                ui.tags.div(p["problem"], style="font-size:0.72rem;"),
+                ui.tags.div(p["tip"], style="font-size:0.72rem;color:#6c757d;") if p.get("tip") else None,
+                style="margin:2px 0 6px 0;padding:4px 6px;background:#fff3cd;border-radius:3px;",
+            )
+            for p in data_problems
+        ]
+
+        # Advice (J12, J13) never changes PASS or FAIL: it says what a choice of the recipe does to the result.
+        advice_rows = [
+            ui.tags.div(
+                ui.tags.div(heading, style="font-size:0.72rem;font-weight:600;"),
+                ui.tags.div(text, style="font-size:0.72rem;"),
+                style="margin:2px 0 6px 0;padding:4px 6px;background:#fff3cd;border-radius:3px;",
+            )
+            for heading, text in validate_advice_entries(result.get("advice_problems", []))
+        ]
+
         return ui.div(
             ui.div(
                 ui.tags.strong(status_label),
@@ -2723,8 +2804,10 @@ def define_server(input, output, session, *,
                        "border-radius:4px;padding:4px 8px;margin-bottom:6px;"),
             ),
             *check_rows,
+            *detail_rows,
+            *advice_rows,
             ui.tags.small(
-                result.get("manifest_name", ""),
+                result.get("data_analysis_recipe_name", ""),
                 class_="text-muted d-block mt-1 mb-2",
             ),
             btn,
@@ -2734,27 +2817,56 @@ def define_server(input, output, session, *,
     @reactive.Effect
     @reactive.event(input.btn_bp_validate)
     def _handle_validate():
-        """Run audit_manifest_coherence.py and parse result into _validate_result. BP-VALIDATE-1."""
-        path = safe_input(input, "stored_manifest_selector", None)
+        """Three checks, merged into _validate_result. BP-VALIDATE-1 / VALIDATE-UI-1 / issue #53.
+
+        They catch different things, and all three are needed to not pass something broken:
+        - validate_data_analysis_recipe() loads the recipe through the REAL engine
+          (ConfigManager, SystemExit caught per ADR-094) — this is the one that enforces the
+          *current* structural rules as the engine actually enforces them: id == file name
+          (ADR-092), the tiered-wrangling mandate (flat list rejection,
+          LEGACY-FLAT-WRANGLING-1), and anything else ConfigManager/DataWrangler reject at
+          load time. This check did not exist here before #53 — Validate could PASS a
+          recipe HOME's own load gate would refuse outright.
+        - the audit_data_analysis_recipe_coherence.py subprocess checks shape the engine
+          does NOT raise on, only silently mishandles: unregistered action/component names,
+          join key symmetry, the deprecated factory_id key (ADR-083) — without touching any
+          data file (--skip-tsv).
+        - validate_data_analysis_recipe_data reads the real data and checks it against the
+          declared contract (input_fields/output_fields) — the only check that would catch a
+          renamed column, which the engine otherwise skips silently
+          (rules_agent_role_bioscientist.md §3-A "Silent Skip Warning").
+
+        None of the three supersedes the others: a recipe can pass the engine load and still
+        reference an unregistered action (engine skips it silently, it never raises), or pass
+        the static checks and still fail to load (e.g. a flat wrangling list — the static
+        script never calls ConfigManager, so it cannot see that rejection).
+        """
+        path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path or not Path(path).exists():
-            ui.notification_show("No manifest loaded.", type="warning")
+            ui.notification_show("No data analysis recipe loaded.", type="warning")
             return
 
+        # Check 1 — the real engine load path (ADR-092, ADR-094, LEGACY-FLAT-WRANGLING-1, ...).
         try:
-            proc = subprocess.run(
-                [".venv/bin/python", "scripts/audit_manifest_coherence.py",
-                 "--manifest", path, "--skip-tsv"],
-                capture_output=True, text=True, timeout=30,
-            )
-            stdout = proc.stdout or ""
+            recipe_rule_problems = validate_data_analysis_recipe(path)
         except Exception as e:
-            _validate_result.set({"pass": False, "checks": [], "manifest_name": path,
-                                   "raw_text": str(e)})
-            ui.notification_show(f"Validation error: {e}", type="error")
+            recipe_rule_problems = []
+            ui.notification_show(f"Recipe-rules check could not run: {e}", type="warning", duration=8)
+            recipe_rule_check_failed = True
+        else:
+            recipe_rule_check_failed = False
+
+        # Check 2 — static structural checks the engine does not raise on (child process, D-0050: if it cannot
+        # run, the panel says so; it is not shown as a failed recipe).
+        try:
+            stdout = run_structure_check(path)
+        except StructureCheckError as e:
+            _validate_result.set(could_not_run_result(path, e))
+            ui.notification_show(str(e), type="error", duration=15)
             return
 
         # Parse pass/fail and violation counts from the markdown output
-        passed = "## Result: ✅ PASS" in stdout
+        structure_passed = "## Result: ✅ PASS" in stdout
 
         def _count(label: str) -> tuple[str, bool, int]:
             for line in stdout.splitlines():
@@ -2767,17 +2879,44 @@ def define_server(input, output, session, *,
             return label, True, 0
 
         checks = [
+            ("recipe rules (ADR-092/094)", not recipe_rule_problems and not recipe_rule_check_failed,
+             len(recipe_rule_problems)),
             _count("Parse errors"),
             _count("invalid action names"),
             _count("invalid component names"),
             _count("join key violations"),
+            _count("factory_id key"),
         ]
+
+        # Check 3 — data vs. the declared contract.
+        try:
+            data_problems = validate_data_analysis_recipe_data(
+                path, bootloader.get_location("raw_data"), data_lookup=bootloader.data_lookup,
+                imports_dir=bootloader.get_imports_dir(),
+            )
+        except Exception as e:
+            data_problems = []
+            checks.append(("data vs contract", False, 1))
+            ui.notification_show(f"Data-contract check could not run: {e}", type="warning", duration=8)
+        else:
+            checks.append(("data vs contract", len(data_problems) == 0, len(data_problems)))
+
+        passed = structure_passed and not data_problems and not recipe_rule_problems and not recipe_rule_check_failed
+        try:
+            advice_problems = [{"location": a.location, "problem": a.problem, "tip": a.tip} for a in checker_advices(path)]
+        except Exception as e:
+            advice_problems = [{"location": "check", "problem": f"the advices could not be read: {e}", "tip": None}]
 
         _validate_result.set({
             "pass": passed,
             "checks": checks,
-            "manifest_name": Path(path).name,
+            "data_analysis_recipe_name": Path(path).name,
             "raw_text": stdout,
+            "data_problems": [
+                {"location": p.location, "problem": p.problem, "tip": p.tip}
+                for p in (recipe_rule_problems + data_problems)
+            ],
+            "advice_problems": advice_problems,
         })
         status = "PASS" if passed else "FAIL"
         ui.notification_show(f"Validation {status}: {Path(path).name}", type="message")
@@ -2794,3 +2933,15 @@ def define_server(input, output, session, *,
             class_="text-muted d-block",
             style="font-size:0.65rem;padding:2px 4px;",
         )
+
+    @output
+    @render.ui
+    def bp_import_error_ui():
+        """Inline 'blueprint_inline' surface for component/recipe import failures
+        (ADR-079/ADR-094, PIPELINE-ERROR-WIRE-2). The detection and the fix text a
+        PipelineError already carries, rendered here instead of only printed to the
+        server console."""
+        payload = wrangle_studio.inline_errors.get().get("import")
+        if not payload:
+            return ui.div()
+        return render_blueprint_inline(payload)

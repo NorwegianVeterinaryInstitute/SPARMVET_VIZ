@@ -43,7 +43,7 @@ deps:
 |---|---|---|---|---|
 | **SPARMVET Blue** | `#345beb` | `#2a4bc4` | Primary action | Buttons, active tabs, headings in cards, focus rings |
 | **SPARMVET Teal** | `#10a395` | `#0d8a7e` | Export / upload | Export bundle, upload, filter "+ Add row" |
-| **SPARMVET Amber** | `#ffc107` | `#e0a800` | Discard / pending | Reset, session delete, pending badge, "send to audit" |
+| **SPARMVET Amber** | `#ffc107` | `#e0a800` | Discard / pending | Reset, session delete |
 | **SPARMVET Error Red** | `#d62828` | `#b91c1c` | Error / destructive | Error banners, danger-delete modal, critical alerts |
 
 **FORBIDDEN Bootstrap defaults:** `#0d6efd` (Bootstrap primary), `#198754` (success), `#dc3545` (danger). If Bootstrap injects any of these, override with the palette above using `!important`.
@@ -89,11 +89,10 @@ These are the ONLY allowed values for informational banners (connected/error/bus
 | Scientific table even-row bg | `#f8fafc` | Even rows in `.central-theater` table (Slate-50) |
 | Gallery guidance table border | `#c8b96a` | Tables inside `.gallery-md-pane` (golden, matches note theme) |
 | Gallery guidance blockquote border | `#c8b86a` | Left-border accent in guidance blockquote |
-| Gallery guidance h2 color | `#3b3620` | Dark olive — recipe title in guidance pane |
+| Gallery guidance h2 color | `#3b3620` | Dark olive — example title in guidance pane |
 | Gallery guidance even-row | `#fffde7` | Even rows in guidance table |
 | Gallery guidance row hover | `#fff8a0` | Row hover in guidance table |
 | PK-warn badge border | `#ffeeba` | `.spv-badge-pk-warn` border |
-| Propagation badge (pending fix) | `#cfe2ff` bg / `#0a3678` text | `.spv-badge-propagation` — **Bootstrap info colors, added today (§20). Should be migrated to `#eef0fb` bg / `#345beb` text in next session.** |
 
 ### 1g. Code Editor Surface (YAML / docstring blocks only)
 
@@ -117,11 +116,11 @@ All text in the application follows exactly this scale. **No other sizes are per
 | **Primary** | `0.85rem` | 700 | Accordion buttons, card headers, gallery filter titles, section headings |
 | **Secondary** | `0.80rem` | 400/600 | Body text, form content, input labels, filter rows |
 | **Sub-secondary** | `0.78rem` | 400 | Gallery blockquotes, small labels |
-| **Small** | `0.75rem` | 400 | Badges, `.spv-text-xs`, recipe-pending-badge text in audit sidebar |
+| **Small** | `0.75rem` | 400 | Badges, `.spv-text-xs`, small text in the audit sidebar |
 | **Micro** | `0.65rem` | 400 | `.ultra-small`, dtype labels, helper/meta annotations |
 
 Special cases (allowed and documented):
-- `1.0rem` / 700 — gallery h1/h2 recipe titles, `.banner-title` in view-title-banner
+- `1.0rem` / 700 — gallery h1/h2 example titles, `.banner-title` in view-title-banner
 - `0.9rem` — **FORBIDDEN** (outside scale; was introduced in today's agent error — already fixed)
 
 **Font weight:** Only 400 (regular), 600 (medium), 700 (bold). Never 500, 800, 900.  
@@ -146,7 +145,7 @@ Special cases (allowed and documented):
 
 | Component | Height | Where |
 |---|---|---|
-| Primary action buttons | `32px` | `#btn_apply`, `#filter_add_row`, export buttons, etc. |
+| Primary action buttons | `32px` | `#trial_add`, `#filter_add_row`, export buttons, etc. |
 | Control buttons (compact) | `28px` | `.control-btn` header area |
 | Sidebar form inputs / selects | `26px` | `#nav_sidebar .form-select`, `.form-control` |
 | Theater header strip | `44px` min | `.theater-header-strip` |
@@ -166,7 +165,7 @@ Special cases (allowed and documented):
 
 ## 4. Button Catalog
 
-Every button in the application belongs to exactly one of five types.
+Every button in the application belongs to exactly one of five types (the type 4 is removed, see below).
 Add new buttons by finding the right type — never invent a new color.
 
 ### Type 1 — Primary Action (Blue)
@@ -175,7 +174,7 @@ Add new buttons by finding the right type — never invent a new color.
 
 - **Color:** `#345beb` bg, `#2a4bc4` hover, white text
 - **Size:** `height: 32px`, `border-radius: 6px`, `font-weight: 600`
-- **IDs:** `#btn_apply` (base state), `#btn_revert_sync`, `#btn_ingest`, `#restore_session`, `#btn_save_internal`, `#btn_autofill_meta`, `#btn_generate_data`, `#btn_apply_gallery_filters`
+- **IDs:** `#trial_add` (Add to audit pipeline), `#filter_try`, `#col_drop_try`, `#btn_revert_sync`, `#btn_ingest`, `#restore_session`, `#btn_save_internal`, `#btn_autofill_meta`, `#btn_generate_data`, `#btn_apply_gallery_filters`
 
 ### Type 2 — Export / Upload / Ingest (Teal)
 
@@ -183,7 +182,7 @@ Add new buttons by finding the right type — never invent a new color.
 
 - **Color:** `#10a395` bg, `#0d8a7e` hover, white text
 - **Size:** `height: 32px`, `border-radius: 6px`, `font-weight: 600`
-- **IDs:** `#export_bundle_download`, `#filter_add_row`, `#btn_export`, `#btn_upload_replace`, `#btn_upload_append`, `#btn_import_manifest`, `#session_export_active`
+- **IDs:** `#export_bundle_download`, `#filter_add_row`, `#btn_export`, `#btn_upload_replace`, `#btn_upload_append`, `#btn_import_data_analysis_recipe`, `#session_export_active`
 
 ### Type 3 — Discard / Delete / Reset (Amber)
 
@@ -193,19 +192,13 @@ Add new buttons by finding the right type — never invent a new color.
 - **Size:** `height: 32px`, `border-radius: 6px`, `font-weight: 700`
 - **IDs:** `#filter_reset`, `[id^="session_delete_"]`
 
-### Type 4 — Pending / Audit Action (Amber Badge)
+### Type 4 — Pending / Audit Action (Amber Badge): REMOVED
 
-> The apply button or "send to audit" state when changes are staged. Visually identical to
-> Type 3 amber but rendered as a badge-like element with a specific class.
-
-- **Color:** `#ffc107` bg, `#e0a800` border, black text
-- **Class:** `.recipe-pending-badge`
-- **Usage:** Replaces or accompanies `#btn_apply` when `recipe_pending == True`. The badge
-  signals "there are uncommitted changes — press to apply."
+> **REMOVED (FLOW-3, 2026-11-27; D-0672):** the Pending badge (`.audit-pending-badge`) and the staged ("pending") step it announced no longer exist: a step is added at once with its reason ("Add to audit pipeline", a Type 1 button, `#trial_add`). The type number is kept so that the other numbers stay as they were. **Tombstone expires:** Phase 40 (PROVISIONAL, delete this block after two phases; task TOMBSTONE-AUDIT-OLD-WAY in `.claude/tasks/tasks.md`).
 
 ### Type 5 — Disabled / Inactive (Grey)
 
-> Button is present but not actionable (e.g. `#btn_apply` with missing audit comments).
+> Button is present but not actionable (e.g. `#trial_add` with no reason typed).
 
 - **Color:** Bootstrap default disabled grey (`#b0b0b0` bg equivalent), cursor not-allowed
 - **Applied via:** `disabled` HTML attribute on the button element — CSS handles it natively.
@@ -388,6 +381,11 @@ text: #5f5a3a | header bg: #fff3c4
 
 ID: `#gallery_guidance_accordion`
 
+### 9g. Lineage panel of HOME in Audit mode (PROVISIONAL, D-0634: the exact colours are not decided; the meaning of the colours: Eve, 2026-12-01)
+
+The list and the dots of the panel "Path of the data" show MEANING, not tier (`theme.css` section 29; existing tokens only): **grey** `#6c757d` = can be viewed, cannot be edited (a source file, the figure of a plot, a table that is not a place); **green** = a place where an audit step can be written (T1, T2, T3), the nearest green of the palette being the teal `#10a395`; **black** `#1a1a1a` = chosen; **red** `#d62828` = a place where the lineage cannot YET be followed (the join of a kind the app does not follow, D-0452, D-0844). Dots are filled with their colour. A **square** is a table (a source file, T1, T2, the Result data T3), a **circle** is a plot (its figure): colour is never the only signal, the shape, a tag in words on the list line ("source file, read-only", "figure, read-only", "lineage not followed YET", "not a place") and the text area say the same. What is built from the chosen place keeps the blue ring `#345beb`; an audit step is a text mark in the success-tint colours of section 1e (`#d5efec` on `#0b6358`). The tags of a grey or a red line use the muted grey and the error red on its 20 percent tint (section 1e). Type scale: 0.85rem title, 0.8rem body, 0.75rem notes, 0.65rem tags.
+
+Added 2026-11-26 (PROVISIONAL, the owner's test of HOME in Audit mode): the line "Chosen: ..." is 0.8rem, weight 700, `#0b6358` on `#fff3cd` (the amber tint of section 1e) with no border, only a 3 px left bar in the same dark teal `#0b6358` (contrast 6.45 to 1; the `#ffeeba` border of the PK-warn badge is not reused); the tag "no plot" is `#0b6358` on `#e6f7f5` with `#10a395` (6.46 to 1); what is built from the chosen place has a 4 px outline `#345beb` (the chosen place `#1a1a1a`, 5 px); the dot beside a list line follows (4 px `#1a1a1a` chosen, 3 px `#345beb` built); the headings of the columns, the numbers of the graphs and the dots' groups use 10 px SVG text in `#6c757d` (a size of the drawing, not of the page scale); the drag handles reuse the grip of section 12 (4 x 40 px `#6c757d`, `#345beb` on hover and focus); the zoom buttons are the small white buttons of the lineage bar (`#345beb` text). Where an audit step was written (`.spv-audit-place`): 0.8rem, weight 600, `#1a1a1a`.
 ---
 
 ## 10. Tab & Navigation Patterns
@@ -433,3 +431,43 @@ When adding a new `/* ── N. Section Name ── */` block to `config/ui/them
    grep -oE '#[0-9a-fA-F]{6}' config/ui/theme.css | sort -u
    ```
    Compare output against §1. Any unlisted hex is a candidate violation.
+
+---
+
+## 12. Side panel widths and drag handle (D-0375, D-0381 to D-0386; built 2026-11-20)
+
+All four user spaces share the frame (`app/src/ui.py`): left panel (`#nav_sidebar`), centre, right panel (`#audit_sidebar`). The side panels follow the
+window. **PROVISIONAL values** (her manual test will judge the visuals, D-0386); they are named in ONE place, `app/modules/frame_widths.py`, and read from there by
+`ui.py`, `app/src/www/panel_widths.js` (as data attributes) and the tests; this table only says what they are today.
+
+| Panel | Default width | Floor | Ceiling |
+|---|---|---|---|
+| Left | 17 % of the window (`clamp(190px, 17vw, 340px)`) | 190 px | 340 px |
+| Right | 15 % of the window (`clamp(170px, 15vw, 340px)`) | 170 px | 340 px |
+
+- The centre has about two thirds of the window from 1100 to 1920 px (67 % at 1100 px, 68 % at 1920 px, both panels open). After a drag it never goes below half of the window (`MAIN_MIN_SHARE`, D-0384).
+- In HOME the right panel is closed in Exploration and open in Audit mode; in the other user spaces it is open (D-0375, D-0381, D-0385).
+- Drag handle: bslib's own (`.bslib-sidebar-resize-handle`, a child of the layout). Restyled in `config/ui/theme.css` section 26: a 10 px wide grab area that lies in the 10 px gap between the panel and the main area (section 3c), never over a control of the panel or of the main area (bslib's invisible extra hit area `::before` is cut to the handle; the first tab of BLUEPRINT starts at the card's edge, not 8 px to the left; a browser test clicks the control nearest to each handle in HOME, GALLERY, BLUEPRINT and TEST_LAB), with a z-index (5) below the pop-ups of the panel (the date calendar has 10), resize cursor, a grip always visible in the middle of the edge (4 x 48 px, `#6c757d`; `#345beb` on hover, focus and drag), tooltip "Drag to change the panel width. Double-click to reset." (PROVISIONAL words). The right panel's toggle has a 26 px strip of its own at the top of the panel, and the accordion buttons in the right panel use narrower padding so that their chevron stays inside a 170 px panel (PROVISIONAL values).
+- A dragged width is stored in the browser's local storage (`spv.panel_widths.v1`) as a share of the window, one value per side (D-0382); a missing or broken value gives the default silently; a double click on the handle removes it. Nothing is sent to the server.
+- The 300 px default of `.shiny-input-container` (`theme.css` section 3) is kept: measured at 1100 px, the inputs already follow the panel width.
+
+## 13. HOME mode row and Compare line (slice 1, 2026-11-26; PROVISIONAL, `theme.css` section 30)
+
+The row at the level of the recipe title is the `.view-title-banner` card (section 9c) with `.spv-mode-row`: padding 8px 14px, the title 1.0rem / 700 / `#345beb` cut with an ellipsis, and the mode control at the right, centred vertically in the whole banner (title line and caption) and with its two options of equal width, so that the tick of the open option does not push its word aside (D-0852, built 2026-11-30, `theme.css` section 30). The control is a segmented control of two radios: border 1px `#345beb`, radius 6px, each option 0.8rem / 600 in `#345beb` on `#ffffff`; the open option is `#ffffff` on `#345beb` with a tick before its word (the state is in text, not in colour alone); a focused option has a 2px `#1a1a1a` outline. The caption under it is 0.75rem muted (`#6c757d`). The Compare line above the plots (`.spv-compare-line`) holds the standard switch, 0.8rem, left-aligned (a right-aligned switch moves when the right panel opens). No new colour.
+
+## 14. HOME Audit mode: the chosen places, the shown mark and the band (slice 3a, 2026-11-26; PROVISIONAL, `theme.css` section 31)
+
+Existing tokens only. The **band** above the data preview (`.spv-shown-band`) is the line "Chosen" of section 9g: 0.8rem, weight 700 for its first line (400 for the lines after it), `#0b6358` on the amber tint `#fff3cd`, no border, a 3 px left bar `#0b6358` (contrast 6.45 to 1), radius 4px. The **list of the chosen places** (`.spv-lin-staged`) is a white card (border `#dee2e6`, radius 6px) under the bar of the lineage panel; its buttons "Show" are the small white buttons of the lineage bar (`#345beb` text, border `#dee2e6`, radius 6px, 0.75rem / 600), and "Show selection" is a Type 1 primary button (section 4; height 28px, 0.8rem / 600). The **shown mark** (`.spv-lin-shown`, and the SVG text `.spv-lin-shownmark` on the map, 10 px like the headings of the map) is the word "shown" in `#345beb` on the Violet tint `#eef0fb` with a `#345beb` border: the place shown is told apart from the chosen places (the dark line) by a word and not by colour alone.
+
+## 15. HOME Audit mode: trying an audit step (FLOW-1, 2026-11-27; PROVISIONAL, `theme.css` section 32)
+
+Existing tokens only. A **trial** (a step tried, not applied) is the amber of the audited tables (`#ffc107`, black text, section 1c) with a **dashed frame** (`outline: 2px dashed #1a1a1a`): the label "TRIAL ..." says what it is, the dashed frame says it again in a shape, so the state is not told by colour alone (`.spv-view-badge-trial` on the badges and the labels of the panes of Compare; `.spv-shown-band-trial` on the band: amber tint `#fff3cd`, dark text `#1a1a1a`, dashed frame). The **panel of the trial** (`.spv-trial-panel`) is a white card (border `#e9ecef`, radius 6px) with a dashed left bar `#1a1a1a`; its heading is 0.75rem / 700 on `#ffc107`; the lines are 0.8rem, the notes 0.75rem `#6c757d`; an error is `#d62828` on `#ffe0e0` (section 1e). The **line of the count** (`.spv-try-counting`) is the line "Chosen" of section 9g (0.75rem / 700, `#0b6358` on `#fff3cd`, a 3 px left bar), shown only from the click on Try until Shiny is idle. The button **Try** is a Type 1 primary button (section 4), "Discard" the grey outline button. **FLOW-2 (2026-11-27; PROVISIONAL, `theme.css` section 32):** under each place line the mark "User verified" is a labelled checkbox (`.spv-trial-mark`, 0.75rem; the state is the checkbox and its words, not colour); the summary line "N of M places user verified" (`.spv-trial-summary`) is 0.8rem / 700 `#1a1a1a`; the field "Reason (required)" has a 0.75rem / 600 label; "Add to audit pipeline" is a Type 1 primary button, disabled with one line under it in the note style (0.75rem `#6c757d`); on a step card in the right panel the line "User verified" or "not marked as verified" (`.spv-audit-verified`) is 0.75rem / 600 `#6c757d`. No new colour, no new size.
+
+
+## 16. HOME Audit mode: the step bar (2026-11-27; PROVISIONAL, `theme.css` section 33)
+
+Existing tokens only. The bar (`.spv-stepbar`, a `role="region"` labelled "Create an audit step") is the white card of section 9a (`#ffffff`, `1px solid #e9ecef`, radius 8px, the card shadow) with the band of section 31 as its first line; the kind switch is a pair of plain radios in 0.8rem / 600 (the state is the checked radio and its text, not colour alone); the step in words is 0.8rem / 600 `#1a1a1a`; the line that says why Try is off is 0.75rem `#6c757d`; the button Try is Type 1 (section 4); the fold-out is the trial panel of section 15 as a `details` element (its summary 0.75rem / 700, a 2px `#1a1a1a` focus outline), its body scrolls inside 40% of the window (`max-height: 40vh`). The part that the kind names is shown by the attribute `data-kind` (set by `app/src/www/step_bar.js`); the other part is `display: none` but stays mounted. No new colour, no new size.
+
+## 17. HOME Audit mode: the empty plot holder of a table with no plot (2026-11-30; PROVISIONAL, `theme.css` section 34)
+
+Existing tokens only. The holder (`.spv-no-plot-holder`) is the empty plot area shown in Audit mode for a table that no plot is built from (D-0808, D-0867, D-0877): a minimum height of 220 px and nothing else of its own (no border, no background, no shadow, so it does not look like an error or a figure). Its one sentence "No plot for this table" is the muted text `#6c757d` (Bootstrap `text-muted`, section 1d), centred horizontally and vertically (Bootstrap `d-flex`, `align-items-center`, `justify-content-center`). The sentence is information, not an error: it takes no error colour (`#d62828`, section 1e) and no warning tint. No new colour. Its font size is the page's default text size, not a value of section 2 that the code sets (not verified by a screen check).

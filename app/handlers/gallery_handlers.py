@@ -1,14 +1,19 @@
+# engine: python-polars (shows a Polars table with the error when an example cannot load)
 """app/handlers/gallery_handlers.py
-Gallery Shiny wiring (ADR-037 / ADR-045, Phase 22-F).
+Gallery Shiny wiring (ADR-037 / ADR-045).
 
 Entry point:
     define_server(input, output, session, *,
-                  bootloader, safe_input,
-                  current_persona=None, home_state=None)
+                  bootloader, safe_input)
 
-Concern: Gallery filtering, preview rendering, recipe clone, gallery_browser_anchor.
-         Clone transplants a developer_raw_yaml RecipeNode into home_state._pending_t3_nodes
-         (§12e). Gated on t3_sandbox_enabled.
+Concern: Gallery filtering and preview rendering only. GALLERY is a static
+reference browser (rules_ui_dashboard.md §5, "Gallery Isolation Boundary") —
+it has no interactive handoff into any other user space. A prior clone-to-T3
+feature was removed 2026-11-08 (F-23/F-22, uml_findings.md): T3 is HOME-only,
+audited modifications to a user's own running analysis, never a place to
+import recipe content from. GALLERY serves inspiration; a builder who wants
+to reuse a recipe fragment copies the YAML by hand into a text file or
+BLUEPRINT, same as any other file-based handoff (developer_workflow.md §7).
 Two-Category Law (ADR-045): This file contains @render.* and @reactive.* decorators
 only. It MUST NOT be imported by non-Shiny contexts.
 """
@@ -17,26 +22,25 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_server (gallery_handlers)
-# consumes: app/src/bootloader.py, libs/transformer/src/transformer/data_wrangler.py (removed — clone now builds RecipeNode directly)
+# consumes: app/src/bootloader.py (rejected_gallery_examples, gallery_index_status, stale_gallery_pictures), app/modules/gallery_examples.py (example_sample), app/modules/gallery_listing.py, libs/viz_gallery/src/viz_gallery/taxonomy.py (display_axes, filter_panels)
 # consumed_by: app/src/server.py
-# doc: .claude/knowledge/architecture_decisions.md#ADR-037, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/rules/ui_implementation_contract.md#12e
+# doc: .claude/knowledge/architecture_decisions.md#ADR-037, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/rules/rules_ui_dashboard.md#5
 # @end_deps
 
 import base64
-import hashlib
-import json
-import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 
 import polars as pl
-import yaml
 from shiny import reactive, render, ui
+
+from app.modules.gallery_examples import example_sample
+from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES, GalleryListing,
+                                         external_links_new_tab, matching_examples, read_listing)
+from viz_gallery.taxonomy import display_axes
 
 
 def define_server(input, output, session, *,
-                  bootloader, safe_input,
-                  current_persona=None, home_state=None):
+                  bootloader, safe_input, gallery_state):
     """Register all Gallery reactive handlers.
 
     Parameters
@@ -45,216 +49,135 @@ def define_server(input, output, session, *,
         Path Authority instance (ADR-031).
     safe_input : callable
         Shared utility: safe_input(input_obj, key, default) → value.
-    current_persona : reactive.Value[str] | None
-        Active persona — used to gate "Send to T3" (§12e).
-    home_state : reactive.Value[dict] | None
-        §13 Home Module State Object — receives transplanted RecipeNodes.
+    gallery_state : reactive.Value[dict]
+        What the user left in the Gallery: `ticked` (axis -> terms), `all` (axis -> the Select all box), `applied`
+        (axis -> terms, None before the first Apply), `selected` (example id), `dropped` (name of the example an Apply
+        removed from the list). It outlives the sidebar shell, which is rebuilt on every switch of space, and the
+        shell is built from it (gallery_viewer.build_sidebar_ui). Written only by the effects below, never by a render
+        (ui_implementation_contract.md section 14).
     """
+
+    def _listing() -> GalleryListing:
+        """What the gallery lists: the stored index minus the examples that failed the check (flags G-a, G-b)."""
+        return read_listing(bootloader.get_location("gallery"),
+                            bootloader.rejected_gallery_examples, bootloader.gallery_index_status,
+                            bootloader.stale_gallery_pictures)
+
+    def _remember(**changes):
+        """Merge changes into the Gallery state; idempotent (rule R3), and reads without taking a dependency."""
+        with reactive.isolate():
+            current = gallery_state.get()
+            merged = {**current, **changes}
+            if merged != current:
+                gallery_state.set(merged)
 
     # --- Gallery Taxonomy 'Select All' Logic ---
 
-    def _pivot_choices(key: str, fallback: list[str]) -> list[str]:
-        """Read sorted choices for a pivot axis from gallery_index.json."""
-        index_path = bootloader.get_location("gallery") / "gallery_index.json"
-        if index_path.exists():
-            try:
-                with open(index_path) as f:
-                    pivot = json.load(f).get("pivot", {})
-                choices = sorted(pivot.get(key, {}).keys())
-                if choices:
-                    return choices
-            except Exception:
-                pass
-        return fallback
+    def _make_select_all_tracker(axis: str):
+        """One effect per taxonomy axis; the axes come from the specification data.
 
-    _diff_order = {"Simple": 0, "Intermediate": 1, "Advanced": 2}
-    _ss_order   = {"any": 0, "individual points": 1, "medium+": 2, "large": 3}
-    _fb_family  = ["Comparison", "Correlation", "Distribution",
-                   "Evolution", "Part-to-Whole", "Ranking"]
-    _fb_pattern = ["1 Numeric", "1 Numeric, 1 Categorical",
-                   "1 Numeric, 2 Categorical", "1 Numeric, 2 Categorical (Faceted)",
-                   "2 Numeric", "2 Numeric, 1 Categorical (Faceted)", "Numeric-Numeric"]
-    _fb_diff    = ["Simple", "Intermediate", "Advanced"]
-    _fb_geom    = ["geom_area", "geom_bar", "geom_bin_2d", "geom_boxplot",
-                   "geom_col", "geom_density", "geom_freqpoly", "geom_histogram",
-                   "geom_jitter", "geom_line", "geom_path", "geom_point",
-                   "geom_pointrange", "geom_qq", "geom_segment", "geom_sina",
-                   "geom_step", "geom_tile", "geom_violin", "stat_ecdf"]
-    _fb_show    = ["change", "distribution", "frequency", "normality",
-                   "proportion", "ranking", "relationship", "trend", "uncertainty"]
-    _fb_ss      = ["any", "individual points", "medium+", "large"]
-
-    @reactive.Effect
-    def _sync_family_all():
-        v = input.gallery_all_family()
-        if v is None:
-            return
-        choices = _pivot_choices("by_family", _fb_family)
-        ui.update_checkbox_group("gallery_filter_family", selected=choices if v else [])
-
-    @reactive.Effect
-    def _sync_pattern_all():
-        v = input.gallery_all_pattern()
-        if v is None:
-            return
-        choices = _pivot_choices("by_pattern", _fb_pattern)
-        ui.update_checkbox_group("gallery_filter_pattern", selected=choices if v else [])
-
-    @reactive.Effect
-    def _sync_difficulty_all():
-        v = input.gallery_all_difficulty()
-        if v is None:
-            return
-        choices = sorted(
-            _pivot_choices("by_difficulty", _fb_diff),
-            key=lambda x: _diff_order.get(x, 99),
-        )
-        ui.update_checkbox_group("gallery_filter_difficulty", selected=choices if v else [])
-
-    @reactive.Effect
-    def _sync_geom_all():
-        v = input.gallery_all_geom()
-        if v is None:
-            return
-        choices = _pivot_choices("by_geom", _fb_geom)
-        ui.update_checkbox_group("gallery_filter_geom", selected=choices if v else [])
-
-    @reactive.Effect
-    def _sync_show_all():
-        v = input.gallery_all_show()
-        if v is None:
-            return
-        choices = _pivot_choices("by_show", _fb_show)
-        ui.update_checkbox_group("gallery_filter_show", selected=choices if v else [])
-
-    @reactive.Effect
-    def _sync_sample_size_all():
-        v = input.gallery_all_sample_size()
-        if v is None:
-            return
-        choices = sorted(
-            _pivot_choices("by_sample_size", _fb_ss),
-            key=lambda x: _ss_order.get(x, 99),
-        )
-        ui.update_checkbox_group("gallery_filter_sample_size", selected=choices if v else [])
-
-    # --- Gallery Initialization (ADR-037) ---
-    @reactive.Effect
-    def _init_gallery_selector():
-        """Ensure all plots are selected by default on startup."""
-        index_path = bootloader.get_location("gallery") / "gallery_index.json"
-        if index_path.exists():
-            with open(index_path, "r") as f:
-                idx = json.load(f)
-            registry = idx.get("registry", {})
-            choices = {rid: entry["name"] for rid, entry in registry.items()}
-            choices = dict(sorted(choices.items(), key=lambda item: item[1]))
-            ui.update_select("gallery_recipe_select", choices=choices)
-
-    @reactive.Effect
-    @reactive.event(input.btn_clone_gallery)
-    def handle_gallery_clone():
-        # Gate: only personas with T3 sandbox can receive transplants (§12e).
-        if not bootloader.is_enabled("t3_sandbox_enabled"):
-            ui.notification_show(
-                "Send to T3 is not available for this persona.",
-                type="warning", duration=5,
-            )
-            return
-
-        if home_state is None:
-            return
-
-        recipe_id = safe_input(input, "gallery_recipe_select", None)
-        if not recipe_id:
-            return
-
-        index_path = bootloader.get_location("gallery") / "gallery_index.json"
-        if not index_path.exists():
-            return
-
-        try:
-            with open(index_path, "r") as f:
-                idx = json.load(f)
-
-            recipe_entry = idx["registry"].get(recipe_id)
-            if not recipe_entry:
+        The 'Select all' box ticks or clears its group in the page (app/src/www/gallery_select_all.js), never by a
+        server answer: an answer that arrives after the user ticked one term wipes that tick (finding 9). The server
+        only remembers the box, so that the rebuilt shell shows it as it was left.
+        """
+        @reactive.Effect
+        def _track_all():
+            v = safe_input(input, f"gallery_all_{axis}", None)
+            if v is None:
                 return
+            with reactive.isolate():
+                known = gallery_state.get().get("all", {})
+            if bool(v) != known.get(axis, True):
+                _remember(all={**known, axis: bool(v)})
+        return _track_all
 
-            file_path = recipe_entry["path"]
-            with open(file_path, "r") as f:
-                raw_yaml = f.read()
-                manifest = yaml.safe_load(raw_yaml)
+    _select_all_trackers = [_make_select_all_tracker(item["axis"]) for item in display_axes()]
 
-            # Extract the wrangling block as the YAML fragment for T3.
-            wrangling_raw = manifest.get("wrangling", {})
-            yaml_fragment = yaml.dump(
-                {"wrangling": wrangling_raw}, default_flow_style=False, allow_unicode=True,
-            )
-            gallery_yaml_hash = hashlib.sha256(raw_yaml.encode()).hexdigest()[:16]
+    def _make_tick_tracker(axis: str):
+        """Keep the ticked terms of one group in the state (so a return to the Gallery shows them again)."""
+        @reactive.Effect
+        def _track_ticks():
+            v = safe_input(input, f"gallery_filter_{axis}", None)
+            if v is None:
+                return
+            with reactive.isolate():
+                ticked = gallery_state.get().get("ticked", {})
+            if list(v) != ticked.get(axis):
+                _remember(ticked={**ticked, axis: list(v)})
+        return _track_ticks
 
-            # Build a developer_raw_yaml RecipeNode (§12b / §12e).
-            node: dict = {
-                "node_type": "developer_raw_yaml",
-                "id": str(uuid.uuid4()),
-                "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M"),
-                "plot_scope": "__all__",
-                "plot_scopes_intent": ["__all_at_apply__"],
-                "params": {"yaml_fragment": yaml_fragment},
-                "reason": "",  # empty — blocks btn_apply until user fills it in
-                "gallery_source": {
-                    "gallery_id": recipe_id,
-                    "gallery_yaml_hash": gallery_yaml_hash,
-                },
-            }
-
-            # Append to pending nodes in home_state (§12g.7).
-            cur = home_state.get()
-            pending = list(cur.get("_pending_t3_nodes", []))
-            pending.append(node)
-            home_state.set({**cur, "_pending_t3_nodes": pending})
-
-            ui.notification_show(
-                f"Recipe '{recipe_id}' sent to T3 sandbox. "
-                "Add a reason in the Audit panel, then press Apply.",
-                type="message", duration=8,
-            )
-        except Exception as e:
-            ui.notification_show(f"Clone failed: {e}", type="error", duration=10)
+    _tick_trackers = [_make_tick_tracker(item["axis"]) for item in display_axes()]
 
     # --- Gallery Content Resolution (ADR-037) ---
     @reactive.Calc
+    def _visible():
+        """{id: name} of the examples that match the applied filters (all of them before the first Apply)."""
+        return matching_examples(_listing(), gallery_state.get().get("applied"))
+
+    @reactive.Calc
+    def _current_rid():
+        """The example shown: the dropdown's value when it is in the list, else the one the state holds, else the first.
+
+        The same rule fills the dropdown's first paint (gallery_viewer builds it from the state), so the dropdown and
+        every pane agree before the input value has reached the server.
+        """
+        visible = _visible()
+        chosen = safe_input(input, "gallery_example_select", None)
+        if chosen in visible:
+            return chosen
+        if chosen and chosen not in _listing().registry:
+            return None  # an example that failed the check, or an unknown id, is never opened
+        kept = gallery_state.get().get("selected")
+        if kept in visible:
+            return kept
+        return next(iter(visible), None)
+
+    @reactive.Effect
+    def _track_selection():
+        """Remember the example the user picked; a pick ends the note about a dropped example."""
+        chosen = safe_input(input, "gallery_example_select", None)
+        with reactive.isolate():
+            if chosen not in _visible() or chosen == gallery_state.get().get("selected"):
+                return
+        _remember(selected=chosen, dropped=None)
+
+    def _example_dir():
+        """The folder of the example shown: the gallery folder of the deployment plus its id. The index holds no path that
+        depends on where the gallery sits, so the folder is never read from it."""
+        return Path(bootloader.get_location("gallery")) / _current_rid()
+
+    @reactive.Calc
     def _gallery_active_metadata():
-        rid = safe_input(input, "gallery_recipe_select", None)
+        rid = _current_rid()
         if not rid:
             return None
-        index_path = bootloader.get_location("gallery") / "gallery_index.json"
-        if not index_path.exists():
-            return None
-        with open(index_path, "r") as f:
-            idx = json.load(f)
-        return idx["registry"].get(rid)
+        return _listing().registry.get(rid)
 
     @output
     @render.ui
     def gallery_preview_img():
         meta = _gallery_active_metadata()
         if not meta:
-            return ui.div("Select a recipe to view preview.", class_="p-5 text-muted")
+            if gallery_state.get().get("applied") is not None and not _visible():
+                return ui.div(NO_MATCH_TEXT, class_="p-5 text-muted gallery-no-match")
+            return ui.div("Select an example to view preview.", class_="p-5 text-muted")
+        dropped = gallery_state.get().get("dropped")
+        note = (ui.div(f'"{dropped}" does not match the ticked filters, so it is not shown. '
+                       "Showing the first example that matches instead.", class_="alert alert-warning m-3 gallery-dropped")
+                if dropped else None)
 
-        path_str = meta.get("path")
-        if not path_str:
-            return ui.div("Path missing in index.", class_="text-danger")
-
-        img_path = Path(path_str).parent / "preview_plot.png"
+        img_path = _example_dir() / "preview_plot.png"
         if img_path.exists():
             try:
                 with open(img_path, "rb") as f:
                     encoded = base64.b64encode(f.read()).decode("utf-8")
                 return ui.div(
-                    ui.img(src=f"data:image/png;base64,{encoded}",
-                           style="max-width: 100%; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);"),
-                    class_="p-3 text-center"
+                    note,
+                    ui.div(
+                        ui.img(src=f"data:image/png;base64,{encoded}",
+                               style="max-width: 100%; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);"),
+                        class_="p-3 text-center"
+                    ),
                 )
             except Exception as e:
                 return ui.div(f"Error loading preview: {e}", class_="text-danger")
@@ -267,15 +190,11 @@ def define_server(input, output, session, *,
         meta = _gallery_active_metadata()
         if not meta:
             return None
-        path_str = meta.get("path")
-        if not path_str:
-            return None
-
-        data_path = Path(path_str).parent / "example_data.tsv"
-        if data_path.exists():
+        example_dir = _example_dir()
+        if (example_dir / "example_data.tsv").exists():
             try:
-                # Polars maintains high-density left alignment by default in Shiny's render.table
-                return pl.read_csv(data_path, separator="\t")
+                # the table the plot is drawn from, read through the declared types (one reader with the picture)
+                return example_sample(example_dir)
             except Exception as e:
                 # Fallback to an empty DF with error message for debugging
                 return pl.DataFrame({"Error": [f"Could not load data: {e}"]})
@@ -286,13 +205,10 @@ def define_server(input, output, session, *,
     def gallery_yaml_preview():
         meta = _gallery_active_metadata()
         if not meta:
-            return "Select a recipe"
-        path_str = meta.get("path")
-        if not path_str:
-            return "Manifest path not found"
-
-        if Path(path_str).exists():
-            with open(path_str, "r") as f:
+            return "Select an example"
+        recipe_path = _example_dir() / "data_analysis_recipe.yaml"
+        if recipe_path.exists():
+            with open(recipe_path, "r") as f:
                 return f.read()
         return "Source YAML not found"
 
@@ -303,84 +219,65 @@ def define_server(input, output, session, *,
         if not meta:
             return ui.div("Select an entry to view guidance.", class_="p-4 text-center text-muted")
 
-        path_str = meta.get("path")
-        if not path_str:
-            return ui.div("Metadata path not found", class_="text-danger")
-
-        md_path = Path(path_str).parent / "recipe_meta.md"
+        md_path = _example_dir() / "example_meta.md"
         if md_path.exists():
             with open(md_path, "r") as f:
-                return ui.div(ui.markdown(f.read()), class_="gallery-guidance-styled")
-        return ui.div("Educational metadata (recipe_meta.md) missing.", class_="alert alert-warning")
+                return ui.div(ui.HTML(external_links_new_tab(str(ui.markdown(f.read())))), class_="gallery-guidance-styled")
+        return ui.div("Educational metadata (example_meta.md) missing.", class_="alert alert-warning")
 
     @reactive.Effect
-    @reactive.event(input.btn_apply_gallery_filters, input.sidebar_nav)
+    @reactive.event(input.btn_apply_gallery_filters)
     def _update_gallery_options():
         """
         High-Performance Filtering Gate (ADR-037).
-        TRIGGERED BY: 'Apply' button OR Tab switch to Gallery.
+        TRIGGERED BY: the 'Apply' button only. The shell is built from the state, so a switch of space needs no refresh.
         """
-        # 1. Check if we are actually in the Gallery (don't recalc if switching away)
-        if input.sidebar_nav() != "Gallery":
-            return
-        index_path = bootloader.get_location("gallery") / "gallery_index.json"
-        if not index_path.exists():
-            ui.notification_show("Indexer not found.", type="error")
+        listing = _listing()
+        if not listing.registry:
+            ui.notification_show("Indexer not found or no example passed the check.", type="error")
             return
 
-        with open(index_path, "r") as f:
-            idx = json.load(f)
+        # Pivot-Set Intersection across all 6 axes; a group with nothing ticked does not filter (matching_examples).
+        applied = {axis: list(safe_input(input, f"gallery_filter_{axis}", []) or []) for axis in FILTER_AXES}
+        choices = matching_examples(listing, applied)
 
-        # 2. Collect Filter Inputs
-        sel_families    = input.gallery_filter_family()
-        sel_patterns    = input.gallery_filter_pattern()
-        sel_difficulties = input.gallery_filter_difficulty()
-        sel_geoms       = safe_input(input, "gallery_filter_geom", [])
-        sel_shows       = safe_input(input, "gallery_filter_show", [])
-        sel_ss          = safe_input(input, "gallery_filter_sample_size", [])
+        # Keep the example the user is looking at when it still matches; else the first match, and say so on screen.
+        with reactive.isolate():
+            before = _current_rid()
+        if before in choices:
+            shown, dropped = before, None
+        else:
+            shown = next(iter(choices), None)
+            dropped = listing.registry[before]["name"] if (before and shown) else None
+        _remember(applied=applied, selected=shown, dropped=dropped)
 
-        ui.notification_show("🔍 Filtering recipes...",
-                             duration=1, type="message")
-
-        # 3. Pivot-Set Intersection across all 6 axes
-        registry = idx["registry"]
-        pivot = idx["pivot"]
-
-        def _pivot_set(axis: str, selections) -> set:
-            """Union of recipe IDs matching any selected value on an axis.
-            If nothing selected OR axis absent, return full registry (no filter)."""
-            if not selections:
-                return set(registry.keys())
-            matched = set()
-            for val in selections:
-                matched.update(pivot.get(axis, {}).get(val, []))
-            return matched
-
-        family_matches     = _pivot_set("by_family",      sel_families)
-        pattern_matches    = _pivot_set("by_pattern",     sel_patterns)
-        difficulty_matches = _pivot_set("by_difficulty",  sel_difficulties)
-        geom_matches       = _pivot_set("by_geom",        sel_geoms)
-        show_matches       = _pivot_set("by_show",        sel_shows)
-        ss_matches         = _pivot_set("by_sample_size", sel_ss)
-
-        # Perform the final Multi-Set Intersection
-        valid_ids = (family_matches & pattern_matches & difficulty_matches
-                     & geom_matches & show_matches & ss_matches)
-
-        # 3. Build UI Choices
-        choices = {vid: registry[vid]["name"] for vid in valid_ids}
-        choices = dict(sorted(choices.items(), key=lambda item: item[1]))
-
-        # 4. Push Update to UI
-        ui.update_select("gallery_recipe_select",
+        ui.update_select("gallery_example_select",
                          label=ui.span(
                              f"Visual Gallery ({len(choices)} matched)", style="font-weight:700;color:#345beb;"),
                          choices=choices,
-                         selected=None)
+                         selected=shown)
 
         if not choices:
-            ui.notification_show(
-                "⚠️ No matches found for these filters.", type="warning")
+            ui.notification_show("No matches found for these filters.", type="warning")
+
+    @output
+    @render.ui
+    def gallery_left_out_notice():
+        """Why examples are not shown: the same kind of block as the rejected recipes of HOME. Absent when none failed.
+
+        Reads only bootloader data fixed at start; it does not read the inputs it sits next to (ui_implementation_contract.md section 14).
+        """
+        blocks = _listing().blocks
+        if not blocks:
+            return None
+        # The title of a block is marked by the listing (`(title, lines)`), not guessed from the text of a line.
+        children = []
+        for title, lines in blocks:
+            if title:
+                children.append(ui.div(title, class_="gallery-left-out-title"))
+            children.extend(ui.div(line, class_="gallery-left-out-line" + (" gallery-left-out-note" if line in NOTE_LINES else ""))
+                            for line in lines)
+        return ui.div(*children, class_="gallery-left-out")
 
     @output
     @render.ui

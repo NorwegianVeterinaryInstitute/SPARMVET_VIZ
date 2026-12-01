@@ -1,9 +1,11 @@
 visible: true
 panels:
-  - type: project_info
+  - type: notification_log
+  - type: data_analysis_recipe_info
   - type: deployment_info
-  - type: manifest_choice
+  - type: data_analysis_recipe_choice
   - type: filters
   - type: data_import
   - type: export
   - type: session_management
+  - type: processing_issues

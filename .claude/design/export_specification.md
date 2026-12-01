@@ -1,6 +1,6 @@
 # Export Specification
-**Last updated:** 2026-05-04 (scope toggle refined to 3-way)  
-**Status:** AGREED — pending implementation  
+**Last cleaned:** 2026-11-13
+**Status:** AS BUILT — live in `app/handlers/export_handlers.py` and described in `ui_implementation_contract.md` section 7.2. **Extended by the audit redesign (ADR-099)** when audit mode is built: the audit recipe (the copy with the audit steps), the exclusion and attrition tables and the hash legs (`home_stage2_mechanism_spec.md` section 4, `home_evidence/home_hash_model_2026-11-12.md`).
 **Authority:** ADR-047 (extended), tasks EXPORT-REDESIGN-1/2
 
 ---
@@ -8,17 +8,17 @@
 ## 1. Export UI — Single accordion panel
 
 One accordion panel labelled **"Export"** replaces the previous two-panel layout
-(`Global Project Export` + `Single Graph Export`).
+(`Global Export` + `Single Graph Export`).
 
 ### 1.1 Scope toggle (3-way)
 
 ```
-[ Global project ●  |  Active group ○  |  Active plot ○ ]
+[ Global ●  |  Active group ○  |  Active plot ○ ]
 ```
 
 | Option | Scope | Tooltip shown on hover |
 |---|---|---|
-| **Global project** | All plots, all data, full recipes | "Export everything in the active project" |
+| **Global** | All plots, all data, full step lists | "Export everything in the active data analysis recipe" |
 | **Active group** | All plots in the group the current tab belongs to; lineage backtraced per plot | "Export all plots in the current group (e.g., all Quality Control plots)" |
 | **Active plot** | The single plot currently displayed; its lineage backtraced | "Export only the plot you are currently viewing" |
 
@@ -38,13 +38,13 @@ When the user navigates away from a plot tab while a scoped option is selected,
 the toggle silently falls back to Global and the button exports globally.
 
 **Detection:** `group_id` is stored per plot in `ctx_map`. If `group_id is None`
-or the manifest has no `analysis_groups` (only a top-level `plots:` key), the
+or the data analysis recipe has no `analysis_groups` (only a top-level `plots:` key), the
 "Active group" option is hidden entirely, not just disabled.
 
-**Persona gate:**
-- Toggle only rendered when persona has **both** `export_enabled`.
+**App features gate:**
+- Toggle only rendered when app features has **both** `export_enabled`.
 - When only `export_enabled`: no toggle; button always operates in Global mode.
-- Default: **Global project**.
+- Default: **All plots**.
 
 ### 1.2 Presentation controls (not content choices)
 
@@ -68,42 +68,41 @@ section 3 are met.
 
 ---
 
-## 2. Global project export — bundle contents
+## 2. All-plots export — bundle contents
 
 ZIP filename: `YYYYMMDD_HHMMSS_<label>_results.zip`
 
 | Path in ZIP | Included when | Notes |
 |---|---|---|
-| `plots/<plot_id>.<fmt>` | Always | All plots defined in active manifest |
+| `plots/<plot_id>.<fmt>` | Always | All plots defined in active data analysis recipe |
 | `data/<dataset>_T1.tsv` | Always | All datasets referenced by active plots |
 | `data/<dataset>_T2.tsv` | Always | |
-| `data/<dataset>_T3.tsv` | T3 active at export time | Advanced+ persona + T3 tier active |
-| `recipes/<manifest_files>` | Always | All YAML files from active manifest directory |
-| `recipes/t3_steps.yaml` | T3 active AND T3 has committed changes | Serialised T3 wrangling steps (see §4) |
+| `data/<dataset>_T3.tsv` | T3 active at export time | Advanced+ app features + T3 tier active |
+| `data_analysis_recipes/<data_analysis_recipe_files>` | Always | All YAML files from active data analysis recipe directory |
+| `data_analysis_recipes/t3_steps.yaml` | T3 active AND T3 has committed changes | Serialised T3 wrangling steps (see §4) |
 | `report.<fmt>` | Always | Quarto-rendered report; includes T3 audit section when applicable (see §3) |
-| `README.txt` | Always | Timestamp, project, persona, preset, tiers, hash values (all 3 hashes) |
-| `FILTERS.txt` | (removed 2026-11-06) | Exploration filters are never exported; the audit trail (`recipes/t3_steps.yaml`, T3 Audit Trail in `report.qmd`) is the trace |
+| `README.txt` | Always | Timestamp, data analysis recipe, app features, preset, tiers, hash values (all 3 hashes) |
+| `FILTERS.txt` | (removed 2026-11-06) | Exploration filters are never exported; the audit trail (`data_analysis_recipes/t3_steps.yaml`, the section Audit steps in `report.qmd`) is the trace |
 
 ---
 
 ## 3. T3 audit section in report.qmd
 
-The report includes a **"T3 Audit Trail"** section at the end **when**:
-- `t3_sandbox_enabled: true` for the active persona, **AND**
-- `t3_recipe_by_plot` contains at least one committed, active node
+The report includes an **"Audit steps"** section (FLOW-3, 2026-11-27: it was "T3 Audit Trail", one table per plot; now one table with a "Written at" column) **when**:
+- `t3_sandbox_enabled: true` for the active app features, **AND**
+- `audit_pipeline` contains at least one committed, active node (or a plot has a seed pin)
 
 When the condition is not met, the section is absent (no empty placeholder).
 
 ### 3.1 Section contents
 
 ```
-## T3 Audit Trail
+## Audit steps
 
-For each plot that has T3 modifications:
-  ### <plot_id>
-  | Step | Action | Columns | Justification |
-  |------|--------|---------|---------------|
-  | 1    | filter_range | [year] min=2023 | "Focus on recent samples only" |
+One table:
+  | Step | Written at | Action | Details | Justification | Plots built from it |
+  |------|------------|--------|---------|---------------|---------------------|
+  | 1    | Table ResFinder (tier 1) | filter_row | year>=2023 | "Focus on recent samples only" | amr_heatmap |
   ...
 ```
 
@@ -115,12 +114,14 @@ For each plot that has T3 modifications:
 
 ---
 
-## 4. T3 recipe serialisation into recipes/
+## 4. audit steps serialisation into step lists/
 
-`recipes/t3_steps.yaml` structure (one file, all plots):
+`data_analysis_recipes/t3_steps.yaml` structure (one file, all plots):
+
+> **HISTORICAL (FLOW-3, 2026-11-27):** the per-plot list `t3_steps` below is gone; `t3_steps.yaml` lists the steps as `steps_by_place` (each with the place it is written at) and the seed pins as `plot_seeds`. The current form is in `.claude/rules/ui_implementation_contract.md` section 7.2.
 
 ```yaml
-# T3 recipe steps — user-committed modifications
+# audit steps — user-committed modifications
 # Generated: YYYYMMDD_HHMMSS
 export_scope: global   # or: single_plot / <plot_id>
 t3_steps:
@@ -141,25 +142,25 @@ For **Active plot** export: only the steps for that single plot's lineage; `expo
 ## 5. Scoped export — Active group and Active plot
 
 Both scoped modes use lineage backtrace: for each plot in scope, walk
-`target_dataset → ingredients → data_schemas` to find every dataset and recipe
+`target_dataset → ingredients → data_schemas` to find every dataset and step list
 file that feeds it. The union of all lineage sets becomes the export contents.
 
 | What is scoped | Active group | Active plot |
 |---|---|---|
 | `plots/` | All plots in the active group | Only the active plot |
 | `data/` | Union of all upstream datasets for each plot in the group | Only datasets in the active plot's lineage |
-| `recipes/` | Union of all manifest files feeding each plot in the group | Only the manifest files that feed the active plot |
-| `recipes/t3_steps.yaml` | T3 steps for all plots in the group | T3 steps for the active plot only |
+| `data_analysis_recipes/` | Union of all data analysis recipe files feeding each plot in the group | Only the data analysis recipe files that feed the active plot |
+| `data_analysis_recipes/t3_steps.yaml` | T3 steps for all plots in the group | T3 steps for the active plot only |
 | `report.<fmt>` | Full report scoped to the group; T3 audit section per plot | Report for one plot; T3 audit section for that plot |
 
 **Lineage backtrace algorithm:**  
-`plot_id → spec.target_dataset → join_manifests[target].ingredients → data_schemas[*]`  
+`plot_id → spec.target_dataset → joins[target].ingredients → data_schemas[*]`  
 Recursive if an ingredient is itself an assembly. Already implemented in
-`manifest_navigator.py` / `_build_sibling_map`.
+`data_analysis_recipe_navigator.py` / `_build_sibling_map`.
 
 ---
 
-## 6. Persona gate summary
+## 6. App features gate summary
 
 | `export_enabled` | UI |
 |---|---|---|
@@ -176,17 +177,17 @@ Recursive if an ingredient is itself an assembly. Already implemented in
 - TubeMap SVG embed in report (EXPORT-TUBEMAP)
 - Selective per-tier checkboxes (EXPORT-2) — explicitly NOT implemented; content is
   auto-determined by T3 state
-- Configurable export content per persona — deferred pending funding / new use cases;
+- Configurable export content per app features — deferred pending funding / new use cases;
   this spec defines the current fixed content policy
 
 ---
 
-## 8. Implementation pointers
+## 8. Where it lives
 
-| Component | Location | What changes |
-|---|---|---|
-| Export UI | `app/handlers/export_handlers.py` → `system_tools_ui()` | Remove `export_audit_report_ui` call; add scope toggle |
-| Audit report UI | `app/handlers/export_handlers.py` → `export_audit_report_ui()` | **Delete** — replaced by auto-inclusion logic in bundle |
-| Bundle builder | `app/handlers/export_handlers.py` → `export_bundle_download()` | Add T3 audit section to report.qmd; add t3_steps.yaml; 3-way scope logic (global / group / plot) |
-| Single graph export | `app/handlers/single_graph_export_handlers.py` | Merge into bundle builder via scope flag — same download handler, scope parameter drives content |
-| Persona flags | No change needed | `export_enabled` already exist |
+| Component | Location |
+|---|---|
+| Export UI (scope toggle, label, format, Import block above the export form) | `app/handlers/export_handlers.py`, `system_tools_ui()` |
+| Bundle builder (global, group and plot scope; T3 audit trail in `report.qmd`; `t3_steps.yaml`; key check) | `app/handlers/export_handlers.py`, `export_bundle_download()` |
+| Bundle import and the hash checks | `app/modules/bundle_importer.py` (ADR-097) |
+| Single plot export | the `Active plot` option of the scope toggle (there is no separate handler) |
+| Gate | the flag `export_enabled`; no other flag |

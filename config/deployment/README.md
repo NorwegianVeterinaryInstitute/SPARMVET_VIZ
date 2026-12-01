@@ -1,50 +1,78 @@
-# config/deployment/ — Deployment Profiles (ADR-048)
+# config/deployment/ — Deployments (ADR-048)
 
-Deployment profiles describe **how SPARMVET is deployed into a specific environment**: where data lives, which manifest loads at startup, which persona is active by default, and what type of system it is.
+Deployments describe **how SPARMVET is deployed into a specific environment**: where data lives, which data analysis recipe loads at startup, which app features is active by default, and what type of system it is.
 
-One Docker image + one deployment profile = one running SPARMVET instance.
+One Docker image + one deployment = one running SPARMVET instance.
 
 ## Directory Layout
 
 ```
 config/deployment/
 ├── local/
-│   └── local_profile.yaml               ← Dev fallback (resolution level 4)
+│   └── local.yaml               ← Dev fallback (resolution level 4)
+├── demo/
+│   └── 202612_demo_deployment.yaml  ← the owner's demo of December 2026 (no default recipe, no default data)
 ├── connect/
-│   └── connect_profile_template.yaml    ← Posit Connect template (DEPLOY-CONNECT-1)
+│   └── connect_template.yaml    ← Posit Connect template (DEPLOY-CONNECT-1)
 ├── pipeline_test/
-│   └── pipeline_test_profile.yaml       ← Headless CI profile
+│   └── pipeline_test.yaml       ← Headless CI deployment
 └── templates/
-    └── connector_template.yaml          ← Full schema reference with inline comments
+    └── deployment_template.yaml          ← Full schema reference with inline comments
 ```
 
-## Profile Resolution Order
+## Deployment Resolution Order
 
-The Bootloader finds the active profile at startup (first match wins):
+The Bootloader finds the active deployment at startup (first match wins):
 
 | Level | Source | Who uses it |
 |---|---|---|
-| 1 | `SPARMVET_PROFILE` env var | Galaxy XML wrapper, IRIDA container, Docker Compose, systemd |
-| 2 | `~/.sparmvet/profile.yaml` | Local PC scientist / admin |
-| 3 | `/etc/sparmvet/profile.yaml` | Institutional server (sysadmin) |
-| 4 | `config/deployment/local/local_profile.yaml` | Developer running from the repo |
+| 1 | `SPARMVET_DEPLOYMENT` env var | Galaxy XML wrapper, IRIDA container, Docker Compose, systemd |
+| 2 | `~/.sparmvet/deployment.yaml` | Local PC scientist / admin |
+| 3 | `/etc/sparmvet/deployment.yaml` | Institutional server (sysadmin) |
+| 4 | `config/deployment/local/local.yaml` | Developer running from the repo |
 
-The active level is logged at startup: `[Bootloader] Profile resolved at level N (label): path`
+The active level is logged at startup: `[Bootloader] Deployment resolved at level N (label): path`
 
-## Creating a New Profile
+## Creating a New Deployment
 
-Copy `templates/connector_template.yaml`, fill in your paths and deployment type, and place it at the appropriate level. The five required location keys are:
+Copy `templates/deployment_template.yaml`, fill in your paths and deployment type, and place it at the appropriate level. The four required location keys are:
 
 ```yaml
 locations:
   raw_data:      "..."   # read-only input files
-  manifests:     "..."   # YAML manifests and recipes
-  curated_data:  "..."   # Parquet caches (app writes here)
-  user_sessions: "..."   # exports, saves, T3 artifacts (user-writable)
+  data_analysis_recipes:     "..."   # YAML data analysis recipes and step lists
+  user_data: "..."   # user-writable: the app builds its own folder SPARMVET-VIZ_APP here (sessions, stored tables, logs)
   gallery:       "..."   # gallery assets (read-only)
 ```
 
-All location paths are relative to `project_root` (if set), otherwise relative to CWD.
+The key `cache` is removed (D-0731): a deployment file that lists it is refused at start with one plain line. All location paths are relative to `project_root` (if set), otherwise relative to CWD.
+
+## The demo deployment of December 2026
+
+`demo/202612_demo_deployment.yaml` is for the owner's demo: app features `developer`, no default recipe (the first recipe that passes the load gate opens; the selector is visible), the shipped recipes folder, `raw_data` as in `local.yaml`, and `user_data: USER_DIRECTORY/` (the simulated user directory at the repository root, git-ignored, created on demand). PROVISIONAL. Start it with:
+
+```bash
+PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/demo/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000
+```
+
+Not built yet: the key for the place that receives the browser upload and the upload off unless declared (D-0439, D-0440), the write test at start. There is no `locations.logs` key: the logs always live in the app folder (D-0894). The store of uploads is built (session slice S5, D-0720, D-0746): an upload is copied into the app's store, and neither the user's file nor the recipe's file at its `source.path` is written. A recipe of the owner should still declare its data path under `USER_DIRECTORY/`, not under `assets/test_data/`. A recipe whose data is missing is rejected at start. Its test: `app/tests/test_demo_deployment_file.py`.
+
+## Branding and the name of a deployment
+
+A deployment has no name key (`deployment_name` was removed, D-0479, and is refused at start); describe the file in a comment at its top. What the user sees is in the `branding` block:
+
+```yaml
+branding:
+  theme_css: "assets/demo/web_demo.css"       # layered over the default stylesheet
+  banner:                                      # optional: shown at the top of the app and in the Deployment panel
+    logo_url: "assets/demo/logo-no.svg"
+    ui_label: "AMR Surveillance"               # the name (was `title`)
+    description: "Norwegian Veterinary Institute"   # one line of text (was `subtitle`)
+  contact: "team@example.org"                  # shown when a recipe is refused
+  show_recipe_name: true                       # false hides the banner of the open recipe in HOME; true when absent
+```
+
+The old banner keys `title` and `subtitle` are refused at start with the new names.
 
 ## Deployment Types
 
@@ -57,7 +85,7 @@ All location paths are relative to `project_root` (if set), otherwise relative t
 ## Posit Connect Deployment (DEPLOY-CONNECT-1)
 
 Posit Connect cannot install editable source packages (`-e ./libs/...`). The
-`connect/` directory contains the profile template and a bundle prep script.
+`connect/` directory contains the deployment template and a bundle prep script.
 
 **Quick start:**
 
@@ -65,7 +93,7 @@ Posit Connect cannot install editable source packages (`-e ./libs/...`). The
 # 1. Build wheels for all local libs into pkgs/
 bash assets/scripts/bundle_connect.sh
 
-# 2. Review / fill in config/deployment/connect/connect_profile_template.yaml
+# 2. Review / fill in config/deployment/connect/connect_template.yaml
 
 # 3. Deploy (requires CONNECT_SERVER + CONNECT_API_KEY env vars)
 bash assets/scripts/bundle_connect.sh --deploy
@@ -77,8 +105,8 @@ bash assets/scripts/bundle_connect.sh --deploy
 
 | Variable | Value | Purpose |
 |---|---|---|
-| `SPARMVET_PROFILE` | path to your filled-in profile | Profile resolution level 1 |
-| `SPARMVET_PERSONA` | e.g. `pipeline-static` | Override default persona |
+| `SPARMVET_DEPLOYMENT` | path to your filled-in deployment | Deployment resolution level 1 |
+| `SPARMVET_APP_FEATURES` | e.g. `pipeline-static` | Override default app features |
 
 **What `bundle_connect.sh` does:**
 1. Builds wheels for `libs/*` and `app/` into `pkgs/` using `pip wheel --no-deps`
@@ -92,4 +120,4 @@ for local packages before looking at PyPI.
 
 ## Full Schema Reference
 
-See `templates/connector_template.yaml` (inline comments) or `docs/workflows/connector.qmd` (narrative).
+See `templates/deployment_template.yaml` (inline comments) or `docs/workflows/connector.qmd` (narrative).

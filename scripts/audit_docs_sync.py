@@ -11,6 +11,8 @@ Verifies that human-facing documentation stays in sync with the codebase:
      are checked for existence on disk
   4. Violet Law references — `ClassName (filename.py)` patterns in .qmd files
      are checked: filename.py must exist somewhere under libs/ or app/
+  5. ADR numbers — every `## ADR-NNN:` heading in the ADR log is unique (added
+     2026-11-11 after ADR-087 was accidentally written twice and no audit noticed)
 
 Run this after significant refactors, before releases, or when documentation
 has not been touched for several weeks.
@@ -111,6 +113,11 @@ def check_deps_documents(project_root: Path) -> list[dict]:
 # ── Check 3: Backtick file path references in docs ───────────────────────────
 
 def _is_ignorable(path_str: str) -> bool:
+    """Skip documented patterns and examples ({lib}, {{NAME}}, *, ?, foo.py, <placeholder>), not real files."""
+    if any(ch in path_str for ch in "{}*?<>"):
+        return True
+    if re.search(r"(?:^|/)(?:foo|bar|example)\.py$|/test_\*\.py$", path_str):
+        return True
     return any(pat in path_str for pat in IGNORE_PATH_PATTERNS)
 
 
@@ -157,6 +164,9 @@ def check_doc_backtick_paths(project_root: Path) -> list[dict]:
 
 # ── Check 4: Violet Law references ───────────────────────────────────────────
 
+_EXAMPLE_NAMES = {"ClassName", "ComponentName"}
+_EXAMPLE_FILES = {"filename.py", "file_name.py"}
+
 def check_violet_law(project_root: Path) -> list[dict]:
     violations = []
     docs_dir = project_root / DOCS_DIR
@@ -165,7 +175,7 @@ def check_violet_law(project_root: Path) -> list[dict]:
 
     # Build index of all .py filenames under libs/ and app/
     known_py_names: set[str] = set()
-    for search_root in ["libs", "app"]:
+    for search_root in ["libs", "app", "assets/scripts", "scripts"]:
         root = project_root / search_root
         if root.exists():
             for py_file in root.rglob("*.py"):
@@ -183,17 +193,46 @@ def check_violet_law(project_root: Path) -> list[dict]:
             if key in seen:
                 continue
             seen.add(key)
+            if class_name in _EXAMPLE_NAMES or filename in _EXAMPLE_FILES:
+                continue  # the pattern shown as an example, not a reference
             if filename not in known_py_names:
                 violations.append({
                     "check": "VIOLET_STALE",
                     "path": str(qmd_file.relative_to(project_root)),
                     "detail": (
                         f"Violet Law reference `{class_name} ({filename})` — "
-                        f"`{filename}` not found under libs/ or app/"
+                        f"`{filename}` not found under libs/, app/, assets/scripts/ or scripts/"
                     ),
                     "missing_file": filename,
                 })
     return violations
+
+
+# ── ADR numbers ───────────────────────────────────────────────────────────────
+
+ADR_HEADING_RE = re.compile(r"^## (ADR-\d+)\b", re.MULTILINE)
+
+
+def check_adr_numbers(project_root: Path) -> list[dict]:
+    """Each ADR number may head exactly one section of the ADR log.
+
+    Duplicate headings make `ADR-NNN` references ambiguous and let the UML audit's adr tag
+    check pass against the wrong entry.
+    """
+    log = project_root / KNOWLEDGE_DIR / "architecture_decisions.md"
+    if not log.exists():
+        return []
+    text = log.read_text(encoding="utf-8")
+    seen: dict[str, list[int]] = {}
+    for m in ADR_HEADING_RE.finditer(text):
+        seen.setdefault(m.group(1), []).append(text.count("\n", 0, m.start()) + 1)
+    return [
+        {
+            "path": f"{KNOWLEDGE_DIR}/architecture_decisions.md",
+            "detail": f"{num} heads {len(lines)} sections (lines {', '.join(map(str, lines))})",
+        }
+        for num, lines in sorted(seen.items()) if len(lines) > 1
+    ]
 
 
 # ── Report ────────────────────────────────────────────────────────────────────
@@ -203,11 +242,12 @@ def render_report(
     deps_violations: list[dict],
     path_violations: list[dict],
     violet_violations: list[dict],
+    adr_violations: list[dict],
     project_root: Path,
     skip_violet: bool,
 ) -> str:
     now = datetime.now().isoformat(timespec="seconds")
-    all_violations = readme_violations + deps_violations + path_violations + violet_violations
+    all_violations = readme_violations + deps_violations + path_violations + violet_violations + adr_violations
     total = len(all_violations)
 
     lines = [
@@ -221,6 +261,7 @@ def render_report(
         f"- Doc backtick path violations: {len(path_violations)}",
         f"- Violet Law stale references: {len(violet_violations)}"
         + (" (skipped)" if skip_violet else ""),
+        f"- Duplicate ADR numbers: {len(adr_violations)}",
         f"- **Total violations: {total}**",
         "",
     ]
@@ -266,6 +307,12 @@ def render_report(
             "Violet Law applies to human-facing .qmd files only — not code.",
         )
 
+    lines += section(
+        "ADR Numbers",
+        adr_violations,
+        "Give the newer entry the next free ADR number and update the references that mean it.",
+    )
+
     lines += [
         "## References",
         "- `rules_documentation_aesthetics.md §1` — Code-Documentation Synchronization Mandate",
@@ -300,7 +347,9 @@ def main() -> int:
     path_v = check_doc_backtick_paths(project_root)
     violet_v = [] if args.skip_violet else check_violet_law(project_root)
 
-    report = render_report(readme_v, deps_v, path_v, violet_v, project_root, args.skip_violet)
+    adr_v = check_adr_numbers(project_root)
+
+    report = render_report(readme_v, deps_v, path_v, violet_v, adr_v, project_root, args.skip_violet)
     print(report)
 
     if args.output:
@@ -309,7 +358,7 @@ def main() -> int:
         output_path.write_text(report, encoding="utf-8")
         print(f"\nReport written to: {output_path}", file=sys.stderr)
 
-    total = len(readme_v) + len(deps_v) + len(path_v) + len(violet_v)
+    total = len(readme_v) + len(deps_v) + len(path_v) + len(violet_v) + len(adr_v)
     return 1 if total else 0
 
 

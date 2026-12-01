@@ -1,5 +1,5 @@
 """app/tests/test_session_manager.py
-Unit tests for SessionManager and RecipeNode helpers.
+Unit tests for SessionManager and AuditStep helpers.
 
 Run:
     ./.venv/bin/python -m pytest app/tests/test_session_manager.py -v
@@ -19,12 +19,13 @@ from pathlib import Path
 import pytest
 
 from app.modules.session_manager import (
+    SESSION_FORMAT_VERSION,
+    SessionImportRefused,
     SessionManager,
-    make_recipe_node,
-    node_blocks_apply,
-    gatekeeper_blocked,
-    recipe_sha256,
+    make_audit_step,
+    audit_steps_sha256,
 )
+from app.tests.register_seed import a_step, data_files, seed_session
 
 
 # ---------------------------------------------------------------------------
@@ -33,7 +34,7 @@ from app.modules.session_manager import (
 
 @pytest.fixture()
 def tmp_location(tmp_path):
-    return tmp_path / "user_sessions"
+    return tmp_path / "user_data"
 
 
 @pytest.fixture()
@@ -41,8 +42,8 @@ def sm(tmp_location):
     return SessionManager(tmp_location)
 
 
-def _manifest_text(version: int) -> str:
-    """A minimal manifest that ConfigManager accepts (it requires analysis_groups, ADR-077)."""
+def _data_analysis_recipe_text(version: int) -> str:
+    """A minimal data analysis recipe that ConfigManager accepts (it requires analysis_groups, ADR-077)."""
     return (
         f"id: my_pipeline\nversion: {version}\n"
         "analysis_groups:\n  g:\n    label: G\n    plots:\n      p:\n        label: P\n"
@@ -52,9 +53,9 @@ def _manifest_text(version: int) -> str:
 
 
 @pytest.fixture()
-def manifest_file(tmp_path):
+def data_analysis_recipe_file(tmp_path):
     p = tmp_path / "my_pipeline.yaml"
-    p.write_text(_manifest_text(1))
+    p.write_text(_data_analysis_recipe_text(1))
     return p
 
 
@@ -68,24 +69,24 @@ def source_files(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 22-A-2: compute_manifest_sha256
+# 22-A-2: compute_data_analysis_recipe_sha256
 # ---------------------------------------------------------------------------
 
-def test_manifest_sha256_stable(manifest_file):
-    h1 = SessionManager.compute_manifest_sha256(manifest_file)
-    h2 = SessionManager.compute_manifest_sha256(manifest_file)
+def test_data_analysis_recipe_sha256_stable(data_analysis_recipe_file):
+    h1 = SessionManager.compute_data_analysis_recipe_sha256(data_analysis_recipe_file)
+    h2 = SessionManager.compute_data_analysis_recipe_sha256(data_analysis_recipe_file)
     assert h1 == h2
     assert len(h1) == 64
 
 
-def test_manifest_sha256_changes_on_edit(manifest_file):
-    h1 = SessionManager.compute_manifest_sha256(manifest_file)
-    manifest_file.write_text(_manifest_text(2))   # same size, written in the same clock tick
-    h2 = SessionManager.compute_manifest_sha256(manifest_file)
+def test_data_analysis_recipe_sha256_changes_on_edit(data_analysis_recipe_file):
+    h1 = SessionManager.compute_data_analysis_recipe_sha256(data_analysis_recipe_file)
+    data_analysis_recipe_file.write_text(_data_analysis_recipe_text(2))   # same size, written in the same clock tick
+    h2 = SessionManager.compute_data_analysis_recipe_sha256(data_analysis_recipe_file)
     assert h1 != h2
 
 
-def test_manifest_sha256_covers_included_files(tmp_path):
+def test_data_analysis_recipe_sha256_covers_included_files(tmp_path):
     """The file-set hash changes when an INCLUDED file changes (ADR-089)."""
     inc = tmp_path / "frag.yaml"
     inc.write_text("label: G\n")
@@ -94,9 +95,9 @@ def test_manifest_sha256_covers_included_files(tmp_path):
         "id: x\nanalysis_groups:\n  g:\n    label: !include 'frag.yaml'\n    plots:\n      p:\n"
         "        label: P\n        spec:\n          target_dataset: C\n          mapping: {x: a}\n"
         "          layers:\n            - name: geom_bar\n")
-    h1 = SessionManager.compute_manifest_sha256(p)
+    h1 = SessionManager.compute_data_analysis_recipe_sha256(p)
     inc.write_text("label: H\n")
-    assert SessionManager.compute_manifest_sha256(p) != h1
+    assert SessionManager.compute_data_analysis_recipe_sha256(p) != h1
 
 
 # ---------------------------------------------------------------------------
@@ -123,166 +124,158 @@ def test_data_batch_hash_missing_file(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 22-A-4: compute_session_key
+# The register of a session (S1)
 # ---------------------------------------------------------------------------
 
-def test_session_key_format():
-    key = SessionManager.compute_session_key("a" * 64, "b" * 64)
-    assert key == "aaaaaaaaaaaa:bbbbbbbbbbbb"
+def test_ensure_register_makes_a_session_with_a_stable_id_and_finds_it_again(sm, tmp_path):
+    files = data_files(tmp_path / "d")
+    first = sm.ensure_register("my_pipeline", "a" * 64, files)
+    again = sm.ensure_register("my_pipeline", "a" * 64, files)
+    assert again["session_id"] == first["session_id"] and again["revision"] == first["revision"]      # found, nothing written
+    assert first["data_analysis_recipe_id"] == "my_pipeline" and "metadata_schema" not in first["main_data"]["files"]
+    assert sm.session_dir(first["session_id"]).exists()
 
 
-# ---------------------------------------------------------------------------
-# 22-A-5: session_dir
-# ---------------------------------------------------------------------------
+def test_other_main_data_is_another_session_and_the_earlier_one_is_not_touched(sm, tmp_path):
+    one = sm.ensure_register("my_pipeline", "a" * 64, data_files(tmp_path / "d1"))
+    two = sm.ensure_register("my_pipeline", "a" * 64, data_files(tmp_path / "d2", main="sample_id\tgene\nS9\tmecA\n"), prefer=one["session_id"])
+    assert two["session_id"] != one["session_id"]
+    assert sm.read_register(one["session_id"])["revision"] == one["revision"]
+    assert len(sm.list_all_sessions()) == 2
+
+
+def test_a_new_metadata_file_is_a_new_version_of_the_same_session(sm, tmp_path):
+    one = sm.ensure_register("my_pipeline", "a" * 64, data_files(tmp_path / "d1"))
+    two = sm.ensure_register("my_pipeline", "a" * 64, data_files(tmp_path / "d2", meta="sample_id\tspecies\nS1\tdog\n"))
+    assert two["session_id"] == one["session_id"] and two["current_metadata_version"] == "m2"
+    assert [e["kind"] for e in two["events"]] == ["created", "metadata_update"]
+
+
+def test_a_changed_recipe_hash_is_recorded_in_the_same_session(sm, tmp_path):
+    files = data_files(tmp_path / "d1")
+    one = sm.ensure_register("my_pipeline", "a" * 64, files)
+    two = sm.ensure_register("my_pipeline", "b" * 64, files)
+    assert two["session_id"] == one["session_id"] and two["recipe_sha256_seen"] == ["a" * 64, "b" * 64]
+
 
 def test_session_dir_created(sm):
-    d = sm.session_dir("abc123:def456")
+    d = sm.session_dir("s_20261128T100215_4f9c1a")
     assert d.exists()
     assert d.is_dir()
 
 
-# ---------------------------------------------------------------------------
-# 22-A-6/7: write and read assembly ghost
-# ---------------------------------------------------------------------------
-
-def test_write_read_assembly_ghost(sm, manifest_file, source_files):
-    msig = SessionManager.compute_manifest_sha256(manifest_file)
-    dbh = SessionManager.compute_data_batch_hash(source_files)
-    key = SessionManager.compute_session_key(msig, dbh)
-
-    sm.write_assembly_ghost(
-        session_key=key,
-        manifest_id="my_pipeline",
-        manifest_sha256=msig,
-        data_batch_hash=dbh,
-        source_files={k: str(v) for k, v in source_files.items()},
-        parquet_paths={"assembly": "tmp/a.parquet", "contracted": "tmp/c.parquet"},
-    )
-    ghost = sm.read_assembly_ghost(key)
-    assert ghost is not None
-    assert ghost["manifest_id"] == "my_pipeline"
-    assert ghost["session_key"] == key
-    assert "metadata" in ghost["source_files"]
-    assert "sha256" in ghost["source_files"]["metadata"]
+def test_read_register_missing(sm):
+    assert sm.read_register("s_nonexistent") is None
 
 
-def test_read_assembly_ghost_missing(sm):
-    assert sm.read_assembly_ghost("nonexistent:session0") is None
+def test_the_register_holds_the_original_name_date_size_and_hash_of_each_main_file(sm, tmp_path):
+    files = data_files(tmp_path / "d")
+    reg = sm.ensure_register("my_pipeline", "a" * 64, files)
+    rec = reg["main_data"]["files"]["amr"]
+    assert rec["original_name"] == "amr.tsv" and rec["sha256"] == files["amr"]["sha256"] and rec["size"] > 0 and len(rec["date"]) == 10
 
 
 # ---------------------------------------------------------------------------
-# 22-A-8: restore_t1t2
+# write and list the saves
 # ---------------------------------------------------------------------------
 
-def test_restore_t1t2_missing_source(sm, manifest_file, tmp_path):
-    result = sm.restore_t1t2(manifest_file, {"missing": tmp_path / "gone.tsv"})
-    assert result["status"] == "missing_source"
-    assert "missing" in result["missing"]
-
-
-def test_restore_t1t2_new_session(sm, manifest_file, source_files):
-    result = sm.restore_t1t2(manifest_file, source_files)
-    assert result["status"] == "new_session"
-    assert result["session_key"] != ""
-
-
-def test_restore_t1t2_fast_path(sm, manifest_file, source_files, tmp_path):
-    msig = SessionManager.compute_manifest_sha256(manifest_file)
-    dbh = SessionManager.compute_data_batch_hash(source_files)
-    key = SessionManager.compute_session_key(msig, dbh)
-
-    # Create fake Parquet files so fast_path check passes
-    p1 = tmp_path / "a.parquet"
-    p2 = tmp_path / "c.parquet"
-    p1.write_bytes(b"PAR1")
-    p2.write_bytes(b"PAR1")
-
-    sm.write_assembly_ghost(
-        session_key=key, manifest_id="my_pipeline",
-        manifest_sha256=msig, data_batch_hash=dbh,
-        source_files={k: str(v) for k, v in source_files.items()},
-        parquet_paths={"assembly": str(p1), "contracted": str(p2)},
-    )
-    result = sm.restore_t1t2(manifest_file, source_files)
-    assert result["status"] == "fast_path"
-    assert result["parquet_paths"]["assembly"] == str(p1)
-
-
-def test_restore_t1t2_reassemble(sm, manifest_file, source_files):
-    msig = SessionManager.compute_manifest_sha256(manifest_file)
-    dbh = SessionManager.compute_data_batch_hash(source_files)
-    key = SessionManager.compute_session_key(msig, dbh)
-
-    # Write ghost pointing to non-existent Parquets
-    sm.write_assembly_ghost(
-        session_key=key, manifest_id="my_pipeline",
-        manifest_sha256=msig, data_batch_hash=dbh,
-        source_files={k: str(v) for k, v in source_files.items()},
-        parquet_paths={"assembly": "/tmp/gone.parquet", "contracted": "/tmp/also_gone.parquet"},
-    )
-    result = sm.restore_t1t2(manifest_file, source_files)
-    assert result["status"] == "reassemble"
-
-
-# ---------------------------------------------------------------------------
-# 22-A-9/10: write and list T3 ghosts
-# ---------------------------------------------------------------------------
-
-def test_write_list_t3_ghosts(sm):
-    key = "aaaaaaaaaaaa:bbbbbbbbbbbb"
-    recipe = [make_recipe_node("filter_row", {"column": "species", "op": "in", "value": ["cat"]}, reason="test")]
-
-    p1 = sm.write_t3_ghost(key, "my_pipeline", "a" * 64, "b" * 64, "T3", recipe, {}, label="first")
-    p2 = sm.write_t3_ghost(key, "my_pipeline", "a" * 64, "b" * 64, "T3", recipe, {}, label="second")
-
-    ghosts = sm.list_t3_ghosts(key)
+def test_write_list_t3_ghosts(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d")
+    audit_steps = [a_step()]
+    sm.write_t3_ghost(sid, audit_steps, {})
+    sm.write_t3_ghost(sid, audit_steps, {})
+    ghosts = sm.list_t3_ghosts(sid)
     assert len(ghosts) == 2
-    assert ghosts[0]["label"] in ("first", "second")  # sorted newest-first
-    assert ghosts[0]["saved_at"] >= ghosts[1]["saved_at"]
+    assert ghosts[0]["saved_at"] >= ghosts[1]["saved_at"]      # sorted newest-first
+    audit = sm.read_register(sid)["audits"][0]
+    assert audit["audit_of"] == sid and len(audit["saves"]) == 2 and audit["saves"][0].startswith(f"audits/{audit['id']}/audit_")
+
+
+def test_a_save_into_a_session_with_no_register_is_refused_and_writes_nothing(sm):
+    with pytest.raises(FileNotFoundError):
+        sm.write_t3_ghost("s_nothing", [a_step()], {})
+    assert not (sm.root / "s_nothing").exists() or not list((sm.root / "s_nothing").rglob("*.json"))
 
 
 # ---------------------------------------------------------------------------
-# 22-A-11: list_all_sessions
+# REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d): audit_steps_sha256 self-consistency
 # ---------------------------------------------------------------------------
 
-def test_list_all_sessions(sm, manifest_file, source_files):
-    msig = SessionManager.compute_manifest_sha256(manifest_file)
-    dbh = SessionManager.compute_data_batch_hash(source_files)
-    key = SessionManager.compute_session_key(msig, dbh)
+def test_t3_ghost_carries_a_self_consistency_hash(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d")
+    sm.write_t3_ghost(sid, [a_step()], {})
+    ghost = sm.list_t3_ghosts(sid)[0]
+    assert len(ghost["audit_steps_sha256"]) == 64
 
-    sm.write_assembly_ghost(key, "my_pipeline", msig, dbh,
-                            {k: str(v) for k, v in source_files.items()}, {})
+
+def test_t3_ghost_hash_is_stable_for_identical_content(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d")
+    audit_steps = [a_step()]
+    sm.write_t3_ghost(sid, audit_steps, {})
+    sm.write_t3_ghost(sid, list(audit_steps), {})
+    ghosts = sm.list_t3_ghosts(sid)
+    assert ghosts[0]["audit_steps_sha256"] == ghosts[1]["audit_steps_sha256"]
+
+
+def test_t3_ghost_hash_differs_for_different_content(sm, tmp_path):
+    """`audit_pipeline` (the one flat list, FLOW-3) is what the hash covers."""
+    sid = seed_session(sm, tmp_path / "d")
+    sm.write_t3_ghost(sid, [make_audit_step("filter_row", {"column": "species", "op": "in", "value": ["cat"]}, reason="x", place="T3:p")])
+    sm.write_t3_ghost(sid, [make_audit_step("exclusion_row", {"column": "species", "op": "in", "value": ["cat"]}, reason="x", place="T3:p")])
+    ghosts = sm.list_t3_ghosts(sid)
+    assert ghosts[0]["audit_steps_sha256"] != ghosts[1]["audit_steps_sha256"]
+
+
+def test_a_save_with_no_stored_hash_reports_empty_not_a_mismatch(sm, tmp_path):
+    """A save written without the checksum must not look corrupted on restore: an empty string, not a fabricated or recomputed value standing in for one."""
+    sid = seed_session(sm, tmp_path / "d", saves=1)
+    path = Path(sm.list_t3_ghosts(sid)[0]["file"])
+    raw = json.loads(path.read_text())
+    raw.pop("audit_steps_sha256")
+    path.write_text(json.dumps(raw))
+    assert sm.list_t3_ghosts(sid)[0]["audit_steps_sha256"] == ""
+
+
+# ---------------------------------------------------------------------------
+# list_all_sessions
+# ---------------------------------------------------------------------------
+
+def test_list_all_sessions(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d")
     sessions = sm.list_all_sessions()
-    assert any(s["session_key"] == key for s in sessions)
+    assert [s["session_id"] for s in sessions] == [sid]
+    assert sessions[0]["main_data_hash"] and sessions[0]["data_analysis_recipe_id"] == "my_pipeline"
+
+
+def test_an_older_folder_is_listed_as_refused_so_that_it_can_be_deleted(sm):
+    old = sm.root / "aaaaaaaaaaaa:bbbbbbbbbbbb"
+    old.mkdir(parents=True)
+    (old / "assembly.json").write_text(json.dumps({"schema_version": 6}))
+    (listed,) = sm.list_all_sessions()
+    assert listed["session_id"] == old.name and "older version" in listed["legacy_problem"]
 
 
 # ---------------------------------------------------------------------------
-# 22-A-12/13: export and import zip
+# export and import zip
 # ---------------------------------------------------------------------------
 
-def test_export_import_roundtrip(sm, manifest_file, source_files, tmp_path):
-    msig = SessionManager.compute_manifest_sha256(manifest_file)
-    dbh = SessionManager.compute_data_batch_hash(source_files)
-    key = SessionManager.compute_session_key(msig, dbh)
-
-    sm.write_assembly_ghost(key, "my_pipeline", msig, dbh,
-                            {k: str(v) for k, v in source_files.items()}, {})
-    sm.write_t3_ghost(key, "my_pipeline", msig, dbh, "T3", [], {})
-
-    zip_bytes = sm.export_session_zip(key)
+def test_export_import_roundtrip(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d", saves=1)
+    zip_bytes = sm.export_session_zip(sid)
     assert len(zip_bytes) > 0
 
     # Import into a fresh SessionManager
     sm2 = SessionManager(tmp_path / "import_target")
-    restored_key = sm2.import_session_zip(zip_bytes)
-    assert restored_key == key
-    ghost = sm2.read_assembly_ghost(key)
-    assert ghost is not None
-    assert ghost["manifest_id"] == "my_pipeline"
+    restored_id = sm2.import_session_zip(zip_bytes)
+    assert restored_id == sid
+    register = sm2.read_register(sid)
+    assert register is not None
+    assert register["data_analysis_recipe_id"] == "my_pipeline"
+    assert len(sm2.list_t3_ghosts(sid)) == 1
 
 
 def test_import_invalid_zip_raises(sm):
-    with pytest.raises(Exception):
+    with pytest.raises(SessionImportRefused):
         sm.import_session_zip(b"not a zip")
 
 
@@ -290,82 +283,114 @@ def test_import_invalid_zip_raises(sm):
 # 22-A-14: delete_session
 # ---------------------------------------------------------------------------
 
-def test_delete_session(sm, manifest_file, source_files):
-    msig = SessionManager.compute_manifest_sha256(manifest_file)
-    dbh = SessionManager.compute_data_batch_hash(source_files)
-    key = SessionManager.compute_session_key(msig, dbh)
-    sm.write_assembly_ghost(key, "my_pipeline", msig, dbh,
-                            {k: str(v) for k, v in source_files.items()}, {})
-    assert sm.session_dir(key).exists()
-    sm.delete_session(key)
-    assert not (sm.root / key).exists()
+def test_delete_session(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d")
+    assert sm.session_dir(sid).exists()
+    sm.delete_session(sid)
+    assert not (sm.root / sid).exists()
 
 
 # ---------------------------------------------------------------------------
-# RecipeNode helpers
+# HOM-54: delete_all_sessions
 # ---------------------------------------------------------------------------
 
-def test_make_recipe_node_defaults():
-    node = make_recipe_node("filter_row", {"column": "x", "op": "eq", "value": "a"})
+def test_delete_all_sessions_removes_every_session(sm, tmp_path):
+    key1 = seed_session(sm, tmp_path / "d1")
+    key2 = seed_session(sm, tmp_path / "d2", files=data_files(tmp_path / "d2", main="sample_id\tgene\nS2\tmecA\n"))
+    assert key1 != key2
+    assert len(sm.list_all_sessions()) == 2
+
+    deleted_count = sm.delete_all_sessions()
+
+    assert deleted_count == 2
+    assert sm.list_all_sessions() == []
+    assert not (sm.root / key1).exists()
+    assert not (sm.root / key2).exists()
+
+
+def test_delete_all_sessions_on_empty_store_is_a_noop(sm):
+    assert sm.delete_all_sessions() == 0
+    assert sm.list_all_sessions() == []
+
+
+# ---------------------------------------------------------------------------
+# AuditStep helpers
+# ---------------------------------------------------------------------------
+
+def test_make_audit_step_defaults():
+    node = make_audit_step("filter_row", {"column": "x", "op": "eq", "value": "a"})
     assert node["active"] is True
     assert node["reason"] == ""
     assert "id" in node
     assert "created_at" in node
 
 
-def test_node_blocks_apply_empty_reason():
-    node = make_recipe_node("filter_row", {}, reason="")
-    assert node_blocks_apply(node) is True
 
-
-def test_node_blocks_apply_filled_reason():
-    node = make_recipe_node("filter_row", {}, reason="Outlier removed.")
-    assert node_blocks_apply(node) is False
-
-
-def test_node_blocks_apply_aesthetic_never_blocks():
-    node = make_recipe_node("aesthetic_override", {}, reason="")
-    assert node_blocks_apply(node) is False
-
-
-def test_node_blocks_apply_inactive_never_blocks():
-    node = make_recipe_node("filter_row", {}, reason="")
-    node["active"] = False
-    assert node_blocks_apply(node) is False
-
-
-def test_gatekeeper_blocked():
-    recipe = [
-        make_recipe_node("filter_row", {}, reason="ok"),
-        make_recipe_node("exclusion_row", {}, reason=""),
-        make_recipe_node("drop_column", {"column": "x"}, reason=""),
-        make_recipe_node("aesthetic_override", {}, reason=""),
+def test_transformation_sha256_active_only():
+    audit_steps = [
+        make_audit_step("filter_row", {}, reason="kept"),
+        {**make_audit_step("exclusion_row", {}, reason="gone"), "active": False},
     ]
-    blocked = gatekeeper_blocked(recipe)
-    assert len(blocked) == 2
-    assert recipe[1]["id"] in blocked
-    assert recipe[2]["id"] in blocked
-
-
-def test_recipe_sha256_active_only():
-    recipe = [
-        make_recipe_node("filter_row", {}, reason="kept"),
-        {**make_recipe_node("exclusion_row", {}, reason="gone"), "active": False},
-    ]
-    h = recipe_sha256(recipe)
+    h = audit_steps_sha256(audit_steps)
     assert isinstance(h, str) and len(h) == 64
 
     # Removing inactive node should not change the hash
-    recipe2 = [recipe[0]]
-    assert recipe_sha256(recipe) == recipe_sha256(recipe2)
+    audit_steps2 = [audit_steps[0]]
+    assert audit_steps_sha256(audit_steps) == audit_steps_sha256(audit_steps2)
 
 
 # ---------------------------------------------------------------------------
-# Label helpers
+# Label helpers (REPRO-SESSION-LABELS-1, #50)
 # ---------------------------------------------------------------------------
 
-def test_set_get_label(sm):
-    key = "aaaaaaaaaaaa:cccccccccccc"
-    sm.write_t3_ghost(key, "pid", "a" * 64, "c" * 64, "T3", [], {}, label="original")
-    sm.set_session_label(key, "updated")
-    assert sm.get_session_label(key) == "updated"
+
+def test_set_get_label_via_the_register(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d")
+    sm.set_session_label(sid, "updated")
+    assert sm.get_session_label(sid) == "updated"
+
+
+def test_label_works_before_any_save_exists(sm, tmp_path):
+    """A brand-new session (a register only, no Apply yet) can be labelled."""
+    sid = seed_session(sm, tmp_path / "d")
+    assert sm.get_session_label(sid).startswith("my_pipeline: amr.tsv ("), "the default label: the recipe and its main data files with their dates"
+    sm.set_session_label(sid, "first label, before any Apply")
+    assert sm.get_session_label(sid) == "first label, before any Apply"
+
+
+def test_set_session_label_on_unknown_session_is_a_noop(sm):
+    sm.set_session_label("s_nonexistent", "x")  # no register: must not raise
+    assert sm.get_session_label("s_nonexistent") == ""
+
+
+def test_label_survives_a_new_data_or_recipe_record(sm, tmp_path):
+    """The register is found again and updated, never rewritten from nothing: its label is kept when the recipe hash or the metadata changes."""
+    files = data_files(tmp_path / "d")
+    sid = seed_session(sm, tmp_path / "d", files=files)
+    sm.set_session_label(sid, "kept across the update")
+    sm.ensure_register("my_pipeline", "b" * 64, data_files(tmp_path / "d", meta="sample_id\tspecies\nS1\tdog\n"))
+    assert sm.get_session_label(sid) == "kept across the update"
+
+
+# ---------------------------------------------------------------------------
+# Stored formats on disk (characterization for the configuration rename, ADR-091)
+# The key names below are written into saved sessions. The rename changes them and
+# ships a migration; these tests pin today's names so the change is deliberate.
+# ---------------------------------------------------------------------------
+
+def test_stored_register_key_names(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d")
+    raw = json.loads((sm.root / sid / "session.json").read_text())
+    assert {"schema_version", "session_id", "revision", "data_analysis_recipe_id", "data_analysis_recipe_sha256", "main_data", "metadata_versions",
+            "current_metadata_version", "audits", "current_audit", "events"} <= set(raw)
+    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 8
+
+
+def test_stored_t3_ghost_key_names(sm, tmp_path):
+    sid = seed_session(sm, tmp_path / "d")
+    path = sm.write_t3_ghost(sid, [a_step()], {})
+    raw = json.loads(Path(path).read_text())
+    assert {"session_id", "audit_id", "data_analysis_recipe_id", "data_analysis_recipe_sha256", "main_data_hash", "saved_at",
+            "schema_version", "audit_pipeline", "t3_plot_overrides"} <= set(raw)
+    assert "tier_toggle" not in raw   # PROVISIONAL (D-0312 work): the view is not stored in a session file
+    assert path.parent.name == sm.read_register(sid)["current_audit"] and path.parent.parent.name == "audits"

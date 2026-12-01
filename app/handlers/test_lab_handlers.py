@@ -1,6 +1,7 @@
+# engine: python-polars (reads uploaded files with Polars for the TEST_LAB tools)
 # @deps
 # provides: function:define_server (test_lab_handlers)
-# consumes: app/modules/test_lab_studio.py, shiny, libs/test_lab/reformatter.py, libs/test_lab/aqua_synthesizer.py, libs/test_lab/anonymiser.py, libs/test_lab/scaffolder.py, libs/id_reconciliation/
+# consumes: app/modules/test_lab_studio.py (scaffold_from_uploads), app/modules/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/reformatter.py, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/test_lab/src/test_lab/anonymiser.py, libs/id_reconciliation/
 # consumed_by: app/src/server.py
 # doc: .claude/rules/rules_test_lab.md §6, .claude/design/spaces/TEST_LAB.md
 # @end_deps
@@ -23,6 +24,9 @@ from pathlib import Path
 import polars as pl
 from shiny import render, reactive, ui
 from shiny import Inputs, Outputs, Session
+from shiny.types import SilentException
+
+from app.modules.error_notice import notice
 
 
 def define_server(
@@ -81,7 +85,7 @@ def define_server(
             ui.output_ui("tl_recon_threshold_ui"),
             ui.output_data_frame("tl_recon_table"),
             ui.download_button(
-                "tl_recon_download", "Download Recipe YAML",
+                "tl_recon_download", "Download Id transformation YAML",
                 class_="btn btn-primary btn-sm mt-2",
             ),
             class_="p-2",
@@ -217,7 +221,7 @@ def define_server(
         return ui.div(
             ui.p(
                 f"Warning: {len(m2m)} ref IDs match multiple targets ({preview}{extra}). "
-                "A written reason is required before downloading the recipe.",
+                "A written reason is required before downloading the id transformation.",
                 class_="text-warning small mt-1",
             ),
             ui.input_text_area(
@@ -259,7 +263,7 @@ def define_server(
         return ui.div(
             ui.input_slider(
                 "tl_recon_threshold",
-                "Minimum certainty to include in recipe (1.0 = exact matches only)",
+                "Minimum certainty to include in id transformation (1.0 = exact matches only)",
                 min=0.5, max=1.0, value=0.7, step=0.05,
             ),
             class_="mt-2",
@@ -276,7 +280,7 @@ def define_server(
         from id_reconciliation import format_match_table
         return render.DataGrid(format_match_table(results).to_pandas(), width="100%")
 
-    @render.download(filename=lambda: "reconciliation_recipe.yaml")
+    @render.download(filename=lambda: "id_transformation.yaml")
     async def tl_recon_download():
         from id_reconciliation import IDReconciliationEngine, detect_many_to_many
         results = _recon_results()
@@ -295,29 +299,29 @@ def define_server(
             target_col = "target_id"
         filtered = [r for r in results if r.certainty >= threshold]
         engine = IDReconciliationEngine()
-        recipe = engine.generate_recipe(filtered, ref_col, target_col)
+        id_transformation = engine.generate_transformation(filtered, ref_col, target_col)
         m2m = detect_many_to_many(results)
         if m2m:
             try:
                 reason = input.tl_recon_m2m_reason()
                 if reason:
-                    recipe.metadata["many_to_many_reason"] = reason
+                    id_transformation.metadata["many_to_many_reason"] = reason
             except Exception:
                 pass
-        yield recipe.to_yaml().encode()
+        yield id_transformation.to_yaml().encode()
 
     # ── end TL-UI-RECONCILE-1 ────────────────────────────────────────────
 
-    # ── Manifest Scaffolding (TL-UI-SCAFFOLD-1) ──────────────────────────
+    # ── Data analysis recipe Scaffolding (TL-UI-SCAFFOLD-1) ──────────────────────────
 
     @output
     @render.ui
     def tl_scaffold_ui():
         return ui.div(
             ui.input_text(
-                "tl_scaffold_project_id",
-                "Project ID (snake_case)",
-                placeholder="my_project",
+                "tl_scaffold_data_analysis_recipe_id",
+                "Data analysis recipe ID (snake_case)",
+                placeholder="my_data_analysis_recipe",
             ),
             ui.input_file(
                 "tl_scaffold_files",
@@ -339,12 +343,12 @@ def define_server(
             ),
             ui.output_ui("tl_scaffold_recon_ui"),
             ui.input_action_button(
-                "tl_scaffold_run", "Scaffold Manifest",
+                "tl_scaffold_run", "Scaffold Data analysis recipe",
                 class_="btn btn-primary btn-sm mt-2",
             ),
             ui.output_ui("tl_scaffold_status_ui"),
             ui.download_button(
-                "tl_scaffold_download", "Download manifest ZIP",
+                "tl_scaffold_download", "Download data analysis recipe ZIP",
                 class_="btn btn-primary btn-sm mt-1",
             ),
             class_="p-2",
@@ -389,43 +393,41 @@ def define_server(
         infos = _scaffold_file_infos()
         if not infos:
             return ui.p("Upload files above to select target dataset.", class_="text-muted small")
-        stems = [Path(fi["name"]).stem for fi in infos]
+        names = [fi["name"] for fi in infos]
         return ui.input_select(
             "tl_scaffold_recon_dataset",
-            "Apply recipe steps to dataset",
-            choices={s: s for s in stems},
-            selected=stems[0],
+            "Write the ID cleaning steps into the recipe of this file (the reference file of the reconciliation)",
+            choices={n: n for n in names},
+            selected=names[0],
         )
 
     @reactive.Calc
     @reactive.event(input.tl_scaffold_run)
     def _scaffold_result():
-        from test_lab.scaffolder import ManifestScaffolder
+        from app.modules.test_lab_studio import scaffold_from_uploads
 
         try:
-            project_id = (input.tl_scaffold_project_id() or "").strip()
+            data_analysis_recipe_id = (input.tl_scaffold_data_analysis_recipe_id() or "").strip()
         except Exception:
-            project_id = ""
-        if not project_id:
-            return {"error": "Enter a project ID before scaffolding."}
+            data_analysis_recipe_id = ""
+        if not data_analysis_recipe_id:
+            return {"error": "Enter a data analysis recipe ID before scaffolding."}
 
         infos = _scaffold_file_infos()
         if not infos:
             return {"error": "Upload at least one data file before scaffolding."}
 
-        tsv_paths = [Path(fi["datapath"]) for fi in infos]
-
         meta_info = _scaffold_meta_info()
-        meta_path = Path(meta_info["datapath"]) if meta_info else None
 
         try:
             join_key = (input.tl_scaffold_join_key() or "sample_id").strip()
         except Exception:
             join_key = "sample_id"
 
-        # Build recipes dict from reconciliation result if requested
-        recipes = None
-        with_recon_dataset = None
+        # The ID transformation of the reconciliation above, and the uploaded file that takes its steps, if requested
+        id_transformation = None
+        id_file_name = None
+        notes: list[str] = []      # what the form did that the user did not choose; shown under the result (D-0050)
         try:
             use_recon = bool(input.tl_scaffold_use_recon())
         except Exception:
@@ -445,29 +447,40 @@ def define_server(
                 except Exception:
                     ref_col = join_key
                     target_col = join_key
-                try:
-                    dataset_key = input.tl_scaffold_recon_dataset()
-                except Exception:
-                    dataset_key = Path(infos[0]["name"]).stem
                 filtered = [r for r in results if r.certainty >= threshold]
                 if filtered:
+                    try:
+                        id_file_name = input.tl_scaffold_recon_dataset()
+                    except Exception as exc:
+                        id_file_name = infos[0]["name"]
+                        notes.append(notice(
+                            "The choice of the file that takes the ID cleaning steps could not be read, so the first uploaded "
+                            f"file '{id_file_name}' was used",
+                            "choose the file in the box 'Write the ID cleaning steps into the recipe of this file' and "
+                            "scaffold again if it is not the right one",
+                            None if isinstance(exc, SilentException) else exc))
                     engine = IDReconciliationEngine()
-                    recipe = engine.generate_recipe(filtered, ref_col, target_col)
-                    recipes = {dataset_key: recipe.steps}
-                    with_recon_dataset = dataset_key
+                    id_transformation = engine.generate_transformation(filtered, ref_col, target_col)
 
-        scaffolder = ManifestScaffolder(join_key=join_key)
-        zip_bytes = scaffolder.scaffold(
-            tsv_paths, project_id,
-            recipes=recipes,
-            metadata_path=meta_path,
-        )
+        # The steps reach the recipe as format 1 steps (scaffold_from_uploads); a file that cannot take them is an
+        # error shown to the user, never a recipe without the steps.
+        try:
+            zip_bytes = scaffold_from_uploads(
+                infos, data_analysis_recipe_id, join_key,
+                meta_info=meta_info,
+                id_transformation=id_transformation,
+                id_file_name=id_file_name,
+            )
+        except ValueError as error:
+            return {"error": str(error)}
         return {
             "zip_bytes": zip_bytes,
-            "project_id": project_id,
-            "n_files": len(tsv_paths),
-            "with_meta": meta_path is not None,
-            "with_recon_dataset": with_recon_dataset,
+            "data_analysis_recipe_id": data_analysis_recipe_id,
+            "n_files": len(infos),
+            "with_meta": meta_info is not None,
+            "id_steps_file": id_file_name,
+            "n_id_steps": len(id_transformation.steps) if id_transformation is not None else 0,
+            "notes": notes,
         }
 
     @output
@@ -475,7 +488,7 @@ def define_server(
     def tl_scaffold_status_ui():
         if input.tl_scaffold_run() == 0:
             return ui.p(
-                "Fill in the form and click Scaffold Manifest.",
+                "Fill in the form and click Scaffold data analysis recipe.",
                 class_="text-muted small mt-1",
             )
         result = _scaffold_result()
@@ -484,16 +497,21 @@ def define_server(
         if "error" in result:
             return ui.p(result["error"], class_="text-warning small mt-1")
         n = result["n_files"]
-        pid = result["project_id"]
+        pid = result["data_analysis_recipe_id"]
         meta_note = " + metadata schema stub" if result["with_meta"] else ""
-        recon_note = (
-            f" ID Reconciliation steps baked into '{result['with_recon_dataset']}'."
-            if result["with_recon_dataset"] else ""
-        )
-        return ui.p(
-            f"Scaffolded '{pid}' — {n} data schema(s){meta_note}.{recon_note} "
-            "Download the ZIP and open in BLUEPRINT to continue.",
-            class_="text-muted small mt-1",
+        if result["id_steps_file"] is None:
+            recon_note = ""
+        elif result["n_id_steps"]:
+            recon_note = f" {result['n_id_steps']} ID cleaning step(s) written into the recipe of '{result['id_steps_file']}'."
+        else:
+            recon_note = " The ID reconciliation gave no cleaning step, so none was written."
+        return ui.TagList(
+            ui.p(
+                f"Scaffolded '{pid}' — {n} data schema(s){meta_note}.{recon_note} "
+                "Download the ZIP and open in BLUEPRINT to continue.",
+                class_="text-muted small mt-1",
+            ),
+            *[ui.p("⚠️ " + note, class_="text-warning small mt-1") for note in result.get("notes", [])],
         )
 
     @render.download(filename=lambda: _scaffold_download_filename())
@@ -507,11 +525,11 @@ def define_server(
     def _scaffold_download_filename():
         result = _scaffold_result()
         if result is None or "error" in result:
-            return "manifest_scaffold.zip"
+            return "data_analysis_recipe_scaffold.zip"
         from datetime import datetime
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        pid = result.get("project_id", "scaffold")
-        return f"{ts}_{pid}_manifest.zip"
+        pid = result.get("data_analysis_recipe_id", "scaffold")
+        return f"{ts}_{pid}_data_analysis_recipe.zip"
 
     # ── end TL-UI-SCAFFOLD-1 ─────────────────────────────────────────────
 

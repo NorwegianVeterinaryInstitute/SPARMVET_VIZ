@@ -1,2 +1,9 @@
-visible: false
-panels: []
+visible: true
+panels:
+  - type: test_lab_right_info
+# Eve/issue #55, 2026-11-10: flipped from visible:false/panels:[] -- the content for
+# test_lab_right_info (tool descriptions: ID Reconciliation, Data Analysis Recipe
+# Scaffolding, Synthetic Data, Anonymisation, File Reformatting) already existed in
+# _render_test_lab_right_info() (home_theater.py) but was never reachable because this
+# file never declared the panel. No new UI was written -- the renderer and its registry
+# entry (PANEL_REGISTRY) were already correct; only this slot list was stale.

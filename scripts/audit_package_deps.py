@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# engine: python-polars+python-plotnine (names Polars and plotnine as the packages that carry a parity rule)
 """Audit: Package dependency health check.
 
 Reports the health of all installed dependencies from three angles:
@@ -315,7 +316,7 @@ def render_report(
         ) if patch else "# (no patch updates)",
         "# Verify no regressions",
         ".venv/bin/python -c 'from app.src.main import app; print(\"import OK\")'",
-        "PYTHONPATH=. SPARMVET_PERSONA=qa .venv/bin/python -m pytest app/tests/test_filter_operators.py -q",
+        "PYTHONPATH=. SPARMVET_APP_FEATURES=qa .venv/bin/python -m pytest app/tests/test_filter_operators.py -q",
         "```",
         "",
         "**For MINOR / MAJOR updates (one at a time):**",
@@ -323,7 +324,7 @@ def render_report(
         "# Update one package",
         ".venv/bin/pip install '<package>==<latest>'",
         "# Run full smoke tests",
-        "PYTHONPATH=. SPARMVET_PERSONA=qa .venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v",
+        "PYTHONPATH=. SPARMVET_APP_FEATURES=qa .venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v",
         "# If parity mandate package: run action/component inventory audit",
         ".venv/bin/python scripts/audit_library_tests.py --lib transformer  # or viz_factory",
         "```",

@@ -1,0 +1,51 @@
+id: tile_simple
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Tile Simple
+  description: >-
+    Shows one value for each pair of two categories as a colour: here the mean growth index of the isolates of a species and an antibiotic class.
+  submission_date: '2026-04-10'
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 100 rows and 4 columns (id, species, amr_class, growth_index).
+    source: {type: local_tsv, path: ./assets/gallery_data/tile_simple/example_data.tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      id: {type: String}
+      species: {type: String}
+      amr_class: {type: String}
+      growth_index: {type: Float64}
+    tier1:
+      steps:
+        - action: polars_group_by
+          by: [species, amr_class]
+          maintain_order: true
+          named_aggs:
+            mean_growth_index: pl.col('growth_index').mean()
+            isolates: pl.len()
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      tile_simple:
+        ui_label: Tile Simple
+        description: >-
+          Drawn with geom_tile; fill is mean_growth_index (the mean of each species and class, made in tier 1), x is species, y is amr_class; the number in each tile is the number of isolates.
+        taxonomy: {family: Comparison, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: comparison,
+          sample_size: any}
+        target_dataset: example
+        mapping: {fill: mean_growth_index, x: species, y: amr_class, label: isolates}
+        layers:
+          - {name: geom_tile, params: {}}
+          - {name: geom_text, params: {color: black, size: 11}}
+          - name: labs
+            params: {x: Species, y: Antibiotic class, fill: Mean growth index (arbitrary units)}

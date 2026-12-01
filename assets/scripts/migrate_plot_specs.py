@@ -1,3 +1,4 @@
+# engine: python-plotnine (maps the old plot shorthand to plotnine geom layer names and writes them into recipes)
 """
 Migrate legacy plot specs to canonical grammar-of-graphics format.
 
@@ -17,7 +18,7 @@ Usage:
   .venv/bin/python assets/scripts/migrate_plot_specs.py --apply
 
   # Restrict to a specific directory
-  .venv/bin/python assets/scripts/migrate_plot_specs.py --apply --root config/manifests/pipelines
+  .venv/bin/python assets/scripts/migrate_plot_specs.py --apply --root config/data_analysis_recipes/pipelines
 
   # Also scan tests/ fixtures
   .venv/bin/python assets/scripts/migrate_plot_specs.py --apply --scan-tests
@@ -25,12 +26,13 @@ Usage:
 
 import argparse
 import copy
+import sys
 from pathlib import Path
 
 import yaml
 
 # ---------------------------------------------------------------------------
-# !include passthrough — local Loader/Dumper subclass (mirrors persona_validator.py)
+# !include passthrough — local Loader/Dumper subclass (mirrors app_features_validator.py)
 # ---------------------------------------------------------------------------
 
 class _IncludeTag:
@@ -201,7 +203,7 @@ def _walk_and_migrate(obj: object) -> tuple[object, list[str]]:
 def _migrate_file(path: Path, dry_run: bool) -> list[str]:
     """
     Migrate one YAML file. Handles bare spec dicts, spec:-wrapped dicts,
-    and master manifests that contain !include tags alongside inline plot specs.
+    and master data analysis recipes that contain !include tags alongside inline plot specs.
     _IncludeTag values are preserved verbatim — their target files are migrated
     separately when the scanner reaches them.
     Returns list of change descriptions (empty = no change).
@@ -261,8 +263,8 @@ def _find_plot_yamls(roots: list[Path]) -> list[Path]:
 # Generator patches
 # ---------------------------------------------------------------------------
 
-def _patch_create_manifest(path: Path, dry_run: bool) -> list[str]:
-    """Patch create_manifest.py: replace factory_id stub with canonical geom form."""
+def _patch_create_data_analysis_recipe(path: Path, dry_run: bool) -> list[str]:
+    """Patch create_data_analysis_recipe.py: replace factory_id stub with canonical geom form."""
     text = path.read_text(encoding="utf-8")
     old = '''\
                 "demo_bar": {
@@ -279,11 +281,11 @@ def _patch_create_manifest(path: Path, dry_run: bool) -> list[str]:
                     "title": "Replace Me Title"
                 }'''
     if old not in text:
-        return ["WARNING: create_manifest.py patch target not found — manual review required"]
+        return ["WARNING: create_data_analysis_recipe.py patch target not found — manual review required"]
     if dry_run:
-        return ["create_manifest.py:281 — factory_id:bar_logic -> canonical geom_bar stub (dry-run)"]
+        return ["create_data_analysis_recipe.py:281 — factory_id:bar_logic -> canonical geom_bar stub (dry-run)"]
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
-    return ["create_manifest.py:281 — factory_id:bar_logic -> canonical geom_bar stub"]
+    return ["create_data_analysis_recipe.py:281 — factory_id:bar_logic -> canonical geom_bar stub"]
 
 
 # ---------------------------------------------------------------------------
@@ -305,7 +307,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--root", type=Path, default=None,
-        help="Root directory to scan for YAML files (default: config/manifests/)."
+        help="Root directory to scan for YAML files (default: config/data_analysis_recipes/)."
     )
     parser.add_argument(
         "--scan-tests", action="store_true",
@@ -313,9 +315,21 @@ def main() -> None:
     )
     parser.add_argument(
         "--skip-generators", action="store_true",
-        help="Skip patching generator scripts (create_manifest.py)."
+        help="Skip patching generator scripts (create_data_analysis_recipe.py)."
     )
     args = parser.parse_args()
+
+    # WHY: this was the one-time migration of ADR-083 (2026-05-20). It writes the plot under `spec:`, which the recipe checker
+    # refuses since 2026-11-17 (D-0236, D-0237), so its output is no longer a valid recipe. It is kept only until the removal
+    # is decided (tmpAI/engine_keys/leftovers_report.md); it must not write.
+    print(
+        "migrate_plot_specs.py no longer runs: it was the one-time migration of 2026-05-20 (ADR-083) and writes the plot "
+        "under 'spec:', a shape the recipe checker refuses now.\n"
+        "To bring a recipe in an older shape to the current one run: assets/scripts/migrate_recipe_engine_keys.py\n"
+        "A plot that still holds 'factory_id' or flat aesthetics (x:, y: at the top of the plot) is rewritten by hand: "
+        "an explicit geom_* layer in 'layers:' and the aesthetics under 'mapping:'.",
+        file=sys.stderr)
+    sys.exit(2)
 
     dry_run = not args.apply
 
@@ -331,7 +345,7 @@ def main() -> None:
     if args.root:
         scan_roots.append(args.root)
     else:
-        scan_roots.append(project_root / "config" / "manifests")
+        scan_roots.append(project_root / "config" / "data_analysis_recipes")
 
     if args.scan_tests:
         tests_dir = project_root / "tests"
@@ -372,12 +386,12 @@ def main() -> None:
 
     # Patch generators
     if not args.skip_generators:
-        create_manifest = project_root / "assets" / "scripts" / "create_manifest.py"
-        if create_manifest.exists():
-            gen_changes = _patch_create_manifest(create_manifest, dry_run=dry_run)
+        create_data_analysis_recipe = project_root / "assets" / "scripts" / "create_data_analysis_recipe.py"
+        if create_data_analysis_recipe.exists():
+            gen_changes = _patch_create_data_analysis_recipe(create_data_analysis_recipe, dry_run=dry_run)
             if gen_changes:
                 verb = "Would patch" if dry_run else "Patched"
-                rel = create_manifest.relative_to(project_root)
+                rel = create_data_analysis_recipe.relative_to(project_root)
                 print(f"\nGenerators:")
                 print(f"  {verb}: {rel}")
                 for c in gen_changes:
@@ -389,7 +403,7 @@ def main() -> None:
         print(
             "\nMigration complete. Verify render parity:"
             "\n  .venv/bin/python libs/viz_factory/tests/debug_gallery.py "
-            "--manifest config/manifests/pipelines/2_test_data_ST22_dummy.yaml "
+            "--data-analysis-recipe config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml "
             "--tmp tmpAI/migrate_verify/ --output_root tmpAI/migrate_verify/plots/"
         )
 

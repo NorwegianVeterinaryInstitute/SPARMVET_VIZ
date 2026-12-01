@@ -20,25 +20,13 @@ Imagine you are a Chef in a high-pressure kitchen:
 ## 2. The 3-Tier Workflow
 
 ::: {.lightbox}
-```mermaid
-graph TD
-    T1[<b>Tier 1: The Anchor</b><br/>Raw wide-format data]
-    
-    T1 -->|Professional Prep| T2[<b>Tier 2: The Reference</b><br/>Long-format / Aggregated]
-    
-    T1 -.->|Fork/Copy| T3[<b>Tier 3: The Active Pane</b>]
-    
-    subgraph "The Comparison Theater"
-        T2_V[Reference Plot / Table]
-        T3_V[Active Plot / Table]
-    end
-    
-    T2 --- T2_V
-    T3 --- T3_V
-    
-    U[User Interaction] -->|Filter/Select| T3
-    U -->|Apply Changes| T3_V
-```
+![SEQ-AUDIT: exploration filters against the old Send to Audit and Apply (both removed in FLOW-3, 2026-11-27; the diagram is history),
+redrawn 2026-11-08 in plain language and current naming (ADR-085/ADR-086, since replaced by the Exploration and Audit modes: the diagram still says "My view", not "Tier 3"
+or "Active Pane"). Source: `docs/UML/app.mdj`, package `HOME` (ADR-096 — StarUML trial mode
+watermarks this image; a clean re-export follows once licensed). Naming note: this page's own
+prose below still uses the older "Tier 3 / Active Pane / Comparison Theater" terms — not yet
+refreshed (`DOC-TIER-PROSE-REFRESH-1`); the
+diagram shows the flow before the Exploration and Audit modes and is to be exported again from the model (UML pass after slice B).](../UML/diagrams/SEQ-AUDIT_Exploration_and_audit.png)
 :::
 
 ### Tier 1: The Anchor (The Giant Library)
@@ -58,8 +46,8 @@ When you start the dashboard, Tier 3 is an exact copy of Tier 1 that "inherits" 
 The dashboard is organized into three distinct operational zones to ensure a high-density, focused workspace.
 
 ### The Left Panel (The Navigator 🗺️)
-- **Purpose**: Global context and project management.
-- **Controls**: Project Selection, Persona Switching, and Global Agnostic Filters.
+- **Purpose**: Global context and data analysis recipe management.
+- **Controls**: Data analysis recipe selection and Global Agnostic Filters. (Runtime app features switching does not exist — the app features is chosen at launch via the `SPARMVET_APP_FEATURES` environment variable or the deployment default, ADR-053.)
 - **Rules**: Persist across all modules but are collapsible to maximize theater space.
 
 ### The Central Theater (The Map & Canvas 🎨)
@@ -72,7 +60,7 @@ The dashboard is organized into three distinct operational zones to ensure a hig
 - **Reset Sync**: The blue **Reset Sync** button allows you to instantly revert your Tier 3 workspace back to the Tier 2 baseline.
 - **Order**: Your transformations are stacked visually, showing exactly how the "Leaf" data differs from the "Anchor."
 
-## 4. Position-Aware Recipes: Before vs. After
+## 4. Position-Aware Step lists: Before vs. After
 
 In the **Audit Panel** (Right Sidebar), the order of your steps matters:
 

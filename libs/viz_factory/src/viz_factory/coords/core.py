@@ -1,3 +1,4 @@
+# engine: python-plotnine (the plot components of the coord family, wrapping plotnine)
 from typing import Dict, Any
 
 # @deps
@@ -19,11 +20,12 @@ from viz_factory.registry import register_plot_component
     "context": ["plot"],
     "tags": ["coord", "cartesian", "zoom", "limits", "xlim", "ylim"],
     "wraps": [{"lib": "plotnine", "attr_path": ["coord_cartesian"]}],
+    "plotnine": "exact",
     "allow_extra_params": False,
-    "params": {
-        "xlim": {"widget": "string", "label": "X limits as [min, max] (e.g. [0, 100])", "required": False},
-        "ylim": {"widget": "string", "label": "Y limits as [min, max]", "required": False},
-        "expand": {"widget": "bool", "label": "Add padding around data", "required": False, "default": True},
+    "overlay": {
+        "xlim": {"widget": "string", "label": "X limits as [min, max] (e.g. [0, 100])"},
+        "ylim": {"widget": "string", "label": "Y limits as [min, max]"},
+        "expand": {"widget": "bool", "label": "Add padding around data"},
     },
     "description": "Set axis limits without dropping out-of-range data points; prefer over scale limits when zooming in without removing outliers.",
     "yaml_example": "layers:\n  - name: coord_cartesian\n    params:\n      xlim: [0, 100]",
@@ -39,8 +41,9 @@ def handle_coord_cartesian(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "context": ["plot"],
     "tags": ["coord", "flip", "horizontal", "rotate", "bar"],
     "wraps": [{"lib": "plotnine", "attr_path": ["coord_flip"]}],
+    "plotnine": "exact",
     "allow_extra_params": False,
-    "params": {},
+    "overlay": {},
     "description": "Swap x and y axes; use for horizontal bar charts or when x-axis labels are long and overlap vertically.",
     "yaml_example": "layers:\n  - name: coord_flip",
 })
@@ -55,11 +58,12 @@ def handle_coord_flip(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "context": ["plot"],
     "tags": ["coord", "fixed", "aspect", "ratio", "square"],
     "wraps": [{"lib": "plotnine", "attr_path": ["coord_fixed"]}],
+    "plotnine": "exact",
     "allow_extra_params": False,
-    "params": {
-        "ratio": {"widget": "number", "label": "Aspect ratio (y/x units)", "required": False, "default": 1.0},
-        "xlim": {"widget": "string", "label": "X limits as [min, max]", "required": False},
-        "ylim": {"widget": "string", "label": "Y limits as [min, max]", "required": False},
+    "overlay": {
+        "ratio": {"widget": "number", "label": "Aspect ratio (y/x units)"},
+        "xlim": {"widget": "string", "label": "X limits as [min, max]"},
+        "ylim": {"widget": "string", "label": "Y limits as [min, max]"},
     },
     "description": "Force a fixed aspect ratio between x and y units; use for scatter plots where equal-unit scaling matters (e.g. geographic or spatial data).",
     "yaml_example": "layers:\n  - name: coord_fixed\n    params:\n      ratio: 1",
@@ -75,10 +79,11 @@ def handle_coord_fixed(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "context": ["plot"],
     "tags": ["coord", "equal", "1:1", "square", "aspect"],
     "wraps": [{"lib": "plotnine", "attr_path": ["coord_equal"]}],
+    "plotnine": "exact",
     "allow_extra_params": False,
-    "params": {
-        "xlim": {"widget": "string", "label": "X limits as [min, max]", "required": False},
-        "ylim": {"widget": "string", "label": "Y limits as [min, max]", "required": False},
+    "overlay": {
+        "xlim": {"widget": "string", "label": "X limits as [min, max]"},
+        "ylim": {"widget": "string", "label": "Y limits as [min, max]"},
     },
     "description": "Enforce 1:1 aspect ratio (equivalent to coord_fixed with ratio=1); use when x and y share the same unit scale.",
     "yaml_example": "layers:\n  - name: coord_equal",
@@ -94,12 +99,13 @@ def handle_coord_equal(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "context": ["plot"],
     "tags": ["coord", "transform", "log", "sqrt", "axis"],
     "wraps": [{"lib": "plotnine", "attr_path": ["coord_trans"]}],
+    "plotnine": "exact",
     "allow_extra_params": False,
-    "params": {
-        "x": {"widget": "string", "label": "X transformation (e.g. 'log10', 'sqrt')", "required": False},
-        "y": {"widget": "string", "label": "Y transformation", "required": False},
-        "xlim": {"widget": "string", "label": "X limits as [min, max]", "required": False},
-        "ylim": {"widget": "string", "label": "Y limits as [min, max]", "required": False},
+    "overlay": {
+        "x": {"widget": "string", "label": "X transformation (e.g. 'log10', 'sqrt')"},
+        "y": {"widget": "string", "label": "Y transformation"},
+        "xlim": {"widget": "string", "label": "X limits as [min, max]"},
+        "ylim": {"widget": "string", "label": "Y limits as [min, max]"},
     },
     "description": "Apply a non-linear transformation to x or y after statistics are computed; unlike log scales, this preserves the geometry but changes axis spacing.",
     "yaml_example": "layers:\n  - name: coord_trans\n    params:\n      x: log10",
@@ -115,13 +121,14 @@ def handle_coord_trans(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "context": ["plot"],
     "tags": ["coord", "limits", "zoom", "clip", "xlim", "ylim"],
     "wraps": [{"lib": "plotnine", "attr_path": ["coord_cartesian"]}],
+    "plotnine": "own",
     "allow_extra_params": False,
     "params": {
         "xlim": {"widget": "string", "label": "X limits as [min, max] (strict — clips data)", "required": False},
         "ylim": {"widget": "string", "label": "Y limits as [min, max]", "required": False},
     },
-    "description": "Set axis limits that also drop data outside the range (unlike coord_cartesian); use when out-of-range points should not influence statistics.",
-    "yaml_example": "layers:\n  - name: coord_lims\n    params:\n      x: [0, 100]",
+    "description": "Set axis limits that also drop data outside the range (unlike coord_cartesian); use when out-of-range points should not influence statistics. Not in plotnine: the same call as coord_cartesian under another name (limits that do not remove data).",
+    "yaml_example": "layers:\n  - name: coord_lims\n    params:\n      xlim: [0, 100]",
 })
 def handle_coord_lims(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """

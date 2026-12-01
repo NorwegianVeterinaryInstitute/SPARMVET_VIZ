@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./scripts/run_audits.sh sunday       # @deps + cross-lib (23:00 Sun)
-#   ./scripts/run_audits.sh wednesday    # manifest integrity + coherence (22:00 Wed)
+#   ./scripts/run_audits.sh wednesday    # data analysis recipe integrity + coherence (22:00 Wed)
 #   ./scripts/run_audits.sh thursday     # phase order + changelog + template flags (21:00 Thu)
 #   ./scripts/run_audits.sh friday       # task drift (20:00 Fri)
 #   ./scripts/run_audits.sh all          # run every scheduled audit now
@@ -42,8 +42,9 @@ fi
 run_audit() {
   local script="$1"
   local out="$2"
+  local dir="${3:-scripts}"
   echo "--- $(date '+%H:%M:%S') Running ${script} ---"
-  "${PYTHON}" "scripts/${script}" --output "${LOGS}/${out}_${DATE}.md" || true
+  "${PYTHON}" "${dir}/${script}" --output "${LOGS}/${out}_${DATE}.md" || true
   echo "    -> ${LOGS}/${out}_${DATE}.md"
 }
 
@@ -53,14 +54,14 @@ if [[ "${DAY}" == "sunday" || "${DAY}" == "all" ]]; then
 fi
 
 if [[ "${DAY}" == "wednesday" || "${DAY}" == "all" ]]; then
-  run_audit audit_manifest_integrity.py  audit_manifest
-  run_audit audit_manifest_coherence.py  audit_manifest_coherence
+  run_audit audit_data_analysis_recipe_integrity.py  audit_data_analysis_recipe
+  run_audit audit_data_analysis_recipe_coherence.py  audit_data_analysis_recipe_coherence
 fi
 
 if [[ "${DAY}" == "thursday" || "${DAY}" == "all" ]]; then
   run_audit audit_phase_order.py     audit_phase_order
   run_audit audit_changelog_sync.py  audit_changelog
-  run_audit audit_template_flags.py  audit_templates_weekly
+  run_audit audit_app_features_flags.py  audit_templates_weekly
   run_audit audit_css_style.py        audit_css_style
   run_audit audit_hardcoded_config.py audit_hardcoded_config
   run_audit audit_palette_registry.py audit_palette
@@ -75,6 +76,7 @@ if [[ "${DAY}" == "ondemand" ]]; then
   run_audit audit_parity_coverage.py audit_parity_coverage
   run_audit audit_docs_sync.py       audit_docs_sync
   run_audit audit_library_tests.py   audit_library_tests
+  run_audit audit_uml_model.py       audit_uml_model      assets/scripts
 fi
 
 echo "=== Audit run complete. Unprocessed reports ==="

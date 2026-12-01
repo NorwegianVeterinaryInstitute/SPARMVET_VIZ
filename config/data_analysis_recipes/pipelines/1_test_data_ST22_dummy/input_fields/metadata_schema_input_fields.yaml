@@ -1,0 +1,18 @@
+sample_id:
+  original_name: "sample_id"
+  type: String
+  null_values: ["", "-"]
+  ui_label: "Sample ID"
+  is_entity_id: true
+source:
+  original_name: "Source"
+  type: String
+  ui_label: "Biological Source"
+year:
+  original_name: "Year"
+  type: Float64
+  ui_label: "Collection Year"
+country:
+  original_name: "Country"
+  type: String
+  ui_label: "Origin Country"

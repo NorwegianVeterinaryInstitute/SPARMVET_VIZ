@@ -1,0 +1,471 @@
+---
+title: "Building a Pipeline with BLUEPRINT"
+subtitle: "A practical guide for bioscientists — no Python required"
+---
+
+::: {.callout-note}
+This guide is for **bioscientists** who want to define or modify a SPARMVET analysis pipeline.
+If you are a developer looking for the architectural internals, see [Blueprint Architect (developer)](../workflows/blueprint_architect.qmd).
+:::
+
+---
+
+## What is a data analysis recipe?
+
+A **pipeline data analysis recipe** is a YAML file that tells SPARMVET:
+
+- Where to find your data files (TSVs from your analysis tools)
+- How to clean and join them
+- What plots to produce
+
+You do not write any Python. You describe your intent in YAML, and the dashboard executes it.
+
+Every data analysis recipe follows the same three-step structure:
+
+```
+Step 1: data_schema  →  describe each input file
+Step 2: joins  →  combine them into a joined table
+Step 3: analysis_groups  →  define plots from the joined table
+```
+
+---
+
+## Working in BLUEPRINT
+
+The BLUEPRINT workspace is your data analysis recipe editor. To open it, click **Wrangle Studio / Blueprint Architect** in the top navigation.
+
+### The main panels
+
+| Panel | What it does |
+|---|---|
+| **TubeMap** | Visual map of your data analysis recipe — nodes are data schemas, joins, and plots |
+| **1. Focus (Logic)** | Logic stack for the selected node — add, reorder, and edit wrangling steps |
+| **2. Interface (Fields)** | Input/output field definitions for the selected schema |
+| **3. YAML (Raw Source)** | Raw YAML fragment for the selected node. Editable only when `data_analysis_recipe_edit_enabled` is true (developer app features) |
+| **4. Joint Designer** | Side-by-side key-match preview for authoring `join` steps |
+
+Select any node in the TubeMap to open its editing form in the center panel. Fill the form, click **Apply**, then use **Save** to write back to disk.
+
+---
+
+## Step 1 — Define a data schema
+
+A `data_schema` describes one input file: where to find it, what columns it has, and what cleaning to apply.
+
+### Minimal example
+
+```yaml
+data_schemas:
+  Summary:
+    ui_label: Summary
+    source:
+      type: local_tsv
+      path: ./assets/test_data/my_data_analysis_recipe/Summary.tsv
+    null_values: []
+    strip: true
+    input_fields:
+      sample_id:
+        type: String
+        ui_label: "Sample ID"
+      year:
+        type: Int64
+        ui_label: "Year collected"
+      predicted_phenotype:
+        type: String
+        ui_label: "Predicted resistance phenotype"
+    tier1:
+      steps: []
+```
+
+### Key fields
+
+| Field | Required | Purpose |
+|---|---|---|
+| `label` | Yes | Short name shown in the app |
+| `source.path` | Yes | Path to the TSV (relative to project root) |
+| `null_values` | Yes | Texts that mean "missing" (`[]` for none); there is no default, see below |
+| `strip` | Yes | `true` or `false`: strip spaces around the text before the missing texts are applied |
+| `input_fields` | Yes | Columns to ingest: the slug must match the exact TSV header; each has a `type` that is a Polars name (`String`, `Int64`, `Float64`, `Categorical`) |
+| `tier1` | Yes | The first tier: `steps` is the list of cleaning steps (can be empty `[]`). An optional `data_engine` is its first key; without it the data analysis recipe's `data_engine` applies |
+
+::: {.callout-warning}
+**Column names must match exactly.** If your TSV has a header `Sample_ID` but your data analysis recipe says `sample_id`, the column will be silently skipped. Use `head -1 yourfile.tsv` to inspect the exact headers before writing `input_fields`.
+:::
+
+### Missing values: you must say how they are read
+
+::: {.callout-warning}
+There is no default. Every data schema states `null_values` (the texts that mean "missing", `[]` is allowed) and `strip` (`true` or `false`: strip spaces around the text first). A recipe without them is refused.
+:::
+
+- Polars has **`null`** (a missing value, of any type) and **`NaN`** (a number that is not a number; it is not null). It has no `NA`. R's `NA` is a Polars `null`.
+- The text `NA` in a file is a plain string, unless you list it in `null_values`. Think before you list it: `NA` is also the code of Namibia.
+- An empty cell is read as null. Everything else stays text until the declared `type` is applied.
+- The text `NaN` read into a `Float64` field becomes a `NaN` number, not a null. Use `polars_fill_nan` to replace NaN values, `polars_drop_nans` to drop the rows that have one, and `polars_fill_null` or `polars_drop_nulls` for nulls.
+- A text that the type cannot read stops the build and names the value (for example `NA` in a `Float64` field). Either list it in `null_values` or correct the data.
+
+Example 1: `NA` means missing in this file, and it is stated.
+
+```yaml
+null_values: ['', 'NA']
+strip: true
+input_fields:
+  length:
+    type: Float64
+```
+
+Example 2: the column holds country codes, so `NA` is Namibia and must stay. The schema lists only the empty text, and a measurement field of the same schema adds its own list.
+
+```yaml
+null_values: ['']
+strip: true
+input_fields:
+  country:
+    type: String
+  length:
+    type: Float64
+    null_values: ['', 'NA']
+```
+
+### Cleaning with tier1 steps
+
+The `steps` of `tier1` are a sequence of cleaning actions. Common ones (the examples show the list under `steps:`):
+
+**Filter rows by numeric threshold.** `na` is required: `remove` drops the rows where the value is missing, `keep` keeps them. Nothing is decided for you.
+
+```yaml
+tier1:
+  steps:
+    - action: modif_filter
+      column: identity
+      op: ge
+      value: 90
+      na: remove
+```
+
+**What `na` does, and what empty, NaN and "NA" mean.** A filter follows Polars: every operator removes a row whose value is missing, `!=` and "not in" included. So `na: remove` is what Polars does, and `na: keep` is our named choice that adds the missing rows back (Polars `ne_missing` and `is_in(..., nulls_equal=True)` do the same for equality filters; Polars has no switch for `>`, `>=`, `<`, `<=` and between). `na` keeps or removes only rows with **no value**: an empty cell, read as null. A **NaN** is a number (a failed calculation), larger than every number, so `> 1` keeps it and `< 1` removes it; `na` never touches it, and it is counted apart ("N rows have a failed calculation"). The text **`NA`** is a plain value, not missing, unless the data schema lists it in `null_values`. Read the count ("N rows have no value in the column: they are kept / removed") before you choose.
+
+```yaml
+tier1:
+  steps:
+    - action: modif_filter
+      column: country
+      op: ne
+      value: SE
+      na: keep
+```
+
+With `na: keep` the rows with no country stay; with `na: remove` (Polars) they go, although they are not Sweden.
+
+**Cast a column to a different type** (required for joining and plotting years as categories):
+
+```yaml
+  - action: polars_cast
+    columns: [Year]
+    dtype: Int64
+  - action: polars_cast
+    columns: [Year]
+    dtype: String
+```
+
+::: {.callout-important}
+**Two-step cast for year columns.** If Year is read as `Float64`, casting directly to String gives `"2022.0"` instead of `"2022"`. Cast Float64 → Int64 → String in two separate steps. (Declare `type: Int64` in `input_fields` and you need neither cast.) A cast from a decimal to an integer stops and names the value when it would lose decimals: round first with `polars_round`.
+:::
+
+**Strip whitespace from text columns:**
+
+```yaml
+  - action: polars_str_strip_chars
+    columns: [predicted_phenotype]
+```
+
+**Rename a column:**
+
+```yaml
+  - action: polars_rename
+    mapping:
+      old_name: new_name
+```
+
+The full list of available actions, with one example each, is in the [Action Gallery](../appendix/transformer_actions.qmd) and in the BLUEPRINT action picker. Every action name starts with `polars_`, `modif_` or `step_`.
+
+---
+
+## Step 2 — Join datasets
+
+The `joins` block combines your data schemas into a single table. This is where sample metadata meets analysis results.
+
+### Minimal example
+
+```yaml
+joins:
+  AMR_Profile_Joint:
+    ingredients:
+      - dataset_id: Summary
+      - dataset_id: Metadata
+    tier1:
+      steps:
+        - action: polars_join
+          right_ingredient: Metadata
+          'on': [sample_id]
+          how: left
+          maintain_order: left_right
+        - action: polars_select
+          exprs: [sample_id, Year, Country]
+```
+
+The steps of a join are written in its `tier1` (and `tier2`), the same way as in a table. The last step is a `polars_select` (or `polars_drop`) that publishes the columns of the joined table, in the order of its list. `how` and `maintain_order` are required: the order of the rows is part of your data analysis recipe.
+
+::: {.callout-warning}
+**`'on'` must be quoted.** In YAML, `on` without quotes is read as `True` (a boolean). Always write it as `'on': [sample_id]` with single quotes; `on` takes a list.
+:::
+
+### Join types
+
+| `how` value | Keeps rows where… |
+|---|---|
+| `inner` | sample_id exists in **both** datasets. Use it with a look-up list (it is a filter there), not with the metadata: it drops data lines silently |
+| `left` | all rows from the left dataset; fills missing right-side values with null. Start from a data table and left-join the metadata to it |
+| `full` | all rows from either dataset |
+| `semi` | left rows that have a match in the right (no right columns added) |
+| `anti` | left rows that have **no** match in the right |
+
+### Asymmetric join keys
+
+If the join key has a different name in each dataset:
+
+```yaml
+        - action: polars_join
+          right_ingredient: Metadata
+          left_on: [isolate_id]
+          right_on: [sample_id]
+          how: left
+          maintain_order: left_right
+```
+
+A column that both tables carry, other than the key, stops the data analysis recipe (Polars would silently rename one of them `name_right`): rename or drop it before the join.
+
+### Derived columns after joining
+
+Add computed columns after the join (columns from the right ingredient are available after the join step):
+
+```yaml
+        - action: polars_join
+          right_ingredient: Metadata
+          'on': [sample_id]
+          how: left
+          maintain_order: left_right
+        - action: polars_with_columns
+          named_exprs:
+            Multiresistant: "pl.when(pl.col('resistance_count') > 2).then(pl.lit('Yes')).otherwise(pl.lit('No'))"
+```
+
+::: {.callout-important}
+**All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. Add a `labels:` entry on the join (`labels: {Multiresistant: Multi-resistant}`) to give a computed column its display name.
+:::
+
+### Using the Joint Designer
+
+In BLUEPRINT, instead of writing the join by hand, select a join node in the TubeMap and click the **Joint Designer** tab. It shows:
+
+- The left and right schema side-by-side
+- Which key columns exist in both (overlap preview)
+- A dtype warning if the key types do not match
+
+Click **Apply** to emit the canonical join step into your data analysis recipe.
+
+---
+
+## Step 3 — Define plots
+
+Plots live inside `analysis_groups`. Each plot references the joined table produced in Step 2.
+
+### Minimal example
+
+```yaml
+analysis_groups:
+  AMR_Insight:
+    ui_label: "AMR Profiling"
+    plots:
+      resistance_by_year:
+        ui_label: "Resistance by Year"
+        target_dataset: AMR_Profile_Joint
+        mapping:
+          x: Year
+          fill: Multiresistant
+        layers:
+          - name: geom_bar
+            params: {}
+        theme: theme_light
+```
+
+The content of the plot is written in the plot entry itself: there is no `spec:` key. `ui_label` is the name of the plot: the tab in HOME and the heading in the export report show the same text. A plot that is long can be put in its own file, which then holds the whole entry, and is included as `resistance_by_year: !include my_recipe/plots/resistance_by_year.yaml`.
+
+### Key fields
+
+| Field | Purpose |
+|---|---|
+| `target_dataset` | Must match a `joins` key exactly |
+| `mapping.x` | Column for the X axis |
+| `mapping.y` | Column for the Y axis (required for `geom_col`, optional for `geom_bar`) |
+| `mapping.fill` | Column for bar/area fill color |
+| `mapping.facet_by` | Column to split into faceted panels |
+| `layers[0].name` | Primary plot type — e.g. `geom_bar`, `geom_boxplot`, `geom_point` |
+| `theme` | Visual theme — e.g. `theme_light`, `theme_bw`, `theme_minimal`. With no theme written the plot is drawn with plotnine's own default (`theme_gray`) |
+
+### Common plot types
+
+| `name` in layers | Use when |
+|---|---|
+| `geom_bar` | Count rows per category (no `y` needed) |
+| `geom_col` | Bar height from a column (requires `y`) |
+| `geom_boxplot` | Distribution of a numeric column by group |
+| `geom_violin` | Like boxplot, shows density shape |
+| `geom_point` | Scatter plot of two numeric columns |
+| `geom_tile` | Heatmap (requires `x`, `y`, and `fill`) |
+
+### Adding labels
+
+The text of the figure (its title, the axis names, the legend names) is written only in a `labs` layer; there is no `title:` key in the plot.
+
+```yaml
+layers:
+  - name: geom_bar
+    params: {}
+  - name: labs
+    params:
+      title: "Resistance profile by year"
+      x: "Year"
+      fill: "Multi-resistant"
+```
+
+---
+
+## Using the form UI vs YAML escape hatch
+
+In BLUEPRINT you can work two ways:
+
+**Form UI (recommended for most users)**
+
+1. Select a node in the TubeMap
+2. Use the form fields to set parameters
+3. Click **Apply** to preview
+4. Click **Save** to write to disk
+
+**YAML escape hatch**
+
+The **3. YAML (Raw Source)** panel shows the raw YAML fragment for the selected node. Developer app features files can edit this directly (YAML escape hatch, `data_analysis_recipe_edit_enabled`). For most bioscientists, the form UI is safer — it prevents invalid YAML and catches type errors before writing.
+
+---
+
+## Branching — when to split a dataset
+
+BLUEPRINT lets you **branch** any node to create two independent downstream paths from the same source.
+
+::: {.callout-tip}
+**Branch at the join or plot level for most variations.** If you want to produce a different visualization, a different aggregation, or apply different filters — branch at the `joins` or `analysis_groups` level. Those branches share the already-assembled data at runtime with no extra processing.
+:::
+
+::: {.callout-warning}
+**Only branch a `data_schema` when the raw processing genuinely diverges.** Examples where you should branch at `data_schema` level:
+
+- Two independent QC thresholds on the same raw file (identity > 90% vs identity > 95%)
+- Splitting results by instrument type (Illumina vs Nanopore reads), each needing different wrangling
+- Applying different reference databases to the same raw sequences
+
+When in doubt, branch at the join or plot level — it is faster and simpler.
+:::
+
+To create a branch, select a branchable node in the TubeMap (a data schema, assembly/join,
+or plot). The right sidebar's **Branch** panel appears with a **New branch ID** field and two
+buttons: **Preview branch** (shows the planned fragment before anything is written) and
+**Create branch** (writes it and wires it in). There is no single "Branch Node" button — the
+form only appears once a branchable node is selected. The new fragment will be pre-filled with
+shared source information (same TSV, same `input_fields`) but an empty wrangling block — ready
+for your new processing logic.
+
+---
+
+## Validation — checking your data analysis recipe
+
+After making changes, click the **Run validation** button in the BLUEPRINT sidebar. You will see:
+
+- **PASS** — the data analysis recipe is structurally sound
+- **FAIL** — specific violations listed with the relevant section
+
+Common validation failures and how to fix them:
+
+| Error | Likely cause | Fix |
+|---|---|---|
+| "Unknown action" | Typo in an `action:` key | Check the action list in the BLUEPRINT picker |
+| "Column not found" | A `polars_select` (or another step) names a column that was never created | Check that the column is produced earlier in the step list |
+| "Join key mismatch" | Join key dtype differs between datasets | Declare the same type in `input_fields` of both tables. A `polars_cast` step before the join changes only the left table. Nothing is cast automatically |
+| "`on` is not a valid key" | Unquoted `on:` parsed as boolean | Change to `'on':` (quoted single tick) |
+
+---
+
+## When to ask for developer help
+
+File a request with your developer (@dasharch) when:
+
+- You need a wrangling action that does not appear in the picker
+- A script or debug tool has a bug preventing your pipeline from running
+- You want to add a new plot type not currently in the gallery
+- You need to connect a new data source type (not a local TSV)
+
+Do **not** modify any `.py` files yourself — pipeline logic changes go through the developer.
+
+---
+
+## Example: adding a new plot to an existing data analysis recipe
+
+Suppose you have a working data analysis recipe and want to add a bar chart of resistance counts by country.
+
+1. In BLUEPRINT, open your data analysis recipe
+2. In the **Groups & Plots** panel, click **+ Plot** under the relevant analysis group
+3. Enter a unique plot ID (e.g. `resistance_by_country`) and a label
+4. Select the new plot node in the TubeMap
+5. In the form, set:
+   - `target_dataset` → your joined table ID
+   - `mapping.x` → `Country`
+   - `mapping.fill` → `Multiresistant`
+   - Add layer `geom_bar`
+6. Click **Apply**, then **Save**
+7. Click **Run validation** to confirm no errors
+8. Switch to HOME and reload the data analysis recipe — your new tab appears
+
+---
+
+## Example: adding a data schema from scratch
+
+There is no toolbar button for this today — the TubeMap toolbar's buttons (**+ Plot**, **Del**,
+**Move**, **Go**, **Del grp**) are for plots and groups only. Adding a new `data_schema` node
+goes through the YAML escape hatch panel:
+
+1. In BLUEPRINT, open your data analysis recipe
+2. Open the **3. YAML (Raw Source)** panel and add a new entry under `data_schemas:`
+   (this panel is editable only under `data_analysis_recipe_edit_enabled` app features files —
+   `developer` and `qa`; otherwise it is read-only and you'll need a developer to make the edit)
+3. Set the `source.path` to your TSV file
+4. Add `input_fields` matching your TSV column headers exactly
+5. Add any `tier1` cleaning steps needed
+6. Click **Save**
+7. Go to Step 2 and add this schema as an ingredient in your join steps
+
+---
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| `data_schema` | One source file — describes its columns and cleaning |
+| `input_fields` | The columns you declare for ingestion (must match TSV headers) |
+| `wrangling` | Cleaning and transformation steps (`tier1` shared; `tier2` plot-specific) |
+| `labels` | On a join: the display name of columns, shown in the audit dialog and as plot titles |
+| `joins` | A named joined table assembled from multiple data schemas |
+| `steps` | The `tier1` (and `tier2`) lists of join and derivation steps for a joined table; the last step publishes the columns |
+| `analysis_groups` | Named groups of plots shown as tabs in HOME |
+| `target_dataset` | The joined table a plot reads from |
+| `mapping` | Column-to-aesthetic assignments (`x`, `y`, `fill`, `facet_by`) |
+| `layers` | Plot components in grammar-of-graphics order (geom first) |
+| `branch` | A divergent downstream copy sharing the same upstream source |

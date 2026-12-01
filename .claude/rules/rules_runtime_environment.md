@@ -26,11 +26,15 @@ The following paths in the project root are the **ONLY Authorized** core operati
 
 **Boundary Lock (`.aiignore`):** The agent MUST strictly respect the `.aiignore` file located at the project root. Do not scan directories like `EVE_WORK`, `archives`, or `.claude/embeddings/` unless the user explicitly grants a "Border-Crossing Permit" for a specific file.
 
+**Standing permit for `USER_DIRECTORY/` (Eve, 2026-11-30, D-0882):** every agent and the coordinator may READ `USER_DIRECTORY/` (for example the demo data in `USER_DIRECTORY/demo_data/`), from the main checkout or from a worktree by its absolute path. Read only: agents do not write, move or delete there (the app's own folder `USER_DIRECTORY/SPARMVET-VIZ_APP/` is written by the app when it runs, not by an agent). Nothing read there is copied into git, a commit, a public report or a test fixture without Eve's yes: the data may come from colleagues and may not be public. Scratch copies go under `tmpAI/` (git-ignored) only.
+
 - **`./.claude/plans/`**: `implementation_plan_master.md` (Sole authoritative roadmap).
 - **`./.claude/tasks/`**: `tasks.md` (Sole execution status authority).
 - **`./.claude/knowledge/`**: Persistent codebase intelligence logs and KIs.
 - **`./.claude/logs/`**: **Log Authority**. ALL session audits and daily logs MUST be stored in `./.claude/logs/audit_{YYYY-MM-DD}.md`. Content in these logs is **APPEND-ONLY**; deleting or replacing previous session entries is strictly FORBIDDEN. The creation of log files in the project root or `EVE_WORK/` is strictly FORBIDDEN.
+- **`./.claude/design/studies/`**: studies (a subfolder per study) that are ongoing or that a decision rests on; a study whose result becomes definitive design is moved to `./.claude/design/` (Eve, 2026-11-21, ledger `D-0419`, `D-0421`). `./tmpAI/` and `./tmp/` are scratch: no permanent document stays only there. [DECIDED, not built: the folder is created when the first study is moved, after her reading of the list.]
 - **`./docs/`**: The absolute single source of truth for all human-facing project knowledge, diagrams, and API boundaries.
+- **`./.claude/outdated/`**: the archive of old rules and documents (ledger D-0769, D-0770). Agents do not read it as current rules: nothing there is a rule, a decision or an instruction; the live files win (`.claude/outdated/README.md`).
 - **Zero-Discovery Rule**: The agent must NOT perform "exploratory" reads. If a file is not in `tree.txt` or the `Master Index`, halt and ask the user.
 - **Context Loading**: Upon initialization, the agent MUST read the `Master Index` (workspace_standard.md) before any other action.
 
@@ -48,7 +52,7 @@ Each library in `./libs/` is designed to be **independently installable and reus
 
 ### Tier 1 — Base layer: `libs/utils/`
 
-- Zero cross-lib imports of its own — only stdlib and polars allowed.
+- Zero cross-lib imports of its own: no other library of this repository and no Shiny. Third-party packages are allowed when they are declared in its own `pyproject.toml` (today polars and pyyaml). Confirmed by Eve, 2026-11-12 (ADR-099 point 16).
 - May be imported by any domain library.
 - **Explicit dependency rule:** Any domain library that imports from `libs/utils/` MUST declare it in its own `pyproject.toml` `[project.dependencies]`. Silent/implicit use is forbidden.
 
@@ -57,6 +61,17 @@ Each library in `./libs/` is designed to be **independently installable and reus
 - **No peer-to-peer cross-lib imports.** A domain library MUST NEVER import from another domain library. `transformer` importing from `ingestion` is the canonical FORBIDDEN example.
 - May import from `libs/utils/` (Tier 1) only, with explicit `pyproject.toml` declaration.
 - Each library must be independently installable via `pip install -e ./libs/<name>/` with no hidden dependencies.
+
+**Named exception — `libs/test_lab/` (ADR-084, `rules_test_lab.md` §8):** `test_lab` is a
+toolbox that composes other domain libraries (`id_reconciliation`, `ingestion`) as a
+one-directional consumer — no domain library imports `test_lab` back, so this does not
+create the peer coupling the rule above forbids. It MUST NOT depend on `transformer`,
+`viz_factory`, `blueprint_arch`, or `connector`. Any such import MUST be declared in
+`test_lab/pyproject.toml` the same as any other dependency (§ below) — an undeclared
+import, even inside a `try/except ImportError`, is still a violation. As of 2026-11-07
+`test_lab` has no actual runtime import of either library (a stale, unused
+`id_reconciliation` import was removed from `scaffolder.py`, finding F-17) — the
+permission exists for when a tool genuinely needs it.
 
 ### Tier 3 — Orchestration layer: `app/` and `assets/scripts/`
 
@@ -69,9 +84,19 @@ Each library in `./libs/` is designed to be **independently installable and reus
 
 **Existing tech debt (do not expand):** All previously listed violations have been resolved. The `transformer→ingestion` item was a TYPE_CHECKING-only annotation (not a runtime violation). The `"libs/utils"` pyproject entries have been corrected. Track any new violations in `tasks.md`.
 
-`libs/utils/` imports are the only acceptable cross-lib exception going forward, and must always be declared in `pyproject.toml` using the package name `"utils"`.
+`libs/utils/` imports are the only acceptable cross-lib exception for every domain library
+other than `test_lab`, and must always be declared in `pyproject.toml` using the package
+name `"utils"`. `test_lab`'s named exception above is the one documented case of a
+non-`utils` cross-lib dependency.
+
+### Engine marks (stage 0, ledger D-0458)
+
+- A source file that imports `polars`, `plotnine`, `matplotlib`, `pandas` or `mizani`, or that holds an engine's own names as data, carries the mark line `# engine: <engine> (<what>)` near its top and is listed in `libs/utils/src/utils/engine_boundary.py`. The test `libs/utils/tests/test_engine_boundary.py` fails otherwise (it walks the source tree and reads imports with `ast`; `tests/` folders are not walked).
+- New code reads the names of actions from `libs/utils/src/utils/action_names.py` and the join kinds and per-step readings from `READINGS` and `FOLLOWED_JOINS` in `libs/utils/src/utils/step_effects.py`. It does not spell Polars or plotnine names in a new place.
+- The map of what exists: `.claude/design/engine_boundary_map.md`.
+- DECIDED, built: the marks, the list, the test. The form of the mark is PROVISIONAL. NOT decided: the stages that move the listed places (the demo comes first).
 
 ## 5. Python Interpreter Authority
 
-- The path to the active Python interpreter MUST be defined in config/connectors/ (e.g., python_path: "./.venv/bin/python").
+- The path to the active Python interpreter MUST be defined in the deployment file in config/deployment/ (e.g., `runtime: {python_interpreter: "./.venv/bin/python"}`).
 - UI components and scripts MUST fetch this path via the Bootloader rather than hardcoding environment-specific strings.

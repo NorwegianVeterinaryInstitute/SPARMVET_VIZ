@@ -3,31 +3,33 @@
 New test infrastructure for BP-SMOKE-1 (existing suite covers HOME only).
 
 Run:
-    PYTHONPATH=. SPARMVET_PERSONA=qa .venv/bin/python -m pytest \
+    PYTHONPATH=. SPARMVET_APP_FEATURES=qa .venv/bin/python -m pytest \
         app/tests/test_shiny_smoke_blueprint.py -v
 
 Tests are grouped into four tiers:
   T1-BP — Navigation into the Blueprint workspace (Wrangle Studio sidebar)
-  T2-BP — Manifest loading and sidebar panel rendering
+  T2-BP — Data analysis recipe loading and sidebar panel rendering
   T3-BP — YAML escape hatch round-trip and Validate panel (BP-ESCAPE-1, BP-VALIDATE-1)
-  T4-BP — Groups & Plots + Manifest Info panels (BP-GROUPS-1, BP-META-1)
+  T4-BP — Groups & Plots + Data analysis recipe Info panels (BP-GROUPS-1, BP-META-1)
 
 Notes:
-  - qa persona: blueprint_enabled=true, manifest_edit_enabled=true, ghost_save=false.
-  - All tests require the app to render the Blueprint sidebar after loading a manifest.
+  - qa app features: blueprint_enabled=true, data_analysis_recipe_edit_enabled=true, ghost_save=false.
+  - All tests require the app to render the Blueprint sidebar after loading a data analysis recipe.
   - `_wait_shiny` must follow every Shiny-reactive interaction to avoid DOM race conditions.
   - Emoji in accordion headers require :has-text selectors (role-based matching fails).
 """
 
 import os
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
-_LAUNCH_PERSONA = os.environ.get("SPARMVET_PERSONA", "developer")
-_BLUEPRINT_PERSONA_REQUIRED = {"developer", "qa"}
+_LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
+_BLUEPRINT_APP_FEATURES_REQUIRED = {"developer", "qa"}
 
 
 # ---------------------------------------------------------------------------
@@ -42,15 +44,14 @@ def _wait_shiny(page: Page, timeout: int = 10_000) -> None:
 
 
 def _no_render_error(page: Page) -> None:
-    body = page.locator("body").inner_text(timeout=5_000)
-    assert "Render error" not in body, f"Render error on page:\n{body[:500]}"
-    assert "Traceback" not in body, f"Python traceback on page:\n{body[:500]}"
+    expect(page.locator("body")).not_to_contain_text("Render error", timeout=5_000)
+    expect(page.locator("body")).not_to_contain_text("Traceback", timeout=5_000)
 
 
 def _navigate_to_blueprint(page: Page, base_url: str) -> None:
     """Navigate to the Wrangle Studio (Blueprint) workspace.
 
-    Selects the first available manifest in the dropdown, waits for the
+    Selects the first available data analysis recipe in the dropdown, waits for the
     Blueprint sidebar accordion to render.  Skips the navigation if the
     accordion is already visible (so tests sharing a module-scoped page
     don't each trigger a full re-mount).
@@ -61,25 +62,26 @@ def _navigate_to_blueprint(page: Page, base_url: str) -> None:
         return
 
     page.goto(base_url)
-    page.wait_for_selector("#sidebar_nav", timeout=20_000)
+    page.wait_for_selector("#sidebar_nav", timeout=120_000)   # the default recipe opens first (about 30 s for the demo recipe, D-0326)
+    _wait_shiny(page, timeout=60_000)  # first render over before clicking, as in test_shiny_smoke._open_app
 
     # Click the "Blueprint Architect" nav pill (value="Wrangle Studio")
     page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
     _wait_shiny(page)
 
-    # Wait for the manifest selector to populate (auto-discovery runs on nav)
+    # Wait for the data analysis recipe selector to populate (auto-discovery runs on nav)
     page.wait_for_function(
         "() => {"
-        "  var sel = document.querySelector('#stored_manifest_selector');"
+        "  var sel = document.querySelector('#stored_data_analysis_recipe_selector');"
         "  return sel && sel.options.length > 1;"
         "}",
         timeout=15_000,
     )
 
-    # Select the first real manifest (index 1 — index 0 is the placeholder)
+    # Select the first real data analysis recipe (index 1 — index 0 is the placeholder)
     page.evaluate(
         "() => {"
-        "  var sel = document.querySelector('#stored_manifest_selector');"
+        "  var sel = document.querySelector('#stored_data_analysis_recipe_selector');"
         "  if (sel && sel.options.length > 1) {"
         "    sel.selectedIndex = 1;"
         "    sel.dispatchEvent(new Event('change', {bubbles: true}));"
@@ -111,12 +113,12 @@ class TestBlueprintNavigation:
     def test_wrangle_studio_nav_tab_exists(self, page: Page, shiny_app: ShinyAppProc):
         """The 'Blueprint Architect' tab is present in the sidebar nav."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=20_000)
+        page.wait_for_selector("#sidebar_nav", timeout=120_000)   # the default recipe opens first (about 30 s for the demo recipe, D-0326)
         expect(page.locator("#sidebar_nav").get_by_text("Blueprint Architect")).to_be_visible()
 
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_navigate_to_blueprint_renders_sidebar(
         self, page: Page, shiny_app: ShinyAppProc
@@ -127,8 +129,26 @@ class TestBlueprintNavigation:
         _no_render_error(page)
 
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
+    )
+    def test_blueprint_right_sidebar_shows_its_panels(
+        self, page: Page, shiny_app: ShinyAppProc
+    ):
+        """Blueprint's right sidebar renders its real panel set (issue #42 Phase 3:
+        blueprint_standard_right.yaml used to declare [blueprint_logic,
+        blueprint_agent_chat] -- neither matched what actually rendered, since the
+        branch that built this sidebar ignored the file entirely). Checks the two
+        panels present in every developer/qa run regardless of gated flags."""
+        _navigate_to_blueprint(page, shiny_app.url)
+        right = page.locator("#audit_sidebar")
+        expect(right.get_by_text("Blueprint Surgeon", exact=True)).to_be_visible(timeout=8_000)
+        expect(right.get_by_text("Action Help", exact=True)).to_be_visible()
+        expect(right.get_by_text("Plot Defaults", exact=True)).to_be_visible()
+
+    @pytest.mark.skipif(
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_no_startup_errors_in_blueprint(self, page: Page, shiny_app: ShinyAppProc):
         """No render errors or tracebacks after navigating to Blueprint."""
@@ -137,33 +157,56 @@ class TestBlueprintNavigation:
 
 
 # ---------------------------------------------------------------------------
-# T2-BP — Manifest loading and sidebar panel rendering
+# T2-BP — Data analysis recipe loading and sidebar panel rendering
 # ---------------------------------------------------------------------------
 
-class TestBlueprintManifestLoad:
+class TestBlueprintDataAnalysisRecipeLoad:
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
-    def test_manifest_selector_has_options(self, page: Page, shiny_app: ShinyAppProc):
-        """The manifest selector populates with at least one YAML option."""
+    def test_data_analysis_recipe_selector_has_options(self, page: Page, shiny_app: ShinyAppProc):
+        """The data analysis recipe selector populates with at least one YAML option."""
         _navigate_to_blueprint(page, shiny_app.url)
         count_js = (
             "() => {"
-            "  var sel = document.querySelector('#stored_manifest_selector');"
+            "  var sel = document.querySelector('#stored_data_analysis_recipe_selector');"
             "  return sel ? Array.from(sel.options)"
             "      .filter(o => o.value.endsWith('.yaml')).length : 0;"
             "}"
         )
         count = page.evaluate(count_js)
-        assert count >= 1, "No .yaml manifests found in stored_manifest_selector"
+        assert count >= 1, "No .yaml data analysis recipes found in stored_data_analysis_recipe_selector"
 
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
+    )
+    def test_data_analysis_recipe_selector_shows_id_not_path(self, page: Page, shiny_app: ShinyAppProc):
+        """Option text is the data analysis recipe id (file name), not the full path —
+        CONFIG-BLUEPRINT-ID-DISPLAY-1 (issue #34). The option value stays the path
+        (needed downstream); only the visible label changed."""
+        _navigate_to_blueprint(page, shiny_app.url)
+        labels_js = (
+            "() => {"
+            "  var sel = document.querySelector('#stored_data_analysis_recipe_selector');"
+            "  return sel ? Array.from(sel.options)"
+            "      .filter(o => o.value.endsWith('.yaml'))"
+            "      .map(o => o.textContent) : [];"
+            "}"
+        )
+        labels = page.evaluate(labels_js)
+        assert labels, "No .yaml options found"
+        for label in labels:
+            assert "/" not in label, f"Option label still shows a path: {label!r}"
+            assert not label.endswith(".yaml"), f"Option label still shows the .yaml suffix: {label!r}"
+
+    @pytest.mark.skipif(
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_groups_plots_panel_renders(self, page: Page, shiny_app: ShinyAppProc):
-        """After manifest load, Groups & Plots panel renders without error."""
+        """After data analysis recipe load, Groups & Plots panel renders without error."""
         _navigate_to_blueprint(page, shiny_app.url)
         _expand_accordion(page, "Groups")
         content = page.locator("#bp_groups_inventory_ui")
@@ -171,13 +214,13 @@ class TestBlueprintManifestLoad:
         _no_render_error(page)
 
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
-    def test_manifest_info_panel_renders(self, page: Page, shiny_app: ShinyAppProc):
-        """After manifest load, Manifest Info panel renders without error."""
+    def test_data_analysis_recipe_info_panel_renders(self, page: Page, shiny_app: ShinyAppProc):
+        """After data analysis recipe load, Data analysis recipe Info panel renders without error."""
         _navigate_to_blueprint(page, shiny_app.url)
-        _expand_accordion(page, "Manifest Info")
+        _expand_accordion(page, "Data analysis recipe Info")
         content = page.locator("#bp_meta_form_ui")
         expect(content).to_be_visible(timeout=8_000)
         _no_render_error(page)
@@ -189,11 +232,11 @@ class TestBlueprintManifestLoad:
 
 class TestBlueprintEscapeAndValidate:
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_escape_hatch_panel_renders(self, page: Page, shiny_app: ShinyAppProc):
-        """YAML Escape Hatch panel renders with content after manifest load."""
+        """YAML Escape Hatch panel renders with content after data analysis recipe load."""
         _navigate_to_blueprint(page, shiny_app.url)
         _expand_accordion(page, "YAML Escape")
         content = page.locator("#bp_yaml_escape_ui")
@@ -201,13 +244,13 @@ class TestBlueprintEscapeAndValidate:
         _no_render_error(page)
 
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_escape_hatch_shows_yaml_content(self, page: Page, shiny_app: ShinyAppProc):
         """The escape hatch textarea/pre contains YAML text (not empty).
 
-        (a) Validates that the escape hatch surface is populated after loading a manifest.
+        (a) Validates that the escape hatch surface is populated after loading a data analysis recipe.
         For read-round-trip correctness: content must include at least one YAML keyword.
         """
         _navigate_to_blueprint(page, shiny_app.url)
@@ -240,7 +283,7 @@ class TestBlueprintEscapeAndValidate:
                 return el.innerText;
             }
         """)
-        yaml_keywords = ["data_schemas", "info", "analysis_groups", "join_manifests"]
+        yaml_keywords = ["data_schemas", "info", "analysis_groups", "joins"]
         found = any(kw in content_text for kw in yaml_keywords)
         assert found, (
             f"Escape hatch does not contain expected YAML content. "
@@ -248,25 +291,51 @@ class TestBlueprintEscapeAndValidate:
         )
 
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
+    )
+    def test_escape_hatch_parse_error_reaches_the_screen(self, page: Page, shiny_app: ShinyAppProc):
+        """A YAML syntax error in the escape hatch shows the structured inline card
+        (problem + fix + who), not just a generic toast (ADR-079/ADR-094,
+        PIPELINE-ERROR-WIRE-2). The PipelineError was already built and printed to the
+        server console before this was wired — this proves it now reaches the screen.
+        """
+        _navigate_to_blueprint(page, shiny_app.url)
+        _expand_accordion(page, "YAML Escape")
+        page.wait_for_selector("#bp_yaml_escape_ui", timeout=8_000)
+        _wait_shiny(page)
+        textarea = page.locator("#bp_yaml_escape_ui textarea")
+        expect(textarea).to_be_visible(timeout=8_000)
+        textarea.fill("id: broken\n  bad indent: [unclosed")
+        page.locator("#btn_bp_save_yaml").click()
+        _wait_shiny(page, timeout=15_000)
+        # Wait for the card itself: `_wait_shiny` can return before the server has started on the click (the same race
+        # as in test_validate_runs_and_shows_result, found 2026-11-14).
+        card = page.locator("#bp_yaml_escape_ui")
+        expect(card).to_contain_text("YAML escape hatch parse error", timeout=20_000)
+        expect(card).to_contain_text("Fix", timeout=8_000)
+        _no_render_error(page)
+
+    @pytest.mark.skipif(
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_validate_panel_renders(self, page: Page, shiny_app: ShinyAppProc):
-        """Validate panel renders the 'Run validation' button after manifest load."""
+        """Validate panel renders the 'Run validation' button after data analysis recipe load."""
         _navigate_to_blueprint(page, shiny_app.url)
         _expand_accordion(page, "Validate")
         expect(page.locator("#btn_bp_validate")).to_be_visible(timeout=8_000)
         _no_render_error(page)
 
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_validate_runs_and_shows_result(self, page: Page, shiny_app: ShinyAppProc):
         """Clicking 'Run validation' shows PASS or FAIL result within 30 s.
 
-        This is the BP-VALIDATE-1 smoke verification — the subprocess-based validator
-        must complete without crashing and render a result badge.
+        This is the BP-VALIDATE-1 smoke verification — the subprocess-based structure
+        validator must complete without crashing and render a result badge.
         """
         _navigate_to_blueprint(page, shiny_app.url)
         _expand_accordion(page, "Validate")
@@ -274,10 +343,50 @@ class TestBlueprintEscapeAndValidate:
         # Validation runs subprocess — allow up to 30 s
         _wait_shiny(page, timeout=35_000)
         result_el = page.locator("#bp_validate_ui")
-        result_text = result_el.inner_text(timeout=30_000)
-        assert "PASS" in result_text or "FAIL" in result_text, (
-            f"Validation result badge not found. Got: {result_text[:300]!r}"
-        )
+        # Wait for the badge itself: `_wait_shiny` can return before the server has started on the click (a race found
+        # 2026-11-14 when the validation got slower with the strict recipe checker), and the button text is read instead.
+        expect(result_el).to_contain_text(re.compile("PASS|FAIL"), timeout=40_000)
+        _no_render_error(page)
+
+    @pytest.mark.skipif(
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
+    )
+    def test_validate_runs_the_data_contract_check(self, page: Page, shiny_app: ShinyAppProc):
+        """'Run validation' also runs validate_data_analysis_recipe_data (VALIDATE-UI-1, 2026-11-08).
+
+        Before this date the data-vs-contract check (reads real data, catches a renamed column
+        the engine would otherwise silently skip) was written and tested but never called from
+        the running app. This asserts the 'data vs contract' check row is actually rendered —
+        not just that the older structure-only checks still pass.
+        """
+        _navigate_to_blueprint(page, shiny_app.url)
+        _expand_accordion(page, "Validate")
+        page.locator("#btn_bp_validate").click()
+        _wait_shiny(page, timeout=35_000)
+        expect(page.locator("#bp_validate_ui")).to_contain_text("data vs contract", timeout=30_000)
+        _no_render_error(page)
+
+    @pytest.mark.skipif(
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
+    )
+    def test_validate_runs_the_real_engine_load_check(self, page: Page, shiny_app: ShinyAppProc):
+        """'Run validation' also calls validate_data_analysis_recipe() -- the real
+        ConfigManager-backed load path HOME's own load gate (ADR-094) uses -- not just the
+        hand-rolled static coherence script (issue #53, 2026-11-10).
+
+        Before this fix, Validate could PASS a recipe with `id:` != file name (ADR-092) or a
+        flat (non-tiered) wrangling list (LEGACY-FLAT-WRANGLING-1) -- both hard rejections at
+        real load time -- because neither check path it ran touched the engine. Asserts the
+        'recipe rules' check row is actually rendered, not just the pre-existing structure and
+        data-contract rows.
+        """
+        _navigate_to_blueprint(page, shiny_app.url)
+        _expand_accordion(page, "Validate")
+        page.locator("#btn_bp_validate").click()
+        _wait_shiny(page, timeout=35_000)
+        expect(page.locator("#bp_validate_ui")).to_contain_text("recipe rules", timeout=30_000)
         _no_render_error(page)
 
 
@@ -287,8 +396,8 @@ class TestBlueprintEscapeAndValidate:
 
 class TestBlueprintRoundTrip:
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_save_internal_does_not_crash(self, page: Page, shiny_app: ShinyAppProc):
         """Clicking the hidden Save button (btn_save_internal) does not raise an error.
@@ -309,8 +418,8 @@ class TestBlueprintRoundTrip:
         _no_render_error(page)
 
     @pytest.mark.skipif(
-        _LAUNCH_PERSONA not in _BLUEPRINT_PERSONA_REQUIRED,
-        reason="Blueprint requires developer or qa persona",
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
     )
     def test_blueprint_switch_back_to_home_no_error(
         self, page: Page, shiny_app: ShinyAppProc
@@ -326,3 +435,169 @@ class TestBlueprintRoundTrip:
         page.locator("#sidebar_nav").get_by_text("Home").first.click()
         _wait_shiny(page, timeout=15_000)
         _no_render_error(page)
+
+
+# ---------------------------------------------------------------------------
+# T5-BP — A click on a TubeMap join node and on a plot node (review of step 4, D-0250)
+# ---------------------------------------------------------------------------
+
+def _tap_first_node_of_role(page: Page, role: str) -> str:
+    """Fire the cytoscape `tap` (what the user's click fires) on the first TubeMap node of a role; returns its id."""
+    # wait for a node of THIS role: a map left by an earlier test (another recipe) already has nodes, so "any node" is satisfied too early
+    page.wait_for_function(
+        "(role) => window._cyInstance && window._cyInstance.nodes().filter(function(x) { return x.data('role') === role; }).length > 0",
+        arg=role, timeout=60_000)
+    node_id = page.evaluate(
+        "(role) => { var n = window._cyInstance.nodes().filter(function(x) { return x.data('role') === role; });"
+        " return n.length ? n[0].id() : null; }", role)
+    assert node_id, f"the TubeMap has no node of role {role!r} to click"
+    page.evaluate("(id) => window._cyInstance.getElementById(id).emit('tap')", node_id)
+    return node_id
+
+
+class TestBlueprintNodeClick:
+    """The click on a join node reads its steps through `DataWrangler.tier_steps` (wrangle_studio.py) and loads its data.
+
+    The plot preview of the Blueprint centre (`architect_active_plot`) is not mounted in the page today (no `output_plot` of it
+    exists, see `test_shiny_plot_errors.py`), so a drawn plot cannot be seen here: the preview dict is covered headless by
+    `test_blueprint_plot_preview_engine.py`. What the browser can show is the data status line above the Live Data Glimpse.
+    """
+
+    @pytest.mark.skipif(
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
+    )
+    @pytest.mark.parametrize("role", ["branch", "plot"])
+    def test_clicking_a_join_or_a_plot_node_loads_its_data_and_shows_no_error(self, page: Page, shiny_app: ShinyAppProc, role: str):
+        _navigate_to_blueprint(page, shiny_app.url)
+        _select_recipe(page, _DEMO_RECIPE)       # the first recipe of the list is not always one with joins (3_test_no_joins has no join node)
+        _tap_first_node_of_role(page, role)
+        _wait_shiny(page, timeout=60_000)
+        expect(page.locator("#architect_data_status_ui")).to_contain_text(re.compile(r"\d[\d,]* rows"), timeout=60_000)
+        _no_render_error(page)
+        expect(page.locator("body")).not_to_contain_text("Could not load node", timeout=3_000)
+
+
+# ---------------------------------------------------------------------------
+# T6-BP — A click on a plot node opens the plot (recipe format 1, D-0252)
+# ---------------------------------------------------------------------------
+
+_DEMO_RECIPE = "1_test_data_ST22_dummy"
+
+
+def _demo_plots() -> list[tuple[str, dict]]:
+    """(plot id, entry read from its own file) of every plot of the demo recipe, read straight from the files on disk."""
+    import yaml
+    from pathlib import Path
+
+    class _Loader(yaml.SafeLoader):
+        pass
+
+    _Loader.add_constructor("!include", lambda loader, node: loader.construct_scalar(node))
+    pipelines = Path("config/data_analysis_recipes/pipelines")
+    recipe = yaml.load((pipelines / f"{_DEMO_RECIPE}.yaml").read_text(encoding="utf-8"), Loader=_Loader)
+    plots = []
+    for group in recipe["analysis_groups"].values():
+        for plot_id, include in group["plots"].items():
+            plots.append((plot_id, include, yaml.safe_load((pipelines / include).read_text(encoding="utf-8"))))
+    return plots
+
+
+def _select_recipe(page: Page, stem: str) -> None:
+    """Select a recipe of Blueprint by its name (the first recipe of the list is not always the one a test is about)."""
+    page.evaluate(
+        "(stem) => { var sel = document.querySelector('#stored_data_analysis_recipe_selector');"
+        " for (var i = 0; i < sel.options.length; i++) { if (sel.options[i].text.trim() === stem) { sel.selectedIndex = i;"
+        " sel.dispatchEvent(new Event('change', {bubbles: true})); return; } }"
+        " throw new Error('recipe not in the list: ' + stem); }", stem)
+    _wait_shiny(page, timeout=60_000)
+    page.wait_for_function("() => window._cyInstance && window._cyInstance.nodes().length > 0", timeout=30_000)
+
+
+def _tap_node(page: Page, node_id: str) -> None:
+    """Fire the cytoscape `tap` on the node with this id, when the map on the page holds exactly that node and is attached.
+
+    WHY a wait and not a plain evaluate: a click on a node makes the server redraw the map (to highlight the node), which replaces
+    `window._cyInstance`; a plain `page.evaluate` made right after could meet the map that was being replaced and never returned.
+    Here a map that is not ready makes the wait try again, and a map that never gets ready is a timeout with a message.
+    """
+    page.wait_for_function(
+        "(id) => { var cy = window._cyInstance; if (!cy || !document.body.contains(cy.container())) return false;"
+        " var n = cy.getElementById(id); if (n.length !== 1) return false; n.emit('tap'); return true; }",
+        arg=node_id, timeout=60_000)
+
+
+class TestBlueprintPlotOpen:
+    """A click on a plot node shows the plot: its mapping, its layers and the glimpse of its table (run under the `qa` app features).
+
+    The earlier node-click test asserted only that a data status line with a row count appeared and that no error text showed:
+    it passed while the stack of the plot was empty ("Imported 0 steps"). Here the stack, the opened file and the form are
+    asserted. A node is selected through the page's own event on its id (nodes overlap at the default zoom, a mouse click can
+    land on a neighbour), and the opened component is checked to be the one asked for.
+    """
+
+    @pytest.mark.skipif(
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
+    )
+    def test_every_plot_of_the_demo_recipe_opens_with_its_mapping_its_layers_and_its_data(self, page: Page, shiny_app: ShinyAppProc):
+        _navigate_to_blueprint(page, shiny_app.url)
+        _select_recipe(page, _DEMO_RECIPE)
+        plots = _demo_plots()
+        assert len(plots) == 20   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29); NOT RUN in the builder session
+
+        for plot_id, include, entry in plots:
+            _tap_node(page, plot_id)
+            _wait_shiny(page, timeout=60_000)
+            wanted = [layer["name"] for layer in entry["layers"]]
+            stack = page.locator("#logic_stack_ui")
+            # Wait for THIS plot's stack, not for any stack: the stack of the previous plot also holds "mapping (aes)" and stays
+            # on the page until Blueprint has switched (seen under parallel load: "3. coord_flip" of the previous plot read
+            # where "3. labs" was wanted). The condition is the plot's own numbered layers and mapping columns.
+            numbered = [f"{i + 2}. {layer}" for i, layer in enumerate(wanted)]
+            columns = list(entry["mapping"].values())
+            # each node card has its label ("2. geom_x") in its own bold span: compare whole labels, so "2. geom_x" is never
+            # found inside "12. geom_x" or "2. geom_xy"
+            beyond = f"{len(numbered) + 2}. "
+            try:
+                page.wait_for_function(
+                    "([numbered, columns, beyond]) => { const root = document.querySelector('#logic_stack_ui');"
+                    " if (!root) return false; const t = root.innerText || '';"
+                    " const labels = Array.from(root.querySelectorAll('.fw-bold')).map(e => e.textContent.trim());"
+                    " return t.includes('mapping (aes)') && numbered.every(n => labels.includes(n)) && columns.every(c => t.includes(c))"
+                    " && !labels.some(l => l.startsWith(beyond)); }",
+                    arg=[numbered, columns, beyond], timeout=30_000)
+            except Exception as error:
+                seen = stack.inner_text()
+                raise AssertionError(f"{plot_id}: the stack of this plot did not appear (wanted {numbered}, columns {columns}); "
+                                     f"stack text seen: {seen!r}; wait error: {type(error).__name__}") from error
+            text = stack.inner_text()
+            assert f"{len(wanted) + 1}. {wanted[-1]}" in text, f"{plot_id}: the layers {wanted} are not all in the stack: {text!r}"
+            for layer in wanted:
+                assert layer in text, f"{plot_id}: layer {layer} missing from the stack"
+            for aesthetic, column in entry["mapping"].items():
+                assert column in text, f"{plot_id}: mapping {aesthetic}={column} missing from the stack"
+            assert page.locator("#dataset_pipeline_selector").input_value() == include, f"{plot_id}: another component was opened"
+            expect(page.locator("#architect_data_status_ui")).to_contain_text(re.compile(r"\d[\d,]* rows"), timeout=60_000)
+            expect(page.locator("body")).not_to_contain_text("Imported 0 steps", timeout=1_000)
+            _no_render_error(page)
+
+    @pytest.mark.skipif(
+        _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
+        reason="Blueprint requires developer or qa app features",
+    )
+    def test_the_mapping_form_of_a_plot_shows_its_columns_and_the_glimpse_has_rows(self, page: Page, shiny_app: ShinyAppProc):
+        _navigate_to_blueprint(page, shiny_app.url)
+        _select_recipe(page, _DEMO_RECIPE)
+        _tap_node(page, "mlst_bar")
+        _wait_shiny(page, timeout=60_000)
+        expect(page.locator("#logic_stack_ui")).to_contain_text("mapping (aes)", timeout=30_000)
+        expect(page.locator("#architect_data_status_ui")).to_contain_text(re.compile(r"\d[\d,]* rows"), timeout=60_000)
+
+        page.locator("#logic_stack_ui .bp-node-card").first.click()      # the mapping is the first node of the stack
+        _wait_shiny(page, timeout=20_000)
+
+        expect(page.locator("#bp_map_x")).to_have_value("sequence_type", timeout=10_000)
+        expect(page.locator("#bp_map_fill")).to_have_value("country", timeout=10_000)
+        entry = next(e for pid, _inc, e in _demo_plots() if pid == "mlst_bar")
+        expect(page.locator("#logic_stack_ui .bp-node-card")).to_have_count(1 + len(entry["layers"]))    # the mapping and each layer

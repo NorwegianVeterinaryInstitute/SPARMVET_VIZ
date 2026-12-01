@@ -1,0 +1,66 @@
+"""Saving the audit steps in the session (HOME, Audit mode): the one function that writes the session file after a step is added or removed.
+
+Pure of Shiny (a code module, importable by the handlers and by tests). It was a private function of `app/handlers/audit_stack.py` that `home_theater.py` imported across the handler boundary
+(`_write_t3_ghost`); FLOW-3 (2026-11-27) made it a public function of its own module.
+
+WHEN IT IS CALLED. After "Add to audit pipeline" (`trial_handlers.py`) and after a removal of an applied step (the bin of its card, `audit_stack.py`): only applied steps are saved, never a trial
+and never a staged condition (D-0302, D-0314). It never raises: a failure to save is a plain warning that the caller shows (D-0050: nothing is lost silently).
+
+PROVISIONAL (the builder's words): every sentence of the warnings.
+
+# @deps
+# provides: function:save_audit_session
+# consumes: app/modules/session_manager.py (SessionManager.write_t3_ghost), app/modules/error_notice.py (notice), libs/utils/src/utils/pipeline_error.py (PipelineError)
+# consumed_by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/tests/test_write_t3_ghost_warning.py, app/tests/test_session_keys_missing_told.py
+# doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/knowledge/decision_ledger.md (D-0302, D-0314, D-0680)
+# @end_deps
+"""
+from __future__ import annotations
+
+from app.modules.error_notice import notice
+from utils.pipeline_error import PipelineError
+
+
+def save_audit_session(state: dict, session_manager, notif_log: list | None = None) -> str | None:
+    """Write the save of the audit steps; returns a user-facing warning string on failure, None on success.
+
+    The save goes into the session the view is on (`state["session_id"]`, the register of the recipe on its main data) and into its active audit: addressed by the register id, never by a
+    hash of the recipe or the data, so steps cannot be written under other data (S1, M721 point 1).
+
+    ADR-094/PIPELINE-ERROR-WIRE-2: a failed save used to print the PipelineError to the console only; a failed save (the audit steps lost on a refresh) is invisible to the user it matters to,
+    so the caller shows the returned text.
+    """
+    session_id = state.get("session_id") or ""
+    if not session_id:
+        return "⚠️ " + notice(
+            "The audit steps were applied in this view but not saved: this view has no session record yet (the session is made when the recipe and its data are loaded), so there is no "
+            "session file to write them to; they are lost when the page is reloaded",
+            "look in the Alerts panel for a problem with the recipe or its data, then apply "
+            "again; export the bundle to keep the steps")
+    if not session_manager.writable:
+        return "⚠️ " + notice(
+            "The audit steps were applied in this view but not saved: the user folder cannot be written",  # PROVISIONAL wording
+            "export the bundle to keep the steps, or fix the user folder and restart")
+    try:
+        session_manager.write_t3_ghost(
+            session_id=session_id,
+            audit_steps=state.get("audit_pipeline", []),
+            t3_plot_overrides=state.get("t3_plot_overrides", {}),
+            notification_log=notif_log or [],
+            recipe_sha256=state.get("data_analysis_recipe_sha256") or "",
+        )
+    except Exception as exc:
+        pe = PipelineError(
+            component="AuditStack",
+            problem=f"T3 ghost save failed: {type(exc).__name__}: {exc}",
+            location="save_audit_session()",
+            fix="Check that the session directory is writable and the deployment 'user_data' path is valid. T3 state was applied in-memory but will not survive a page refresh.",
+            who="operator",
+            category="t3_apply",
+            surface="audit_panel",
+            severity="warning",
+            evidence={"session_id": session_id, "error_type": type(exc).__name__, "error_detail": str(exc)[:200]},
+        )
+        print(pe.format())
+        return f"⚠️ {pe.problem} {pe.fix}"
+    return None

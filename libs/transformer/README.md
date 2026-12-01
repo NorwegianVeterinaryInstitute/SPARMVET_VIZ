@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The central engine for data wrangling and Phase 4 relational assembly. It enforces the ADR-013 data contracts by cleaning raw data and joining disparate sources into a single, tidy Polars DataFrame ready for visualization.
+The central engine for data wrangling and Phase 4 relational assembly. It enforces the data contracts (data analysis recipe format 1) by cleaning raw data and joining disparate sources into a single, tidy Polars DataFrame ready for visualization.
 
 ## Documentation
 >
@@ -12,63 +12,62 @@ The central engine for data wrangling and Phase 4 relational assembly. It enforc
 ## Key Components
 
 - `DataWrangler (data_wrangler.py)`: Core engine that executes atomic cleaning actions against single datasets using declarative YAML pipelines.
-- `DataAssembler (data_assembler.py)`: Relational join orchestrator. Implements **Strict Assembly Enforcement**: requires all ingredients explicitly defined in a recipe, otherwise triggers a controlled crash to protect data integrity.
-- `PipelineExecutor (pipeline.py)`: Top-level runner that coordinates the full end-to-end flow (Ingest -> Wrangle -> Assemble).
+- `DataAssembler (data_assembler.py)`: Relational join orchestrator. Implements **Strict Assembly Enforcement**: requires all ingredients explicitly defined in a step list, otherwise triggers a controlled crash to protect data integrity.
 - `ActionRegistry (registry.py)`: Central dictionary mapping YAML action keys to Python function logic.
-- `MetadataValidator (metadata_validator.py)`: Ensures user-provided data aligns with manifest contracts. Performs **Malformed Data Gatekeeping** (ADR-034) by trapping missing columns with typo-correction suggestions (`validate`), rejecting values that cannot be cast to the declared type before a file is written (`validate_types`), and enforcing schema types (`enforce_schema`).
-- `IntegritySuite (transformer_integrity_suite.py)` - [Orchestrator]: Programmatically verifies the correctness of every registered action.
-- `Phase3Debugger (debug_phase3_refinements.py)` - [Test Utility]: CLI runner for verifying decision hashing and gatekeeping logic.
-- `debug_wrangler.py` - [Dev Tool]: CLI runner for isolated atomic wrangling verification. Entry: `run_wrangler_debug()`.
-- `debug_assembler.py` - [Dev Tool]: CLI runner for multi-source assembly and `final_contract` output. Entry: `run_assembler_debug()`.
-- `debug_pipeline.py` - [Test Utility]: CLI runner for full pipeline execution with materialized output for audit.
-- `debug_expressions.py` - [Dev Tool]: CLI runner for atomic Polars expressions (Cast, Coalesce).
-- `debug_decorator_suite.py` - [Helper]: CLI runner for Layer 1 action verification.
-- **Action Sub-Packages (ADR-024)**:
-  - `Reshapinger (reshaping/core.py)`: Structural transformations (Pivot, Unpivot, Explode, Split).
-  - `Cleaner (cleaning/core.py)`: Atomic cleaning (Rename, Replace, Nulls, Selection, Sanitization).
-  - `Expressionist (cleaning/expressions.py)`: Pattern-based extraction (Regex) and atomic logic (Cast, Coalesce, Label_If).
-  - `Categorizer (cleaning/advanced.py)`: Complex lookup mapping.
-  - `Analyst (cleaning/analytical.py)`: Sequential, window, temporal, and exhaustive Polars parity actions.
-  - `Joiner (relational/joins.py)`: Relational assembly logic.
-  - `Summarizer (performance/aggregation.py)`: Pre-visualization data collapsing for Tier 2.
-- `Anchor (persistence/anchor.py)`: Tier 1 disk materialization tools (`sink_parquet`).
-- **Reactive State (Tier 3)**: Transient views generated via Predicate Pushdown. Supports **Gated Reactivity** via the `btn_apply` trigger, allowing for side-by-side inspection in **Comparison Mode** (T2 reference vs T3 active).
+- `test_action_recipe_pairs.py` - [Test]: every registered action has its 1:1:1 pair (recipe and data file in `tests/data/`); the pair runs through ingestion and the wrangler and equals the direct Polars call.
+- `debug_wrangler.py` - [Dev Tool]: CLI runner that wrangles one format 1 recipe and writes the result as a TSV (`@verify` evidence). Entry: `main()`.
+- `debug_assembler.py` - [Dev Tool]: CLI runner for multi-source assembly (the join's last tier-1 step publishes the columns). Entry: `run_assembler_debug()`.
+- **Actions (`actions/`)**: `polars_calls.py` holds the `polars_<name>` actions (exactly the Polars call), `polars_aggregations.py` the twelve whole-table aggregations (`polars_sum` ... `polars_last`), `modified.py` the `modif_<name>` actions (today `modif_filter`), `composite.py` the `step_<name>` actions (today `step_top_n_other`), `polars_rows.py` the ten row actions (pick, cut, number, reverse or remove rows: `polars_head` ... `polars_remove`), `polars_time_joins.py` rank, time windows and special joins (`polars_rank`, `polars_join_asof`, `modif_join_where`, `polars_group_by_dynamic`, `polars_rolling`; each states what order or sorted key it needs and refuses a table that does not meet it), `base.py` the `register_action` decorator and the form schemas (`ACTION_SCHEMAS`).
+- `Anchor (anchor.py)`: Tier 1 and Tier 2 disk anchors, written and read by the engine and never named in a data analysis recipe.
+- **Reactive State (Tier 3)**: Transient views generated via Predicate Pushdown. Audit steps are added with "Add to audit pipeline" (a reason is required), allowing for side-by-side inspection in **Comparison Mode** (T2 reference vs T3 active).
 - **Path Authority**: Persistence locations (Tiers 1-3) are determined by `config/connectors`, decoupling hardware from the UI.
 
-## Manifest Syntax (Tiered Wrangling Mandate)
+## Data analysis recipe Syntax (Tiered Mandate)
 
-Following **ADR-024**, every `wrangling` entry in a manifest MUST use a nested key structure. This formalizes the separation between generic data cleaning and plot-specific preparation.
+Following **ADR-024**, every table and every join in a data analysis recipe MUST write its tiers as keys of its own. This formalizes the separation between generic data cleaning and plot-specific preparation. A tier is the key (`tier1`), then the optional `data_engine` (first key), then `steps` with the list; there is no `wrangling` key (removed 2026-11-17).
 
 ```yaml
-wrangling:
-  tier1: # THE TRUNK: Tidy, Clean, Wide Data (Shared foundation)
-    - action: "clean_column_names"
-    - action: "join"
-      right_ingredient: "metadata"
-      "on": ["sample_id"] # ADR-012b: Quotes around "on" prevent YAML boolean 'True' interpretation
-    - action: "join_filter" # Prevents Cartesian product explosions when merging 'Long' datasets
-      right_ingredient: "APEC_STEC_reference"
-      left_on: "gene_slug"
-      right_on: "Ref_Gene"
+tier1: # THE TRUNK: Tidy, Clean, Wide Data (Shared foundation)
+  data_engine: python-polars   # optional; without it the data analysis recipe's data_engine applies
+  steps:
+    - action: polars_rename
+      mapping: { Sample_ID: sample_id }
+    - action: polars_str_strip_chars
+      columns: [gene_slug]
 
-  tier2: # THE BRANCH: Plot-Ready, Aggregated, Long Data (Optional)
-    - action: "unpivot"
-      index: ["sample_id", "country"]
-      on: ["n50", "total_length"]
-      variable_name: "metric"
-    - action: "recode_values"
-      column: "metric"
-      rules:
-        - matches: "-"
-          value: "Non Determined"
-        - default: "keep"
+tier2: # THE BRANCH: Plot-Ready, Long Data (Optional; only on a schema plotted directly)
+  steps:
+    - action: polars_unpivot
+      index: [sample_id, country]
+      'on': [n50, total_length]
+      variable_name: metric
 ```
 
-### Manifest Safeguards (ADR-012b)
+**The engine.** The library is the data engine `python-polars`. Every registered action carries the field `engine` (set by the decorator, default `python-polars`; an engine the app has no library for is refused at registration), and `engine_python_polars.py` names the engine and exposes `ENTRY` (`DataEngineEntry`: the wrangler and the assembler). `app/modules/engine_registry.py` joins the entry files; the orchestrator chooses the entry by the tier's `data_engine`, else the data analysis recipe's. `DataWrangler.tier_steps(body, "tier1")` reads the written shape of a tier and refuses an older one (`wrangling`, a list) with a message.
 
-- **The Boolean Shield**: To prevent the YAML parser from misinterpreting `on:` as `True`, always use quotes (`"on":`) or ensure the logic engine (DataAssembler) is hardened to resolve both keys.
-- **Relational Strategy**: When joining multiple 'Long' format datasets (e.g., AMR + Virulence), prioritize `join_filter` over `join` to maintain a manageable row count and prevent computational bloat.
-- **Flat-list rejection (LEGACY-FLAT-WRANGLING-1, Phase 34, 2026-05-22):** A `wrangling:` value that is a flat list (e.g. `wrangling: [{action: ...}]`) is rejected by `_resolve_tier()` with a `ManifestError`. Migrate to the tiered structure above.
+Joins are written in the `joins` block, where `tier1` (and `tier2`) are written the same way:
+
+```yaml
+joins:
+  Combined:
+    ui_label: Combined table
+    ingredients: [{dataset_id: Anchor}, {dataset_id: metadata}]
+    tier1:
+      steps:
+        - action: polars_join
+          right_ingredient: metadata
+          'on': [sample_id]
+          how: left
+          maintain_order: left_right
+        - action: polars_select      # publishes the columns, in this order
+          exprs: [sample_id, gene_slug, country]
+```
+
+### Data analysis recipe Safeguards (ADR-012b)
+
+- **The Boolean Shield**: To prevent the YAML parser from misinterpreting `on:` as `True`, always write `'on':` with quotes; the data analysis recipe checker refuses an unquoted `on`.
+- **Relational Strategy**: When joining multiple 'Long' format datasets (e.g., AMR + Virulence), prefer a semi or anti `polars_join` (`how: semi` / `how: anti`) or a tier-2 aggregation to keep the row count manageable. A non-key column carried by both tables of a join is refused (Polars would silently rename one).
+- **Flat-list rejection (LEGACY-FLAT-WRANGLING-1, Phase 34, 2026-05-22):** A tier written as a list (e.g. `tier1: [{action: ...}]`) and the old container `wrangling:` are refused by the data analysis recipe checker (and by `DataWrangler.tier_steps()` with a `DataAnalysisRecipeError`; before 2026-11-17 `_resolve_tier()`). Migrate to the tiered structure above.
 
 ### Identity Logic (ADR-014)
 
@@ -79,48 +78,67 @@ wrangling:
 
 To maximize performance when iterating on complex pipelines, the `DataAssembler (data_assembler.py)` implements a **Short-Circuit Execution** pattern backed by **Decision Metadata Hashing**.
 
-- **The Logic**: The orchestrator (`app/modules/orchestrator.py`) compares the chained key stored in the Parquet file's metadata (`sparmvet_tier1_key`, `sparmvet_tier2_key`, ADR-089) with the current key, before any ingestion.
-- **Automated Freshness Check**: The key covers the resolved manifest (every included file), the data content and the engine version. If it matches, joins and wrangling are skipped. If it differs, the stage is recomputed. A Tier 2 change recomputes only Tier 2. The file is written with Polars, the key inside the file metadata.
-- **Manual Override**: To force a full re-computation regardless of hash status, set `force_recompute: true` in the YAML manifest.
+- **The Logic**: The orchestrator (`app/modules/orchestrator.py`) compares the key stored in the Parquet file's metadata (`sparmvet_tier1_key`, `sparmvet_tier2_key`) with the current key of that same table, before any ingestion. Each stored table has its own key (ADR-089, ADR-101).
+- **Automated Freshness Check**: The key of a table is a series of labelled parts: the engine (the engine version, cache version 6, and the data engine of the table and of what it builds on), the definition of the table and of what it reads from the recipe graph, the content of the data files it reads, then the tier-2 steps for Tier 2. A plot with its own tier-3 steps adds one more part. The plot engine is in no table key (D-0240). If it matches, joins and wrangling are skipped. If it differs, the stage is recomputed. A Tier 2 change recomputes only Tier 2. The file is written with Polars, the key inside the file metadata.
 
 ## I/O Summary
 
-- **Input**: Raw `pl.LazyFrame`s from the Ingestion layer, and YAML Manifest `spec` dictionaries.
-- **Output**: Cleaned, joined, and contract-enforced `pl.LazyFrame`s matching the `output_fields` specification.
+- **Input**: Raw `pl.LazyFrame`s from the Ingestion layer, and YAML Data Analysis Recipe `spec` dictionaries.
+- **Output**: Cleaned and joined `pl.LazyFrame`s whose columns are the ones published by the last tier-1 step of each join.
 
 ## Local CLI Runners
 
-For Phase 1 & Phase 4 verification, use the local debugging runners to execute declarative YAML manifests and verify output TSVs.
+For Phase 1 & Phase 4 verification, use the local debugging runners to execute declarative YAML data analysis recipes and verify output TSVs.
 
 **Full Suite Verification (The Automated Gate):**
 
 ```bash
-./.venv/bin/python libs/transformer/tests/transformer_integrity_suite.py --output_dir tmp/transformer/
+PYTHONPATH=. ./.venv/bin/python -m pytest libs/transformer/tests -q
 ```
 
 **Atomic Wrangling (Isolated Action):**
 
 ```bash
-./.venv/bin/python libs/transformer/tests/debug_wrangler.py --data [INPUT] --manifest [YAML] --output [OUT_TSV]
+./.venv/bin/python libs/transformer/tests/debug_wrangler.py --data [INPUT] --data-analysis-recipe [YAML] --output [OUT_TSV]
 ```
 
 **Relational Assembly (Multi-Source Job):**
 
 ```bash
-./.venv/bin/python libs/transformer/tests/debug_assembler.py --manifest [YAML] --tmp [OUT_DIR]
+./.venv/bin/python libs/transformer/tests/debug_assembler.py --data-analysis-recipe [YAML] --tmp [OUT_DIR]
 ```
 
-`debug_assembler.py` uses **detection-based manifest loading**: if the manifest text contains `!include`, it routes through `ConfigManager` (which resolves YAML include directives); otherwise it uses `yaml.safe_load` directly. This means both full pipeline manifests and standalone test manifests work without any flag.
+`debug_assembler.py` uses **detection-based data analysis recipe loading**: if the data analysis recipe text contains `!include`, it routes through `ConfigManager` (which resolves YAML include directives); otherwise it uses `yaml.safe_load` directly. This means both full pipeline data analysis recipes and standalone test data analysis recipes work without any flag.
 
 ## Registered Action Registry
 
-All actions available for use in manifest `wrangling` and `recipe` blocks. Verified against `libs/transformer/src/transformer/actions/`.
+All 68 actions available for use in data analysis recipe `wrangling` and `steps` blocks, read from `ACTION_SCHEMAS` on 2026-11-15 (the prefix says what an action is: `polars_` exactly Polars, `modif_` a documented change, `step_` several calls). A description and a YAML example of each are in the [Action Gallery](../../docs/appendix/transformer_actions.qmd).
 
 | Category | Actions |
 |---|---|
-| **Cleaning** | `fill_nulls`, `drop_nulls`, `replace_values`, `rename`, `drop_duplicates`, `unique_rows`, `recode_values`, `sanitize_column_names`, `keep_columns`, `drop_columns`, `strip_whitespace`, `round_numeric`, `filter_range`, `add_constant`, `filter_eq`, `rename_columns`, `unique` |
+| **Aggregation** | `polars_group_by_dynamic`, `polars_rolling`, `polars_count`, `polars_first`, `polars_group_by`, `polars_last`, `polars_max`, `polars_mean`, `polars_median`, `polars_min`, `polars_null_count`, `polars_quantile`, `polars_std`, `polars_sum`, `polars_var`, `step_top_n_other` |
+| **Analytical** | `polars_rank`, `polars_all_horizontal`, `polars_any_horizontal`, `polars_cum_count`, `polars_cum_sum`, `polars_describe`, `polars_max_horizontal`, `polars_mean_horizontal`, `polars_min_horizontal`, `polars_shift`, `polars_sum_horizontal` |
+| **Cleaning** | `polars_coalesce`, `polars_drop_nans`, `polars_drop_nulls`, `polars_fill_nan`, `polars_fill_null`, `polars_interpolate`, `polars_unique` |
+| **Derivation** | `polars_with_columns` |
+| **Filtering** | `modif_filter`, `polars_sample` |
+| **List** | `polars_list_join`, `polars_list_slice` |
+| **Numeric** | `polars_round` |
+| **Ordering** | `polars_sort` |
+| **Relational** | `polars_join`, `polars_join_asof`, `modif_join_where` |
+| **Renaming** | `polars_rename` |
+| **Reshaping** | `polars_explode`, `polars_pivot`, `polars_str_split`, `polars_str_splitn`, `polars_unnest`, `polars_unpivot` |
+| **Rows** | `polars_bottom_k`, `polars_gather_every`, `polars_head`, `polars_limit`, `polars_remove`, `polars_reverse`, `polars_slice`, `polars_tail`, `polars_top_k`, `polars_with_row_index` |
+| **Selection** | `polars_drop`, `polars_select` |
+| **String** | `polars_str_extract`, `polars_str_replace_all`, `polars_str_strip_chars` |
+| **Temporal** | `polars_dt_truncate` |
+| **Typing** | `polars_cast` |
+
+`sink_parquet` and `scan_parquet` are engine functions, not data analysis recipe actions.
+
+---|---|
+| **Cleaning** | `fill_nulls`, `drop_nulls`, `replace_values`, `rename`, `drop_duplicates`, `unique_rows`, `recode_values`, `sanitize_column_names`, `keep_columns`, `drop_columns`, `strip_whitespace`, `round_numeric`, `filter_range`, `add_constant`, `filter_eq`, `filter_ne`, `filter_gt`, `filter_lt`, `rename_columns`, `unique` |
 | **Expressions** | `regex_extract`, `cast`, `coalesce`, `label_if`, `mutate`, `regex_replace`, `null_if` |
-| **Analytical** | `top_n_other`, `window_agg`, `shift`, `fill_nulls_direction`, `sort`, `sample`, `cum_sum`, `cum_count`, `date_extract`, `date_truncate`, `list_slice`, `list_join`, `is_in`, `z_score`, `percentile`, `value_counts`, `describe_stats`, `select_by_pattern`, `horizontal_stats`, `any_horizontal`, `all_horizontal`, `interpolate` |
+| **Analytical** | `polars_rank`, `top_n_other`, `window_agg`, `shift`, `fill_nulls_direction`, `sort`, `sample`, `cum_sum`, `cum_count`, `date_extract`, `date_truncate`, `list_slice`, `list_join`, `is_in`, `not_in`, `z_score`, `percentile`, `value_counts`, `describe_stats`, `select_by_pattern`, `horizontal_stats`, `any_horizontal`, `all_horizontal`, `interpolate` |
 | **Advanced** | `split_and_explode`, `derive_categories`, `split_column_to_parts`, `divide_columns`, `split_column` |
 | **Reshaping** | `unpivot`, `explode`, `unnest`, `split_to_list`, `to_struct`, `pivot` |
 | **Performance** | `summarize`, `count_by_group` |
@@ -174,6 +192,8 @@ def action_my_action(lf, spec):
 | `color` | Colour picker (hex or named) | Fill / colour overrides |
 | `column_or_literal` | Column select OR literal value | Fill values, join keys |
 | `bool` | Checkbox | Flags, on/off options |
+| `list` | A YAML list typed as one line, `[a, b]`; `items: mapping` when each item is a mapping | Values to replace, new column names, recode rules |
+| `mapping` | A YAML mapping typed as one line, `{old: new}` | Rename mapping |
 
 ### Context tags
 
@@ -181,7 +201,7 @@ def action_my_action(lf, spec):
 |---|---|---|
 | `t1` | Tier 1 wrangling | Cleaning, renaming, filtering |
 | `t2` | Tier 2 wrangling | Reshaping, aggregation |
-| `assembly` | Assembly recipe | Joins, cross-source derivation |
+| `assembly` | Assembly steps | Joins, cross-source derivation |
 
 ### Accessing the catalog programmatically
 

@@ -16,9 +16,13 @@ To ensure automated test suites are logically homogenous, all libraries MUST str
 
 - **Component Debuggers (The Engines):** `libs/{lib}/tests/debug_{component}.py`
   - *Purpose:* Specialized runners for isolated logic (e.g., `debug_wrangler.py` for Layer 1 decorators).
-- **Global Library Wrapper (The Orchestrator):** `libs/{lib}/tests/{lib}_integrity_suite.py`
-  - *Purpose:* A high-level runner that programmatically discovers actions and dispatches them to the appropriate 'Engine' for verification.
-  - *Command:* The Orchestrator MUST use the Engines to perform the actual execution; it does not contain the testing logic itself.
+- **Automatic tests (the gate):** `libs/{lib}/tests/test_*.py`, run by pytest. Everything that can be checked automatically is, and every component has a test that names it: a new action, plot component or public function without a test fails the suite (for the transformer: `test_action_recipe_pairs.py` checks that every registered action has its 1:1:1 pair, a behaviour test, and a run through the real path).
+  - *What tests what (transformer, 2026-11-14):* `test_polars_actions_equal_polars.py` = every `polars_` action equals the direct Polars call and what it refuses; `test_modif_filter.py` = the filter; `test_top_n_other.py` = the composite action; `test_action_recipe_pairs.py` = the file pairs (recipe, data) of every action; `test_actions_must_act.py`, `test_deterministic_order.py` = no silent no-op, same rows in the same order; `test_action_schema_examples.py`, `test_ui_schemas.py` = the form and the `yaml_example` of every action.
+  - *Every recipe follows the spec (2026-11-25):* `app/tests/test_every_recipe_follows_the_spec.py` = every recipe file of every recipe folder (the folders of `config/data_analysis_recipes/` and those the deployments name, found at run time) and every Gallery example passes the recipe check, the full validate and the data check, each folder a deployment names and the Gallery pass the set check (X5), and an empty or unreadable YAML file in a recipe folder fails; the known exceptions are one table in the file and an exception that starts to pass fails the test.
+  - *Engine boundary (stage 0, D-0458):* `libs/utils/tests/test_engine_boundary.py` = every source file that imports an engine library is in the list and carries its `# engine:` mark; `libs/utils/tests/test_engine_map_table.py` = the table of the engine map page equals the generated one.
+  - *Lint gate (stage 1, D-0736):* `app/tests/test_lint_gate.py` = `ruff check libs app` with the root `ruff.toml` reports nothing, and a sample file with B017 and F821 proves the gate can fail; a missing linter fails the test, never skips it.
+  - *A test must be able to fail:* break the code once and see a test fail (section 9).
+- **Library integrity suite (optional CLI report):** `libs/{lib}/tests/{lib}_integrity_suite.py` is a command-line runner that discovers the components of a library and writes a text report for a person to read (today: `viz_factory`, `ingestion`, `id_reconciliation`). It is not a pytest wrapper and it is not the gate. The transformer no longer has one: its integrity suite and four of its debug runners stopped working with recipe format 1 and were replaced by the pytest files above (ACTION-RECIPES-1, Eve 2026-11-14).
 
 ## 2. CLI Mandate (argparse Authority)
 
@@ -26,22 +30,22 @@ Every executable Python script within `./libs/` test folders and `./assets/scrip
 
 - **Rule:** Scripts must use the `argparse` standard library.
 - **Rule:** Scripts must provide an explicit docstring mapped to the `--help` argument, describing exactly what the script accomplishes.
-- **Rule:** Hardcoding paths in the execution blocks is strictly FORBIDDEN. All paths (data, manifest, output) must receive CLI arguments (with optional transparent defaults).
+- **Rule:** Hardcoding paths in the execution blocks is strictly FORBIDDEN. All paths (data, data analysis recipe, output) must receive CLI arguments (with optional transparent defaults).
 
 ## 3. The @verify Protocol & Phase-Gating (Evidence Loop)
 
 No task is considered [DONE] without passing the @verify gate, which creates a standalone proof-of-concept limit for operations.
 **Phase-Gating Mandate:** UI testing (`app/src/main.py`) is STRICTLY PROHIBITED until the corresponding Headless Audit has passed.
 
-1. **The Contract:** For a new function `[name]`, pre-define its dataset (`name_test.tsv`) and manifest (`name_manifest.yaml`).
+1. **The Contract:** For a new function `[name]`, pre-define its dataset (`name_test.tsv`) and data analysis recipe (`name_data_analysis_recipe.yaml`).
 2. **CLI Execution:** Execute test logic via the standard `argparse` CLI runner depending on the operational engine.
 3. **Evidence Generation & Path Standard:**
    - **For Automatic Library Testing (e.g. implementation of new decorator):** Results MUST be saved in `tmp/{lib}/`.
-   - **For Manifest Testing:** Headless results MUST be strictly routed to `tmp/Manifest_test/{manifest_basename}/`.
+   - **For Data analysis recipe Testing:** Headless results MUST be strictly routed to `tmp/data_analysis_recipe_test/{data_analysis_recipe_basename}/`.
    - Resulting tables are saved as `USER_debug_view.tsv` (via `.collect()`) and Plots to `USER_debug_{plot}.png`.
 4. **Console Glimpse (Proof of Life):** Output `df.glimpse()` to standard output, and present the plot PNG path.
 5. **The Halt:** Agents MUST halt autonomous execution and declare: "Data/Plot ready in tmp/... Waiting for @verify."
-6. **Transparency Mandate:** Every @verify result MUST list the exact file paths used for Data, Manifests, and Resulting Artifacts.
+6. **Transparency Mandate:** Every @verify result MUST list the exact file paths used for Data, Data Analysis Recipes, and Resulting Artifacts.
 
 ## 4. Active Visibility Protocol (Skeletal-Archive)
 
@@ -63,20 +67,21 @@ Two distinct temporary directories exist at the project root. Their purposes are
 | Directory | Owner | Purpose | Consent required? |
 | --- | --- | --- | --- |
 | `./tmpAI/` | Agent | Agent-internal testing, scratch scripts, intermediate logs, debug runs that the agent initiates autonomously. | **No** — agent may read and write freely without halting for user approval. |
-| `./tmp/` | User | Outputs the user must review: `@verify` evidence, `USER_debug_*.tsv/png` artifacts, Manifest test results. | **Yes** — agent must halt and declare paths per the `@verify` protocol before the user proceeds. |
+| `./tmp/` | User | Outputs the user must review: `@verify` evidence, `USER_debug_*.tsv/png` artifacts, Data analysis recipe test results. | **Yes** — agent must halt and declare paths per the `@verify` protocol before the user proceeds. |
 
 **Rules:**
 
-- Any test script, log, or artifact that is **agent-internal** (exploratory run, import check, intermediate debug, CI-style headless validation not yet ready for user review) MUST be written to `./tmpAI/`. Sub-directory structure mirrors `./tmp/`: `tmpAI/{lib}/` for library tests, `tmpAI/Manifest_test/{manifest_basename}/` for manifest tests.
+- Any test script, log, or artifact that is **agent-internal** (exploratory run, import check, intermediate debug, CI-style headless validation not yet ready for user review) MUST be written to `./tmpAI/`. Sub-directory structure mirrors `./tmp/`: `tmpAI/{lib}/` for library tests, `tmpAI/data_analysis_recipe_test/{data_analysis_recipe_basename}/` for data analysis recipe tests.
 - `./tmp/` is **reserved exclusively for `@verify` outputs** — results the agent declares to the user as ready for inspection. Writing agent-internal scratch to `./tmp/` is a protocol violation.
 - Both directories are persistent and git-ignored. Neither is scanned by the embedding engine.
 - When promoting an agent-internal result to user-review status (i.e., the test passed headlessly and is ready for `@verify`), the agent MUST copy the artifact from `./tmpAI/` to `./tmp/` and then declare the `./tmp/` path per section 3.
+- **No permanent document stays only in `tmpAI/` or `tmp/`** (Eve, 2026-11-21, ledger `D-0419`; her words: "no document that is permanent should be left in tmp"). Both folders are scratch and are not in git. A study lives in `.claude/design/studies/`, and a study whose result becomes definitive design is moved to `.claude/design/` (Eve, 2026-11-21, ledger `D-0421`; her words: ".claude/design/studies/ its good because the definitive ones can be moved to .claude/design"). [ADDED by an agent, not Eve's words: a document is permanent when a decision rests on it or when a task or a ledger line names it as its source; which documents move, and how the subfolders are named, is being listed for her; nothing is moved before she has seen the list.]
 
 ## 7. Failure Test Mandate (ADR-034)
 
 To ensure the Diagnostic Layer remains robust, every significant component (Ingestion, Transformer, VizFactory) MUST include at least one "Automated Failure Test" in its integrity suite.
 
-- **Rule**: Developers must provide a "Malformed Manifest" that intentionally triggers a `SPARMVET_Error`.
+- **Rule**: Developers must provide a "Malformed Data analysis recipe" that intentionally triggers a `SPARMVET_Error`.
 - **Validation**: The test passes only if the system catches the specific error and returns the appropriate `tip` suggested in the diagnostic registry.
 
 ## 8. Shiny App Headless Testing (Playwright)
@@ -103,18 +108,18 @@ Playwright tests are slower (~35 s for the full smoke suite) and require a runni
    from .conftest import app  # re-export or use pytest plugin auto-discovery
    ```
 2. Always call `_wait_shiny(page)` after any navigation or reactive trigger before asserting on rendered output. It waits for `document.documentElement.classList.contains('shiny-busy')` to clear.
-3. Set persona via env var at test-collection time, NOT via a UI selector — no `#persona_selector` element exists in the rendered app. Use `SPARMVET_PERSONA=qa` (see below).
+3. Set app features via env var at test-collection time, NOT via a UI selector — no `#app_features_selector` element exists in the rendered app. Use `SPARMVET_APP_FEATURES=qa` (see below).
 4. After changing `fb_col` (filter column selector), call `_wait_shiny(page)` before interacting with `fb_op` or `fb_value` — `filter_form_ui` re-renders reactively after every column change.
 
-### Persona requirement for deterministic tests
+### App features requirement for deterministic tests
 
-All Playwright smoke tests MUST run under `SPARMVET_PERSONA=qa`.
+All Playwright smoke tests MUST run under `SPARMVET_APP_FEATURES=qa`.
 
-- `qa` persona: all feature flags ON, `ghost_save` OFF — prevents session persistence side-effects between test runs.
-- Tests that require Gallery (`developer` or `qa` only) are automatically skipped for other personas; this is expected and tracked as 2 persona-skipped in the baseline.
+- `qa` app features: all feature flags ON, `ghost_save` OFF — prevents session persistence side-effects between test runs.
+- Tests that require Gallery (`developer` or `qa` only) are automatically skipped for other app features files; this is expected and tracked as 2 app features skipped in the baseline.
 
 ```bash
-PYTHONPATH=. SPARMVET_PERSONA=qa ./.venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v
+PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v
 ```
 
 ### Common pitfalls
@@ -122,31 +127,38 @@ PYTHONPATH=. SPARMVET_PERSONA=qa ./.venv/bin/python -m pytest app/tests/test_shi
 - **Emoji tab labels**: use `.nav-link:has-text('AMR')` style selectors, not role-based Playwright selectors. The tab text contains emoji (e.g., "💊 AMR and ☠️ Virulence") so partial text matching is more robust.
 - **Dynamic tabs signal**: wait for `.nav-link:has-text('Quality Control')` as the sentinel that `dynamic_tabs` has fully rendered before navigating to a specific tab.
 - **fb_op reset**: if `fb_op` shows the wrong operator after changing `fb_col`, it means `_wait_shiny()` was not called after the column change. Always wait before inspecting operator or value widgets.
-- **No runtime persona selector**: `#persona_selector` does not exist as a rendered UI element. Setting `SPARMVET_PERSONA` at launch is the only mechanism.
+- **No runtime app features selector**: `#app_features_selector` does not exist as a rendered UI element. Setting `SPARMVET_APP_FEATURES` at launch is the only mechanism.
 
 ### Test baseline (checked 2026-11-06)
 
 There are no known broken tests or libs. Removed on 2026-11-06 because they were broken and superseded:
-`app/tests/test_reactive_shell.py` (persona switching is gone, ADR-053; the Apply gate logic is covered by
-`test_session_manager.py::test_gatekeeper_blocked`; a UI-level test is open as AUDIT-GATE-UI-1), the persona
+`app/tests/test_reactive_shell.py` (app features switching is gone, ADR-053; the Apply gate logic is covered by
+`test_session_manager.py::test_gatekeeper_blocked`; a UI-level test is open as AUDIT-GATE-UI-1), the app features
 benchmark scripts, and the `libs/test_lab/tests` demos that imported the old `test_lab.reconciler` and the
 old `AquaSynthesizer` API (covered by `libs/id_reconciliation/tests`, `test_synthesizer.py`,
 `test_bootstrapper.py` and the new `test_extractor.py`).
 
-Headless baseline (fast, about 25 s for everything but the browser tests):
+**The list of browser test files is decided by one script, never by hand** (2026-11-26: three builders guessed it differently and their headless totals differed by dozens of tests). `assets/scripts/list_browser_tests.py` reads every `test_*.py` with `ast` and calls a file a browser file when a test or fixture of it takes `page`, `shiny_app`, `browser` or `context`, when it imports `playwright` or calls `create_app_fixture`, or when it uses a helper (one level: `browser_view`, `gate_stage`, `conftest`, another test file) that does. `--browser` prints the browser files, `--headless-ignores` prints the `--ignore=` arguments; the counts go to standard error. `app/tests/test_list_browser_tests.py` tests the rules.
+
+Headless baseline (everything but the browser tests; `-n 4` at most, and only while the 1-minute load is below 10):
 
 ```bash
 PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests \
-  --ignore=app/tests/test_shiny_smoke.py --ignore=app/tests/test_shiny_smoke_blueprint.py \
-  --ignore=app/tests/test_export_download.py -q
+  $(./.venv/bin/python assets/scripts/list_browser_tests.py --headless-ignores) -n 4 -q
 ```
 
-Browser tests (about 3 minutes, `qa` persona):
+**Browser tests before a merge and at night (Eve, 2026-11-29, ledger `D-0798`).** During a build only the tests of the changed files run. Before each merge the `reviewer` runs (1) the full headless suite above and (2) the browser files that a script selects for the change plus a fixed smoke set, in the checkout of the branch, one process at a time, under the `qa` app features:
 
 ```bash
-PYTHONPATH=. SPARMVET_PERSONA=qa ./.venv/bin/python -m pytest \
-  app/tests/test_shiny_smoke.py app/tests/test_shiny_smoke_blueprint.py app/tests/test_export_download.py -q
+PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest \
+  $(./.venv/bin/python assets/scripts/select_browser_tests.py --affected-by dev..HEAD 2>/dev/null) -q --durations=10
 ```
+
+The full browser list (`list_browser_tests.py --browser`, about 2 hours) runs on `dev` once a night and before the demo; a failure found at night stops new merges until it is fixed. The aim is to find errors sooner, not to lower the final quality: when the script is in doubt it selects more. [ADDED by an agent, not Eve's words: everything below is the way the script selects, built for `D-0798`; PROVISIONAL until Eve has seen the first nightly map.]
+
+- **How it selects** (`assets/scripts/select_browser_tests.py`; the rules are its module docstring and `app/tests/test_select_browser_tests.py`). A coverage MAP, made by the nightly run (`assets/scripts/build_browser_map.py`), says for each browser test file which lines of each source file its test process and the app process it started executed, and which data files they opened. The script reads the old side of the diff `BASE..HEAD`: a change inside a function body (or in the signature of an undecorated function) selects the tests that ran that function; a changed module-level constant selects the tests that ran a function that names it; a new function, constant or import selects nothing by itself; a change in a class body, at a decorator or elsewhere at module level, or a deleted file, selects the tests that ran the file at all; a comment-only change selects nothing; a file the map does not know selects the tests that ran its folder; a data file selects the tests that opened it or that name it, and the WHOLE list when nothing is known about it; documents select nothing.
+- **Always the whole list:** no map, a map made from a dirty checkout, a map older than 7 days, a map whose commit is not an ancestor of `BASE`; and a change of `app/tests/conftest.py`, `app/tests/subprocess_env.py`, `pyproject.toml`, `config/ui/theme.css`, a file of `app/src/www/`, or `app/src/ui.py`, `server.py`, `bootloader.py` outside a function body. Always selected: a browser test file that changed, one that is not in the map, one that was not clean in the map run. The smoke set is always run: `test_shiny_smoke.py`, `test_every_app_features_starts.py`, `test_demo_walk_audit.py` (named by Eve) and `test_export_download.py`, `test_opening_browser.py` (proposed).
+- **The nightly run and the map** (on `dev`, in a clean checkout, nothing else heavy running; it needs the `coverage` package, a test extra of `pyproject.toml`: `uv pip install -e ".[test]"`). The main checkout is rarely clean, so the run uses a detached worktree of `dev`: `git worktree add --detach .claude/worktrees/nightly dev` (later: `git -C .claude/worktrees/nightly checkout --detach dev`), then, from that folder, `PYTHONPATH=. ../../../.venv/bin/python assets/scripts/build_browser_map.py`. Who starts it every night (a timer on the machine, or the coordinator as its first act of the day) is not decided. It runs every browser file in a process of its own, writes the map to `tmpAI/test_selection/browser_map.json` of the main checkout (git-ignored; a worktree finds it there), prints the failed files and exits with 1 when any failed. What the script cannot see (code no browser test runs, an effect through a file it does not know) is caught by the nightly full run, not by the selection.bash
 
 ## 9. Edge Cases and Clean-up (added 2026-11-06, Eve)
 
@@ -160,5 +172,5 @@ Science must be correct: what the user sees and does is what the export contains
 - **Do not leave things that should be gone.** When a change makes a stored artifact invalid (a cache
   file, a stored stage, a generated file), remove it at the moment the change is detected, not only
   when it is next read. A leftover that cannot be served today can be served by a later bug.
-- **The export holds what the user validated.** The export is the Result plus the steps the user sent to audit (with a reason); exploration (filters tried in T1/T2/My view) is a sandbox and is never exported. Any new view of the data needs the same source in the export bundle, and the keys/hashes used must be recorded in it.
+- **The export holds what the user validated.** The export is the Result plus the steps the user sent to audit (with a reason); exploration (filters tried in Exploration on Source, T1, T2 or T3) is a sandbox, never changes a plot and is never exported (D-0327). Any new view of the data needs the same source in the export bundle, and the keys/hashes used must be recorded in it.
 

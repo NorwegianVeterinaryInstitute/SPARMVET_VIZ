@@ -1,7 +1,7 @@
 """The Data Import test files (assets/test_uploads/) behave as their README says.
 
-Uses the same checks the Data Import panel runs (MetadataValidator: column names, then types,
-against the manifest's input_fields), and checks that the files are exactly what the generating script
+Uses the same check the Data Import panel runs: the ingestion's own read of the file for that dataset
+(`ingestion.ingestor.ingest_file`: the exact headers, then the declared Polars types of the recipe), and checks that the files are exactly what the generating script
 produces, so the set cannot drift away from the data.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_import_test_files.py -q
@@ -12,13 +12,13 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from ingestion.ingestor import DataIngestor
-from transformer.metadata_validator import MetadataValidator
+from ingestion.declared import apply_declared
+from ingestion.ingestor import DataIngestor, ingest_file
 from utils.config_loader import ConfigManager
 
 ROOT = Path(__file__).resolve().parents[2]
 UPLOADS = ROOT / "assets" / "test_uploads"
-MANIFEST = ROOT / "config" / "manifests" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DATA_ANALYSIS_RECIPE = ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
 
 ACCEPTED = [
     ("FastP", "FastP_valid_changed.tsv"),
@@ -36,15 +36,12 @@ REJECTED = [
 
 @pytest.fixture(scope="module")
 def schemas():
-    return ConfigManager(str(MANIFEST)).raw_config["data_schemas"]
+    return ConfigManager(str(DATA_ANALYSIS_RECIPE)).raw_config["data_schemas"]
 
 
 def _column_check_accepts(path: Path, schema: dict) -> bool:
     try:
-        lf = pl.scan_csv(path, separator="\t")
-        validator = MetadataValidator()
-        validator.validate(lf, schema["input_fields"], context="[test]")
-        validator.validate_types(lf, schema["input_fields"], context="[test]")
+        ingest_file(path, "[test]", schema)
         return True
     except Exception:
         return False
@@ -74,7 +71,7 @@ def test_the_bracken_file_changes_only_the_named_declared_column(schemas):
     assert changed["sample_id"].to_list() == original["sample_id"].to_list()
     differing = [c for c in original.columns if original[c].to_list() != changed[c].to_list()]
     assert differing == ["proportion_1"]
-    assert "proportion_1" in schemas["Bracken"]["input_fields"], "the changed column must be one the manifest declares"
+    assert "proportion_1" in schemas["Bracken"]["input_fields"], "the changed column must be one the data analysis recipe declares"
 
 
 def test_the_files_are_exactly_what_the_script_generates(tmp_path):
@@ -88,7 +85,7 @@ def test_the_files_are_exactly_what_the_script_generates(tmp_path):
 
 
 def test_digits_only_ids_still_import_as_text(schemas, tmp_path):
-    """sample_id is declared categorical: IDs that are only digits are valid (issue #11)."""
+    """sample_id is declared Categorical: IDs that are only digits are valid (issue #11)."""
     path = tmp_path / "ids.tsv"
     original = pl.read_csv(UPLOADS / "FastP_valid_changed.tsv", separator="\t", infer_schema_length=0)
     original.with_columns(pl.Series("sample_id", [str(10_000_000 + i) for i in range(original.height)])).write_csv(path, separator="\t")
@@ -96,7 +93,7 @@ def test_digits_only_ids_still_import_as_text(schemas, tmp_path):
 
 
 def test_the_text_in_numeric_file_names_the_column_and_the_value(schemas):
-    with pytest.raises(Exception) as err:
-        lf = pl.scan_csv(UPLOADS / "FastP_gap_text_in_numeric_column.tsv", separator="\t")
-        MetadataValidator().validate_types(lf, schemas["FastP"]["input_fields"], context="[FastP]")
+    lf = pl.scan_csv(UPLOADS / "FastP_gap_text_in_numeric_column.tsv", separator="\t", infer_schema=False)   # lazy: nothing is read, nothing raises here
+    with pytest.raises(Exception, match=r"values that do not fit the declared type\. The column 'total_reads' is declared as Float64") as err:
+        apply_declared(lf, "[FastP]", schemas["FastP"], schemas["FastP"]["input_fields"])
     assert "'total_reads'" in str(err.value) and "'abc'" in str(err.value)

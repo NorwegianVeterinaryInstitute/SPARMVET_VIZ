@@ -2,6 +2,7 @@
 
 # @deps
 # provides: class:BlueprintMapper, constant:_CY_COLOURS
+# consumes: libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py (recipe_structure), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/handlers/blueprint_handlers.py
 # doc: .claude/rules/rules_ui_dashboard.md
 # @end_deps
@@ -10,6 +11,8 @@ import json
 import re
 from pathlib import Path
 from typing import Dict, List, Optional
+
+from blueprint_arch.data_analysis_recipe_navigator import recipe_structure
 
 
 # ── Cytoscape node/edge colours ───────────────────────────────────────────────
@@ -35,24 +38,35 @@ _TIER_RANK = {
 }
 
 
+def _has_tier(body) -> bool:
+    """True when a table or a join writes a tier (`tier1` or `tier2`, each a mapping with its steps, D-0250): the map then
+    shows its wrangling node, as it did for a written `wrangling` block."""
+    return isinstance(body, dict) and any(bool(body.get(tier)) and isinstance(body.get(tier), dict)
+                                          for tier in ("tier1", "tier2"))
+
+
 class BlueprintMapper:
     """
-    [ADR-039] Generates a DAG-based 'TubeMap' visualization for SPARMVET manifests.
+    [ADR-039] Generates a DAG-based 'TubeMap' visualization for SPARMVET data analysis recipes.
 
-    Parses the full manifest structure (data_schemas, additional_datasets_schemas,
-    metadata_schema, join_manifests, and plots flattened by ConfigManager from
-    analysis_groups) and outputs:
+    Parses the full data analysis recipe structure (data_schemas, additional_datasets_schemas,
+    metadata_schema, joins, and the plot entries of analysis_groups) and outputs:
       - generate_mermaid()      → Mermaid LR DAG string (legacy, kept for reference)
       - generate_cy_elements()  → Cytoscape.js elements JSON (primary, tube-map UI)
 
-    IMPORTANT: Pass raw_config from ConfigManager (not yaml.safe_load) so that:
-      - !include tags are resolved
-      - analysis_groups plots are flattened into raw_config['plots'] with target_dataset
+    IMPORTANT: Pass raw_config from ConfigManager (not yaml.safe_load) so that
+    !include tags are resolved (a plot entry in its own file is read as the entry).
+
+    What is drawn (the nodes, their roles, the wrangling node of a table with a tier written, the group of a plot) is read from the
+    recipe as written. What feeds what (the ingredients of a join, the table a plot reads) is asked of the recipe graph
+    (`recipe_structure`, `utils.recipe_graph`), the one description of the structure (ADR-099 point 16(d)). A join ingredient that is no
+    table, or a plot with no valid table, is not in the graph: the plot gets the warning node, the ingredient no edge, and the map is
+    still drawn.
 
     Node types:
       trunk    (blue)   — raw data source (data_schemas)
       wrangle  (yellow) — wrangling step
-      branch   (purple) — join_manifests join node
+      branch   (purple) — joins join node
       plot     (green)  — terminal plot node
       add      (grey)   — additional_datasets_schemas
       meta     (orange) — metadata_schema
@@ -64,18 +78,6 @@ class BlueprintMapper:
         self.edges: List[str] = []
         self.style_classes: List[str] = []
         self.active_node = active_node
-
-    def _get_label(self, node_id: str, details) -> str:
-        """Safely extracts a short display label from node details."""
-        if not isinstance(details, dict):
-            return node_id
-        info = details.get("info", {})
-        if isinstance(info, str):
-            return info[:35] if len(info) > 35 else info
-        elif isinstance(info, dict):
-            return info.get("display_name", info.get("sub_category", info.get("title", node_id)))
-        return details.get("description", node_id)[:35] if isinstance(
-            details.get("description"), str) else node_id
 
     def _safe_node_id(self, raw_id: str) -> str:
         """Sanitize node IDs for Mermaid compatibility."""
@@ -97,6 +99,7 @@ class BlueprintMapper:
         self.nodes = []
         self.edges = []
         self.style_classes = []
+        structure = recipe_structure(self.cfg)
         _clickable: list = []   # (mermaid_node_id, schema_id) pairs
         all_known: set = set()
 
@@ -113,12 +116,11 @@ class BlueprintMapper:
         schemas = self.cfg.get("data_schemas", {})
         for sid, details in schemas.items():
             safe = self._safe_node_id(sid)
-            label = self._get_label(sid, details)
+            label = sid
             # Source node
             _add_node(safe, f'{safe}(["{label}\\nSource"])', "trunk", sid)
             # Wrangling node (always present — may be inline or file)
-            has_wrn = isinstance(details, dict) and bool(
-                details.get("wrangling") or details.get("recipe"))
+            has_wrn = _has_tier(details)
             wrn_id = self._n(sid, "wrn")
             if has_wrn:
                 _add_node(wrn_id, f'{wrn_id}["{sid}\\nWrangling"]', "wrangle", sid)
@@ -131,10 +133,9 @@ class BlueprintMapper:
         add_schemas = self.cfg.get("additional_datasets_schemas", {})
         for aid, details in add_schemas.items():
             safe = self._safe_node_id(aid)
-            label = self._get_label(aid, details)
+            label = aid
             _add_node(safe, f'{safe}(["{label}\\nAdd Data"])', "add", aid)
-            has_wrn = isinstance(details, dict) and bool(
-                details.get("wrangling") or details.get("recipe"))
+            has_wrn = _has_tier(details)
             wrn_id = self._n(aid, "wrn")
             if has_wrn:
                 _add_node(wrn_id, f'{wrn_id}["{aid}\\nWrangling"]', "wrangle", aid)
@@ -145,16 +146,15 @@ class BlueprintMapper:
         if meta:
             _add_node("metadata_schema",
                       'metadata_schema(["Metadata\\nSchema"])', "meta", "metadata_schema")
-            has_wrn = isinstance(meta, dict) and bool(
-                meta.get("wrangling") or meta.get("recipe"))
+            has_wrn = _has_tier(meta)
             if has_wrn:
                 wrn_id = self._n("metadata_schema", "wrn")
                 _add_node(wrn_id, f'{wrn_id}["metadata_schema\\nWrangling"]',
                           "wrangle", "metadata_schema")
                 _add_edge("metadata_schema", wrn_id)
 
-        # ── 4. Assembly Manifests ──────────────────────────────────────────────
-        join_defs = self.cfg.get("join_manifests", {})
+        # ── 4. Assembly Data Analysis Recipes ──────────────────────────────────────────────
+        join_defs = self.cfg.get("joins", {})
 
         def _upstream_node(parent_raw: str) -> str:
             """Return the last node in the parent schema's chain."""
@@ -166,24 +166,12 @@ class BlueprintMapper:
             safe = self._safe_node_id(asid)
             _add_node(safe, f'{safe}{{"{asid}\\nJoin"}}', "branch", asid)
 
-            ingredients = []
-            if isinstance(details, dict):
-                raw_ing = details.get("ingredients", [])
-                for ing in raw_ing:
-                    if isinstance(ing, dict):
-                        did = ing.get("dataset_id", "")
-                        if did:
-                            ingredients.append(did)
-                    elif isinstance(ing, str):
-                        ingredients.append(ing)
-
-            for parent_raw in ingredients:
+            for parent_raw in structure.ingredients(asid):
                 up = _upstream_node(parent_raw)
                 _add_edge(up, safe)
 
-            # Assembly wrangling/recipe node
-            has_wrn = isinstance(details, dict) and bool(
-                details.get("wrangling") or details.get("recipe"))
+            # Assembly wrangling/audit step
+            has_wrn = _has_tier(details)
             if has_wrn:
                 wrn_id = self._n(asid, "wrn")
                 _add_node(wrn_id, f'{wrn_id}["{asid}\\nJoin Wrangling"]',
@@ -192,7 +180,6 @@ class BlueprintMapper:
 
         # ── 5. Plots ───────────────────────────────────────────────────────────
         analysis_groups = self.cfg.get("analysis_groups", {})
-        plots_flat = self.cfg.get("plots", {})
 
         plot_to_group: dict = {}
         for group_name, group_spec in analysis_groups.items():
@@ -200,21 +187,17 @@ class BlueprintMapper:
                 for pid in group_spec.get("plots", {}).keys():
                     plot_to_group[pid] = group_name
 
-        # Also pick up target_dataset from analysis_groups directly (inline manifests
-        # don't go through ConfigManager flattening so plots_flat may be empty)
-        inline_plots: dict = {}
+        # a plot entry is the plot itself (D-0252): its `target_dataset` is read from the entry
+        all_plots: dict = {}
         for group_name, group_spec in analysis_groups.items():
             if isinstance(group_spec, dict):
                 for pid, pspec in group_spec.get("plots", {}).items():
-                    if pid not in plots_flat:
-                        inline_plots[pid] = pspec if isinstance(pspec, dict) else {}
-
-        all_plots = {**plots_flat, **inline_plots}
+                    all_plots[pid] = pspec if isinstance(pspec, dict) else {}
 
         subgraphs: dict = {}
         for pid, pspec in all_plots.items():
             safe_pid = self._safe_node_id(pid)
-            label = pid.replace("_", " ").title()
+            label = str(pspec.get("ui_label") or pid).replace('"', "'")   # the same name as the tab in HOME (D-0409); no double quote inside a Mermaid label
             node_def = f'{safe_pid}[["{label}\\nPlot"]]'
             self.style_classes.append(f'class {safe_pid} plot')
             all_known.add(safe_pid)
@@ -223,10 +206,7 @@ class BlueprintMapper:
             group_name = plot_to_group.get(pid, "Ungrouped")
             subgraphs.setdefault(group_name, []).append(node_def)
 
-            target_raw = None
-            if isinstance(pspec, dict):
-                target_raw = (pspec.get("target_dataset")
-                              or pspec.get("join_id"))
+            target_raw = structure.target_of(pid)
 
             if target_raw:
                 # Connect from assembly wrangling output if present, else assembly
@@ -307,6 +287,7 @@ class BlueprintMapper:
         """
         elements: list = []
         all_known: set = set()
+        structure = recipe_structure(self.cfg)
 
         def _node(cy_id: str, label: str, role: str, schema_id: str,
                   tier: int, group: str = "") -> dict:
@@ -338,12 +319,11 @@ class BlueprintMapper:
         schemas = self.cfg.get("data_schemas", {})
         for sid, details in schemas.items():
             safe = _safe(sid)
-            label = self._get_label(sid, details)
+            label = sid
             elements.append(_node(safe, label, "trunk", sid, 0))
             all_known.add(safe)
 
-            has_wrn = isinstance(details, dict) and bool(
-                details.get("wrangling") or details.get("recipe"))
+            has_wrn = _has_tier(details)
             if has_wrn:
                 wid = _wrn_id(sid)
                 elements.append(_node(wid, f"{sid}\nWrangle", "wrangle", sid, 1))
@@ -354,12 +334,11 @@ class BlueprintMapper:
         add_schemas = self.cfg.get("additional_datasets_schemas", {})
         for aid, details in add_schemas.items():
             safe = _safe(aid)
-            label = self._get_label(aid, details)
+            label = aid
             elements.append(_node(safe, label, "add", aid, 0))
             all_known.add(safe)
 
-            has_wrn = isinstance(details, dict) and bool(
-                details.get("wrangling") or details.get("recipe"))
+            has_wrn = _has_tier(details)
             if has_wrn:
                 wid = _wrn_id(aid)
                 elements.append(_node(wid, f"{aid}\nWrangle", "wrangle", aid, 1))
@@ -372,8 +351,7 @@ class BlueprintMapper:
             elements.append(_node("metadata_schema", "Metadata", "meta",
                                   "metadata_schema", 0))
             all_known.add("metadata_schema")
-            has_wrn = isinstance(meta, dict) and bool(
-                meta.get("wrangling") or meta.get("recipe"))
+            has_wrn = _has_tier(meta)
             if has_wrn:
                 wid = _wrn_id("metadata_schema")
                 elements.append(_node(wid, "Metadata\nWrangle", "wrangle",
@@ -381,8 +359,8 @@ class BlueprintMapper:
                 elements.append(_edge("metadata_schema", wid))
                 all_known.add(wid)
 
-        # ── 4. Assembly Manifests (tier 2) ─────────────────────────────────────
-        join_defs = self.cfg.get("join_manifests", {})
+        # ── 4. Assembly Data Analysis Recipes (tier 2) ─────────────────────────────────────
+        join_defs = self.cfg.get("joins", {})
 
         def _upstream(parent_raw: str) -> str:
             """Last node in a parent schema's chain (wrangling if present)."""
@@ -394,21 +372,10 @@ class BlueprintMapper:
             elements.append(_node(safe, asid, "branch", asid, 2))
             all_known.add(safe)
 
-            ingredients = []
-            if isinstance(details, dict):
-                for ing in details.get("ingredients", []):
-                    if isinstance(ing, dict):
-                        did = ing.get("dataset_id", "")
-                        if did:
-                            ingredients.append(did)
-                    elif isinstance(ing, str):
-                        ingredients.append(ing)
-
-            for parent_raw in ingredients:
+            for parent_raw in structure.ingredients(asid):
                 elements.append(_edge(_upstream(parent_raw), safe))
 
-            has_wrn = isinstance(details, dict) and bool(
-                details.get("wrangling") or details.get("recipe"))
+            has_wrn = _has_tier(details)
             if has_wrn:
                 wid = _wrn_id(asid)
                 # Assembly wrangling is still tier 2 — it follows the join
@@ -418,7 +385,6 @@ class BlueprintMapper:
 
         # ── 5. Plots (tier 3) ──────────────────────────────────────────────────
         analysis_groups = self.cfg.get("analysis_groups", {})
-        plots_flat = self.cfg.get("plots", {})
 
         plot_to_group: dict = {}
         for group_name, group_spec in analysis_groups.items():
@@ -426,25 +392,21 @@ class BlueprintMapper:
                 for pid in group_spec.get("plots", {}).keys():
                     plot_to_group[pid] = group_name
 
-        inline_plots: dict = {}
+        # a plot entry is the plot itself (D-0252): its `target_dataset` is read from the entry
+        all_plots: dict = {}
         for group_name, group_spec in analysis_groups.items():
             if isinstance(group_spec, dict):
                 for pid, pspec in group_spec.get("plots", {}).items():
-                    if pid not in plots_flat:
-                        inline_plots[pid] = pspec if isinstance(pspec, dict) else {}
-
-        all_plots = {**plots_flat, **inline_plots}
+                    all_plots[pid] = pspec if isinstance(pspec, dict) else {}
 
         for pid, pspec in all_plots.items():
             safe_pid = _safe(pid)
-            label = pid.replace("_", " ").title()
+            label = pspec.get("ui_label") or pid   # the same name as the tab in HOME (D-0409)
             group = plot_to_group.get(pid, "Ungrouped")
             elements.append(_node(safe_pid, label, "plot", pid, 3, group))
             all_known.add(safe_pid)
 
-            target_raw = None
-            if isinstance(pspec, dict):
-                target_raw = pspec.get("target_dataset") or pspec.get("join_id")
+            target_raw = structure.target_of(pid)
 
             if target_raw:
                 asm_wrn = _wrn_id(target_raw)
@@ -465,10 +427,10 @@ if __name__ == "__main__":
     from utils.config_loader import ConfigManager
 
     parser = argparse.ArgumentParser(
-        description="Generate a TubeMap (Mermaid) for a manifest.")
-    parser.add_argument("manifest", help="Path to the manifest YAML")
+        description="Generate a TubeMap (Mermaid) for a data analysis recipe.")
+    parser.add_argument("data_analysis_recipe", help="Path to the data analysis recipe YAML")
     args = parser.parse_args()
 
-    cm = ConfigManager(args.manifest)
+    cm = ConfigManager(args.data_analysis_recipe)
     mapper = BlueprintMapper(cm.raw_config)
     print(mapper.generate_mermaid())

@@ -1,0 +1,53 @@
+id: 3_test_no_joins
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: No-Joins Regression Test
+  contact: "Eve (evezeyl@gmail.com) — contact in case of problems"
+  subtitle: A single data schema with no joins at all — issue #24 regression
+  category: Regression Test
+  description: >
+    Minimal recipe with one data schema and no joins: block, to cover HOME building
+    plots directly from a bare data schema (materialize_tier1 Path A) instead of
+    failing with "No assembly or data_schema 'Untitled_Collection' found".
+  version: '1.0'
+
+# Reuses the MLST data schema's real files from 1_test_data_ST22_dummy — same source
+# TSV, same input_fields/wrangling fragments — just with no joins: block anywhere.
+data_schemas:
+  MLST:
+    ui_label: "MLST"
+    description: "Multilocus Typing (Strain Classification)"
+    source:
+      type: local_tsv
+      path: ./assets/test_data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv
+    null_values: []
+    strip: true
+    completion:
+      marker: MLST_not_in_original_data
+      meaning: "Not yet stated by the recipe maker: an added line only says that this entity has no line in this table."
+    input_fields: !include '1_test_data_ST22_dummy/input_fields/MLST_input_fields.yaml'
+    tier1: !include '1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml'
+
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  no_join_group:
+    ui_label: No Joins
+    description: "One plot drawn straight from a data table with no join, to show that a recipe can do without joins."
+    plots:
+      sequence_type_counts:
+        ui_label: Sequence Type Counts
+        description: "Bars count samples (one row per sample) for each MLST sequence type."
+        target_dataset: MLST
+        mapping:
+          x: sequence_type
+        layers:
+          - name: geom_bar
+            params: {}
+          - name: labs
+            params:
+              title: "Sequence Type Counts (no join)"
+              x: "Sequence Type"

@@ -1,0 +1,8 @@
+{
+  "key": "deb9c7958691300adab797d64a393d91734e00b2a9d0e0753ef63c571f78f79d",
+  "parts": {
+    "data": "cd42a7bd2b150308a01cdd3de61d5de4f264bdfd3595db049ad203dfe657a7a7",
+    "plotnine": "0.15.4",
+    "recipe": "7e3eeef6d01ad282e358fd3b6c9ce1f4d01d67835e721aed98dcb3efc1b97bdb"
+  }
+}

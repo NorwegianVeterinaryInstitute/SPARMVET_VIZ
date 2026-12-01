@@ -1,0 +1,43 @@
+id: bar_simple
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Bar Simple
+  description: >-
+    Counts the rows of each category. Use it to compare how many isolates fall in each group; the fill splits each
+    bar by a second category.
+  submission_date: '2026-04-10'
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 100 rows and 4 columns (id, species, amr_class, value).
+    source: {type: local_tsv, path: ./assets/gallery_data/bar_simple/example_data.tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      id: {type: String}
+      species: {type: String}
+      amr_class: {type: String}
+      value: {type: Float64}
+    tier1: {steps: []}
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      bar_simple:
+        ui_label: Bar Simple
+        description: >-
+          Drawn with geom_bar; fill is amr_class, x is species; the bar height is the number of rows.
+        taxonomy: {family: Comparison, pattern: '2 Categorical', difficulty: Simple, show: frequency, sample_size: any}
+        target_dataset: example
+        mapping: {fill: amr_class, x: species}
+        layers:
+          - {name: geom_bar, params: {}}
+          - name: labs
+            params: {x: Species, y: Number of isolates, fill: Antibiotic class}

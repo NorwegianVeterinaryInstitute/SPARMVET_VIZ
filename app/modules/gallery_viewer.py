@@ -1,67 +1,27 @@
 # @deps
 # provides: class:GalleryViewer, function:build_sidebar_ui, function:render_explorer_ui
-# consumes: app/src/bootloader.py (bootloader singleton)
+# consumes: app/src/www/gallery_select_all.js (the "Clear all ticks" button, id gallery_clear_ticks), app/src/bootloader.py (bootloader singleton), app/modules/gallery_listing.py, libs/viz_gallery/src/viz_gallery/taxonomy.py (filter_panels)
 # consumed_by: app/handlers/gallery_handlers.py, app/src/server.py, app/handlers/home_theater.py
-# doc: .claude/knowledge/architecture_decisions.md#ADR-033, .claude/knowledge/architecture_decisions.md#ADR-057
+# doc: .claude/knowledge/architecture_decisions.md#ADR-033, .claude/knowledge/architecture_decisions.md#ADR-057, .claude/design/recipe_format_spec.md (section 9, G1)
 # @end_deps
 from shiny import ui, reactive, render
 import yaml
 from pathlib import Path
 from app.src.bootloader import bootloader
+from app.modules.gallery_listing import APPLY_RULE_TEXT, matching_examples, read_listing
+from viz_gallery.taxonomy import filter_panels
 
 
 class GalleryViewer:
     """
     GalleryViewer (gallery_viewer.py)
-    Architectural context: ADR-033 Split-Pane Gallery and Submission Gate.
+    Architectural context: ADR-033 Split-Pane Gallery (the submission modal was removed, D-0046).
     """
 
     def __init__(self):
         pass
 
-    def submission_modal_ui(self):
-        """
-        Renders the Submission Gate Modal with mandatory checklist.
-        ADR-033: Enforce MD file presence before submission.
-        """
-        return ui.modal(
-            ui.h4("Public Gallery: Quality Submission Gate"),
-            ui.div(
-                ui.p(
-                    "Your analysis is ready for sharing. Please verify the documentation triplet:"),
-                ui.div(
-                    ui.input_checkbox(
-                        "check_yaml", "✅ Recipe Logic (.yaml)", value=True),
-                    ui.input_checkbox(
-                        "check_tsv", "✅ Reference Data (.tsv)", value=True),
-                    ui.input_checkbox(
-                        "check_png", "✅ Plot Evidence (.png)", value=True),
-                    ui.input_checkbox(
-                        "check_md", "📄 Educational Metadata (.md)", value=False),
-                    ui.input_checkbox(
-                        "check_supp", "🖼️ Supplemental Illustrations (optional)", value=False),
-                    class_="p-3 border rounded bg-light mb-3"
-                ),
-                ui.div(
-                    ui.p("Educational metadata is MANDATORY for all Gallery submissions.",
-                         class_="text-warning small"),
-                    ui.input_action_button(
-                        "btn_autofill_meta", "📝 Autofill template from Audit Stack", class_="btn-sm btn-outline-info w-100"),
-                    class_="mb-3"
-                )
-            ),
-            ui.div(
-                ui.input_action_button(
-                    "btn_confirm_submission", "🚀 Confirm & Upload", class_="btn-primary"),
-                ui.modal_button("Cancel"),
-                class_="d-flex justify-content-end gap-2"
-            ),
-            title="Gallery Submission",
-            size="l",
-            easy_close=True
-        )
-
-    def split_viewer_layout(self, recipe_id="active"):
+    def split_viewer_layout(self, example_id="active"):
         """
         Implements the ADR-033 Vertical Stack UI for Maximized Previews.
         Top: Technical (Full Width) / Bottom: Educational (Guidance Underneath).
@@ -78,7 +38,7 @@ class GalleryViewer:
                         ui.nav_panel("Data Sample",
                                      ui.div(ui.output_ui("gallery_static_data"),
                                             style="max-height: 650px; overflow: auto;")),
-                        ui.nav_panel("YAML Recipe",
+                        ui.nav_panel("YAML Example",
                                      ui.output_text_verbatim("gallery_yaml_preview")),
                         id="gallery_tech_tabs"
                     ),
@@ -103,20 +63,13 @@ class GalleryViewer:
             class_="d-flex flex-column gap-2"
         )
 
-    def _load_pivot(self) -> dict:
-        """Read taxonomy pivot from gallery_index.json. Returns {} on any failure."""
-        import json
-        index_path = bootloader.get_location("gallery") / "gallery_index.json"
-        if not index_path.exists():
-            return {}
-        try:
-            with open(index_path) as f:
-                return json.load(f).get("pivot", {})
-        except Exception:
-            return {}
+    def _load_listing(self):
+        """The examples that pass the check and their taxonomy pivot (gallery_listing); empty when there is no index."""
+        return read_listing(bootloader.get_location("gallery"), bootloader.rejected_gallery_examples,
+                            bootloader.gallery_index_status)
 
     @staticmethod
-    def _filter_panel(label, input_id, all_id, choices, value):
+    def _filter_panel(label, input_id, all_id, choices, value, selected=None, all_value=True):
         """One collapsible taxonomy filter panel (label + select-all + checkboxes)."""
         return ui.accordion_panel(
             label,
@@ -125,110 +78,75 @@ class GalleryViewer:
                     ui.div(
                         ui.span("Select all", class_="text-muted",
                                 style="font-size:0.78em; white-space:nowrap; margin-right:4px;"),
-                        ui.input_checkbox(all_id, "", value=True),
+                        ui.input_checkbox(all_id, "", value=all_value),
                         class_="gallery-select-all-row",
                         style="display:flex; align-items:center; margin-left:auto;",
                     ),
                     style="display:flex; margin-bottom:0;",
                 ),
                 ui.input_checkbox_group(input_id, label=None,
-                                        choices=choices, selected=choices),
+                                        choices=choices, selected=choices if selected is None else selected),
                 class_="gallery-sidebar-group"
             ),
             value=value,
         )
 
-    def build_sidebar_ui(self):
+    def build_sidebar_ui(self, state=None):
         """
-        Gallery filter + recipe selector UI for the left nav_sidebar.
+        Gallery filter + example selector UI for the left nav_sidebar.
+
+        `state` is what the user left (ticked terms, applied filters, selected example, ui_implementation_contract.md
+        section 13: a panel's state survives a switch of space). The shell is rebuilt on every switch of space, so the
+        inputs are built from it: they come back as they were left, and the dropdown holds the applied list from the
+        first paint (no empty select filled a moment later). Without a state, everything is ticked and listed.
         ADR-057: moved from internal layout_sidebar to persistent nav_sidebar accordion.
-        Choices are read dynamically from gallery_index.json pivot so new recipe
-        families/patterns appear automatically without code changes.
+        The six filter panels (label, icon, order of the axes and of their terms) come from the
+        specification data through viz_gallery.taxonomy.filter_panels; a panel offers the terms that
+        at least one indexed example uses. No list of terms is kept in this file (spec section 9, G1).
         """
-        pivot = self._load_pivot()
+        state = state or {}
+        listing = self._load_listing()
+        panels = filter_panels(listing.pivot)
+        applied = state.get("applied")
+        choices = matching_examples(listing, applied)
+        label = (ui.span(f"Visual Gallery ({len(choices)} matched)", style="font-weight:700;color:#345beb;")
+                 if applied is not None else ui.span("Select an Example", class_="fw-bold"))
+        chosen = state.get("selected")
 
-        _diff_order    = {"Simple": 0, "Intermediate": 1, "Advanced": 2}
-        _ss_order      = {"any": 0, "individual points": 1, "medium+": 2, "large": 3}
-        _def_families  = ["Comparison", "Correlation", "Distribution",
-                          "Evolution", "Part-to-Whole", "Ranking"]
-        _def_patterns  = ["1 Numeric", "1 Numeric, 1 Categorical",
-                          "1 Numeric, 2 Categorical", "1 Numeric, 2 Categorical (Faceted)",
-                          "2 Numeric", "2 Numeric, 1 Categorical (Faceted)", "Numeric-Numeric"]
-        _def_diff      = ["Simple", "Intermediate", "Advanced"]
-        _def_geoms     = ["geom_area", "geom_bar", "geom_bin_2d", "geom_boxplot",
-                          "geom_col", "geom_density", "geom_freqpoly", "geom_histogram",
-                          "geom_jitter", "geom_line", "geom_path", "geom_point",
-                          "geom_pointrange", "geom_qq", "geom_segment", "geom_sina",
-                          "geom_step", "geom_tile", "geom_violin", "stat_ecdf"]
-        _def_show      = ["change", "distribution", "frequency", "normality",
-                          "proportion", "ranking", "relationship", "trend", "uncertainty"]
-        _def_ss        = ["any", "individual points", "medium+", "large"]
-
-        family_choices = sorted(pivot.get("by_family", {}).keys()) or _def_families
-        pattern_choices = sorted(pivot.get("by_pattern", {}).keys()) or _def_patterns
-        difficulty_choices = sorted(
-            pivot.get("by_difficulty", {}).keys() or _def_diff,
-            key=lambda x: _diff_order.get(x, 99),
-        )
-        geom_choices = sorted(pivot.get("by_geom", {}).keys()) or _def_geoms
-        show_choices = sorted(pivot.get("by_show", {}).keys()) or _def_show
-        ss_choices = sorted(
-            pivot.get("by_sample_size", {}).keys() or _def_ss,
-            key=lambda x: _ss_order.get(x, 99),
-        )
-
-        return ui.accordion(
+        accordion = ui.accordion(
             ui.accordion_panel(
-                "👨‍🍳 Recipe",
+                "👨‍🍳 Example",
                 ui.input_select(
-                    "gallery_recipe_select",
-                    ui.span("Select a Recipe", class_="fw-bold"),
-                    choices={}
+                    "gallery_example_select",
+                    label,
+                    choices=choices,
+                    selected=chosen if chosen in choices else None,
                 ),
-                ui.input_action_button(
-                    "btn_clone_gallery",
-                    ui.HTML('<i class="bi bi-copy"></i> Clone to Sandbox'),
-                    class_="btn-primary w-100 mt-2"
-                ),
-                value="gallery_recipe_panel",
+                value="gallery_example_panel",
             ),
             ui.accordion_panel(
                 "🔍 Gallery Taxonomy",
                 ui.accordion(
-                    self._filter_panel(
-                        "📊 Family (Purpose)",
-                        "gallery_filter_family", "gallery_all_family",
-                        family_choices, "tax_family",
-                    ),
-                    self._filter_panel(
-                        "🔢 Data Pattern",
-                        "gallery_filter_pattern", "gallery_all_pattern",
-                        pattern_choices, "tax_pattern",
-                    ),
-                    self._filter_panel(
-                        "📈 Difficulty",
-                        "gallery_filter_difficulty", "gallery_all_difficulty",
-                        difficulty_choices, "tax_difficulty",
-                    ),
-                    self._filter_panel(
-                        "⚙️ Primary Geom",
-                        "gallery_filter_geom", "gallery_all_geom",
-                        geom_choices, "tax_geom",
-                    ),
-                    self._filter_panel(
-                        "🎯 What it Shows",
-                        "gallery_filter_show", "gallery_all_show",
-                        show_choices, "tax_show",
-                    ),
-                    self._filter_panel(
-                        "📏 Sample Size",
-                        "gallery_filter_sample_size", "gallery_all_sample_size",
-                        ss_choices, "tax_sample_size",
-                    ),
+                    *[
+                        self._filter_panel(
+                            panel["label"],
+                            f"gallery_filter_{panel['axis']}", f"gallery_all_{panel['axis']}",
+                            panel["choices"], f"tax_{panel['axis']}",
+                            selected=state.get("ticked", {}).get(panel["axis"]),
+                            all_value=state.get("all", {}).get(panel["axis"], True),
+                        )
+                        for panel in panels
+                    ],
                     id="gallery_taxonomy_sub_accordion",
                     multiple=True,
                     open=False,
                 ),
+                ui.div(APPLY_RULE_TEXT, class_="text-muted gallery-apply-rule",
+                       style="font-size:0.75rem; margin-top:6px;"),
+                # Plain button handled in the page (app/src/www/gallery_select_all.js): it only unticks; the list
+                # changes after Apply (PROVISIONAL label, D-0379). Amber discard/reset type (rules_css_style_spec.md 4).
+                ui.tags.button("Clear all ticks", type="button", id="gallery_clear_ticks",
+                               class_="btn w-100 mt-2"),
                 ui.input_action_button(
                     "btn_apply_gallery_filters",
                     ui.HTML('<i class="bi bi-play-fill"></i> Apply'),
@@ -238,8 +156,11 @@ class GalleryViewer:
             ),
             id="gallery_sidebar_accordion",
             multiple=True,
-            open=["gallery_recipe_panel", "gallery_taxonomy_panel"],
+            open=["gallery_example_panel", "gallery_taxonomy_panel"],
         )
+        # Under the filters: why examples are left out (absent when none failed the check). It stays inside this one
+        # freestanding block, so the sidebar registry needs no new panel type.
+        return ui.TagList(accordion, ui.output_ui("gallery_left_out_notice"))
 
     def render_explorer_ui(self):
         """
@@ -250,8 +171,8 @@ class GalleryViewer:
             ui.div(
                 ui.span("📚 Gallery Inspiration", class_="banner-title"),
                 ui.span(
-                    "Browse visual recipes for inspiration. "
-                    "Did you see a nice figure? Send us a request for recipe implementation.",
+                    "Browse visual examples for inspiration. "
+                    "Missing an example? Open an issue with the GitHub button under the workspace tabs on the left.",
                     class_="banner-subtitle"
                 ),
                 class_="view-title-banner"
@@ -260,49 +181,6 @@ class GalleryViewer:
             self.split_viewer_layout(),
             class_="d-flex flex-column"
         )
-
-    def autofill_meta_from_audit(self, audit_stack, persona="Standard User"):
-        """
-        Helper to generate the mandatory Markdown headers from session audit data.
-        ADR-033/035: Axis-Based Taxonomy (Purpose/Pattern/Difficulty).
-        """
-        headers = [
-            "![Final Visualization](preview_plot.png)",
-            "",
-            "# Recipe Meta: Autofilled from Session Audit",
-            "## Family (Purpose): [Distribution | Correlation | Comparison | Ranking]",
-            "## Data Pattern: [1 Numeric | 2 Numeric | 1 Numeric, 1 Categorical]",
-            "## Difficulty: [Simple | Intermediate | Advanced]",
-            "",
-            "## Author & License",
-            f"- **Author**: {persona}",
-            f"- **License**: Creative Commons Attribution 4.0 International (CC-BY 4.0)",
-            "",
-            "## 1. Suitability (When to Use)",
-            "- [x] Derived from specific session transformations.",
-            "",
-            "## 2. Data Schema (Tier 1 Requirements)",
-            "- Columns required for visualization mappings.",
-            "",
-            "## 3. Transformation Logic (Tier 2 Logic)",
-            "The following logic nodes were utilized in this recipe:"
-        ]
-
-        for i, node in enumerate(audit_stack):
-            action = node.get("action", "unknown")
-            comment = node.get("comment", "No justification provided.")
-            headers.append(f"- **Step {i+1} ({action})**: {comment}")
-
-        headers.extend([
-            "",
-            "## 4. Interpretations & Assumptions",
-            "- Standard SPARMVET interpretation applies.",
-            "",
-            "## 5. Inspiration & Resources",
-            "- [Link to community resource or R Graph Gallery](https://r-graph-gallery.com/)"
-        ])
-
-        return "\n".join(headers)
 
 
 # Singleton for import

@@ -5,9 +5,12 @@ Run with:
 """
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
-from utils.pipeline_error import PipelineError, make_render_payload, _format_evidence_md
+from utils.pipeline_error import PipelineError, make_render_payload, capture_entry, _format_evidence_md
+from utils.errors import TransformationError
 
 
 # ---------------------------------------------------------------------------
@@ -18,9 +21,9 @@ def _minimal() -> PipelineError:
     return PipelineError(
         component="DataWrangler",
         problem="Column 'species' not found in dataset.",
-        location="config/manifests/pipelines/test.yaml :: tier1 step 2",
+        location="config/data_analysis_recipes/pipelines/test.yaml :: tier1 step 2",
         fix="Add 'species' to input_fields or correct the action column name.",
-        who="manifest_author",
+        who="data_analysis_recipe_author",
         category="wrangling",
         surface="notification",
     )
@@ -69,14 +72,14 @@ class TestConstruction:
 
     def test_frozen(self):
         err = _minimal()
-        with pytest.raises(Exception):
+        with pytest.raises(FrozenInstanceError):
             err.component = "Other"  # type: ignore[misc]
 
     def test_invalid_who(self):
         with pytest.raises(ValueError, match="who must be one of"):
             PipelineError(
                 component="X", problem="p", location="l", fix="f",
-                who="unknown_persona", category="wrangling", surface="notification",
+                who="unknown_app_features", category="wrangling", surface="notification",
             )
 
     def test_invalid_category(self):
@@ -109,7 +112,7 @@ class TestConstruction:
         )
         assert err.severity == "warning"
 
-    @pytest.mark.parametrize("who", ["analyst", "data_provider", "manifest_author", "developer", "operator"])
+    @pytest.mark.parametrize("who", ["analyst", "data_provider", "data_analysis_recipe_author", "developer", "operator"])
     def test_all_valid_who(self, who):
         err = PipelineError(
             component="X", problem="p", location="l", fix="f",
@@ -155,7 +158,7 @@ class TestFormat:
         out = _minimal().format()
         assert "DataWrangler" in out
         assert "wrangling" in out
-        assert "manifest_author" in out
+        assert "data_analysis_recipe_author" in out
         assert "notification" in out
 
     def test_optional_fields_present_when_set(self):
@@ -259,7 +262,7 @@ class TestMakeRenderPayload:
         cases = {
             "analyst": "Analyst",
             "data_provider": "Data Provider",
-            "manifest_author": "Manifest Author",
+            "data_analysis_recipe_author": "Data analysis recipe Author",
             "developer": "Developer",
             "operator": "Operator",
         }
@@ -340,3 +343,43 @@ class TestFormatEvidenceMd:
         md = _format_evidence_md({"my_custom_key": 42})
         assert "my_custom_key" in md
         assert "42" in md
+
+
+# ---------------------------------------------------------------------------
+# SPARMVET_Error pipeline_error carry-through + capture_entry (ADR-094, 2026-11-08)
+#
+# Found while wiring PIPELINE-ERROR-WIRE-2: every library raise site built a full
+# PipelineError, printed it, then discarded it in favour of a plain SPARMVET_Error
+# subclass carrying only message+tip — nothing catching that exception could ever
+# reach the richer fields. errors.py's SPARMVET_Error now accepts an optional
+# pipeline_error= kwarg so the original instance survives the raise.
+# ---------------------------------------------------------------------------
+
+class TestPipelineErrorCarryThrough:
+    def test_sparmvet_error_carries_the_pipeline_error(self):
+        pe = _minimal()
+        exc = TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
+        assert exc.pipeline_error is pe
+        assert exc.tip == pe.fix  # unchanged existing behaviour — not a breaking change
+
+    def test_sparmvet_error_without_pipeline_error_defaults_to_none(self):
+        exc = TransformationError("plain message")
+        assert exc.pipeline_error is None
+
+    def test_capture_entry_uses_the_real_fields_when_present(self):
+        pe = _minimal()
+        exc = TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
+        entry = capture_entry(exc, fallback_component="X", fallback_location="Y")
+        assert entry["component"] == pe.component
+        assert entry["problem"] == pe.problem
+        assert entry["fix"] == pe.fix
+        assert entry["who"] == pe.who
+        assert entry["timestamp"]  # with_timestamp() populated it
+
+    def test_capture_entry_falls_back_for_a_plain_exception(self):
+        exc = ValueError("something broke")
+        entry = capture_entry(exc, fallback_component="DataOrchestrator", fallback_location="render(plot_id='p1')")
+        assert entry["component"] == "DataOrchestrator"
+        assert entry["location"] == "render(plot_id='p1')"
+        assert "something broke" in entry["problem"]
+        assert "fix" not in entry  # fallback shape has no fix/who — matches the real one's optional display

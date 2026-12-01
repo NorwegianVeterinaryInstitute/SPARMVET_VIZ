@@ -1,0 +1,35 @@
+# SPARMVET cgMLST demo, branded and static look (cgmlst_branded_static)
+# Description of this deployment: the cgMLST demo recipe shown with the VetInst branding (CSS, logo, banner)
+# and the static app features: a read-only HOME, no filters, no audit, no recipe selector.
+# The app does not read this comment block (D-0479: a deployment has no name key).
+# Default app features: demo-vetinst (static: interactivity off, selector hidden)
+# Default recipe: cgmlst_hamming
+#
+# Start with (from the repository root; needs USER_DIRECTORY/demo_data/ on this machine):
+#   PYTHONPATH=. SPARMVET_DEPLOYMENT=assets/demo_recipes/deployments/cgmlst_branded_static.yaml \
+#     ./.venv/bin/shiny run app/src/main.py --port 8011
+#
+# PROVISIONAL choices (an agent's, not decided by the owner):
+#   - This file is NOT under config/deployment/: the tests walk that folder and would check the recipe
+#     whose data (USER_DIRECTORY, git-ignored, D-0882) is absent on a fresh clone.
+#   - The banner words below are the agent's wording for the cgMLST recipe; the institute line is as in demo-vetinst.
+deployment_type: filesystem
+default_app_features: "demo-vetinst"
+default_data_analysis_recipe: "cgmlst_hamming"
+
+locations:
+  raw_data: "assets/test_data/"
+  data_analysis_recipes: "assets/demo_recipes/"
+  user_data: "USER_DIRECTORY/"
+  gallery: "assets/gallery_data/"
+
+branding:
+  theme_css: "assets/demo/demo_vetinst.css"
+  banner:
+    logo_url: "assets/demo/logo-no.svg"
+    ui_label: "cgMLST Overview: Streptococcus uberis"
+    description: "Norwegian Veterinary Institute"
+  contact: "amr-surveillance@vetinst.no"
+
+runtime:
+  python_interpreter: "./.venv/bin/python"

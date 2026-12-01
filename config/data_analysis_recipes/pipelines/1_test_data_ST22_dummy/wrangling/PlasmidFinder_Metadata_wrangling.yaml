@@ -1,0 +1,8 @@
+steps:
+  - action: polars_join
+    comment: "The sample's source, year and country (left join: every PlasmidFinder line stays, so a sample with no plasmid hit stays with the status no hit)."
+    right_ingredient: metadata_schema
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+# tier2: not needed — one row per plasmid hit with the sample's metadata; the plot counts the samples in its own tier 3

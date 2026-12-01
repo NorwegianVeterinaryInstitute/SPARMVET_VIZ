@@ -1,0 +1,45 @@
+id: freqpoly
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Frequency Polygon
+  description: >-
+    A line-based alternative to histogram. Connects bin midpoints with lines instead of bars — ideal for overlaying
+    multiple groups without the visual clutter of stacked/overlapping bars.
+  submission_date: '2026-05-03'
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 45 rows and 2 columns (species, mic_value).
+    source: {type: local_tsv, path: ./assets/gallery_data/freqpoly/example_data.tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      species: {type: String}
+      mic_value: {type: Float64}
+    tier1:
+      steps:
+        - action: polars_with_columns
+          named_exprs: {log2_mic: "pl.col('mic_value').log(2).round(6)"}
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      freqpoly:
+        ui_label: Frequency Polygon
+        description: >-
+          Drawn with geom_freqpoly; x is log2_mic (log2 of mic_value, made in tier 1), color is species.
+        taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: frequency,
+          sample_size: individual points}
+        target_dataset: example
+        mapping: {x: log2_mic, color: species}
+        layers:
+          - {name: geom_freqpoly, params: {binwidth: 1, size: 1.0}}
+          - name: labs
+            params: {title: MIC frequency polygon by species, x: log2 MIC (one step is one two-fold dilution), y: Number of isolates, color: Species}

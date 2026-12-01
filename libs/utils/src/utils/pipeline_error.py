@@ -1,7 +1,7 @@
 # @deps
-# provides: class:PipelineError, function:make_render_payload
+# provides: class:PipelineError, function:make_render_payload, function:capture_entry (ADR-094)
 # consumes: -
-# consumed_by: app/src/render/pipeline_error_renderers.py, app/src/server.py, libs/ingestion/src/ingestion/ingestor.py, libs/transformer/src/transformer/data_assembler.py, libs/transformer/src/transformer/data_wrangler.py, libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/audit_stack.py, app/handlers/blueprint_handlers.py
+# consumed_by: app/src/render/pipeline_error_renderers.py, app/src/server.py, libs/ingestion/src/ingestion/ingestor.py, libs/transformer/src/transformer/data_assembler.py, libs/transformer/src/transformer/data_wrangler.py, libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/audit_stack.py, app/handlers/blueprint_handlers.py, app/handlers/home_theater.py (capture_entry), app/handlers/ingestion_handlers.py (capture_entry)
 # doc: .claude/knowledge/architecture_decisions.md#adr-079
 # @end_deps
 """
@@ -21,6 +21,8 @@ failure occurred and where in the UI it should appear.
 from __future__ import annotations
 
 import datetime
+
+from utils.fix_text import fix_label, fix_prefix
 from dataclasses import dataclass, field
 
 
@@ -28,7 +30,7 @@ from dataclasses import dataclass, field
 # Allowed value sets — validated in __post_init__
 # ---------------------------------------------------------------------------
 
-_VALID_WHO = frozenset({"analyst", "data_provider", "manifest_author", "developer", "operator"})
+_VALID_WHO = frozenset({"analyst", "data_provider", "data_analysis_recipe_author", "developer", "operator"})
 _VALID_CATEGORY = frozenset({"ingestion", "wrangling", "assembly", "visualization", "t3_apply", "blueprint_edit"})
 _VALID_SURFACE = frozenset({"plot_overlay", "notification", "audit_panel", "data_import_panel", "blueprint_inline"})
 _VALID_SEVERITY = frozenset({"error", "warning"})
@@ -59,13 +61,13 @@ class PipelineError:
     """One-sentence, concrete. Names the column, action, or value that failed."""
 
     location: str
-    """Manifest path + slug, plot_id, action step index, or uploaded-file name."""
+    """Data analysis recipe path + slug, plot_id, action step index, or uploaded-file name."""
 
     fix: str
     """Concrete remediation routed to the `who` audience."""
 
     who: str
-    """'analyst' | 'data_provider' | 'manifest_author' | 'developer' | 'operator'."""
+    """'analyst' | 'data_provider' | 'data_analysis_recipe_author' | 'developer' | 'operator'."""
 
     # ── Runtime-specific (mandatory) ─────────────────────────────────────
     category: str
@@ -131,7 +133,7 @@ class PipelineError:
             f"  Component:  {self.component}",
             f"  Category:   {self.category}",
             f"  Location:   {self.location}",
-            f"  Fix ({self.who}): {self.fix}",
+            f"  {fix_label(self.fix, self.who) if self.fix else f'Fix ({self.who}): '}",
             f"  Surface:    {self.surface}",
         ]
         if self.timestamp:
@@ -173,7 +175,7 @@ class PipelineError:
         """Return a copy of this error with `timestamp` set to now (ISO-8601).
 
         Intended for use at the UI boundary where the error is caught and appended
-        to `session_pipeline_errors`. Library code raises without a timestamp;
+        to `session_processing_issues`. Library code raises without a timestamp;
         the handler adds it on receipt.
         """
         return PipelineError(
@@ -219,7 +221,7 @@ def make_render_payload(error: PipelineError) -> dict:
     who_label = {
         "analyst": "Analyst",
         "data_provider": "Data Provider",
-        "manifest_author": "Manifest Author",
+        "data_analysis_recipe_author": "Data analysis recipe Author",
         "developer": "Developer",
         "operator": "Operator",
     }.get(error.who, error.who.title())
@@ -228,7 +230,7 @@ def make_render_payload(error: PipelineError) -> dict:
     if error.location:
         body_md += f"\n\n*Location:* `{error.location}`"
 
-    fix_md = f"> **Fix ({who_label}):** {error.fix}"
+    fix_md = f"> **{fix_prefix(error.fix, who_label).rstrip()}** {error.fix}" if fix_prefix(error.fix, who_label) else f"> {error.fix}"
     if error.reference:
         fix_md += f"\n> *See:* {error.reference}"
 
@@ -245,6 +247,30 @@ def make_render_payload(error: PipelineError) -> dict:
         "who_label": who_label,
         "category": error.category,
         "component": error.component,
+    }
+
+
+def capture_entry(exc: Exception, fallback_component: str, fallback_location: str) -> dict:
+    """Build a `session_processing_issues` entry from any caught exception (ADR-094).
+
+    Added 2026-11-08 (PIPELINE-ERROR-WIRE-2): every library raise site already builds a full
+    `PipelineError` and discards it in favour of a plain `SPARMVET_Error` subclass carrying only
+    `message`/`tip` — `errors.py`'s `SPARMVET_Error.__init__` now accepts an optional
+    `pipeline_error=` kwarg so the original instance survives the raise. This is the one place
+    that reads it back: if `exc.pipeline_error` is set, use its real fields (component, problem,
+    fix, who, severity) via `to_audit_row()`; otherwise fall back to a minimal entry built from
+    the exception's own string — the same shape, so every caller (`home_theater.py`,
+    `audit_stack.py`, `ingestion_handlers.py`) stays identical regardless of which case applies.
+    """
+    pe = getattr(exc, "pipeline_error", None)
+    if isinstance(pe, PipelineError):
+        return pe.with_timestamp().to_audit_row()
+    return {
+        "timestamp": datetime.datetime.now().isoformat(),
+        "component": fallback_component,
+        "problem": str(exc)[:200],
+        "severity": "error",
+        "location": fallback_location,
     }
 
 

@@ -16,7 +16,11 @@ from viz_factory.plot_config_resolver import (
     _dedupe_layers,
     _layer_dedup_key,
     normalise_plot_spec,
+    serialise_plot_spec,
+    unknown_spec_keys,
     _BUILTIN_DEFAULTS,
+    layers_have_random,
+    recipe_pins_random_state,
 )
 
 
@@ -213,11 +217,11 @@ class TestNormaliseSpec:
 class TestResolvePlotConfigThemeCascade:
     """Truth-table: theme provenance across tiers."""
 
-    def test_theme_only_l1(self):
-        """No L2/L4/L5 theme → L1 theme_bw."""
+    def test_no_theme_written_is_plotnines_own_default(self):
+        """No L2/L4/L5 theme: no theme layer; the resolved theme names plotnine's own default (D-0258)."""
         result = resolve_plot_config({}, {}, None)
-        assert result["theme"] == "theme_bw"
-        assert result["_provenance"]["theme"] == "L1"
+        assert result["theme"] == "theme_gray"
+        assert result["_provenance"]["theme"] == "plotnine"
 
     def test_theme_l2_overrides_l1(self):
         result = resolve_plot_config({}, {"theme": "theme_dashboard"}, None)
@@ -243,9 +247,51 @@ class TestResolvePlotConfigThemeCascade:
         assert result["theme"] == "theme_minimal"
         assert result["_provenance"]["theme"] == "L5"
 
-    def test_l1_theme_layer_present(self):
+    def test_no_theme_layer_is_injected_when_none_is_written(self):
         result = resolve_plot_config({}, {}, None)
-        assert any(l["name"] == "theme_bw" for l in result["layers"])
+        assert not any(l["name"].startswith("theme_") for l in result["layers"])
+        assert any(l["name"] == "coord_cartesian" for l in result["layers"]), "the other built-ins are not part of D-0258"
+
+
+class TestTitleIsNotSeededFromTheSpec:
+    """D-0253: the plot content has no `title`; the figure title is the `title` argument of a `labs` layer."""
+
+    def test_a_title_key_of_the_spec_is_refused_as_an_unknown_key(self):
+        assert unknown_spec_keys({"target_dataset": "d", "title": "T"}) == ["title"]
+
+    def test_the_labs_layer_keeps_its_title_and_the_flat_labels_stay_empty(self):
+        spec = {"mapping": {"x": "a"}, "layers": [{"name": "geom_bar"}, {"name": "labs", "params": {"title": "From labs"}}]}
+        result = resolve_plot_config(spec, {}, None)
+        assert result["labels"] == {}
+        assert [l["params"] for l in result["layers"] if l["name"] == "labs"] == [{"title": "From labs"}]
+
+
+class TestEntryKeysAreIgnoredNotRefused:
+    """The plot entry carries app-side keys next to the plot content (D-0237, D-0253); the factory ignores the decided ones
+    and still refuses a key that is not on the list. The list is the one of the recipe specification (recipe_spec.yaml)."""
+
+    def test_the_decided_entry_keys_are_not_unknown(self):
+        entry = {"plot_engine": "python-plotnine", "ui_label": "L", "description": "d", "comment": "c",
+                 "taxonomy": {"family": "Ranking"}, "tier3": {"steps": []}, "target_dataset": "d", "mapping": {}, "layers": []}
+        assert unknown_spec_keys(entry) == []
+
+    def test_a_key_that_is_on_no_list_is_still_unknown(self):
+        assert unknown_spec_keys({"target_dataset": "d", "theem": "theme_bw"}) == ["theem"]
+
+    def test_the_entry_keys_are_read_from_the_specification_not_from_a_second_list(self):
+        from utils.recipe_check import spec
+        from utils.recipe_check import plot_keys
+        entry_keys, content_keys = plot_keys()
+        plot = spec()["elements"]["plot"]
+        assert set(entry_keys) | set(content_keys) == set(plot["required"]) | set(plot["optional"])
+        assert not set(entry_keys) & set(content_keys)
+        assert {"ui_label", "description", "comment", "taxonomy", "plot_engine", "tier3"} == set(entry_keys)
+        assert "title" not in entry_keys and "title" not in content_keys
+
+    def test_the_entry_keys_survive_a_round_trip_through_the_normaliser(self):
+        entry = {"ui_label": "L", "taxonomy": {"family": "Ranking"}, "target_dataset": "d", "mapping": {"x": "a"}, "layers": []}
+        assert serialise_plot_spec(normalise_plot_spec(entry))["ui_label"] == "L"
+        assert serialise_plot_spec(normalise_plot_spec(entry))["taxonomy"] == {"family": "Ranking"}
 
 
 class TestResolvePlotConfigPaletteCascade:
@@ -324,6 +370,138 @@ class TestResolvePlotConfigL5Mutex:
         assert result["_l5_mutex_warn"] is False
 
 
+class TestResolvePlotConfigL5RandomState:
+    """issue #39/ADR-097 decision 2 — random_state as an aesthetic_override key."""
+
+    def test_named_geom_jitter_layer_gets_random_state(self):
+        raw_spec = {"layers": [{"name": "geom_jitter", "params": {}}]}
+        result = resolve_plot_config(
+            raw_spec, {}, None, aesthetic_override={"random_state": 42},
+        )
+        layer = next(l for l in result["layers"] if l["name"] == "geom_jitter")
+        assert layer["params"]["random_state"] == 42
+        assert result["_provenance"]["random_state"] == "L5"
+
+    def test_overrides_a_recipe_set_seed(self):
+        raw_spec = {"layers": [{"name": "position_jitter", "params": {"random_state": 7}}]}
+        result = resolve_plot_config(
+            raw_spec, {}, None, aesthetic_override={"random_state": 99},
+        )
+        layer = next(l for l in result["layers"] if l["name"] == "position_jitter")
+        assert layer["params"]["random_state"] == 99
+
+    def test_inline_jitter_position_on_a_geom_gets_random_state(self):
+        raw_spec = {"layers": [{"name": "geom_point", "params": {"position": "jitter"}}]}
+        result = resolve_plot_config(
+            raw_spec, {}, None, aesthetic_override={"random_state": 5},
+        )
+        layer = next(l for l in result["layers"] if l["name"] == "geom_point")
+        assert layer["params"]["random_state"] == 5
+        assert layer["params"]["position"] == "jitter"   # untouched
+
+    def test_jitterdodge_position_gets_random_state(self):
+        raw_spec = {"layers": [{"name": "geom_bar", "params": {"position": "jitterdodge"}}]}
+        result = resolve_plot_config(
+            raw_spec, {}, None, aesthetic_override={"random_state": 3},
+        )
+        layer = next(l for l in result["layers"] if l["name"] == "geom_bar")
+        assert layer["params"]["random_state"] == 3
+
+    def test_no_jitter_layer_is_a_no_op(self):
+        """A plot with no jitter at all: the override is accepted, nothing crashes,
+        nothing is injected anywhere, since there is no layer to carry a seed."""
+        raw_spec = {"layers": [{"name": "geom_bar", "params": {}}]}
+        result = resolve_plot_config(
+            raw_spec, {}, None, aesthetic_override={"random_state": 1},
+        )
+        layer = next(l for l in result["layers"] if l["name"] == "geom_bar")
+        assert "random_state" not in layer["params"]
+        assert result["_provenance"]["random_state"] == "L5"
+
+    def test_random_sentinel_string_passes_through_unmodified(self):
+        """ADR-097: an override can itself say "random" (force unpinned even if the
+        recipe pinned a fixed seed) — the resolver just carries the value, _generator()
+        in viz_factory.py is what interprets "random" as no-seed."""
+        raw_spec = {"layers": [{"name": "geom_jitter", "params": {"random_state": 7}}]}
+        result = resolve_plot_config(
+            raw_spec, {}, None, aesthetic_override={"random_state": "random"},
+        )
+        layer = next(l for l in result["layers"] if l["name"] == "geom_jitter")
+        assert layer["params"]["random_state"] == "random"
+
+    def test_multiple_jitter_layers_in_one_plot_all_get_the_same_seed(self):
+        """Confirms ADR-097 decision 2: multiple jittered layers in one plot continue to
+        share one seed (unchanged behaviour) — the override applies to every match."""
+        raw_spec = {"layers": [
+            {"name": "geom_jitter", "params": {}},
+            {"name": "position_jitterdodge", "params": {}},
+        ]}
+        result = resolve_plot_config(
+            raw_spec, {}, None, aesthetic_override={"random_state": 11},
+        )
+        for name in ("geom_jitter", "position_jitterdodge"):
+            layer = next(l for l in result["layers"] if l["name"] == name)
+            assert layer["params"]["random_state"] == 11
+
+    def test_no_override_leaves_jitter_layer_untouched(self):
+        raw_spec = {"layers": [{"name": "geom_jitter", "params": {"random_state": 7}}]}
+        result = resolve_plot_config(raw_spec, {}, None, aesthetic_override=None)
+        layer = next(l for l in result["layers"] if l["name"] == "geom_jitter")
+        assert layer["params"]["random_state"] == 7
+        assert "random_state" not in result["_provenance"]
+
+
+class TestLayersHaveJitter:
+    """layers_have_random() — the cheap pre-check REPRO-SEED-2 uses before drawing/
+    bookkeeping a seed, on the unresolved L4 layers list (no resolve_plot_config call)."""
+
+    def test_named_jitter_layers_detected(self):
+        for name in ("geom_jitter", "position_jitter", "position_jitterdodge"):
+            assert layers_have_random([{"name": name, "params": {}}])
+
+    def test_inline_position_detected(self):
+        assert layers_have_random([{"name": "geom_point", "params": {"position": "jitter"}}])
+        assert layers_have_random([{"name": "geom_bar", "params": {"position": "jitterdodge"}}])
+
+    def test_no_jitter_anywhere(self):
+        assert not layers_have_random([{"name": "geom_bar", "params": {}}])
+
+    def test_empty_or_none_layers(self):
+        assert not layers_have_random([])
+        assert not layers_have_random(None)
+
+
+class TestRecipePinsRandomState:
+    """recipe_pins_random_state() (#49/REPRO-RESHUFFLE-1) — whether the Reshuffle
+    control should even be offered: hidden when the recipe author already pinned a
+    fixed number themselves."""
+
+    def test_no_jitter_layer_is_not_pinned(self):
+        assert not recipe_pins_random_state([{"name": "geom_bar", "params": {}}])
+
+    def test_jitter_with_no_random_state_param_is_not_pinned(self):
+        assert not recipe_pins_random_state([{"name": "position_jitter", "params": {}}])
+
+    def test_jitter_with_random_sentinel_string_is_not_pinned(self):
+        assert not recipe_pins_random_state(
+            [{"name": "position_jitter", "params": {"random_state": "random"}}]
+        )
+
+    def test_jitter_with_a_fixed_number_is_pinned(self):
+        assert recipe_pins_random_state(
+            [{"name": "position_jitter", "params": {"random_state": 123}}]
+        )
+
+    def test_inline_position_jitter_with_a_fixed_number_is_pinned(self):
+        assert recipe_pins_random_state(
+            [{"name": "geom_point", "params": {"position": "jitter", "random_state": 0}}]
+        )
+
+    def test_empty_or_none_layers(self):
+        assert not recipe_pins_random_state([])
+        assert not recipe_pins_random_state(None)
+
+
 class TestResolvePlotConfigLayerAccumulation:
     def test_geom_layers_accumulate(self):
         """geom_bar and geom_text both survive — no dedup."""
@@ -379,6 +557,44 @@ class TestResolvePlotConfigFacetBy:
         facet_layers = [l for l in result["layers"] if l["name"] == "facet_wrap"]
         assert len(facet_layers) >= 1
         assert "Country" in facet_layers[-1]["params"]["facets"]
+
+    def test_mapping_facet_by_injects_facet_wrap(self):
+        # The documented spelling (rules_data_analysis_recipe_structure.md section 8, the Blueprint mapping form).
+        result = resolve_plot_config(
+            {"mapping": {"x": "Year", "facet_by": "Country"}}, {}, None
+        )
+        assert result["facet_by"] == "Country"
+        facet_layers = [l for l in result["layers"] if l["name"] == "facet_wrap"]
+        assert len(facet_layers) == 1
+        assert facet_layers[0]["params"]["facets"] == "~Country"
+
+    def test_mapping_facet_by_is_not_an_aesthetic(self):
+        result = resolve_plot_config(
+            {"mapping": {"x": "Year", "facet_by": "Country"}}, {}, None
+        )
+        assert "facet_by" not in result["mapping"]
+        assert result["mapping"] == {"x": "Year"}
+
+    def test_spec_level_facet_by_wins_over_mapping(self):
+        result = resolve_plot_config(
+            {"mapping": {"x": "Year", "facet_by": "Source"}, "facet_by": "Country"}, {}, None
+        )
+        assert result["facet_by"] == "Country"
+        assert [l["params"]["facets"] for l in result["layers"] if l["name"] == "facet_wrap"] == ["~Country"]
+
+    def test_explicit_facet_layer_wins_over_mapping_facet_by(self):
+        spec = {
+            "mapping": {"x": "Year", "facet_by": "Source"},
+            "layers": [{"name": "facet_wrap", "params": {"facets": "~Country", "scales": "free_y"}}],
+        }
+        result = resolve_plot_config(spec, {}, None)
+        facets = [l for l in result["layers"] if l["name"] == "facet_wrap"]
+        assert len(facets) == 1 and facets[0]["params"]["facets"] == "~Country"
+
+    def test_empty_mapping_facet_by_is_ignored(self):
+        result = resolve_plot_config({"mapping": {"x": "Year", "facet_by": ""}}, {}, None)
+        assert not [l for l in result["layers"] if l["name"].startswith("facet_") and l["name"] != "facet_null"]
+        assert "facet_by" not in result["mapping"]
 
     def test_facet_wrap_not_duplicated_if_explicit(self):
         spec = {
@@ -485,17 +701,23 @@ class TestResolvePlotConfigElementText:
 class TestResolvePlotConfigProvenanceCompleteness:
     def test_provenance_has_mandatory_keys(self):
         result = resolve_plot_config({}, {}, None)
-        for key in ("mapping", "palette", "facet_by", "title",
+        for key in ("mapping", "palette", "facet_by",
                     "labels", "guides", "filters", "theme"):
             assert key in result["_provenance"], f"missing provenance key: {key}"
 
     def test_default_provenance_all_l1(self):
         result = resolve_plot_config({}, {}, None)
-        for key in ("mapping", "palette", "facet_by", "title",
-                    "labels", "guides", "filters", "theme"):
+        for key in ("mapping", "palette", "facet_by",
+                    "labels", "guides", "filters"):
             assert result["_provenance"][key] == "L1", (
                 f"expected L1 for {key}, got {result['_provenance'][key]}"
             )
+        assert result["_provenance"]["theme"] == "plotnine", "the theme is not an app default (D-0258)"
+
+    def test_there_is_no_title_in_the_resolved_config(self):
+        """The figure title comes only from a labs layer (D-0253): the resolver keeps no title of its own."""
+        result = resolve_plot_config({}, {}, None)
+        assert "title" not in result and "title" not in result["_provenance"]
 
 
 # ---------------------------------------------------------------------------

@@ -35,6 +35,10 @@ site_libs/
 # --- Temporary workspaces ---
 tmp/
 tmpAI/
+.playwright-mcp/
+
+# --- The simulated user directory (Eve's data and what the app writes there while testing; never committed) ---
+USER_DIRECTORY/
 
 # --- Data files (large/binary — tracked selectively in assets/) ---
 *.parquet
@@ -78,3 +82,6 @@ Chats_review_notes.md
 
 # Local issue drafts (read by Claude, never pushed)
 issue-drafts/
+
+# Data Import: a copy that was being written when it stopped
+*.import-tmp

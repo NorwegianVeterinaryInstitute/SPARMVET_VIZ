@@ -5,8 +5,8 @@
 # consumes: shiny.ui
 # consumed_by: app/src/server.py, app/handlers/home_theater.py,
 #              app/handlers/audit_stack.py, app/handlers/blueprint_handlers.py,
-#              app/handlers/ingestion_handlers.py
-# doc: .claude/knowledge/architecture_decisions.md#adr-079
+#              app/handlers/ingestion_handlers.py, app/modules/wrangle_studio.py
+# doc: .claude/knowledge/architecture_decisions.md#adr-079, .claude/knowledge/architecture_decisions.md#adr-094
 # @end_deps
 """
 Shiny UI renderers for PipelineError payloads (ADR-079).
@@ -17,7 +17,7 @@ imports PipelineError directly — surface decoupling per ADR-079 §Render.
 Each renderer handles one surface value:
   plot_overlay       — overlaid card on a failed plot
   notification       — transient toast (ui.notification_show, side-effect only)
-  audit_panel        — row card in the Pipeline Issues panel (notification_log)
+  audit_panel        — row card in the Processing Issues panel (notification_log)
   data_import_panel  — inline banner in the Data Import panel
   blueprint_inline   — inline message in the Blueprint IDE
 
@@ -106,11 +106,11 @@ def render_plot_overlay(payload: dict) -> ui.Tag:
 
 
 def render_audit_panel_row(payload: dict) -> ui.Tag:
-    """Card row for the Pipeline Issues section in the notification log
+    """Card row for the Processing Issues section in the notification log
     (surface='audit_panel').
 
     Returns a self-contained div suitable for appending to a list of
-    session_pipeline_errors rendered in the right sidebar.
+    session_processing_issues rendered in the right sidebar.
     """
     bg, fg = _severity_classes(payload["severity"])
     ts = payload.get("timestamp", "")
@@ -158,7 +158,9 @@ def render_data_import_panel(payload: dict) -> ui.Tag:
 def render_blueprint_inline(payload: dict) -> ui.Tag:
     """Inline message in the Blueprint IDE (surface='blueprint_inline').
 
-    Displayed below the affected YAML form section or node card.
+    Displayed below the affected YAML form section or node card. Includes the fix text,
+    not just the problem — BLUEPRINT's whole point is helping you find and fix errors while
+    building (ADR-094), so "what's wrong" without "how to fix it" is half the job.
     """
     bg, fg = _severity_classes(payload["severity"])
     return ui.div(
@@ -170,6 +172,10 @@ def render_blueprint_inline(payload: dict) -> ui.Tag:
             payload["body_md"].split("\n")[0],
             style="font-size: 0.78rem;",
         ),
+        ui.div(
+            ui.markdown(payload["fix_md"]),
+            style="font-size: 0.72rem; color: #6c757d; margin-top: 2px;",
+        ) if payload.get("fix_md") else ui.span(),
         style=(
             f"background: {bg}; border-left: 3px solid {fg}; border-radius: 3px; "
             "padding: 4px 8px; margin-top: 4px;"

@@ -1,12 +1,16 @@
+# engine: python-plotnine (the plot settings cascade on plain dicts; it imports no plotnine and imports pandas only inside a function, for column type checks)
 # @deps
-# provides: function:resolve_plot_config, function:compute_optimisation_layer,
+# provides: function:resolve_plot_config, function:compute_optimisation_layer, function:default_titles, constant:TITLED_AESTHETICS,
 #           function:_dedupe_layers, constant:_BUILTIN_DEFAULTS,
-#           function:normalise_plot_spec, function:serialise_plot_spec
-# consumes: libs/utils/src/utils/errors.py (VisualizationError — hard error on legacy keys)
+#           function:normalise_plot_spec, function:serialise_plot_spec, function:unknown_spec_keys, function:spec_key_names,
+#           function:layers_have_random (REPRO-SEED-2), function:recipe_pins_random_state (REPRO-RESHUFFLE-1),
+#           function:resolve_layer_seeds, function:apply_pin_to_layers, function:fixed_seed_of, class:LayerSeed (SEED-HOLDS-1)
+# consumes: libs/utils/src/utils/display_names.py (readable_name: the rule for default titles), libs/utils/src/utils/errors.py (VisualizationError — hard error on legacy keys), libs/utils/src/utils/recipe_check.py (plot_keys: the entry keys and the content keys of a plot entry; plot_defaults_keys: the allowed and the removed keys of plot_defaults)
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py,
 #              libs/viz_factory/tests/test_plot_config_resolver.py,
 #              libs/viz_factory/tests/test_plot_spec_roundtrip.py
-# doc: .claude/design/plot_config_cascade.md, .claude/design/plot_authoring_model.md
+# doc: .claude/design/plot_config_cascade.md, .claude/design/plot_authoring_model.md,
+#      ADR-097 (aesthetic_override.random_state, REPRO-SEED-1)
 # @end_deps
 """
 Five-tier plot configuration cascade resolver (ADR-024 / cascade design 2026-05-10).
@@ -17,9 +21,9 @@ as the one merge point, then walks the returned dict to emit plotnine objects.
 
 Tier order (highest wins per key):
   L5 — T3 aesthetic_override for the active plot  (analyst)
-  L4 — plot spec (analysis_groups.<grp>.plots.<id>.spec)  (manifest author)
+  L4 — plot entry (analysis_groups.<grp>.plots.<id>, its content keys)  (data analysis recipe author)
   L3 — optimisation layer (computed from data + spec)  (VizFactory)
-  L2 — manifest plot_defaults block  (manifest author)
+  L2 — data analysis recipe plot_defaults block  (data analysis recipe author)
   L1 — VizFactory built-in defaults  (developer)
 
 The `layers` list uses append-then-deduplicate rather than winner-takes-all.
@@ -30,19 +34,26 @@ coord, facet, scale, and element_text overrides).
 from __future__ import annotations
 
 import copy
+from typing import Any, NamedTuple
 
 from utils.errors import VisualizationError
+from utils.random_layers import ALWAYS_RANDOM, is_random_layer
+from utils.recipe_check import plot_defaults_keys, plot_keys
 
 # ---------------------------------------------------------------------------
 # L1 — Built-in defaults (constants)
 # ---------------------------------------------------------------------------
 
 # Layer lists injected at L1 when no higher tier provides the same kind.
+# No theme is injected (D-0258): a plot with no theme written is drawn with plotnine's own default.
 _L1_LAYERS: list[dict] = [
-    {"name": "theme_bw",         "params": {}, "_tier": "L1"},
     {"name": "coord_cartesian",  "params": {}, "_tier": "L1"},
     {"name": "facet_null",       "params": {}, "_tier": "L1"},
 ]
+
+# The theme plotnine draws when none is added (`ggplot` with no theme). Only the NAME the resolved config reports for
+# a plot that writes no theme; nothing is added to the plot for it.
+PLOTNINE_DEFAULT_THEME = "theme_gray"
 
 # Scalar defaults used as the seed before tier merging.
 _BUILTIN_DEFAULTS: dict = {
@@ -50,26 +61,43 @@ _BUILTIN_DEFAULTS: dict = {
     "palette":        None,
     "palette_scope":  set(),
     "facet_by":       None,
-    "title":          None,
     "labels":         {},
     "guides":         {},
     "filters":        [],
     "element_text":   {},   # convenience dict for L3 axis-text overrides
-    "theme":          "theme_bw",  # derived from resolved layers after dedup
+    "theme":          PLOTNINE_DEFAULT_THEME,  # derived from resolved layers after dedup
 }
 
-# Allowed keys in plot_defaults: (unknown keys emit a PipelineError warning)
-_VALID_PLOT_DEFAULTS_KEYS: frozenset = frozenset({
-    "palette", "theme", "default_font_family",
-    "facet_panel_spacing", "legend_position", "optimisation", "layers",
-})
+# Allowed keys in plot_defaults: the list of the recipe specification, the same one the recipe checker reads (D-0220).
+# An unknown key emits a PipelineError warning; a key REMOVED from the format is refused (see resolve_plot_config).
+_VALID_PLOT_DEFAULTS_KEYS: frozenset = frozenset(plot_defaults_keys()[0])
+_REMOVED_PLOT_DEFAULTS_KEYS: frozenset = frozenset(plot_defaults_keys()[1])
 
-# Keys recognised as part of the spec (not taxonomy / author metadata).
-# Any key NOT in this set is moved into the _meta passthrough dict by normalise_plot_spec.
-_CANONICAL_SPEC_KEYS: frozenset = frozenset({
-    "target_dataset", "mapping", "layers", "theme", "facet_by",
-    "palette", "labels", "guides", "filters", "title", "_meta",
-})
+# The keys of a plot entry come from the recipe specification (`utils.recipe_check.plot_keys`), the list the recipe checker
+# reads: the CONTENT keys are what this library draws from; the ENTRY keys (ui_label, description, comment,
+# taxonomy, plot_engine, tier3) belong to the app and are ignored here, not refused (D-0237, D-0253). A key on neither list
+# is refused by VizFactory.render (`unknown_spec_keys`). `title` is on neither: the figure title is the `title` argument of a
+# labs layer (D-0253). Keys that are not content are moved into `_meta` by normalise_plot_spec.
+_ENTRY_KEYS: frozenset = frozenset(plot_keys()[0])
+_CANONICAL_SPEC_KEYS: frozenset = frozenset(plot_keys()[1]) | {"_meta"}
+
+def unknown_spec_keys(raw_spec: dict) -> list:
+    """The keys of a plot entry that are on neither list of the specification, in the order written (VIZ-STANDARD-1, V6).
+
+    The content keys and the entry keys of the recipe specification are known (the entry keys are ignored by the
+    factory, not refused). `normalise_plot_spec` moves a key it does not draw from into `_meta`, where nothing reads it, so a
+    mistyped key (`theem: theme_bw`) used to be dropped without a word. The factory refuses them. `factory_id` and the flat
+    aesthetics are not listed here: `normalise_plot_spec` refuses those with its own message (ADR-083). An explicit `_meta`
+    block is allowed.
+    """
+    return [k for k in raw_spec if k not in _CANONICAL_SPEC_KEYS and k not in _ENTRY_KEYS
+            and k != "factory_id" and k not in _LEGACY_FLAT_AES]
+
+
+def spec_key_names() -> list:
+    """The keys a plot entry may have (content and entry keys), sorted, for a message."""
+    return sorted((_CANONICAL_SPEC_KEYS | _ENTRY_KEYS) - {"_meta"})
+
 
 # Former flat aesthetic keys — checked early in normalise_plot_spec to raise a
 # helpful error (ADR-083). Not exported; use mapping: block for canonical specs.
@@ -81,6 +109,21 @@ _LEGACY_FLAT_AES: frozenset = frozenset(
 # ---------------------------------------------------------------------------
 # Layer dedup key
 # ---------------------------------------------------------------------------
+
+def is_partial_theme(name: str) -> bool:
+    """True for a `theme_*` component that only sets some properties of the theme, read from the registry.
+
+    A component that wraps plotnine's `theme` itself (its `wraps` is `plotnine.theme`) sets properties; one that wraps a
+    named theme (`theme_bw`, `theme_minimal`, ...) is a complete theme. An unregistered name counts as complete: the
+    factory refuses it when it looks the component up.
+    """
+    from viz_factory.registry import COMPONENT_SCHEMAS
+    wraps = (COMPONENT_SCHEMAS.get(name) or {}).get("wraps") or []
+    return bool(wraps) and wraps[0].get("lib") == "plotnine" and list(wraps[0].get("attr_path") or []) == ["theme"]
+
+
+FACET_SETTINGS = ("facet_scales", "facet_space", "facet_margins", "facet_labeller")
+
 
 def _layer_dedup_key(layer: dict) -> tuple | None:
     """Return a (kind, target) dedup key for a layer, or None for geom/stat.
@@ -100,9 +143,14 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
         return ("element_text", target)
     # Named layer families (single instance per plot)
     if name.startswith("theme_"):
-        return ("theme", None)
+        # A complete theme replaces a complete theme (one slot, the later wins). A partial theme setting is added to the theme
+        # (no slot): `theme_legend_position` after `theme_minimal` used to replace it, and the picture lost the minimal theme.
+        return None if is_partial_theme(name) else ("theme", None)
     if name.startswith("coord_"):
         return ("coord", None)
+    if name in FACET_SETTINGS:
+        # These change a setting of the facet written before them; they are not a facet, so they must not replace it.
+        return (name, None)
     if name.startswith("facet_"):
         return ("facet", None)
     if name.startswith("scale_fill_"):
@@ -126,6 +174,126 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
 # _dedupe_layers
 # ---------------------------------------------------------------------------
 
+# Components the factory treats by NAME, outside their own handler: it seeds the random ones and batches element_text
+# into one theme() call. The registry field `plotnine` of these is therefore never `exact`
+# (libs/viz_factory/tests/test_component_plotnine_field.py derives it from this set).
+BATCHED_COMPONENTS = ("element_text",)
+FACTORY_NAMED_COMPONENTS = frozenset(ALWAYS_RANDOM + BATCHED_COMPONENTS)
+
+
+def _is_random_layer(layer: dict) -> bool:
+    """True if a layer is random: a component that draws random numbers, a layer placed with `position: jitter`
+    or `jitterdodge`, or a bootstrapped summary (`utils.random_layers`, the one rule the recipe checker shares).
+    Used by the L5 random_state injection below and by callers that need to know whether a seed is meaningful
+    for a plot before resolving the full config."""
+    return is_random_layer(layer.get("name"), layer.get("params"))
+
+
+def layers_have_random(layers: list[dict]) -> bool:
+    """True if any layer in an unresolved L4 `layers:` list carries jitter (ADR-097
+    decision 2 / REPRO-SEED-2) — used to decide whether a plot's seed is worth drawing,
+    bookkeeping, or exporting at all, before paying for a full `resolve_plot_config()` call."""
+    return any(_is_random_layer(layer) for layer in (layers or []))
+
+
+def _is_random_word(seed) -> bool:
+    """True for the spellings that mean "no fixed seed": None (null in YAML) and the word random,
+    in any case and with spaces. Mirrors viz_factory._generator, which is what really reads the value."""
+    return seed is None or (isinstance(seed, str) and seed.strip().lower() == "random")
+
+
+def _as_seed(seed):
+    """The seed as the number it stands for (the recipe may write 123 or "123"); a value that is
+    not a number is returned as written, so that the render refuses it with its own message."""
+    try:
+        return int(seed)
+    except (TypeError, ValueError):
+        return seed
+
+
+_NO_NUMBER = object()
+
+
+def _written_seed(layer: dict):
+    """The number a jitter layer's recipe writes as `random_state`, or _NO_NUMBER when it writes none
+    (no key, null, or the word random)."""
+    params = layer.get("params") or {}
+    if "random_state" not in params or _is_random_word(params["random_state"]):
+        return _NO_NUMBER
+    return _as_seed(params["random_state"])
+
+
+def fixed_seed_of(layers: list[dict]):
+    """The number written on the first jitter layer of a plot that carries one, or None when no jitter
+    layer carries a number. Only a yes/no for callers (Reshuffle is hidden when the recipe fixes a seed);
+    the seed each layer really uses is `resolve_layer_seeds`."""
+    for layer in (layers or []):
+        if _is_random_layer(layer):
+            written = _written_seed(layer)
+            if written is not _NO_NUMBER:
+                return written
+    return None
+
+
+def recipe_pins_random_state(layers: list[dict]) -> bool:
+    """True if the recipe's own L4 `layers:` already pins a jitter layer's
+    `random_state` to a fixed number (issue #49/REPRO-RESHUFFLE-1) — `None` or the
+    string `"random"` both mean "no fixed seed, draw fresh" (viz_factory.py's own
+    `_seed_random_components` rule), anything else is a deliberate author pin. Used to
+    decide whether a "Reshuffle" control is meaningful: redrawing a seed the recipe
+    author already fixed would silently override their choice without being obviously
+    so — the control stays hidden in that case."""
+    return fixed_seed_of(layers) is not None
+
+
+def apply_pin_to_layers(layers: list[dict], seed) -> None:
+    """Write an audit pin as `random_state` on every random layer, in place: it replaces any number the recipe
+    wrote. The one place that writes a seed into layers (the cascade does it)."""
+    for layer in layers:
+        if _is_random_layer(layer):
+            layer["params"] = {**(layer.get("params") or {}), "random_state": seed}
+
+
+class LayerSeed(NamedTuple):
+    """The seed one random layer of a plot uses, and where it comes from.
+
+    index: position of the layer in the plot's `layers:` list. layer: its name.
+    source: "audit" (pinned by an audit step), "recipe" (the number the recipe writes on THIS layer), "default"
+    (the recipe writes none: the factory's seed, 0 unless the factory was built with another), "recipe default"
+    (the recipe writes none on the layer but `plot_defaults.random_state`: PROVISIONAL S3).
+    """
+    index: int
+    layer: str
+    seed: Any
+    source: str
+
+
+def resolve_layer_seeds(layers: list[dict], audit_pin=None, *, default, recipe_default=None) -> tuple[LayerSeed, ...]:
+    """The seed of every random layer of a plot, in one place (SEED-HOLDS-1, ADR-104).
+
+    Per layer: a seed pinned by an audit step (cascade level L5, every random layer) > the number the recipe
+    writes on THIS layer > PROVISIONAL (S3) `plot_defaults.random_state`, the one seed of the whole recipe
+    (`recipe_default`) > the default (`default`: the factory's seed, 0) when the layer writes none. A layer that
+    writes a number keeps it and never gives it to another layer. Empty when the plot has no random layer.
+    (`random_state: null` and the word random are refused by the checker and the factory: a seed is a number.)
+    """
+    out = []
+    for index, layer in enumerate(layers or []):
+        if not _is_random_layer(layer):
+            continue
+        name = layer.get("name") or ""
+        written = _written_seed(layer)
+        if audit_pin is not None:
+            out.append(LayerSeed(index, name, _as_seed(audit_pin), "audit"))
+        elif written is _NO_NUMBER and recipe_default is not None:
+            out.append(LayerSeed(index, name, _as_seed(recipe_default), "recipe default"))
+        elif written is _NO_NUMBER:
+            out.append(LayerSeed(index, name, default, "default"))
+        else:
+            out.append(LayerSeed(index, name, written, "recipe"))
+    return tuple(out)
+
+
 def _dedupe_layers(layers: list[dict]) -> list[dict]:
     """Deduplicate layers by (kind, target) keeping LAST occurrence.
 
@@ -141,11 +309,19 @@ def _dedupe_layers(layers: list[dict]) -> list[dict]:
             key_to_last_idx[key] = i
 
     # Pass 2: keep layers that have no dedup key OR are the last for their key.
-    return [
+    kept = [
         layer for i, layer in enumerate(layers)
         if _layer_dedup_key(layer) is None
         or key_to_last_idx[_layer_dedup_key(layer)] == i
     ]
+    # plotnine drops what was set before when a complete theme is added, so a partial theme setting that came first would be lost:
+    # the complete theme goes before the first partial one.
+    complete = next((i for i, layer in enumerate(kept) if _layer_dedup_key(layer) == ("theme", None)), None)
+    first_partial = next((i for i, layer in enumerate(kept)
+                          if layer.get("name", "").startswith("theme_") and is_partial_theme(layer["name"])), None)
+    if complete is not None and first_partial is not None and complete > first_partial:
+        kept.insert(first_partial, kept.pop(complete))
+    return kept
 
 
 # ---------------------------------------------------------------------------
@@ -174,8 +350,8 @@ def normalise_plot_spec(raw_spec: dict) -> dict:
             "'layers:' and all aesthetics under 'mapping:'.",
             tip=(
                 f"Replace 'factory_id: {factory_id}' with the appropriate geom layer "
-                "in 'layers:'. Run 'assets/scripts/migrate_plot_specs.py --apply' "
-                "for automatic migration of all plot specs."
+                "in 'layers:' (for example '- name: geom_bar') and write the aesthetics "
+                "under 'mapping:'. This is written by hand: no script converts it."
             ),
         )
     flat_aes_found = sorted(_LEGACY_FLAT_AES & raw_spec.keys())
@@ -186,8 +362,7 @@ def normalise_plot_spec(raw_spec: dict) -> dict:
             "a 'mapping:' block.",
             tip=(
                 "Use 'mapping: {x: col_name, fill: col_name}' instead of top-level "
-                "'x: col_name, fill: col_name'. Run "
-                "'assets/scripts/migrate_plot_specs.py --apply' for automatic migration."
+                "'x: col_name, fill: col_name'. This is written by hand: no script converts it."
             ),
         )
 
@@ -208,7 +383,7 @@ def normalise_plot_spec(raw_spec: dict) -> dict:
 def serialise_plot_spec(canonical: dict) -> dict:
     """Serialise a canonical (normalised) plot spec to a YAML-ready dict.
 
-    The inverse of normalise_plot_spec for BLUEPRINT authoring and manifest emission:
+    The inverse of normalise_plot_spec for BLUEPRINT authoring and data analysis recipe emission:
     - Emits explicit ``mapping:`` (never flat x/y/fill).
     - Emits explicit ``layers:`` (geom is layers[0]).
     - Never emits ``factory_id`` — the canonical form is geom-first.
@@ -238,7 +413,7 @@ def serialise_plot_spec(canonical: dict) -> dict:
         out["layers"] = clean
 
     # scalar optional fields
-    for key in ("theme", "facet_by", "palette", "title"):
+    for key in ("theme", "facet_by", "palette"):
         val = canonical.get(key)
         if val:
             out[key] = val
@@ -257,6 +432,36 @@ def serialise_plot_spec(canonical: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Default axis and legend titles (D-0892)
+# ---------------------------------------------------------------------------
+
+# The aesthetics that have an axis or a legend title. `group`, `label`, `sample` and the interval ends (ymin, ymax, xend ...) have none.
+TITLED_AESTHETICS = ("x", "y", "color", "colour", "fill", "size", "shape", "alpha", "linetype", "stroke")
+
+
+def default_titles(mapping: dict) -> dict:
+    """`{aesthetic: title}` for each mapped aesthetic whose readable title differs from the column name (D-0892).
+
+    When a recipe writes no title for an axis or a legend, plotnine shows the column name as it is ("mean_resistance"); the factory
+    shows the column name with its underscores written as spaces ("mean resistance"), the same rule as `utils.display_names`. Only TITLES
+    change: tick values, legend entries and facet labels are data and are never rewritten, and the names of the columns are not touched.
+    A title the author writes (a `labs`, `xlab`, `ylab` or `ggtitle` layer, a scale `name`, a guide `title`, the spec's `labels` block)
+    always wins: `VizFactory.render` applies these defaults first and everything the author writes comes after them.
+    A column whose name holds no underscore needs no entry: plotnine already shows its name. A mapping value that is not text is left alone.
+    """
+    from utils.display_names import readable_name
+    titles: dict = {}
+    for aesthetic in TITLED_AESTHETICS:
+        column = mapping.get(aesthetic)
+        if not isinstance(column, str):
+            continue
+        title = readable_name(None, column)
+        if title != column:
+            titles[aesthetic] = title
+    return titles
+
+
+# ---------------------------------------------------------------------------
 # L3 — Optimisation layer
 # ---------------------------------------------------------------------------
 
@@ -267,8 +472,7 @@ def compute_optimisation_layer(
 ) -> list[dict]:
     """Compute visual-only L3 optimisation layers from data characteristics.
 
-    Currently implements axis text auto-adjustment (same logic as the legacy
-    _auto_adjust_axis_labels() in viz_factory.py — preserved verbatim).
+    Currently implements the axis text auto-adjustment (size, rotation and alignment of the tick text; never a title).
 
     Returns a list of element_text layer dicts.  These are positioned at L3
     and will be overridden by any matching L4/L5 element_text layers via dedup.
@@ -365,7 +569,7 @@ def resolve_plot_config(
     raw_spec : dict
         The plot spec from analysis_groups.<grp>.plots.<id>.spec (L4).
     plot_defaults : dict
-        Manifest-level plot_defaults block (L2).
+        Data analysis recipe-level plot_defaults block (L2).
     df_collected : pd.DataFrame | None
         Materialised DataFrame used by the L3 optimisation layer.
         Pass None to skip optimisation (testing / headless contexts).
@@ -376,7 +580,7 @@ def resolve_plot_config(
     -------
     dict with keys:
       mapping, layers, theme, facet_by, palette, palette_scope,
-      labels, guides, filters, title, element_text,
+      labels, guides, filters, element_text,
       _provenance, _unknown_plot_defaults_keys, _l5_mutex_warn
 
     The `_provenance` dict maps config keys → "L1".."L5".
@@ -396,15 +600,25 @@ def resolve_plot_config(
     seed: dict = copy.deepcopy(_BUILTIN_DEFAULTS)
     for layer in _L1_LAYERS:
         all_layers.append(copy.deepcopy(layer))
-    for key in ("mapping", "palette", "facet_by", "title",
-                "labels", "guides", "filters", "theme"):
+    for key in ("mapping", "palette", "facet_by",
+                "labels", "guides", "filters"):
         provenance[key] = "L1"
+    # the theme is not an app default: the plot is drawn with plotnine's own unless a recipe writes one (D-0258)
+    provenance["theme"] = "plotnine"
 
     # ── L2: plot_defaults ────────────────────────────────────────────────────
     for key, val in (plot_defaults or {}).items():
+        if key in _REMOVED_PLOT_DEFAULTS_KEYS:
+            # WHY: the checker refuses these keys, so HOME never gets here; a script or Blueprint's preview can. They did
+            # nothing for the picture, and ignoring one would let a recipe look as if it set a font or a legend.
+            raise VisualizationError(
+                f"plot_defaults.{key} was removed from the recipe format: the key did nothing (D-0242).",
+                tip=("Remove the key. Set the font, the legend and the panel spacing with a theme layer, for example "
+                     "layers: [{name: theme_bw, params: {legend_position: bottom}}]; the axis text of the app is changed "
+                     "per axis with an element_text layer."))
         if key == "layers":
-            for layer in (val or []):
-                all_layers.append({**layer, "_tier": "L2"})
+            for number, layer in enumerate(val or [], start=1):
+                all_layers.append({**layer, "_tier": "L2", "_layer_no": number})
         elif key == "palette":
             seed["palette"] = val
             provenance["palette"] = "L2"
@@ -426,6 +640,16 @@ def resolve_plot_config(
     # ── L4: Plot spec ────────────────────────────────────────────────────────
     spec = normalise_plot_spec(raw_spec)
 
+    # WHY: `facet_by` inside `mapping:` is the documented spelling (rules_data_analysis_recipe_structure.md
+    # section 8; the Blueprint mapping form writes it there). Plotnine has no such aesthetic and ignores it
+    # silently, so without this the plot got no panels (issue #65). A spec-level `facet_by` wins over it.
+    if isinstance(spec.get("mapping"), dict) and "facet_by" in spec["mapping"]:
+        mapping = dict(spec["mapping"])
+        facet_from_mapping = mapping.pop("facet_by")
+        spec = {**spec, "mapping": mapping}
+        if facet_from_mapping and not spec.get("facet_by"):
+            spec["facet_by"] = facet_from_mapping
+
     # Mapping
     if spec.get("mapping"):
         seed["mapping"] = spec["mapping"]
@@ -446,14 +670,9 @@ def resolve_plot_config(
         seed["filters"] = list(spec["filters"])
         provenance["filters"] = "L4"
 
-    # labels (merge: spec labels win; flat title fills in if missing)
+    # labels: the flat `labels` block of the plot. The figure title is not seeded from anywhere: it comes only from a
+    # labs layer (D-0253).
     labels = dict(spec.get("labels", {}))
-    title = spec.get("title")
-    if title:
-        seed["title"] = title
-        provenance["title"] = "L4"
-        if "title" not in labels:
-            labels["title"] = title
     if labels:
         seed["labels"] = labels
         provenance["labels"] = "L4"
@@ -469,8 +688,9 @@ def resolve_plot_config(
         provenance["theme"] = "L4"
 
     # spec layers
-    for layer in spec.get("layers", []):
-        all_layers.append({**layer, "_tier": "L4"})
+    for number, layer in enumerate(spec.get("layers", []), start=1):
+        # `_layer_no` is the position in the author's list, so an error names the layer the author wrote
+        all_layers.append({**layer, "_tier": "L4", "_layer_no": number})
 
     # facet_by flat key → inject facet_wrap if no explicit facet_ layer in spec
     if spec.get("facet_by") and not any(
@@ -522,14 +742,22 @@ def resolve_plot_config(
             seed["_l5_geom_overrides"] = geom_overrides
             provenance["_l5_geom_overrides"] = "L5"
 
+        # random_state (issue #39/ADR-097 decision 2): pin or reshuffle the seed for every
+        # jitter-capable layer this plot has, overriding whatever the recipe itself set.
+        # Mutates the already-appended L1-L4 layers in place, before dedup — a plot with no
+        # jitter at all simply has no layer to match, so this is a no-op for it.
+        if "random_state" in override:
+            apply_pin_to_layers(all_layers, override["random_state"])
+            provenance["random_state"] = "L5"
+
     # ── Deduplicate layers ───────────────────────────────────────────────────
     seed["layers"] = _dedupe_layers(all_layers)
 
     # ── Derive convenience fields from resolved layers ───────────────────────
-    # theme: name of the surviving theme_* layer (or L1 fallback)
-    resolved_theme = _BUILTIN_DEFAULTS["theme"]
+    # theme: name of the surviving complete theme_* layer, or plotnine's own default when the recipe writes none
+    resolved_theme = PLOTNINE_DEFAULT_THEME
     for layer in reversed(seed["layers"]):
-        if layer.get("name", "").startswith("theme_"):
+        if layer.get("name", "").startswith("theme_") and not is_partial_theme(layer["name"]):
             resolved_theme = layer["name"]
             break
     seed["theme"] = resolved_theme

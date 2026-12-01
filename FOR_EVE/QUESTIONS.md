@@ -1,0 +1,105 @@
+# Questions for Eve
+
+Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of that night (commit 538f9053). Earlier refreshes are in git.
+
+**Rules (short).**
+- A question is listed here only when the ledger (`.claude/knowledge/decision_ledger.md`) does not answer it. Search the ledger first and name the lines checked.
+- Only Eve decides. Until she answers, the build goes on with the recommendation, marked PROVISIONAL.
+- When Eve is answering, no agent writes in this file. Agents write here only after she says she is done.
+- Her answers go to the ledger. They never stay only here.
+
+## Open questions
+
+### 1. Deleting a session and the stored files of other recipes
+- **What.** Stored tables are shared by recipes and sessions. Opening one recipe can delete a stored file another recipe needs, so it is built again. Nothing is mixed up, but the file is lost. Her note of 2026-12-01 asks whether a session should delete only its own files.
+- **Options.** a. A session deletes only the stored files that no other session or recipe uses (her proposal). b. Delete as today, with a warning only.
+- **Recommendation.** a.
+- **Ledger checked.** D-0914 (the note on deletion is OPEN), D-0771, D-0923.
+
+@eve:
+
+### 2. Names and numbers of the session register (PROVISIONAL)
+- **What.** Builder's choices, nothing waits for them: logs folder `SPARMVET-VIZ_APP/logs/id_logs/`; stored data folder `data_hashed/`; session id `s_<date>T<time>_<6 hex>`; default label at most 120 characters; growth notices (app folder above 1 GB, strong above 5 GB; sessions above 30, strong above 100; a sentence for sessions unused for 6 months when they use more than 100 MB); a stale disk does not refuse an add; concurrent writes retry 3 times.
+- **Recommendation.** Keep as built.
+- **Ledger checked.** D-0748 (logs place), D-0823, D-0824.
+
+@eve:
+
+### 3. Gallery after HOME (D-0580)
+- **What.** The Gallery text review runs before the demo, in parallel with HOME. Each changed text is shown to you first (D-0895).
+- **Question.** Is that fine?
+- **Ledger checked.** D-0580, D-0895.
+
+@eve:
+
+### 4. Times written by the app
+- **What.** Every time the app writes (session, export, audit log) is now local time with its offset, for example 2026-12-01T21:05:00+01:00. No decision named the form. Built on the branch task/audit-followups.
+- **Question.** Is this form fine?
+- **Ledger checked.** none found.
+
+@eve:
+
+### 5. Small things only you can authorize
+- **What.** `CLAUDE.md`: add the page `.claude/design/home_audit_what_is_true_now.md` to its table (recommended: add). `.aiignore`: one sentence on reading the archive manifest (recommended: add). The 406 dated audit reports under `.claude/logs/` (recommended: leave). UML names, components in both models, the HOME matrix redraws, the merge of two HOME wireframes (recommended: after the demo). Gallery picture changes: one by one, with your yes per example (D-0401, D-0732).
+- **Ledger checked.** D-0401, D-0732.
+
+@eve:
+
+### 6. Limits of the test machine
+- **What.** `.claude/workflows/eve-test-env.md` (2026-11-29): three weights of task; at most one heavy task at a time; start a heavy task only when the load is below 6 and memory is free; the headless suite threshold "load below 10" becomes 6.
+- **Options.** a. Confirm. b. Change the numbers. c. Tighten the headless threshold to 6.
+- **Recommendation.** a and c. The coordinator follows the page until you answer (PROVISIONAL).
+- **Ledger checked.** none found.
+
+@eve:
+
+### 7. Test expected-error types (housekeeping)
+- **What.** Four tests whose expected error type is unsure: `app/tests/test_data_import_check.py` (one error type, `IngestionError`, recommended); `app/tests/test_export_ready_button.py` (narrow to the Playwright timeout, recommended); `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py`; `libs/viz_factory/src/viz_factory/scales/__init__.py` (import the module, recommended). Agent housekeeping: the build goes on with the recommendation.
+- **Ledger checked.** none found.
+
+@eve:
+
+## Deferred after 2 - DEMO
+
+One line each: what, the ledger number, the task or the place.
+
+- BLUEPRINT and TEST_LAB are on hold until the BLUEPRINT design (D-0848, D-0846, D-0847). Q-026 (Blueprint lists only the recipes of the app folder; decide with the recipe-places study, D-0394), Q-027 (the button "Add plot wrangling", D-0305), Q-028 (Test Lab uses `sample_id` when the join key is empty; recommendation b).
+- Q-017 b, several chosen places shown: D-0804, D-0890 (HOME-CHOSEN-SEVERAL-1).
+- Q-017 f, accordion per tier place in the right panel: D-0807 (HOME-PLACE-ACCORDION-1).
+- Q-017 l, short tag "= A + B + meta" for a joined table: D-0813 (HOME-JOIN-TAG-1).
+- Q-017 u, the removal marked in the audit log and the renames of the audit files: D-0817, D-0823 (HOME-AUDIT-LOG-MARK-1).
+- Q-018 j, one sentence for values computed earlier in the tier: D-0820 (HOME-VALUE-SENTENCE-1).
+- Q-018 k, one sentence for a removal after head, sample or unique: D-0821 (HOME-REMOVAL-AFTER-HEAD-1).
+- Q-018 e follow-up: a full join followed by "remove from all" and the study of full joins: D-0844, D-0887, D-0897 (H-2, a study first; maybe after the demo).
+- Q-019, release versioning and a format number for export bundles: D-0824 (RELEASE-FORMAT-NUMBER-1).
+- Q-020, the taxonomy study and the axes: D-0830, D-0858 (GALLERY-AXES-STUDY-1).
+- Q-021, chart type words: D-0831 (GALLERY-CHART-TYPE-1).
+- Q-024, the index file for a read-only folder and its test: D-0834 (GALLERY-INDEX-FILE-TEST-1).
+- Q-034, the tag on an earlier session whose data was changed by hand: D-0826 (HOME-TAG-EARLIER-SESSION-1).
+- Every session restorable, a session on the recipe's own data: D-0836 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY).
+- Q-044, HOME reopens the last session by itself after a reload: D-0849 (after the demo).
+- Source table read-only from the lineage: D-0842 (after the demo; built earlier if the work finishes earlier, D-0860).
+- Plots as a place that is not selectable yet: D-0853.
+- A legend in "Path of the data": D-0854 (the legend itself is built, D-0916).
+- Better selecting and showing on the lineage map: D-0855; the Show buttons stay for the demo: D-0868.
+- Engine specificity and the Gallery engine choice: D-0856; BLUEPRINT engine specificity and its study: D-0857.
+- The colour meaning and symbols of the lineage map, reviewed after the demo: D-0862.
+- Virulence genes (Q-043 d): D-0797.
+- D-3 publishing the demo data: her fork first, then the Norwegian Veterinary Institute, public afterwards: D-0912.
+- D-4 contributing guide, issue templates and tests: D-0913.
+- Q-020 and Q-021 (Gallery axes and chart type words): D-0830, D-0831.
+- Q-049 and D-0878: a column drop at the table, the wording of the chooser; the drop at T1 and T2 is built before the demo, the rest after.
+
+## Answered index
+
+One line per answer, newest first. Her words are in git and in the ledger.
+
+- 2026-12-01 night: unique recipe id, option a now, option b planned (D-0923, D-0924); red places are editable (D-0925); hover and keyboard focus get an outline (D-0926); column drop refused when a later step or plot reads the column (D-0927, replaces in part D-0371).
+- 2026-12-01 evening: H-10 recipe id in the stored file name kept, unique id needed (D-0914); range line must never say something false, cause open as a task (D-0915); lineage map legend, colours and layout (D-0916); Gallery info view like HOME info, the field list open (D-0917); virulence per-sample form in the bar plot's own tier 3 (D-0918); violins trimmed to the real values (D-0919); the same reason at all places, information at deletion (D-0920); lollipop kept, fill colour on the simple box plot (D-0921); ledger history test, option a with a note (D-0922).
+- 2026-12-01: Gallery data and the list of Gallery changes (D-0896 build scope: HOME and GALLERY now, BLUEPRINT and TEST_LAB deferred); read-only source files (D-0898, D-0899); Gallery review examples kept, steps where the data needs them, tags, log2 for MIC box and violin (D-0900 to D-0904); virulence bar plot without colour by gene, genes joined alphabetically, only the 11 APEC/STEC genes (D-0905, D-0906); demo recipes FIG-1 and CGM-1 (D-0907 to D-0910); D-2 two isolate columns (D-0911); D-3 (D-0912); D-4 (D-0913); the H-9 full join study (D-0897); the metadata repeated id refused in the file (D-0888); H-1 audit entry redesign and audit log before the demo (D-0886); H-2 (D-0887); H-3 (D-0888); H-4 virulence count (D-0889); H-5 several places, one at a time to view (D-0890); H-6 withdrawn (D-0891); H-7 Gallery axes and labels (D-0892); H-8 filter form stays in the left panel (D-0893); the logs stay in the app folder (D-0894, Q-039); the testing folder move before the demo (D-0895, Q-050 a); the agents read `USER_DIRECTORY/` read only (D-0882); which extras go before the demo (Q-050 b, built, D-0883); D-0884 and D-0885 (their wording is in the ledger, not re-checked in this pass).
+- 2026-11-30: a Try is a test, never recorded (D-0837); a reason is needed only to Add (D-0838); showing another item keeps the condition and the trial (D-0839); Try disabled with one sentence in three cases (D-0840); the step bar as built until the manual test (D-0841); a source table read-only from the lineage (D-0842); a full join's other key shown red (D-0844); a step that removes no row warns (D-0845); BLUEPRINT and Test Lab rules (D-0846, D-0847, D-0848); reload and session (D-0849); a table shows its plot only when it is its target (D-0850, refines D-0808); the "Table to view" below the plot area and the centred mode control before the demo (D-0851, D-0852, D-0860); the Try sentence (D-0837); a join key drop refused, the reason shown (D-0861); unpivot names plain (D-0862); filters follow the recipe's types (D-0863); the empty column wording (D-0865); the lines follow the data flow (D-0866); the empty plot holder "No plot for this table" (D-0867); a table with no plot can be shown (D-0877); a column drop at T1 and T2 (D-0878); the build timeline (D-0879); the testing layout (D-0870 to D-0876, Q-048); the orders for after the demo (D-0853 to D-0859); the Show buttons (D-0868).
+- 2026-11-28 and 2026-11-29: the hand-copied session folder refused (D-0742); "keep both" on an equal session import refused (D-0743); no hash of a stored file at every read (D-0744); a table with zero rows is valid (D-0745); both upload refusals lifted (D-0746); exact duplicate rows removed as a visible step (D-0747); the stored file of a plot belongs to its recipe (D-0771, replaces D-0534); exploration filters cleared when the data choice changes (D-0772); a metadata table no join uses refused in HOME (D-0773); date and time comparisons kept (D-0774); a duplicated id in the metadata refused at the data check (D-0775); samples with no hit get a line (D-0776, D-0777); the no-hit wording and the counts (D-0787 to D-0794, D-0801); the ledger of the export re-runs the checks of Add (D-0784); one ordered list of a table's steps (D-0779); a column drop at every tier with a warning (D-0781); the reason box and Add (D-0778 to D-0780, D-0782, D-0783, D-0790); the audit log and the session names (D-0785, D-0823); the logs in the app folder (D-0748); the parked session (D-0786, D-0825); the three parked branches (D-0749); the rows that look doubled after a join (D-0757, D-0758); the VirulenceFinder step removed (D-0759); the recipe with a bug and the data checked only when chosen (D-0766 to D-0768, D-0769, D-0770); HOME's Audit flow (D-0802 to D-0817); the lineage walk and the trial (D-0818 to D-0822); the layout of the test data (D-0801); the recipe of the names (D-0827 to D-0829).
+
+## Counts
+
+2026-12-01 night, after D-0927: open questions 7 (items 1 to 7 above); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

@@ -1,7 +1,7 @@
 # The BLUEPRINT Architect
 
-BLUEPRINT is the visual IDE for **building and editing SPARMVET pipeline manifests without
-writing YAML by hand**. Its output is an ordinary manifest file that loads directly into HOME.
+BLUEPRINT is the visual IDE for **building and editing SPARMVET pipeline data analysis recipes without
+writing YAML by hand**. Its output is an ordinary data analysis recipe file that loads directly into HOME.
 
 The whole design rests on one split:
 
@@ -13,7 +13,7 @@ why the AI agent advises rather than edits. Keep it in mind as you read.
 
 This page is the developer/architecture reference — it explains *how* each surface works and
 *why* it was built that way. For the step-by-step "I am a scientist authoring my first
-manifest" guide, see the user guide chapter on manifest authoring.
+data analysis recipe" guide, see the user guide chapter on data analysis recipe authoring.
 
 ---
 
@@ -29,11 +29,11 @@ the value of naming them together is that a new contributor can read one model e
 | **L3 — Data view** | Live Data Glimpse (recomputed on Apply) | ADR-082 |
 | **L4 — Helpers** | AI agent + YAML escape hatch + 20-step undo + node-level branching | ADR-075, ADR-076 |
 
-The capability set is gated by the `blueprint_enabled` persona flag. Two advanced helpers
-carry their own flags: the **editable** YAML escape hatch and any manifest-mutating action
-require `manifest_edit_enabled`; the AI agent requires `blueprint_agent_enabled`. Both child
+The capability set is gated by the `blueprint_enabled` app features flag. Two advanced helpers
+carry their own flags: the **editable** YAML escape hatch and any data analysis recipe-mutating action
+require `data_analysis_recipe_edit_enabled`; the AI agent requires `blueprint_agent_enabled`. Both child
 flags are *fatal-cascade* gated — if `blueprint_enabled` is false but a child flag is true, the
-app refuses to start rather than silently disabling the child (ADR-077). See the persona
+app refuses to start rather than silently disabling the child (ADR-077). See the app features
 chapter for the full flag matrix.
 
 ---
@@ -43,40 +43,17 @@ chapter for the full flag matrix.
 BLUEPRINT implements the "Flight Deck" layout (`rules_ui_dashboard.md §7`): a central vertical
 stack flanked by a navigation sidebar (left) and a logic sidebar (right).
 
-```mermaid
-graph TD
-    subgraph Left["Left Sidebar — Navigation"]
-        Pick["Master Manifest picker + New manifest"]
-        Groups["Groups & Plots inventory"]
-        Meta["Manifest Info (info: block)"]
-        Validate["Validate panel"]
-    end
+::: {.lightbox}
+![UI-BLUEPRINT: the screen, panel by panel, in plain language — redrawn 2026-11-08 to describe
+what a user actually sees, not the code or flag behind each panel (those are in the prose
+below). Source: `docs/UML/app.mdj`, package `BLUEPRINT` (ADR-096 — StarUML trial mode watermarks
+this image; a clean re-export follows once licensed,
+`.claude/design/uml_model_plan.md`).](../UML/diagrams/UI-BLUEPRINT_The_screen.png)
+:::
 
-    subgraph Center["Central Theater (top → bottom)"]
-        Tube["TubeMap DAG (collapsible)"]
-        Plot["Live Visualisation (plot)"]
-        Glimpse["Live Data Glimpse (table)"]
-    end
-
-    subgraph Right["Right Sidebar — Logic"]
-        Stack["Logic Stack — selected node's steps"]
-        Form["8-widget form for the active node"]
-        Agent["AI Agent chat (gated)"]
-    end
-
-    Tube -->|"select a node"| Stack
-    Stack -->|"edit / add"| Form
-    Form -->|"Apply"| Plot
-    Form -->|"Apply"| Glimpse
-
-    style Tube fill:#f8f9fa,stroke:#345beb
-    style Plot fill:#ffffff,stroke:#10a395
-    style Glimpse fill:#ffffff,stroke:#10a395
-```
-
-- **TubeMap (L1):** the manifest rendered as a directed graph — data schemas feed joins, joins
+- **TubeMap (L1):** the data analysis recipe rendered as a directed graph — data schemas feed joins, joins
   feed plots. It is the primary navigation surface and is collapsible to reclaim vertical space.
-  Rendered from `BlueprintMapper (blueprint_mapper.py)` via `ManifestNavigator (manifest_navigator.py)`.
+  Rendered from `BlueprintMapper (blueprint_mapper.py)` via `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)`.
 - **Central stack:** TubeMap on top, the live plot in the middle, the live Data Glimpse at the
   bottom. The plot and glimpse recompute **on Apply** (not continuously — see §4).
 - **Right sidebar (L2/L4):** when you select a node in the TubeMap, the right sidebar shows that
@@ -89,28 +66,28 @@ graph TD
 
 The end-to-end flow for editing an existing pipeline:
 
-```mermaid
-graph LR
-    A["Open manifest<br/>(picker) or<br/>Create new"] --> B["TubeMap renders<br/>the DAG"]
-    B --> C["Select a node"]
-    C --> D["Logic stack +<br/>form open (right)"]
-    D --> E["Add / edit step<br/>via 8-widget form"]
-    E --> F["Apply<br/>(schema propagates,<br/>plot + glimpse recompute)"]
-    F --> G["Save to disk<br/>or Download bundle"]
+1. **Open** a data analysis recipe (picker) or **create** a new one.
+2. The **TubeMap** renders the DAG.
+3. **Select a node** — the logic stack and its form open on the right.
+4. **Add or edit a step** via the 8-widget form.
+5. **Apply** — the schema propagates, the plot and glimpse recompute.
+6. **Save** to disk, or download the bundle.
 
-    style A fill:#f8f9fa,stroke:#345beb
-    style F fill:#fff3cd,stroke:#e0a800
-    style G fill:#e6f7f5,stroke:#10a395
-```
+::: {.lightbox}
+![UC-BLUEPRINT: what a user can do, and under which flag — updated 2026-11-08 to add branching
+(ADR-082 §Q3), which the screen diagram above already showed but this one was missing. Source:
+`docs/UML/app.mdj`, package `BLUEPRINT` (ADR-096 — StarUML trial mode watermarks this image; a
+clean re-export follows once licensed).](../UML/diagrams/UC-BLUEPRINT_What_a_user_does.png)
+:::
 
 ### Open or create
 
-- **Open existing:** pick a manifest from the Master Manifest selector; the TubeMap renders the
+- **Open existing:** pick a data analysis recipe from the Master data analysis recipe selector; the TubeMap renders the
   full DAG. (Functionality #1, DONE.)
-- **Create new:** the "New manifest" button opens a modal (slug / name / description / author),
+- **Create new:** the "New data analysis recipe" button opens a modal (slug / name / description / author),
   validates the slug is snake_case, and writes a minimal YAML stub
-  (`info:` / `data_schemas` / `join_manifests` / `analysis_groups`) to
-  `config/manifests/pipelines/{slug}.yaml`, then selects it. (BP-NEW-1.)
+  (`info:` / `data_schemas` / `joins` / `analysis_groups`) to
+  `config/data_analysis_recipes/pipelines/{slug}.yaml`, then selects it. (BP-NEW-1.)
 
 ### Select a node and fill its form
 
@@ -131,6 +108,8 @@ The 8-widget vocabulary (ADR-075 §2):
 | `string` | Free text |
 | `color` | A colour aesthetic binding (map-to-column vs literal) |
 | `column_or_literal` | Map to a column OR set a literal value — the ggplot/plotnine distinction |
+| `list` | A list, typed as one line of YAML (`[a, b]`); saved as a list, not as text |
+| `mapping` | A mapping, typed as one line of YAML (`{old: new}`); saved as a mapping, not as text |
 
 The **Add node** picker is searchable by tags/label and filtered by `context` so it only offers
 actions valid at the selected insertion point. The `context` tag enforces DAG validity at
@@ -157,16 +136,17 @@ workspaces share one mental model.
 Apply does **not** touch disk. Two separate actions persist:
 
 - **Save** (`btn_save_internal`) writes the currently-loaded component file in its native shape:
-  a plot spec serialises to `mapping:` + `layers:`; wrangling nodes route back to their source
-  tier (`tier1` / `tier2`). Save requires the component to have been loaded **from a file** —
+  a plot entry serialises to its own keys (`mapping:`, `layers:` and the others; there is no `spec:` key); step nodes route back to their source
+  tier file (`tier1` / `tier2`, each a mapping with `steps`). Save requires the component to have been loaded **from a file** —
   inline components must be edited via the YAML escape hatch (BP-PLOT-COMMIT-1).
-- **Download** (`btn_download_manifest`) emits the full multi-file manifest as a zip bundle —
+- **Download** (`btn_download_data_analysis_recipe`) emits the full multi-file data analysis recipe as a zip bundle —
   the master plus its mirrored `basename/` fragment tree.
 
 ::: {.callout-important}
 ### BLUEPRINT never writes Tier 3
-BLUEPRINT authors `input_fields`, `wrangling.tier1`, `wrangling.tier2`, `join_manifests`,
-`output_fields` / `final_contract`, `analysis_groups`, and plot specs. It **never** writes T3
+BLUEPRINT authors `input_fields`, `tier1`, `tier2`, `joins`,
+`analysis_groups`, and plot entries (there is no `output_fields` / `final_contract` any more:
+the published columns are the last step of a join's `tier1`). It **never** writes T3
 audit nodes (filters, exclusions, column drops, aesthetic overrides) — those are authored
 exclusively in HOME by the analyst (ADR-082 §4). An earlier bug dumped the logic stack into
 `wrangling.tier3` and wiped tier1/tier2; it was fixed in BP-PLOT-COMMIT-1. This boundary is a
@@ -181,27 +161,22 @@ Branching is the most misunderstood BLUEPRINT feature, so it gets the most detai
 
 ### What a branch *is*
 
-A "branch" in the manifest sense is a **lineage bifurcation at a chosen node** (ADR-082 Q3,
+A "branch" in the data analysis recipe sense is a **lineage bifurcation at a chosen node** (ADR-082 Q3,
 LOCKED). You pick a node; everything **upstream of it stays shared**, and a new **divergent
 downstream** is created. This is the *Bifurcation Point Rule* from `rules_data_engine.md` made
 interactive.
 
-```mermaid
-graph TD
-    Raw["Raw source + input_fields<br/>(SHARED)"] --> Trunk["Tier 1 anchor<br/>materialised once<br/>(sink_parquet)"]
-    Trunk -->|"scan_parquet — no recompute"| BranchA["Summary<br/>(original downstream)"]
-    Trunk -->|"scan_parquet — no recompute"| BranchB["Summary_quality<br/>(new divergent downstream)"]
-
-    style Raw fill:#f8f9fa,stroke:#345beb
-    style Trunk fill:#eef0fb,stroke:#345beb
-    style BranchA fill:#ffffff,stroke:#10a395
-    style BranchB fill:#fff3cd,stroke:#e0a800
-```
+| Stage | What happens |
+|---|---|
+| Raw source + `input_fields` | **Shared** by every branch |
+| Tier 1 anchor | Materialised **once** (`sink_parquet`) |
+| `Summary` (original downstream) | Reads the anchor via `scan_parquet` — no recompute |
+| `Summary_quality` (new divergent downstream) | Also reads the anchor via `scan_parquet` — no recompute |
 
 The canonical example is the `Summary` / `Summary_quality` pattern: both share the same
-`source` and `input_fields`, then diverge in their `wrangling` and `output_fields`. Physically,
-the branch is a new `!include` fragment wired into the master manifest — the same
-fragment-per-component structure the manifest already uses.
+`source` and `input_fields`, then diverge in their tiers. Physically,
+the branch is a new `!include` fragment wired into the master data analysis recipe — the same
+fragment-per-component structure the data analysis recipe already uses.
 
 The runtime payoff: the shared upstream Tier 1 anchor is materialised **once** via
 `sink_parquet`; both branches read it via `scan_parquet`. **No recompute** for the shared
@@ -234,19 +209,19 @@ prefilled from the original:
 
 | Branch role | Shared (by reference / inline copy) | Divergent (new, empty) |
 |---|---|---|
-| `data_schema` | `source` (copied inline), `input_fields` (`!include` reused) | `wrangling` → `tier1: []` / `tier2: []`; `output_fields` → `{}` |
-| `join` (assembly) | `ingredients` (copied inline) | `recipe` → `[]`; `output_fields` → `{}` |
-| `plot` (leaf) | `target_dataset` (carried inside the copied spec) | a **copy** of the original spec (see below) |
+| `data_schema` | `source`, `null_values`, `strip` (copied inline), `input_fields` (`!include` reused) | a new tier 1 file (`steps: []`) |
+| `join` (assembly) | `ingredients` (copied inline) | a new tier 1 file (`steps: []`) |
+| `plot` (leaf) | `target_dataset` (carried inside the copied entry) | a **copy** of the original entry in its own file, with the branch name as `ui_label` (see below) |
 
 The empty seed is deliberate and matches the Tier-1-shared / Tier-2-diverges mental model: the
 shared trunk is what you keep; the divergent tail is what you are about to author differently.
 A prefilled copy would imply "tweak from here," which is the wrong frame — if you wanted a tweak
 you would edit the original, not branch it. The canonical `Summary_quality` fragment is itself
-empty-wrangling with its own `output_fields`, so the seed matches the established pattern.
+an empty tier 1, so the seed matches the established pattern.
 
-**Plots are the exception.** A plot is a leaf — the whole spec *is* the branch unit, and an
-empty plot cannot render. So a plot branch seeds a **copy** of the original spec under the new
-ID. (See `generate_branch_plan` in `ManifestNavigator (manifest_navigator.py)`.)
+**Plots are the exception.** A plot is a leaf — the whole entry *is* the branch unit, and an
+empty plot cannot render. So a plot branch seeds a **copy** of the original entry under the new
+ID. (See `generate_branch_plan` in `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)`.)
 
 ### Why text-level insertion (not a YAML round-trip)
 
@@ -265,9 +240,9 @@ The write path (`_write_branch_plan` in `blueprint_handlers.py`) is defensive:
    touching the master on disk.
 3. It **rolls back** any fragment files it created if the master write then fails.
 
-So a failed branch never leaves the manifest half-written.
+So a failed branch never leaves the data analysis recipe half-written.
 
-> **Not branching:** duplicating an *entire* manifest is a separate, rare path — used only when
+> **Not branching:** duplicating an *entire* data analysis recipe is a separate, rare path — used only when
 > adding genuinely new data, where you usually start from a boilerplate template instead. That is
 > tracked separately (BP-DUPLICATE-1, deferred) and is not what the Branch panel does.
 
@@ -281,21 +256,7 @@ scalars (`theme`, `facet_by`, `palette`, `target_dataset`), `labels`, `guides`, 
 passthrough for gallery taxonomy / author notes.
 
 ```yaml
-spec:
-  target_dataset: AMR_Profile_Joint
-  mapping:
-    x: Year
-    fill: Multiresistant
-    facet_by: Country
-  theme: theme_light
-  layers:
-    - name: geom_bar
-      params: {}
-    - name: position_dodge
-      params: {}
-    - name: labs
-      params:
-        title: "Multi-Resistance by Country"
+{{< include ../../config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml >}}
 ```
 
 ### Why `factory_id` was removed cleanly
@@ -314,13 +275,13 @@ so they cannot drift — BLUEPRINT serialises the very model the renderer normal
 layer, never as a stored key.
 
 Encountering a removed key is now a **loud, actionable failure**, not silent sugar:
-`normalise_plot_spec` raises `VisualizationError` with migration instructions pointing at
-`assets/scripts/migrate_plot_specs.py --apply`.
+`normalise_plot_spec` raises `VisualizationError` that says what to write instead: an
+explicit `geom_*` layer in `layers:` and the aesthetics under `mapping:`, by hand (no script converts it).
 
 ::: {.callout-note}
 ### The render cascade
 At render time, plot configuration resolves through a five-tier priority cascade
-(`plot_config_cascade.md`): L1 built-ins < L2 manifest `plot_defaults` < L3 optimisation < L4
+(`plot_config_cascade.md`): L1 built-ins < L2 data analysis recipe `plot_defaults` < L3 optimisation < L4
 the plot spec (BLUEPRINT's output) < L5 HOME's session-only `aesthetic_override`. BLUEPRINT
 owns L4; HOME owns L5. Both work because they meet at the same canonical model.
 :::
@@ -336,15 +297,14 @@ Authoring a join is not a generic action form — joins get a **dedicated Joint 
 The pure logic lives in `JoinDesigner (join_designer.py)` (no Shiny, no polars — the handler
 materialises each ingredient via the orchestrator and passes plain Python rows in):
 
-- **`compute_key_match`** computes real key-overlap statistics — matched / left-only / right-only
-  counts, match rate, and a sample of unmatched keys. Crucially, the overlap is computed on
-  **String-cast** keys, mirroring exactly how `DataAssembler (data_assembler.py)` joins. So the
-  preview reflects what the assembler will actually match, including the classic trap where
-  `Float64` `2022.0` fails to match `Int64` `2022`.
-- A **dtype family check** is shown as an *advisory* (not a hard gate): because the assembler
-  casts keys to String, cross-family joins technically run, but the advisory warns when raw
-  values are unlikely to align.
-- **`build_join_step`** emits a canonical `join` recipe step. Symmetric keys (left == right)
+- **`check_join_keys`** gives the same verdict as the build (the check of `DataAssembler (data_assembler.py)`):
+  keys keep the types the tables declare, nothing is cast. It refuses unequal key lists, a missing key
+  column and keys of different types, and returns the problem and the fix in plain words.
+- **`compute_key_match`** runs only when the verdict is ok. It computes real key-overlap statistics (matched /
+  left-only / right-only counts, match rate, and a sample of unmatched keys) on the keys as they are.
+  A type difference is therefore a refusal, never an advisory: the fix is to declare the same type in
+  `input_fields` of both tables.
+- **`build_join_step`** emits a canonical `join` step. Symmetric keys (left == right)
   emit `on`; differing keys emit `left_on` / `right_on`. A single key emits a scalar; composite
   keys emit a list. Join strategies offered: `inner`, `left`, `outer`, `semi`, `anti`, `cross`.
 
@@ -355,7 +315,7 @@ Applying a join is audit-gated on a justification comment, like every other node
 The symmetric join key is the string `"on"`, which is a YAML reserved word — unquoted `on:`
 reloads as the boolean `True`. The save path must quote it (`'on':`). `parse_join_step` defends
 against the trap by looking up both `"on"` and `True`, and `DataAssembler` has a matching
-fallback (`rules_manifest_structure.md §7`). Always quote `on` in hand-authored manifests.
+fallback (`rules_data_analysis_recipe_structure.md §7`). Always quote `on` in hand-authored data analysis recipes.
 :::
 
 ---
@@ -363,14 +323,14 @@ fallback (`rules_manifest_structure.md §7`). Always quote `on` in hand-authored
 ## 7. The AI Agent (MVP-1 — advise-only)
 
 The BLUEPRINT right sidebar can host a conversational AI helper to lower the expertise floor for
-first-time manifest authors (ADR-076). It is gated by `blueprint_agent_enabled` and currently
-enabled for the `developer` and `qa` personas only — a deliberate first rollout before exposing
-it to scientist personas.
+first-time data analysis recipe authors (ADR-076). It is gated by `blueprint_agent_enabled` and currently
+enabled for the `developer` and `qa` app features files only — a deliberate first rollout before exposing
+it to scientist app features files.
 
 ::: {.callout-important}
 ### MVP-1 is read-only and advises only
 The shipped MVP-1 (`adr076_mvp.md`) is a **single read-only conversational loop**. It does
-**not** modify the manifest. The `propose_manifest_diff` tool, the diff preview, and the
+**not** modify the data analysis recipe. The `propose_data_analysis_recipe_diff` tool, the diff preview, and the
 Apply/Reject gate described in the full ADR-076 are **deferred to MVP-2**. The agent's role today
 is to interview, inspect, and advise — never to edit. On an ill-advised choice it opens a
 Socratic discussion ("is there a better solution? why do you want this?") rather than refusing
@@ -386,7 +346,7 @@ What MVP-1 actually ships:
   `claude_api` and `local` backends are designed but deferred.
 - **Three read-only tools** (`agent_tools.py`): `get_available_actions`,
   `get_available_components`, `get_field_contract`. Each wraps an existing registry or
-  `ManifestNavigator` call and returns `{"status": "ok"/"error", ...}` — they never raise.
+  `DataAnalysisRecipeNavigator` call and returns `{"status": "ok"/"error", ...}` — they never raise.
 - **Tool-call protocol** (`agent_tool_parser.py`): the agent emits structured calls inside HTML
   comment markers (`<!-- AGENT_TOOL_CALL -->` … `<!-- /AGENT_TOOL_CALL -->`); the parser extracts
   and validates them. The handler runs a bounded tool-call loop (**max 3 rounds**) per turn to
@@ -404,13 +364,13 @@ What MVP-1 actually ships:
 | Surface | What it does | Task |
 |---|---|---|
 | **Groups & Plots inventory** | Sidebar list with create / delete / assign for `analysis_groups` and their plots. CRUD lives in `GroupPlotManager (group_plot_manager.py)`, decoupled from the sidebar so a future TubeMap context menu is purely additive. | BP-GROUPS-1 |
-| **Manifest Info** | Form for the manifest `info:` block (description / author / version / tags) — read-only for non-developer personas, editable when `manifest_edit_enabled`. Writes back preserving `!include` directives. | BP-META-1 |
-| **Validate** | Runs `audit_manifest_coherence.py` as a subprocess and surfaces a PASS/FAIL badge with per-check rows — clean architectural separation, no `sys.path` hacking. | BP-VALIDATE-1 |
+| **Data analysis recipe Info** | Form for the data analysis recipe `info:` block (description / author / version / tags) — read-only for non-developer app features files, editable when `data_analysis_recipe_edit_enabled`. Writes back preserving `!include` directives. | BP-META-1 |
+| **Validate** | Three checks merged into one PASS/FAIL badge with per-check rows (issue #53, 2026-11-10): (1) `validate_data_analysis_recipe()` — the real engine load path (`ConfigManager`, `SystemExit` caught per ADR-094), catching every rule the engine actually raises on: `id` == file name (ADR-092), the tiered-wrangling mandate / flat-list rejection (LEGACY-FLAT-WRANGLING-1), etc.; (2) `audit_data_analysis_recipe_coherence.py` as a subprocess — shape the engine does *not* raise on (unregistered action/component names, join key symmetry, deprecated `factory_id`, ADR-083); (3) `validate_data_analysis_recipe_data` — data vs. declared contract. No single one supersedes the others — a recipe can pass the engine load and still reference a dead action name, or vice versa. | BP-VALIDATE-1 |
 | **Intent comments** | Every node / step / group / plot carries a free-text `comment:` field with a hover tooltip nudging "write your intent — *why*, not what." Stored as a data key, preserved through the form round-trip. | BP-COMMENTS-1 |
-| **YAML escape hatch** | Raw YAML view of the loaded fragment. Read-only for any `blueprint_enabled` persona; editable only when `manifest_edit_enabled`. | BP-ESCAPE-1 |
+| **YAML escape hatch** | Raw YAML view of the loaded fragment. Read-only for any `blueprint_enabled` app features; editable only when `data_analysis_recipe_edit_enabled`. | BP-ESCAPE-1 |
 | **Undo** | 20-step session undo deque for the DAG/logic-stack state. Session-only. | BP-UNDO-1 |
 | **Help** | Resolves an action's documentation from the installed library at runtime via Python `__doc__` (air-gap safe, always matches the installed version). | BP-HELP-1 |
-| **Draft autosave** | Persists the in-progress manifest draft + undo history to disk and restores it on reload/crash, modelled on HOME's ghost-save. SHA256-guarded — a draft is discarded if the manifest changed underneath it. Gated on `automation.ghost_save.enabled`. | BP-AUTOSAVE-1 |
+| **Draft autosave** | Persists the in-progress data analysis recipe draft + undo history to disk and restores it on reload/crash, modelled on HOME's ghost-save. SHA256-guarded — a draft is discarded if the data analysis recipe changed underneath it. Gated on `automation.ghost_save.enabled`. | BP-AUTOSAVE-1 |
 
 ---
 
@@ -418,7 +378,7 @@ What MVP-1 actually ships:
 
 | Concern | Module |
 |---|---|
-| Pure manifest introspection (sibling map, schema registry, lineage, **branch plan**) | `ManifestNavigator (manifest_navigator.py)` in `libs/blueprint_arch/` |
+| Pure data analysis recipe introspection (sibling map, schema registry, lineage, **branch plan**) | `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)` in `libs/blueprint_arch/` |
 | TubeMap DAG generation | `BlueprintMapper (blueprint_mapper.py)` |
 | Form catalog from `ui_schema` | `schema_registry.py` |
 | Join key-match logic + canonical step (de)serialisation | `JoinDesigner (join_designer.py)` |

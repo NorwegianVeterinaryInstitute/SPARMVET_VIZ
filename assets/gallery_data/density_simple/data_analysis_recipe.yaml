@@ -1,0 +1,42 @@
+id: density_simple
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Density Simple
+  description: >-
+    Shows the smooth distribution of a single numeric variable, for several groups drawn over each other with
+    transparent fills.
+  submission_date: '2026-04-10'
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 100 rows and 3 columns (id, growth_index, species).
+    source: {type: local_tsv, path: ./assets/gallery_data/density_simple/example_data.tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      id: {type: String}
+      growth_index: {type: Float64}
+      species: {type: String}
+    tier1: {steps: []}
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      density_simple:
+        ui_label: Density Simple
+        description: >-
+          Drawn with geom_density; fill is species, x is growth_index.
+        taxonomy: {family: Distribution, pattern: 1 Numeric, difficulty: Simple, show: distribution, sample_size: medium+}
+        target_dataset: example
+        mapping: {fill: species, x: growth_index}
+        layers:
+          - {name: geom_density, params: {alpha: 0.4}}
+          - name: labs
+            params: {x: Growth index (arbitrary units), y: Density, fill: Species}

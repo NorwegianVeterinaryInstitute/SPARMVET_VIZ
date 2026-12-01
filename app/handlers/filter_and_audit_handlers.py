@@ -1,75 +1,217 @@
 """app/handlers/filter_and_audit_handlers.py
-Filter recipe builder UI + T3 audit promotion + propagation modal.
+The filter builder of the Filters panel (HOME).
 
-Extracted from home_theater.py in Phase 24-D (ADR-051).
+Extracted from home_theater.py in Phase 24-D (ADR-051). FLOW-3 (2026-11-27): the old way of creating an audit step is gone from this file (the pop-up that asked "This plot only / All plots /
+All plots except" and the button "Send to Audit", the button of the lineage panel, the column drop of the old way): a step is created in ONE way, show an item, stage the step here, Try, (mark),
+reason, "Add to audit pipeline" (`trial_handlers.py`, D-0662, D-0663, D-0672). This file builds the CONDITION (the staged rows) and applies it in Exploration. The form is mounted here in both modes; in Audit mode the step bar
+(`step_bar_handlers.py`) names the staged condition and holds the one button Try.
 
 Two-Category Law (ADR-045): this module contains @render.* / @reactive.*
 decorators only. It MUST NOT be imported by non-Shiny contexts.
-
-Why filter UI and T3 audit live in one file:
-    _filter_apply, _col_drop_to_audit, and _handle_propagation_confirm all
-    share the _propagation_scratch reactive.Value and call into the same
-    _open_propagation_modal helper. Splitting would force exposing the
-    scratch state across module boundaries.
 """
 
 from __future__ import annotations
 
 # @deps
-# provides: function:define_filter_audit_server, output:sidebar_filters, output:filter_rows_ui, output:filter_form_ui, output:filter_controls_ui, input:filter_apply, input:filter_send_to_audit
-# consumes: app/modules/session_manager.py (make_recipe_node), app/modules/t3_recipe_engine.py (_op_label), app/src/bootloader.py (is_enabled), shiny
+# provides: function:define_filter_audit_server, function:form_slots (the slots of the one form, mounted by the Filters panel), output:filter_whole_number_ui (D-0376), effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change, slice B), output:sidebar_filters, output:filter_rows_ui, output:filter_form_ui, output:filter_type_ui, output:filter_op_ui, output:filter_value_ui, output:filter_closed_text_ui, output:filter_na_ui, output:filter_na_text_ui, output:filter_controls_ui, input:fb_na, input:filter_apply
+# consumes: app/modules/t3_audit_engine.py (view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-049, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/rules/ui_implementation_contract.md#8
 # @end_deps
 
+import logging
+
 from shiny import reactive, render, ui
 
 from app.src.bootloader import bootloader
-from app.modules.t3_recipe_engine import _op_label
+from app.modules.flush_now import after_flush_then_flush
+from app.modules.t3_audit_engine import (
+    describe_filter, op_choice_label, OP_WORDS, staged_filter_row,
+    CLOSED_CHOICES, closed_phrase, column_type_line, column_types, number_widget_limits, range_line_text, ops_for_column,
+    dialog_value, not_offered_line, between_ends, BetweenIncomplete, value_box_kind, value_choices, value_widget_for, dialog_rows_signature, dialog_schema_signature,
+    column_bounds, column_is_in_frame, refuse_decimal_for_whole_numbers, view_change_notice, compose_date, compose_datetime, compose_duration, compose_time, control_hint, LIST_ON_DEMAND_FROM, list_note,
+)
+from app.modules.audit_view import AUDIT_ERRORS
+from utils.filter_values import UNIT_NS, FilterValueError, kind_of
+from utils.missing_values import dialog_lines, na_choice_texts
+from utils.na_choice import default_na, na_of
+
+_log = logging.getLogger(__name__)
+
+
+def _time_boxes(suffix: str, d: dict):
+    """The three boxes of a time of day: hour, minute, second (the seconds take up to nine digits). `d` holds the defaults.
+
+    PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 3: three number boxes for a time of day (Shiny for Python has no time input).
+    """
+    def box(label, id_, value, **kw):
+        return ui.div(ui.tags.small(label, class_="text-muted"), ui.input_numeric(id_, label=None, value=value, **kw), class_="spv-flex-1")
+    return ui.div(
+        box("hour", f"fb_h{suffix}", d.get("h", 0), min=0, max=23, step=1),
+        box("minute", f"fb_min{suffix}", d.get("min", 0), min=0, max=59, step=1),
+        box("second", f"fb_s{suffix}", d.get("s", 0), min=0, step=1),
+        class_="d-flex gap-1",
+    )
+
+
+# Sends the raw text of every date box of the filter dialog to the server beside the date the widget read (`fb_value_raw`, `fb_value_lo_raw`...):
+# the widget "repairs" free text (today for a partial text, a rolled-over day for 2023-02-30), so `compose_date` reads the text itself, strictly.
+# Registered once per page; it also sends the text at insertion, so a stale value of an earlier box is never compared with a new one.
+_DATE_RAW_SCRIPT = """
+(function () {
+  function send(input) {
+    var box = input.closest('.shiny-date-input');
+    if (box && box.id && window.Shiny && Shiny.setInputValue) Shiny.setInputValue(box.id + '_raw', input.value, {priority: 'event'});
+  }
+  if (!window.__spvDateRaw) {
+    window.__spvDateRaw = true;
+    $(document).on('input change keyup blur changeDate', '.shiny-date-input[id^="fb_value"] input', function () { send(this); });
+  }
+  document.querySelectorAll('.shiny-date-input[id^="fb_value"] input').forEach(send);
+})();
+"""
+
+
+def _date_picker(id_: str, value, empty: bool = False):
+    """A date picker that never chooses a date for the user.
+
+    The widget (bootstrap-datepicker) repairs what is typed: Enter in an empty box chooses the highlighted day (today), and with the
+    default `forceParse` a partial text, a text that is not a date or 2023-02-30 is replaced by another date in the box. Keyboard
+    navigation is off (no Enter that picks a day; the arrow keys of the calendar do not work, typing the date does) and `forceParse` is
+    off (the box keeps what the user typed, so it can be corrected). The raw text is sent to the server (`_DATE_RAW_SCRIPT`) and read
+    strictly by `compose_date`. The calendar stays for the mouse.
+
+    PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 8: keep the calendar and read the typed text strictly (option: a plain text box with the calendar only as a helper).
+    """
+    # `empty` (an end of between): value "" writes an empty initial date; with None the widget fills in today, a date the user did not choose (D-0504)
+    tag = ui.input_date(id_, label=None, value="" if empty else value, format="yyyy-mm-dd")
+    for child in tag.children:
+        if getattr(child, "name", None) == "input":
+            child.attrs["data-date-keyboard-navigation"] = "false"
+            child.attrs["data-date-force-parse"] = "false"
+    return ui.TagList(tag, ui.tags.script(ui.HTML(_DATE_RAW_SCRIPT)))
+
+
+# The ends of `between` start empty (D-0504): no default is a value the user chose. The keys are present with None so that the boxes read it.
+_EMPTY_END = {"date": None, "h": None, "min": None, "s": None, "number": None}
+
+
+def _control(kind: str, suffix: str, d: dict):
+    """The control of one value of a date, date and time, time of day or duration; `suffix` is "" (one value), "_lo" or "_hi" (between)."""
+    if kind == "date":
+        return _date_picker(f"fb_value{suffix}", d.get("date"), empty=suffix != "")
+    if kind == "datetime":
+        # PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 5: a date and time is a date picker plus the three boxes of a time.
+        return ui.div(_date_picker(f"fb_value{suffix}", d.get("date"), empty=suffix != ""), _time_boxes(suffix, d))
+    if kind == "time":
+        return _time_boxes(suffix, d)
+    # PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 4: a duration is a number with a choice of 8 units (ns, us, ms, s, min, h, d, w).
+    return ui.div(  # duration: a number and its unit
+        ui.div(ui.input_numeric(f"fb_value{suffix}", label=None, value=d.get("number", 0), step=1), class_="spv-flex-1"),
+        ui.div(ui.input_select(f"fb_unit{suffix}", label=None, choices=list(UNIT_NS), selected=d.get("unit", "s")), class_="spv-flex-1"),
+        class_="d-flex gap-1",
+    )
+
+
+def form_slots() -> list:
+    """The outputs of the ONE form of a condition: the staged rows, the add-row form, the choice for missing values and the buttons. The Filters panel mounts them (in both modes)."""
+    return [
+        ui.output_ui("filter_rows_ui"),
+        ui.output_ui("filter_form_ui"),
+        ui.output_ui("filter_na_ui"),
+        ui.output_ui("filter_na_text_ui"),
+        ui.div(ui.output_ui("filter_controls_ui"), class_="mt-2 px-1"),
+    ]
 
 
 def define_filter_audit_server(input, output, session, *,
                                 applied_filters, _pending_filters,
-                                _propagation_scratch, home_state,
-                                tier_toggle, active_home_subtab,
+                                home_state,
+                                in_audit, data_view, view_source_table, current_view_key, active_home_subtab,
                                 safe_input,
                                 _resolve_active_spec, _resolve_active_lf,
-                                _spec_discrete_axes, _t3_drop_columns,
-                                _all_plot_subtab_ids, _plot_label,
-                                notification_log=None):
-    """Register filter UI + T3 audit propagation handlers.
+                                _spec_discrete_axes, _table_identity,
+                                notification_log=None,
+                                audit_write_ok=None, trial_alive=None):
+    """Register the filter UI (the condition builder, Exploration's Apply, the button Try of Audit mode).
 
     Reactive deps (kwargs) — all shared with home_theater.define_server:
       applied_filters       reactive.Value[list]   — committed transient filters (T1/T2 plot view)
-      _pending_filters      reactive.Value[list]   — staging rows in the add-row form
-      _propagation_scratch  reactive.Value[dict]   — scratch nodes between Apply/Drop and modal confirm
-      home_state            reactive.Value[dict] | None — t3 recipe state, active subtab, etc.
-      tier_toggle           reactive.Value[str]    — "T1"|"T2"|"T3"
+      _pending_filters      reactive.Value[list]   — staging rows in the add-row form (the condition being built)
+      home_state            reactive.Value[dict] | None — audit steps state, active subtab, etc. (read: the form is mounted again when the applied steps change)
+      in_audit()            → bool                 — True in Audit mode: the ONE function of HOME (audit on, interactive, mode "audit"; review F4)
+      current_view_key()    → tuple | None         — `view_key` of the view on screen (None without an open recipe): an exploration filter carries it
+      data_view             reactive.Value[str]    — "SRC"|"T1"|"T2"|"T3": the table the data preview shows (D-0310)
       active_home_subtab    reactive.Value[str]    — current home plot subtab id
     Helpers (kwargs):
       safe_input(input, key, default) → value
     Closures from home_theater.define_server (kwargs):
       _resolve_active_spec(p_id) → spec dict | None
-      _resolve_active_lf(spec)   → LazyFrame
+      view_source_table()        → str | None   — the source table of the Source choice (None for another choice)
+      _resolve_active_lf(spec, tier=None) → LazyFrame — the table of the data choice, or of `tier`
       _spec_discrete_axes(spec)  → (set, set)  — discrete x, discrete y columns
-      _t3_drop_columns()         → list[str]   — committed drop-column targets
-      _all_plot_subtab_ids()     → list[str]   — every "subtab_<plot_id>" id
-      _plot_label(subtab_id)     → str         — human-readable plot label
+      _table_identity(spec, tier) → tuple | None — which stored table the dialog reads (`stored_table_identity`); None when no
+                                    key says which rows it holds (the rows signal is then never equal)
+      audit_write_ok()           → bool — True when the item shown in Audit mode is the Result data (T3) of the plot OPEN (the form then reads the audited table); without it only the data choice counts
+      trial_alive()              → bool — True while a step is being tried (`trial_handlers`): the staged condition is then the trial's condition, so a change of the item shown does NOT clear it
+                                    (a trial may be looked at on every item it reaches); it is cleared, with the usual notice, when the trial ends and the table shown is another one
     """
 
-    def _on_my_view() -> bool:
-        """True when "Data to show" or "Plot to show" is on My view (ADR-086).
+    _in_audit = in_audit   # one function for HOME and these handlers: `home_theater._in_audit`
 
-        Send to Audit is offered whenever the user is judging a filter on My view,
-        in either panel. "CMP" (Compare) has My view on its right pane.
-        """
-        return (
-            tier_toggle.get() == "T3"
-            or safe_input(input, "plot_view", "T2") in ("T3", "CMP")
-        )
+    def _audit_t3_shown() -> bool:
+        """True in Audit mode while the Result data (T3) of the open plot is shown: the table the form reads is then the AUDITED one (the applied steps are in it)."""
+        return _in_audit() and data_view.get() == "T3" and (audit_write_ok is None or audit_write_ok())
 
     from app.modules.notification_utils import make_notifier
     _notify = make_notifier(notification_log)
+
+    def _clear_exploration_filters() -> tuple[int, int]:
+        """The one reset of the exploration filters: empties the staged and the applied list, returns how many rows each held.
+
+        Used by the Reset button and the change of view. Audited steps live elsewhere
+        (home_state) and are never touched here.
+        """
+        n_pending = len(_pending_filters.get())
+        n_applied = len(applied_filters.get())
+        _pending_filters.set([])
+        applied_filters.set([])
+        return n_pending, n_applied
+
+    # WHY: ADR-099 point 1 - exploration filters are cleared on a recipe change; a filter built on recipe A would
+    # silently filter recipe B when it has a column of the same name (found 2026-11-18, switch check).
+    # Slice B (D-0311, D-0178): a filter is built on the table of the view shown, so it is cleared, with a notice, when that table changes:
+    # the data choice, the source table, the table the open plot reads (D-0505, D-0506: the filter belongs to the table, so a plot on the same table
+    # clears nothing), the mode (D-0361; exploration filters do not exist in Audit mode) and the recipe. One view key (`view_key`) says what the view is; the notice names the first cause that changed.
+    # Idempotent guard: only a real change of the key clears; the selector input is re-created when the user returns to
+    # HOME from another space and then reports the same id again, which must not clear anything or notify.
+    _seen_view = {"key": None}
+
+    @reactive.Effect
+    def _clear_filters_on_view_change():
+        rid = safe_input(input, "data_analysis_recipe_id", None)
+        if rid is None:
+            return
+        key = current_view_key()
+        # FLOW-1 (PROVISIONAL, the builder's choice; D-0654 and D-0311 name a condition being BUILT): while a trial exists the staged condition is the trial's, and showing another item to look at
+        # the trial must not clear it (that would end the trial the moment the user looks at what it changed). The effect reads the trial, so it runs again when the trial ends; `_seen_view` is
+        # left alone meanwhile, so the clearing then happens against the view the condition was built on, with the usual notice.
+        if trial_alive is not None and trial_alive():
+            return
+        with reactive.isolate():
+            previous = _seen_view["key"]
+            _seen_view["key"] = key
+            if previous is None or previous == key:
+                return
+            n_pending, n_applied = _clear_exploration_filters()
+            if n_pending or n_applied:
+                # HOME-WALK C: the filters were removed and the notice says so: the form goes back to its start with them (its column, operator and value
+                # would otherwise still name the pick of the removed filters). With nothing to remove the form is kept: a change of view that leaves the
+                # columns as they are keeps what the user is choosing (`test_filter_form_survives_rerender.py`).
+                _form_reset.set(_form_reset.get() + 1)
+            text = view_change_notice(previous, key, n_pending, n_applied)
+            if text:
+                _notify(text, type="warning", duration=10)
 
     @output
     @render.ui
@@ -88,7 +230,7 @@ def define_filter_audit_server(input, output, session, *,
                 )
             )
         # pipeline-exploration-simple: interactivity on but no T3 audit — show disclaimer
-        # Proxy: metadata_ingestion_enabled=false identifies simple/passive-only personas
+        # Proxy: metadata_ingestion_enabled=false identifies simple/passive-only app features files
         disclaimer = None
         if not bootloader.is_enabled("metadata_ingestion_enabled"):
             disclaimer = ui.div(
@@ -97,17 +239,11 @@ def define_filter_audit_server(input, output, session, *,
                     class_="text-warning d-block px-1 mb-1 border-start border-warning ps-2 spv-text-xs"
                 )
             )
-        # Left "Apply" is the single entry point: in T1/T2 it commits transient
-        # filters; in T3 it pushes pending RecipeNodes into home_state for the
-        # right-sidebar audit panel. No separate "Apply to recipe" button.
+        # The form is built here in both modes (one mount: the ids of its inputs exist once in the page). In Audit mode the step bar above the data preview (`step_bar_handlers`) names the staged
+        # condition and holds the one button Try; the form could not be moved into the bar soundly (see step_bar_handlers.py, "WHY THE FORM STAYS IN THE FILTERS PANEL").
         return ui.div(
             disclaimer or ui.div(),
-            ui.output_ui("filter_rows_ui"),
-            ui.output_ui("filter_form_ui"),
-            ui.div(
-                ui.output_ui("filter_controls_ui"),
-                class_="mt-2 px-1"
-            ),
+            *form_slots(),
             class_="spv-text-sm"
         )
 
@@ -126,12 +262,11 @@ def define_filter_audit_server(input, output, session, *,
             op = f.get("op", "eq")
             val = f.get("value", "")
             dtype_str = f.get("dtype", "")
-            val_display = ", ".join(str(v) for v in val) if isinstance(val, list) else str(val)
             rows.append(ui.div(
                 ui.div(
                     ui.tags.small(
-                        f"{col} {_op_label(op)} {val_display}",
-                        class_="text-dark spv-text-xs",
+                        describe_filter(col, op, val, na_of(f), f.get("closed")),
+                        class_="text-dark spv-filter-text",
                     ),
                     ui.tags.small(f" [{dtype_str}]", class_="text-muted spv-text-micro"),
                     class_="flex-grow-1"
@@ -146,142 +281,139 @@ def define_filter_audit_server(input, output, session, *,
             ))
         return ui.div(*rows)
 
-    @output
-    @render.ui
-    def filter_form_ui():
-        """
-        Add-row form. Reads dataset columns + fb_col/fb_op input state.
-        Does NOT read _pending_filters — so appending a row doesn't reset the form.
-        Value type coercion happens at apply time in _apply_filter_rows;
-        values are always stored as strings here and cast to column dtype when filtering.
+    def _discrete_columns(spec) -> set:
+        """The columns the active plot uses as a discrete axis (a number column among them is picked from a list)."""
+        disc_x, disc_y = _spec_discrete_axes(spec)
+        return set(disc_x) | set(disc_y)
+
+    @reactive.Calc
+    def _dialog_table():
+        """(table, {column: dtype}, discrete-axis columns) of the active plot, for the add-row form.
+
+        The type comes from the schema of the table, never from a sample of rows (ADR-104 point 7). A table that cannot
+        be built or read gives (None, {}, set()) and the error is logged, not swallowed.
         """
         subtab = active_home_subtab.get()
         p_id = subtab.removeprefix("subtab_") if subtab else None
         spec = _resolve_active_spec(p_id)
-        disc_x, disc_y = _spec_discrete_axes(spec)
-        discrete_cols = disc_x | disc_y
-
+        lf = _active_frame()
         try:
-            lf = _resolve_active_lf(spec)
-            sample = lf.head(500).collect()
-            all_cols = sample.columns
-            dtypes = {c: str(sample[c].dtype) for c in all_cols}
+            types = column_types(lf) if lf is not None else {}
         except Exception:
-            all_cols = []
-            dtypes = {}
-            sample = None
+            _log.exception("filter dialog: the columns of the table could not be read")
+            return None, {}, set()
+        return lf, types, _discrete_columns(spec)
 
-        col_choices = {c: f"{c}  [{dtypes.get(c, '')}]" for c in all_cols} if all_cols else {}
-        sel_col = safe_input(input, "fb_col", all_cols[0] if all_cols else None)
-        sel_dtype = dtypes.get(sel_col, "Utf8") if sel_col else "Utf8"
-        is_discrete = (sel_col in discrete_cols) or (
-            "Int" not in sel_dtype and "Float" not in sel_dtype and "UInt" not in sel_dtype
-        )
+    def _dialog_table_now():
+        """The table of the dialog read fresh and without subscribing (the signal and fresh-read pattern of
+        `app/tests/test_dialog_mirror_window.py`): the outputs depend on the signals below, never on the Calc, because a Calc
+        invalidates its readers every time it recomputes, even when the result is the same."""
+        with reactive.isolate():
+            return _dialog_table()
 
-        # Op choices depend on whether the column is discrete or continuous.
-        # Continuous columns get a `between` range operator (UX-FILTER-1).
-        # eq is the first option for both — most intuitive default.
-        if is_discrete:
-            op_choices = {"in": "∈ any of", "not_in": "∉ none of", "eq": "= exact", "ne": "≠"}
-        else:
-            op_choices = {
-                "eq": "=", "ne": "≠",
-                "gt": ">", "ge": "≥",
-                "lt": "<", "le": "≤",
-                "between": "↔ between",
-            }
+    # WHY: found 2026-11-19 (FORM RESET). The form read `_dialog_table()` directly, so every recompute of the table (a change of the data choice,
+    # a plot tab, a recipe load) mounted the column select again, even when the columns and the rows were the same. A render that
+    # started before the server had received the user's new column put the first column back; nothing told the user (D-0050).
+    # The two Values change only when the thing they stand for changes (R3, idempotent guard); `_signal_dialog_table` sets them.
+    _dialog_schema_signal = reactive.Value(None)   # columns, types and discrete axes: what the form's selects are made of
+    _dialog_rows_signal = reactive.Value(None)     # which rows the table holds: what the value widget is made of
+    # HOME-WALK C (D-0311, D-0361): when the filters are cleared because the view changed, the form is cleared with them. The counter makes the form's
+    # outputs mount again; each output that keeps a choice of the user (`fb_col`, `fb_op`) ignores it once for every new count (`_form_is_fresh`).
+    _form_reset = reactive.Value(0)
+    _form_seen: dict = {}
 
-        sel_op = safe_input(input, "fb_op", next(iter(op_choices.keys())))
-        # If the user previously picked an op that's now unavailable (e.g.
-        # column changed dtype between renders), fall back to the first valid.
-        if sel_op not in op_choices:
-            sel_op = next(iter(op_choices.keys()))
+    def _form_is_fresh(output_name: str) -> bool:
+        gen = _form_reset.get()
+        fresh = _form_seen.get(output_name, 0) != gen
+        _form_seen[output_name] = gen
+        return fresh
 
-        # --- Value widget: dtype + op aware (UX-FILTER-1) -------------------
-        # Discrete column: multi-select selectize regardless of op.
-        # Numeric + 'between': two-handle range slider over the data's min/max.
-        # Numeric + scalar op: numeric input (emits float/int natively).
-        if is_discrete and sample is not None and sel_col and sel_col in sample.columns:
-            unique_vals = sorted([str(v) for v in sample[sel_col].drop_nulls().unique().to_list()])
-            value_widget = ui.input_selectize(
-                "fb_value", label=None,
-                choices=unique_vals, selected=[],
-                multiple=True,
-                options={"placeholder": "Select value(s)…", "plugins": ["remove_button"], "dropdownParent": "body"},
-            )
-        elif not is_discrete and sample is not None and sel_col and sel_col in sample.columns:
-            # Compute min/max from the sample for slider bounds and numeric placeholder.
-            is_int_col = "Int" in sel_dtype or "UInt" in sel_dtype
-            try:
-                col_series = sample[sel_col].drop_nulls()
-                if is_int_col:
-                    col_min = int(col_series.min()) if col_series.len() else 0
-                    col_max = int(col_series.max()) if col_series.len() else 1
-                else:
-                    col_min = float(col_series.min()) if col_series.len() else 0.0
-                    col_max = float(col_series.max()) if col_series.len() else 1.0
-            except Exception:
-                col_min, col_max = (0, 1) if is_int_col else (0.0, 1.0)
-            # Guard degenerate range (all values equal): widen by 1 so the slider works.
-            if col_min == col_max:
-                col_max = col_min + 1
-            step = 1 if is_int_col else (col_max - col_min) / 100 or 0.01
+    @reactive.Effect
+    def _signal_dialog_table():
+        # The Filters panel does not exist without interactivity (`sidebar_filters` shows a static message): nothing to signal.
+        if not bootloader.is_enabled("interactivity_enabled"):
+            return
+        try:
+            lf, types, disc = _dialog_table()
+            schema = dialog_schema_signature(types, disc)
+            subtab = active_home_subtab.get()
+            tier = data_view.get()
+            audit_t3 = _audit_t3_shown()
+            identity = None
+            if lf is not None:
+                try:
+                    identity = _table_identity(_resolve_active_spec(subtab.removeprefix("subtab_") if subtab else None), tier)
+                except Exception:
+                    # No identity, no way to tell two tables apart: the signature is never equal (one more render).
+                    _log.exception("filter dialog: the stored table the form reads could not be identified")
+            # The same condition as `_active_frame`: the audited steps apply on T3 in Audit mode only.
+            rows = dialog_rows_signature(identity, _place_nodes_now() if audit_t3 else [])
+        except Exception as exc:
+            # The outputs read the table again and show the error themselves; this only makes them run again when it changes.
+            _log.exception("filter dialog: the table of the form could not be read")
+            schema = rows = ("error", f"{type(exc).__name__}: {exc}")
+        with reactive.isolate():
+            if _dialog_schema_signal.get() != schema:
+                _dialog_schema_signal.set(schema)
+            if _dialog_rows_signal.get() != rows:
+                _dialog_rows_signal.set(rows)
 
-            if sel_op == "between":
-                # Two numeric inputs (min, max) + an inclusivity toggle.
-                # Default: closed-both (min ≤ X ≤ max). User can flip to
-                # closed-none (min < X < max) for strict bounds.
-                sel_closed = safe_input(input, "fb_closed", "both")
-                inclusivity_label = (
-                    "min ≤ value ≤ max (inclusive)" if sel_closed == "both"
-                    else "min < value < max (exclusive)"
-                )
-                value_widget = ui.div(
-                    ui.div(
-                        ui.div(
-                            ui.tags.small("min", class_="text-muted"),
-                            ui.input_numeric(
-                                "fb_value_lo", label=None,
-                                value=col_min, step=step,
-                            ),
-                            class_="spv-flex-1",
-                        ),
-                        ui.div(
-                            ui.tags.small("max", class_="text-muted"),
-                            ui.input_numeric(
-                                "fb_value_hi", label=None,
-                                value=col_max, step=step,
-                            ),
-                            class_="spv-flex-1",
-                        ),
-                        class_="d-flex gap-1",
-                    ),
-                    ui.input_radio_buttons(
-                        "fb_closed", label=None,
-                        choices={"both": "≤ inclusive",
-                                 "none": "< exclusive"},
-                        selected=sel_closed,
-                        inline=True,
-                    ),
-                    ui.tags.small(inclusivity_label,
-                                  class_="text-muted fst-italic d-block spv-text-meta"),
-                )
-            else:
-                value_widget = ui.input_numeric(
-                    "fb_value", label=None,
-                    value=col_min, min=col_min, max=col_max, step=step,
-                )
-        else:
-            value_widget = ui.input_text("fb_value", label=None, placeholder="Value…")
+    # WHY: found 2026-11-22 with timelines over 20 repeats. `filter_value_ui` read `fb_op`, so the value box was drawn again by the server at
+    # every choice of the operator, also when the box did not change kind. A number typed before that redraw arrived was thrown away and
+    # "+ Add row" then added the box's default (the column's minimum): a filter with another value than the typed one, and no word (D-0050).
+    # This Value holds the kind of box (`value_box_kind`) and changes only when the kind changes (R3, idempotent guard). The Effect has a
+    # higher priority than the outputs, so that on a new column the kind is up to date when the value box is drawn.
+    _value_kind_signal = reactive.Value(None)
 
+    @reactive.Effect(priority=10)
+    def _signal_value_kind():
+        if not bootloader.is_enabled("interactivity_enabled"):
+            return
+        _dialog_schema_signal.get()
+        _form_reset.get()
+        _lf, types, disc = _dialog_table_now()
+        col = _selected_column(types)
+        kind = value_box_kind(types.get(col), col in disc, safe_input(input, "fb_op", None))   # reads fb_col and fb_op: the dependencies
+        with reactive.isolate():
+            if _value_kind_signal.get() != kind:
+                _value_kind_signal.set(kind)
+
+    def _selected_column(types: dict):
+        col = safe_input(input, "fb_col", next(iter(types), None))
+        return col if col in types else next(iter(types), None)
+
+    def _op_choices(dtype, discrete_axis: bool) -> dict:
+        ops = ops_for_column(dtype, discrete_axis) if dtype is not None else ["in", "not_in", "eq", "ne"]
+        return {o: op_choice_label(o) for o in ops}
+
+    @output
+    @render.ui
+    def filter_form_ui():
+        """Shell of the add-row form: the column select and the slots of its type line, operator and value.
+
+        Reads the table the filter acts on only (R4, ui_implementation_contract.md section 14: it does not read the
+        widgets it mounts, apart from an isolated read to keep the column the user chose when the plot changes).
+        It depends on the schema signal, not on the table: a recompute that gives the same columns, types and discrete axes
+        (a change of the data choice on a table without tier-2 steps, a plot tab with the same table) does not mount it again, so the
+        column, operator and value the user has just chosen are not put back to the first column while the server has not yet
+        received them.
+        """
+        _dialog_schema_signal.get()   # the dependency: the form is mounted again when its columns or types change, not when the table is rebuilt
+        _form_reset.get()             # and when the filters are cleared by a change of view (HOME-WALK C)
+        _lf, types, _disc = _dialog_table_now()
+        col_choices = {c: f"{c}  [{types[c]}]" for c in types}
+        with reactive.isolate():
+            fresh = _form_is_fresh("form")
+            kept = None if fresh else safe_input(input, "fb_col", None)
+        selected = kept if kept in types else next(iter(types), None)
         return ui.div(
             ui.tags.small("Add filter row:", class_="fw-semibold text-muted d-block mb-1"),
-            # selected=sel_col preserves the user's column choice across re-renders
-            ui.input_select("fb_col", label=None, choices=col_choices, selected=sel_col),
+            ui.input_select("fb_col", label=None, choices=col_choices, selected=selected),
+            ui.output_ui("filter_type_ui"),
             ui.div(
-                ui.input_select("fb_op", label=None, choices=op_choices,
-                                selected=sel_op, width="100px"),
-                ui.div(value_widget, class_="spv-flex-1"),
+                ui.output_ui("filter_op_ui"),
+                ui.div(ui.output_ui("filter_value_ui"), ui.output_ui("filter_whole_number_ui"),
+                       ui.output_ui("filter_add_reason_ui"), class_="spv-flex-1"),
                 class_="d-flex gap-1 align-items-center"
             ),
             class_="mt-2 pt-2 border-top spv-text-sm",
@@ -289,46 +421,282 @@ def define_filter_audit_server(input, output, session, *,
 
     @output
     @render.ui
-    def filter_controls_ui():
-        """Apply / Send to Audit / Reset buttons + status. Reads _pending_filters
-        + applied_filters.
+    def filter_type_ui():
+        """What the chosen column holds, in words ("Year holds whole numbers (Int64)."); reads fb_col and the schema signal."""
+        _dialog_schema_signal.get()
+        _form_reset.get()
+        _lf, types, _disc = _dialog_table_now()
+        col = _selected_column(types)
+        text = column_type_line(col, types[col]) if col in types else ""
+        return ui.tags.small(text, class_="text-muted d-block spv-text-meta", id="fb_col_type")
 
-        HOM-43 + ADR-085 amendment (2026-08-10): Apply and Send to Audit are two
-        distinct, always-labelled actions instead of one button that silently
-        changed meaning by tier. Apply always explores (transient) but ONLY
-        shows on "My view" (T3) — T1/T2 stay pure references, never touched by
-        exploration or audit. Send to Audit additionally requires
-        t3_sandbox_enabled: "My view" can exist as a pure scratchpad without
-        audit capability (see home_theater.py tier_choices), in which case
-        there's nothing to send to — no audit trail exists in that config.
+    @output
+    @render.ui
+    def filter_op_ui():
+        """The operators of the chosen column; reads fb_col and the schema signal. The operator kept is read isolated."""
+        _dialog_schema_signal.get()
+        _form_reset.get()
+        _lf, types, disc = _dialog_table_now()
+        col = _selected_column(types)
+        choices = _op_choices(types.get(col), col in disc)
+        if not choices:
+            return ui.tags.small(f"{not_offered_line(col, types.get(col))} Suggestion: filter another column.", class_="text-warning d-block")
+        with reactive.isolate():
+            kept = None if _form_is_fresh("op") else safe_input(input, "fb_op", None)
+        return ui.input_select("fb_op", label=None, choices=choices, selected=kept if kept in choices else next(iter(choices)),
+                               width="100px")
+
+    @output
+    @render.ui
+    def filter_value_ui():
+        """The value widget for the chosen column and operator; reads fb_col and fb_op, never the widget it mounts.
+
+        List of values: from the whole column. Number box: the range of the whole column. Two number boxes and the four
+        ends for `between`. A comparison on a number column that is a discrete axis uses the number box (Eve, 2026-11-14).
+        It depends on the schema signal and the rows signal: a rebuilt table with the same rows does not mount the box again and
+        wipe the value the user has typed. For the same reason it does not depend on the operator but on the KIND of box the operator
+        needs (`_value_kind_signal`): a change of operator within one kind (">=" to ">") leaves the box, and what is typed in it,
+        as it is; the operator is read here without subscribing (D-0050).
+        """
+        _dialog_schema_signal.get()
+        _dialog_rows_signal.get()
+        _form_reset.get()
+        _value_kind_signal.get()   # the dependency: the box is mounted again when its kind changes, not when the operator does
+        lf, types, disc = _dialog_table_now()
+        col = _selected_column(types)
+        dtype = types.get(col)
+        with reactive.isolate():
+            widget = value_box_kind(dtype, col in disc, safe_input(input, "fb_op", None))
+        if widget is None:
+            return ui.div()  # the operator slot says why (filter_op_ui)
+        if widget == "list":
+            try:
+                labels = list(value_choices(lf, col))
+                options = {"placeholder": "Select value(s)…", "plugins": ["remove_button"], "dropdownParent": "body"}
+                if len(labels) <= LIST_ON_DEMAND_FROM:
+                    return ui.input_selectize("fb_value", label=None, choices=labels, selected=[], multiple=True, options=options)
+                # PROVISIONAL (L10): a long list is served on demand while typing (at most 1000 matches of a search); the
+                # whole list in the page froze the dialog (10000 values 6.6 s, 30000 values 87 s). The note says that more values match.
+                # The choices are sent after the page has the box (on_flushed): the update of an input made in the same flush is lost.
+                # An input message queued in on_flushed leaves only at the NEXT reactive flush: `flush_now` asks for that flush (D-0768).
+                def _send_choices():
+                    ui.update_selectize("fb_value", choices=labels, selected=None, server=True, session=session)
+
+                after_flush_then_flush(session, _send_choices)
+                return ui.div(
+                    ui.input_selectize("fb_value", label=None, choices=[], selected=[], multiple=True,
+                                       options={**options, "maxOptions": LIST_ON_DEMAND_FROM}),
+                    ui.tags.small(list_note(len(labels)), class_="text-muted fst-italic d-block spv-text-meta", id="fb_value_note"),
+                )
+            except Exception:
+                _log.exception("filter dialog: the values of column %r could not be listed", col)
+                return ui.tags.small("The values of this column could not be listed.", class_="text-danger d-block")
+        if widget == "bool":
+            return ui.input_radio_buttons("fb_value", label=None, choices={"true": "true", "false": "false"}, selected="true", inline=True)
+        if widget.removesuffix("_range") in ("date", "datetime", "time", "duration"):
+            kind = widget.removesuffix("_range")
+            try:
+                bounds = column_bounds(lf, col, dtype)
+            except Exception:
+                _log.exception("filter dialog: the range of column %r could not be read", col)
+                bounds = None
+            lo, hi = bounds if bounds is not None else ({}, {})
+            hint = control_hint(dtype)
+            if widget.endswith("_range"):
+                lo = hi = _EMPTY_END   # D-0504: the two ends of between start empty; the user gives both
+            hint_ui = ui.tags.small(hint, class_="text-muted fst-italic d-block spv-text-meta") if hint else ui.div()
+            if not widget.endswith("_range"):
+                return ui.div(_control(kind, "", lo), hint_ui)
+            return ui.div(
+                ui.div(
+                    ui.div(ui.tags.small("min", class_="text-muted"), _control(kind, "_lo", lo), class_="spv-flex-1"),
+                    ui.div(ui.tags.small("max", class_="text-muted"), _control(kind, "_hi", hi), class_="spv-flex-1"),
+                    class_="d-flex gap-1 flex-wrap",
+                ),
+                ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected="both"),
+                ui.output_ui("filter_closed_text_ui"),
+                hint_ui,
+            )
+        if widget in ("number", "range"):
+            # widget limits only for the boxes; the sentence below is built from the data (D-0915)
+            w_min, w_max, step = number_widget_limits(lf, col)
+            if widget == "number":
+                return ui.input_numeric("fb_value", label=None, value=None, min=w_min, max=w_max, step=step)
+            return ui.div(
+                ui.div(
+                    ui.div(ui.tags.small("min", class_="text-muted"),
+                           ui.input_numeric("fb_value_lo", label=None, value=None, step=step), class_="spv-flex-1"),
+                    ui.div(ui.tags.small("max", class_="text-muted"),
+                           ui.input_numeric("fb_value_hi", label=None, value=None, step=step), class_="spv-flex-1"),
+                    class_="d-flex gap-1",
+                ),
+                # D-0504: the ends start empty; the range of the column is information beside them, never a value in them
+                ui.tags.small(range_line_text(lf, col), class_="text-muted fst-italic d-block spv-text-meta"),
+                ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected="both"),
+                ui.output_ui("filter_closed_text_ui"),
+            )
+        return ui.input_text("fb_value", label=None, placeholder="Value…")
+
+    @output
+    @render.ui
+    def filter_whole_number_ui():
+        """The plain line under the value box when a decimal is typed for a whole-number column (D-0376); reads the boxes, mounts none.
+
+        PROVISIONAL sentence: the same as the refusal of "+ Add" (the rule is `t3_audit_engine.refuse_decimal_for_whole_numbers`). Empty otherwise.
+        """
+        _dialog_schema_signal.get()
+        _form_reset.get()
+        _lf, types, _disc = _dialog_table_now()
+        dtype = types.get(_selected_column(types))
+        if kind_of(dtype) != "int":
+            return ui.div(id="fb_whole_number_line")
+        for box in ("fb_value", "fb_value_lo", "fb_value_hi"):
+            raw = safe_input(input, box, None)
+            if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                try:
+                    refuse_decimal_for_whole_numbers(raw, dtype)
+                except FilterValueError as exc:
+                    return ui.tags.small(str(exc), class_="d-block spv-text-meta spv-field-error", id="fb_whole_number_line")
+        return ui.div(id="fb_whole_number_line")
+
+    # The reason "+ Add" added nothing for a `between` (D-0504, D-0050). A Value written by the add effect and by the Effect that
+    # clears it; the line reads only it, so showing it never mounts a box again (section 14, R4).
+    _add_reason = reactive.Value("")
+
+    @output
+    @render.ui
+    def filter_add_reason_ui():
+        """The plain line near the value boxes when "+ Add" refused a `between` without both ends; empty otherwise."""
+        text = _add_reason.get()
+        if not text:
+            return ui.div(id="fb_add_reason")
+        return ui.tags.small(text, class_="d-block spv-text-meta spv-field-error", id="fb_add_reason", role="alert")
+
+    @reactive.Effect
+    def _clear_add_reason():
+        """The line goes when the user changes what it is about: the column, the operator or an end (R3: idempotent)."""
+        _selected = (safe_input(input, "fb_col", None), safe_input(input, "fb_op", None),
+                     safe_input(input, "fb_value_lo", None), safe_input(input, "fb_value_hi", None),
+                     safe_input(input, "fb_value_lo_raw", None), safe_input(input, "fb_value_hi_raw", None))
+        with reactive.isolate():
+            if _add_reason.get():
+                _add_reason.set("")
+
+    @output
+    @render.ui
+    def filter_closed_text_ui():
+        """The ends of the range in words; reads fb_closed only (the radio is mounted by filter_form_ui without reading it)."""
+        closed = safe_input(input, "fb_closed", "both")
+        return ui.tags.small(f"The range keeps the values with {closed_phrase(closed if closed in CLOSED_CHOICES else 'both')}.",
+                             class_="text-muted fst-italic d-block spv-text-meta")
+
+    # The audit steps of the open plot, as the dialog reads them. `_dialog_audit_steps_changed` is a Value with an idempotent guard (R3)
+    # that only SIGNALS a change of these steps: the dialog depends on it, not on home_state, so a change of home_state that is not a
+    # change of these steps (a ghost save, a seed) does not mount the form again and does not wipe what the user is typing (R4,
+    # ui_implementation_contract.md section 14). The steps themselves are read fresh, for the plot open NOW, in the same step that
+    # reads the plot's table (`_active_frame`): a mirror holding the steps would be one flush late on a plot switch (outputs
+    # created before the mirror's effect run first, with the new plot's table and the old plot's steps; shown by
+    # `app/tests/test_dialog_mirror_window.py`).
+    _dialog_audit_steps_changed = reactive.Value([])
+
+    def _place_nodes_now() -> list:
+        """The committed audit steps, at every tier (the list `audit_pipeline`): the engine runs them in the audit copy. Only a SIGNAL of the form reads them (a change builds the dialog again)."""
+        with reactive.isolate():
+            steps = (home_state.get().get("audit_pipeline") or []) if home_state is not None else []
+        return list(steps)
+
+    @reactive.Effect
+    def _signal_dialog_audit_steps():
+        active_home_subtab.get()   # the plot open now: the table the form reads is its own
+        steps = (home_state.get().get("audit_pipeline") or []) if home_state is not None else []   # the dependency
+        nodes = list(steps)   # a step at any tier can change the table the form reads
+        with reactive.isolate():
+            if _dialog_audit_steps_changed.get() != nodes:
+                _dialog_audit_steps_changed.set(nodes)
+
+    def _active_frame():
+        """The table the filter in the form acts on: the table of the view shown for the active plot (D-0178; None when it cannot be built)."""
+        subtab = active_home_subtab.get()
+        p_id = subtab.removeprefix("subtab_") if subtab else None
+        try:
+            lf = _resolve_active_lf(_resolve_active_spec(p_id))
+        except AUDIT_ERRORS:
+            # The audit steps cannot run: the table and the plot show why. The dialog offers nothing until a step is removed.
+            _log.warning("filter dialog: the audit steps cannot run; no table is offered")
+            return None
+        except Exception:
+            _log.exception("filter dialog: the table the filter acts on could not be built")
+            return None
+        # DECIDED 2026-11-15 (Eve, S2-1 (a)): in Audit mode on T3 the dialog acts on the table after the plot's audited steps, so a column
+        # that an earlier step dropped is not offered. One source: `_resolve_active_lf` is the table of the audit copy in Audit mode, the same
+        # as the table, the plot and the export; a step that cannot run raises there (below) and the dialog offers nothing until it is removed.
+        _dialog_audit_steps_changed.get()   # the dependency: a change of the steps builds the dialog again
+        return lf
+
+    @output
+    @render.ui
+    def filter_na_ui():
+        """The tick "keep the rows with no value", preselected by operator (NA-RULE-63).
+
+        Reads the column and the operator, never its own value (ui_implementation_contract.md section 14, R4): a new
+        column or operator re-mounts the tick on the default of that operator, a click on it re-renders nothing here.
+        The counts under it are in filter_na_text_ui.
+        """
+        op = safe_input(input, "fb_op", "eq")
+        label, help_ = na_choice_texts(OP_WORDS.get(op, (op, op))[1])
+        return ui.div(
+            ui.input_checkbox("fb_na", label, value=default_na(op) == "keep"),
+            ui.tags.small(help_, class_="text-muted d-block spv-text-meta"),
+            class_="mt-1 px-1",
+        )
+
+    @output
+    @render.ui
+    def filter_na_text_ui():
+        """How many rows have no value in the chosen column, and what the tick does to them (counts from the table it acts on)."""
+        col = safe_input(input, "fb_col", None)
+        op = safe_input(input, "fb_op", "eq")
+        na = "keep" if safe_input(input, "fb_na", default_na(op) == "keep") else "remove"
+        if not col:
+            return ui.div()
+        frame = _active_frame()
+        if not column_is_in_frame(frame, col):
+            # Found 2026-11-18 (switch check, finding 5): after a recipe or plot change `fb_col` still holds the previous table's
+            # column for one round; the box is rebuilt from the new table and this output runs again with the right column.
+            # Asking the counts now logged a KeyError and showed "The counts could not be computed." for that moment.
+            return ui.div()
+        text = dialog_lines(frame, col, op, na)
+        return ui.div(
+            *[ui.tags.small(line, class_="d-block spv-text-meta " + ("text-warning" if line == text.warning else "text-muted"))
+              for line in text.lines],
+            class_="px-1 mb-1",
+        )
+
+    @output
+    @render.ui
+    def filter_controls_ui():
+        """Apply / + Add / Reset buttons + status. Reads _pending_filters + applied_filters.
+
+        Exploration and Audit mode are different. In Exploration the staged rows are tried on the table of the view shown with "Apply": they change that table only, never a plot, and nothing
+        is saved or exported. In Audit mode the form builds the condition of an audit step: no Apply; the button "Try" is the step bar's (`step_bar_handlers`, one button for a condition and a
+        drop), and the fold-out of the bar adds the step to the audit pipeline (FLOW-3, then the step bar: the one way to create a step).
         """
         n_applied = len(applied_filters.get())
         n_pending = len(_pending_filters.get())
-        in_t3 = _on_my_view()
-        has_audit = bootloader.is_enabled("t3_sandbox_enabled")
+        audit = _in_audit()
         status = (
             ui.tags.small(f"{n_applied} active", class_="text-success d-block mb-1 spv-text-xxs")
-            if n_applied else ui.div()
+            if n_applied and not audit else ui.div()
         )
-        buttons = [
-            ui.input_action_button(
-                "filter_apply", f"Apply ({n_pending})",
-                class_="btn-primary btn-sm spv-text-xs",
-                title="Applies these filters for exploration on \"My view\" (T3) only — "
-                      "T1/T2 stay untouched. Not written to the audit log, and not "
-                      "included in exports unless also sent to audit.",
-            ),
-        ]
-        if in_t3 and has_audit:
+        buttons = []
+        if not audit:
             buttons.append(
                 ui.input_action_button(
-                    "filter_send_to_audit", f"➜ Send to Audit ({n_pending})",
-                    class_="btn-warning btn-sm spv-text-xs",
-                    title="Writes these filters to the permanent audit log (with a "
-                          "reason) — included in every export, applies only to T3, "
-                          "and cannot be silently discarded once committed.",
-                )
-            )
+                    "filter_apply", f"Apply ({n_pending})",
+                    class_="btn-primary btn-sm spv-text-xs",
+                    title="Applies these filters to the table you view (Source, T1, T2 or T3) for exploration. They change that "
+                          "table only, never a plot. Not written to the audit log, and not exported.",
+                ))
         buttons.append(
             ui.input_action_button(
                 "filter_add_row", "+ Add",
@@ -341,88 +709,89 @@ def define_filter_audit_server(input, output, session, *,
                 class_="btn-outline-secondary btn-sm spv-text-xs",
             )
         )
-        # Reminder (Eve, 2026-11-06): Apply is a sandbox to understand the data; only what is sent
-        # to audit (with a reason) is exported.
-        reminder = ui.div()
-        if in_t3 and has_audit:
-            reminder = ui.tags.small(
-                "Sandbox: only steps sent to audit are exported.",
-                class_="text-warning d-block mt-1 spv-text-xxs",
-            )
+        # Reminders (Eve, 2026-11-06): in Exploration a filter is a way to understand the data; only what is added to the audit pipeline (with a reason) is exported. PROVISIONAL words.
+        if audit:
+            reminder = ui.tags.small("Audit: build the condition here (+ Add), press Try in the bar above the table, then write the reason and add the step to the audit pipeline. An added step changes the plots built from its place and is exported.",
+                                     class_="text-warning d-block mt-1 spv-text-xxs")
+        else:
+            reminder = ui.tags.small("Exploration: filters change this table only, never a plot. Nothing here is exported.",
+                                     class_="text-muted d-block mt-1 spv-text-xxs")
         return ui.div(
             status,
             ui.div(*buttons, class_="d-flex gap-1 mt-1 flex-wrap"),
             reminder,
         )
 
-    # ── Filter recipe builder effects ─────────────────────────────────────────
+    # ── Filter builder effects ─────────────────────────────────────────
 
     @reactive.Effect
     @reactive.event(input.filter_add_row)
     def _filter_add_row():
-        """Append a new filter row to _pending_filters from the add-row form."""
+        """Append a new filter row to _pending_filters from the add-row form.
+
+        ADR-104 point 7: the row holds the real value in the type of the column (schema of the table, not a sample of
+        rows): the values picked from a list are looked up in a map built from the whole column, a number from a number
+        box is typed from the dtype. The row also carries the dtype, so a later reader can check the value against it.
+        """
         col = safe_input(input, "fb_col", None)
         op = safe_input(input, "fb_op", "eq")
-        # 'between' uses two separate numeric inputs (fb_value_lo / fb_value_hi)
-        # plus an inclusivity radio (fb_closed). Read all three and synthesise
-        # a tuple; auto-swap if the user enters lo > hi.
-        bt_closed = "both"  # default
-        if op == "between":
-            lo = safe_input(input, "fb_value_lo", None)
-            hi = safe_input(input, "fb_value_hi", None)
-            if lo is None or hi is None:
-                return
-            if lo > hi:
-                lo, hi = hi, lo
-            bt_closed = safe_input(input, "fb_closed", "both")
-            if bt_closed not in ("both", "none"):
-                bt_closed = "both"
-            raw_val = (lo, hi)
-        else:
-            raw_val = safe_input(input, "fb_value", "")
         if not col:
             return
-        # Determine dtype from current sample
-        subtab = active_home_subtab.get()
-        p_id = subtab.removeprefix("subtab_") if subtab else None
-        spec = _resolve_active_spec(p_id)
+        lf, types, disc = _dialog_table()
+        discrete_axis = col in disc
+        dtype = types.get(col)
+        dtype_str = str(dtype) if dtype is not None else "Utf8"
+        raw = safe_input(input, "fb_value", None)  # a list of texts, a number or a text, by the widget that was mounted
+        kind = kind_of(dtype)
+        widget = value_widget_for(dtype, discrete_axis, op) if dtype is not None else "text"
+
+        def _boxes(suffix: str):
+            """What the controls of a date, date and time, time or duration hold, as the text the rule reads (an empty box is a plain error)."""
+            value = safe_input(input, f"fb_value{suffix}", None)
+            if kind == "time":
+                return compose_time(*(safe_input(input, f"fb_{k}{suffix}", None) for k in ("h", "min", "s")))
+            raw = safe_input(input, f"fb_value{suffix}_raw", None)   # the text of the date box (None: not sent yet, the date was not typed)
+            if kind == "datetime":
+                return compose_datetime(value, *(safe_input(input, f"fb_{k}{suffix}", None) for k in ("h", "min", "s")), typed=raw)
+            if kind == "duration":
+                return compose_duration(value, safe_input(input, f"fb_unit{suffix}", None))
+            if kind == "date":
+                return compose_date(value, raw)
+            return value   # true/false
+
         try:
-            lf = _resolve_active_lf(spec)
-            sample = lf.head(10).collect()
-            dtype_str = str(sample[col].dtype) if col in sample.columns else "Utf8"
-        except Exception:
-            dtype_str = "Utf8"
+            if widget != "list" and kind in ("bool", "date", "datetime", "time", "duration"):
+                ranged = widget.endswith("_range")
+                low = high = None
+                if ranged:
+                    low, high = between_ends(lambda: _boxes("_lo"), lambda: _boxes("_hi"))   # D-0504: both ends from the user, or the line
+                chosen = dialog_value(
+                    lf, col, dtype, discrete_axis, op,
+                    operand=None if ranged else _boxes(""), low=low, high=high, closed=safe_input(input, "fb_closed", "both"),
+                )
+            else:
+                chosen = dialog_value(
+                    lf, col, dtype, discrete_axis, op,
+                    picked=raw if isinstance(raw, (list, tuple)) else (),
+                    operand=raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else None,
+                    low=safe_input(input, "fb_value_lo", None), high=safe_input(input, "fb_value_hi", None),
+                    closed=safe_input(input, "fb_closed", "both"), text=raw if isinstance(raw, str) else "",
+                )
+        except BetweenIncomplete as exc:
+            _add_reason.set(str(exc))   # the line near the boxes says why nothing was added; no row (D-0504, D-0050)
+            return
+        except FilterValueError as exc:
+            _notify(str(exc), type="error", duration=8)
+            return
+        _add_reason.set("")
+        if chosen is None:
+            return  # nothing chosen yet: do not add an empty filter
+        op, value, bt_closed = chosen
 
-        # raw_val type depends on the widget that produced it (UX-FILTER-1):
-        #   - between op       → tuple (lo, hi) of nums → between filter
-        #   - selectize multi  → list/tuple of strings  → set-membership filter
-        #   - input_numeric    → int/float              → scalar comparison
-        #   - input_text       → string                 → scalar comparison
-        if op == "between" and isinstance(raw_val, (list, tuple)) and len(raw_val) == 2:
-            # Two-numeric-input pair: native (lo, hi) tuple
-            lo, hi = raw_val
-            value = [lo, hi]
-        elif isinstance(raw_val, (list, tuple)):
-            # Selectize multi-pick: set membership
-            value = list(raw_val)
-            if not value:
-                return  # nothing selected — don't add an empty filter
-            if op == "eq":
-                op = "in"
-            elif op == "ne":
-                op = "not_in"
-        elif isinstance(raw_val, (int, float)):
-            # Numeric input: native scalar
-            value = raw_val
-        elif isinstance(raw_val, str) and raw_val.strip():
-            # Text input fallback: keep as string (downstream coercion if needed)
-            value = raw_val.strip()
-        else:
-            return  # empty/None — don't add
-
-        new_row = {"column": col, "op": op, "value": value, "dtype": dtype_str}
-        if op == "between":
-            new_row["closed"] = bt_closed  # 'both' (default) or 'none'
+        # NA-RULE-63: the tick of the dialog, never absent from a row (None: not mounted, the default of the operator)
+        na_tick = safe_input(input, "fb_na", None)
+        # review F3: the row carries the view key it was built on; the data preview applies a filter only while the view is that one
+        new_row = staged_filter_row(col, op, value, dtype_str, na_tick, closed=bt_closed, view=current_view_key())
         current = list(_pending_filters.get())
         current.append(new_row)
         _pending_filters.set(current)
@@ -430,475 +799,26 @@ def define_filter_audit_server(input, output, session, *,
     @reactive.Effect
     @reactive.event(input.filter_apply)
     def _filter_apply():
-        """Left-panel Apply — exploration only (HOM-43 + ADR-085, 2026-08-10).
+        """Left-panel Apply — exploration only (HOM-43 + ADR-085, 2026-08-10; slice B, D-0311).
 
         Commits _pending_filters → applied_filters: a transient view filter,
-        never written to the audit log. Rendering (home_theater.py) only
-        applies applied_filters on "My view" (T3) — T1/T2 stay untouched
-        references regardless of what's in here. Previously this button
-        changed behaviour entirely in T3 mode (skipped straight to the audit
-        pipeline, with no way to just look at a filter first) — that
-        promotion path is now the separate `filter_send_to_audit` button
-        below, so "try it" and "make it permanent" are two distinct actions.
+        never written to the audit log. The data preview applies it to the table of
+        the view shown; no plot ever does (home_theater.py). It does not exist in Audit
+        mode (the button is not drawn there; the guard below is the second line).
+        Making a step permanent is another path (Try, then "Add to audit pipeline", `trial_handlers`), so
+        "look at it" and "make it permanent" are two distinct actions.
         """
+        if _in_audit():
+            return
         applied_filters.set(list(_pending_filters.get()))
-
-    @reactive.Effect
-    @reactive.event(input.filter_send_to_audit)
-    def _filter_send_to_audit():
-        """Promote staged filter rows into the permanent T3 audit pipeline.
-
-        ADR-085 amendment (2026-08-10): "My view" (T3) can now exist WITHOUT
-        audit capability (a pure scratchpad when t3_sandbox_enabled is off —
-        see home_theater.py tier_choices), so reaching this tier no longer
-        implies audit is available. filter_controls_ui only renders this
-        button when My view is selected in either choice (ADR-086) AND t3_sandbox_enabled — the
-        explicit re-check here matches the defensive-guard style already used
-        by `_col_drop_to_audit` below.
-        Formerly the T3 branch of `filter_apply` (HOM-43 split, 2026-08-10) —
-        same logic, now its own explicit action:
-          - Filter on a primary-key column → primary_key_warning=True stamped
-            (§12g.3); the row itself is kept as filter_row, not silently
-            converted (AUDIT-1).
-          - Opens the propagation dialog so the user picks
-            this-plot / all-plots / all-except.
-        """
-        if not bootloader.is_enabled("t3_sandbox_enabled") or not _on_my_view():
-            return
-        rows = list(_pending_filters.get())
-        if not rows or home_state is None:
-            _notify(
-                "No filter rows to send. Add rows below first (the '+ Add' button).",
-                type="warning", duration=5,
-            )
-            return
-
-        from app.modules.session_manager import make_recipe_node
-        state = home_state.get()
-        primary_keys = set(state.get("primary_keys") or [])
-        active_subtab = state.get("active_plot_subtab") or active_home_subtab.get() or ""
-
-        scratch_nodes: list[dict] = []
-        for frow in rows:
-            col = frow.get("column", "")
-            op = frow.get("op", "eq")
-            val = frow.get("value", "")
-            params = {"column": col, "op": op, "value": val}
-            if frow.get("dtype"):
-                params["dtype"] = frow.get("dtype")
-
-            is_pk = col in primary_keys
-            # AUDIT-1 (ADR-049 amendment, 2026-04-30): filtering on a PK
-            # column is now ALLOWED. Previously this silently converted to
-            # exclusion_row with a negated op — that broke the user mental
-            # model ("filter sample==X" should keep X, not exclude it).
-            # Keep the row as filter_row; primary_key_warning=True still
-            # raises the warning banner in the modal and audit panel.
-            # Drop-column on a PK remains BLOCKED (handled at the drop
-            # action site, not here).
-            node_type = "filter_row"
-
-            scratch_nodes.append(make_recipe_node(
-                node_type, params,
-                plot_scope=active_subtab,
-                reason="",
-                primary_key_warning=is_pk,
-            ))
-
-        # Stash for the propagation dialog handler to consume.
-        _propagation_scratch.set({"nodes": scratch_nodes, "kind": "filter"})
-        _open_propagation_modal(scratch_nodes, active_subtab, kind="filter")
-
-        # Clear staged rows and the exploration view — they're now in the audit pipeline.
-        _pending_filters.set([])
-        applied_filters.set([])
 
     @reactive.Effect
     @reactive.event(input.filter_reset)
     def _filter_reset():
         """Clear all pending and applied filters, and reset the value widget."""
-        _pending_filters.set([])
-        applied_filters.set([])
+        _clear_exploration_filters()
         ui.update_selectize("fb_value", selected=[])
         ui.update_text("fb_value", value="")
-
-    @reactive.Effect
-    @reactive.event(input.col_drop_to_audit)
-    def _col_drop_to_audit():
-        """Promote deselected columns into the T3 audit pipeline.
-
-        Phase 22-J / ADR-049:
-          - Drop on a primary-key column → BLOCKED with a notification listing
-            the offending columns (§12g.3 / §12g.4).
-          - Otherwise → build pending drop_column nodes and open the
-            propagation dialog.
-        """
-        if (home_state is None or tier_toggle.get() != "T3"
-                or not bootloader.is_enabled("t3_sandbox_enabled")):
-            return
-
-        subtab = active_home_subtab.get()
-        p_id = subtab.removeprefix("subtab_") if subtab else None
-        spec = _resolve_active_spec(p_id)
-        try:
-            lf = _resolve_active_lf(spec)
-        except Exception:
-            return
-
-        state = home_state.get()
-        primary_keys = set(state.get("primary_keys") or [])
-        committed = set(_t3_drop_columns())
-        choosable = [c for c in lf.collect_schema().names() if c not in committed]
-        visible = safe_input(input, "preview_col_selector", choosable)
-        vis_set = set(visible) if isinstance(visible, (list, tuple)) else set(choosable)
-        to_drop = [c for c in choosable if c not in vis_set]
-
-        if not to_drop:
-            _notify(
-                "No deselected columns to drop. Uncheck columns above first.",
-                type="warning", duration=4,
-            )
-            return
-
-        # Block primary-key drops absolutely (§12g.4).
-        pk_targets = [c for c in to_drop if c in primary_keys]
-        if pk_targets:
-            _notify(
-                f"⛔ Cannot drop join key column(s): {', '.join(pk_targets)}. "
-                "Use a row filter or row exclusion instead.",
-                type="error", duration=8,
-            )
-            return
-
-        from app.modules.session_manager import make_recipe_node
-        active_subtab = state.get("active_plot_subtab") or active_home_subtab.get() or ""
-        scratch_nodes = [
-            make_recipe_node(
-                "drop_column", {"column": col},
-                plot_scope=active_subtab,
-                reason="",
-            )
-            for col in to_drop
-        ]
-        _propagation_scratch.set({"nodes": scratch_nodes, "kind": "drop"})
-        _open_propagation_modal(scratch_nodes, active_subtab, kind="drop")
-
-        # Reset selectize to the kept columns so the user starts clean.
-        remaining = [c for c in choosable if c in vis_set]
-        ui.update_selectize("preview_col_selector",
-                            choices=remaining, selected=remaining)
-
-    # ── 22-J: Propagation modal (this/all/all-except) ─────────────────────────
-
-    def _column_presence_per_plot(scratch_nodes: list[dict],
-                                   plot_subtabs: list[str]) -> dict[str, str]:
-        """For each subtab, report whether the scratch nodes' target columns
-        are PRESENT in that plot's underlying dataset (PROP-1).
-
-        Returns a dict mapping subtab_id → 'present' | 'absent' | 'unknown'.
-        Plots whose target_dataset can't be resolved get 'unknown' (treated
-        as a soft warning).
-        Schema scans are memoised per target_dataset since many plots share
-        the same assembly.
-        """
-        cols_needed = {
-            n.get("params", {}).get("column", "")
-            for n in scratch_nodes
-        }
-        cols_needed.discard("")
-        if not cols_needed:
-            return {sub: "present" for sub in plot_subtabs}
-
-        result: dict[str, str] = {}
-        schema_cache: dict[str, set[str]] = {}
-
-        for sub in plot_subtabs:
-            p_id = sub.removeprefix("subtab_")
-            spec = _resolve_active_spec(p_id)
-            if spec is None:
-                result[sub] = "unknown"
-                continue
-            target_ds = spec.get("target_dataset") or "__tier1_anchor__"
-            if target_ds not in schema_cache:
-                try:
-                    lf = _resolve_active_lf(spec)
-                    schema_cache[target_ds] = set(lf.collect_schema().names())
-                except Exception:
-                    schema_cache[target_ds] = set()
-            ds_cols = schema_cache[target_ds]
-            if not ds_cols:
-                result[sub] = "unknown"
-            elif cols_needed.issubset(ds_cols):
-                result[sub] = "present"
-            else:
-                result[sub] = "absent"
-        return result
-
-    def _open_propagation_modal(scratch_nodes: list[dict],
-                                active_subtab: str,
-                                kind: str) -> None:
-        """Open a modal asking the user to choose propagation scope.
-
-        Choices:
-        - This plot only (default)
-        - All plots
-        - All plots except… (reveals a multiselect)
-
-        On confirm, `_handle_propagation_confirm` reads the radio + multiselect
-        and resolves the scratch nodes into one RecipeNode per target plot
-        (sharing `id`), then appends them to home_state._pending_t3_nodes.
-        """
-        all_subtabs = _all_plot_subtab_ids()
-        others = [s for s in all_subtabs if s != active_subtab]
-        n = len(scratch_nodes)
-        first = scratch_nodes[0] if scratch_nodes else {}
-        any_pk = any(node.get("primary_key_warning") for node in scratch_nodes)
-
-        # Plain-language summary of what we're about to add
-        if kind == "drop":
-            header = f"Drop {n} column(s) — choose scope"
-            cols = ", ".join(node.get("params", {}).get("column", "?")
-                             for node in scratch_nodes)
-            summary = f"Columns: {cols}"
-        else:
-            header = f"Add {n} filter/exclusion(s) — choose scope"
-            col = first.get("params", {}).get("column", "?")
-            summary = f"Targets column: {col}"
-
-        warn = ui.span()
-        if any_pk:
-            warn = ui.div(
-                "⚠️ One or more nodes target a join key. "
-                "Removing rows here changes which samples appear in joined plots.",
-                class_="alert alert-warning py-1 px-2 mb-2 spv-text-sm",
-            )
-
-        # PROP-1: per-target column presence — surface BEFORE the user confirms.
-        presence = _column_presence_per_plot(scratch_nodes, all_subtabs)
-        n_present = sum(1 for v in presence.values() if v == "present")
-        n_absent = sum(1 for v in presence.values() if v == "absent")
-        n_unknown = sum(1 for v in presence.values() if v == "unknown")
-
-        absent_items = [
-            ui.tags.li(f"⚠️ {_plot_label(sub)} — column not in plot data; will be SKIPPED")
-            for sub, st in presence.items() if st == "absent"
-        ]
-        unknown_items = [
-            ui.tags.li(f"❓ {_plot_label(sub)} — could not resolve dataset; verify manually")
-            for sub, st in presence.items() if st == "unknown"
-        ]
-        propagation_preview = ui.div(
-            ui.tags.small(
-                f"📍 Propagation preview: ✅ {n_present} apply  •  "
-                f"⚠️ {n_absent} skip (col missing)" +
-                (f"  •  ❓ {n_unknown} unknown" if n_unknown else ""),
-                class_="d-block fw-semibold mb-1",
-            ),
-            ui.tags.details(
-                ui.tags.summary(
-                    "Show details",
-                    class_="text-muted spv-text-xs",
-                    style="cursor:pointer;",
-                ),
-                ui.tags.ul(
-                    *absent_items,
-                    *unknown_items,
-                    class_="mb-0 ps-3 spv-text-xs",
-                ) if (absent_items or unknown_items)
-                else ui.tags.div("All plots have this column.",
-                                 class_="text-muted ps-3 spv-text-xs"),
-            ),
-            ui.tags.small(
-                "👉 Apply filters one at a time and verify each plot before stacking. "
-                "A skipped plot is NOT filtered — it shows the unfiltered data.",
-                class_="text-muted d-block mt-1 fst-italic spv-text-meta",
-            ),
-            class_="alert alert-info py-1 px-2 mb-2 spv-text-sm",
-        )
-
-        m = ui.modal(
-            warn,
-            propagation_preview,
-            ui.tags.small(summary, class_="text-muted d-block mb-2"),
-            ui.input_radio_buttons(
-                "propagation_choice",
-                label="Apply to:",
-                choices={
-                    "this": "This plot only",
-                    "all": "All plots",
-                    "except": "All plots except…",
-                },
-                selected="this",
-                inline=False,
-            ),
-            ui.div(
-                ui.input_selectize(
-                    "propagation_except",
-                    label=ui.tags.small(
-                        "Select plots to exclude — the rest will receive the filter.",
-                        class_="text-muted",
-                    ),
-                    choices={s: _plot_label(s) for s in others} or {},
-                    selected=[],
-                    multiple=True,
-                    options={"placeholder": "Pick plots to skip…",
-                             "plugins": ["remove_button"]},
-                ),
-                id="propagation_except_wrapper",
-                style="display:none;",
-            ),
-            ui.tags.script(
-                """
-                (function () {
-                    function syncExcept() {
-                        var checked = document.querySelector(
-                            'input[name="propagation_choice"]:checked'
-                        );
-                        var wrapper = document.getElementById(
-                            'propagation_except_wrapper'
-                        );
-                        if (wrapper) {
-                            wrapper.style.display =
-                                (checked && checked.value === 'except') ? '' : 'none';
-                        }
-                    }
-                    document.addEventListener('change', function (e) {
-                        if (e.target && e.target.name === 'propagation_choice') {
-                            syncExcept();
-                        }
-                    });
-                    syncExcept();
-                })();
-                """
-            ),
-            ui.input_action_button(
-                "propagation_confirm", "Add to audit pipeline",
-                class_="btn-warning w-100 mt-2",
-            ),
-            title=header,
-            easy_close=True,
-            footer=ui.modal_button("Cancel"),
-            size="m",
-        )
-        ui.modal_show(m)
-
-    @reactive.Effect
-    @reactive.event(input.propagation_confirm)
-    def _handle_propagation_confirm():
-        """Resolve the user's propagation choice and commit pending nodes."""
-        if home_state is None:
-            return
-        scratch = _propagation_scratch.get() or {}
-        scratch_nodes: list[dict] = list(scratch.get("nodes", []))
-        if not scratch_nodes:
-            ui.modal_remove()
-            return
-
-        choice = safe_input(input, "propagation_choice", "this")
-        except_picks = safe_input(input, "propagation_except", []) or []
-        if isinstance(except_picks, (list, tuple)):
-            except_picks = list(except_picks)
-        else:
-            except_picks = [except_picks]
-
-        all_subtabs = _all_plot_subtab_ids()
-        state = home_state.get()
-        active_subtab = state.get("active_plot_subtab") or active_home_subtab.get() or ""
-
-        if choice == "this":
-            target_plots = [active_subtab] if active_subtab else []
-        elif choice == "all":
-            target_plots = list(all_subtabs)
-        elif choice == "except":
-            target_plots = [s for s in all_subtabs if s not in set(except_picks)]
-        else:
-            target_plots = [active_subtab] if active_subtab else []
-
-        if not target_plots:
-            _notify(
-                "No target plots selected. Audit pipeline unchanged.",
-                type="warning", duration=4,
-            )
-            ui.modal_remove()
-            return
-
-        # §12g.7 — expand each scratch node into one copy per target plot,
-        # sharing id (linked deletion). Skip plots whose schema lacks the
-        # targeted column (§12g.9 / D9): collect skipped for a notification.
-        from app.modules.session_manager import make_recipe_node
-        pending_nodes = list(state.get("_pending_t3_nodes", []))
-        skipped: dict[str, list[str]] = {}  # plot → [columns skipped]
-        applied_count = 0
-
-        for scratch_node in scratch_nodes:
-            shared_id = scratch_node.get("id")
-            params = dict(scratch_node.get("params", {}))
-            col = params.get("column", "")
-            for plot_id in target_plots:
-                # Schema check: does this plot's data have the column?
-                if not _plot_has_column(plot_id, col):
-                    skipped.setdefault(plot_id, []).append(col)
-                    continue
-                pending_nodes.append(make_recipe_node(
-                    scratch_node["node_type"], dict(params),
-                    plot_scope=plot_id,
-                    reason="",
-                    primary_key_warning=bool(scratch_node.get("primary_key_warning")),
-                    node_id=shared_id,  # SHARED id across copies
-                ))
-                applied_count += 1
-
-        home_state.set({**state, "_pending_t3_nodes": pending_nodes})
-        _propagation_scratch.set({"nodes": [], "kind": ""})
-        ui.modal_remove()
-
-        msg = f"✅ {applied_count} audit entry(ies) added across {len(target_plots)} plot(s)."
-        if skipped:
-            skipped_summary = "; ".join(
-                f"{_plot_label(p)}: {', '.join(cs)}"
-                for p, cs in skipped.items()
-            )
-            msg += f" Skipped (column not in plot data): {skipped_summary}."
-        _notify(msg, type="message", duration=7)
-
-    def _plot_has_column(subtab_id: str, column: str) -> bool:
-        """Return True if the plot's resolved LazyFrame has the column.
-
-        Used by the propagation expansion to skip plots whose schema doesn't
-        carry the targeted column (§12g.9). Errors fail-safe to True so we
-        don't silently drop nodes when schema lookup is flaky.
-        """
-        if not column or not subtab_id:
-            return True
-        p_id = subtab_id.removeprefix("subtab_")
-        try:
-            spec = _resolve_active_spec(p_id)
-            lf = _resolve_active_lf(spec)
-            return column in lf.collect_schema().names()
-        except Exception:
-            return True
-
-    # When btn_apply commits the T3 recipe, clear the left-panel filter list:
-    # those rows are now permanent T3 nodes and should not be re-applicable as
-    # transient filters. Triggered via t3_apply_count bumps in audit_stack.
-    _last_apply_count = reactive.Value(0)
-
-    @reactive.Effect
-    def _clear_filters_on_t3_apply():
-        """After T3 apply, clear left-panel filter staging.
-
-        Both _pending_filters (staging UI) and applied_filters (active plot view)
-        are cleared because T3 RecipeNodes now drive the plot via _t3_filter_rows
-        (the legacy applied_filters path is no longer the source of truth once a
-        node is committed to T3).
-        """
-        if home_state is None:
-            return
-        cnt = int(home_state.get().get("t3_apply_count", 0))
-        if cnt > _last_apply_count.get():
-            _last_apply_count.set(cnt)
-            _pending_filters.set([])
-            applied_filters.set([])
 
     # Dynamic remove buttons — one effect per row index up to a generous cap
     def _make_remove_handler(idx: int):
@@ -911,8 +831,14 @@ def define_filter_audit_server(input, output, session, *,
                 return
             current = list(_pending_filters.get())
             if idx < len(current):
-                current.pop(idx)
+                removed = current.pop(idx)
                 _pending_filters.set(current)
+                # GUARDED (issue #56 retest, HOM-09): removing a row also takes it out of the applied
+                # filters, so the view updates at once; Apply is for new rows, not for undoing one.
+                applied = list(applied_filters.get())
+                if removed in applied:
+                    applied.remove(removed)
+                    applied_filters.set(applied)
         return _remove
 
     # Register remove handlers for up to 50 filter rows

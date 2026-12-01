@@ -1,0 +1,1638 @@
+{
+ "pipelines": [
+  {
+   "file": "config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 4,
+   "n_joins": 1,
+   "n_plots": 2,
+   "plot_no_label": 0,
+   "plot_no_desc": 2,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [],
+   "ds_no_label": 4,
+   "ds_no_desc": 4,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 3,
+   "schemas_without_key": 1,
+   "join_no_label": 1,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "category",
+    "contact",
+    "description",
+    "display_name",
+    "tags",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 12,
+   "n_joins": 16,
+   "n_plots": 17,
+   "plot_no_label": 16,
+   "plot_no_desc": 3,
+   "plot_info_old_name": 17,
+   "group_no_label": 4,
+   "group_no_desc": 0,
+   "plotted_directly": [
+    "ResFinder"
+   ],
+   "ds_no_label": 12,
+   "ds_no_desc": 12,
+   "ds_info_old_name": 11,
+   "tier2_on_schema": {
+    "ResFinder": {
+     "steps": 2,
+     "plotted_directly": true,
+     "ingredient": true
+    }
+   },
+   "schemas_with_key": 11,
+   "schemas_without_key": 1,
+   "join_no_label": 16,
+   "join_no_desc": 7,
+   "info_display_name": true,
+   "info_keys": [
+    "category",
+    "contact",
+    "description",
+    "display_name",
+    "subtitle",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml",
+   "load_error": null,
+   "top_unknown": [
+    "description"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 3,
+   "n_joins": 2,
+   "n_plots": 3,
+   "plot_no_label": 0,
+   "plot_no_desc": 3,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 2,
+   "plotted_directly": [],
+   "ds_no_label": 3,
+   "ds_no_desc": 3,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 0,
+   "schemas_without_key": 3,
+   "join_no_label": 2,
+   "join_no_desc": 2,
+   "info_display_name": false,
+   "info_keys": [
+    "contact"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/pipelines/3_test_no_joins.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 0,
+   "n_plots": 1,
+   "plot_no_label": 0,
+   "plot_no_desc": 1,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [
+    "MLST"
+   ],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 1,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 0,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "category",
+    "contact",
+    "description",
+    "display_name",
+    "subtitle",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/pipelines/demo_abromics.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 2,
+   "n_joins": 1,
+   "n_plots": 1,
+   "plot_no_label": 0,
+   "plot_no_desc": 1,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [],
+   "ds_no_label": 2,
+   "ds_no_desc": 2,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 2,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "contact",
+    "description",
+    "display_name",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/pipelines/figshare_integration.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 3,
+   "n_joins": 1,
+   "n_plots": 3,
+   "plot_no_label": 3,
+   "plot_no_desc": 0,
+   "plot_info_old_name": 3,
+   "group_no_label": 1,
+   "group_no_desc": 0,
+   "plotted_directly": [],
+   "ds_no_label": 3,
+   "ds_no_desc": 3,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 0,
+   "schemas_without_key": 3,
+   "join_no_label": 1,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "category",
+    "contact",
+    "description",
+    "display_name",
+    "tags",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/pipelines/stress_test_master.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 1,
+   "n_plots": 1,
+   "plot_no_label": 0,
+   "plot_no_desc": 1,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 1,
+   "info_display_name": true,
+   "info_keys": [
+    "contact",
+    "description",
+    "display_name"
+   ]
+  }
+ ],
+ "retest": [
+  {
+   "file": "config/data_analysis_recipes/retest/retest_bad_output_field.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 1,
+   "n_plots": 1,
+   "plot_no_label": 0,
+   "plot_no_desc": 1,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 1,
+   "info_display_name": true,
+   "info_keys": [
+    "description",
+    "display_name",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/retest/retest_broken_header.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 1,
+   "n_plots": 1,
+   "plot_no_label": 0,
+   "plot_no_desc": 1,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 1,
+   "info_display_name": true,
+   "info_keys": [
+    "description",
+    "display_name",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/retest/retest_tier2.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 2,
+   "n_plots": 2,
+   "plot_no_label": 0,
+   "plot_no_desc": 2,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 2,
+   "join_no_desc": 2,
+   "info_display_name": true,
+   "info_keys": [
+    "description",
+    "display_name",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/retest/retest_top_n_other.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 1,
+   "n_plots": 1,
+   "plot_no_label": 0,
+   "plot_no_desc": 1,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 1,
+   "info_display_name": true,
+   "info_keys": [
+    "description",
+    "display_name",
+    "version"
+   ]
+  }
+ ],
+ "templates": [
+  {
+   "file": "config/data_analysis_recipes/templates/audit.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 0,
+   "n_plots": 2,
+   "plot_no_label": 2,
+   "plot_no_desc": 2,
+   "plot_info_old_name": 2,
+   "group_no_label": 2,
+   "group_no_desc": 0,
+   "plotted_directly": [
+    "submission_logs"
+   ],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 0,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "category",
+    "description",
+    "display_name",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/templates/complex_template.yaml",
+   "load_error": null,
+   "top_unknown": [
+    "metadata"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 1,
+   "n_plots": 1,
+   "plot_no_label": 0,
+   "plot_no_desc": 1,
+   "plot_info_old_name": 0,
+   "group_no_label": 0,
+   "group_no_desc": 1,
+   "plotted_directly": [],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "description",
+    "display_name",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/templates/e_coli.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 2,
+   "n_joins": 1,
+   "n_plots": 2,
+   "plot_no_label": 2,
+   "plot_no_desc": 2,
+   "plot_info_old_name": 2,
+   "group_no_label": 1,
+   "group_no_desc": 0,
+   "plotted_directly": [],
+   "ds_no_label": 2,
+   "ds_no_desc": 2,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 2,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "category",
+    "description",
+    "display_name",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/templates/simple_template.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 2,
+   "n_joins": 1,
+   "n_plots": 1,
+   "plot_no_label": 1,
+   "plot_no_desc": 1,
+   "plot_info_old_name": 1,
+   "group_no_label": 1,
+   "group_no_desc": 0,
+   "plotted_directly": [],
+   "ds_no_label": 2,
+   "ds_no_desc": 2,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 2,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "description",
+    "display_name",
+    "version"
+   ]
+  },
+  {
+   "file": "config/data_analysis_recipes/templates/universal_template.yaml",
+   "load_error": null,
+   "top_unknown": [],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_entity": false,
+   "n_schemas": 1,
+   "n_joins": 1,
+   "n_plots": 0,
+   "plot_no_label": 0,
+   "plot_no_desc": 0,
+   "plot_info_old_name": 0,
+   "group_no_label": 1,
+   "group_no_desc": 0,
+   "plotted_directly": [],
+   "ds_no_label": 1,
+   "ds_no_desc": 1,
+   "ds_info_old_name": 0,
+   "tier2_on_schema": {},
+   "schemas_with_key": 1,
+   "schemas_without_key": 0,
+   "join_no_label": 1,
+   "join_no_desc": 0,
+   "info_display_name": true,
+   "info_keys": [
+    "category",
+    "description",
+    "display_name",
+    "version"
+   ]
+  }
+ ],
+ "VIGAS-P": [
+  {
+   "file": "config/data_analysis_recipes/VIGAS-P/VIGAS_VirulenceFinder.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  }
+ ],
+ "ref_data": [
+  {
+   "file": "assets/ref_data/Virulence_genes_APEC/Virulence_genes_APEC_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  }
+ ],
+ "transformer_test_data": [
+  {
+   "file": "libs/transformer/tests/data/add_constant_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/all_horizontal_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/any_horizontal_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/cast_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/coalesce_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/count_by_group_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/cum_count_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/cum_sum_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/date_extract_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/date_truncate_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/derive_categories_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/describe_stats_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/divide_columns_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/drop_columns_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/drop_duplicates_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/drop_nulls_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/explode_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/expressions_test.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/fill_nulls_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/fill_nulls_direction_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/filter_eq_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/filter_range_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/horizontal_stats_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/interpolate_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/is_in_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/join_inner_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/join_left_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/join_outer_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/keep_columns_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/label_if_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/list_join_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/list_slice_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/mutate_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/null_if_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/percentile_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/persistence_test_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/pivot_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/recode_values_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/regex_extract_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/regex_replace_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/relational_audit.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/rename_columns_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/rename_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/replace_values_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/round_numeric_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/sample_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/sanitize_column_names_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/scan_parquet_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/select_by_pattern_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/shift_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/sink_parquet_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/sort_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/split_and_explode_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/split_column_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/split_column_to_parts_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/split_to_list_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/strip_whitespace_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/summarize_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/tier2_branch_test.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/to_struct_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/top_n_other_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/unique_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/unique_rows_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/unnest_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/unpivot_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/value_counts_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/window_agg_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  },
+  {
+   "file": "libs/transformer/tests/data/z_score_data_analysis_recipe.yaml",
+   "load_error": "[FATAL] Data analysis recipe is missing the required 'analysis_groups:' block."
+  }
+ ],
+ "gallery": [
+  {
+   "file": "assets/gallery_data/area_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/bar_grouped/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/bar_horizontal/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/bar_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/beeswarm_sina/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/boxplot_faceted/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/boxplot_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/bubble/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/connected_scatter/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/density_2d_bin/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/density_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/dumbbell/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/ecdf/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/error_bar/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/freqpoly/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/heatmap_correlation/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/histogram_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/jitter_strip/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/line_grouped/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/line_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/lollipop_advanced/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/point_faceted/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/point_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/proportion_bar/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/qq_plot/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/ridgeline_advanced/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/scatter_smooth/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/stacked_area/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/stacked_bar/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/step_chart/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/tile_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/violin_boxplot/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/violin_faceted/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  },
+  {
+   "file": "assets/gallery_data/violin_simple/data_analysis_recipe.yaml",
+   "top": [
+    "data_path",
+    "info",
+    "plots",
+    "wrangling"
+   ],
+   "info_keys": [
+    "difficulty",
+    "family",
+    "geom",
+    "name",
+    "pattern",
+    "sample_size",
+    "show",
+    "submission_date"
+   ],
+   "has_data_engine": false,
+   "has_plot_engine": false,
+   "has_label": false,
+   "has_description": false,
+   "root_plots": true
+  }
+ ]
+}

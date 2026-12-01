@@ -27,7 +27,7 @@ except for **three classes of inline style that must never be moved to CSS**:
 |---|---|
 | `background-color: #e9ecef` on the Blueprint *Live Data Glimpse* button | Bootstrap collapse wires `data-bs-toggle` to the `<button>` — if CSS wins the background the `!important` war, the button still works but may lose its visual toggle state |
 | `overflow: visible` on `div.spv-panel` wrapping `#acc_home_data` | Selectize dropdowns inside the data-preview body must be able to overflow the accordion boundary. `overflow: hidden` (required for `border-radius` clipping) breaks them. |
-| Dynamic `style=` attributes on audit-node badges | Set by Python at render time from recipe metadata; not predictable at CSS authoring time |
+| Dynamic `style=` attributes on audit-node badges | Set by Python at render time from step list metadata; not predictable at CSS authoring time |
 
 ---
 
@@ -35,14 +35,20 @@ except for **three classes of inline style that must never be moved to CSS**:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│  BANNER  (optional, persona-driven)          .sparmvet-banner          │
+│  BANNER  (optional, app features driven)          .sparmvet-banner          │
 ├─────────────────┬──────────────────────────────┬───────────────────────┤
 │  LEFT SIDEBAR   │  CENTRAL THEATER             │  RIGHT SIDEBAR        │
 │  #nav_sidebar   │  .central-theater            │  #audit_sidebar       │
-│  (aside.sidebar)│  output_ui("dynamic_tabs")   │  (persona-gated)      │
-│  ~340 px fixed  │  → per-view HTML rendered    │  ~340 px fixed        │
+│  (aside.sidebar)│  output_ui("dynamic_tabs")   │  (flag-gated)      │
+│  share of the   │  → per-view HTML rendered    │  share of the         │
+│  window (1)     │                              │  window (1)           │
 └─────────────────┴──────────────────────────────┴───────────────────────┘
 ```
+
+(1) The side panels follow the window width and the user can drag them: left about 17 % (190 to 340 px), right about 15 % (170 to 340 px), the
+centre at least half of the window after a drag. In HOME the right panel is closed in Exploration and opens in Audit mode. These values are
+provisional (the owner's manual test judges them); they are named in one place, `app/modules/frame_widths.py`
+(`.claude/rules/rules_css_style_spec.md` section 12).
 
 The three-column layout is a **bslib `layout_sidebar`** (left) wrapping a second
 `layout_sidebar` (right) inside the main content area.
@@ -64,7 +70,7 @@ The CSS variables that control column widths are set at §12 (`--bslib-sidebar-w
 |---|---|
 | Sidebar widths | Set via Python `width=` argument in `layout_sidebar()`; CSS variable only adjusts padding |
 | Nav-pill order (Home / Blueprint / Test Lab / Gallery) | Python list in `home_theater.py` |
-| Which accordion panels are shown per persona | Controlled by `bootloader.is_enabled()` flags in persona templates |
+| Which accordion panels are shown per app features | Controlled by `bootloader.is_enabled()` flags in app features files |
 
 ---
 
@@ -97,16 +103,20 @@ input types — see §3 for what is currently wired and what remains `#007bc2`.
 ```
 LEFT SIDEBAR (#nav_sidebar)
 │  Nav Pills Strip
-│  ├── Manifest Choice       (accordion, open at startup)
+│  ├── Data analysis recipe Choice       (accordion, open at startup)
 │  ├── Data Import           (accordion, collapsed at startup)
 │  ├── Filters               (accordion, collapsed at startup)
 │  ├── Export (accordion, collapsed at startup)
 │  └── Session Management   (accordion, collapsed at startup)
 │
 CENTRAL THEATER (.theater-container-main)
-│  Theater Header Strip      (.theater-header-strip)
-│  │  "Data to show:"        (ui.tags.span, inline colour #345beb)
-│  │  T1 / T2 / T3 toggle   (radio buttons)
+│  Theater Header Strip      (.theater-header-strip, rows — slice B)
+│  │  "Mode:"                (ui.tags.span, only with the audit on)
+│  │  Exploration / Audit toggle          (radio buttons, input id "home_mode")
+│  │  "Table to view:"       (ui.tags.span)
+│  │  Source / T1 / T2 / T3 toggle        (radio buttons, input id "data_view")
+│  │  "Source table:"        (only with Source; select, input id "source_table")
+│  │  "Compare:"             (only in Audit mode; switch, input id "audit_compare")
 │  Groups Pill Nav           (#home_groups_nav, navset_pill)
 │  └── Active Group Tab
 │       └── Plot Subtab Card (#subtabs_{group_id}, navset_card_tab)
@@ -115,10 +125,9 @@ CENTRAL THEATER (.theater-container-main)
 RIGHT SIDEBAR (#audit_sidebar)
 │  Pipeline Audit card
 │  ├── card-header           "Pipeline Audit"
-│  ├── ⏳ Pending badge
 │  ├── Tier 2 ─ h6          (repeats)
 │  ├── Tier 3 ─ h6          (repeats)
-│  └── [Apply] button        #btn_apply
+│  └── a card for each audit step added (the place it is written at, "User verified", its reason, a bin)
 ```
 
 ### Home — element selectors and style notes
@@ -131,8 +140,10 @@ RIGHT SIDEBAR (#audit_sidebar)
 | Any sidebar accordion header | `#nav_sidebar .accordion-button` | bg `#a0a0a0`, 0.85rem/700 | Yes — §3 |
 | Any sidebar accordion body | `#nav_sidebar .accordion-body` | bg `#c0c0c0` | Yes — §3 |
 | Theater header strip | `.theater-header-strip` | white bg, rounded 10px | Yes — §12 |
-| "Data to show:" label | Python inline `style=` on `ui.tags.span` | `#345beb`, 0.85rem | **Python only** — no CSS selector |
-| T1/T2/T3 radio (checked bg) | `#nav_sidebar .shiny-input-container .radio input:checked` | `#345beb` | Partial — §3; see Shiny note above |
+| "Mode:" label | class `spv-strip-label` on `ui.tags.span` | `#345beb`, 0.85rem | Yes — `config/ui/theme.css` |
+| "Table to view:" label | class `spv-strip-label` on `ui.tags.span` | `#345beb`, 0.85rem | Yes — `config/ui/theme.css` |
+| Mode radio (checked bg, `home_mode`: Exploration/Audit) | `#nav_sidebar .shiny-input-container .radio input:checked` | `#345beb` | Partial — §3; see Shiny note above |
+| Data-view radio (checked bg, `data_view`: Source/T1/T2/T3) | `#nav_sidebar .shiny-input-container .radio input:checked` | `#345beb` | Partial — §3; see Shiny note above |
 | Groups pill nav bar | `.theater-container-main .nav-pills .nav-link` | `#345beb` text/bg | Yes — §6 |
 | Plot subtab card header | `#subtabs_{group_id} .card-header` | `.card-header` default | Yes — §5 / §18 |
 | Data Preview accordion header | `#acc_home_data .accordion-button` | `#345beb`, 0.85rem/700 | Yes — §16 |
@@ -144,8 +155,7 @@ RIGHT SIDEBAR (#audit_sidebar)
 | Tier divider h6 (Active Logic Stack etc.) | `#audit_sidebar h6` | `#345beb`, 0.85rem/700 | Yes — §16 |
 | Tier 2 node | `.audit-node-tier2` | bg `#eef0fb` | Yes — §2 |
 | Tier 3 node | `.audit-node-tier3` | bg `#e6f7f5` | Yes — §2 |
-| Pending badge | `.recipe-pending-badge` | amber chip | Yes — §6 |
-| Apply button | `#btn_apply` | `#345beb` bg, `.btn-primary` | Yes — §6 |
+| Add to audit pipeline button | `#trial_add` | `#345beb` bg, `.btn-primary` | Yes — §6 |
 | Session delete button | `[id^="session_delete_"]` | amber `#ffc107` bg, black text | Yes — §6 |
 
 ---
@@ -155,8 +165,8 @@ RIGHT SIDEBAR (#audit_sidebar)
 ```
 LEFT SIDEBAR (#nav_sidebar)
 │  Nav Pills Strip
-│  ├── Master Manifest       (#wrangle_sidebar_accordion)
-│  └── External Exchange
+│  ├── Master data analysis recipe       (#wrangle_sidebar_accordion)
+│  └── Recipe File Exchange
 │
 CENTRAL THEATER (.wrangle-studio-container)
 │  View Title Banner         (.view-title-banner)
@@ -232,7 +242,7 @@ All card header / body rules from §18 apply.
 ```
 LEFT SIDEBAR (#nav_sidebar)
 │  Nav Pills Strip
-│  ├── 🖼️ Recipe             (#gallery_sidebar_accordion > #gallery_recipe_select)
+│  ├── 🖼️ Steps             (#gallery_sidebar_accordion > #gallery_example_select)
 │  └── 🔍 Gallery Taxonomy   (.gallery-sidebar-group ×6 filters)
 │       [▶ Apply]
 │
@@ -277,7 +287,7 @@ RIGHT SIDEBAR (#audit_sidebar)
 | Primary blue (buttons, active pills, headings) | `#345beb` | §6, §3, §5, §9, §14, §16, §17, §18 |
 | Primary blue hover | `#2a4bc4` | §6 |
 | Export / teal | `#10a395` | §6 — `#export_*`, `#btn_export`, `#filter_add_row` |
-| Reset / amber | `#ffc107` | §6 — `#filter_reset`, `.recipe-pending-badge`, session delete buttons |
+| Reset / amber | `#ffc107` | §6 — `#filter_reset`, `.audit-pending-badge`, session delete buttons |
 | Sidebar accordion header | `#a0a0a0` | §3 |
 | Sidebar accordion body | `#c0c0c0` | §3 (`--bslib-sidebar-bg`) |
 | Page background | `#d1d1d1` | §1 |
@@ -319,7 +329,7 @@ RIGHT SIDEBAR (#audit_sidebar)
 | 7 | 237 | Ingest & Upload UI | `.upload-row`, `#nav_sidebar .input-group` |
 | 8 | 300 | Header Controls | `.active-view-btn`, `.control-btn`, `.ultra-small` |
 | 9 | 309 | Wrangle Studio | `#architect_internal_tabs`, `#blueprint_tubemap_accordion`, `#glimpse_body` |
-| 10 | 333 | Comparison Theater | `.reference-pane`, `.active-pane` |
+| 10 | 333 | Compare in Audit mode (the original and the audited plot) | `.reference-pane`, `.active-pane` |
 | 11 | 339 | Column Picker | `.column-picker-container`, `#acc_home_data .accordion-body` |
 | 12 | 362 | Structural Gaps & Layout | `.bslib-sidebar-layout`, `.theater-header-strip`, `.view-title-banner` |
 | 13 | 415 | Gallery Sidebar & Filter UI | `.gallery-filter-title`, `.gallery-sidebar-group` |
@@ -330,7 +340,7 @@ RIGHT SIDEBAR (#audit_sidebar)
 | 18 | 626 | Accordion normalisation | `.theater-container-main` + `.wrangle-studio-container` accordion globals; Bootstrap collapse cards |
 | THEATER-1 | ~660 | Plot accordion | `.spv-plot-accordion` — collapsible plot panel inside navset |
 | 19 | ~690 | Blueprint Agent Chat Panel | `.bp-agent-container`, `.bp-agent-messages`, `.bp-agent-message`, `.bp-agent-status-banner` |
-| 20 | ~790 | Filter & Audit Panel Utilities | `.spv-badge-pending`, `.spv-badge-propagation`, `.spv-badge-pk-warn`, `.spv-info-bg`, `.spv-t3-bg` |
+| 20 | ~790 | Filter & Audit Panel Utilities | `.spv-badge-pk-warn`, `.spv-info-bg`, `.spv-t3-bg` |
 | 21 | ~820 | Notification log | `.spv-notification-log`, `.spv-notif-*` |
 
 ---

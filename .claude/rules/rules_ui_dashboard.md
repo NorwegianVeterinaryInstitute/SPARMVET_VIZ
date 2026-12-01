@@ -9,68 +9,69 @@ deps:
 ## 1. UI Orchestration & Aesthetics (ADR-027–030)
 
 - **Library Sovereignty:** UI MUST NOT duplicate logic; it MUST call libraries in `./libs/`.
-- **Dynamic discovery:** Tabs and column filters MUST be derived from manifests and Polars schemas at runtime.
-- **T3 = Publication Finisher (§12, ui_implementation_contract.md):** Tier 3 scope is **permanently locked** to row filters, row exclusions, column visibility, and aesthetic overrides. It is NOT a wrangling sandbox — no action-picker UI. Wrangling belongs in T1/T2 manifests.
-- **T3 Recipe IS the Audit Trace:** There is no separate FILTERS.txt for T3. The T3 YAML recipe (list of RecipeNode dicts) is the complete audit trail. `aesthetic_override` nodes are stored separately as `t3_plot_overrides` but are included in the export report.
-- **Two Ghost Save Slots:** (1) T1/T2 Ghost (`_autosave_assembly.json`) — written on assembly, refreshed on manifest/data change. (2) T3 Ghost (`_autosave_t3.json`) — written on every `btn_apply` AND on every panel switch away from Home.
+- **Dynamic discovery:** Tabs and column filters MUST be derived from data analysis recipes and Polars schemas at runtime.
+- **T3 = Publication Finisher (§12, ui_implementation_contract.md):** Tier 3 scope is **permanently locked** to row filters, row exclusions, column visibility, aesthetic overrides, and BLUEPRINT's own YAML escape hatch (`developer_raw_yaml`, written only via `data_analysis_recipe_edit_enabled` — never from any other source, see ADR-093). It is NOT a wrangling sandbox — no action-picker UI, and no importing of recipe content from elsewhere (not even Gallery, ADR-093). Wrangling belongs in T1/T2 data analysis recipes.
+- **audit steps IS the Audit Trace:** There is no separate FILTERS.txt for T3. The T3 YAML audit trail (list of AuditStep dicts) is the complete audit trail. `aesthetic_override` nodes are stored separately as `t3_plot_overrides` but are included in the export report.
+- **Two kinds of file in a session** (the folder `{app folder}/sessions/{session_id}/`, named by the stable id of its register; see `ui_implementation_contract.md §12d` and `.claude/design/session_register.md`): (1) the register `session.json` — made when the recipe and its data are loaded, updated when the recipe or the metadata changes. (2) A save of the audit steps (`audits/<audit id>/audit_{timestamp}.json`) — written each time a step is added with "Add to audit pipeline" (FLOW-3; there is no Apply and no staged step): only steps added with a reason are saved, and there is no save on a panel switch (D-0302).
 - **State Feedback:** When a plot is "In-Calculation" (recalc ONLY applies to Tier 3 since Tiers 1/2 are immutable Parquet caches), the UI must use a dimming overlay with a "recalculating" message.
 
 ## 2. Left vs Right Panel Behaviors (ADR-073)
 
-**Sidebars are configured via the persona template, not hardcoded in Python.** Each persona template declares a `workspaces:` section with independent left/right sidebar configs per workspace (Home, Blueprint, Gallery, Test Lab). See `ui_implementation_contract.md §11` and `docs/workflows/ui_persona.qmd` for the full slot registry spec and panel type reference.
+**Sidebars are configured via the app features file, not hardcoded in Python.** Each app features file declares a `workspaces:` section with independent left/right sidebar configs per workspace (Home, Blueprint, Gallery, Test Lab). See `ui_implementation_contract.md §11` and `docs/workflows/ui_app_features.qmd` for the full slot registry spec and panel type reference.
 
-**Two-layer resolution:** (1) The persona template **slot list** controls which panel types appear and in what order. (2) Each panel type has a **gate flag** — if the flag is disabled, the panel is silently skipped. Flags and cascade rules are completely independent of the slot list.
+**Two-layer resolution:** (1) The app features file **slot list** controls which panel types appear and in what order. (2) Each panel type has a **gate flag** — if the flag is disabled, the panel is silently skipped. Flags and cascade rules are completely independent of the slot list.
 
 - **Left Sidebar**: Content is workspace-dependent. Switching workspaces physically replaces the left sidebar DOM (not CSS-hide). Panel content per workspace is declared in `workspaces.<ws>.left_sidebar.panels`. Panels are registered in `app/modules/sidebar_registry.py` (`PANEL_REGISTRY`).
 
-  **Available Home panel types** (gate flags in parentheses): `project_info` (none), `deployment_info` (none), `manifest_choice` (`manifest_selector.visible`), `filters` (`interactivity_enabled`), `data_import` (`metadata_ingestion_enabled`), `export` (`export_enabled`), `session_management` (`session_management_enabled`). See `ui_implementation_contract.md §11d` for complete table.
+  **Available Home panel types** (gate flags in parentheses): `data_analysis_recipe_info` (none), `deployment_info` (none), `data_analysis_recipe_choice` (`data_analysis_recipe_selector.visible`), `filters` (`interactivity_enabled`), `data_import` (`metadata_ingestion_enabled`), `export` (`export_enabled`), `session_management` (`session_management_enabled`). See `ui_implementation_contract.md §11d` for complete table.
 
   **Filter behavior unchanged:** `_pending_filters` / `applied_filters` state is preserved across workspace switches; filter widgets are only mounted when `workspaces.home.left_sidebar.panels` contains `filters` and the gate flag is on.
 
-- **Right Sidebar**: Same slot registry pattern. Current built-in types: `audit_stack` (gate: `t3_sandbox_enabled`), `notification_log` (none), `blueprint_logic` (gate: `blueprint_enabled`). Visibility is driven by `workspaces.<ws>.right_sidebar.visible` in the persona template — **not** by persona name comparison in `ui.py` (that was an ADR-053 violation, now fixed by ADR-073/task 25-O).
+- **Right Sidebar**: Same slot registry pattern. Current built-in types: `audit_stack` (gate: `t3_sandbox_enabled`), `notification_log` (none), `blueprint_logic` (gate: `blueprint_enabled`). Visibility is driven by `workspaces.<ws>.right_sidebar.visible` in the app features file — **not** by app features name comparison in `ui.py` (that was an ADR-053 violation, now fixed by ADR-073/task 25-O).
 
 - **Sidebar visibility**: `visible: false` excludes the container from the DOM. Auto-hide: if all panels skip (all gate flags off) and `visible` is unset, sidebar is excluded. `visible: true` with no active panels renders an empty container (allowed for branding/info-only configs).
 
 - **The Focus Mode (ADR-038)**: Gallery workspace left sidebar shows only `gallery_search` panel — operation controls (Import/Session) are not in its slot list, providing automatic focus mode without extra gating logic.
 
-- **The Gatekeeper**: `btn_apply` is locked unless all T3 audit nodes have non-empty `reason` fields. Rendered only when the right sidebar `audit_stack` panel is active.
+- **The Gatekeeper**: the button "Add to audit pipeline" (`#trial_add`) is locked until the step has a reason (`audit_add.can_add`); one plain line under it says why. There is no separate Apply and no staged ("pending") step since FLOW-3 (D-0672).
 
-## 3. Persona Reactivity Matrix (Component Masking)
+## 3. App features Reactivity Matrix (Component Masking)
 
-The UI dynamically alters component availability based on the templates in `config/ui/templates/`. Below is the authoritative component mapping (updated ADR-052, 2026-05-01):
+The UI dynamically alters component availability based on the templates in `config/app_features/`. Below is the authoritative component mapping (updated ADR-052, 2026-05-01):
 
-| Persona | passive_exploration | t3_audit | Filters | Right Sidebar | Gallery | Test Lab | Sessions | Export Bundle | Export Graph |
+| App features | passive_exploration | t3_audit | Filters | Right Sidebar | Gallery | Test Lab | Sessions | Export Bundle | Export Graph |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1. pipeline-static** | ❌ | ❌ | Hidden (static msg) | **Excluded from layout** | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **2. pipeline-exploration-simple** | ✅ | ❌ | Exploration disclaimer | **Excluded from layout** | ❌ | ❌ | ✅ | ✅ | ❌ |
+| **2. pipeline-exploration-simple** | ✅ | ❌ | Exploration disclaimer | **Excluded from layout** | ❌ | ❌ | ❌ | ✅ | ❌ |
 | **3. pipeline-exploration-advanced** | ✅ | ✅ | Full + T3 audit | **Visible** | ❌ | ❌ | ✅ | ✅ | ✅ |
-| **4. project-independent** | ✅ | ✅ | Full + T3 audit | **Visible** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **4. standalone** | ✅ | ✅ | Full + T3 audit | **Visible** | ✅ | ❌ | ✅ | ✅ | ✅ |
 | **5. developer** | ✅ | ✅ | Full + T3 audit | **Visible** | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **6. qa** | ✅ | ✅ | Full + T3 audit | **Visible** | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-**passive_exploration**: T1/T2 filter + column-drop scratchpad — plot updates temporarily, nothing saved, no audit trail.
-**t3_audit**: promotes filters/drops to T3 audit pipeline (right sidebar, propagation modal, reason gatekeeper, recipe export).
+**passive_exploration**: Exploration mode: filters on the table viewed (Source, T1, T2 or T3) change only that table, never the plot; nothing saved, no audit trail (D-0019, D-0310, D-0327).
+**t3_audit**: Audit mode: promotes filters/drops to audit steps (mode switch, Compare, right sidebar, Try and Add to audit pipeline with the reason gatekeeper, audit trail export) (D-0016, D-0018).
 
-**Persona template flags** (in `config/ui/templates/<persona>_template.yaml`):
-`interactivity_enabled`, `developer_mode_enabled`, `gallery_enabled`, `comparison_mode_enabled`, `session_management_enabled`, `import_helper_enabled`, `export_enabled`, `metadata_ingestion_enabled`, `data_ingestion_enabled`.
+**App features file flags** (in `config/app_features/<app features>.yaml`):
+`interactivity_enabled`, `blueprint_enabled`, `test_lab_enabled`, `gallery_enabled`, `comparison_mode_enabled`, `session_management_enabled`, `import_helper_enabled`, `export_enabled`, `metadata_ingestion_enabled`, `data_ingestion_enabled`.
 
-**`qa` persona:** Mirrors `developer` flags but sets `automation.ghost_save: false` for deterministic Playwright runs (no background ghost writes during smoke tests). It is the recommended `SPARMVET_PERSONA` for CI.
+**`qa` app features:** Mirrors `developer` flags but sets `automation.ghost_save: false` for deterministic Playwright runs (no background ghost writes during smoke tests). It is the recommended `SPARMVET_APP_FEATURES` for CI.
 
 **New flags (Phase 25 / ADR-052):**
-`manifest_selector.visible` — hides Manifest Choice dropdown for pipeline personas (fixed_manifest path required when false).
-`testing_mode` — true = pre-fill data selector from manifest default paths; false = data injected by pipeline or chosen by user.
+`data_analysis_recipe_selector.visible` — hides Data analysis recipe Choice dropdown for pipeline app features files (when false, the deployment must name the data analysis recipe with `default_data_analysis_recipe`, or `SPARMVET_DATA_ANALYSIS_RECIPE` for one run; otherwise the app stops, ADR-091).
+`testing_mode` — true = pre-fill data selector from data analysis recipe default paths; false = data injected by pipeline or chosen by user.
 
-**Pipeline personas are always production-mode**: `pipeline-static` and `pipeline-exploration-simple` always have `testing_mode=false` and `manifest_selector.visible=false`. Testing of pipeline integrations uses a more capable persona.
+**Pipeline app features files are always production-mode**: `pipeline-static` and `pipeline-exploration-simple` always have `testing_mode=false` and `data_analysis_recipe_selector.visible=false`. Testing of pipeline integrations uses a more capable app features.
 
-**Right sidebar layout (ADR-073):** Structural exclusion is now driven by `bootloader.get_sidebar_config("home", "right").visible` — set to `false` in `pipeline-static` and `pipeline-exploration-simple` persona templates. This replaces the previous `SPARMVET_PERSONA` env-var comparison in `ui.py` (ADR-053 violation, task 25-O, fixed in SIDEBAR-REGISTRY-1). The center column fills full width when the right sidebar is excluded.
+**Right sidebar layout (ADR-073):** Structural exclusion is now driven by `bootloader.get_sidebar_config("home", "right").visible` — set to `false` in `pipeline-static` and `pipeline-exploration-simple` app features files. This replaces the previous `SPARMVET_APP_FEATURES` env-var comparison in `ui.py` (ADR-053 violation, task 25-O, fixed in SIDEBAR-REGISTRY-1). The center column fills full width when the right sidebar is excluded.
 
 ## 4. Coding Standards & Execution
 
-- **Home Module State Object** (`home_state`): A single `reactive.Value` dict holding navigation state, filter state, T3 recipe, pending T3 nodes, and plot overrides. Full schema in `ui_implementation_contract.md §13`. Survives all panel switches. `t3_recipe` (wrangling audit nodes) and `t3_plot_overrides` (aesthetic changes per plot sub-tab) are **separate fields** within it. Changes only apply upon `btn_apply`.
-- **The Pipeline Builder Scope**: `build_polars_pipeline(df, recipe)` must dynamically translate nodes. In simpler personas, this relies on basic filter mappings. In **Developer/Advanced** personas, this must proxy directly out to the unified `@register_action` registry defined in the Transformer layer to support any arbitrary Python execution payload.
-- **Unified Home Theater (ADR-043)**: The "Analysis Theater / Viz" nav mode is **eliminated**. Home is the sole results mode. Manifest-defined `analysis_groups` are the primary tab structure of Home. Plot sub-tabs (`navset_underline`) are wrapped in a **collapsible accordion panel**; data preview panes are in a **separate collapsible accordion panel below**. Both default to expanded. Collapse state is user-driven and must not reset on sub-tab navigation.
-- **Plot vs data view (ADR-086)**: the Home header strip has two independent choices. "Data to show" (Raw / Result / My view) drives the data preview only; "Plot to show" (Result / My view / Compare Result vs My view) drives the plots only. Plots never show T1. Comparison Mode is always T2 (left) vs My view (right). Implemented 2026-11-05; see `ui_implementation_contract.md §2/§5`.
-- **Hierarchical Visualization**: Home MUST organize manifest-defined plots into **Sub-Tabs** (navset_underline) within their respective category tabs to prevent vertical scrolling clutter. These sub-tabs are wrapped in a collapsible accordion as per ADR-043.
+- **Home Module State Object** (`home_state`): A single `reactive.Value` dict holding navigation state, filter state, the audit steps added (`audit_pipeline`) and the Reshuffle pins (`t3_plot_overrides`). Full schema in `ui_implementation_contract.md §13`. Survives all panel switches. `audit_pipeline` (the audit steps, one flat list, each with its place) and `t3_plot_overrides` (the seed pin of a plot, per plot sub-tab) are **separate fields** within it. A step applies when it is added with its reason.
+- **The Pipeline Builder Scope**: an audit step is only a filter, a column drop or a removal by key, in every app features file; the check of an audit recipe refuses any other step with a plain line, and the list of allowed steps is kept in one place so that it can be widened later (D-0322; DECIDED, not built as a check on `dev`). There is no `build_polars_pipeline` function in the code; in the exported recipe an audit step is written as the registered action `modif_filter` or `polars_drop` (`libs/blueprint_arch/src/blueprint_arch/t3_translator.py`).
+- **Unified Home Theater (ADR-043)**: The "Analysis Theater / Viz" nav mode is **eliminated**. Home is the sole results mode. Data analysis recipe-defined `analysis_groups` are the primary tab structure of Home. Plot sub-tabs (`navset_underline`) are wrapped in a **collapsible accordion panel**; data preview panes are in a **separate collapsible accordion panel below**. Both default to expanded. Collapse state is user-driven and must not reset on sub-tab navigation.
+- **Mode and data choice (D-0016, D-0019, D-0310, D-0327; built 2026-11-20, slice B)**: the Home header strip has the mode switch "Mode: Exploration | Audit" (only with `t3_sandbox_enabled`) and the data choice "Table to view: Source | T1 | T2 | T3" (starts on T3). The data choice drives the data preview only; the mode drives the plot: Exploration shows one plot, the Result, never changed by an exploration filter; Audit mode shows the audited plot, and its Compare switch (`comparison_mode_enabled`) shows "Original" and "Audited" side by side. Plots never show T1. There is no "My view" any more and no "Data to show" / "Plot to show" (D-0179, D-0180); see `ui_implementation_contract.md §2/§5`.
+  > **Decided 2026-11-26, not built (D-0652 to D-0657, D-0663; read `.claude/design/home_audit_what_is_true_now.md`):** the toggle "Exploration | Audit" sits in a row beside the recipe title, "Table to view" is for Exploration only, in Audit mode the preview follows the place chosen in "Path of the data" and there are no plot tabs (one item at a time). The text above is as built today.
+- **Hierarchical Visualization**: Home MUST organize data analysis recipe-defined plots into **Sub-Tabs** (navset_underline) within their respective category tabs to prevent vertical scrolling clutter. These sub-tabs are wrapped in a collapsible accordion as per ADR-043.
 - **CSS Layer (The High-Density Shell)**:
   - **Background**: Body and Theater background MUST use **Neutral Grey (#d1d1d1)** for premium white-card contrast.
   - **Sidebars**: MUST use **Dark Grey (#c0c0c0)** sidebar backgrounds for visual symmetry.
@@ -83,11 +84,11 @@ The UI dynamically alters component availability based on the templates in `conf
 
 ## 5. Architectural Invariants (Gallery & Caching)
 
-- **Gallery Isolation Boundary (TBD-03)**: The Gallery (`gallery_viewer.py`) MUST strictly operate as a static reference browser. It is explicitly forbidden from generating dynamic Polars materializations or calculating Plotnine objects at runtime.
-  - The Gallery MUST serve pre-rendered `.png` assets, YAML manifests, and JSON metadata exclusively from `assets/gallery_data/`.
-  - The ONLY permitted interactive functionality is the transplantation (cloning) of a pure YAML string into the Tier 3 active sandbox.
+- **Gallery Isolation Boundary (TBD-03, no exceptions as of ADR-093, 2026-11-08)**: The Gallery (`gallery_viewer.py`) MUST strictly operate as a static reference browser. It is explicitly forbidden from generating dynamic Polars materializations or calculating Plotnine objects at runtime, and has no interactive handoff into any other user space — not T3, not BLUEPRINT.
+  - The Gallery MUST serve pre-rendered `.png` assets, YAML data analysis recipes, and JSON metadata exclusively from `assets/gallery_data/`.
+  - A user who wants to reuse a recipe fragment copies the YAML by hand (`gallery_yaml_preview` output), same as any other file-based handoff (`developer_workflow.md §7`).
 - **Hierarchical Asset Caching (TBD-02)**: The Bootloader MUST implement a single source of truth static dict for all materialized/parsed assets natively at runtime to prevent repetitive file-IO overhead.
-  - Cache Hierarchy Contract: `_asset_cache[project_id][dataset_id][plot_id][asset_type]`
+  - Cache Hierarchy Contract: `_asset_cache[data_analysis_recipe_id][dataset_id][plot_id][asset_type]`
 - **Gallery Taxonomy & Indexing (ADR-037)**: The Gallery UI MUST NOT perform direct filesystem scans or YAML parsing for filtering.
   - Filtering logic MUST rely exclusively on the pre-computed `gallery_index.json` (Pivot-Index).
   - The UI is responsible for performing set-intersections against the pivot IDs to provide zero-latency responses.
@@ -103,14 +104,14 @@ Phase 24 and all future Home Theater refactors.
 
 | File | Owns | Entry point |
 |---|---|---|
-| `app/handlers/home_theater.py` | Coordinator: `_safe_id`, `_collect_all_group_plot_ids`, reactive helpers + closures, `dynamic_tabs`, tier-toggle/session-provenance trackers, `home_data_preview`/`home_col_selector_ui`/`col_drop_audit_btn_ui`, `sidebar_nav_ui`, `sidebar_tools_ui`, `right_sidebar_content_ui`, plot/table renders + brush + comparison toggle, calls to all three sub-handlers. | `define_server(...)` |
-| `app/modules/t3_recipe_engine.py` | Pure helpers (Two-Category Law): `_apply_filter_rows`, `_op_label`. No Shiny imports. | (functions) |
+| `app/handlers/home_theater.py` | Coordinator: `_safe_id`, `_collect_all_group_plot_ids`, reactive helpers + closures, `dynamic_tabs`, mode/data-choice and session-provenance trackers, `home_mode_row_ui`/`home_mode_title_ui` (the mode row, MODE-ROW-REDRAW-1: its own output above `dynamic_tabs`, gate `_home_gate`), `home_data_preview`/`home_col_selector_ui`/`col_drop_audit_btn_ui`, `sidebar_nav_ui`, `sidebar_tools_ui`, `right_sidebar_content_ui`, plot/table renders + brush + comparison toggle, calls to all three sub-handlers. | `define_server(...)` |
+| `app/modules/t3_audit_engine.py` | Pure helpers (Two-Category Law): `_apply_filter_rows`, `_op_label`. No Shiny imports. | (functions) |
 | `app/handlers/session_handlers.py` | Session management panel: `session_management_ui`, `_handle_session_import`, `_handle_session_actions`, `_restore_session`. | `define_session_server(...)` |
 | `app/handlers/export_handlers.py` | Export pipeline: `system_tools_ui`, `export_bundle_download`, `export_audit_report_*`, filename helpers. | `define_export_server(...)` |
-| `app/handlers/filter_and_audit_handlers.py` | Filter UI + T3 audit: `sidebar_filters` shell, `filter_rows_ui`, `filter_form_ui`, `filter_controls_ui`, all filter effects, propagation modal, `_make_remove_handler` factory. | `define_filter_audit_server(...)` |
+| `app/handlers/filter_and_audit_handlers.py` | Filter UI + T3 audit: `sidebar_filters` shell, `filter_rows_ui`, `filter_form_ui`, `filter_controls_ui`, all filter effects (the form is mounted once, here, in both modes; the one button Try of Audit mode is the step bar's, `app/handlers/step_bar_handlers.py`), `_make_remove_handler` factory; the audit step itself is made in `trial_handlers.py` (FLOW-3). | `define_filter_audit_server(...)` |
 
 Shared `reactive.Value` instances (`applied_filters`, `_pending_filters`,
-`_propagation_scratch`, `home_state`) are created in `home_theater.define_server()` and
+`home_state`) are created in `home_theater.define_server()` and
 passed as kwargs to the sub-handlers. They are NEVER module-level globals.
 
 ### Infrastructure
@@ -123,10 +124,10 @@ passed as kwargs to the sub-handlers. They are NEVER module-level globals.
 
 ### Test tiers
 
-- **T1 Startup**: app loads, no startup errors, project load renders group nav tabs
-- **T2 Persona masking**: sidebar visibility for launch persona (2 tests skip unless non-developer persona)
+- **T1 Startup**: app loads, no startup errors, data analysis recipe load renders group nav tabs
+- **T2 App features masking**: sidebar visibility for launch app features (2 tests skip unless non-developer app features)
 - **T3 Filter pipeline**: filter form renders, add row, apply no-crash, reset clears rows — highest-risk refactor surface
-- **T4 Data preview**: `#home_data_preview` visible after project load
+- **T4 Data preview**: `#home_data_preview` visible after data analysis recipe load
 
 ### Commands
 
@@ -134,18 +135,18 @@ passed as kwargs to the sub-handlers. They are NEVER module-level globals.
 # Core unit tests (fast, ~2 s) — run first
 PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_filter_operators.py libs/connector/tests/ libs/viz_factory/tests/test_deco2_components.py -q
 
-# Playwright smoke tests (qa persona — deterministic, ~35 s)
-PYTHONPATH=. SPARMVET_PERSONA=qa ./.venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v
+# Playwright smoke tests (qa app features — deterministic, ~35 s)
+PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v
 
 # App import must stay clean
 python -c "from app.src.main import app; print('OK')"
 ```
 
-### Persona for automated testing
+### App features for automated testing
 
-Use `SPARMVET_PERSONA=qa` for all automated runs. The `qa` persona has all flags ON and
+Use `SPARMVET_APP_FEATURES=qa` for all automated runs. The `qa` app features has all flags ON and
 `ghost_save.enabled: false` — deterministic behaviour without auto-saves interfering with
-DOM state. See `config/ui/templates/qa_template.yaml`.
+DOM state. See `config/app_features/qa.yaml`.
 
 ### Critical patterns
 
@@ -155,8 +156,8 @@ DOM state. See `config/ui/templates/qa_template.yaml`.
   Role-based selectors (`get_by_role("tab")`) fail on emoji-containing labels.
 - **`fb_op` select**: `filter_form_ui` re-renders when `fb_col` changes, detaching `fb_op` from DOM.
   Always call `_wait_shiny()` after column selection before touching operator or value fields.
-- **No runtime persona selector**: `#persona_selector` does not exist; persona is launch-time
-  config (`SPARMVET_PERSONA`). The old `test_reactive_shell.py` (persona switch, Apply gate label)
+- **No runtime app features selector**: `#app_features_selector` does not exist; app features is launch-time
+  config (`SPARMVET_APP_FEATURES`). The old `test_reactive_shell.py` (app features switch, Apply gate label)
   was removed 2026-11-06; its Apply-gate logic is covered by `test_session_manager.py` and a UI-level
   test is open as AUDIT-GATE-UI-1.
 - **Libs**: all of `libs/` collects and passes under `pytest libs` (2026-11-06); no lib needs to be
@@ -167,14 +168,14 @@ DOM state. See `config/ui/templates/qa_template.yaml`.
 | Test scope | Command |
 |---|---|
 | Fast regression only | `pytest app/tests/test_filter_operators.py libs/connector/tests/ libs/viz_factory/tests/test_deco2_components.py -q` |
-| Full gate (required before merge) | Add `SPARMVET_PERSONA=qa pytest app/tests/test_shiny_smoke.py -v` |
+| Full gate (required before merge) | Add `SPARMVET_APP_FEATURES=qa pytest app/tests/test_shiny_smoke.py -v` |
 | Home Theater change (Phase 24+) | Both above + `python -c "from app.src.main import app; print('OK')"` |
 
 ---
 
 ## 7. The Blueprint Architect Invariants (ADR-039, ADR-075, ADR-082)
 
-The Blueprint Architect provides a "Flight Deck" for manifest design.
+The Blueprint Architect provides a "Flight Deck" for data analysis recipe design.
 
 **Feature set lock (ADR-082).** BLUEPRINT is four composable layers; the full feature set, the MVP/v2/out-of-scope inventory, and the T1/T2-vs-T3 boundary are authoritative in ADR-082.
 
@@ -185,7 +186,7 @@ The Blueprint Architect provides a "Flight Deck" for manifest design.
 | L3 — Data view | Live Data Glimpse (on-Apply) | ADR-082 |
 | L4 — Helpers | AI agent + YAML escape hatch + undo + branch | ADR-075/076/082 |
 
-**Branching = lineage bifurcation at a node (ADR-082 Q3, LOCKED).** A "branch" splits one lineage in two **at a chosen node**: upstream stays **shared** (Tier 1 trunk materialized once, branches `scan_parquet` it — no recompute), child lineages diverge downstream. Physically it is the **fragment-per-component** `!include` structure (canonical: `Summary` / `Summary_quality`) — the Bifurcation Point Rule (`rules_data_engine.md`) made interactive. The TubeMap *fan-out* is the visual; the *manifest branch* is the lineage split. Whole-manifest duplication is a separate rare path (new data only). **BLUEPRINT never authors T3** — T3 is HOME-only (ADR-082 §4).
+**Branching = lineage bifurcation at a node (ADR-082 Q3, LOCKED).** A "branch" splits one lineage in two **at a chosen node**: upstream stays **shared** (Tier 1 trunk materialized once, branches `scan_parquet` it — no recompute), child lineages diverge downstream. Physically it is the **fragment-per-component** `!include` structure (canonical: `Summary` / `Summary_quality`) — the Bifurcation Point Rule (`rules_data_engine.md`) made interactive. The TubeMap *fan-out* is the visual; the *data analysis recipe branch* is the lineage split. Whole-data analysis recipe duplication is a separate rare path (new data only). **BLUEPRINT never authors T3** — T3 is HOME-only (ADR-082 §4).
 
 - **The Central Vertical Stack (The Theater)**:
   1. **Top Header**: The **Interactive TubeMap** (DAG). Must be collapsible to maximize workspace.
@@ -200,5 +201,7 @@ The Blueprint Architect provides a "Flight Deck" for manifest design.
 - **Action picker**: searchable by `tags`, filtered by `context` (`t1` / `t2` / `assembly` / `plot`) and `category`. Position rules are enforced by the `context` tag — the picker only shows actions valid for the current node position.
 - **Apply gate**: upstream schema propagates on Apply only (not continuously). The form reflects the last-applied schema state between Apply presses.
 - **Edit/remove after Apply**: three layers — (1) edit in place + re-Apply, (2) 20-step session undo deque (`BP-UNDO-1`), (3) YAML escape hatch.
-- **YAML escape hatch**: always visible for any persona with `blueprint_enabled: true` (read-only view). Becomes an editable textarea only when `manifest_edit_enabled: true` (developer and qa personas). An editable escape hatch emits a `developer_raw_yaml` T3 node on save. Gate: `bootloader.is_enabled("manifest_edit_enabled")` — never a persona name check. See `rules_persona_feature_flags.md §Group D`.
+- **YAML escape hatch**: always visible for any app features with `blueprint_enabled: true` (read-only view). Becomes an editable textarea only when `data_analysis_recipe_edit_enabled: true` (developer and qa app features files). An editable escape hatch emits a `developer_raw_yaml` T3 node on save. Gate: `bootloader.is_enabled("data_analysis_recipe_edit_enabled")` — never an app features name check. See `rules_app_features_flags.md §Group D`.
 - Full ADR-075 spec (widget types, color widget model, help system, action naming) lives in `architecture_decisions.md`.
+
+- **A BLUEPRINT output reads HOME state only while BLUEPRINT is open** (as built, 2026-11-22; a defect fix, not a design decision of the owner). A BLUEPRINT output, calc or effect that reads HOME state (the active recipe's data, `active_cfg`) computes only while BLUEPRINT is the open user space, through `blueprint_is_open` (`app/modules/orchestrator_helpers.py`). Why: a hidden output that recomputes after a HOME recipe change and errors leaves a stale error in the outbound queue, and the browser then discards the whole update that carries HOME's new screen (found 2026-11-22, report of the gate-gap test). Guarded by `app/tests/test_blueprint_computes_only_when_open.py`.

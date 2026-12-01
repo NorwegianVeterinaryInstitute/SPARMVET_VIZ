@@ -1,0 +1,154 @@
+libraries imported from:
+  app: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app
+  blueprint_arch: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/blueprint_arch/src/blueprint_arch
+  connector: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/connector/src/connector
+  id_reconciliation: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/id_reconciliation/src/id_reconciliation
+  ingestion: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/ingestion/src/ingestion
+  test_lab: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/test_lab/src/test_lab
+  transformer: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/transformer/src/transformer
+  utils: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/utils/src/utils
+  viz_factory: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/viz_factory/src/viz_factory
+  viz_gallery: /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/libs/viz_gallery/src/viz_gallery
+python hash seed: 0
+WARNING: viz_gallery come from outside this checkout (allowed by --allow-outside-checkout); the manifest records it.
+the stored manifest has no record of the folders of its libraries
+hash seed of this run: 0; the stored manifest does not record its seed
+[WARN] 37 file columns of 'VirulenceFinder' are not declared in input_fields and were not imported: ['modified_date', 'created_date', 'metadata_healthy_diseased', 'metadata_hensikt', 'metadata_isolation_method', 'metadata_research_project', 'metadata_sample_material', 'metadata_sequencer', 'metadata_source', 'mlst_scheme', 'mlst_sequence_type', 'reads_qc_coverage', 'reads_qc_gc_content', 'reads_qc_mean_phredscore', 'reads_qc_proportionofmappedreads', 'reads_qc_readlength', 'reads_qc_speciesname', 'readsqc_1_0_0_coverage', 'readsqc_1_0_0_gc_content', 'readsqc_1_0_0_mean_phredscore', 'readsqc_1_0_0_proportionofmappedreads', 'readsqc_1_0_0_readlength', 'readsqc_1_0_0_speciesname', 'respointfinder_pointfinder_mutations', 'respointfinder_pointfinder_phenotypes', 'respointfinder_resfinder_genes', 'respointfinder_resfinder_phenotypes', 'rpf2305_pointfinder_mutations', 'rpf2305_pointfinder_phenotypes', 'rpf2305_resfinder_genes', 'rpf2305_resfinder_phenotypes', 'rpf2403_disinfinder_genes', 'rpf2403_disinfinder_phenotypes', 'rpf2403_pointfinder_mutations', 'rpf2403_pointfinder_phenotypes', 'rpf2403_resfinder_genes', 'rpf2403_resfinder_phenotypes'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='VirulenceFinder')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['modified_date', 'created_date', 'metadata_healthy_diseased', 'metadata_hensikt…
+[WARN] 2 file columns of 'Summary' are not declared in input_fields and were not imported: ['Scheme', 'Quality Module Feedback'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Summary')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['Scheme', 'Quality Module Feedback']
+[WARN] 2 file columns of 'Summary_quality' are not declared in input_fields and were not imported: ['Scheme', 'Quality Module Feedback'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Summary_quality')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['Scheme', 'Quality Module Feedback']
+[WARN] 10 file columns of 'FastP' are not declared in input_fields and were not imported: ['total_bases', 'q20_rate', 'duplication_rate', 'passed_filter_reads', 'low_quality_reads', 'total_reads_after', 'total_bases_after', 'q30_rate_after', 'gc_content_after', 'ratio_reads_after'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='FastP')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['total_bases', 'q20_rate', 'duplication_rate', 'passed_filter_reads', 'low_qual…
+[WARN] 18 file columns of 'Quast' are not declared in input_fields and were not imported: ['num_contigs_500bp', 'GC_percent', 'Assembly', 'Avg._coverage_depth', 'Coverage_>=_1x', 'L90', 'Mapped', "N's_per_100_kbp", 'N90', 'Properly_paired', 'Total_length_>=_0_bp', 'Total_length_>=_1000_bp', 'auN', 'left', 'num_contigs_0bp', 'num_contigs_1000bp', 'right', 'total_reads'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Quast')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['num_contigs_500bp', 'GC_percent', 'Assembly', 'Avg._coverage_depth', 'Coverage…
+[WARN] 13 file columns of 'Bracken' are not declared in input_fields and were not imported: ['count_1', 'taxon_2', 'count_2', 'proportion_2', 'taxon_3', 'count_3', 'proportion_3', 'taxon_4', 'count_4', 'proportion_4', 'taxon_5', 'count_5', 'proportion_5'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Bracken')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['count_1', 'taxon_2', 'count_2', 'proportion_2', 'taxon_3', 'count_3', 'proport…
+[WARN] 8 file columns of 'ResFinder' are not declared in input_fields and were not imported: ['CGE Predicted Phenotype', 'HSP Length/Total Length', 'Contig', 'Start', 'End', 'Accession', 'Sequence', 'CGE Notes'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='ResFinder')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['CGE Predicted Phenotype', 'HSP Length/Total Length', 'Contig', 'Start', 'End',…
+[WARN] 37 file columns of 'VirulenceFinder' are not declared in input_fields and were not imported: ['modified_date', 'created_date', 'metadata_healthy_diseased', 'metadata_hensikt', 'metadata_isolation_method', 'metadata_research_project', 'metadata_sample_material', 'metadata_sequencer', 'metadata_source', 'mlst_scheme', 'mlst_sequence_type', 'reads_qc_coverage', 'reads_qc_gc_content', 'reads_qc_mean_phredscore', 'reads_qc_proportionofmappedreads', 'reads_qc_readlength', 'reads_qc_speciesname', 'readsqc_1_0_0_coverage', 'readsqc_1_0_0_gc_content', 'readsqc_1_0_0_mean_phredscore', 'readsqc_1_0_0_proportionofmappedreads', 'readsqc_1_0_0_readlength', 'readsqc_1_0_0_speciesname', 'respointfinder_pointfinder_mutations', 'respointfinder_pointfinder_phenotypes', 'respointfinder_resfinder_genes', 'respointfinder_resfinder_phenotypes', 'rpf2305_pointfinder_mutations', 'rpf2305_pointfinder_phenotypes', 'rpf2305_resfinder_genes', 'rpf2305_resfinder_phenotypes', 'rpf2403_disinfinder_genes', 'rpf2403_disinfinder_phenotypes', 'rpf2403_pointfinder_mutations', 'rpf2403_pointfinder_phenotypes', 'rpf2403_resfinder_genes', 'rpf2403_resfinder_phenotypes'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='VirulenceFinder')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['modified_date', 'created_date', 'metadata_healthy_diseased', 'metadata_hensikt…
+[WARN] 7 file columns of 'amr_data' are not declared in input_fields and were not imported: ['CGE Predicted Phenotype', 'HSP Length/Total Length', 'Contig', 'Start', 'End', 'Sequence', 'CGE Notes'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='amr_data')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['CGE Predicted Phenotype', 'HSP Length/Total Length', 'Contig', 'Start', 'End',…
+[WARN] 4 file columns of 'plasmid_data' are not declared in input_fields and were not imported: ['HSP Length/Total Length', 'Contig', 'Start', 'End'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='plasmid_data')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['HSP Length/Total Length', 'Contig', 'Start', 'End']
+[ERROR] Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']).
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Genes')
+  Fix (data_provider): The file header must match original_name exactly (spelling and case); the slug is used when no original_name is given. Correct original_name, or remove the declaration.
+  Surface:    data_import_panel
+  Evidence:
+    missing: {'predicted_phenotype': 'predicted_phenotype'}
+    available_columns: ['sample_id', 'gene', 'phenotype_renamed']
+error-changed  1_Abromics_general_pipeline::MLST_Overview::abromics_st_by_country  stored: drawn  | now: error no table for collection 'AR1_MLST_Serotype_Virulence': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_Abromics_general_pipeline::MLST_Overview::abromics_st_by_source  stored: drawn  | now: error no table for collection 'AR1_MLST_Serotype_Virulence': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::Cat 🐱::miaou  stored: drawn  | now: error no table for collection 'Quast_with_metadata': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::Curiosity::phenotype_genome_length_fragmentation  stored: drawn  | now: error no table for collection 'Summary_phenotype_length_fragmentation': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::QA Canaries::qa_aggregated_no_key  stored: drawn  | now: error no table for collection 'QA_aggregated_no_key': ColumnNotFoundError: unable to find column "year_label"; valid columns: ["sample_id", "source", "year", "country"] Resolved plan until failure: ---> FAI
+error-changed  1_test_data_ST22_dummy::QA Canaries::qa_amr_genes_per_sample  stored: drawn  | now: error no table for collection 'QA_AMR_per_sample': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::QA Canaries::qa_facet_by_mapping  stored: drawn  | now: error VisualizationError: Plot 'qa_facet_by_mapping': 'ui_label' is not a key of a plot spec; 'ui_title' is not a key of a plot spec; 'description' is not a key of a plot spec; 'taxonomy' is not a key of a 
+error-changed  1_test_data_ST22_dummy::QA Canaries::qa_fanout_rows_per_sample  stored: drawn  | now: error no table for collection 'QA_fanout_exhibit': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::QA Canaries::qa_l50_integer  stored: drawn  | now: error VisualizationError: Plot 'qa_l50_integer': 'ui_label' is not a key of a plot spec; 'ui_title' is not a key of a plot spec; 'description' is not a key of a plot spec; 'taxonomy' is not a key of a plot 
+error-changed  1_test_data_ST22_dummy::QA Canaries::qa_population_zscore  stored: drawn  | now: error no table for collection 'QA_population_zscore': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::QA Canaries::qa_sequence_type_missing  stored: drawn  | now: error VisualizationError: Plot 'qa_sequence_type_missing': 'ui_label' is not a key of a plot spec; 'ui_title' is not a key of a plot spec; 'description' is not a key of a plot spec; 'taxonomy' is not a key 
+error-changed  1_test_data_ST22_dummy::QA Canaries::qa_year_label  stored: drawn  | now: error VisualizationError: Plot 'qa_year_label': 'ui_label' is not a key of a plot spec; 'ui_title' is not a key of a plot spec; 'description' is not a key of a plot spec; 'taxonomy' is not a key of a plot s
+error-changed  1_test_data_ST22_dummy::Quality Control::assembly_quality_dotplot  stored: drawn  | now: error no table for collection 'Quast_with_metadata': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::Quality Control::qc_reads_horizontal_barplot  stored: drawn  | now: error no table for collection 'QC_Reads_Anchor': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::Results::amr_heatmap  stored: drawn  | now: error VisualizationError: Plot 'amr_heatmap': 'ui_label' is not a key of a plot spec; 'ui_title' is not a key of a plot spec; 'description' is not a key of a plot spec; 'taxonomy' is not a key of a plot spe
+error-changed  1_test_data_ST22_dummy::Results::mlst_bar  stored: drawn  | now: error no table for collection 'MLST_with_metadata': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::Results::virulence_bar  stored: drawn  | now: error no table for collection 'ST22_Anchor': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::Results::virulence_variants  stored: drawn  | now: error no table for collection 'ST22_Anchor': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  1_test_data_ST22_dummy::Results::year_distribution  stored: drawn  | now: error no table for collection 'MLST_with_metadata': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy::AMR_Insight::multi_resistance_by_country  stored: drawn  | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy::AMR_Insight::multi_resistance_by_source  stored: drawn  | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy::Plasmid_Insight::plasmid_prevalence_by_country  stored: drawn  | now: error no table for collection 'Plasmid_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_dirty::AMR_Insight::multi_resistance_by_country  stored: drawn  | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_dirty::AMR_Insight::multi_resistance_by_source  stored: drawn  | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_dirty::Plasmid_Insight::plasmid_prevalence_by_country  stored: drawn  | now: error no table for collection 'Plasmid_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_dirty_no_null_text::AMR_Insight::multi_resistance_by_country  stored: drawn  | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_dirty_no_null_text::AMR_Insight::multi_resistance_by_source  stored: drawn  | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_dirty_no_null_text::Plasmid_Insight::plasmid_prevalence_by_country  stored: drawn  | now: error no table for collection 'Plasmid_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_emptied::AMR_Insight::multi_resistance_by_country  stored: drawn  | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_emptied::AMR_Insight::multi_resistance_by_source  stored: drawn  | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_emptied::Plasmid_Insight::plasmid_prevalence_by_country  stored: error VisualizationError: Plot 'plasmid_prevalence_by_country', the spec's facet_by (facet_wrap): the value '~Country' for 'facets' is refused by plotnine (PlotnineError: 'Faceting variables must have at le | now: error no table for collection 'Plasmid_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_fractional_year::AMR_Insight::multi_resistance_by_country  stored: error no table for collection 'AMR_Profile_Joint': TransformationError: step polars_cast: column 'Year' holds values with decimals ([2023.5, 2023.5]); casting to Int64 would drop them silently | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_fractional_year::AMR_Insight::multi_resistance_by_source  stored: error no table for collection 'AMR_Profile_Joint': TransformationError: step polars_cast: column 'Year' holds values with decimals ([2023.5, 2023.5]); casting to Int64 would drop them silently | now: error no table for collection 'AMR_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  2_test_data_ST22_dummy_fractional_year::Plasmid_Insight::plasmid_prevalence_by_country  stored: error no table for collection 'Plasmid_Profile_Joint': TransformationError: step polars_cast: column 'Year' holds values with decimals ([2023.5, 2023.5, 2023.5]); casting to Int64 would drop them silently | now: error no table for collection 'Plasmid_Profile_Joint': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  3_test_no_joins::no_join_group::sequence_type_counts  stored: drawn  | now: error VisualizationError: Plot 'sequence_type_counts': 'ui_label' is not a key of a plot spec; 'description' is not a key of a plot spec. Fix: write labels.
+error-changed  complex_template::Overview::gene_presence_by_country  stored: drawn  | now: error no table for collection 'master_assembly': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  demo_abromics::MLST_Overview::demo_st_by_source  stored: drawn  | now: error no table for collection 'demo_join': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  figshare_integration::AMR Integration::plot_a_phenotype_bar  stored: drawn  | now: error no table for collection 'figshare_triple_join': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  figshare_integration::AMR Integration::plot_b_genotype_bar  stored: drawn  | now: error no table for collection 'figshare_triple_join': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  figshare_integration::AMR Integration::plot_c_resistance_class  stored: drawn  | now: error no table for collection 'figshare_triple_join': TransformationError: No step list and no ingredients — cannot assemble.
+error-changed  left_join_lesson::Overview::samples_by_country  stored: drawn  | now: error no table for collection 'lesson_assembly': TransformationError: No step list and no ingredients — cannot assemble.
+missing        retest_bad_select_column::::  stored, but not drawn now
+new            retest_bad_select_column::retest::genes_bar  drawn now; the stored set had the whole recipe as rejected
+error-changed  retest_tier2::retest::samples_per_year  stored: drawn  | now: error VisualizationError: Plot 'samples_per_year': 'ui_label' is not a key of a plot spec. Fix: write labels.
+error-changed  retest_tier2::retest::value_by_group  stored: drawn  | now: error VisualizationError: Plot 'value_by_group': 'ui_label' is not a key of a plot spec. Fix: write labels.
+error-changed  retest_top_n_other::retest::variants_bar  stored: drawn  | now: error VisualizationError: Plot 'variants_bar': 'ui_label' is not a key of a plot spec. Fix: write labels.
+error-changed  stress_test_master::Stress_Distribution::stress_species_amr  stored: drawn  | now: error VisualizationError: Plot 'stress_species_amr': 'ui_label' is not a key of a plot spec; 'description' is not a key of a plot spec. Fix: write labels.
+error-changed: 45, identical: 5, missing: 1, new: 1
+PICTURES NOT IDENTICAL
+done

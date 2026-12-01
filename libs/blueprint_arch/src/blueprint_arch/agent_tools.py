@@ -4,7 +4,7 @@ MVP-1 tools for the BLUEPRINT AI Agent (ADR-076 §4).
 Three tools are registered for Phase 1:
     get_available_actions      — list @register_action entries, optionally filtered
     get_available_components   — list @register_plot_component entries, optionally filtered
-    get_field_contract         — resolve input/output fields for a data schema
+    get_field_contract         — resolve the input_fields and the wrangling tiers of a data schema (recipe format 1 has no output_fields)
 
 Each tool function:
     - Accepts a dict of args (matching the schema in register_tool_schema)
@@ -26,7 +26,6 @@ from __future__ import annotations
 # doc: .claude/knowledge/architecture_decisions.md#ADR-076
 # @end_deps
 
-import re
 from pathlib import Path
 from typing import Any
 
@@ -179,6 +178,7 @@ def _tool_get_available_components(args: dict) -> dict:
             "label": entry.get("label", name),
             "category": entry.get("category", ""),
             "tags": entry.get("tags", []),
+            "plotnine": entry.get("plotnine", ""),
             "params": {
                 k: {
                     "required": v.get("required", False),
@@ -204,8 +204,8 @@ def _tool_get_available_components(args: dict) -> dict:
 _GET_FIELD_CONTRACT_TOOL = Tool(
     name="get_field_contract",
     description=(
-        "Resolve the input_fields and output_fields for a named data schema in the "
-        "active manifest. Returns field slugs, types, and labels. "
+        "Resolve the input_fields (the typed columns the app reads) for a named data schema in the "
+        "active data analysis recipe. Returns field slugs, types, and labels. "
         "Use this to check which columns are available at each pipeline stage."
     ),
     parameters={
@@ -216,14 +216,14 @@ _GET_FIELD_CONTRACT_TOOL = Tool(
                 "type": "str",
                 "description": (
                     "The data schema identifier (e.g. 'amr_data', 'metadata_schema'). "
-                    "Must match a key declared in the active manifest's data_schemas block."
+                    "Must match a key declared in the active data analysis recipe's data_schemas block."
                 ),
             },
-            "manifest_path": {
+            "data_analysis_recipe_path": {
                 "type": "str",
                 "description": (
-                    "Path to the pipeline manifest YAML (relative to project root). "
-                    "If omitted, the active manifest from the current session context is used."
+                    "Path to the pipeline data analysis recipe YAML (relative to project root). "
+                    "If omitted, the active data analysis recipe from the current session context is used."
                 ),
             },
         },
@@ -232,54 +232,55 @@ _GET_FIELD_CONTRACT_TOOL = Tool(
 
 
 def _tool_get_field_contract(args: dict) -> dict:
-    """Return input and output field contracts for a schema_id."""
+    """Return the input field contract (recipe format 1: no output_fields) for a schema_id."""
     schema_id = args.get("schema_id", "").strip()
-    manifest_path_str = args.get("manifest_path", "").strip() or None
+    data_analysis_recipe_path_str = args.get("data_analysis_recipe_path", "").strip() or None
 
     if not schema_id:
         return {"status": "error", "message": "'schema_id' is required."}
 
-    if not manifest_path_str:
+    if not data_analysis_recipe_path_str:
         return {
             "status": "error",
             "message": (
-                "'manifest_path' was not provided and no active manifest is "
-                "available in this tool call. Please supply 'manifest_path'."
+                "'data_analysis_recipe_path' was not provided and no active data analysis recipe is "
+                "available in this tool call. Please supply 'data_analysis_recipe_path'."
             ),
         }
 
-    manifest_path = Path(manifest_path_str)
-    if not manifest_path.exists():
+    data_analysis_recipe_path = Path(data_analysis_recipe_path_str)
+    if not data_analysis_recipe_path.exists():
         return {
             "status": "error",
-            "message": f"Manifest not found: {manifest_path_str}",
+            "message": f"Data analysis recipe not found: {data_analysis_recipe_path_str}",
         }
 
     try:
-        from blueprint_arch.manifest_navigator import (
+        from blueprint_arch.data_analysis_recipe_navigator import (
             build_schema_registry,
             build_sibling_map,
+            include_paths,
             load_fields_file,
             resolve_fields_for_schema,
         )
     except Exception as exc:
-        return {"status": "error", "message": f"Failed to import manifest_navigator: {exc}"}
+        return {"status": "error", "message": f"Failed to import data_analysis_recipe_navigator: {exc}"}
 
     # Build inc_map from !include references (mirrors blueprint_handlers.py pattern)
     try:
-        raw_text = manifest_path.read_text(encoding="utf-8")
-        manifest_dir = manifest_path.parent
+        raw_text = data_analysis_recipe_path.read_text(encoding="utf-8")
+        data_analysis_recipe_dir = data_analysis_recipe_path.parent
         inc_map: dict[str, str] = {}
-        for rel_path in re.findall(r"!include\s+['\"]([^'\"]+)['\"]", raw_text):
-            abs_path = (manifest_dir / rel_path).resolve()
+        for rel_path in include_paths(raw_text):
+            abs_path = (data_analysis_recipe_dir / rel_path).resolve()
             if abs_path.exists():
                 inc_map[rel_path] = str(abs_path)
     except Exception as exc:
-        return {"status": "error", "message": f"Failed to read manifest: {exc}"}
+        return {"status": "error", "message": f"Failed to read data analysis recipe: {exc}"}
 
     try:
-        ctx_map = build_sibling_map(str(manifest_path))
-        schema_reg = build_schema_registry(str(manifest_path), inc_map)
+        ctx_map = build_sibling_map(str(data_analysis_recipe_path))
+        schema_reg = build_schema_registry(str(data_analysis_recipe_path), inc_map)
     except Exception as exc:
         return {"status": "error", "message": f"Failed to build schema registry: {exc}"}
 
@@ -288,7 +289,7 @@ def _tool_get_field_contract(args: dict) -> dict:
         return {
             "status": "error",
             "message": (
-                f"Schema '{schema_id}' not found in manifest. "
+                f"Schema '{schema_id}' not found in data analysis recipe. "
                 f"Available schemas: {available}"
             ),
         }
@@ -300,13 +301,15 @@ def _tool_get_field_contract(args: dict) -> dict:
 
     entry = schema_reg[schema_id]
 
-    # input_fields / output_fields may be path strings when declared via !include
+    # input_fields may be a path string when declared via !include
     def _load_field_entry(val: Any) -> dict:
         if isinstance(val, dict):
-            return val
+            # the registry stores inline content as {"inline": value}
+            inline = val.get("inline")
+            return inline if isinstance(inline, dict) else {}
         if isinstance(val, str) and val:
-            # Relative path from manifest dir — resolve via inc_map or direct
-            abs_path = (manifest_path.parent / val).resolve()
+            # Relative path from data analysis recipe dir — resolve via inc_map or direct
+            abs_path = (data_analysis_recipe_path.parent / val).resolve()
             if abs_path.exists():
                 try:
                     return load_fields_file(abs_path)
@@ -315,7 +318,6 @@ def _tool_get_field_contract(args: dict) -> dict:
         return {}
 
     input_fields = _load_field_entry(entry.get("input_fields", {}))
-    output_fields = _load_field_entry(entry.get("output_fields", {}))
     resolved = fields if isinstance(fields, dict) else {}
 
     return {
@@ -324,10 +326,8 @@ def _tool_get_field_contract(args: dict) -> dict:
             "schema_id": schema_id,
             "schema_type": entry.get("schema_type", ""),
             "input_fields": _format_fields(input_fields),
-            "output_fields": _format_fields(output_fields),
             "resolved_fields": _format_fields(resolved),
-            "wrangling_tiers": list(entry.get("wrangling", {}).keys())
-            if isinstance(entry.get("wrangling"), dict) else [],
+            "wrangling_tiers": [tier for tier in ("tier1", "tier2") if entry.get(tier)],
         },
     }
 
@@ -342,7 +342,7 @@ def _format_fields(fields_dict: dict) -> list[dict]:
             out.append({
                 "slug": slug,
                 "type": props.get("type", ""),
-                "label": props.get("label", slug),
+                "label": props.get("ui_label", slug),
                 "required": props.get("required", False),
             })
         else:

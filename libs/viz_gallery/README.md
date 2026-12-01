@@ -4,7 +4,7 @@
 
 ## Overview
 
-`viz_gallery` manages the storage, retrieval, and indexing of SPARMVET recipes. It ensures that every plot in the "Scientific Cookbook" adheres to the formal governance standards.
+`viz_gallery` manages the storage, retrieval, and indexing of SPARMVET examples. It ensures that every plot in the "Scientific Cookbook" adheres to the formal governance standards.
 
 ## Key Components
 
@@ -19,13 +19,25 @@ The gallery requires a pre-computed index for UI efficiency. Run the following c
 export PYTHONPATH=$PYTHONPATH:. && ./.venv/bin/python libs/viz_gallery/assets/refresh_gallery.py
 ```
 
+After adding or changing an example's data analysis recipe or data, regenerate its `preview_plot.png` before rebuilding the index (`rules_gallery_standards.md §6`):
+
+```bash
+./.venv/bin/python libs/viz_gallery/assets/generate_previews.py [--only <name> ...] [--force]
+```
+
+## The key of a picture (D-0400, built)
+
+`gallery_previews.py --apply` writes `preview_plot.picture_key.json` beside each picture it keeps or writes: the key of the recipe,
+the data and the plotnine version (`viz_gallery.picture_key`). At app start the Gallery compares it with the files now and lists
+an example whose picture is not current in its notice. Nothing is drawn or compared pixel by pixel at start.
+
 ## Governance (Mandatory Triplet — ADR-061, ADR-063)
 
 Every gallery bundle folder MUST contain all four files:
 
-1. `recipe_manifest.yaml` — 6-axis taxonomy: family, pattern, difficulty, geom, show, sample_size
+1. `data_analysis_recipe.yaml` — a standard data analysis recipe in format 1 (checked in the `gallery` mode). The `taxonomy` key of each plot entry types five axes (family, pattern, difficulty, show, sample_size); the sixth, `geom`, is derived from the first `geom_*` or `stat_*` layer of the plot
 2. `example_data.tsv` — representative dataset
-3. `recipe_meta.md` — scientific guidance + author metadata
+3. `example_meta.md` — scientific guidance + author metadata
 4. `preview_plot.png` — pre-rendered evidence PNG
 
 Full standards: `.claude/rules/rules_gallery_standards.md`

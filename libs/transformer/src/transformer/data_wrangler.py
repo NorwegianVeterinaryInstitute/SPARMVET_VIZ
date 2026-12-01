@@ -1,113 +1,108 @@
+# engine: python-polars (runs the steps of a tier on a Polars LazyFrame)
 # @deps
-# provides: class:DataWrangler, method:_resolve_tier, method:run
+# provides: class:DataWrangler, method:tier_steps, method:run
 # consumes: libs/transformer/src/transformer/actions/ (all registered actions via registry)
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-WRANGLER-1)
-# consumed_by: app/modules/orchestrator.py, libs/transformer/tests/debug_assembler.py, libs/transformer/tests/debug_wrangler.py
-# doc: .claude/rules/rules_data_engine.md
+#           libs/utils/src/utils/recipe_tiers.py (AUDIT_STEPS: the second list of a tier of an audit recipe)
+# consumed_by: libs/transformer/src/transformer/engine_python_polars.py (the entry that app/modules/engine_registry.py hands to app/modules/orchestrator.py), app/modules/data_analysis_recipe_validator.py (tier_steps), app/modules/wrangle_studio.py (tier_steps), app/handlers/blueprint_handlers.py, libs/transformer/tests/debug_assembler.py, libs/transformer/tests/debug_wrangler.py
+# doc: .claude/rules/rules_data_engine.md, .claude/knowledge/architecture_decisions.md#ADR-094
 # @end_deps
 import polars as pl
 from typing import Dict, Any, List
 # Import the registry functions
 from transformer.registry import get_action_function
-from utils.errors import TransformationError, ManifestError
+from utils.step_migration import removed_action_catalog
+from utils.action_names import JOIN
+from utils.errors import TransformationError, DataAnalysisRecipeError
+from utils.recipe_tiers import AUDIT_STEPS
 from utils.pipeline_error import PipelineError
 
 
 class DataWrangler:
     """
-    Applies declarative YAML configuration rules to a Polars LazyFrame.
+    Applies the steps of a recipe to a Polars LazyFrame, one after the other.
 
-    It maps column names to specific transformation actions defined in
-    the central Action Registry.
+    A step names an action of the central Action Registry and carries its parameters; the action judges the step
+    (`utils.ui_schema.step_problems`) and fails on any problem. Nothing is guessed here: no column alias is read,
+    no column list is injected, nothing is added to the step.
     """
 
-    def __init__(self, data_schema: Dict[str, Any]):
-        """
-        Args:
-            data_schema: The dictionary from the YAML representing the schema (categories, types, etc.)
-        """
-        self.data_schema = data_schema
-
-    def _resolve_category_targets(self, key: str) -> List[str]:
-        """
-        If a rule targets a category (e.g. "@AMR"), this returns all column names
-        in the data_schema that have that category. Otherwise, returns the single column name.
-        """
-        if not isinstance(key, str) or not key.startswith("@"):
-            return [key]
-
-        category_name = key[1:]  # strip the '@'
-        target_cols = []
-        for col_name, col_props in self.data_schema.items():
-            if "categories" in col_props and category_name in col_props["categories"]:
-                target_cols.append(col_name)
-
-        return target_cols
-
     @staticmethod
-    def _resolve_tier(wrangling_block: Any, tier: str) -> List[Dict[str, Any]]:
+    def tier_steps(body: Any, tier: str, audit: bool = False) -> List[Dict[str, Any]]:
         """
-        Resolves the action list for a specific tier from a wrangling block.
+        The step list of one tier of a table, a join or a plot entry (D-0250) that the engine RUNS: `body[tier]["steps"]`, then the audit steps
+        `body[tier]["audit_steps"]` (D-0332). The audit list is read only when `audit` is True (the engine runs an audit copy); in any other recipe a tier that
+        holds `audit_steps` is refused with a plain error, never run with fewer or more steps.
 
-        Supported shapes:
-          - dict with 'tier1'/'tier2' keys → returns that tier's list.
-          - empty / None → returns [].
+        `body` is the table (or join, or for tier3 the plot entry) mapping itself. A tier is written as its own key, a mapping with the
+        list under `steps` and an optional `data_engine`; a tier that is not written gives no steps. The old shapes
+        are refused with a message that names the key and the rewrite tool; none is read (no shim): a recipe in
+        another shape is not run with fewer steps and no word.
 
         Args:
-            wrangling_block: The raw value under the 'wrangling' YAML key.
-            tier: 'tier1', 'tier2', or 'all'.
+            body: the table or join mapping (empty or None gives no steps).
+            tier: 'tier1' or 'tier2' of a table or a join; 'tier3' of a plot entry.
+            audit: True when the recipe is an audit copy (the caller knows it: `LoadedDataAnalysisRecipe.is_audit_copy`).
         """
-        if not wrangling_block:
+        if tier not in ("tier1", "tier2", "tier3"):
+            raise ValueError(f"tier must be 'tier1', 'tier2' or 'tier3', not {tier!r}")
+        if not body:
             return []
-
-        if isinstance(wrangling_block, dict):
-            # ADR-034: Heuristic check for tiered keys
-            if "tier1" not in wrangling_block and "tier2" not in wrangling_block:
-                raise ManifestError(
-                    f"Wrangling block uses dict format but is missing tiered keys ('tier1', 'tier2').",
-                    tip="If using the nested structure, please wrap your actions under 'tier1:' or 'tier2:' keys. If you prefer a simple list, remove the dictionary wrapping."
-                )
-
-            # Performance Heuristic: Global joins should be in Tier 1
-            if tier == "tier2" or tier == "all":
-                t2_actions = wrangling_block.get("tier2", [])
-                for act in t2_actions:
-                    if act.get("action") in ("join", "join_filter"):
-                        raise ManifestError(
-                            f"Performance Alert: Action '{act.get('action')}' found in Tier 2.",
-                            tip="Relational joins are foundational. Please move this step to 'tier1' (The Trunk) to ensure it is only computed once and shared across all dependent plots."
-                        )
-
-            if tier == "all":
-                return wrangling_block.get("tier1", []) + wrangling_block.get("tier2", [])
-            return wrangling_block.get(tier, [])
-
-        # Flat list is no longer accepted — raise an actionable error.
-        raise ManifestError(
-            "Flat 'wrangling:' list is no longer accepted. Use the tiered structure with 'tier1:' and 'tier2:' keys.",
-            tip=(
-                "Replace 'wrangling: [...]' with:\n"
-                "  wrangling:\n"
-                "    tier1:\n"
-                "      - action: your_action\n"
-                "        ...\n"
-                "    tier2: []\n"
-                "See rules_data_engine.md §3 for the full tiered manifest standard."
-            )
-        )
+        tool = "assets/scripts/migrate_recipe_engine_keys.py"
+        if not isinstance(body, dict):
+            raise DataAnalysisRecipeError(
+                f"A table or a join is a mapping, not {type(body).__name__}.",
+                tip="Write the table or the join as a mapping with its tiers (tier1: {steps: [...]}, tier2: {steps: [...]}).")
+        for old, what in (("wrangling", "the tiers are written directly in the table, each as a mapping with steps"),
+                          ("steps", "the tiers are written directly in the join, each as a mapping with steps")):
+            if old in body:
+                raise DataAnalysisRecipeError(
+                    f"'{old}' is not a key of a table or a join any more: {what}.",
+                    tip=f"Rewrite the recipe with {tool}; it moves the steps to tier1 and tier2.")
+        if tier not in body:
+            return []
+        held = body[tier]
+        if not isinstance(held, dict):
+            raise DataAnalysisRecipeError(
+                f"{tier} is written as {'a list' if isinstance(held, list) else repr(held)}, not as a mapping with steps.",
+                tip=f"Write {tier}: {{steps: [...]}} (the list under steps). Rewrite tool: {tool}.")
+        extra = sorted(k for k in held if k not in ("data_engine", "steps", AUDIT_STEPS))
+        if extra:
+            raise DataAnalysisRecipeError(
+                f"{tier} has the key(s) {', '.join(map(str, extra))}; a tier holds data_engine and steps only.",
+                tip=f"Write the steps under {tier}.steps. Rewrite tool: {tool}.")
+        if AUDIT_STEPS in held and not audit:
+            raise DataAnalysisRecipeError(
+                f"{tier} has {AUDIT_STEPS}: only an audit recipe has audit steps, and this is not an audit recipe.",
+                tip=f"Remove {AUDIT_STEPS}; the steps of the author are written under {tier}.steps.")
+        steps = held.get("steps")
+        if not isinstance(steps, list):
+            raise DataAnalysisRecipeError(
+                f"{tier} has no list of steps.", tip=f"Write {tier}: {{steps: []}} when the tier is empty.")
+        audit_list = held.get(AUDIT_STEPS) if AUDIT_STEPS in held else []
+        if not isinstance(audit_list, list):
+            raise DataAnalysisRecipeError(f"{tier}.{AUDIT_STEPS} is not a list of steps.", tip=f"Write {AUDIT_STEPS}: [...] or remove it.")
+        # Performance heuristic: relational joins belong in Tier 1 (computed once and shared by every plot)
+        if tier == "tier2":
+            for act in steps:
+                if isinstance(act, dict) and act.get("action") == JOIN:
+                    raise DataAnalysisRecipeError(
+                        f"Performance Alert: Action '{act.get('action')}' found in Tier 2.",
+                        tip="Relational joins are foundational. Please move this step to 'tier1' (The Trunk) to ensure it is only computed once and shared across all dependent plots.")
+        return steps + audit_list if audit_list else steps
 
     def run(self, lf: pl.LazyFrame, wrangling_rules: List[Dict[str, Any]]) -> pl.LazyFrame:
         """
         Applies a list of declarative wrangling rules sequentially to the LazyFrame.
         Each rule is a dictionary containing an 'action' and parameters.
-        Pass the output of _resolve_tier() for tiered execution.
+        Pass the output of tier_steps() for tiered execution.
         """
         if not wrangling_rules:
             return lf
 
         transformed_lf = lf
 
-        for step_idx, rule in enumerate(wrangling_rules):
+        for step_idx, rule in enumerate(wrangling_rules, start=1):
             action_name = rule.get("action")
             if not action_name:
                 pe = PipelineError(
@@ -118,84 +113,17 @@ class DataWrangler:
                         "Every wrangling step must use the canonical 'action:' key format. "
                         "Shorthand like '- mutate: [...]' is silently ignored by the engine."
                     ),
-                    who="manifest_author",
+                    who="data_analysis_recipe_author",
                     category="wrangling",
                     surface="plot_overlay",
                     severity="error",
                     evidence={"step_keys": str(list(rule.keys()))},
-                    reference="rules_manifest_structure.md §7",
+                    reference="rules_data_analysis_recipe_structure.md §7",
                 )
                 print(pe.format())
-                raise TransformationError(pe.problem, tip=pe.fix)
+                raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
 
-            # 1. Resolve targets (inject back into rule for standard spec compliance)
-            raw_selectors = rule.get("columns", rule.get(
-                "column", rule.get(
-                    "source", rule.get(
-                        "source_column", rule.get("target_column", rule.get(True))))))
-
-            target_columns = []
-            if raw_selectors:
-                if isinstance(raw_selectors, str):
-                    raw_selectors = [raw_selectors]
-                for selector in raw_selectors:
-                    target_columns.extend(
-                        self._resolve_category_targets(selector))
-
-            # Ensure unique columns while preserving resolution order
-            # This 'resolved_columns' becomes the truth for the action
-            rule["columns"] = list(dict.fromkeys(target_columns))
-
-            # Advanced Error Handling: Column Presence Check with Typo Correction (ADR-034)
-            # NOTE: We only check if the column list was explicitly provided and failed to resolve.
-            # ACTIONS that create new columns (mutate, add_constant, regex_extract) are exempt
-            # if the target does not yet exist.
-            exempt_actions = ["mutate", "add_constant",
-                              "regex_extract", "divide_columns", "unpivot"]
-            import difflib
-            all_cols = transformed_lf.collect_schema().names()
-
-            # If we targeted specific columns but none are found in the CURRENT LazyFrame
-            if (rule["columns"] and
-                action_name not in exempt_actions and
-                    not any(c in all_cols for c in rule["columns"])):
-                missing = [c for c in rule["columns"] if c not in all_cols]
-                suggestions = {}
-                for m in missing:
-                    matches = difflib.get_close_matches(
-                        m, all_cols, n=1, cutoff=0.6)
-                    if matches:
-                        suggestions[m] = matches[0]
-
-                tip = f"Ensure that {missing} are defined in the schema or correctly renamed/derived in previous steps."
-                if suggestions:
-                    tip += f" Hint: Did you mean {list(suggestions.values())}?"
-
-                pe = PipelineError(
-                    component="DataWrangler",
-                    problem=f"Action '{action_name}' — column(s) {missing} not found in current frame.",
-                    location=f"wrangling step {step_idx}: action='{action_name}'",
-                    fix=tip,
-                    who="manifest_author",
-                    category="wrangling",
-                    surface="plot_overlay",
-                    severity="error",
-                    evidence={
-                        "missing_columns": missing,
-                        "near_match": str(suggestions) if suggestions else None,
-                        "available_columns": all_cols[:20],
-                    },
-                    reference="rules_manifest_structure.md §7",
-                )
-                print(pe.format())
-                raise TransformationError(pe.problem, tip=pe.fix)
-
-            # 2. Resolve primary keys for safety
-            pks = [col for col, props in self.data_schema.items()
-                   if isinstance(props, dict) and props.get("is_primary_key")]
-            rule["__metadata__"] = {"primary_keys": pks}
-
-            # 3. Fetch and execute the action (ADR-079 Phase 2 — DIAG-RUNTIME-WRANGLER-1).
+            # Fetch and execute the action (ADR-079 Phase 2 — DIAG-RUNTIME-WRANGLER-1).
             try:
                 action_func = get_action_function(action_name)
             except ValueError as exc:
@@ -203,50 +131,50 @@ class DataWrangler:
                     component="DataWrangler",
                     problem=f"Action '{action_name}' is not registered.",
                     location=f"wrangling step {step_idx}",
-                    fix=(
+                    fix=str(exc) if action_name in removed_action_catalog() else (
                         f"'{action_name}' is not a registered wrangling action. "
-                        "See rules_persona_bioscientist.md §8 for the authoritative action list."
+                        "See rules_agent_role_bioscientist.md §8 for the authoritative action list."
                     ),
-                    who="manifest_author",
+                    who="data_analysis_recipe_author",
                     category="wrangling",
                     surface="plot_overlay",
                     severity="error",
-                    reference="rules_persona_bioscientist.md §8",
+                    reference="rules_agent_role_bioscientist.md §8",
                 )
                 print(pe.format())
-                raise TransformationError(pe.problem, tip=pe.fix) from exc
+                raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
 
             try:
-                transformed_lf = action_func(transformed_lf, rule)
+                transformed_lf = action_func(transformed_lf, dict(rule))
             except pl.exceptions.ColumnNotFoundError as exc:
                 pe = PipelineError(
                     component="DataWrangler",
                     problem=f"Column not found during '{action_name}': {exc}",
                     location=f"wrangling step {step_idx}: action='{action_name}'",
                     fix="Verify the column name in the action spec matches the data schema exactly.",
-                    who="manifest_author",
+                    who="data_analysis_recipe_author",
                     category="wrangling",
                     surface="plot_overlay",
                     severity="error",
                     evidence={"polars_error": str(exc)},
-                    reference="rules_manifest_structure.md §7",
+                    reference="rules_data_analysis_recipe_structure.md §7",
                 )
                 print(pe.format())
-                raise TransformationError(pe.problem, tip=pe.fix) from exc
+                raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except Exception as exc:
                 pe = PipelineError(
                     component="DataWrangler",
                     problem=f"Action '{action_name}' raised {type(exc).__name__}: {exc}",
                     location=f"wrangling step {step_idx}: action='{action_name}'",
                     fix="Review the action parameters and the data state at this step.",
-                    who="manifest_author",
+                    who="data_analysis_recipe_author",
                     category="wrangling",
                     surface="plot_overlay",
                     severity="error",
                     evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]},
                 )
                 print(pe.format())
-                raise TransformationError(pe.problem, tip=pe.fix) from exc
+                raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
 
         return transformed_lf
 

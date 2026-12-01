@@ -1,0 +1,41 @@
+id: histogram_simple
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Histogram Simple
+  description: >-
+    Shows how often the values of one numeric variable fall in each range (bin).
+  submission_date: '2026-04-10'
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 100 rows and 3 columns (id, mic_value, amr_class).
+    source: {type: local_tsv, path: ./assets/gallery_data/histogram_simple/example_data.tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      id: {type: String}
+      mic_value: {type: Float64}
+      amr_class: {type: String}
+    tier1: {steps: []}
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      histogram_simple:
+        ui_label: Histogram Simple
+        description: >-
+          Drawn with geom_histogram; x is mic_value.
+        taxonomy: {family: Distribution, pattern: 1 Numeric, difficulty: Simple, show: frequency, sample_size: medium+}
+        target_dataset: example
+        mapping: {x: mic_value}
+        layers:
+          - {name: geom_histogram, params: {bins: 12, fill: '#90caf9', color: '#1565c0'}}
+          - name: labs
+            params: {x: MIC value, y: Number of isolates}

@@ -20,17 +20,21 @@ Each entry in PANEL_REGISTRY:
 
 # None gate_flag = always visible; string = bootloader.is_enabled(flag) must be True
 PANEL_REGISTRY: dict[str, dict] = {
-    "project_info": {
+    "data_analysis_recipe_info": {
         "gate_flag": None,
-        "label": "Project Info",
+        "label": "Info",
+    },
+    "test_lab_info": {
+        "gate_flag": None,
+        "label": "Info",
     },
     "deployment_info": {
         "gate_flag": None,
         "label": "Deployment Info",
     },
-    "manifest_choice": {
-        "gate_flag": "manifest_selector_visible",
-        "label": "Manifest Choice",
+    "data_analysis_recipe_choice": {
+        "gate_flag": "data_analysis_recipe_selector_visible",
+        "label": "Data analysis recipe Choice",
     },
     "filters": {
         "gate_flag": "interactivity_enabled",
@@ -52,22 +56,45 @@ PANEL_REGISTRY: dict[str, dict] = {
         "gate_flag": "t3_sandbox_enabled",
         "label": "Pipeline Audit",
     },
-    "blueprint_nav": {
-        "gate_flag": "blueprint_enabled",
-        "label": "Blueprint Navigator",
-    },
-    "blueprint_logic": {
-        "gate_flag": "blueprint_enabled",
-        "label": "Blueprint Logic",
-    },
     "blueprint_agent_chat": {
         "gate_flag": "blueprint_agent_enabled",
         "label": "Blueprint Agent",
     },
-    "gallery_search": {
+    "gallery_main": {
         "gate_flag": "gallery_enabled",
-        "label": "Gallery Search",
+        "label": "Gallery Explorer",
     },
+    "blueprint_main": {
+        "gate_flag": "blueprint_enabled",
+        "label": "Blueprint Recipe Editor",
+    },
+    "blueprint_surgeon": {
+        "gate_flag": "blueprint_enabled",
+        "label": "Blueprint Surgeon",
+    },
+    "blueprint_action_help": {
+        "gate_flag": "blueprint_enabled",
+        "label": "Action Help",
+    },
+    "blueprint_plot_defaults": {
+        "gate_flag": "blueprint_enabled",
+        "label": "Plot Defaults",
+    },
+    "blueprint_branch_node": {
+        "gate_flag": "data_analysis_recipe_edit_enabled",
+        "label": "Branch Node",
+    },
+    "gallery_right_info": {
+        "gate_flag": "gallery_enabled",
+        "label": "Gallery Explorer",
+    },
+    "test_lab_right_info": {
+        "gate_flag": "test_lab_enabled",
+        "label": "Test Lab Tools (right)",
+    },
+    # "test_lab" below is not referenced by any shipped config/ui/sidebars/*.yaml (checked
+    # 2026-11-08, issue #42 cleanup pass) -- pre-existing, unrelated to #42's panel set,
+    # left as-is rather than pulled into this issue's scope.
     "test_lab": {
         "gate_flag": "test_lab_enabled",
         "label": "Test Lab Tools",
@@ -76,11 +103,15 @@ PANEL_REGISTRY: dict[str, dict] = {
         "gate_flag": None,
         "label": "Notification Log",
     },
+    "processing_issues": {
+        "gate_flag": None,
+        "label": "Processing Issues",
+    },
 }
 
 
 def is_panel_active(panel_type: str, bootloader) -> bool:
-    """Return True if the panel should be rendered for the current persona.
+    """Return True if the panel should be rendered for the current app features.
 
     Checks the gate_flag from PANEL_REGISTRY against bootloader.is_enabled().
     Unknown panel types log a warning and return False.

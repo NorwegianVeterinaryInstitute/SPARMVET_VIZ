@@ -18,7 +18,7 @@ To read the share susceptible you need the breakpoint of that drug and species, 
 There are 10 isolates per curve: the steps are coarse.
 
 ### About the data
-The data are invented for this example; no number here is a measurement.
+The data are invented for this example; no number here is a measurement. Made by `assets/scripts/gallery_synthetic_data.py` (the values are written in the script).
 
 ### R Graph Gallery
 [ECDF](https://r-graph-gallery.com/ecdf.html)

@@ -18,7 +18,7 @@ Shows a running total over time. A filled area fits a count that is added up yea
 - Avoid stacked areas when the values are not parts of one whole; use line_grouped instead.
 
 ### About the data
-The data are invented for this example; no number here is a measurement. The data file was regenerated to hold counts (cumulative), because the earlier version filled the area under a percentage.
+The data are invented for this example; no number here is a measurement. The data file was regenerated to hold counts (cumulative), because the earlier version filled the area under a percentage. Made by `assets/scripts/gallery_synthetic_data.py` (the values are written in the script).
 
 ### Inspiration & Resources
 - [R Graph Gallery — Area chart](https://r-graph-gallery.com/area-chart.html)

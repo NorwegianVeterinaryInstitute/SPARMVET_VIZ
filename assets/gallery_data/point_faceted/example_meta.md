@@ -16,7 +16,7 @@ Compares the same measurement over time in several groups by giving each group a
 - Check how many dots a panel holds before you read a pattern in it.
 
 ### About the data
-The data are invented for this example; no number here is a measurement.
+The data are invented for this example; no number here is a measurement. Made by `assets/scripts/gallery_synthetic_data.py`, with a fixed seed (20261203): 100 invented isolates; `day` is the number of days since 1 January 2024.
 
 ### Inspiration & Resources
 - [Inspired by R Graph Gallery](https://r-graph-gallery.com/scatterplot.html)

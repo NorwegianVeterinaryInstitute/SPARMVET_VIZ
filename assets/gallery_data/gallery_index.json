@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-12-01 07:22:48",
+    "generated_at": "2026-12-01 07:41:05",
     "count": 34,
     "coverage": [
       "actions",
@@ -311,7 +311,7 @@
       "has_thumb": true,
       "taxonomy": {
         "family": "Evolution",
-        "pattern": "1 Year, 1 Numeric, 1 Categorical",
+        "pattern": "2 Numeric, 1 Categorical (Faceted)",
         "difficulty": "Intermediate",
         "geom": "geom_point",
         "show": "trend",
@@ -325,7 +325,7 @@
       "has_thumb": true,
       "taxonomy": {
         "family": "Evolution",
-        "pattern": "1 Year, 1 Numeric, 1 Categorical",
+        "pattern": "2 Numeric, 1 Categorical",
         "difficulty": "Simple",
         "geom": "geom_point",
         "show": "trend",
@@ -438,7 +438,7 @@
       "taxonomy": {
         "family": "Comparison",
         "pattern": "1 Numeric, 2 Categorical",
-        "difficulty": "Intermediate",
+        "difficulty": "Simple",
         "geom": "geom_tile",
         "show": "relationship",
         "sample_size": "any"
@@ -569,6 +569,7 @@
       ],
       "2 Numeric, 1 Categorical": [
         "bubble",
+        "point_simple",
         "scatter_smooth"
       ],
       "2 Numeric": [
@@ -584,10 +585,11 @@
       ],
       "1 Year, 1 Numeric, 1 Categorical": [
         "line_grouped",
-        "point_faceted",
-        "point_simple",
         "stacked_area",
         "step_chart"
+      ],
+      "2 Numeric, 1 Categorical (Faceted)": [
+        "point_faceted"
       ]
     },
     "by_difficulty": {
@@ -604,6 +606,7 @@
         "point_simple",
         "scatter_smooth",
         "step_chart",
+        "tile_simple",
         "violin_simple"
       ],
       "Intermediate": [
@@ -622,7 +625,6 @@
         "proportion_bar",
         "stacked_area",
         "stacked_bar",
-        "tile_simple",
         "violin_boxplot",
         "violin_faceted"
       ],

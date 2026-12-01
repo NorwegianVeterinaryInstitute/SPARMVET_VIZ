@@ -32,11 +32,11 @@ Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-
 
 @eve:
 
-### 3. Read-only source files in Audit mode (D-0842; built on branch task/source-readonly, in review)
+### 3. Read-only source files in Audit mode (D-0842; merged into dev, commit 0d20a27f)
 - **What.** Under the lineage map, a list "Source files (read-only)" with one Show button per original table. Show opens the file as read; the screen says no audit step can be written there. The metadata's source file is in the list too.
 - **Questions.** (a) A list of Show buttons, not dots on the map: fine? (b) The metadata's source file may be viewed (only viewed; it is never a place for a step, D-0632): fine?
 - **Recommendation.** Yes to both: the map stays as it is, and seeing the metadata as read helps checking it.
-- **Waits for it.** The merge of the read-only source files.
+- **Waits for it.** Nothing: merged into dev (commit 0d20a27f).
 
 @eve:
 
@@ -57,7 +57,7 @@ Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-
 @eve:
 
 ### 6. H-12. Gallery review (D-0892)
-- **What.** All 34 examples have readable labels, corrected guidance texts (each says the data are invented) and, for 10, corrected data. The pictures are applied and merged into dev (D-0895); you check them on the compare page `.claude/worktrees/gallery-review/tmpAI/gallery_review/compare.html` (old and new picture, the changes, each sentence old and new). Any picture can be reverted.
+- **What.** All 34 examples have readable labels, corrected guidance texts (each says the data are invented) and, for 10, corrected data. The pictures are applied and merged into dev (commit 707a564a, D-0895); you check them on the compare page `.claude/worktrees/gallery-review/tmpAI/gallery_review/compare.html` (old and new picture, the changes, each sentence old and new). Any picture can be reverted. Only one panel changed in two examples: lollipop_advanced (now point-and-range) and boxplot_simple (fill removed). The data of two point examples were regenerated with a recorded seed (`assets/scripts/gallery_synthetic_data.py`, commit 1638ec44).
 - **Questions.** (a) Any example to revert? (list, or none) (b) The data contract: an example's table must equal its data file read plainly, so the fixes went into the data files (a day number instead of a date; tile means computed in advance) and not into recipe steps. Keep it, or allow recipe steps in Gallery examples (a design change)? (c) Add three tag values to the tag list: the pattern "2 Categorical" (bar_simple) and the show value "comparison" (bar_grouped, tile_simple)? (d) A log2 axis for the MIC box and violin examples (only the statistician proposed it; on a plain axis the violins look flat)?
 - **Recommendation.** (a) none, after your look; (b) keep; (c) yes; (d) yes, as already done in beeswarm_sina.
 - **Also.** Plots without a title layer, in HOME too, now show column names with spaces instead of underscores.

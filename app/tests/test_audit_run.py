@@ -36,7 +36,7 @@ import pytest
 from app.modules.audit_run import (
     BUILT, FROM_AUDIT_STORE, FROM_ORIGINAL, NONE, AuditRun, AuditRunError, run_audit)
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
-from app.modules.orchestrator import TIER1_KEY_META, DataOrchestrator
+from app.modules.orchestrator import TIER1_KEY_META, DataOrchestrator, tier1_path_for
 from app.tests.test_table_keys import FILTER_A, ROOT, Staged, recipe, stores_during
 from transformer.anchor import read_anchor_if_key
 from utils.audit_copy import AuditCopy, add_step, all_audit_steps, remove_step, start_audit
@@ -133,7 +133,7 @@ def test_the_original_is_stored_when_it_was_not_as_the_app_stores_it(tmp_path):
     w = World(tmp_path)
     assert list(w.anchors.glob("*.parquet")) == []
     run = w.run(w.copy_with())
-    assert sorted(p.name for p in w.anchors.glob("*.parquet")) == ["A.parquet", "B.parquet", "J.parquet", "J__T2.parquet", "X.parquet", "X__T2.parquet"]
+    assert sorted(p.name for p in w.anchors.glob("*.parquet")) == ["staged@A.parquet", "staged@B.parquet", "staged@J.parquet", "staged@J__T2.parquet", "staged@X.parquet", "staged@X__T2.parquet"]
     assert w.audit_files() == [] and run.built_tables == []
 
 
@@ -143,13 +143,13 @@ def test_the_original_is_stored_when_it_was_not_as_the_app_stores_it(tmp_path):
 
 CASES = {
     # place, step, (tables built as `<t> T1` / `<t> T2`), audit files, affected plots
-    "tier1 of a table that a join reads": (("T1:A", KEEP_S2), ["A T1", "J T1", "J T2"], ["A.parquet", "J.parquet", "J__T2.parquet"], ["pj", "pa"]),
-    "tier1 of the other ingredient": (("T1:B", KEEP_S2), ["B T1", "J T1", "J T2"], ["B.parquet", "J.parquet", "J__T2.parquet"], ["pj"]),
-    "tier1 of the join": (("T1:J", KEEP_S2), ["J T1", "J T2"], ["J.parquet", "J__T2.parquet"], ["pj"]),
-    "tier1 of the unrelated table": (("T1:X", KEEP_S2), ["X T1", "X T2"], ["X.parquet", "X__T2.parquet"], ["px"]),
-    "tier2 of the join": (("T2:J", DROP_GROUP_B), ["J T2"], ["J__T2.parquet"], ["pj"]),
-    "tier2 of the unrelated table": (("T2:X", DROP_GROUP), ["X T2"], ["X__T2.parquet"], ["px"]),
-    "tier2 of a table with no tier 2 of its own": (("T2:A", KEEP_S2), ["A T2"], ["A__T2.parquet"], ["pa"]),
+    "tier1 of a table that a join reads": (("T1:A", KEEP_S2), ["A T1", "J T1", "J T2"], ["staged@A.parquet", "staged@J.parquet", "staged@J__T2.parquet"], ["pj", "pa"]),
+    "tier1 of the other ingredient": (("T1:B", KEEP_S2), ["B T1", "J T1", "J T2"], ["staged@B.parquet", "staged@J.parquet", "staged@J__T2.parquet"], ["pj"]),
+    "tier1 of the join": (("T1:J", KEEP_S2), ["J T1", "J T2"], ["staged@J.parquet", "staged@J__T2.parquet"], ["pj"]),
+    "tier1 of the unrelated table": (("T1:X", KEEP_S2), ["X T1", "X T2"], ["staged@X.parquet", "staged@X__T2.parquet"], ["px"]),
+    "tier2 of the join": (("T2:J", DROP_GROUP_B), ["J T2"], ["staged@J__T2.parquet"], ["pj"]),
+    "tier2 of the unrelated table": (("T2:X", DROP_GROUP), ["X T2"], ["staged@X__T2.parquet"], ["px"]),
+    "tier2 of a table with no tier 2 of its own": (("T2:A", KEEP_S2), ["A T2"], ["staged@A__T2.parquet"], ["pa"]),
     "tier3 of a plot with no tier 3": (("T3:pj", DROP_GROUP_B), [], [], ["pj"]),
     "tier3 of a plot with a tier 3": (("T3:pa", KEEP_S1), [], [], ["pa"]),
     "tier3 of the plot on the unrelated table": (("T3:px", DROP_GROUP), [], [], ["px"]),
@@ -179,14 +179,14 @@ def test_a_step_changes_only_the_tables_and_plots_after_it_and_the_rest_is_reuse
 def test_the_tables_of_the_copy_are_the_ones_the_step_makes(world):
     run = world.run(world.copy_with(("T1:A", KEEP_S1)))
     assert pl.read_parquet(run.tables["A"].t1_path)["sample_id"].to_list() == ["s1"]
-    assert pl.read_parquet(world.anchors / "A.parquet")["sample_id"].to_list() == ["s1", "s2"], "the original's table is as it was"
-    assert run.tables["B"].t1_path == world.anchors / "B.parquet", "an unrelated table is read from the original's folder"
-    assert run.tables["A"].t1_path == world.audit / "A.parquet"
+    assert pl.read_parquet(world.anchors / "staged@A.parquet")["sample_id"].to_list() == ["s1", "s2"], "the original's table is as it was"
+    assert run.tables["B"].t1_path == world.anchors / "staged@B.parquet", "an unrelated table is read from the original's folder"
+    assert run.tables["A"].t1_path == world.audit / "staged@A.parquet"
     run = world.run(world.copy_with(("T2:J", DROP_GROUP_B)))
-    assert run.tables["J"].t1_path == world.anchors / "J.parquet", "a step at tier 2 reads the original's Tier 1"
-    assert run.tables["J"].t2_path == world.audit / "J__T2.parquet"
+    assert run.tables["J"].t1_path == world.anchors / "staged@J.parquet", "a step at tier 2 reads the original's Tier 1"
+    assert run.tables["J"].t2_path == world.audit / "staged@J__T2.parquet"
     assert "group_b" not in pl.read_parquet(run.tables["J"].t2_path).columns
-    assert "group_b" in pl.read_parquet(world.anchors / "J__T2.parquet").columns, "the original's Tier 2 is as it was"
+    assert "group_b" in pl.read_parquet(world.anchors / "staged@J__T2.parquet").columns, "the original's Tier 2 is as it was"
 
 
 def test_a_step_at_tier_1_that_removes_nothing_moves_the_keys_and_affects_no_plot(world):
@@ -206,7 +206,7 @@ def test_a_step_at_tier_3_that_removes_nothing_does_not_affect_its_plot(world):
 
 def test_two_steps_at_two_places_change_what_is_after_either(world):
     run = world.run(world.copy_with(("T1:X", KEEP_S2), ("T3:pj", KEEP_S1), ("T2:J", DROP_GROUP_B)))
-    assert world.audit_files() == ["J__T2.parquet", "X.parquet", "X__T2.parquet"]
+    assert world.audit_files() == ["staged@J__T2.parquet", "staged@X.parquet", "staged@X__T2.parquet"]
     assert run.affected_plots == ["pj", "px"]
 
 
@@ -218,7 +218,7 @@ def test_two_steps_at_two_places_change_what_is_after_either(world):
 def test_removing_the_step_gives_the_original_back_and_empties_the_audit_folder(world):
     audit = world.copy_with(("T1:A", KEEP_S1), ("T2:J", DROP_GROUP_B))
     assert world.run(audit).affected_plots == ["pj", "pa"]
-    assert world.audit_files() == ["A.parquet", "J.parquet", "J__T2.parquet"]
+    assert world.audit_files() == ["staged@A.parquet", "staged@J.parquet", "staged@J__T2.parquet"]
     remove_step(audit, ID1)
     remove_step(audit, ID2)
     run = world.run(audit)
@@ -231,7 +231,7 @@ def test_removing_one_of_two_steps_takes_out_only_what_is_the_originals_again(wo
     world.run(audit)
     remove_step(audit, ID1)
     world.run(audit)
-    assert world.audit_files() == ["J__T2.parquet"]
+    assert world.audit_files() == ["staged@J__T2.parquet"]
 
 
 def test_a_second_run_of_the_same_copy_builds_nothing(world):
@@ -319,15 +319,15 @@ def test_a_refused_run_keeps_the_tables_a_previous_run_of_the_same_copy_left_and
     good = world.copy_with(("T1:A", KEEP_S2))
     world.run(good)
     kept = _audit_bytes(world)
-    assert sorted(kept) == ["A.parquet", "J.parquet", "J__T2.parquet"]
+    assert sorted(kept) == ["staged@A.parquet", "staged@J.parquet", "staged@J__T2.parquet"]
     before = world.original_files()
     bad = world.copy_with(("T1:A", KEEP_S2), ("T1:B", KEEP_S2), ("T3:pj", BAD))
     with pytest.raises(AuditRunError):
         world.run(bad)
     assert world.original_files() == before
-    assert "B.parquet" not in world.audit_files(), "the table this run built is gone"
+    assert "staged@B.parquet" not in world.audit_files(), "the table this run built is gone"
     assert set(_audit_bytes(world)) <= set(kept), "nothing new is left"
-    assert _audit_bytes(world)["A.parquet"] == kept["A.parquet"], "the table the run only read is still there"
+    assert _audit_bytes(world)["staged@A.parquet"] == kept["staged@A.parquet"], "the table the run only read is still there"
     again = world.run(good)
     # J of the earlier run was replaced by the refused run under the same name (its key moved with B) and was taken out with it: rebuilt, not served stale
     assert again.built_tables == ["J T1", "J T2"]
@@ -379,7 +379,7 @@ def test_the_engine_runs_the_authors_steps_then_the_audit_steps_proved_on_data(w
     in the order of the format the author's steps give the single row s2 and the audit filter then removes it: the table is empty."""
     world.write_recipe(**{"data_schemas/X/tier1/steps": [SORT_DESC, HEAD_ONE]})
     world.build_all()
-    assert pl.read_parquet(world.anchors / "X.parquet")["sample_id"].to_list() == ["s2"], "the original: sorted from the top, one row"
+    assert pl.read_parquet(world.anchors / "staged@X.parquet")["sample_id"].to_list() == ["s2"], "the original: sorted from the top, one row"
     run = world.run(world.copy_with(("T1:X", KEEP_S1)))
     frame = pl.read_parquet(run.tables["X"].t1_path)
     assert frame["sample_id"].to_list() == [] and frame.columns == ["sample_id", "group"]
@@ -404,7 +404,7 @@ def test_an_audit_step_at_tier_2_and_tier_3_runs_after_the_authors_steps_of_that
     """The author's tier 2 of X is [group = A]; an audit filter `sample_id = s2` after it leaves nothing (s1 is the only A, s2 the only other)."""
     world.write_recipe(**{"data_schemas/X/tier2/steps": [FILTER_A]})
     world.build_all()
-    assert pl.read_parquet(world.anchors / "X__T2.parquet")["sample_id"].to_list() == ["s1"]
+    assert pl.read_parquet(world.anchors / "staged@X__T2.parquet")["sample_id"].to_list() == ["s1"]
     run = world.run(world.copy_with(("T2:X", KEEP_S2)))
     assert pl.read_parquet(run.tables["X"].t2_path)["sample_id"].to_list() == []
 
@@ -726,12 +726,12 @@ def test_the_real_case_of_slice_a_gives_the_same_numbers_in_the_new_form(tmp_pat
     anchors, audit_dir = tmp_path / "anchors", tmp_path / "audit"
     run = run_audit(orch, recipe_id, audit.recipe, anchors, audit_dir)
     stored = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(anchors.glob("*.parquet"))}
-    assert pl.read_parquet(run.tables["Summary"].t1_path).height == 221 and pl.read_parquet(anchors / "Summary.parquet").height == 623
+    assert pl.read_parquet(run.tables["Summary"].t1_path).height == 221 and pl.read_parquet(tier1_path_for(anchors, recipe_id, "Summary")).height == 623
     assert len(run.tables) == 30 and len(run.plots) == 20
     assert sum(1 for t in run.tables.values() if t.t1 == FROM_ORIGINAL and t.t2 in (FROM_ORIGINAL, NONE)) == 28
     assert sorted(run.built_tables) == ["Summary T1", "Summary_phenotype_length_fragmentation T1"]
     assert run.affected_plots == ["phenotype_genome_length_fragmentation"]
-    assert sorted(p.name for p in audit_dir.glob("*.parquet")) == ["Summary.parquet", "Summary_phenotype_length_fragmentation.parquet"]
+    assert sorted(p.name for p in audit_dir.glob("*.parquet")) == [tier1_path_for(audit_dir, recipe_id, "Summary").name, tier1_path_for(audit_dir, recipe_id, "Summary_phenotype_length_fragmentation").name]
     remove_step(audit, f"audit_{AUD}_1")
     again = run_audit(orch, recipe_id, audit.recipe, anchors, audit_dir)
     assert again.built_tables == [] and again.affected_plots == [] and list(audit_dir.glob("*.parquet")) == []

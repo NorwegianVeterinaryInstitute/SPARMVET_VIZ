@@ -4,6 +4,12 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-01] - PLOT-FILES-PER-RECIPE: the recipe id is in the name of every stored table (branch `task/stored-files-per-recipe`; D-0771, ledger H-10 option a; the form is PROVISIONAL)
+
+- ⚠️ **The stored files were renamed.** `<table>.parquet`, `<table>__T2.parquet` and `<table>__T3_<plot>.parquet` are now `<recipe id>@<table>.parquet`, `<recipe id>@<table>__T2.parquet` and `<recipe id>@<table>__T3_<plot>.parquet`, in `tables` and in `audit_tables`. One helper names them (`orchestrator.tier1_path_for`, `tier2_path_for`, `tier3_path_for`); every writer and reader uses it. The keys did not change, so the cache version is still 6. A recipe id or table id that holds `@` is refused in plain words.
+- Two recipes that use the same table id or plot id no longer share a stored file, and the clean-up at the opening of one recipe no longer removes the stored Tier 3 file of another. The audit copy of a recipe stores under the id of its original in its own folder, so two recipes' audit copies do not mix either.
+- The stored tables of the older naming are removed at the start (both folders) and at the opening of a recipe (`transformer.anchor.remove_tables_without_separator`); they are built again when needed. Test: `app/tests/test_stored_files_per_recipe.py`.
+
 ## [2026-11-28] - S2: ONE app-owned folder `SPARMVET-VIZ_APP` in the user's place; the `cache` location key removed (branch `task/register-s2-app-root`; D-0720, D-0731, M742)
 
 - ⚠️ **The folders moved.** Everything the app writes in `locations.user_data` is now under `<user_data>/SPARMVET-VIZ_APP/`, built at start (only what is missing; nothing overwritten or deleted; a plain stop when something is in the way): `anchors` -> `tables`, `audit_anchors` -> `audit_tables`, `_sessions` -> `sessions`, `_id_logs` -> `logs/id_logs` (the logs of the app are in `logs/`, D-0748), `_imports` -> `imports`, `_blueprint_drafts` -> `blueprint_drafts`, `audit_trial` -> `audit_trial`, plus `recipes` (empty) and a README. Nothing is migrated: the old folders stay where they were, unread.

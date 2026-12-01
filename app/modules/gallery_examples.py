@@ -71,7 +71,7 @@ def tell_inputs_changed(change) -> None:
 def _build(example_dir: Path, work_dir: Path, project_root: Path) -> Tuple[dict, str, pl.LazyFrame]:
     """Load the example as the app loads a recipe and build the table its plot reads."""
     from app.modules.cache_keys import clear_data_analysis_recipe_cache
-    from app.modules.orchestrator import DataOrchestrator
+    from app.modules.orchestrator import DataOrchestrator, tier1_path_for
     from utils.config_loader import ConfigManager
 
     example_id = example_dir.name
@@ -91,7 +91,7 @@ def _build(example_dir: Path, work_dir: Path, project_root: Path) -> Tuple[dict,
     orchestrator = DataOrchestrator(work_dir, project_root)
     keys = orchestrator.compute_data_analysis_recipe_keys(example_id)
     target = entry["target_dataset"]
-    orchestrator.materialize_tier1(example_id, target, work_dir / f"{target}.parquet", keys=keys, on_inputs_changed=tell_inputs_changed)
+    orchestrator.materialize_tier1(example_id, target, tier1_path_for(work_dir, example_id, target), keys=keys, on_inputs_changed=tell_inputs_changed)
     # the table the plot reads: the Tier 2 of its target plus the plot's own tier-3 steps of the recipe (one reader for the app, the export and the previews)
     return raw, plot_id, orchestrator.materialize_tier3(example_id, plot_id, work_dir, keys=keys, on_inputs_changed=tell_inputs_changed)
 

@@ -162,11 +162,11 @@ def test_a_plot_with_no_tier3_steps_reads_exactly_the_tier2_table_and_stores_not
     """D-0343: a plot with tier-3 steps of its own has its table stored by its key; a plot without reads the Tier 2 (T3 = T2) and adds no file."""
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     plain = world.table("p_plain")
-    assert plain.equals(world.orch.materialize_tier2("tiny", "C", world.anchors / "C.parquet", keys=world.keys()).collect())
-    assert sorted(p.name for p in world.anchors.iterdir()) == ["C.parquet", "C__T2.parquet"], "p_plain has no file of its own"
+    assert plain.equals(world.orch.materialize_tier2("tiny", "C", world.anchors / "tiny@C.parquet", keys=world.keys()).collect())
+    assert sorted(p.name for p in world.anchors.iterdir()) == ["tiny@C.parquet", "tiny@C__T2.parquet"], "p_plain has no file of its own"
     world.table("p_steps")
     stored = sorted(p.name for p in world.anchors.iterdir())
-    assert stored == ["C.parquet", "C__T2.parquet", "C__T3_p_steps.parquet"], f"only the plot with its own tier-3 steps has a file: {stored}"
+    assert stored == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"], f"only the plot with its own tier-3 steps has a file: {stored}"
 
 
 def test_the_tier3_runs_after_the_tier2_in_that_order(tmp_path):
@@ -477,6 +477,6 @@ def test_a_failure_that_depends_on_a_value_is_named_by_the_plot_and_the_step_whe
     text = str(error.value)
     assert "'p_steps'" in text and "step 2 ('polars_cast')" in text and "group" in text, text
     assert "Resolved plan" not in text, "the plan of the engine is left out"
-    assert not (world.anchors / "C__T3_p_steps.parquet").exists(), "a table that failed is not stored"
+    assert not (world.anchors / "tiny@C__T3_p_steps.parquet").exists(), "a table that failed is not stored"
     raw_text = "boom"
     assert plot_read_error_text(world.raw(), "p_plain", ValueError(raw_text)) == raw_text, "a plot without tier-3 steps: the error as it is"

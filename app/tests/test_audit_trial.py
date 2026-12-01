@@ -34,7 +34,7 @@ from app.modules.audit_run import compare_tables, same_table
 from app.modules.audit_trial import (NO_ROW_CHANGED, TABLE_CHANGED, TRIAL_FOLDER, TRIAL_REASON, PlaceTrial, TrialRefused, clean_trials, with_applied_at)
 from app.modules.audit_view import PlaceAudit
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META
+from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for
 from app.modules.session_manager import make_audit_step
 from app.tests.test_audit_view import PIPELINES, RECIPE_ID, World
 from transformer.anchor import open_anchor
@@ -146,7 +146,7 @@ def test_the_trial_folder_is_a_sibling_per_session_never_inside_the_audit_or_the
 
 def test_the_trial_says_the_rows_before_and_after_at_each_place_and_what_the_step_reaches(world, tmp_path):
     audit, trial = fresh(world, tmp_path)
-    original = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", world.anchors / "ResFinder.parquet").collect()
+    original = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", tier1_path_for(world.anchors, RECIPE_ID, "ResFinder")).collect()
     removed = int((original["sample_id"] == world.victim).sum())
     assert removed > 0
     result = trial.try_step(RECIPE_ID, [], [step("T1:ResFinder", value=world.victim)], world.plans)
@@ -343,10 +343,10 @@ def test_a_stored_table_moves_only_when_its_key_is_the_key_now_wanted_never_by_n
     trial.try_step(RECIPE_ID, [], tried, world.plans)
     wrong = PlaceTrial(world.orch, audit, tmp_path / TRIAL_FOLDER)
     wrong.try_step(RECIPE_ID, [], [step("T1:ResFinder", value=world.ids[1])], world.plans)      # another condition: the same file names, another key
-    planted = wrong.trial_dir / "ResFinder.parquet"
-    shutil.copy(planted, trial.trial_dir / "ResFinder.parquet")                                  # the right name, the wrong key
+    planted = tier1_path_for(wrong.trial_dir, RECIPE_ID, "ResFinder")
+    shutil.copy(planted, tier1_path_for(trial.trial_dir, RECIPE_ID, "ResFinder"))                                  # the right name, the wrong key
     stored = trial.apply_trial(RECIPE_ID, [], tried, "kept", world.plans)
-    assert not (audit.audit_dir / "ResFinder.parquet").exists()                                  # the planted file did not move
+    assert not (tier1_path_for(audit.audit_dir, RECIPE_ID, "ResFinder")).exists()                                  # the planted file did not move
     run = audit.run_of(RECIPE_ID, stored, world.plans)
     assert "ResFinder T1" in run.built_tables                                                    # the planted file was not served: the table was built again
     compare_with_scratch(world, tmp_path, audit, stored)
@@ -420,8 +420,8 @@ def test_discard_and_apply_and_a_failed_trial_leave_no_trial_folder(world, tmp_p
 def readers_of(world, audit, trial, nodes):
     return Readers(
         source=lambda t: world.orch.read_source(RECIPE_ID, t),
-        tier1=lambda t: world.orch.materialize_tier1(RECIPE_ID, t, world.anchors / f"{t}.parquet"),
-        tier2=lambda t: world.orch.materialize_tier2(RECIPE_ID, t, world.anchors / f"{t}.parquet"),
+        tier1=lambda t: world.orch.materialize_tier1(RECIPE_ID, t, tier1_path_for(world.anchors, RECIPE_ID, t)),
+        tier2=lambda t: world.orch.materialize_tier2(RECIPE_ID, t, tier1_path_for(world.anchors, RECIPE_ID, t)),
         plot=lambda p: world.orch.materialize_tier3(RECIPE_ID, p, world.anchors),
         audited_table=lambda t, tier: audit.table_lazy(RECIPE_ID, t, tier, nodes, world.plans),
         audited_plot=lambda p: audit.plot_lazy(RECIPE_ID, p, nodes, world.plans),
@@ -635,7 +635,7 @@ def test_a_failure_after_the_moves_or_before_them_is_all_or_nothing_for_the_read
 
 def test_rows_before_at_a_place_is_the_audited_state_not_the_original_and_an_identical_step_changes_no_row(world, tmp_path):
     audit, trial = fresh(world, tmp_path)
-    original = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", world.anchors / "ResFinder.parquet").collect().height
+    original = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", tier1_path_for(world.anchors, RECIPE_ID, "ResFinder")).collect().height
     first = applied_step("T1:ResFinder", value=world.ids[0])
     audited = audit.run_of(RECIPE_ID, [first], world.plans).audited_table_lazy("ResFinder", "T1").collect().height
     assert audited < original
@@ -754,7 +754,7 @@ def test_a_trial_one_file_of_which_was_removed_is_no_trial_either(world, tmp_pat
     audit, trial = fresh(world, tmp_path)
     tried = [step("T1:MLST", value=world.ids[1])]
     trial.try_step(RECIPE_ID, [], tried, world.plans)
-    (trial.trial_dir / "MLST.parquet").unlink()
+    (tier1_path_for(trial.trial_dir, RECIPE_ID, "MLST")).unlink()
     assert trial.trial_table("MLST", "T1") is None
     with pytest.raises(TrialRefused):
         trial.apply_trial(RECIPE_ID, [], tried, "r", world.plans)

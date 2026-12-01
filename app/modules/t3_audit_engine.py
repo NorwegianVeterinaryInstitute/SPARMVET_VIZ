@@ -13,7 +13,7 @@ themselves (a filter or a column drop written at a tier) are not applied here: t
 from __future__ import annotations
 
 # @deps
-# provides: function:refuse_decimal_for_whole_numbers, function:dialog_value, function:not_offered_line, function:column_types, function:value_choices, function:pick_values, function:number_range, function:typed_operand, function:trim_typed, function:compose_date, function:compose_time, function:compose_datetime, function:compose_duration, function:column_bounds, function:control_hint, function:readable_duration, function:list_note, constant:LIST_ON_DEMAND_FROM, function:ops_for_column, function:value_widget_for, function:column_type_line, function:closed_phrase, function:between_prose, constant:CLOSED_CHOICES, function:_apply_filter_rows, function:staged_filter_row, function:rows_built_on, function:rows_built_elsewhere, constant:BUILT_ELSEWHERE_LINE, function:audit_params_from_row, function:inapplicable_filter_rows, function:describe_filter, function:op_choice_label, function:dialog_schema_signature, function:stored_key, function:stored_table_identity, function:source_table_identity, function:dialog_rows_signature, function:filters_cleared_notice, function:viewed_table, function:view_key, function:view_change_notice, function:column_is_in_frame, function:value_box_kind, function:between_ends, class:EmptyBox, class:BetweenIncomplete, constant:BETWEEN_INCOMPLETE_LINE
+# provides: function:refuse_decimal_for_whole_numbers, function:dialog_value, function:not_offered_line, function:column_types, function:value_choices, function:pick_values, function:number_range, function:range_line_text, function:number_widget_limits, function:typed_operand, function:trim_typed, function:compose_date, function:compose_time, function:compose_datetime, function:compose_duration, function:column_bounds, function:control_hint, function:readable_duration, function:list_note, constant:LIST_ON_DEMAND_FROM, function:ops_for_column, function:value_widget_for, function:column_type_line, function:closed_phrase, function:between_prose, constant:CLOSED_CHOICES, function:_apply_filter_rows, function:staged_filter_row, function:rows_built_on, function:rows_built_elsewhere, constant:BUILT_ELSEWHERE_LINE, function:audit_params_from_row, function:inapplicable_filter_rows, function:describe_filter, function:op_choice_label, function:dialog_schema_signature, function:stored_key, function:stored_table_identity, function:source_table_identity, function:dialog_rows_signature, function:filters_cleared_notice, function:viewed_table, function:view_key, function:view_change_notice, function:column_is_in_frame, function:value_box_kind, function:between_ends, class:EmptyBox, class:BetweenIncomplete, constant:BETWEEN_INCOMPLETE_LINE
 # consumes: polars, app/modules/orchestrator.py (TIER1_KEY_META, TIER2_KEY_META, tier2_path_for), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/filter_words.py, libs/utils/src/utils/na_choice.py
 # consumed_by: app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/tests/test_filter_dialog_values.py, app/tests/test_filter_four_way_pickers.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_filter_value_kept.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-051
@@ -302,6 +302,46 @@ def pick_values(choices: dict, labels) -> list:
         raise FilterValueError(f"The value {missing[0]!r} is not in the column any more",
                                "open the list again and pick the values from it")
     return [choices[label] for label in labels]
+
+
+def range_line_text(lf, column: str) -> str:
+    """The sentence under the number boxes of a `between`, built only from the data (D-0915; words PROVISIONAL).
+
+    No number (no rows, all missing, all NaN): "No number in this column (all missing)."; one distinct number: "All values are X.";
+    else "The column runs from X to Y."; missing values and NaN that exist are counted after it. It never reads a widget setting.
+    """
+    kind = kind_of(column_types(lf).get(column))
+    is_float = kind == "float"
+    counts = lf.select(
+        pl.col(column).null_count().alias("nulls"),
+        (pl.col(column).is_nan().sum() if is_float else pl.lit(0)).alias("nans"),
+    ).collect().row(0)
+    nulls, nans = int(counts[0] or 0), int(counts[1] or 0)
+    rng = number_range(lf, column)
+    notes = []
+    if nulls:
+        notes.append(f"{nulls} missing")
+    if nans:
+        notes.append(f"{nans} NaN")
+    tail = f" ({', '.join(notes)}, not counted)" if notes and rng is not None else ""
+    if rng is None:
+        return "No number in this column (all missing)."
+    lo_text, hi_text = whole_column_range_text(lf, column, rng[0], rng[1])
+    if rng[0] == rng[1]:
+        return f"All values are {lo_text}.{tail}"
+    return f"The column runs from {lo_text} to {hi_text}.{tail}"
+
+
+def number_widget_limits(lf, column: str):
+    """(min, max, step) for a Shiny number box of this column; only for the widget, never printed. min and max are None when the
+    column has no number; otherwise they are the real smallest and largest value (never narrower than the data)."""
+    rng = number_range(lf, column)
+    is_int_col = "Int" in str(column_types(lf).get(column))
+    if rng is None:
+        return None, None, (1 if is_int_col else 0.01)
+    lo, hi = rng
+    step = 1 if is_int_col else ((hi - lo) / 100 or 0.01)
+    return lo, hi, step
 
 
 def number_range(lf, column: str):

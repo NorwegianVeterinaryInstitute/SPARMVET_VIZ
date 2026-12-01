@@ -49,7 +49,7 @@ from app.modules.build_failure import short_engine_text
 from app.modules.cache_keys import (
     DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, load_data_analysis_recipe, loaded_from_resolved, tier2_steps)
 from app.modules.plan_composer import compose_plan_book
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, InputsChanged, tier2_path_for
+from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, InputsChanged, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
 from utils.audit_copy import AuditStep, all_audit_steps, integrity_errors, with_audit_steps
 from utils.plan_book import PlanBook
@@ -258,7 +258,7 @@ class _Run:
 
     def t2_path(self, table: str, keys: DataAnalysisRecipeKeys, out_dir: Path) -> Optional[Path]:
         """Where the Tier 2 table of the copy is stored when its key is not the original's (else None: it is the original's, beside its Tier 1)."""
-        return None if keys.tier2_key_of(table) == self.keys_original.tier2_key_of(table) else out_dir / f"{table}__T2.parquet"
+        return None if keys.tier2_key_of(table) == self.keys_original.tier2_key_of(table) else tier2_path_for(tier1_path_for(out_dir, self.recipe_id, table))
 
     # -- the original
     def told(self, changed: List[str], what: str) -> Callable[[InputsChanged], None]:
@@ -267,7 +267,7 @@ class _Run:
 
     def ensure_original(self, table: str) -> None:
         """The original's tables of `table` are stored under their keys (built now when they were not), as the app stores them."""
-        path = self.original_dir / f"{table}.parquet"
+        path = tier1_path_for(self.original_dir, self.recipe_id, table)
         told = self.told(self.changed, f"the original's table '{table}'")
         self.orch.materialize_tier1(self.recipe_id, table, path, keys=self.keys_original, on_inputs_changed=told)
         if tier2_steps(self.original.raw, table):
@@ -278,7 +278,7 @@ class _Run:
         """Tier 1 and Tier 2 of `table` in the copy `loaded` with `keys`: read from the original when the key is its own, else built into `out_dir`."""
         k1o, k1c = self.keys_original.tier1_key_of(table), keys.tier1_key_of(table)
         k2o, k2c = self.keys_original.tier2_key_of(table), keys.tier2_key_of(table)
-        t1_path = self.t1_dir(table, keys, out_dir) / f"{table}.parquet"
+        t1_path = tier1_path_for(self.t1_dir(table, keys, out_dir), self.recipe_id, table)
         if k1c == k1o:
             t1 = FROM_ORIGINAL
         else:
@@ -305,7 +305,7 @@ class _Run:
 
     def original_table(self, table: str, tier: str) -> pl.LazyFrame:
         """The original's stored table `table` at `tier` (the original's tables are stored first by `ensure_original`)."""
-        path = self.original_dir / f"{table}.parquet"
+        path = tier1_path_for(self.original_dir, self.recipe_id, table)
         if tier == "T2" and tier2_steps(self.original.raw, table):
             path = tier2_path_for(path)
         return pl.scan_parquet(path)
@@ -416,9 +416,9 @@ class _Run:
         later bug (rules_verification_testing.md section 9)."""
         for run in tables.values():
             if run.t1 == FROM_ORIGINAL:
-                (self.audit_dir / f"{run.table}.parquet").unlink(missing_ok=True)
+                tier1_path_for(self.audit_dir, self.recipe_id, run.table).unlink(missing_ok=True)
             if run.t2 in (FROM_ORIGINAL, NONE):
-                (self.audit_dir / f"{run.table}__T2.parquet").unlink(missing_ok=True)
+                tier2_path_for(tier1_path_for(self.audit_dir, self.recipe_id, run.table)).unlink(missing_ok=True)
 
 
 def _snapshot(folder: Path) -> Dict[str, tuple]:
@@ -449,7 +449,7 @@ def _rollback(folder: Path, before: Dict[str, tuple], created: bool) -> None:
 def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict, original_dir: Path, audit_dir: Path) -> AuditRun:
     """Build every table and every plot table of an audit copy, reusing the original's stored tables where the keys are equal; say which plots are affected.
 
-    `original_dir` holds the original's stored tables (`<table>.parquet`, `<table>__T2.parquet`); `audit_dir` is the audit's own folder and must be another
+    `original_dir` holds the original's stored tables (`<recipe id>@<table>.parquet`, `<recipe id>@<table>__T2.parquet`); `audit_dir` is the audit's own folder and must be another
     folder. Raises `AuditRunError` when the copy is not a copy of the original plus audit steps in the `audit_steps` lists (`integrity_errors`), when the
     folders are the same or one lies inside the other (symlinks followed), or when an audit step cannot be applied (naming its id and its place). Changes neither the original's recipe nor the audit copy. A run that does not finish (a refused step, any error, an interrupt)
     leaves in the audit folder nothing that it built (`_rollback`)."""

@@ -230,7 +230,8 @@ class Bootloader:
 
         # 5. Stored tables: a writer killed in the middle leaves a hidden temporary file the size of a table (STALE-KEY-STORE-1).
         # Leftovers older than a short age are removed; a recent file may be a write in progress by another process.
-        from transformer.anchor import remove_orphan_temporaries, remove_tables_of_other_version
+        from transformer.anchor import remove_orphan_temporaries, remove_tables_of_other_version, remove_tables_without_separator
+        from app.modules.orchestrator import STORED_SEPARATOR
         anchors = self.get_app_folder("tables")
         for removed in remove_orphan_temporaries(anchors):
             print(f"[Bootloader] Removed the leftover temporary file of a killed writer: tables/{removed}")
@@ -253,6 +254,13 @@ class Bootloader:
             print(f"[Bootloader] Removed {len(old_tables)} stored table(s) of another cache version (they are rebuilt when a recipe "
                   f"is opened): {', '.join('tables/' + name for name in old_tables)}")
             self._stored_tables_notice = STORED_TABLES_REBUILT_NOTICE
+        # 6b. Stored tables of the older naming (no recipe id in the file name, D-0771): they belong to no recipe and cannot be served; removed once, here and in the
+        # audit folder, and again when a recipe is opened (`opening_build.run_opening`). A second start finds none.
+        for folder_key in ("tables", "audit_tables"):
+            unnamed = remove_tables_without_separator(self.get_app_folder(folder_key), STORED_SEPARATOR)
+            if unnamed:
+                print(f"[Bootloader] Removed {len(unnamed)} stored table(s) of the older naming (the recipe id was not in the file name; they are rebuilt when a recipe "
+                      f"is opened): {', '.join(folder_key + '/' + name for name in unnamed)}")
 
     def take_stored_tables_notice(self) -> str | None:
         """The one sentence that tells the user that the stored tables are rebuilt, the first time it is asked for after a start

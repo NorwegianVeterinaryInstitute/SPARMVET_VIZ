@@ -1,6 +1,6 @@
 # engine: python-polars (runs the tiers through the engine entry, types tables as LazyFrame and catches Polars errors)
 # @deps
-# provides: method:_ids_of (the ids of a table as read, kept by the bytes of its file and its declarations), constant:IDS_MEMO_LIMIT, method:id_report (the three checks of the ids, D-0581, D-0590), method:_completed (the completion of the ids at the read, D-0613), function:tier2_parts, function:tier3_parts, function:tier3_frames, class:JoinParts, method:ingredient_parts, method:join_parts (the engine, the steps and the assembler of a tier: read by the build and by the plan of every place), pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (stores the table of a plot with tier-3 steps by its key, D-0343), function:tier3_path_for, constant:TIER3_KEY_META, function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies, exception:StoredFileMissing, method:file_place (the usual place of a dataset file, without the mapping: Data Import reads its format and the tables that share it), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
+# provides: method:_ids_of (the ids of a table as read, kept by the bytes of its file and its declarations), constant:IDS_MEMO_LIMIT, method:id_report (the three checks of the ids, D-0581, D-0590), method:_completed (the completion of the ids at the read, D-0613), function:tier2_parts, function:tier3_parts, function:tier3_frames, class:JoinParts, method:ingredient_parts, method:join_parts (the engine, the steps and the assembler of a tier: read by the build and by the plan of every place), pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (stores the table of a plot with tier-3 steps by its key, D-0343), function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:stored_stem, constant:STORED_SEPARATOR (the one naming of every stored table, `<recipe id>@<table>`, D-0771), constant:TIER3_KEY_META, function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies, exception:StoredFileMissing, method:file_place (the usual place of a dataset file, without the mapping: Data Import reads its format and the tables that share it), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
 # mirrors: libs/transformer/tests/debug_assembler.py
 # consumes: app/modules/data_store.py (SessionFile: a table of the per-session mapping), libs/utils/src/utils/id_completion.py (participants, complete_table, read_ids, build_report, plan_material), app/modules/cache_keys.py (canonical_hash: the key of the ids memo), app/modules/build_failure.py (the plain error of a build that failed: table, tier, step), libs/ingestion/src/ingestion/ingestor.py, libs/utils/src/utils/recipe_tiers.py (collection_body, audit_step_places), app/modules/engine_registry.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, app/modules/cache_keys.py (collection_tier2_key: the one place that makes the tier-2 key; ENGINE_CACHE_VERSION: the mark written into each stored table; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
 # consumed_by: app/modules/plan_composer.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
@@ -34,16 +34,36 @@ TIER2_KEY_META = "sparmvet_tier2_key"
 TIER3_KEY_META = "sparmvet_tier3_key"
 
 
+# The one naming of the stored tables of every recipe in ONE folder (D-0771; the form `<recipe id>@<table>` is PROVISIONAL, ledger H-10 option a): every writer and
+# every reader of a stored Tier 1, Tier 2 or Tier 3 file asks `tier1_path_for`, `tier2_path_for` or `tier3_path_for`; no other code spells the name of a stored table.
+STORED_SEPARATOR = "@"
+
+
+def stored_stem(recipe_id: str, table: str) -> str:
+    """`<recipe id>@<table>`. Neither part may be empty or hold the separator (two different pairs could then give one name, and a file of one recipe
+    could be taken for the file of another): such an id is refused in plain words, never changed."""
+    for what, text in (("data analysis recipe", recipe_id), ("table", table)):
+        if STORED_SEPARATOR in text or not text:
+            raise ValueError(f"The {what} id '{text}' cannot be used to name a stored table: an id is not empty and does not hold '{STORED_SEPARATOR}'. Rename it.")
+    return f"{recipe_id}{STORED_SEPARATOR}{table}"
+
+
+def tier1_path_for(folder: Path, recipe_id: str, table: str) -> Path:
+    """Where the Tier 1 parquet of a table of a recipe lives: `<recipe id>@<table>.parquet` in the folder of the stored tables. Two recipes that use the
+    same table id store in the same folder without sharing a file (D-0771)."""
+    return Path(folder) / f"{stored_stem(recipe_id, table)}.parquet"
+
+
 def tier2_path_for(tier1_path: Path) -> Path:
-    """Where the Tier 2 parquet of a join lives: next to its Tier 1 parquet, `<name>__T2.parquet`."""
+    """Where the Tier 2 parquet of a join lives: next to its Tier 1 parquet, `<recipe id>@<table>__T2.parquet`."""
     tier1_path = Path(tier1_path)
     return tier1_path.with_name(f"{tier1_path.stem}__T2{tier1_path.suffix}")
 
 
-def tier3_path_for(folder: Path, target: str, plot_id: str) -> Path:
-    """Where the Tier 3 parquet of a plot lives: `<target>__T3_<plot id>.parquet` in the folder of the stored tables. Only a plot with tier-3
+def tier3_path_for(folder: Path, recipe_id: str, target: str, plot_id: str) -> Path:
+    """Where the Tier 3 parquet of a plot lives: `<recipe id>@<target>__T3_<plot id>.parquet` in the folder of the stored tables. Only a plot with tier-3
     steps of its own has one; a plot without reads the Tier 2 of its target and stores nothing (T3 = T2, D-0343)."""
-    return Path(folder) / f"{target}__T3_{plot_id}.parquet"
+    return Path(folder) / f"{stored_stem(recipe_id, target)}__T3_{plot_id}.parquet"
 
 
 # data_lookup (deployment file): where the data of a dataset is found.
@@ -854,7 +874,7 @@ class DataOrchestrator:
           by the step, as for the Tier 2 (`build_failure`). The consumers that read the table and already catch errors (HOME's plot and
           data preview) add the plot's name with `plot_read_error_text`.
 
-        `anchors_dir` is the folder of the stored tables: the target is stored as `<anchors_dir>/<target>.parquet`.
+        `anchors_dir` is the folder of the stored tables: the target is stored as `<anchors_dir>/<recipe id>@<target>.parquet` (`tier1_path_for`).
 
         `loaded` and `tier2_path` are for an audit copy: the recipe of the build when the caller hands one in, and where the Tier 2 table of the target is
         when it is not next to its Tier 1 table (see `materialize_tier2`). A recipe that is handed in has its Tier 3 table computed and stored nowhere (PROVISIONAL, see
@@ -866,8 +886,8 @@ class DataOrchestrator:
         refuse_audit_steps_outside_an_audit(loaded, data_analysis_recipe_id)
         entry, target, engine, steps = tier3_parts(data_analysis_recipe_id, loaded.raw, plot_id)
         keys = keys or self.compute_data_analysis_recipe_keys(data_analysis_recipe_id, loaded=loaded)
-        lf, t2_key, change = self._materialize_tier2(data_analysis_recipe_id, target, Path(anchors_dir) / f"{target}.parquet", keys, handed, tier2_path)
-        t3_path = tier3_path_for(Path(tier2_path).parent if tier2_path is not None else Path(anchors_dir), target, plot_id)
+        lf, t2_key, change = self._materialize_tier2(data_analysis_recipe_id, target, tier1_path_for(anchors_dir, data_analysis_recipe_id, target), keys, handed, tier2_path)
+        t3_path = tier3_path_for(Path(tier2_path).parent if tier2_path is not None else Path(anchors_dir), data_analysis_recipe_id, target, plot_id)
         if not steps:
             if handed is None:
                 t3_path.unlink(missing_ok=True)   # the plot lost its tier-3 steps: the table it stored is not its table any more, removed when found

@@ -255,9 +255,11 @@ class PlaceTrial:
         if self._stored is not None and self._stored.signature == signature and self._alive():
             return self._stored.result
         self.discard()
-        shared = sorted({str(n.get("id")) for n in tried_list} & {str(n.get("id")) for n in applied_list})
+        # AUDIT-ENTRY-REDESIGN (D-0780, D-0782): a decision is written one place at a time, so a tried node may share its decision id with an applied node at ANOTHER place; what must never repeat is the
+        # same decision at the same place (two nodes with one (id, place) would be removed together).
+        shared = sorted({(str(n.get("id")), str(n.get("place"))) for n in tried_list} & {(str(n.get("id")), str(n.get("place"))) for n in applied_list})
         if shared:
-            return TrialResult(signature, error=f"This step cannot be tried: its id ({', '.join(shared)}) is already the id of an applied step, and two steps with one id would be removed together. "
+            return TrialResult(signature, error=f"This step cannot be tried: its id ({', '.join(i for i, _ in shared)}) is already the id of an applied step at the same place. "
                                                 f"Nothing was tried. Make the step again.")
         trial_nodes = [{**node, "reason": TRIAL_REASON} for node in tried_list]
         try:
@@ -339,8 +341,14 @@ class PlaceTrial:
         return self._stored.run.plot_table(plot_id)
 
     # -- apply
-    def apply_trial(self, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict], reason: str, plans: Optional[PlanBook] = None, when: Optional[str] = None) -> List[dict]:
+    def apply_trial(self, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict], reason: str, plans: Optional[PlanBook] = None, when: Optional[str] = None,
+                    only: Optional[Iterable[dict]] = None) -> List[dict]:
         """Apply the trial: the list to store (the applied steps and the tried ones with `reason` and `applied_at`), after moving the trial's stored tables into the audit folder.
+
+        `only` (AUDIT-ENTRY-REDESIGN, D-0780, D-0782: one place at a time): the nodes of the trial that are written NOW (the nodes of one place); `tried` is still the WHOLE trial, whose signature is
+        checked, and every node of `only` must be a node of the trial (same id and place). The list to store then holds the applied steps and the nodes of `only` alone: the trial's tables are
+        moved only where their key equals the key now wanted for that list (the key check never moves a table that was computed with the places still pending), the rest is computed from its key
+        when read. A node that is not of the trial is refused (`TrialRefused`).
 
         Raises `TrialRefused` (plain sentence, nothing moved) when there is no trial, when the live signature is not the trial's (something changed since: the stale trial is discarded and the
         caller must try again), when the trial found an error, or when the reason is empty. A table is moved only when the key in its footer equals the key now wanted for the list that is
@@ -358,7 +366,13 @@ class PlaceTrial:
             raise TrialRefused(f"This step cannot be applied: {self._stored.result.error}")
         if not str(reason or "").strip():
             raise TrialRefused("A step needs a reason before it is applied. Nothing was applied.")
-        final = with_applied_at([{**node, "reason": reason} for node in tried_list], when)
+        written = tried_list
+        if only is not None:
+            written = list(only)
+            known = {(str(n.get("id")), str(n.get("place"))) for n in tried_list}
+            if not written or any((str(n.get("id")), str(n.get("place"))) not in known for n in written):
+                raise TrialRefused("The place to add is not a place of the trial. Nothing was applied. Try the step again.")
+        final = with_applied_at([{**node, "reason": reason} for node in written], when)
         stored_list = applied_list + final
         run = self._stored.run
         assert run is not None

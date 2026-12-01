@@ -761,17 +761,47 @@ def test_a_trial_one_file_of_which_was_removed_is_no_trial_either(world, tmp_pat
 
 # -- one id, one step
 
-def test_a_tried_step_with_the_id_of_an_applied_step_is_refused_at_the_trial(world, tmp_path):
+def test_a_tried_step_with_the_id_of_an_applied_step_at_the_same_place_is_refused_at_the_trial(world, tmp_path):
     audit, trial = fresh(world, tmp_path)
     earlier = applied_step("T1:ResFinder", value=world.ids[0])
-    tried = [step("T1:MLST", value=world.ids[1], node_id=earlier["id"])]
+    tried = [step("T1:ResFinder", value=world.ids[1], node_id=earlier["id"])]
     result = trial.try_step(RECIPE_ID, [earlier], tried, world.plans)
-    assert result.error and earlier["id"] in result.error and "removed together" in result.error and result.effects == ()
+    assert result.error and earlier["id"] in result.error and "at the same place" in result.error and result.effects == ()
     assert not trial.trial_dir.exists()
     with pytest.raises(TrialRefused):
         trial.apply_trial(RECIPE_ID, [earlier], tried, "r", world.plans)
     two_places = [step("T1:MLST", value=world.ids[1], node_id="same-decision"), step("T1:Bracken", value=world.ids[1], node_id="same-decision")]
     assert trial.try_step(RECIPE_ID, [earlier], two_places, world.plans).error is None          # one decision at two places is one id and is allowed
+
+
+def test_a_decision_is_written_one_place_at_a_time_and_the_trial_of_the_rest_is_made_on_the_new_state(world, tmp_path):
+    """D-0780, D-0782: the decision `d` is tried at two places; the first is written with `only=`; the other place is tried again on the state that holds the first (the same decision id at ANOTHER place
+    is allowed); writing it too gives the list a one-shot write of both would give, and every table equals a computation from scratch. MUTATION: `only` is ignored (both nodes are written at once)."""
+    audit, trial = fresh(world, tmp_path)
+    both = [step("T1:ResFinder", value=world.ids[0], node_id="d"), step("T1:MLST", value=world.ids[1], node_id="d")]
+    first_result = trial.try_step(RECIPE_ID, [], both, world.plans)
+    assert first_result.error is None and [e.place for e in first_result.effects] == ["T1:ResFinder", "T1:MLST"]
+    stored = trial.apply_trial(RECIPE_ID, [], both, "one reason", world.plans, only=[both[0]])
+    assert [(n["id"], n["place"], n["reason"]) for n in stored] == [("d", "T1:ResFinder", "one reason")] and stored[0]["applied_at"], "only the node of the first place is written, with the reason and the moment"
+    assert not trial.trial_dir.exists(), "the trial's folder is emptied"
+    rest = trial.try_step(RECIPE_ID, stored, [both[1]], world.plans)
+    assert rest.error is None and [e.place for e in rest.effects] == ["T1:MLST"], "the same decision id at another place is allowed: it is not the same (id, place)"
+    final = trial.apply_trial(RECIPE_ID, stored, [both[1]], "one reason", world.plans, only=[both[1]])
+    assert [(n["id"], n["place"]) for n in final] == [("d", "T1:ResFinder"), ("d", "T1:MLST")]
+    tables, plots = compare_with_scratch(world, tmp_path, audit, final)
+    assert tables > 0 and plots > 0, "every table and Result data equals a computation from scratch"
+
+
+def test_only_must_be_nodes_of_the_trial_and_nothing_is_moved_when_it_is_not(world, tmp_path):
+    audit, trial = fresh(world, tmp_path)
+    both = [step("T1:ResFinder", value=world.ids[0], node_id="d"), step("T1:MLST", value=world.ids[1], node_id="d")]
+    trial.try_step(RECIPE_ID, [], both, world.plans)
+    audit_files = hashes(audit.audit_dir)
+    stranger = step("T1:Bracken", value=world.ids[1], node_id="d")
+    for bad in ([stranger], []):
+        with pytest.raises(TrialRefused) as refused:
+            trial.apply_trial(RECIPE_ID, [], both, "r", world.plans, only=bad)
+        assert "not a place of the trial" in str(refused.value) and hashes(audit.audit_dir) == audit_files
 
 
 # -- one read of each table

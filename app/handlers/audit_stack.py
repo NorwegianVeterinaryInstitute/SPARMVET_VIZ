@@ -31,7 +31,7 @@ from utils.recipe_graph import RecipeGraphError, build_graph
 from utils import display_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
-from app.modules.audit_add import verified_card_line
+from app.modules.audit_add import decisions, removal_notice, verified_card_line
 from app.modules.audit_places import nodes_reaching_node, place_line, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
@@ -43,6 +43,11 @@ _NODE_META = {
     "exclusion_row":     ("🚫", "Exclusion"),
     "drop_column":       ("✂️",  "Drop Column"),
 }
+
+
+def _delete_suffix(node: dict) -> str:
+    """The suffix of the bin's input id: the decision id and the place, so that a removal is per place (D-0780, D-0782 point 6, D-0790: the other places of a decision are found by the id the app writes)."""
+    return _safe_input_suffix(f"{node.get('id', '')}_{node.get('place', '')}")
 
 
 def _safe_input_suffix(node_id: str) -> str:
@@ -307,12 +312,14 @@ def define_server(input, output, session, *,
         )
 
         node_els = []
-        seen_ids: set[str] = set()  # one card for each decision on this list
+        seen_keys: set[tuple] = set()  # one card for each (decision, place): a decision written at several places has one card at each, and each has its own bin (D-0780, D-0782 point 6)
+        coverage = {d["id"]: d for d in decisions(steps)}
         for node in reversed(all_nodes):  # newest first
             nid = node.get("id", "")
-            if nid and nid in seen_ids:
+            key = (nid, node.get("place") or "")
+            if nid and key in seen_keys:
                 continue
-            seen_ids.add(nid)
+            seen_keys.add(key)
 
             is_active = node.get("active", True)
             nt = node.get("node_type", "unknown")
@@ -335,7 +342,11 @@ def define_server(input, output, session, *,
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
             reason_line = ui.div(f"Reason: {reason}", class_="spv-audit-reason") if reason else ui.span()
 
-            id_suffix = _safe_input_suffix(nid)
+            id_suffix = _delete_suffix(node)
+            decision = coverage.get(str(nid))
+            partial_line = ui.div(f"Written at {len(decision['written'])} of {len(decision['intended'])} places of this decision; not at: "
+                                  f"{', '.join(place_line(p, active_cfg().raw_config) for p in decision['not_written'])}.", class_="spv-audit-partial", role="status") \
+                if decision and decision["partial"] else ui.span()
 
             node_els.append(
                 ui.div(
@@ -344,13 +355,14 @@ def define_server(input, output, session, *,
                         ui.input_action_button(
                             f"t3_delete_{id_suffix}", "🗑",
                             class_="btn btn-sm btn-link p-0 ms-auto text-danger",
-                            title="Remove this audit step (it is removed at every place it was written at)",
+                            title="Remove this audit step at this place only (the other places of the decision keep it until you remove it there)",
                         ),
                         class_="spv-audit-header-row",
                     ),
                     pk_banner,
                     place_banner,
                     verified_line,
+                    partial_line,
                     ui.div(
                         summary,
                         class_="spv-text-sm mt-1",
@@ -381,32 +393,33 @@ def define_server(input, output, session, *,
 
     @reactive.Effect
     def _handle_delete():
-        """Permanent removal of a step from every place it was written at (the copies share the id; D-0314: one control, "Remove step", no reason asked)."""
+        """Permanent removal of an added step AT ONE PLACE (D-0780, D-0782 point 6: one place removed at a time; the other places of the decision keep it until the user removes it there; D-0314 and
+        D-0817: no reason is asked, the session is saved)."""
         if home_state is None:
             return
         state = home_state.get()
         steps: list[dict] = list(state.get("audit_pipeline", []) or [])
-        all_known_ids: set[str] = {n.get("id", "") for n in steps if n.get("id")}
 
-        ids_to_delete: set[str] = set()
-        for nid in all_known_ids:
-            sid = _safe_input_suffix(nid)
+        to_delete: list[dict] = []
+        for node in steps:
+            sid = _delete_suffix(node)
             try:
                 clicks = int(getattr(input, f"t3_delete_{sid}")() or 0)
             except Exception:
                 continue
-            prev = _last_delete_clicks.get(nid, 0)
+            prev = _last_delete_clicks.get(sid, 0)
             if clicks > prev:
-                ids_to_delete.add(nid)
-            _last_delete_clicks[nid] = clicks
+                to_delete.append(node)
+            _last_delete_clicks[sid] = clicks
 
-        if not ids_to_delete:
+        if not to_delete:
             return
 
-        new_steps = [n for n in steps if n.get("id") not in ids_to_delete]
+        gone = {(str(n.get("id")), str(n.get("place"))) for n in to_delete}
+        new_steps = [n for n in steps if (str(n.get("id")), str(n.get("place"))) not in gone]
         removed_count = len(steps) - len(new_steps)
         # REMOVED-APPLIED-STEP-NOT-SAVED (D-0680): removing an applied step is a change of what the session holds, so the session is saved as an Add saves it (a Restore then no longer brings
-        # the step back). A removal needs no reason (D-0314). The count of saves moves too (AUDIT-REMOVAL-SESSION-COUNT-1): the session panel counts the saves of the session, and nothing
+        # the step back). A removal needs no reason (D-0314, D-0817). The count of saves moves too (AUDIT-REMOVAL-SESSION-COUNT-1): the session panel counts the saves of the session, and nothing
         # else is touched (the staged condition of the Filters panel is not cleared by a removal).
         saves = int(state.get("audit_saves_count", 0))
         will_save = session_manager is not None and _ghost_save_enabled and bool(removed_count)
@@ -420,11 +433,9 @@ def define_server(input, output, session, *,
                 if ghost_warning:
                     _notify(ghost_warning, type="warning", duration=8)
         with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
-            _notify(
-                f"🗑 {len(ids_to_delete)} audit step(s) removed "
-                f"({removed_count} place(s) it was written at).",
-                type="message", duration=3,
-            )
+            raw = active_cfg().raw_config
+            for node in to_delete:
+                _notify(removal_notice(node, new_steps, lambda p: place_line(p, raw)), type="message", duration=6)
 
     # ------------------------------------------------------------------
     # processing_issues_ui — DIAG-RUNTIME-AUDIT-1 structured error log

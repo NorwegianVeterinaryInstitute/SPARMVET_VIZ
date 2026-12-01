@@ -29,7 +29,7 @@ Consumed by: `app/modules/orchestrator.py` (`_read_source`, `id_report`), `libs/
 If deleted: the ids of the tables are never made equal.
 
 # @deps
-# provides: function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:read_ids, function:complete_table, function:union_of, function:build_report, class:Participant, class:TableIds, class:IdReport, class:TableReport
+# provides: function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
 # consumes: libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py
 # consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, app/modules/cache_keys.py
 # doc: .claude/design/recipe_format_spec.md (7.3, E04 to E07), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
@@ -411,3 +411,67 @@ def report_lines(report: IdReport) -> List[str]:
         if t.after_difference:
             lines.append(f"BUG OF THE APP: after the completion {t.table} does not hold the same ids as the other tables ({_shown(t.after_difference)}). Report it.")
     return lines
+
+
+# ---------------------------------------------------------------------------
+# A metadata file with a repeated id is refused (D-0775, D-0828)
+# ---------------------------------------------------------------------------
+
+# How many repeated ids the refusal names one by one (the count is always whole). PROVISIONAL.
+LISTED_DUPLICATE_IDS = 30
+
+
+@dataclass(frozen=True)
+class DuplicateId:
+    """An entity id that appears on more than one line of a table as read: `lines` are the numbers of those lines in the FILE (the header is line 1, so the
+    first row of data is line 2); `identical` is true when the rows are the same in every column; `differing` are the columns in which the rows differ."""
+    id: str
+    lines: Tuple[int, ...]
+    identical: bool
+    differing: Tuple[str, ...]
+
+
+def duplicate_ids(lf: pl.LazyFrame, id_column: str) -> List[DuplicateId]:
+    """The usable ids that appear more than once in the table as read (strip, missing-value words and declared type applied, no recipe step), in the order of their
+    first line. An id is judged as `read_ids` judges it: compared as text, as written; a line with no usable id (missing, empty, only spaces) is not an id and is
+    never a repeat (it is listed by the checks of the ids). Reads the id column and, for the repeated ids only, the other columns."""
+    frame = lf.with_row_index("_row", offset=2).collect()    # offset 2: the header is line 1 of the file
+    ids = frame.get_column(id_column).cast(pl.String)
+    usable = ids.is_not_null() & (ids.str.strip_chars() != "")
+    first_line: Dict[str, int] = {}
+    seen: Dict[str, List[int]] = {}
+    for line, i, ok in zip(frame["_row"].to_list(), ids.to_list(), usable.to_list()):
+        if not ok:
+            continue
+        seen.setdefault(i, []).append(line)
+        first_line.setdefault(i, line)
+    others = [c for c in frame.columns if c not in ("_row", id_column)]
+    by_line = {row["_row"]: row for row in frame.filter(pl.col("_row").is_in([n for ls in seen.values() if len(ls) > 1 for n in ls])).to_dicts()}
+    found = []
+    for i, lines in seen.items():
+        if len(lines) < 2:
+            continue
+        differing = tuple(c for c in others if len({repr(by_line[n][c]) for n in lines}) > 1)
+        found.append(DuplicateId(i, tuple(lines), not differing, differing))
+    return sorted(found, key=lambda d: first_line[d.id])
+
+
+def _lines_text(lines: Sequence[int]) -> str:
+    return ", ".join(str(n) for n in lines)
+
+
+def duplicate_ids_refusal(id_column: str, found: Sequence[DuplicateId]) -> Tuple[str, str]:
+    """(the problem, the way out) for a metadata file with repeated ids, in plain words (PROVISIONAL wording, the owner reads it): each repeated id with its lines,
+    and for each whether the rows are identical (delete one) or in which columns they differ. The file is never changed."""
+    parts = []
+    for d in list(found)[:LISTED_DUPLICATE_IDS]:
+        how = "identical rows" if d.identical else f"the rows differ in: {', '.join(d.differing)}"
+        parts.append(f"'{d.id}' on lines {_lines_text(d.lines)} ({how})")
+    more = len(found) - LISTED_DUPLICATE_IDS
+    tail = f"; and {more} more repeated id(s)" if more > 0 else ""
+    problem = (f"The metadata file has {len(found)} id(s) that appear more than once in the column '{id_column}' (the header is line 1): "
+               + "; ".join(parts) + tail + ".")
+    way_out = ("an id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. "
+               "Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. "
+               "Your file is not changed: correct it and upload it again")
+    return problem, "Suggestion: " + way_out + "."

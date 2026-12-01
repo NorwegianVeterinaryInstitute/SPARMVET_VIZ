@@ -46,6 +46,7 @@ from utils.step_migration import old_action_hint, removed_action_catalog
 from app.modules.engine_registry import engine_tables
 from utils.config_loader import ConfigManager
 from utils.fix_text import with_fix
+from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids_refusal
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import check_recipe_file, load_recipe
 from utils.recipe_tiers import tier3_steps
@@ -611,6 +612,19 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
             problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {exc}", getattr(exc, "tip", None),
                                                       kind=kind, table=ds_id, file=file))
             continue
+        if ds_id == METADATA_ID:
+            # D-0775, D-0828: a metadata file must not repeat an entity id (a left join onto a data table would multiply its rows); the FILE is refused,
+            # never the recipe (D-0763), and nothing is changed in it.
+            try:
+                repeated = orchestrator.duplicate_ids_of(ds_id, spec, path.stem)
+            except Exception as exc:  # noqa: BLE001 - the table was read a moment ago; what stops this check is said, never skipped
+                repeated = []
+                problems.append(DataAnalysisRecipeProblem(name, location, f"the ids of the metadata could not be checked for repeats: {exc}", getattr(exc, "tip", None),
+                                                          kind="wrong_file", table=ds_id, file=_file_problem_kind(orchestrator, path.stem, ds_id, spec)[1]))
+            if repeated:
+                text, way_out = duplicate_ids_refusal(declared_id_columns(spec)[0], repeated)
+                problems.append(DataAnalysisRecipeProblem(name, location, text, way_out, kind="wrong_file", table=ds_id,
+                                                          file=_file_problem_kind(orchestrator, path.stem, ds_id, spec)[1]))
         # The steps this check runs are the tier-1 steps the engine reads (the same reader as `prepare_ingredient`): every step
         # written in the table, apart from its tier 2 (run when a plot reads the table), must have been among them (D-0050).
         written = count_steps_written({key: value for key, value in spec.items() if key != "tier2"})

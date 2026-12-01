@@ -35,6 +35,7 @@ from typing import Any, Callable, Iterable
 from app.modules import data_store
 from ingestion.ingestor import file_kind, find_dataset_file, ingest_file
 from utils.errors import SPARMVET_Error
+from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal
 
 # The reason and the way out are joined by " — "; the panel shows them on two lines (`import_error_block`).
 SEPARATOR = " — "
@@ -164,6 +165,20 @@ def _target_of(orchestrator: Any, recipe_id: str, ds_id: str, schemas: dict) -> 
     return place.resolve() if place is not None else None
 
 
+def _repeated_metadata_ids(ds_id: str, schema: dict, read: Any) -> str | None:
+    """The refusal of a metadata file in which an entity id appears more than once, or None (D-0775, D-0828): the ids as the ingestion reads them, each repeated id
+    with its lines, and whether its rows are identical or in which columns they differ. Only the metadata table is judged; the file is not changed."""
+    columns = declared_id_columns(schema)
+    if ds_id != METADATA_ID or not columns:
+        return None
+    found = duplicate_ids(read, columns[0])
+    if not found:
+        return None
+    problem, way_out = duplicate_ids_refusal(columns[0], found)
+    way_out = way_out.removeprefix("Suggestion: ")
+    return _say(problem, way_out[:1].upper() + way_out[1:])
+
+
 def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate]) -> list[Verdict]:
     """Check every candidate before anything is written; one Verdict per candidate, in the same order.
 
@@ -214,16 +229,22 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
                             "Upload one file for them: they share one data file."), target)
     kind = file_kind(target)
     try:
-        ingest_file(c.tmp_path, c.ds_id, schema, kind=kind, file_name=c.name)
+        read = ingest_file(c.tmp_path, c.ds_id, schema, kind=kind, file_name=c.name)
     except Exception as exc:  # noqa: BLE001 - the ingestion's own reason, whatever its type, goes to the user
         return refused(_reason(exc), target)
+    repeated = _repeated_metadata_ids(c.ds_id, schema, read)
+    if repeated:
+        return refused(repeated, target)
     shared = tuple(other for other in sorted(schemas) if other != c.ds_id and _target_of(orchestrator, recipe_id, other, schemas) == target.resolve())
     for other in shared:
         try:
-            ingest_file(c.tmp_path, other, schemas[other], kind=kind, file_name=c.name)
+            read = ingest_file(c.tmp_path, other, schemas[other], kind=kind, file_name=c.name)
         except Exception as exc:  # noqa: BLE001
             message, way_out = _split(_reason(exc))
             return refused(_say(f"This file is also the data file of the table '{other}', and '{other}' cannot read it: {message}", way_out), target)
+        repeated = _repeated_metadata_ids(other, schemas[other], read)
+        if repeated:
+            return refused(repeated, target)
     return Verdict(c.name, c.ds_id, c.tmp_path, target, "", shared)
 
 

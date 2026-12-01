@@ -15,7 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError, SPARMVET_Error, TransformationError
-from utils.id_completion import IdReport, Participant, TableIds, build_report, complete_table, participant_of, participants, plan_material, read_ids, union_of
+from utils.id_completion import (IdReport, Participant, TableIds, build_report, complete_table, declared_id_columns, duplicate_ids, participant_of, participants,
+                                 plan_material, read_ids, union_of)
 from ingestion.ingestor import DataIngestor, find_dataset_file
 from transformer.anchor import read_anchor_if_key, write_anchor
 from app.modules.engine_registry import data_entry
@@ -335,6 +336,17 @@ class DataOrchestrator:
         # fit its declared type fails there and names the column and the values.
         lf, _ = self.ingestor.ingest(ds_id, ds_schema)
         return lf, ds_schema
+
+    def duplicate_ids_of(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> list:
+        """The entity ids that appear on more than one line of a table as it is read from its file (`utils.id_completion.duplicate_ids`: strip, missing-value
+        words and declared type applied, no completion, no step); empty when the table declares no entity id. The metadata data check refuses a file with such
+        an id (D-0775, D-0828). Raises what the read raises."""
+        columns = declared_id_columns(ds_schema)
+        if not columns:
+            return []
+        with contextlib.redirect_stdout(io.StringIO()):   # the ingestion's line for undeclared columns was printed when the table was read for the check
+            lf = self._read_plain(ds_id, ds_schema, recipe_id)[0]
+        return duplicate_ids(lf, columns[0])
 
     def _ids_memo_key(self, recipe_id: str | None, recipe: dict, p: Participant, schema: dict) -> tuple | None:
         """What decides the ids of a table as read: the bytes of its file and the declarations that shape the read (`utils.id_completion.plan_material`: the id column

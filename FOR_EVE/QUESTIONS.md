@@ -131,6 +131,54 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
+### 17. Restore on an edited recipe (BLOCKING the merge of the session branch, D-0721)
+- **What.** Session slice S6 (branch `task/session-s6`, commit fe7a0c53, not merged) keeps a copy of the recipe each session was opened on. At Restore, when the recipe on disk differs, one warning names the files that differ. The steps still run on the recipe ON DISK. D-0721 says that a Restore uses the recipe that was used, so as built D-0721 is met only in part.
+- **Options.**
+  - a. Keep as built: the warning tells, the steps run on the disk recipe. Least risk before the demo. It departs from D-0721 until option c is built. The scientist accepts it only as an interim, with three conditions: (1) the export names the hash of the recipe saved and the hash of the recipe run, and the names of the differing files, inside the export files; (2) the warning stays visible in the view, not as a one-time message; (3) per step on a differing recipe, the rows it removes now are shown against the rows when it was written.
+  - b. Refuse Restore when the recipe differs. Small and never wrong, but every session of an edited recipe is unusable until S7. It also departs from D-0721, which chose the snapshot and not the refusal (D-0721, option b not chosen).
+  - c. Run the session on the kept copy, as its own slice S6b. The only option that meets D-0721. It needs one function that gives the recipe file of a session, used at 16 places; plot slots from every kept copy; the gate, the export and BLUEPRINT working on that path. About 2 days with browser tests; high risk before a freeze.
+- **Recommendation.** a for the demo, with conditions (1) and (2) built before the merge, and the demo script that edits a recipe, restores it and checks the export text. Then c as S6b right after the demo and before S7. Both the architect and the scientist reject b.
+- **What waits for it.** The merge of `task/session-s6`; the wording of the limit in `current_limits.md` ("not built" for a Restore on the copy); the demo script. Sub-questions for you: what BLUEPRINT and the export show for an old copy; whether a missing or damaged copy refuses Restore once option c exists (item 19).
+- **Ledger checked.** D-0721 (the snapshot, option b not chosen), D-0716, D-0744, D-0722. Sources: `tmpAI/panel/s6-restore-copy/architect.md`, `scientist.md`, `tmpAI/reports/session-s6_builder.md`.
+
+@eve:
+
+### 18. Session format number after the copy of the recipe (not blocking)
+- **What.** S6 added the field `recipe_snapshots` to the session register without raising the format number. Older sessions stay usable and get a copy the next time they are seen.
+- **Options.** a. No raise (as built): older sessions keep working. b. Raise to number 9: every earlier session is refused as a whole (D-0312).
+- **Recommendation.** a.
+- **What waits for it.** Nothing; the merge of `task/session-s6` goes on either way.
+- **Ledger checked.** D-0312, D-0721, D-0823 (the format number 8).
+
+@eve:
+
+### 19. A missing or damaged recipe copy at Restore (not blocking)
+- **What.** When the kept copy of a recipe is missing or damaged, Restore tells the user but does not refuse. Nothing depends on the copy yet, because the session still runs on the disk recipe (item 17).
+- **Options.** a. Keep: tell, do not refuse (as built). b. Refuse Restore once, like a missing data copy, when option c of item 17 exists.
+- **Recommendation.** b, but only once option c is built.
+- **What waits for it.** Item 17 (option c). Nothing before.
+- **Ledger checked.** D-0744 (the check at Restore), D-0050 (no silent error), D-0721.
+
+@eve:
+
+### 20. Should the script `check_recipe_ids.py` also flag an `id:` that differs from its file name (not blocking)
+- **What.** The new script `assets/scripts/check_recipe_ids.py` (branch `task/data-checks`, commit b0c1201b) checks the ids of the recipe files. ADR-092 already makes the recipe check report an `id:` that differs from the file name, so the same finding can be reported twice.
+- **Options.** a. No: the script checks what its name says, the recipe check keeps the file name rule (as the builder proposes). b. Yes: the script also reports the difference.
+- **Recommendation.** a.
+- **What waits for it.** Nothing; the branch can be merged either way.
+- **Ledger checked.** ADR-092 (`rules_data_analysis_recipe_structure.md` section 12). The builder's report names D-0924 (option b, key name) as not built; the coordinator did not re-read that line in this pass.
+
+@eve:
+
+### 21. Which recipe folders the pre-merge routine checks with `check_recipe_ids.py` (not blocking)
+- **What.** The script takes the folders as arguments and has no folder of its own. Someone must name the folders each time the routine runs.
+- **Options.** a. Name the folders in the pre-merge routine (for example the pipelines, the retest, the templates and the deployment folders). The script stays general. b. Put a default list of folders into the script.
+- **Recommendation.** a.
+- **What waits for it.** Nothing; the routine can be written after the merge of `task/data-checks`.
+- **Ledger checked.** none found in this pass (the builder's recommendation, `tmpAI/reports/data-checks_builder.md`).
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -174,4 +222,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-01 night, after D-0927: open questions 16 (items 1 to 16 above; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-01 night, after D-0927: open questions 21 (items 1 to 21 above; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

@@ -336,3 +336,14 @@ def test_made_of_tag_edge_cases():
     assert made_of_tag(LineageNode(brings_metadata=True, made_of=("A",), **base)) == "= A + meta"
     assert made_of_tag(LineageNode(brings_metadata=True, made_of=(), **base)) == "= meta"
     assert made_of_tag(LineageNode(brings_metadata=False, made_of=(), **base)) == ""
+
+
+# ---------------------------------------------------------------- the figure place of a plot, not selectable yet (LINEAGE-PLOT-PLACE-LATER-1, D-0853; wording PROVISIONAL)
+
+def test_each_plot_has_a_figure_line_that_is_not_a_node_and_cannot_be_chosen(world):
+    lin, data = world
+    plots = [n for n in data["nodes"] if n["kind"] == "T3"]
+    assert plots and all(n["figure"] == "The figure: not selectable yet" and n["figure_title"] for n in plots)
+    assert all(n["figure"] == "" for n in data["nodes"] if n["kind"] != "T3")
+    assert len(data["nodes"]) == len(lin.nodes) and not any("figure" in n["id"] for n in data["nodes"]), "the figure line adds no node, so no dot, arrow or choice"
+    assert all(n["choosable"] for n in plots), "the data place of the plot is still the place"

@@ -57,6 +57,16 @@ def made_of_tag(node: LineageNode) -> str:
     return "= " + " + ".join(parts) if parts else ""
 
 
+FIGURE_WORDS = "The figure: not selectable yet"
+FIGURE_TITLE = "Adjusting the figure itself (its style, not its data) may become a place of its own later. It cannot be chosen now; the data of the plot is the place above."
+
+
+def figure_line(node: LineageNode) -> str:
+    """The list sub-line under a plot: a place for the figure of the plot that cannot be chosen yet (D-0853: plots may become places later, for adjusting plots). "" for a table. It is
+    only a line of the list: not a node, not an arrow, no dot, no choice, so no layout or rule of choosing changes. PROVISIONAL words."""
+    return FIGURE_WORDS if node.kind == "T3" else ""
+
+
 def tier_class(node: LineageNode) -> str:
     """The colour class of a node: `tier1`, `tier2` or `result` (a plot or a leaf table)."""
     if node.kind == "T1":
@@ -247,7 +257,7 @@ def view_data(lineage: Lineage) -> Dict[str, Any]:
             put(n.id, around)
         nodes.append({
             "id": n.id, "name": n.name, "shown": n.shown, "kind": n.kind, "cls": tier_class(n), "tier": n.tier, "table_kind": n.table_kind,
-            "label": n.ui_label, "made_of": made_of_tag(n), "line": line_text(n), "meta": n.brings_metadata, "choosable": n.choosable, "reason": n.not_choosable_reason,
+            "label": n.ui_label, "made_of": made_of_tag(n), "figure": figure_line(n), "figure_title": FIGURE_TITLE if n.kind == "T3" else "", "line": line_text(n), "meta": n.brings_metadata, "choosable": n.choosable, "reason": n.not_choosable_reason,
             "no_plot": n.kind == "result", "group": group_of[n.id], "detail": node_detail(lineage, n),
             "gnum": group_of[n.id] + 1, "summary": built_from_sentence(lineage, n.id) if n.choosable else "",
             "built_from": list(lineage.reach[n.id].built_from) if n.choosable else [],

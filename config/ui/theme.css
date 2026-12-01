@@ -1274,6 +1274,7 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 .spv-lin-line:hover, .spv-lin-line:focus, .spv-lin-line.hot { background: #f8f9fa; border-color: #dee2e6; outline: none; }
 .spv-lin-line:focus-visible { outline: 2px solid #345beb; }
 .spv-lin-line.not-choosable { color: #6c757d; cursor: default; }
+.spv-lin-figure { margin: 0 0 2px 34px; font-size: 0.65rem; color: #6c757d; font-style: italic; cursor: default; }
 .spv-lin-line.chosen { font-weight: 700; border-color: #1a1a1a; background: #eef0fb; }
 .spv-lin-line.built { border-left: 3px solid #345beb; font-weight: 600; }
 .spv-lin-swatch { display: inline-block; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid; flex: 0 0 auto; }

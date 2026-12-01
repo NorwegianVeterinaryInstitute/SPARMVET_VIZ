@@ -39,7 +39,7 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-from utils import action_names, display_names, join_keys, recipe_tiers
+from utils import action_names, display_names, join_keys, recipe_tiers, step_effects
 from utils.plan_book import Plan, PlanBook, PlanBookIncomplete, PlanFailure
 from utils.recipe_graph import RecipeGraph, build_graph
 
@@ -69,6 +69,7 @@ class LineageNode:
     columns_note: str
     shown: str
     made_of: Tuple[str, ...] = ()
+    unfollowed: str = ""
 
 
 @dataclass(frozen=True)
@@ -107,12 +108,14 @@ class Component:
 @dataclass(frozen=True)
 class Lineage:
     """The lineage of a recipe. nodes: in graph order. edges: (parent, child) pairs. reach: for every choosable node. metadata_table: the id of the metadata table the recipe has, or None
-    (it is not drawn). `to_dict()` is JSON-serialisable."""
+    (it is not drawn). sources: (source file id `DS:<table>`, the id of its table's tier 1, the table's shown name) for every original table except the metadata, in graph order: the files
+    the view draws as read-only dots at the beginning of the map (D-0842, 2026-12-01; they are not nodes of the lineage, never places and have no arrow in `edges`). `to_dict()` is JSON-serialisable."""
     nodes: Tuple[LineageNode, ...]
     edges: Tuple[Tuple[str, str], ...]
     reach: Mapping[str, PlaceReach]
     components: Tuple[Component, ...]
     metadata_table: Optional[str]
+    sources: Tuple[Tuple[str, str, str], ...] = ()
 
     def node(self, node_id: str) -> LineageNode:
         """The node of an id; KeyError with a plain message when the lineage has none."""
@@ -159,6 +162,15 @@ def step_line(step: Any) -> str:
 
 def _count(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
+
+
+def _unfollowed_join(steps: Sequence[Any]) -> str:
+    """The kind of join (`how`) of the first step of a node's own tier that the app cannot YET follow (anti, right, full, cross: D-0452, D-0844), else "". The map draws such a place in red."""
+    for step in steps:
+        how = step_effects.not_yet_followed(step_effects.effect_of(step))
+        if how:
+            return how
+    return ""
 
 
 def _columns_of(plans: Optional[PlanBook], node_id: str, n_steps: int) -> Tuple[Optional[Tuple[Tuple[str, str], ...]], str]:
@@ -254,7 +266,8 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
                 what = f"Table {shown_of(nid)}, built by joining {', '.join(made_of) or 'no other table'}" + (" and the metadata" if brings_metadata(nid) else "") + f", after its T1 ({steps_words})."
             if kind == "result":
                 what += " Nothing is built from it: it is a result table of its own."
-        nodes.append(LineageNode(nid, kind, tier, node.name, table_kind, what, label, text, choosable, reason, brings_metadata(nid), n, columns, note, shown_of(nid), tuple(made_of) if table_kind == "joined" else ()))
+        nodes.append(LineageNode(nid, kind, tier, node.name, table_kind, what, label, text, choosable, reason, brings_metadata(nid), n, columns, note, shown_of(nid), tuple(made_of) if table_kind == "joined" else (),
+                                 _unfollowed_join(node.steps)))
     by_id = {n.id: n for n in nodes}
     edges = tuple((p, nid) for nid in ids for p in parents[nid])
 
@@ -316,4 +329,6 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
     for k, members in enumerate(parts.values()):
         roots = tuple(n for n in members if not parents[n])
         components.append(Component(k, tuple(members), roots, tuple(n for n in roots if by_id[n].choosable)))
-    return Lineage(tuple(nodes), edges, reach, tuple(components), METADATA if has_metadata else None)
+    sources = tuple((nid, f"T1:{graph.node(nid).name}", shown_of(f"T1:{graph.node(nid).name}")) for nid in all_ids
+                    if graph.node(nid).kind == "DS" and graph.node(nid).name != METADATA and f"T1:{graph.node(nid).name}" in by_id)
+    return Lineage(tuple(nodes), edges, reach, tuple(components), METADATA if has_metadata else None, sources)

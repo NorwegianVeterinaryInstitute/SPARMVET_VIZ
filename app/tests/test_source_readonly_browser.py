@@ -3,11 +3,11 @@
 Run (qa): PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_source_readonly_browser.py -q
 
 # @deps
-# consumes: app/handlers/lineage_handlers.py (the list "Source files (read-only)"), app/handlers/home_theater.py (the band, the title, the badge, the plot area), app/modules/source_view.py, app/tests/browser_view.py
+# consumes: app/handlers/lineage_handlers.py (the grey dots and list lines of the source files), app/handlers/home_theater.py (the band, the title, the badge, the plot area), app/modules/source_view.py, app/tests/browser_view.py
 # doc: .claude/knowledge/decision_ledger.md (D-0842, D-0860)
 # @end_deps
 
-What a person does and sees, on the demo `1_test_data_ST22_dummy`: in Audit mode the list "Source files (read-only)" is under the map; "Show" on a table shows the file as read in the data preview
+What a person does and sees, on the demo `1_test_data_ST22_dummy`: in Audit mode a source file is a grey dot at the start of the map and a line of the list with its own "Show"; "Show" on it shows the file as read in the data preview
 (its rows are the rows of the file), the band and the title say it is a source file, read-only, and that no audit step can be written there; the figure area says so too; showing a plot after it
 brings back the normal screen; leaving Audit mode forgets it.
 
@@ -59,7 +59,7 @@ def back_to_exploration(request):
 
 
 def _show_source(page: Page, table: str) -> None:
-    page.locator(f"#lineage_source_files .spv-lin-show[data-place='DS:{table}']").click()
+    page.locator(f"#lineage_root .spv-lin-list .spv-lin-show[data-place='DS:{table}']").click()
     wait_shiny(page)
 
 
@@ -69,8 +69,9 @@ def test_a_source_file_is_shown_read_only_with_its_rows_and_the_sentence(ready: 
     set_mode(page, "audit")
     _open_panel(page)
     _clear_choice(page)
-    expect(page.locator("#lineage_source_files")).to_contain_text("Source files (read-only)")
-    expect(page.locator("#lineage_root .spv-lin-line[data-id^='DS:']")).to_have_count(0)    # not a node of the map
+    expect(page.locator("#lineage_root .spv-lin-line[data-id='DS:ResFinder']")).to_contain_text("source file, read-only")   # a grey dot of the map and a line of the list
+    expect(page.locator("#lineage_root .spv-lin-dot[data-id='DS:ResFinder']")).to_have_count(1)
+    expect(page.locator("#lineage_root .spv-lin-line[data-id='DS:metadata_schema']")).to_have_count(0)                      # the metadata is not drawn as a source file
     _show_source(page, "ResFinder")
     expect(page.locator("#shown_band_ui")).to_contain_text("No audit step can be written here", timeout=30_000)
     expect(page.locator("#shown_band_ui")).to_contain_text("file as read")

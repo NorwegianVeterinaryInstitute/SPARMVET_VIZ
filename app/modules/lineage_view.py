@@ -46,7 +46,11 @@ TOP = 26         # pixels above the first row of dots: the headings of the colum
 
 def line_text(node: LineageNode) -> str:
     """The one text of a node for every place that names it: "<shown name>: Table, T1" (a plot: "<shown name>: Result data, T3"), with " [+ meta]" for a table that takes the metadata in.
-    The tier is the node's own (a result table is a tier 1). PROVISIONAL words."""
+    The tier is the node's own (a result table is a tier 1). A source file is "<name>: Source file", a figure "<name>: Figure" (the words of the two kinds that are drawn and never a place). PROVISIONAL words."""
+    if node.kind == "source":
+        return f"{node.shown}: Source file"
+    if node.kind == "figure":
+        return f"{node.shown}: Figure"
     return display_names.tagged_name(node.shown, node.kind == "T3", node.tier) + (" [+ meta]" if node.brings_metadata else "")
 
 
@@ -57,32 +61,62 @@ def made_of_tag(node: LineageNode) -> str:
     return "= " + " + ".join(parts) if parts else ""
 
 
-FIGURE_WORDS = "The figure: not selectable yet"
-FIGURE_TITLE = "Adjusting the figure itself (its style, not its data) may become a place of its own later. It cannot be chosen now; the data of the plot is the place above."
+SOURCE_TAG = "source file, read-only"
+FIGURE_TAG = "figure, read-only"
+RED_TAG = "lineage not followed YET"
+NOT_A_PLACE_TAG = "not a place"
+SOURCE_ID, FIGURE_ID = "DS:", "FIG:"
 
 
-def figure_line(node: LineageNode) -> str:
-    """The list sub-line under a plot: a place for the figure of the plot that cannot be chosen yet (D-0853: plots may become places later, for adjusting plots). "" for a table. It is
-    only a line of the list: not a node, not an arrow, no dot, no choice, so no layout or rule of choosing changes. PROVISIONAL words."""
-    return FIGURE_WORDS if node.kind == "T3" else ""
+def is_synthetic(node_id: str) -> bool:
+    """True for the id of a node the map draws that is not a node of the lineage: a source file (`DS:<table>`) or the figure of a plot (`FIG:<plot>`). Never a place."""
+    return node_id.startswith(SOURCE_ID) or node_id.startswith(FIGURE_ID)
 
 
-LEGEND = [      # (kind of mark, class, words): what a mark of the map means as drawn today (D-0854, D-0862: what the colours SHOW is under review; this legend says what they are now). PROVISIONAL words.
-    ("shape", "circle", "circle: a table"),
-    ("shape", "square", "square: a plot"),
-    ("colour", "tier1", "grey: a table after its T1"),
-    ("colour", "tier2", "blue: a table after its T2"),
-    ("colour", "result", "green: a plot, or a result table that nothing is built from"),
+LEGEND = [      # (kind of mark, class, words): the meaning of a mark of the map (Eve, 2026-12-01: the map shows MEANING, not tier). The teal #10a395 is the nearest green of the palette. PROVISIONAL words.
+    ("shape", "square", "square: a table (a source file, T1, T2 or the Result data T3)"),
+    ("shape", "circle", "circle: a plot (its figure)"),
+    ("colour", "viewonly", "grey: can be viewed, cannot be edited (a source file, the figure of a plot)"),
+    ("colour", "place", "green: a place where an audit step can be written (T1, T2, T3)"),
+    ("colour", "chosen", "black: chosen"),
+    ("colour", "red", "red: a place where the lineage cannot YET be followed (a join of a kind the app does not follow)"),
 ]
 
 
 def tier_class(node: LineageNode) -> str:
-    """The colour class of a node: `tier1`, `tier2` or `result` (a plot or a leaf table)."""
-    if node.kind == "T1":
-        return "tier1"
-    if node.kind == "T2":
-        return "tier2"
-    return "result"
+    """The colour class of a node by what it MEANS: `viewonly` (grey: a source file, the figure of a plot, a table that is not a place), `place` (green: an audit step can be written here),
+    `red` (a place where the lineage cannot YET be followed: its own tier holds a join of a kind the app does not follow, D-0452, D-0844). The chosen place is drawn black by the browser."""
+    if node.unfollowed and node.choosable:
+        return "red"
+    if node.kind in ("source", "figure") or not node.choosable:
+        return "viewonly"
+    return "place"
+
+
+def shape_of(node: LineageNode) -> str:
+    """`circle` for a plot (its figure), `square` for every table (a source file, T1, T2, the Result data T3, a result table)."""
+    return "circle" if node.kind == "figure" else "square"
+
+
+def unfollowed_sentence(node: LineageNode) -> str:
+    """The plain sentence of a red place ("" for any other node). PROVISIONAL words."""
+    if not node.unfollowed:
+        return ""
+    return (f"Red: this place holds a {node.unfollowed} join. The app cannot YET follow a column through this kind of join (anti, right, full or cross), "
+            "so the tables behind it may change in a way the app cannot describe.")
+
+
+def _source_node(ds: str, t1: str, shown: str) -> LineageNode:
+    table = ds[len(SOURCE_ID):]
+    return LineageNode(ds, "source", 0, table, "source",
+                       f"Source file of table {shown}: the file as read, before any step of the recipe. It can be viewed (read-only); no audit step can be written at a source file.",
+                       "", "", False, "a source file is read-only: it is viewed here and is never a place for a step", False, 0, None, "", shown)
+
+
+def _figure_node(plot: LineageNode) -> LineageNode:
+    return LineageNode(FIGURE_ID + plot.name, "figure", 3, plot.name, "figure",
+                       f"Figure of plot {plot.shown}: the picture drawn from its Result data (T3). It can be viewed (read-only); the figure itself is never a place for a step, the data of the plot is.",
+                       "", "", False, "a figure is read-only: it is viewed here and is never a place for a step (the Result data of the plot, one node before it, is the place)", False, 0, None, "", plot.shown)
 
 
 def layout(ids: Sequence[str], edges: Sequence[Tuple[str, str]], group_of: Optional[Dict[str, int]] = None) -> Tuple[Dict[str, Tuple[int, int]], Tuple[int, int]]:
@@ -127,7 +161,8 @@ _KIND_WORDS = {      # (one, several)
     ("T1", "original"): ("T1 of an original table", "T1 of original tables"), ("T1", "joined"): ("T1 of a joined table", "T1 of joined tables"),
     ("result", "original"): ("result table (T1)", "result tables (T1)"), ("result", "joined"): ("result table (T1)", "result tables (T1)"),
     ("T2", "original"): ("T2 of an original table", "T2 of original tables"), ("T2", "joined"): ("T2 of a joined table", "T2 of joined tables"),
-    ("T3", "plot"): ("plot (T3)", "plots (T3)"),
+    ("T3", "plot"): ("Result data of a plot (T3)", "Result data of plots (T3)"),
+    ("source", "source"): ("source file", "source files"), ("figure", "figure"): ("figure of a plot", "figures of plots"),
 }
 
 
@@ -145,7 +180,8 @@ def column_headings(nodes: Sequence[LineageNode], pos: Dict[str, Tuple[int, int]
         for n in columns[x]:
             held[(n.kind, n.table_kind)] = held.get((n.kind, n.table_kind), 0) + 1
         only_original_t1 = all(n.kind in ("T1", "result") and n.table_kind == "original" for n in columns[x])
-        text, short = ("Original tables", "Orig.") if only_original_t1 else (f"Level {level}", f"L{level}")
+        only_sources = all(n.kind == "source" for n in columns[x])
+        text, short = (("Source files", "Src.") if only_sources else ("Original tables", "Orig.") if only_original_t1 else (f"Level {level}", f"L{level}"))
         title = "Holds: " + ", ".join(f"{count} {_KIND_WORDS[kind][0 if count == 1 else 1]}" for kind, count in sorted(held.items())) + ". A level is one arrow further from the original tables; it is not a tier (T1, T2, T3)."
         out.append({"x": x, "text": text, "short": short, "title": title})
     return out
@@ -215,6 +251,8 @@ def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> Li
         lines.append(f"{len(node.columns)} columns at this place (the engine's plan).")
     elif node.columns_note:
         lines.append(f"Columns: {node.columns_note}.")
+    if node.unfollowed:
+        lines.append(unfollowed_sentence(node))
     if node.brings_metadata:
         lines.append("+ meta: this table takes the metadata in (the metadata is not drawn and cannot be chosen).")
     if not node.choosable:
@@ -239,10 +277,29 @@ def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> Li
 
 def view_data(lineage: Lineage) -> Dict[str, Any]:
     """The JSON of the panel: nodes (with their words and the dots they keep when the lineage is cut around them), arrows, groups (the independent graphs), and one layout for the
-    whole recipe (key "") and one for each node that can be chosen (key: its id; the nodes of "around my selection"). Deterministic and JSON-serialisable."""
-    ids = [n.id for n in lineage.nodes]
+    whole recipe (key "") and one for each node that can be chosen (key: its id; the nodes of "around my selection"). Deterministic and JSON-serialisable.
+
+    Two kinds of node are added to the map that are not nodes of the lineage (Eve, 2026-12-01): the SOURCE FILE of every original table except the metadata (`DS:<table>`, an arrow into the tier 1
+    of its table, first column) and the FIGURE of every plot (`FIG:<plot>`, an arrow out of the Result data of the plot). Both can be viewed and are never a place: `choosable` is false and the
+    server's rule (`RecipeGraph.places()`, `chosen_places_problem`) refuses them. Each carries `show_place`: the id the button "Show" sends (a source file: itself; a figure: its Result data,
+    which is what the area of the plot shows)."""
+    sources = [(_source_node(ds, t1, shown), t1) for ds, t1, shown in lineage.sources]
+    figures = {n.id: _figure_node(n) for n in lineage.nodes if n.kind == "T3"}
+    nodes_all: List[LineageNode] = [s for s, _ in sources]
+    for n in lineage.nodes:
+        nodes_all.append(n)
+        if n.id in figures:
+            nodes_all.append(figures[n.id])
+    ids = [n.id for n in nodes_all]
+    figure_of = {t3: f.id for t3, f in figures.items()}
+    source_of = {t1: s.id for s, t1 in sources}
+    edges_all = [(s.id, t1) for s, t1 in sources] + list(lineage.edges) + [(t3, f.id) for t3, f in figures.items()]
     group_of = {i: c.id for c in lineage.components for i in c.nodes}
-    edges = [list(e) for e in lineage.edges]
+    for s, t1 in sources:
+        group_of[s.id] = group_of[t1]
+    for t3, f in figures.items():
+        group_of[f.id] = group_of[t3]
+    edges = [list(e) for e in edges_all]
     layouts: Dict[str, Dict[str, List[int]]] = {}
     sizes: Dict[str, List[int]] = {}
     heads: Dict[str, List[Dict[str, Any]]] = {}
@@ -250,27 +307,42 @@ def view_data(lineage: Lineage) -> Dict[str, Any]:
 
     def put(key: str, shown: Sequence[str]) -> None:
         """The layout of `shown` under `key`, every dot moved down by TOP (the headings sit above), with its headings and graph numbers."""
-        p, (w, h) = layout(shown, lineage.edges, group_of)
+        p, (w, h) = layout(shown, edges_all, group_of)
         p = {i: (x, y + TOP) for i, (x, y) in p.items()}
         layouts[key] = {i: list(v) for i, v in p.items()}
         sizes[key] = [w, h + TOP]
-        heads[key] = column_headings(lineage.nodes, p)
+        heads[key] = column_headings(nodes_all, p)
         glabels[key] = graph_labels(p, group_of)
 
+    def around_of(place: str) -> List[str]:
+        """The nodes of "around my selection" for a place: the lineage back and forward, the source files of the tables back of it and the figures of the plots forward of it, in map order."""
+        base = set(around_ids(lineage, place))
+        keep = base | {source_of[i] for i in base if i in source_of} | {figure_of[i] for i in base if i in figure_of}
+        return [i for i in ids if i in keep]
+
     put("", ids)
-    nodes = []
-    for n in lineage.nodes:
+    out = []
+    for n in nodes_all:
+        synthetic = is_synthetic(n.id)
         around: List[str] = []
         if n.choosable:
-            around = around_ids(lineage, n.id)
+            around = around_of(n.id)
             put(n.id, around)
-        nodes.append({
-            "id": n.id, "name": n.name, "shown": n.shown, "kind": n.kind, "cls": tier_class(n), "tier": n.tier, "table_kind": n.table_kind,
-            "label": n.ui_label, "made_of": made_of_tag(n), "figure": figure_line(n), "figure_title": FIGURE_TITLE if n.kind == "T3" else "", "line": line_text(n), "meta": n.brings_metadata, "choosable": n.choosable, "reason": n.not_choosable_reason,
+        built = []
+        if n.choosable:
+            base = list(lineage.reach[n.id].built_from)
+            built = base + [figure_of[i] for i in base if i in figure_of] + ([figure_of[n.id]] if n.id in figure_of else [])
+        cls = tier_class(n)
+        tag = SOURCE_TAG if n.kind == "source" else FIGURE_TAG if n.kind == "figure" else RED_TAG if cls == "red" else NOT_A_PLACE_TAG if not n.choosable else ""
+        out.append({
+            "id": n.id, "name": n.name, "shown": n.shown, "kind": n.kind, "cls": cls, "shape": shape_of(n), "tag": tag, "tier": n.tier, "table_kind": n.table_kind,
+            "label": n.ui_label, "made_of": made_of_tag(n), "line": line_text(n), "meta": n.brings_metadata, "choosable": n.choosable, "reason": n.not_choosable_reason,
+            "viewable": synthetic, "show_place": n.id if n.kind == "source" else ("T3:" + n.name) if n.kind == "figure" else "",
+            "unfollowed": n.unfollowed,
             "no_plot": n.kind == "result", "group": group_of[n.id], "detail": node_detail(lineage, n),
             "gnum": group_of[n.id] + 1, "summary": built_from_sentence(lineage, n.id) if n.choosable else "",
-            "built_from": list(lineage.reach[n.id].built_from) if n.choosable else [],
-            "around": around,
+            "built_from": built, "around": around,
         })
-    groups = [{"id": c.id, "nodes": list(c.nodes), "parents": list(c.parents), "first_places": list(c.first_places)} for c in lineage.components]
-    return {"nodes": nodes, "edges": edges, "groups": groups, "layouts": layouts, "sizes": sizes, "heads": heads, "glabels": glabels, "top": TOP, "legend": [{"kind": k, "cls": c, "text": t} for k, c, t in LEGEND], "metadata_table": lineage.metadata_table}
+    groups = [{"id": c.id, "nodes": [i for i in ids if group_of[i] == c.id], "parents": [i for i in ids if group_of[i] == c.id and i in source_of.values()] or list(c.parents),
+               "first_places": list(c.first_places)} for c in lineage.components]
+    return {"nodes": out, "edges": edges, "groups": groups, "layouts": layouts, "sizes": sizes, "heads": heads, "glabels": glabels, "top": TOP, "legend": [{"kind": k, "cls": c, "text": t} for k, c, t in LEGEND], "metadata_table": lineage.metadata_table}

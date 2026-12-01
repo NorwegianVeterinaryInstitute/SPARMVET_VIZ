@@ -40,7 +40,7 @@ def _lineage_counts():
     raw, problems = load_recipe(Path(__file__).resolve().parents[2] / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml")
     assert raw is not None and not problems, problems
     lineage = lineage_of(raw)
-    return len(lineage.nodes), len(lineage.components)
+    return len(lineage.nodes) + len(lineage.sources) + sum(n.kind == "T3" for n in lineage.nodes), len(lineage.components)      # the lineage nodes, a source file for each original table but the metadata, a figure for each plot
 
 
 N_NODES, N_GRAPHS = _lineage_counts()
@@ -69,6 +69,7 @@ def _clear_choice(page: Page) -> None:
     for b in page.locator("#lineage_root .spv-lin-clear").all():
         b.click()
     page.locator("#lineage_root .spv-lin-switch", has_text="Whole recipe").click()
+    page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()               # the map back to its first view (a choice or a click may have moved it)
     _wait_shiny(page)
 
 
@@ -366,18 +367,33 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
 
 
 @NEEDS_AUDIT
-def test_legend_joined_tag_and_figure_lines(ready: Page):
+def test_legend_joined_tag_and_the_viewable_nodes(ready: Page):
     page = ready
     _open_panel(page)
     _clear_choice(page)
     legend = page.locator("#lineage_root .spv-lin-legend").inner_text()
-    assert "circle: a table" in legend and "square: a plot" in legend and "grey:" in legend and "blue:" in legend and "green:" in legend
+    for word in ("square: a table", "circle: a plot", "grey:", "green:", "black:", "red:"):
+        assert word in legend, (word, legend)
     tag = page.locator("#lineage_root .spv-lin-madeof")
     assert tag.count() >= 1 and tag.first.inner_text().startswith("= "), "a joined table says what it is made of"
-    figs = page.locator("#lineage_root .spv-lin-figure")
-    assert figs.count() >= 1 and figs.first.inner_text() == "The figure: not selectable yet"
-    figs.first.click()
-    assert page.locator("#lineage_root .spv-lin-line.chosen").count() == 0
+    # a source file and a figure are dots of the map, grey, with their meaning in words, and are never chosen
+    src, fig = _dot(page, "DS:ResFinder"), _dot(page, "FIG:amr_heatmap")
+    assert _style(src, ["fill"])["fill"] == "rgb(108, 117, 125)" and _style(fig, ["fill"])["fill"] == "rgb(108, 117, 125)"
+    assert _style(_dot(page, "T1:ResFinder"), ["fill"])["fill"] == "rgb(16, 163, 149)", "a place is green (the teal of the palette)"
+    assert src.evaluate("e => e.tagName") == "rect" and fig.evaluate("e => e.tagName") == "circle" and _dot(page, "T3:amr_heatmap").evaluate("e => e.tagName") == "rect"
+    expect(_line(page, "DS:ResFinder")).to_contain_text("source file, read-only")
+    expect(_line(page, "FIG:amr_heatmap")).to_contain_text("figure, read-only")
+    for node in ("DS:ResFinder", "FIG:amr_heatmap"):
+        _dot(page, node).dispatch_event("click")                         # the dot may lie beyond the visible part of the map (the map is moved by dragging)
+        _line(page, node).click()
+        assert page.locator("#lineage_root .spv-lin-line.chosen").count() == 0 and "Chosen:" not in page.locator("#lineage_root .spv-lin-bar").inner_text()
+        assert _dot(page, node).get_attribute("aria-pressed") == "false"
+    # the chosen place is black, in the map and beside its list line
+    page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()                   # the click on the figure moved the map to it
+    _dot(page, "T1:ResFinder").click()
+    _wait_shiny(page)
+    assert _style(_dot(page, "T1:ResFinder"), ["fill"])["fill"] == "rgb(26, 26, 26)"
+    _clear_choice(page)
 
 
 @NEEDS_AUDIT
@@ -386,9 +402,9 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     _open_panel(page)
     _clear_choice(page)
     heads = page.eval_on_selector_all("#lineage_root .spv-lin-head", "els => els.filter(e => e.style.display !== 'none').map(e => Array.from(e.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(''))")
-    assert heads[0] == "Original tables" and heads[1] == "Level 1" and not any("Tier" in h or "Plot" in h for h in heads), heads
+    assert heads[0] == "Source files" and heads[1] == "Original tables" and heads[2] == "Level 2" and not any("Tier" in h or "Plot" in h for h in heads), heads
     titles = page.eval_on_selector_all("#lineage_root .spv-lin-head title", "els => els.map(e => e.textContent)")
-    assert any("not a tier" in t and "plots (T3)" in t for t in titles)
+    assert any("not a tier" in t and "Result data of plots (T3)" in t for t in titles)
     nums = page.eval_on_selector_all("#lineage_root .spv-lin-gnum-svg", "els => els.filter(e => e.style.display !== 'none').map(e => e.textContent)")
     assert nums == [str(i) for i in range(1, N_GRAPHS + 1)], nums
     head_texts = page.eval_on_selector_all("#lineage_root .spv-lin-group-title", "els => els.map(e => e.textContent.split(' ')[2])")
@@ -396,7 +412,7 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     chips = page.eval_on_selector_all("#lineage_root .spv-lin-line .spv-lin-gnum", "els => els.map(e => e.textContent)")
     assert len(chips) == N_NODES and set(chips) == set(nums), "every line carries its graph's number"
     # the tag "no plot" is the result colour and the repeated sentence is gone
-    tag = _style(page.locator("#lineage_root .spv-lin-tag").first, ["color", "backgroundColor"])
+    tag = _style(page.locator("#lineage_root .spv-lin-tag", has_text="no plot").first, ["color", "backgroundColor"])
     assert tag["color"] == "rgb(11, 99, 88)" and tag["backgroundColor"] == "rgb(230, 247, 245)", tag
     assert "no plot reads it" not in page.locator("#lineage_root .spv-lin-list").inner_text()
     # around one place: the number of the graph shown, headings of that layout only
@@ -422,16 +438,18 @@ def test_the_map_can_be_zoomed_and_moved_and_the_wheel_needs_ctrl(ready: Page):
     page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()
     assert _view_scale(page) == 1.0 and _view_shift(page) == [0.0, 0.0]
     box = page.locator("#lineage_root .spv-lin-map").bounding_box()
-    page.mouse.move(box["x"] + box["width"] - 12, box["y"] + box["height"] - 12)
+    page.mouse.move(box["x"] + box["width"] - 12, box["y"] + 8)      # the top right of the map: the toast of a step sits at the bottom right
     page.mouse.wheel(0, -300)                                     # no Ctrl: the page scrolls, the map does not zoom
     assert _view_scale(page) == 1.0
+    box = page.locator("#lineage_root .spv-lin-map").bounding_box()                         # the plain wheel scrolled the page: find the map again
+    page.mouse.move(box["x"] + box["width"] - 12, box["y"] + 8)
     page.keyboard.down("Control"); page.mouse.wheel(0, -300); page.keyboard.up("Control")
     assert _view_scale(page) > 1.0
     page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()
-    page.mouse.move(box["x"] + box["width"] - 12, box["y"] + box["height"] - 12)
+    page.mouse.move(box["x"] + box["width"] - 12, box["y"] + 8)      # the top right of the map: the toast of a step sits at the bottom right
     page.mouse.down(); page.mouse.move(box["x"] + box["width"] - 62, box["y"] + box["height"] - 52, steps=5); page.mouse.up()
     shift = _view_shift(page)
-    assert shift[0] < -30 and shift[1] < -30, shift
+    assert shift[0] < -30 and shift[1] > 30, shift                   # dragged left and down from the top right of the map
     # the map takes the keyboard: the arrows move it, 0 resets
     page.locator("#lineage_root .spv-lin-map").focus()
     page.keyboard.press("ArrowLeft")

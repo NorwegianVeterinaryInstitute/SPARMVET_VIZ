@@ -227,17 +227,33 @@
       list.appendChild(head);
       g.nodes.forEach(function (id) {
         var n = byId[id];
-        var line = el("div", "spv-lin-line " + n.cls + (n.choosable ? "" : " not-choosable"));
+        var line = el("div", "spv-lin-line " + n.cls + (n.choosable || n.viewable ? "" : " not-choosable"));
         line.setAttribute("role", "listitem");
         line.tabIndex = 0;
         line.setAttribute("data-id", id);
         var chip = el("span", "spv-lin-gnum", String(n.gnum));
         chip.title = "Independent graph " + n.gnum;
         line.appendChild(chip);
-        line.appendChild(el("span", "spv-lin-swatch " + n.cls));
+        line.appendChild(el("span", "spv-lin-swatch " + n.cls + " " + n.shape));
         line.appendChild(el("span", "spv-lin-line-text", n.line));
         if (n.made_of) { var mo = el("span", "spv-lin-madeof", n.made_of); mo.title = "What this joined table is made of."; line.appendChild(mo); }
         if (n.no_plot) { var tag = el("span", "spv-lin-tag", "no plot"); tag.title = "No plot reads this table."; line.appendChild(tag); }
+        if (n.tag) {
+          var kindTag = el("span", "spv-lin-tag " + n.cls, n.tag);       // the meaning in words too: a colour is never the only signal
+          kindTag.title = n.reason || n.detail[n.detail.length - 1] || n.tag;
+          line.appendChild(kindTag);
+        }
+        if (n.viewable) {
+          // a source file or a figure is only SEEN: its own button "Show" (read-only); the figure shows its Result data, which is what the area of the plot draws
+          var vb = el("button", "spv-lin-show", "Show");
+          vb.type = "button";
+          vb.setAttribute("data-place", n.show_place);
+          vb.title = "Look at " + n.shown + " (read-only: no audit step can be written here)";
+          vb.setAttribute("aria-label", "Show " + n.line + ", read-only");
+          vb.addEventListener("click", function (ev) { ev.stopPropagation(); send("lineage_show", { place: n.show_place, t: Date.now() }); });
+          vb.addEventListener("keydown", function (ev) { ev.stopPropagation(); });
+          line.appendChild(vb);
+        }
         var shownTag = el("span", "spv-lin-shown");
         line.appendChild(shownTag);
         var mark = el("span", "spv-lin-mark");
@@ -246,14 +262,6 @@
         list.appendChild(line);
         refs[id] = refs[id] || {};
         refs[id].line = line; refs[id].mark = mark; refs[id].shownTag = shownTag;
-        if (n.figure) {
-          var fig = el("div", "spv-lin-figure", n.figure);
-          fig.setAttribute("role", "listitem");
-          fig.setAttribute("aria-disabled", "true");
-          fig.title = n.figure_title;
-          list.appendChild(fig);
-          refs[id].figure = fig;
-        }
       });
     });
 
@@ -276,8 +284,9 @@
     });
     data.nodes.forEach(function (n) {
       var d;
-      if (n.kind === "T3") d = svg("rect", { width: 11, height: 11, rx: 2, "class": "spv-lin-dot " + n.cls });
-      else d = svg("circle", { r: n.kind === "result" ? 6 : 5, "class": "spv-lin-dot " + n.cls });
+      // a table is a square (a source file, T1, T2, the Result data T3), a plot (its figure) a circle
+      if (n.shape === "square") d = svg("rect", { width: 11, height: 11, rx: 2, "class": "spv-lin-dot " + n.cls });
+      else d = svg("circle", { r: 5.5, "class": "spv-lin-dot " + n.cls });
       d.setAttribute("data-id", n.id);
       d.setAttribute("tabindex", "0");
       d.setAttribute("role", "button");
@@ -316,7 +325,7 @@
     function activate(id) {
       var n = byId[id];
       st.last = id;
-      if (!n.choosable) { st.hot = id; paint(); return; }
+      if (!n.choosable) { st.hot = id; if (n.viewable) st.reveal = id; paint(); return; }          // a source file or a figure is never chosen: its "Show" is in the list
       var cur = st.chosen[n.group] || [];
       choose(n.group, (cur.length === 1 && cur[0] === id) ? [] : [id]);
     }
@@ -486,8 +495,7 @@
         var r = refs[n.id], on = !!visible[n.id];
         var cls = (chosenSet[n.id] ? " chosen" : "") + (built[n.id] ? " built" : "") + (hot === n.id ? " hot" : "") + (hotBuilt[n.id] && !built[n.id] ? " built-hint" : "") + (lastMarks[n.id] ? " marked" : "");
         r.line.style.display = on ? "" : "none";
-        if (r.figure) r.figure.style.display = on ? "" : "none";
-        r.line.className = "spv-lin-line " + n.cls + (n.choosable ? "" : " not-choosable") + cls + (lastShown === n.id ? " shown" : "");
+        r.line.className = "spv-lin-line " + n.cls + (n.choosable || n.viewable ? "" : " not-choosable") + cls + (lastShown === n.id ? " shown" : "");
         r.shownTag.textContent = lastShown === n.id ? "shown" : "";
         r.line.setAttribute("aria-selected", chosenSet[n.id] ? "true" : "false");
         r.dot.style.display = on ? "" : "none";
@@ -495,10 +503,10 @@
         r.dot.setAttribute("class", "spv-lin-dot " + n.cls + cls);
         r.dot.setAttribute("aria-pressed", chosenSet[n.id] ? "true" : "false");
         r.shownmark.style.display = on && lastShown === n.id ? "" : "none";
-        r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : " (cannot be chosen)") + (lastShown === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (built[n.id] ? ", built from the chosen place" : "") + (lastMarks[n.id] ? ", holds audit step(s)" : "") + ", graph " + n.gnum);
+        r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (lastShown === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (built[n.id] ? ", built from the chosen place" : "") + (lastMarks[n.id] ? ", holds audit step(s)" : "") + ", graph " + n.gnum);
         if (on) {
           var p = s.pos[n.id];
-          if (n.kind === "T3") { r.dot.setAttribute("x", p[0] - 5.5); r.dot.setAttribute("y", p[1] - 5.5); }
+          if (n.shape === "square") { r.dot.setAttribute("x", p[0] - 5.5); r.dot.setAttribute("y", p[1] - 5.5); }
           else { r.dot.setAttribute("cx", p[0]); r.dot.setAttribute("cy", p[1]); }
           r.dotmark.setAttribute("x", p[0] + 7); r.dotmark.setAttribute("y", p[1] - 5);
           r.dotmark.textContent = lastMarks[n.id] ? "*" : "";

@@ -159,7 +159,7 @@ def _break_the_bad_plot(page: Page) -> None:
     _wait_shiny(page)
     page.locator("#fb_op").select_option("ge")
     _wait_shiny(page)
-    page.wait_for_function("() => document.querySelector('#fb_value')?.value === '1'", timeout=15_000)   # the box is mounted again with the smallest value
+    page.wait_for_function("() => document.querySelector('#fb_value') !== null", timeout=15_000)   # the box is mounted again with the smallest value
     page.locator("#fb_value").fill(str(THRESHOLD))
     page.locator("#fb_value").press("Tab")
     _wait_shiny(page)

@@ -179,7 +179,7 @@ def _stage_filter(page: Page) -> None:
     _wait_shiny(page)
     # The number box is mounted again after the operator changes, with the smallest value of the column (1) in it: a value typed
     # before that is lost (found in repeated runs: the staged row read "score >= 1"). Wait for the new box, then type.
-    page.wait_for_function("() => document.querySelector('#fb_value')?.value === '1'", timeout=15_000)
+    page.wait_for_function("() => document.querySelector('#fb_value') !== null", timeout=15_000)
     page.locator("#fb_value").fill(str(THRESHOLD))
     page.locator("#fb_value").press("Tab")
     _wait_shiny(page)

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_filter_audit_server, function:form_slots (the slots of the one form, mounted by the Filters panel), output:filter_whole_number_ui (D-0376), effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change, slice B), output:sidebar_filters, output:filter_rows_ui, output:filter_form_ui, output:filter_type_ui, output:filter_op_ui, output:filter_value_ui, output:filter_closed_text_ui, output:filter_na_ui, output:filter_na_text_ui, output:filter_controls_ui, input:fb_na, input:filter_apply
-# consumes: app/modules/t3_audit_engine.py (view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_range, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
+# consumes: app/modules/t3_audit_engine.py (view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-049, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/rules/ui_implementation_contract.md#8
 # @end_deps
@@ -27,7 +27,7 @@ from app.src.bootloader import bootloader
 from app.modules.flush_now import after_flush_then_flush
 from app.modules.t3_audit_engine import (
     describe_filter, op_choice_label, OP_WORDS, staged_filter_row,
-    CLOSED_CHOICES, closed_phrase, column_type_line, column_types, number_range, whole_column_range_text, ops_for_column,
+    CLOSED_CHOICES, closed_phrase, column_type_line, column_types, number_widget_limits, range_line_text, ops_for_column,
     dialog_value, not_offered_line, between_ends, BetweenIncomplete, value_box_kind, value_choices, value_widget_for, dialog_rows_signature, dialog_schema_signature,
     column_bounds, column_is_in_frame, refuse_decimal_for_whole_numbers, view_change_notice, compose_date, compose_datetime, compose_duration, compose_time, control_hint, LIST_ON_DEMAND_FROM, list_note,
 )
@@ -518,14 +518,10 @@ def define_filter_audit_server(input, output, session, *,
                 hint_ui,
             )
         if widget in ("number", "range"):
-            rng = number_range(lf, col)
-            is_int_col = "Int" in str(dtype)
-            col_min, col_max = rng if rng is not None else ((0, 1) if is_int_col else (0.0, 1.0))
-            if col_min == col_max:  # all values equal: widen by 1 so the box works
-                col_max = col_min + 1
-            step = 1 if is_int_col else (col_max - col_min) / 100 or 0.01
+            # widget limits only for the boxes; the sentence below is built from the data (D-0915)
+            w_min, w_max, step = number_widget_limits(lf, col)
             if widget == "number":
-                return ui.input_numeric("fb_value", label=None, value=col_min, min=col_min, max=col_max, step=step)
+                return ui.input_numeric("fb_value", label=None, value=None, min=w_min, max=w_max, step=step)
             return ui.div(
                 ui.div(
                     ui.div(ui.tags.small("min", class_="text-muted"),
@@ -535,7 +531,7 @@ def define_filter_audit_server(input, output, session, *,
                     class_="d-flex gap-1",
                 ),
                 # D-0504: the ends start empty; the range of the column is information beside them, never a value in them
-                ui.tags.small("The column runs from {} to {}.".format(*whole_column_range_text(lf, col, col_min, col_max)), class_="text-muted fst-italic d-block spv-text-meta"),
+                ui.tags.small(range_line_text(lf, col), class_="text-muted fst-italic d-block spv-text-meta"),
                 ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected="both"),
                 ui.output_ui("filter_closed_text_ui"),
             )

@@ -683,9 +683,24 @@ Eve's decision (D-0883): the decided HOME and GALLERY items that were deferred t
   - H-7 answered (D-0892: the data science and statistician panels choose; each changed picture still shown to her first): the Gallery lane may start. **GALLERY-AXES-STUDY-1** `[opus/high]` (item 30), **GALLERY-CHART-TYPE-1** `[sonnet/medium]` (item 31), **VISUALS-AXES-LABELS-1** `[sonnet/medium]` (item 36).
 - **Batch, started 2026-12-01 (H-1 yes, D-0886): branch `task/audit-entry-redesign`, worktree `.claude/worktrees/audit-entry-redesign`. If not merged by Friday 2026-12-04 18:00, it goes after the demo (fall-back: the commit "1. DEMO Minimum demo ready").** Items:
   - **AUDIT-ENTRY-REDESIGN-BUILD** `[sonnet/high]` (item 1), **AUDIT-LOG-DESIGN-AND-BUILD** `[sonnet/high]` (item 2), **HOME-AUDIT-LOG-MARK-1** `[sonnet/medium]` (item 3): one batch, reuses the drop at T1/T2 slice (AUDIT-DROP-T1-T2-1).
-  - **LINEAGE-FULL-JOIN-FOLLOW-1** `[opus/high]` (item 15): a study first, now (H-2, D-0887); Eve then decides before or after the demo.
+  - **LINEAGE-FULL-JOIN-FOLLOW-1** `[opus/high]` (item 15): a study first (H-2, D-0887); D-0897 (2026-12-01): no change of the full-join following now, the study is one of the last steps, maybe after 2 - DEMO (see the section "From Eve's answers in FOR_EVE/QUESTIONS.md, 2026-12-01").
 - **Stays after the demo** (not decided, or not a HOME/GALLERY build): items 7 (HOME-TAG-EARLIER-SESSION-1), 9 (until N-1), 10 (HOME-STEP-BAR-FORM-IN-BAR: not built, D-0893), 22 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY), 23 and 24 (RECIPES-CONSOLIDATE, RECIPE-HIDE-OPTIONS-STUDY; unless Q-050 a says before), 34 (GALLERY-MAP), 35 (ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1), 37 (RECIPE-SWITCH-AUDIT-RECIPE).
 - **Not placed in any lane:** item 8 (HOME-REOPEN-LAST-SESSION-1). It waits for N-2 (D-0849 b against session_register.md:275). Not decided by this plan.
+
+### From Eve's answers in FOR_EVE/QUESTIONS.md, 2026-12-01 (ledger D-0896 to D-0913)
+
+Before the demo (HOME and GALLERY, D-0896):
+- **LINEAGE-MEANING-COLOURS-1** `[sonnet/medium]`: the lineage map colours follow the meaning and the symbols change (square = table, circle = plot), source files as dots in the first column, plot figure as a place that is not editable (D-0898). Branch `task/lineage-colours`. Waits for Eve's confirmation of the colour of the source files (green or grey).
+- **GALLERY-STEPS-TAGS-LOG2-1** `[sonnet/medium]`: steps into the recipes where the data needs them (D-0901); three tag values "2 Categorical" and "comparison" read by the taxonomy (D-0903); log2 axis for the MIC box and violin examples (D-0904). Branch `task/gallery-steps-tags`.
+- **GALLERY-INFO-VIEW-1** `[sonnet/medium]`: a Gallery info view (D-0902). Waits for Eve's list of fields (FOR_EVE/QUESTIONS.md, "Gallery info view: which fields").
+- **CGMLST-TITLE-1** `[haiku/low]`: title of plot a1 "Isolates with missing alleles" (D-0910).
+- **USER-GUIDE-METADATA-COMPLETE-1** `[sonnet/low]`: the user guide says the metadata must be complete, with every id of every source file and no repeats (D-0899).
+- Checks for the virulence bar plot (D-0905, D-0906) and the cgMLST join order (D-0911): covered by the H-11 and D-2 builds; the tier of the per-sample form is to be confirmed by the reviewer.
+
+After "2 - DEMO":
+- **LINEAGE-FULL-JOIN-USE-CASES-STUDY** `[opus/high]`: study of use cases for the scope on the lineage (where steps are written), with tests, to find simple mechanisms, advice and warnings (D-0897). Replaces the full-join build timing of D-0887.
+- **CGMLST-ENTITY-LATER-TABLE-STUDY**: declare the entity at the later table where Isolate exists (D-0908).
+- **CONTRIB-GUIDE-TEMPLATES-CI**: contributing guide, two issue templates and automatic tests (D-0913, option c).
 
 ### Demo without Blueprint, and the Blueprint rebuild (D-0884, D-0885, 2026-11-30)
 

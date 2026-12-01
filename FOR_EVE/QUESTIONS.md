@@ -59,6 +59,46 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
+### 8. Gallery info view: which fields (BLOCKING for GALLERY-INFO-LIKE-HOME-1 and GALLERY-INFO-VIEW-1)
+- **What.** A Gallery example should show its info in the same place and the same way as a HOME recipe does, so that a user with a problem can contact the people named (D-0917, D-0902; decided). Not decided: which fields the Gallery info shows.
+- **Options.** a. The fields that the HOME info block shows (the recipe's `info` block: its name and its `contact` when the recipe names one). Consequence: nothing new to write in the examples; the contact is optional, so an example may show no one to contact. b. A fixed list for the Gallery: name, short description, contact, submission date, link to the source (the coordinator's proposal). Consequence: every example needs these fields, and a check refuses one that lacks them. c. Another list: please name the fields.
+- **Recommendation.** b, with contact required, so that every example names someone to ask. The list itself is yours. Until you answer, the build waits; nothing is built on a guess.
+- **Ledger checked.** D-0902, D-0917 (place and way decided; fields not decided), D-0410, D-0470 (the HOME info block).
+
+@eve:
+
+### 9. Which deployments load Blueprint (does not block the demo)
+- **What.** D-0848 (2026-11-30): Blueprint must stay visible and load, but it is not used to make recipes until it is designed. D-0884 (2026-11-30): the demo deployment loads neither Blueprint nor Test Lab. The ledger does not say which other deployments load Blueprint.
+- **Options.** a. Every deployment except the demo loads Blueprint (the coordinator's reading of D-0848 and D-0884). b. Only the developer deployment loads Blueprint; the others do not. c. Say nothing in the records; the choice stays as the deployment files set it.
+- **Recommendation.** a. The demo is not affected: its deployment is fixed by D-0884 whatever you answer.
+- **Ledger checked.** D-0848, D-0884, D-0846, D-0847.
+
+@eve:
+
+### 10. Growth warning of the sessions panel: keep the limits and the words? (does not block the demo)
+- **What.** The sessions panel warns when the app folder or the sessions grow large (session_growth.py, LIMITS). The warning only tells: it deletes and blocks nothing (D-0722). Limits as built, all PROVISIONAL: app folder above 1 GB (strong above 5 GB); above 30 sessions (strong above 100); a sentence for sessions not used for 6 months when they use more than 100 MB.
+- **Options.** a. Keep these limits and words. b. Change the numbers (name them). c. Remove the warning.
+- **Recommendation.** a, to be checked on real data after the demo.
+- **Ledger checked.** D-0722 (deletes nothing by the warning); the limits are not in the ledger.
+
+@eve:
+
+### 11. Restore and Delete per audit inside a session? (does not block the demo)
+- **What.** Today Restore and Delete work per session. A session shows one audit on screen. Should Restore and Delete also work for one audit inside a session, when a session holds more than one?
+- **Options.** a. No: per session only, as built. b. Yes: each audit of a session has its own Restore and Delete.
+- **Recommendation.** a until a session really holds several audits in use.
+- **Ledger checked.** no decision found on this point.
+
+@eve:
+
+### 12. Does the lookup of a session use the new index? (does not block the demo)
+- **What.** The session register is the truth; the new index only speeds up the sessions panel and the growth warning. The lookup of a session (ensure_register) still reads the registers.
+- **Options.** a. Keep reading the registers for the lookup (safe: the index can never give a wrong answer). b. Let the lookup use the index (faster on many sessions; a stale index would need a check).
+- **Recommendation.** a.
+- **Ledger checked.** S3 slice of session_register.md; no decision found on the lookup.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -100,4 +140,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-01 night, after D-0927: open questions 7 (items 1 to 7 above); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-01 night, after D-0927: open questions 12 (items 1 to 12 above; items 8 to 12 added after D-0930, items 10 to 12 from the session S3 builder report); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

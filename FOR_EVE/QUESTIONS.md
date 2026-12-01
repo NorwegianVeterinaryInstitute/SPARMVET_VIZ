@@ -179,6 +179,78 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
+### 22. Session zip: do the kept copies travel in it? (does not block the demo)
+- **What.** The session zip holds the register and the saves, and no data bytes (built on branch `task/session-s10`, commit 5378ce2c, not merged). After an import the recipe copy and the data are missing: the data must be uploaded again, and the recipe notice says so.
+- **Options.** a. As built: nothing travels. b. The recipe copies travel (they are small); the data does not. c. Both travel, with a size warning and a tick "include my data files", as in D-0301.
+- **Recommendation.** b. The recipe notice then works after an import, and "no data bytes" still holds.
+- **What waits for it.** Nothing is merged or changed until you answer. Item 24 (where the id log of an old session is found) depends on this answer.
+- **Ledger checked.** No line on what the zip holds. Related: D-0720 (copies in the app's store), D-0722 (what is deleted), D-0301 (the model for option c).
+
+@eve:
+
+### 23. Deleting a session also deletes its id log? (does not block the demo)
+- **What.** The id log of a session (`logs/id_logs/<session id>.id_log.yaml`, S9) stays when the session is deleted. The audit log of a session goes with it (D-0683).
+- **Options.** a. Yes: the id log goes with the session, and the confirmation says so. b. No: the id log stays.
+- **Recommendation.** a, with one sentence in the confirmation. Exports made before keep their own copy of the id log.
+- **What waits for it.** The merge of `task/session-s9` (commit 066eebf4) does not change the deletion until you answer.
+- **Ledger checked.** D-0683 (the audit log goes with its session), D-0748 (the logs), D-0894 (the logs stay in the app folder).
+
+@eve:
+
+### 24. Where is the id log of an older or deleted session found? (does not block the demo)
+- **What.** Today the id log of a session is found only in the app folder. Once the session is deleted (item 23), its id log can no longer be found there. Sessions can also be moved to another machine by the zip.
+- **Options.** a. The app folder only (as built). b. Carried in the session zip. c. Listed in the Session Management panel.
+- **Recommendation.** b.
+- **What waits for it.** Items 22 and 23.
+- **Ledger checked.** D-0748, D-0894 (the logs in the app folder), D-0683.
+
+@eve:
+
+### 25. Old id logs named by recipe: leave them? (does not block the demo)
+- **What.** Id logs written before S9 are named by recipe. They stay where they are, the app no longer reads them, and the click "I have read this" is asked again for the session.
+- **Options.** a. Leave them (as built). b. Note them in the README of the app folder.
+- **Recommendation.** a.
+- **What waits for it.** Nothing.
+- **Ledger checked.** None found on the names of the old id logs. Related: D-0582, D-0585 (the id warning).
+
+@eve:
+
+### 26. S7 (metadata update of a session): which set of ids may a new metadata file use? (BLOCKS SLICE S7)
+- **What.** D-0714 says an id that is not in the session's total set is refused and named. The total set is not defined yet.
+- **Options.** a. The ids of the main tables plus the ids of the previous metadata (the union D-0572 already uses). b. The ids of the main tables only.
+- **Recommendation.** a.
+- **What waits for it.** Slice S7 (size 4, state "design") cannot be dispatched until this is answered.
+- **Ledger checked.** D-0714 (option A: entities left undescribed are allowed), D-0572 (the union of the ids), D-0713 (the session model).
+
+@eve:
+
+### 27. S7: a metadata update refuses a new id; does that fit "nothing blocks"? (BLOCKS SLICE S7)
+- **What.** D-0714 says a new id is refused and named. D-0715 says a metadata update never blocks. Reading of the builder: the refusal applies to that uploaded file only; the user corrects the file and uploads it again; nothing in the session is blocked.
+- **Options.** a. Yes, that reading holds: the file is refused, the session is not. b. No: a new id is accepted and only warned about. c. Another rule (name it).
+- **Recommendation.** a. It matches D-0763 (a wrong file is refused as a file) and keeps the session usable.
+- **What waits for it.** Slice S7.
+- **Ledger checked.** D-0714, D-0715 (never blocks), D-0763 (a wrong file refused as a file).
+
+@eve:
+
+### 28. S7: where are the re-measured rows and the steps that cannot run shown? (BLOCKS SLICE S7)
+- **What.** D-0715: after a metadata update each audit step is applied again, the rows it removes are measured again and shown, and a step that cannot run is set aside. Today a step that cannot run raises one error on the plots it reaches; nothing is set aside.
+- **Options.** a. On the card of the step in the audit panel. b. In the result of Data Import. c. In both places.
+- **Recommendation.** a.
+- **What waits for it.** Slice S7.
+- **Ledger checked.** D-0715 (the re-measure and the set-aside). The present error behaviour is the audit run as built (`rules_data_engine.md`, the audit places).
+
+@eve:
+
+### 29. S7: is "update to the current recipe" part of S7, or its own slice? (BLOCKS SLICE S7; tied to item 17)
+- **What.** A session keeps a copy of the recipe it was opened on (S6, item 17). "Update to the current recipe" would move a session to the recipe on disk. D-0721 says a recipe fix reaches an old session only through an explicit update.
+- **Options.** a. Part of S7. b. Its own slice, after the answer to item 17 (recommended). 
+- **Recommendation.** b: the update needs the copy mechanism that item 17 decides.
+- **What waits for it.** Slice S7 and item 17.
+- **Ledger checked.** D-0721 (the snapshot and the explicit update), D-0716, D-0744.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -212,6 +284,7 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-01, the D5 points of the session review (not questions; source: `tmpAI/reports/session-d5_builder.md`): D5 (b), carrying steps to other data, refused by her on 2026-11-28 (ledger D-0712: option C refused); D5 (c), where a session's data lives, answered by S5 (D-0720: the app keeps a copy of each upload); D5 (d), a running session follows a change of data or recipe, built by S1 (test `app/tests/test_steps_cannot_mix_live.py`); D5 (e), the metadata update, is slice S7: items 26 to 29.
 - 2026-12-01, lost questions recovered (the cleanup of commit e84bfcc6 had removed them; texts from git 9b6083ba^ and 538f9053): Q-050 d, map colours: D-0898 (refined by D-0916, D-0925, D-0926). Q-050 f, range line: the principle is D-0915 (it must never say something false); the cause and the fix are open as task RANGE-LINE-CAUSE-1 (merged 28df5dd1). N-1, a table with plot data: D-0877 (D-0808 is the earlier line; the part that shows a table's own plot stays not built). N-6, Gallery after HOME: timing D-0895 (the big HOME and GALLERY changes before the demo); each changed picture is shown to her first, D-0892.
 
 - 2026-12-01 night: unique recipe id, option a now, option b planned (D-0923, D-0924); red places are editable (D-0925); hover and keyboard focus get an outline (D-0926); column drop refused when a later step or plot reads the column (D-0927, replaces in part D-0371).
@@ -222,4 +295,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-01 night, after D-0927: open questions 21 (items 1 to 21 above; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-01 night, after D-0927: open questions 29 (items 1 to 29 above; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

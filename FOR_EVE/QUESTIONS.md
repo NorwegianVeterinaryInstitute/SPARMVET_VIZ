@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-12-01 (scribe: Eve's answers to the Blocking list, items 1 to 11, recorded D-0896 to D-0913; coordinator's restructure: blocking questions on top, in the order the build needs them; duplicates removed; answered lists and deferred list kept; the ledger line D-0895 (all big HOME and GALLERY changes before the demo) is applied to every item below). Earlier refreshes, newest first: 2026-12-01 (scribe: H-10, H-11, H-12 added from the builder reports of branch task/lane-r-checks and task/gallery-review; H-9 added from study b65bd282, D-0887; Q-039 answered, D-0894; H-1 to H-8 answered, D-0886 to D-0893; D-1 answered, D-0882); 2026-11-30 (Eve's second and first answers, D-0837 to D-0868 and D-0870 to D-0879); 2026-11-29 (answers D-0742 to D-0835 and D-0775 to D-0801); 2026-11-28 (D-0742 to D-0749 and the first questions).
+Owner: the coordinator. Last refreshed: 2026-12-01 evening, open for Eve's answers (scribe: Blocking list now items 1 to 9; answered items removed). Earlier: 2026-12-01 (scribe: Eve's answers to the Blocking list, items 1 to 11, recorded D-0896 to D-0913; coordinator's restructure: blocking questions on top, in the order the build needs them; duplicates removed; answered lists and deferred list kept; the ledger line D-0895 (all big HOME and GALLERY changes before the demo) is applied to every item below). Earlier refreshes, newest first: 2026-12-01 (scribe: H-10, H-11, H-12 added from the builder reports of branch task/lane-r-checks and task/gallery-review; H-9 added from study b65bd282, D-0887; Q-039 answered, D-0894; H-1 to H-8 answered, D-0886 to D-0893; D-1 answered, D-0882); 2026-11-30 (Eve's second and first answers, D-0837 to D-0868 and D-0870 to D-0879); 2026-11-29 (answers D-0742 to D-0835 and D-0775 to D-0801); 2026-11-28 (D-0742 to D-0749 and the first questions).
 
 Rule (coordinator, 2026-12-01): before a question is added here, the ledger and the answered lists below are searched for it; each new question names the ledger lines checked (or "none found").
 
@@ -26,7 +26,9 @@ Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-
 - Answer in chat: not a session problem; stored tables are a cache rebuilt from the data; option a built (branch task/stored-files-per-recipe) — keep a?
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-@eve: Question : is it not a session problem ? We need to ensure that there is a mechanism that prevent deleting stored files that are shared by recipes. Which means we should should have a mechanism (at a minimum a warning) so that deletion only deletes files that are not necessary to other recipes - my thoughts are that the solution is a the session level - that the session delete files that are specific to this session and and  keeps files that are used by other sessions. Or did I missunderstadn the problem ? 
+Eve's note (2026-12-01, kept as written): Question: is it not a session problem ? We need to ensure that there is a mechanism that prevent deleting stored files that are shared by recipes. Which means we should should have a mechanism (at a minimum a warning) so that deletion only deletes files that are not necessary to other recipes - my thoughts are that the solution is a the session level - that the session delete files that are specific to this session and and  keeps files that are used by other sessions. Or did I missunderstadn the problem ? 
+
+@eve:
 
 ### 2. Q-050 f. The range line of the filter dialog on unusual columns
 - **What.** Beside the value boxes the dialog shows the range of the column. An empty decimal column shows "0.0 to 1.0" (a range that does not exist); a column with one value only is shown widened around it.
@@ -36,21 +38,79 @@ Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-
 - Use case in chat: an all-empty column shows "0.0 to 1.0", a one-year column shows "2018.5 to 2019.5"; fix the text only (yes/no)?
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-@eve: ok - will that ever exist ? what would that change for the selection process - if all the range is fixed value is not the range value-value ? or missing-missing ? I do not understand what is the use case problem. 
+Eve's note (2026-12-01, kept as written): ok - will that ever exist ? what would that change for the selection process - if all the range is fixed value is not the range value-value ? or missing-missing ? I do not understand what is the use case problem. 
+
+@eve:
 
 ### 3. Lineage map scheme: cases to confirm
 - The coordinator lists the cases in chat (2026-12-01): the colour of the source files (green in item 3, grey in item 4), the plot figure as a non-editable place, and the reading of "red" (a place where the lineage cannot be followed). Recorded: D-0898 (the scheme) and D-0899 (the metadata). Waits for her yes or changes.
-- Open points of the coordinator (short): (a) the colour of the source files: her item said green, her later item said grey; grey is built. (b) "built from the selected place": proposal keep a ring, another shade. (c) a T2 no plot reads: proposal grey. (d) a table no plot reads: green. (e) a place holding an audit step keeps its "*" mark.
+- The eleven points (each: yes, or change):
+  (a) Source files are grey (built). Her item 3 said green, her item 4 said grey.
+  (b) A place built from the chosen one keeps a blue ring.
+  (c) A T2 that no plot reads is grey, but it cannot be shown (grey does not mean "viewable" there).
+  (d) Hover shows a dark ring.
+  (e) A place with an audit step keeps its "*" mark.
+  (f) A table that no plot reads is teal, with a "no plot" tag.
+  (g) Red marks only the place that holds the join, not the places that follow it.
+  (h) Showing a figure shows its plot's Result data (T3); there is no separate "figure shown" state.
+  (i) The metadata's source file cannot be opened and is not on the map.
+  (j) The map is wider; figures sit at the right edge (drag to see them).
+  (k) A T1 table and a source file are both squares and differ only by colour.
+- Options: yes to each point, or a change to it.
+- Recommendation: yes to (a) to (j) as built; for (k) add a mark (a second shape or a letter), because colour alone does not tell them apart.
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
+
+@eve:
 
 ### 4. Gallery info view: which fields
 - Recorded: D-0902 (the info view is wanted). What to show (whom to contact and the information needed) is NOT decided. Waits for her list of fields.
-- Proposal: name, short description, contact, submission date, link to the source.
+- What the user sees first: the info view of a Gallery example, with the fields you choose.
+- Options: a. Proposal: name, short description, contact (who submitted it), submission date, link to the source. b. Name and contact only.
+- Recommendation: a.
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
+
+@eve:
 
 ### 5. H-11. Virulence: the per-sample form and its tier (D-0905, D-0906)
 - Virulence: keep the per-sample form in the bar plot's own tier 3 (as built), or move it to tier 2 so other plots can share it?
+- Options: a. Keep the per-sample form in the bar plot's own tier 3 (as built). b. Move it to tier 2 of the virulence table, so other plots can share it.
+- Recommendation: a, as built, until the build confirms the tier (D-0906 says "build to confirm").
+- Ledger checked: D-0905, D-0906.
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
+
+@eve:
+
+### 6. Violins on the log2 axis (Gallery, merged fd1b8c7d)
+- **What.** The violins run down to the bottom of the log2 axis, because their tails are not trimmed.
+- **Options.** a. Trim each violin so that it ends at the lowest and the highest real value. b. Leave as merged.
+- **Recommendation.** a.
+- **Ledger checked.** None found.
+
+@eve:
+
+### 7. The reason of an audit decision, for several places (merged 801bd68c)
+- **What.** Once the first place is written ("Confirm and add"), the reason is locked for the other places of the same decision.
+- **Options.** a. Keep it locked: one reason per decision. b. Editable until the last place is written.
+- **Recommendation.** a (one reason per decision, D-0782).
+- **Ledger checked.** D-0778 to D-0783 (listed in the answered lists); none found on the lock of the reason.
+
+@eve:
+
+### 8. Lollipop and simple box plot (Gallery, merged 707a564a)
+- **What.** Only one of the two reviewers changed them: the lollipop is now drawn as a point and a range; the simple box plot lost its fill colour.
+- **Options.** a. Keep both changes. b. Revert one or both (name which).
+- **Recommendation.** a, PROVISIONAL, until you have seen the two pictures.
+- **Ledger checked.** None found.
+
+@eve:
+
+### 9. Ledger history test (one old commit)
+- **What.** One old commit (151e4d99) holds D-0852 with one field too many. The test that reads every past version of the ledger fails since then.
+- **Options.** a. Start the check after that commit (recommended); today's and later versions are still checked strictly. b. An exception for that one commit.
+- **Recommendation.** a.
+- **Ledger checked.** None found.
+
+@eve:
 
 ## Not blocking
 
@@ -69,10 +129,6 @@ The build goes on. Your answer can change the words later.
 - **Q-030. Tests whose expected error type is unsure, and one import.** `app/tests/test_data_import_check.py:436` (one error type, `IngestionError`, recommended); `app/tests/test_export_ready_button.py:222`, `:249` (narrow to Playwright `TimeoutError`, recommended); `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py:499`; `libs/viz_factory/src/viz_factory/scales/__init__.py:1` (import the module, recommended). Waits for nothing.
 - **Q-031. Small things only you can authorize.** `CLAUDE.md`: add the page `.claude/design/home_audit_what_is_true_now.md` to its table (add, recommended); `.aiignore` rule: add one sentence on reading the archive manifest (add, recommended); the 406 dated audit reports under `.claude/logs/` (leave, recommended); UML "(PROV.)" names, components in both models, HOME-VIEW-MATRIX and HOME-AUDIT-GUARDRAILS redraws, merge of two HOME wireframes (after the demo, recommended); Gallery picture changes one by one (per D-0401, D-0732: no picture changes without your yes per example; see H-12).
 - **Q-040. Limits of the test machine: confirm the rules.** `.claude/workflows/eve-test-env.md` (2026-11-29): three weights of task; at most one heavy task at a time; start a heavy task only when the load is below 6 and memory is free; note the load when a browser test fails; the headless suite threshold "load below 10" to 6. Options: a. confirm; b. change the numbers; c. tighten the headless threshold to 6. Recommendation a and c. The coordinator follows the page until you answer (PROVISIONAL).
-
-@eve:
-
-- **Ledger history test.** One old commit (151e4d99) holds D-0852 with one field too many; the test that reads every past version fails. a. Start the check after that commit (recommended). b. An exception for that one commit. Waits for her choice.
 
 ## Answered on 2026-12-01 (ledger D-0896 to D-0913; items 2, 3, 6, 7, 8, 9, 10, 11 of the Blocking list)
 - Item 2 (H-9, full join): no change now; a study of use cases first, one of the last steps, maybe after 2 - DEMO. D-0897.
@@ -186,4 +242,4 @@ One line each: what she deferred, the ledger line, the task (all in `.claude/tas
 3. Answered lists, then the deferred list
 
 ## Counts (2026-12-01, after Eve's answers of 2026-12-01, ledger D-0896 to D-0913)
-Blocking now: 5 (1 H-10 stored files; 2 Q-050 f range line; 3 lineage map scheme; 4 Gallery info view; 5 virulence tier; the answered items 2, 3, 4, 6 to 11 were removed from the list, see "Answered on 2026-12-01"). Earlier count, before her answers: 11 (items 1 to 11 at the top: H-10, H-9, the read-only source files (item 4, source not in this file), Q-050 d, Q-050 f, H-12, H-11, FIG-1 (source not in this file), CGM-1 (source not in this file), D-2, D-3, D-4). Not blocking: N-1 to N-6 and Q-026 to Q-031 and Q-040 (BLUEPRINT and TEST_LAB on hold; the tests and housekeeping items wait for nothing). Answered: see the three answered lists. Deferred after the demo: the list at the end. D-1 answered (D-0882). Q-048 point 0 merged into item 1 (Q-050 a).
+Blocking now: 9 (1 H-10 stored files; 2 Q-050 f range line; 3 lineage map scheme; 4 Gallery info view; 5 virulence tier; 6 violins on the log2 axis; 7 reason of a decision locked for several places; 8 lollipop and simple box plot; 9 ledger history test; the answered items 2, 3, 4, 6 to 11 were removed from the list, see "Answered on 2026-12-01"). Earlier count, before her answers: 11 (items 1 to 11 at the top: H-10, H-9, the read-only source files (item 4, source not in this file), Q-050 d, Q-050 f, H-12, H-11, FIG-1 (source not in this file), CGM-1 (source not in this file), D-2, D-3, D-4). Not blocking: N-1 to N-6 and Q-026 to Q-031 and Q-040 (BLUEPRINT and TEST_LAB on hold; the tests and housekeeping items wait for nothing). Answered: see the three answered lists. Deferred after the demo: the list at the end. D-1 answered (D-0882). Q-048 point 0 merged into item 1 (Q-050 a).

@@ -28,6 +28,7 @@ from shiny import reactive, render, ui
 
 from app.modules.recipe_start import recipe_choice
 from app.modules.cache_keys import tier2_steps, tier3_steps
+from app.modules.orchestrator import tier1_path_for
 from utils.recipe_tiers import plot_targets, schema_bodies
 from app.modules.error_notice import notice, what_failed
 from app.modules.export_fields_store import (
@@ -231,7 +232,7 @@ def build_export_provenance(
                 _ds = _spec.get("target_dataset")
                 if _ds and _ds not in _seen:
                     _seen.add(_ds)
-                    _pq = Path(str(anchor_dir)) / f"{_ds}.parquet"
+                    _pq = tier1_path_for(Path(str(anchor_dir)), data_analysis_recipe_id, _ds)
                     if _pq.exists():
                         _h = get_parquet_metadata_hash(str(_pq))
                         if _h:
@@ -1405,7 +1406,7 @@ def define_export_server(input, output, session, *,
                         target_ds = spec.get("target_dataset")
                         if target_ds:
                             anchor_dir = bootloader.get_app_folder("tables")
-                            out_path = anchor_dir / f"{target_ds}.parquet"
+                            out_path = tier1_path_for(anchor_dir, data_analysis_recipe_id, target_ds)
                             # Plots never show T1 (ADR-086): same base as HOME, the table the plot reads: the stored
                             # Tier 2 (equal to T1 when the table has no tier2 steps) plus the plot's own tier-3 steps.
                             lf = _read_plot_table(p_id)
@@ -1507,7 +1508,7 @@ def define_export_server(input, output, session, *,
                     try:
                         if target_ds:
                             anchor_dir = bootloader.get_app_folder("tables")
-                            out_path = anchor_dir / f"{target_ds}.parquet"
+                            out_path = tier1_path_for(anchor_dir, data_analysis_recipe_id, target_ds)
                             lf_t1 = orchestrator.materialize_tier1(
                                 data_analysis_recipe_id=data_analysis_recipe_id,
                                 collection_id=target_ds,
@@ -1537,7 +1538,7 @@ def define_export_server(input, output, session, *,
                             lf_t2 = orchestrator.materialize_tier2(
                                 data_analysis_recipe_id=data_analysis_recipe_id,
                                 collection_id=target_ds,
-                                tier1_path=bootloader.get_app_folder("tables") / f"{target_ds}.parquet",
+                                tier1_path=tier1_path_for(bootloader.get_app_folder("tables"), data_analysis_recipe_id, target_ds),
                                 keys=export_keys,
                                 on_inputs_changed=_on_build_change,
                             )
@@ -1601,7 +1602,7 @@ def define_export_server(input, output, session, *,
                         lf_t1 = orchestrator.materialize_tier1(
                             data_analysis_recipe_id=data_analysis_recipe_id,
                             collection_id=ds_key,
-                            output_path=bootloader.get_app_folder("tables") / f"{ds_key}.parquet",
+                            output_path=tier1_path_for(bootloader.get_app_folder("tables"), data_analysis_recipe_id, ds_key),
                             keys=export_keys,
                             on_inputs_changed=_on_build_change,
                         )

@@ -77,6 +77,7 @@ from blueprint_arch.blueprint_mapper import BlueprintMapper
 from utils.action_names import JOIN
 from utils.recipe_check import plot_keys
 from utils.recipe_tiers import AUDIT_STEPS, author_steps
+from app.modules.orchestrator import tier1_path_for
 from app.modules.orchestrator_helpers import blueprint_is_open
 from app.modules.blueprint_plot_view import plot_view
 from app.modules.blueprint_tier_refusal import other_tier_refusal
@@ -703,8 +704,8 @@ def define_server(input, output, session, *,
                     try:
                         anchor_dir = bootloader.get_app_folder("tables")
                         anchor_dir.mkdir(parents=True, exist_ok=True)
-                        out_p = anchor_dir / f"{schema_id}.parquet"
                         bp_data_analysis_recipe_id = Path(master_path).stem
+                        out_p = tier1_path_for(anchor_dir, bp_data_analysis_recipe_id, schema_id)
                         print(f"[Architect] Materializing join '{schema_id}'")
                         orchestrator.materialize_tier1(
                             data_analysis_recipe_id=bp_data_analysis_recipe_id,
@@ -740,8 +741,8 @@ def define_server(input, output, session, *,
                         try:
                             anchor_dir = bootloader.get_app_folder("tables")
                             anchor_dir.mkdir(parents=True, exist_ok=True)
-                            out_p = anchor_dir / f"{target_ds}.parquet"
                             bp_data_analysis_recipe_id = Path(master_path).stem
+                            out_p = tier1_path_for(anchor_dir, bp_data_analysis_recipe_id, target_ds)
                             print(f"[Architect] Materializing '{target_ds}' from '{bp_data_analysis_recipe_id}'")
                             orchestrator.materialize_tier1(
                                 data_analysis_recipe_id=bp_data_analysis_recipe_id,
@@ -851,8 +852,8 @@ def define_server(input, output, session, *,
                 try:
                     anchor_dir = bootloader.get_app_folder("tables")
                     anchor_dir.mkdir(parents=True, exist_ok=True)
-                    out_p = anchor_dir / f"{selected}.parquet"
                     bp_data_analysis_recipe_id = Path(master_path).stem
+                    out_p = tier1_path_for(anchor_dir, bp_data_analysis_recipe_id, selected)
                     print(f"[Architect Mode B] Materializing join '{selected}'")
                     orchestrator.materialize_tier1(
                         data_analysis_recipe_id=bp_data_analysis_recipe_id,
@@ -878,8 +879,8 @@ def define_server(input, output, session, *,
                     try:
                         anchor_dir = bootloader.get_app_folder("tables")
                         anchor_dir.mkdir(parents=True, exist_ok=True)
-                        out_p = anchor_dir / f"{plot_target_ds}.parquet"
                         bp_data_analysis_recipe_id = Path(master_path).stem
+                        out_p = tier1_path_for(anchor_dir, bp_data_analysis_recipe_id, plot_target_ds)
                         orchestrator.materialize_tier1(
                             data_analysis_recipe_id=bp_data_analysis_recipe_id,
                             collection_id=plot_target_ds,
@@ -2116,7 +2117,7 @@ def define_server(input, output, session, *,
         """Materialise an ingredient (Tier 1) and return (LazyFrame, {column: dtype name}), types as they are."""
         anchor_dir = bootloader.get_app_folder("tables")
         anchor_dir.mkdir(parents=True, exist_ok=True)
-        out_p = anchor_dir / f"_jd_{ingredient_id}.parquet"
+        out_p = tier1_path_for(anchor_dir, data_analysis_recipe_id, f"_jd_{ingredient_id}")
         orchestrator.materialize_tier1(
             data_analysis_recipe_id=data_analysis_recipe_id, collection_id=ingredient_id, output_path=out_p, on_inputs_changed=tell_inputs_changed)
         lf = pl.scan_parquet(out_p)

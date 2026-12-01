@@ -2,7 +2,7 @@
 """
 @deps
 provides: function:plan_places, function:build_plan, function:collections_of, function:run_opening, function:plot_render_recipe, function:draw_plot_proof, function:progress_text, function:opening_signature, function:large_plot_warning, function:check_store, function:stopped_text, function:orphan_tier3_files, function:sweep_orphan_tier3, class:BuildItem, class:OpeningResult, constant:LARGE_PLOT_ROWS
-consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3, tier2_path_for, tier3_path_for), app/modules/cache_keys.py (DataAnalysisRecipeKeys), app/modules/build_failure.py (short_engine_text, failure_kind, machine_cause), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked), libs/utils/src/utils/engines.py (plot_engine_slot)
+consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3, tier1_path_for, tier2_path_for, tier3_path_for, stored_stem, STORED_SEPARATOR), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), app/modules/cache_keys.py (DataAnalysisRecipeKeys), app/modules/build_failure.py (short_engine_text, failure_kind, machine_cause), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked), libs/utils/src/utils/engines.py (plot_engine_slot)
 consumed_by: app/modules/plan_composer.py (plan_places: the one order of the places), app/handlers/opening_handlers.py, app/handlers/home_theater.py (plot_render_recipe: the recipe HOME draws a plot from), app/tests/test_opening_build.py, app/tests/test_opening_failures.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/rules_data_engine.md, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
@@ -35,6 +35,7 @@ from typing import Any, Callable, Iterable, Optional
 
 import polars as pl
 
+from app.modules.orchestrator import STORED_SEPARATOR, stored_stem, tier1_path_for, tier2_path_for, tier3_path_for
 from app.modules.build_failure import MACHINE, RECIPE, failure_kind, machine_cause, short_engine_text
 from utils.recipe_tiers import plot_entries, tier2_steps, tier3_steps
 
@@ -128,6 +129,7 @@ class OpeningResult:
     inputs_changed: list = field(default_factory=list)
     stopped: Optional[str] = None
     swept: list = field(default_factory=list)   # the stored Tier 3 files of plots that are not in the recipe any more, removed at the start of the opening
+    unnamed: list = field(default_factory=list)   # the stored tables of the old naming (no recipe id in the name, D-0771), removed at the opening: they belong to no recipe and are built again
     tables_done: int = 0   # tables of the plan that were gone through (built, or read because their stored file carries their key): the count follows the plan
 
     @property
@@ -168,32 +170,31 @@ def check_store(anchors_dir: Path) -> None:
         pass
 
 
-def orphan_tier3_files(anchors_dir: Path, plan: Iterable[BuildItem], collections: Iterable[str]) -> list:
-    """The stored Tier 3 files of the tables of this recipe that no plot of the plan owns: a plot that was taken out of the recipe, or that lost its tier-3 steps,
-    leaves `<table>__T3_<plot>.parquet` behind (`rules_verification_testing.md` section 9: what a change made invalid is removed when the change is found).
+def orphan_tier3_files(anchors_dir: Path, recipe_id: str, plan: Iterable[BuildItem], collections: Iterable[str]) -> list:
+    """The stored Tier 3 files of the tables of THIS recipe that no plot of the plan owns: a plot that was taken out of the recipe, or that lost its tier-3 steps,
+    leaves `<recipe id>@<table>__T3_<plot>.parquet` behind (`rules_verification_testing.md` section 9: what a change made invalid is removed when the change is found).
 
-    Only files of the tables this recipe names are looked at: the folder of the stored tables is shared by every recipe of the deployment, and a table name that
-    no recipe of this opening names belongs to nobody this opening can speak for. A file named like a table of the plan (a table whose own name holds `__T3_`) is
-    never an orphan."""
-    from app.modules.orchestrator import tier2_path_for, tier3_path_for
+    Only the files of this recipe are looked at (D-0771): the folder of the stored tables is shared by every recipe of the deployment, and a file that carries
+    the id of another recipe, or no recipe id at all, belongs to nobody this opening can speak for. A file named like a table of the plan (a table whose own
+    name holds `__T3_`) is never an orphan."""
     anchors_dir = Path(anchors_dir)
     items = list(plan)
-    owned = {tier3_path_for(anchors_dir, i.target, i.ident).name for i in items if i.kind == TIER3}
-    tables = {anchors_dir / f"{i.ident}.parquet" for i in items if i.kind == TIER1}
+    owned = {tier3_path_for(anchors_dir, recipe_id, i.target, i.ident).name for i in items if i.kind == TIER3}
+    tables = {tier1_path_for(anchors_dir, recipe_id, i.ident) for i in items if i.kind == TIER1}
     tables |= {tier2_path_for(path) for path in tables}
     names = {path.name for path in tables}
     found = []
     for table in dict.fromkeys(collections):
-        for path in sorted(anchors_dir.glob(f"{glob_escape(table)}__T3_*.parquet")):
+        for path in sorted(anchors_dir.glob(f"{glob_escape(stored_stem(recipe_id, table))}__T3_*.parquet")):
             if path.name not in owned and path.name not in names:
                 found.append(path)
     return found
 
 
-def sweep_orphan_tier3(anchors_dir: Path, plan: Iterable[BuildItem], collections: Iterable[str]) -> list:
+def sweep_orphan_tier3(anchors_dir: Path, recipe_id: str, plan: Iterable[BuildItem], collections: Iterable[str]) -> list:
     """Remove the orphan Tier 3 files (`orphan_tier3_files`); the names removed. An OSError (a file that cannot be removed) is the machine's and goes up."""
     removed = []
-    for path in orphan_tier3_files(anchors_dir, plan, collections):
+    for path in orphan_tier3_files(anchors_dir, recipe_id, plan, collections):
         path.unlink(missing_ok=True)
         removed.append(path.name)
     return removed
@@ -249,7 +250,9 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
 
     try:
         check_store(anchors_dir)
-        result.swept = sweep_orphan_tier3(anchors_dir, items, collections_of(raw))
+        from transformer.anchor import remove_tables_without_separator
+        result.unnamed = remove_tables_without_separator(anchors_dir, STORED_SEPARATOR)
+        result.swept = sweep_orphan_tier3(anchors_dir, recipe_id, items, collections_of(raw))
     except OSError as error:
         result.stopped = stopped_text(recipe_id, error, anchors_dir, MACHINE)
         return result
@@ -259,10 +262,10 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
         stage = "build"
         try:
             if item.kind == TIER1:
-                orchestrator.materialize_tier1(recipe_id, item.ident, anchors_dir / f"{item.ident}.parquet", keys=keys, on_inputs_changed=told)
+                orchestrator.materialize_tier1(recipe_id, item.ident, tier1_path_for(anchors_dir, recipe_id, item.ident), keys=keys, on_inputs_changed=told)
             elif item.kind == TIER2:
                 if item.ident not in failed_tables:
-                    orchestrator.materialize_tier2(recipe_id, item.ident, anchors_dir / f"{item.ident}.parquet", keys=keys, on_inputs_changed=told)
+                    orchestrator.materialize_tier2(recipe_id, item.ident, tier1_path_for(anchors_dir, recipe_id, item.ident), keys=keys, on_inputs_changed=told)
             elif item.kind == TIER3:
                 if item.target not in failed_tables:
                     orchestrator.materialize_tier3(recipe_id, item.ident, anchors_dir, keys=keys, on_inputs_changed=told)

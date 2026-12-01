@@ -6,7 +6,7 @@ overwrite any file, so they are engine functions now: the orchestrator calls the
 location (spec DEC42, section 15).
 
 # @deps
-# provides: function:write_anchor, function:read_anchor, function:read_anchor_if_key, function:open_anchor, function:remove_orphan_temporaries, function:remove_tables_of_other_version
+# provides: function:write_anchor, function:read_anchor, function:read_anchor_if_key, function:open_anchor, function:remove_orphan_temporaries, function:remove_tables_of_other_version, function:remove_tables_without_separator
 # consumed_by: app/modules/orchestrator.py, app/src/bootloader.py
 # doc: .claude/design/recipe_format_spec.md (DEC42), .claude/knowledge/architecture_decisions.md (ADR-024, ADR-031, ADR-089)
 # @end_deps
@@ -86,6 +86,37 @@ def remove_tables_of_other_version(folder, version_meta_key: str, version: str) 
                 continue
             except OSError as exc:
                 print(f"[anchor] could not remove the stored table {full} of another cache version: {exc}")
+    return removed
+
+
+def remove_tables_without_separator(folder, separator: str) -> List[str]:
+    """Delete every stored table of `folder` whose file name does not hold `separator`; returns the names removed.
+
+    The stored tables carry the id of their recipe in their name, `<recipe id><separator><table>` (D-0771). A table of the older naming (`<table>.parquet`) belongs
+    to no recipe and cannot be named by any: it is removed when it is found, as a table of another cache version is (the app builds it again when a recipe is opened).
+    Only a table that carries the key of `write_anchor` is ours: a Parquet file with no such key, a file that cannot be read, a hidden temporary file and anything
+    that is not `*.parquet` are left alone.
+    """
+    removed: List[str] = []
+    if not os.path.isdir(folder):
+        return removed
+    for name in sorted(os.listdir(folder)):
+        full = os.path.join(folder, name)
+        if name.startswith(".") or not name.endswith(".parquet") or separator in name or not os.path.isfile(full):
+            continue
+        try:
+            footer = pl.read_parquet_metadata(full)
+        except (OSError, pl.exceptions.PolarsError) as exc:
+            print(f"[anchor] {full} cannot be read and was left in place: {exc}")
+            continue
+        if "sparmvet_decision_hash" in footer:
+            try:
+                os.unlink(full)
+                removed.append(name)
+            except FileNotFoundError:
+                continue
+            except OSError as exc:
+                print(f"[anchor] could not remove the stored table {full} of the older naming: {exc}")
     return removed
 
 

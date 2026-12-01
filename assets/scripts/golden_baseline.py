@@ -73,7 +73,7 @@ def plots_of(raw: dict) -> list[tuple[str, str]]:
 def build_recipe(recipe_id: str, recipes_dir: Path, raw_data: Path, with_plots: bool) -> dict:
     """The record of one recipe: T1 and T2 per collection, and the table of every plot."""
     from app.modules.cache_keys import clear_data_analysis_recipe_cache
-    from app.modules.orchestrator import DataOrchestrator
+    from app.modules.orchestrator import DataOrchestrator, tier1_path_for
     from utils.config_loader import ConfigManager
     from app.modules.engine_registry import PlotEngines
 
@@ -94,7 +94,7 @@ def build_recipe(recipe_id: str, recipes_dir: Path, raw_data: Path, with_plots: 
             return {"load": error_record(exc)}
         frames: dict[str, pl.LazyFrame] = {}
         for collection in collections_of(raw):
-            anchor = work / f"{collection}.parquet"
+            anchor = tier1_path_for(work, recipe_id, collection)
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     t1 = orchestrator.materialize_tier1(recipe_id, collection, anchor, keys=keys).collect()

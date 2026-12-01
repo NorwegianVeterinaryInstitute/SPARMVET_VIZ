@@ -58,8 +58,8 @@ def stores_during(action) -> list:
 def test_the_stored_table_has_the_key_of_the_plot_and_the_rows_that_are_returned(tmp_path):
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     returned = world.table("p_steps")
-    path = tier3_path_for(world.anchors, "C", "p_steps")
-    assert path.exists() and not tier3_path_for(world.anchors, "C", "p_plain").exists()
+    path = tier3_path_for(world.anchors, "tiny", "C", "p_steps")
+    assert path.exists() and not tier3_path_for(world.anchors, "tiny", "C", "p_plain").exists()
     meta = pl.read_parquet_metadata(str(path))
     assert meta[TIER3_KEY_META] == world.keys().plot_key_of("p_steps")
     assert meta[CACHE_VERSION_META] == ENGINE_CACHE_VERSION and meta["sparmvet_decision_hash"] == meta[TIER3_KEY_META]
@@ -70,7 +70,7 @@ def test_a_plot_with_no_steps_and_a_join_with_no_tier2_add_no_file(tmp_path):
     world = Tier3World(tmp_path, tier2=[], tier3=None)
     world.table("p_steps")
     world.table("p_plain")
-    assert stored_files(world) == ["C.parquet"], "T3 = T2 = T1: one file"
+    assert stored_files(world) == ["tiny@C.parquet"], "T3 = T2 = T1: one file"
 
 
 def test_a_second_read_builds_nothing_and_gives_the_same_rows(tmp_path):
@@ -87,7 +87,7 @@ def test_a_change_of_the_plots_own_steps_rebuilds_only_its_table(tmp_path):
     world.write(tier2=[KEEP_FROM_2], tier3=[KEEP_UP_TO_4])
     rows: list = []
     stored = stores_during(lambda: rows.append(world.table("p_steps")))
-    assert stored == ["C__T3_p_steps.parquet"], "Tier 1 and Tier 2 are served"
+    assert stored == ["tiny@C__T3_p_steps.parquet"], "Tier 1 and Tier 2 are served"
     assert sorted(rows[0]["sample_id"].to_list()) == ["s2", "s3", "s4"], "the new steps are the ones applied, not the stored table of the old ones"
 
 
@@ -96,7 +96,7 @@ def test_a_change_of_the_tier2_steps_rebuilds_tier2_and_tier3_and_not_tier1(tmp_
     world.table("p_steps")
     world.write(tier2=[KEEP_FROM_3], tier3=[DROP_GROUP])
     stored = stores_during(lambda: world.table("p_steps"))
-    assert stored == ["C__T2.parquet", "C__T3_p_steps.parquet"]
+    assert stored == ["tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]
 
 
 def test_a_changed_data_file_rebuilds_the_three_tables(tmp_path):
@@ -106,7 +106,7 @@ def test_a_changed_data_file_rebuilds_the_three_tables(tmp_path):
     clear_data_analysis_recipe_cache()
     rows: list = []
     stored = stores_during(lambda: rows.append(world.table("p_steps")))
-    assert stored == ["C.parquet", "C__T2.parquet", "C__T3_p_steps.parquet"]
+    assert stored == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]
     assert "s6" in rows[0]["sample_id"].to_list()
 
 
@@ -114,7 +114,7 @@ def test_a_changed_data_file_rebuilds_the_three_tables(tmp_path):
 def test_a_missing_or_wrong_or_unreadable_file_is_rebuilt_never_served(tmp_path, damage):
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     good = world.table("p_steps")
-    path = tier3_path_for(world.anchors, "C", "p_steps")
+    path = tier3_path_for(world.anchors, "tiny", "C", "p_steps")
     if damage == "missing":
         path.unlink()
     elif damage == "another key":
@@ -123,18 +123,18 @@ def test_a_missing_or_wrong_or_unreadable_file_is_rebuilt_never_served(tmp_path,
         path.write_bytes(b"this is not a parquet file")
     rows: list = []
     stored = stores_during(lambda: rows.append(world.table("p_steps")))
-    assert stored == ["C__T3_p_steps.parquet"] and rows[0].equals(good)
+    assert stored == ["tiny@C__T3_p_steps.parquet"] and rows[0].equals(good)
     assert pl.read_parquet_metadata(str(path))[TIER3_KEY_META] == world.keys().plot_key_of("p_steps")
 
 
 def test_a_plot_that_loses_its_tier3_steps_loses_its_stored_table(tmp_path):
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     world.table("p_steps")
-    assert "C__T3_p_steps.parquet" in stored_files(world)
+    assert "tiny@C__T3_p_steps.parquet" in stored_files(world)
     world.write(tier2=[KEEP_FROM_2], tier3=None)
     clear_data_analysis_recipe_cache()
     assert world.table("p_steps").height == 4, "it reads its Tier 2 now"
-    assert "C__T3_p_steps.parquet" not in stored_files(world), "the file of a table that is not its table any more is removed when found"
+    assert "tiny@C__T3_p_steps.parquet" not in stored_files(world), "the file of a table that is not its table any more is removed when found"
 
 
 def test_a_table_built_while_its_inputs_changed_is_returned_and_not_stored(tmp_path):
@@ -155,7 +155,7 @@ def test_a_table_built_while_its_inputs_changed_is_returned_and_not_stored(tmp_p
     with mock.patch.object(orchestrator_module, "dataset_file_hashes", side_effect=hashes_that_see_a_change):
         table = world.orch.materialize_tier3("tiny", "p_steps", world.anchors, keys=keys, on_inputs_changed=told.append)
     assert table.collect().height > 0
-    assert not tier3_path_for(world.anchors, "C", "p_steps").exists(), "a table that mixes two states of its inputs is not stored"
+    assert not tier3_path_for(world.anchors, "tiny", "C", "p_steps").exists(), "a table that mixes two states of its inputs is not stored"
     assert told, "the caller is told"
 
 

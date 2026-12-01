@@ -131,7 +131,7 @@ def test_a_read_only_store_folder_stops_the_opening_and_refuses_nothing_and_the_
     finally:
         world.anchors.chmod(stat.S_IRWXU)
     again = opening_of(world, draw=real_draw(world))
-    assert again.ok and again.stopped is None and stored(world.anchors) == ["C.parquet", "C__T2.parquet", "C__T3_p_steps.parquet"]
+    assert again.ok and again.stopped is None and stored(world.anchors) == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]
 
 
 def test_a_store_folder_that_cannot_be_made_stops_the_opening(tmp_path):

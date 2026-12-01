@@ -32,6 +32,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from app.modules.app_root import app_folder
+from app.modules.orchestrator import tier1_path_for, tier2_path_for
 from utils import action_names
 
 REPO = Path(__file__).resolve().parents[2]
@@ -41,6 +42,8 @@ BAD_SELECT = REPO / "config/data_analysis_recipes/retest/retest_bad_select_colum
 SAMPLES = REPO / "assets/test_data/retest/samples.tsv"
 # The stored tables live in the app folder of the retest deployment (user_data tmp/RETEST/user/); the path comes from the one function.
 ANCHORS = app_folder(REPO / "tmp/RETEST/user", "tables")
+T1_NAME = tier1_path_for(ANCHORS, "retest_tier2", "Result").name   # the stored tables of the recipe carry its id (D-0771)
+T2_NAME = tier2_path_for(tier1_path_for(ANCHORS, "retest_tier2", "Result")).name
 results = []
 
 # The lines of retest_tier2.yaml that the edits of RT-04 and RT-05 look for (they carry the EDIT HERE marks).
@@ -165,13 +168,13 @@ def main() -> int:
             # RT-02
             names = sorted(p.name for p in ANCHORS.glob("*.parquet"))
             check("RT-02 stored files: tier 1 and tier 2 of Result, no tier 2 for the unchanged join",
-                  "Result__T2.parquet" in names and "Result.parquet" in names
-                  and not any(n.endswith("__T2.parquet") and not n.startswith("Result") for n in names), str(names))
+                  T2_NAME in names and T1_NAME in names
+                  and not any(n.endswith("__T2.parquet") and not n.startswith(T1_NAME[:-len(".parquet")]) for n in names), str(names))
             # RT-03
-            t2_0, t1_0 = mtime("Result__T2.parquet"), mtime("Result.parquet")
+            t2_0, t1_0 = mtime(T2_NAME), mtime(T1_NAME)
             rows(page, "T1"); rows(page, "T2"); open_data_analysis_recipe(page, url, "retest_tier2")
             check("RT-03 nothing is rewritten when nothing changed",
-                  (mtime("Result__T2.parquet"), mtime("Result.parquet")) == (t2_0, t1_0))
+                  (mtime(T2_NAME), mtime(T1_NAME)) == (t2_0, t1_0))
 
             # RT-04
             RETEST_TIER2.write_text(with_tier2_threshold(originals[RETEST_TIER2], 20), encoding="utf-8")
@@ -179,7 +182,7 @@ def main() -> int:
             res = rows(page, "T2")
             check("RT-04 changing only the tier 2 step: Result shows 3 rows", res == 3, f"rows={res}")
             check("RT-04 tier 2 file rewritten, tier 1 file kept",
-                  mtime("Result__T2.parquet") > t2_0 and mtime("Result.parquet") == t1_0)
+                  mtime(T2_NAME) > t2_0 and mtime(T1_NAME) == t1_0)
 
             # RT-05
             RETEST_TIER2.write_text(with_step_moved_to_tier1(originals[RETEST_TIER2]), encoding="utf-8")
@@ -188,7 +191,7 @@ def main() -> int:
             check("RT-05 step moved to tier 1: Raw shows 8 rows", raw5 == 8, f"raw={raw5}")
             # The folder and the tier 1 file must exist, else "gone" would pass because the script looks in the wrong place.
             check("RT-05 the stored tier 2 file is gone",
-                  ANCHORS.is_dir() and (ANCHORS / "Result.parquet").exists() and not (ANCHORS / "Result__T2.parquet").exists())
+                  ANCHORS.is_dir() and (ANCHORS / T1_NAME).exists() and not (ANCHORS / T2_NAME).exists())
 
             # RT-06
             RETEST_TIER2.write_text(originals[RETEST_TIER2], encoding="utf-8")

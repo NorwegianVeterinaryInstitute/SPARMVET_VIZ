@@ -62,7 +62,7 @@ from app.modules.recipe_banner import recipe_banner_title
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice, notice_after_data_change
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
-from app.modules.orchestrator import InputsChanged, plot_read_error_text
+from app.modules.orchestrator import InputsChanged, plot_read_error_text, tier1_path_for
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, has_plot_steps, has_tier2_steps, plot_badge, view_badge
 from app.modules.opening_build import opening_signature, plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
@@ -352,8 +352,8 @@ def define_server(input, output, session, *,
         target_ds = spec.get("target_dataset")
         if target_ds:
             anchor_dir = bootloader.get_app_folder("tables")
-            out_path = anchor_dir / f"{target_ds}.parquet"
             data_analysis_recipe_id = _open_recipe_id()
+            out_path = tier1_path_for(anchor_dir, data_analysis_recipe_id, target_ds)
             # ADR-089: never reuse an anchor by file name. The orchestrator checks the chained
             # key stored in the file (a cheap metadata read) and rebuilds only when it differs.
             return orchestrator.materialize_tier1(
@@ -703,9 +703,9 @@ def define_server(input, output, session, *,
         audit = _the_place_audit()
         return Readers(
             source=lambda t: orchestrator.read_source(recipe_id, t),
-            tier1=lambda t: orchestrator.materialize_tier1(data_analysis_recipe_id=recipe_id, collection_id=t, output_path=anchors / f"{t}.parquet",
+            tier1=lambda t: orchestrator.materialize_tier1(data_analysis_recipe_id=recipe_id, collection_id=t, output_path=tier1_path_for(anchors, recipe_id, t),
                                                            keys=keys, on_inputs_changed=_tell_inputs_changed),
-            tier2=lambda t: orchestrator.materialize_tier2(data_analysis_recipe_id=recipe_id, collection_id=t, tier1_path=anchors / f"{t}.parquet",
+            tier2=lambda t: orchestrator.materialize_tier2(data_analysis_recipe_id=recipe_id, collection_id=t, tier1_path=tier1_path_for(anchors, recipe_id, t),
                                                            keys=keys, on_inputs_changed=_tell_inputs_changed),
             plot=lambda p: orchestrator.materialize_tier3(data_analysis_recipe_id=recipe_id, plot_id=p, anchors_dir=anchors, keys=keys,
                                                           on_inputs_changed=_tell_inputs_changed),
@@ -844,7 +844,7 @@ def define_server(input, output, session, *,
             # not caught here: showing Tier 1 in place of a failed Tier 2 would be a false result.
             return orchestrator.materialize_tier2(
                 data_analysis_recipe_id=data_analysis_recipe_id, collection_id=target_ds,
-                tier1_path=anchor_dir / f"{target_ds}.parquet", keys=_data_analysis_recipe_keys(), on_inputs_changed=_tell_inputs_changed)
+                tier1_path=tier1_path_for(anchor_dir, data_analysis_recipe_id, target_ds), keys=_data_analysis_recipe_keys(), on_inputs_changed=_tell_inputs_changed)
         return _resolve_t1_lf(spec)
 
     def _dialog_table_identity(spec: dict | None, tier: str):
@@ -859,7 +859,7 @@ def define_server(input, output, session, *,
             keys = _data_analysis_recipe_keys()
             base = stored_table_identity(
                 shown.tier, shown.table, _open_recipe_id(), keys.tier1_key_of(shown.table),
-                bootloader.get_app_folder("tables") / f"{shown.table}.parquet", _unstored_builds[0],
+                tier1_path_for(bootloader.get_app_folder("tables"), _open_recipe_id(), shown.table), _unstored_builds[0],
                 keys.plot_key_of(shown.shown_plot) if shown.tier == "T3" and shown.shown_plot is not None else None, keys.tier2_key_of(shown.table))
             return None if base is None else (base, shown.place, repr(nodes_signature(_committed_place_nodes())))
         # Nothing is asked of the recipe or the keys until there is a plot to identify: with no plot (zero usable recipes) there is no table, so no
@@ -875,7 +875,7 @@ def define_server(input, output, session, *,
             return None if table is None else source_table_identity(data_analysis_recipe_id, table, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
         return stored_table_identity(
             tier, target_ds, data_analysis_recipe_id, keys.tier1_key_of(target_ds),
-            bootloader.get_app_folder("tables") / f"{target_ds}.parquet", _unstored_builds[0],
+            tier1_path_for(bootloader.get_app_folder("tables"), data_analysis_recipe_id, target_ds), _unstored_builds[0],
             keys.plot_key_of(plot_id) if tier == "T3" and plot_id is not None else None, keys.tier2_key_of(target_ds))
 
     def _spec_discrete_axes(spec: dict | None) -> tuple[set[str], set[str]]:
@@ -1405,7 +1405,7 @@ def define_server(input, output, session, *,
             anchor_dir = bootloader.get_app_folder("tables")
             if not anchor_dir.exists():
                 anchor_dir.mkdir(parents=True, exist_ok=True)
-            out_path = anchor_dir / f"{coll_id}.parquet"
+            out_path = tier1_path_for(anchor_dir, data_analysis_recipe_id, coll_id)
 
             lf_full = orchestrator.materialize_tier1(
                 data_analysis_recipe_id=data_analysis_recipe_id,
@@ -2043,7 +2043,7 @@ def define_server(input, output, session, *,
         try:
             coll_id = active_collection_id()
             anchor_dir = bootloader.get_app_folder("tables")
-            out_path = anchor_dir / f"{coll_id}.parquet"
+            out_path = tier1_path_for(anchor_dir, _open_recipe_id(), coll_id)
             if out_path.exists():
                 new_val = str(out_path)
                 if anchor_path.get() != new_val:

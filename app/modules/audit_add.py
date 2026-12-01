@@ -15,7 +15,7 @@ first place of the decision is written (the same comment at every place); that n
 Consumed by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py (the card), app/modules/audit_places.py (the export's records), app/handlers/export_handlers.py. If deleted: HOME's Audit mode cannot add a tried step.
 
 # @deps
-# provides: constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:note_line, constant:NOTE_LABEL, function:removal_notice, function:decision_ids
+# provides: constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:several_places_line, function:note_line, constant:NOTE_LABEL, function:removal_notice, function:decision_ids
 # consumes: nothing (pure)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/modules/audit_places.py, app/handlers/export_handlers.py, app/tests/test_audit_add.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/rules/ui_implementation_contract.md#3, .claude/knowledge/decision_ledger.md (D-0778 to D-0783, D-0790)
@@ -179,6 +179,16 @@ def coverage_sentences(records: Sequence[Mapping[str, Any]], name_of: Optional[C
             line += f" NOT written at: {', '.join(words[p] for p in d['not_written'])}. PARTIAL DECISION: the tables and figures built from the places without the step keep the rows it removes elsewhere."
         sentences.append(line)
     return sentences
+
+
+def several_places_line(written: Sequence[str], name_of: Callable[[str], str]) -> Optional[str]:
+    """What the card of a step says BEFORE its bin is used, when the decision is written at SEVERAL places (D-0780; Eve 2026-12-01, FOR_EVE/QUESTIONS.md item 7): the step is written at N places (named), the bin
+    removes it at THIS place only, and removing it everywhere needs a removal at each place. None when it is written at one place. PROVISIONAL words."""
+    places = list(dict.fromkeys(str(p) for p in written if p))
+    if len(places) < 2:
+        return None
+    return (f"This step is written at {len(places)} places: {', '.join(name_of(p) for p in places)}. The bin removes it at this place only; "
+            f"to remove it everywhere, remove it at each place.")
 
 
 def removal_notice(removed: Mapping[str, Any], remaining: Iterable[Mapping[str, Any]], name_of: Callable[[str], str]) -> str:

@@ -32,7 +32,7 @@ from utils.recipe_graph import RecipeGraphError, build_graph
 from utils import display_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
-from app.modules.audit_add import decisions, note_line, removal_notice, verified_card_line
+from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
 from app.modules.audit_log_use import record_removed
 from app.modules.timestamps import sort_key
 from app.modules.audit_tiers import recipe_lines, tier_title, tier_value, tiers_of, tiers_open
@@ -368,6 +368,10 @@ def define_server(input, output, session, *,
                                   f"{', '.join(place_line(p, active_cfg().raw_config) for p in decision['not_written'])}.", class_="spv-audit-partial", role="status") \
                 if decision and decision["partial"] else ui.span()
 
+            several = several_places_line(decision["written"], lambda p: place_line(p, active_cfg().raw_config)) if decision else None
+            several_div = ui.div(several, class_="spv-audit-partial", role="status") if several else ui.span()
+            bin_title = (several or "Remove this audit step at this place only (the other places of the decision keep it until you remove it there)")
+
             tier_of_card = (node.get("place") or "T1:")[:2]
             cards_by_tier.setdefault(tier_of_card if tier_of_card in cards_by_tier else "T1", []).append(
                 ui.div(
@@ -376,7 +380,7 @@ def define_server(input, output, session, *,
                         ui.input_action_button(
                             f"t3_delete_{id_suffix}", "🗑",
                             class_="btn btn-sm btn-link p-0 ms-auto text-danger",
-                            title="Remove this audit step at this place only (the other places of the decision keep it until you remove it there)",
+                            title=bin_title,
                         ),
                         class_="spv-audit-header-row",
                     ),
@@ -384,6 +388,7 @@ def define_server(input, output, session, *,
                     place_banner,
                     verified_line,
                     partial_line,
+                    several_div,
                     ui.div(
                         summary,
                         class_="spv-text-sm mt-1",

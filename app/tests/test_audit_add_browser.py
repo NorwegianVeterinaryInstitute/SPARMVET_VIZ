@@ -183,6 +183,10 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     if GHOST:
         mine = [n for n in newest_session_steps() if n["reason"] == REASON]
         assert sorted((n["place"], n["user_verified"]) for n in mine) == [("T1:Quality_metrics", True), ("T1:ResFinder", True)]
+    # BEFORE the removal the card says the step is written at two places and that the bin removes it at this one only (Eve 2026-12-01)
+    expect(page.locator(CARDS)).to_contain_text("This step is written at 2 places", timeout=15_000)
+    expect(page.locator(CARDS)).to_contain_text("remove it at each place")
+    assert "written at 2 places" in (page.locator("[id^='t3_delete_']").first.get_attribute("title") or "")
     # removal at ONE place keeps the step at the other (D-0780, D-0790)
     page.locator("[id^='t3_delete_']").first.click()
     wait_shiny(page)

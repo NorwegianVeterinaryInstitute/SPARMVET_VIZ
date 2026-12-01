@@ -223,7 +223,7 @@ class TestAppFeaturesMasking:
         """developer/qa app features: Gallery tab is visible in sidebar nav."""
         page.goto(shiny_app.url)
         page.wait_for_selector("#sidebar_nav", timeout=15_000)
-        expect(page.get_by_text("Gallery")).to_be_visible()
+        expect(page.locator("#sidebar_nav").get_by_role("tab", name="Gallery", exact=True)).to_be_visible()
 
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in ("pipeline-static",),

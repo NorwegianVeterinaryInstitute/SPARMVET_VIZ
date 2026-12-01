@@ -183,7 +183,7 @@ def test_the_headings_are_true_in_the_demo_where_a_level_mixes_tiers(world):
         assert "not a tier" in h["title"]
     assert heads[0]["text"] == "Original tables" and heads[1]["text"] == "Level 1"
     mixed = next(h for h in heads if h["text"] == "Level 1")["title"]
-    assert "plots (tier 3)" in mixed and "tier 1 of joined tables" in mixed and "tier 2 of original tables" in mixed, "what the column really holds is listed"
+    assert "plots (T3)" in mixed and "T1 of joined tables" in mixed and "T2 of original tables" in mixed, "what the column really holds is listed"
     assert any(len({(n["kind"], n["table_kind"]) for n in ms}) > 1 for ms in columns.values()), "the demo does have a mixed column (the reason for the wording)"
 
 
@@ -206,7 +206,7 @@ def test_a_small_recipe_without_a_join_has_two_columns(world):
     bare = lineage_of(load_data_analysis_recipe(RECIPES / "3_test_no_joins.yaml").raw, book)
     data = view_data(bare)
     assert [h["text"] for h in data["heads"][""]] == ["Original tables", "Level 1"]
-    assert "plot (tier 3)" in data["heads"][""][1]["title"]
+    assert "plot (T3)" in data["heads"][""][1]["title"]
 
 
 def test_column_headings_of_no_dot_are_none():

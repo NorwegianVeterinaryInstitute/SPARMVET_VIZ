@@ -98,10 +98,10 @@ def layout(ids: Sequence[str], edges: Sequence[Tuple[str, str]], group_of: Optio
 
 
 _KIND_WORDS = {      # (one, several)
-    ("T1", "original"): ("tier 1 of an original table", "tier 1 of original tables"), ("T1", "joined"): ("tier 1 of a joined table", "tier 1 of joined tables"),
-    ("result", "original"): ("result table (tier 1)", "result tables (tier 1)"), ("result", "joined"): ("result table (tier 1)", "result tables (tier 1)"),
-    ("T2", "original"): ("tier 2 of an original table", "tier 2 of original tables"), ("T2", "joined"): ("tier 2 of a joined table", "tier 2 of joined tables"),
-    ("T3", "plot"): ("plot (tier 3)", "plots (tier 3)"),
+    ("T1", "original"): ("T1 of an original table", "T1 of original tables"), ("T1", "joined"): ("T1 of a joined table", "T1 of joined tables"),
+    ("result", "original"): ("result table (T1)", "result tables (T1)"), ("result", "joined"): ("result table (T1)", "result tables (T1)"),
+    ("T2", "original"): ("T2 of an original table", "T2 of original tables"), ("T2", "joined"): ("T2 of a joined table", "T2 of joined tables"),
+    ("T3", "plot"): ("plot (T3)", "plots (T3)"),
 }
 
 
@@ -120,7 +120,7 @@ def column_headings(nodes: Sequence[LineageNode], pos: Dict[str, Tuple[int, int]
             held[(n.kind, n.table_kind)] = held.get((n.kind, n.table_kind), 0) + 1
         only_original_t1 = all(n.kind in ("T1", "result") and n.table_kind == "original" for n in columns[x])
         text, short = ("Original tables", "Orig.") if only_original_t1 else (f"Level {level}", f"L{level}")
-        title = "Holds: " + ", ".join(f"{count} {_KIND_WORDS[kind][0 if count == 1 else 1]}" for kind, count in sorted(held.items())) + ". A level is one arrow further from the original tables; it is not a tier."
+        title = "Holds: " + ", ".join(f"{count} {_KIND_WORDS[kind][0 if count == 1 else 1]}" for kind, count in sorted(held.items())) + ". A level is one arrow further from the original tables; it is not a tier (T1, T2, T3)."
         out.append({"x": x, "text": text, "short": short, "title": title})
     return out
 

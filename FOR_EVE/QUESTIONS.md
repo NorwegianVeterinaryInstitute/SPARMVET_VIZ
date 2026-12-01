@@ -23,120 +23,34 @@ Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-
 - **Options.** a. The recipe id in the file name, as your decision D-0771 says (about 30 code places and 300 test places; old files removed at the first opening). b. One sub-folder per recipe (fewer changes, same separation; differs from your wording).
 - **Recommendation.** a. It is built as a unless you say b.
 - **Waits for it.** The build of the stored file names (after the audit batch is merged).
+- Answer in chat: not a session problem; stored tables are a cache rebuilt from the data; option a built (branch task/stored-files-per-recipe) — keep a?
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
 
 @eve: Question : is it not a session problem ? We need to ensure that there is a mechanism that prevent deleting stored files that are shared by recipes. Which means we should should have a mechanism (at a minimum a warning) so that deletion only deletes files that are not necessary to other recipes - my thoughts are that the solution is a the session level - that the session delete files that are specific to this session and and  keeps files that are used by other sessions. Or did I missunderstadn the problem ? 
 
-### 2. H-9. Following a full join in "Path of the data" (study `.claude/design/studies/full_join_follow/study.md`)
-- **What.** "Path of the data" cannot follow a full join: the other table's key shows red. No demo recipe uses a full join.
-- **Questions.** (1) Follow a full join only when the recipe writes `coalesce: true` (one id column), and also follow a right join? (yes / no) (2) A sample removed from only one table before a full join keeps its row in the joined table, with empty values there. Should the app warn? (yes / no; touches D-0499 and D-0501)
-- **Recommendation.** Yes to both.
-- **Waits for it.** The full-join build. Recorded: D-0897 (answered 2026-12-01; the item is in "Answered on 2026-12-01").
-
-@eve: I think we need to study use cases - following scope changes on the lineage before we can clearly answer those questions - because where the steps are writen then in the choice of the usage matter - We need to study what happens in the different cases that are possible - then find out how we can write simple possible mechanisms, advises and warning for users. More work is needed. So for now we keep building without changing the full join following BUT we investigate better how this can be done - which requires testing. I think this task can be defered as one of the last step (maybe even after 2-demo)
-
-### 3. Read-only source files in Audit mode (D-0842). Recorded: D-0898, D-0899 (answered 2026-12-01; in "Answered on 2026-12-01").
-
-@eve: I would like dots - at the beginning - But another color eg. green (that is not currently used in the lineage map but in our color pallelte - so it can signify viewable but not editable). Metadata is never a place of a step. I am not even thinking that it should be shown on the lineage except that when its T1+medata (because otherwise that would do a lot of unclear lineages). Then in the guide for the user - important : the metadata should be complete and contain information about all observations of mentionned in the source files (eg. all individual ids of all source files with no repeats)
-
-
-### 4. Q-050 d. What the colours of the map show first. Recorded: D-0898 (the colour of the source files to be confirmed; see the new item "Lineage map scheme: cases to confirm").
-- **What.** The map colours today say the tier (grey T1, blue T2, green result). The legend under the map now explains them. Other colours were proposed: risky places, steps that can be followed.
-- **Options.** a. Keep the tier colours, with the legend. b. Colour the risky places first (for example a place where a step would reach many plots). c. Colour the places that hold an audit step.
-- **Recommendation.** a for the demo; b and c are ideas without a decided rule.
-- **Waits for it.** The map colours.
-
-@eve: The colour should be adapted to the meaning not to the place. source, T1, T2, T3, plot (please add plot as a place that is not editable for now - we will need it in blueprint as editable place anyway - so we will be able to reuse). We need to define a clear color scheme. Places are aligned as in columns anyway so this is clear.
-A suggestion but you can propose alternative (choose the colors of our colour scheme that is nearest of what is proposed here) 
-1. Grey viewable - not editable (source file - plot)
-2. Green - editable 
-3. Black - selected 
-4. Red - the weird places where there is problem to follow the lineage. 
-
-Then I suggest modifying the symbols
-1. Square : tables (tabular looks like a square)
-2. Cirles : plots 
- 
-Any questions ? did I miss any case - Is this clear ? 
-
-
-
-### 5. Q-050 f. The range line of the filter dialog on unusual columns
+### 2. Q-050 f. The range line of the filter dialog on unusual columns
 - **What.** Beside the value boxes the dialog shows the range of the column. An empty decimal column shows "0.0 to 1.0" (a range that does not exist); a column with one value only is shown widened around it.
 - **Options.** a. Say it plainly: "no values" for an empty column, "all values are X" for a constant column. b. Leave as built.
 - **Recommendation.** a.
 - **Waits for it.** The range line fix.
+- Use case in chat: an all-empty column shows "0.0 to 1.0", a one-year column shows "2018.5 to 2019.5"; fix the text only (yes/no)?
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
 
 @eve: ok - will that ever exist ? what would that change for the selection process - if all the range is fixed value is not the range value-value ? or missing-missing ? I do not understand what is the use case problem. 
 
-### 6. H-12. Gallery review (D-0892). Recorded: D-0900 to D-0904 (answered 2026-12-01; the info view fields stay open, see "Gallery info view: which fields").
-- **What.** All 34 examples have readable labels, corrected guidance texts (each says the data are invented) and, for 10, corrected data. The pictures are applied and merged into dev (commit 707a564a, D-0895); you check them on the compare page `.claude/worktrees/gallery-review/tmpAI/gallery_review/compare.html` (old and new picture, the changes, each sentence old and new). Any picture can be reverted. Only one panel changed in two examples: lollipop_advanced (now point-and-range) and boxplot_simple (fill removed). The data of two point examples were regenerated with a recorded seed (`assets/scripts/gallery_synthetic_data.py`, commit 1638ec44).
-- **Questions.** (a) Any example to revert? (list, or none) (b) The data contract: an example's table must equal its data file read plainly, so the fixes went into the data files (a day number instead of a date; tile means computed in advance) and not into recipe steps. Keep it, or allow recipe steps in Gallery examples (a design change)? (c) Add three tag values to the tag list: the pattern "2 Categorical" (bar_simple) and the show value "comparison" (bar_grouped, tile_simple)? (d) A log2 axis for the MIC box and violin examples (only the statistician proposed it; on a plain axis the violins look flat)?
-- **Recommendation.** (a) none, after your look; (b) keep; (c) yes; (d) yes, as already done in beeswarm_sina.
-- **Also.** Plots without a title layer, in HOME too, now show column names with spaces instead of underscores.
-
-@eve: so a) no keep as has been done. b) Do we have an "info view" for the gallery ? if not that could be nice to be added - so we can know whome to contact. There I would add the information that is necessary. Keep title shorts - we can see where the mean thas been computed because we can look at the steps in the recipe - I think those steps should go into the recipes - but of course it depends on what data we start with. So if data is good we keep. c) yes add the tags - ensure that they are read by the taxonomy d) ok will be a nice example. 
-Examples for now are examples of possible plots - I have no time to review in detail yet. 
-
-
-### 7. H-11. The virulence bar plot (D-0889, built on branch task/lane-r-checks). Recorded: D-0905, D-0906 (answered 2026-12-01).
-- **What.** The bar plot now counts genes per sample (one row per sample), not rows. Pictures: `tmpAI/reports/virulence_bar_before.png` and `virulence_bar_after.png`.
-- **Questions.** (a) No colour by gene any more: fine? (b) The genes are joined with ", " in alphabetical order: fine? (c) Only the 11 genes of the APEC/STEC list are counted (48 in the file; no sample dropped in the demo); the plot description says so: fine? (d) The one-row-per-sample form is made only for the bar plot. Making the virulence table itself one row per sample before the join would break the gene heatmap (one row per gene). Keep as built?
-- **Recommendation.** Yes to all four.
-- **Waits for it.** Nothing blocks the merge; your answer can change it later.
-
-@eve: a) yes, b) yes c) ok d) then it needs to be done in the correct Tier to allow the gene heatmap AND the bar plot to work ! this is why we have the Tier mechanism 
-
-### 8. The demo recipes. Recorded: D-0907 (FIG-1), D-0908 (CGM-1 a), D-0909 (CGM-1 b), D-0910 (CGM-1 c) (answered 2026-12-01).
-- **FIG-1. Figshare start tab.** The figshare demo opens on its first tab, "Plot A Phenotype Bar". The cheatsheet tells you to open the tab "Plot C" yourself. Should the app open directly on Plot C? Options: a. yes (the deployment names the tab to open first; a small change); b. no, you click the tab. Recommendation: b, it is one click and needs no new setting.
-@eve: b) no new settings specific for the demo - the demo is me showing what the app can do and how it behaves so we need no new code for the demo in the app ! 
-
-
-- **CGM-1. cgMLST recipe** (`assets/demo_recipes/cgmlst_hamming.yaml`). (a) No entity id is declared (a pair has two isolates, and one declared key would miss the second), so "remove from all the data" is not offered for isolates. Fine for the demo? Recommendation: yes. (b) An isolate with no count of missing alleles would fall in a category "missing" that the plot's axis does not show, so it would vanish silently. It cannot happen on your two data sets. Add "missing" to the axis? Recommendation: yes. (c) The title of plot a1, "Number of isolates per category of missing alleles", is PROVISIONAL: keep or give yours.
-
-@eve: a) yes fine for the demo - can we declare the entity at the later table when we have Isolate ? that is where the entity is (of course then the first checks are not done - we will see after 2-demo not before - how this can eventually be done). 
-b) No missing to the axis - why do so I have controled the data. 
-c) "Isolates with missing alleles" - good enough 
-
-
-
-### 9. D-2. Isolate1 and Isolate2 under one column "Isolate" (confirm). Recorded: D-0911 (answered 2026-12-01).
-- **What.** The two isolate columns, with their typed and missing alleles, sit under one column "Isolate". Built without a new action: the two columns are concatenated into a list, then exploded (`assets/demo_recipes/cgmlst_hamming.yaml`, merged 3a242fd2).
-- **Options.** Built this way, without a new action (yes). Or ask for the new action (a).
-- **Recommendation.** Yes.
-- **Waits for it.** Your yes, to close the cgMLST shape.
-
-@eve: ok so looking at the recipe we need to ensure that schema and schema_origin are at all lines (no missing values) - if missing then it means that the join should be done after steps in T2 and not in T1 - weøø tjere os actopm tjere os the polar_unique ---It seems to be want I wanted (or close) - it is the table formating preparation for plotting
-
-### 10. D-3. The public home for the community part of session 2. Recorded: D-0912 (answered 2026-12-01).
-- **What.** Which repository is the public home for the community part of demo session 2: your fork, or the Norwegian Veterinary Institute repository?
-- **Why it matters.** It decides where the community can see and use the work, and who must accept changes.
-- **Options.**
-  - a. Your fork. Pro: you control it now. Con: less visible to the institute's community.
-  - b. The Norwegian Veterinary Institute repository. Pro: the community's own place. Con: it needs their agreement, and it is not ours to change alone.
-- **Recommendation.** None yet from the coordinator. This is your choice.
-- **Waits for it.** The plan of demo session 2 and what is shown there.
-
-@eve: a) my fork everything goes into my fork before going to  NVI - We will make it public afterwards anyway. 
-
-### 11. D-4. A contributing guide, issue templates and automatic tests before the demo. Recorded: D-0913 (answered 2026-12-01).
-- **What.** Today the repository has a license (Apache-2.0), but no contributing guide, no issue templates and no automatic tests on GitHub.
-- **Why it matters.** The community part of demo session 2 shows how others can contribute.
-- **Options.**
-  - a. A short contributing guide and two issue templates (bug, request) before the demo; automatic tests after the demo. Pro: small, visible, low risk. Con: tests come later.
-  - b. All three before the demo. Pro: complete. Con: more work in the last week.
-  - c. Nothing before the demo; all three after. Pro: no work now. Con: the demo shows none of it.
-- **Recommendation.** a.
-- **Waits for it.** The last-week plan (Q-050 in the answered list below).
-
-@eve: c - to take right after 2-demo 
-
-### 12. Lineage map scheme: cases to confirm
+### 3. Lineage map scheme: cases to confirm
 - The coordinator lists the cases in chat (2026-12-01): the colour of the source files (green in item 3, grey in item 4), the plot figure as a non-editable place, and the reading of "red" (a place where the lineage cannot be followed). Recorded: D-0898 (the scheme) and D-0899 (the metadata). Waits for her yes or changes.
+- Open points of the coordinator (short): (a) the colour of the source files: her item said green, her later item said grey; grey is built. (b) "built from the selected place": proposal keep a ring, another shade. (c) a T2 no plot reads: proposal grey. (d) a table no plot reads: green. (e) a place holding an audit step keeps its "*" mark.
+- Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-### 13. Gallery info view: which fields
+### 4. Gallery info view: which fields
 - Recorded: D-0902 (the info view is wanted). What to show (whom to contact and the information needed) is NOT decided. Waits for her list of fields.
+- Proposal: name, short description, contact, submission date, link to the source.
+- Coordinator's answer in chat 2026-12-01; awaits her reply.
+
+### 5. H-11. Virulence: the per-sample form and its tier (D-0905, D-0906)
+- Virulence: keep the per-sample form in the bar plot's own tier 3 (as built), or move it to tier 2 so other plots can share it?
+- Coordinator's answer in chat 2026-12-01; awaits her reply.
 
 ## Not blocking
 
@@ -272,4 +186,4 @@ One line each: what she deferred, the ledger line, the task (all in `.claude/tas
 3. Answered lists, then the deferred list
 
 ## Counts (2026-12-01, after Eve's answers of 2026-12-01, ledger D-0896 to D-0913)
-Blocking now: 5 (items 1, 4, 5 and the new items 12 lineage scheme and 13 Gallery info view; items 2, 3, 6 to 11 answered, see "Answered on 2026-12-01"). Earlier count, before her answers: 11 (items 1 to 11 at the top: H-10, H-9, the read-only source files (item 4, source not in this file), Q-050 d, Q-050 f, H-12, H-11, FIG-1 (source not in this file), CGM-1 (source not in this file), D-2, D-3, D-4). Not blocking: N-1 to N-6 and Q-026 to Q-031 and Q-040 (BLUEPRINT and TEST_LAB on hold; the tests and housekeeping items wait for nothing). Answered: see the three answered lists. Deferred after the demo: the list at the end. D-1 answered (D-0882). Q-048 point 0 merged into item 1 (Q-050 a).
+Blocking now: 5 (1 H-10 stored files; 2 Q-050 f range line; 3 lineage map scheme; 4 Gallery info view; 5 virulence tier; the answered items 2, 3, 4, 6 to 11 were removed from the list, see "Answered on 2026-12-01"). Earlier count, before her answers: 11 (items 1 to 11 at the top: H-10, H-9, the read-only source files (item 4, source not in this file), Q-050 d, Q-050 f, H-12, H-11, FIG-1 (source not in this file), CGM-1 (source not in this file), D-2, D-3, D-4). Not blocking: N-1 to N-6 and Q-026 to Q-031 and Q-040 (BLUEPRINT and TEST_LAB on hold; the tests and housekeeping items wait for nothing). Answered: see the three answered lists. Deferred after the demo: the list at the end. D-1 answered (D-0882). Q-048 point 0 merged into item 1 (Q-050 a).

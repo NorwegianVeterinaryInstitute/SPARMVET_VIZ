@@ -1,6 +1,6 @@
-"""Every recipe the repository holds that declares a metadata table also has a table of data (S10; D-0636).
+"""Every recipe the repository holds that declares a metadata table also has a table of data (S10; D-0636) and a joined table that uses it (S11; D-0773).
 
-Scans every `.yaml` file of `config/`, `assets/`, `libs/` and `app/tests/` that has a top-level `metadata_schema:` and runs the recipe check; S10 must not be found. The first
+Scans every `.yaml` file of `config/`, `assets/`, `libs/` and `app/tests/` that has a top-level `metadata_schema:` and runs the recipe check; S10 and S11 must not be found. The first
 test pins that the scan finds recipes (a scan that finds none proves nothing); the last turns the figshare recipe back to its old form (its metadata as an ordinary data table
 is the case the check cannot see; the opposite, a metadata declared alone, is what the check finds) and sees S10.
 
@@ -8,7 +8,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_metadata_declared_
 
 # @deps
 # consumes: libs/utils/src/utils/recipe_check.py, config/data_analysis_recipes, app/tests/equality/recipes
-# doc: .claude/design/recipe_format_spec.md (S10), .claude/rules/rules_data_analysis_recipe_structure.md
+# doc: .claude/design/recipe_format_spec.md (S10, S11), .claude/rules/rules_data_analysis_recipe_structure.md
 # @end_deps
 """
 import re
@@ -48,9 +48,9 @@ def test_recipes_with_a_metadata_table_are_found():
 
 
 @pytest.mark.parametrize("path", RECIPES, ids=lambda p: str(p.relative_to(ROOT)))
-def test_a_recipe_with_a_metadata_table_has_a_table_of_data(path):
+def test_a_recipe_with_a_metadata_table_has_a_table_of_data_and_a_join_that_uses_it(path):
     result = check_recipe_file(path, "run", catalogs=CATALOGS)
-    assert [p.text(path.name) for p in result.problems if p.code == "S10"] == []
+    assert [p.text(path.name) for p in result.problems if p.code in ("S10", "S11")] == []
 
 
 def test_figshare_declares_its_metadata_as_the_metadata_and_joins_it_left_from_the_data():

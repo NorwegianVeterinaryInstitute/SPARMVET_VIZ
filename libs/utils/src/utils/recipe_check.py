@@ -217,6 +217,7 @@ class _Check:
         self.schemas(raw)
         self.completion(raw)
         self.joins(raw)
+        self.metadata_unused_rule(raw)
         self.groups(raw)
         self.plot_defaults(raw)
         if self.profile == "gallery":
@@ -878,6 +879,25 @@ class _Check:
             if labels is not None and not (isinstance(labels, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in labels.items())):
                 self.add("J06", f"{path}.labels", "labels maps a column to a display text", "write labels: {column: text}")
             self.join_columns(join, path, ingredient_ids)
+
+    def metadata_unused_rule(self, raw: dict) -> None:
+        """S11 (D-0773): a recipe that declares the metadata table when no joined table lists it among its ingredients is refused: the metadata adds nothing to any table.
+
+        The other two halves of the same decision are S10 (no data table) and J17 (a joined table lists the metadata and does not join it). Only a metadata that is declared and has
+        data tables is judged here (S10 says the rest). The check is on the recipe as written: BLUEPRINT may hold such a recipe while it is being built, and only HOME's gate and the
+        Validate action report it (D-0773: "in blueprint this will be authorized due to building process ongoing"). The wording is PROVISIONAL.
+        """
+        meta = recipe_tiers.METADATA_SCHEMA
+        if meta not in raw or not self.data_schema_ids:
+            return
+        joins = raw.get("joins")
+        for join in joins.values() if isinstance(joins, dict) else []:
+            ingredients = join.get("ingredients") if isinstance(join, dict) else None
+            listed = ingredients if isinstance(ingredients, list) else []
+            if any(isinstance(item, dict) and item.get("dataset_id") == meta for item in listed):
+                return
+        self.add("S11", meta, f"the recipe declares the metadata table ({meta}) and no joined table lists it among its ingredients: the metadata adds nothing to any table",
+                 f"join it onto a data table (a join with the data table first, {meta} among its ingredients, and a left join in tier 1), or remove it from the recipe")
 
     def ingredients(self, ingredients: Any, path: str) -> List[str]:
         if not isinstance(ingredients, list) or not ingredients:

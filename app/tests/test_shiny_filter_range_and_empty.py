@@ -95,3 +95,9 @@ def test_range_line_says_only_the_data(page: Page, range_app, column, text):
     expect(page.locator("#filter_value_ui")).to_contain_text(text, timeout=8_000)
     for false in ("0.0 to 1.0", "2024 to 2025"):
         assert false not in page.locator("#filter_value_ui").inner_text()
+
+
+def test_empty_text_sentence_is_shown_and_not_counted_as_missing(page: Page, range_app):
+    _open_form(page, range_app, "t")
+    expect(page.locator("#filter_na_text_ui")).to_contain_text("Empty t: 2 rows, not counted as missing. Treated as text in this recipe.", timeout=8_000)
+    assert "no value in t" not in page.locator("#filter_na_text_ui").inner_text()

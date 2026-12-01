@@ -46,6 +46,7 @@ from utils.step_migration import old_action_hint, removed_action_catalog
 from app.modules.engine_registry import engine_tables
 from utils.config_loader import ConfigManager
 from utils.fix_text import with_fix
+from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids_refusal
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import check_recipe_file, load_recipe
 from utils.recipe_tiers import tier3_steps
@@ -330,10 +331,10 @@ def _graph_of(raw) -> Optional[RecipeGraph]:
         return None
 
 
-def _check_file(path: Path, profile: str):
+def _check_file(path: Path, profile: str, home_gate: bool = False):
     """`check_recipe_file` with the recipe graph, so that the column checks run in the app as they do in the tests."""
     raw, _ = load_recipe(path)
-    return check_recipe_file(path, profile, catalogs=checker_catalogs(), graph=_graph_of(raw))
+    return check_recipe_file(path, profile, catalogs=checker_catalogs(), graph=_graph_of(raw), home_gate=home_gate)
 
 
 # The exceptions that a recipe of a wrong shape can make the check raise (a value of the wrong kind where it reads text, a mapping or a list).
@@ -358,13 +359,13 @@ def _check_failed_problem(path: Path, exc: BaseException) -> DataAnalysisRecipeP
         "This is a fault of the app or of its installation, not of the recipe: report it.")
 
 
-def checker_problems(path: Path, profile: str = "run") -> list[DataAnalysisRecipeProblem]:
+def checker_problems(path: Path, profile: str = "run", home_gate: bool = False) -> list[DataAnalysisRecipeProblem]:
     """The errors of the strict recipe checker (format 1) for the file, as problems of this module.
 
     An advice of the checker is not a problem here: it does not stop a recipe. When the checker could not look at the
     actions or the plot components, that is a problem of its own: a recipe is never accepted on a partial check."""
     try:
-        result = _check_file(path, profile)
+        result = _check_file(path, profile, home_gate)
     except Exception as exc:
         return [_check_failed_problem(path, exc)]
     problems = [DataAnalysisRecipeProblem(path.name, p.path or "recipe", f"[{p.code}] {p.message}", p.fix or None)
@@ -404,17 +405,19 @@ def validate_advice_entries(advice_problems: list[dict]) -> list[tuple[str, str]
     return [("Advice: " + p["location"], with_fix(p["problem"], p.get("tip") or "")) for p in advice_problems]
 
 
-def validate_data_analysis_recipe(path: Union[str, Path], profile: str = "run") -> list[DataAnalysisRecipeProblem]:
+def validate_data_analysis_recipe(path: Union[str, Path], profile: str = "run", home_gate: bool = False) -> list[DataAnalysisRecipeProblem]:
     """Return all problems of the data analysis recipe at path (empty list when it is valid).
 
     First the strict checker of recipe format 1 (`check_recipe`: form, keys, steps against the action registry, plot
     layers against the component registry); a recipe it refuses is not handed to the engine. Then the engine's own
-    load (`engine_load_problems`), which finds what only loading shows."""
+    load (`engine_load_problems`), which finds what only loading shows.
+
+    `home_gate=True` adds the rules of HOME's gate only (S11, D-0773); `Bootloader._gate_one` is the one caller that sets it."""
     path = Path(path)
     if not path.is_file():
         return [DataAnalysisRecipeProblem(path.name, "file", f"data analysis recipe file not found: {path}")]
     try:
-        return checker_problems(path, profile) or engine_load_problems(path)
+        return checker_problems(path, profile, home_gate) or engine_load_problems(path)
     except Exception as exc:  # the one guard of the gate: a check that raises refuses the recipe, never accepts it
         return [_check_failed_problem(path, exc)]
 
@@ -611,6 +614,19 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
             problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {exc}", getattr(exc, "tip", None),
                                                       kind=kind, table=ds_id, file=file))
             continue
+        if ds_id == METADATA_ID:
+            # D-0775, D-0828: a metadata file must not repeat an entity id (a left join onto a data table would multiply its rows); the FILE is refused,
+            # never the recipe (D-0763), and nothing is changed in it.
+            try:
+                repeated = orchestrator.duplicate_ids_of(ds_id, spec, path.stem)
+            except Exception as exc:  # noqa: BLE001 - the table was read a moment ago; what stops this check is said, never skipped
+                repeated = []
+                problems.append(DataAnalysisRecipeProblem(name, location, f"the ids of the metadata could not be checked for repeats: {exc}", getattr(exc, "tip", None),
+                                                          kind="wrong_file", table=ds_id, file=_file_problem_kind(orchestrator, path.stem, ds_id, spec)[1]))
+            if repeated:
+                text, way_out = duplicate_ids_refusal(declared_id_columns(spec)[0], repeated)
+                problems.append(DataAnalysisRecipeProblem(name, location, text, way_out, kind="wrong_file", table=ds_id,
+                                                          file=_file_problem_kind(orchestrator, path.stem, ds_id, spec)[1]))
         # The steps this check runs are the tier-1 steps the engine reads (the same reader as `prepare_ingredient`): every step
         # written in the table, apart from its tier 2 (run when a plot reads the table), must have been among them (D-0050).
         written = count_steps_written({key: value for key, value in spec.items() if key != "tier2"})

@@ -216,8 +216,11 @@ def test_the_added_lines_of_resfinder_are_removed_by_a_filter_on_its_marker_at_t
         wait_preview_rows(page, expected["qa_no_added"], timeout=60_000)
         expect(page.locator("#plot_badge_qa_amr_genes_per_sample")).to_contain_text("its table changed", timeout=20_000)
         # a plot that is built from ResFinder through a join whose rows are the same count but whose ResFinder columns lose the added lines: its table changed too
+        show_plot(page, "virulence_variants")
+        expect(page.locator("#plot_badge_virulence_variants")).to_contain_text("its table changed", timeout=20_000)
+        # virulence_bar is built through the same join but counts virulence genes per sample (one row per sample): the removed ResFinder lines do not change its table
         show_plot(page, "virulence_bar")
-        expect(page.locator("#plot_badge_virulence_bar")).to_contain_text("its table changed", timeout=20_000)
+        expect(page.locator("#plot_badge_virulence_bar")).to_contain_text("its table is the same as the original", timeout=20_000)
         # the plot beside ResFinder is not touched
         show_plot(page, "mlst_bar")
         expect(page.locator("#plot_badge_mlst_bar")).to_contain_text("no audited step for this plot yet", timeout=20_000)

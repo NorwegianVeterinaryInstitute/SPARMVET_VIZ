@@ -478,7 +478,7 @@ class Bootloader:
 
         Only this check decides whether a recipe is listed (D1, D-0698); it is the same function BLUEPRINT's Validate action runs (VALIDATE-UI-1).
         The data is checked apart, when the user chooses the recipe (`data_status`): a recipe whose data is not there is still listed. Advices never reject a recipe."""
-        problems = validate_data_analysis_recipe(path)
+        problems = validate_data_analysis_recipe(path, home_gate=True)   # S11 (D-0773) is HOME's rule only
         if problems:
             return problems, [], self._contact_of(path)
         try:

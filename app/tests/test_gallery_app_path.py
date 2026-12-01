@@ -1,7 +1,10 @@
 """The gallery examples through the app's own path: the table, the picture, the comparison (spec section 9: G2, G5).
 
-- the data contract: the table the app builds for an example equals the plain reading of its data file, so a
-  generated type cannot change a picture silently;
+- the data contract (D-0896, Eve 2026-12-01): an example may have recipe steps and declared types, because a
+  computation belongs in the recipe, where a reader can see it, and a real fix of the data stays in the data file.
+  The table the app builds (the path HOME uses) must equal what the recipe says: the plain file read with its
+  declared types when the recipe has no steps, and the independent computation named in `EXPECTED` when it has;
+  a step that changes the table without being named there fails the test, so nothing changes a picture silently;
 - the picture: every example is drawn by ConfigManager, DataOrchestrator and VizFactory, at the one standard size;
 - the comparison of a new picture with the committed one (identical, size only, differs, new), and what --apply writes.
 
@@ -14,6 +17,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+import yaml
 from PIL import Image
 
 from app.modules.gallery_examples import PREVIEW_SIZE, example_table, render_example
@@ -36,17 +40,65 @@ def _accepted_names():
 
 # ---- the data contract and the picture ------------------------------------------------------------------------------------
 
+def _recipe(folder: Path) -> dict:
+    return yaml.safe_load((folder / "data_analysis_recipe.yaml").read_text(encoding="utf-8"))
+
+
+def _declared(folder: Path) -> pl.DataFrame:
+    """The data file read plainly, with the types the recipe declares for its columns and no step."""
+    schema = _recipe(folder)["data_schemas"]["example"]["input_fields"]
+    return pl.read_csv(folder / "example_data.tsv", separator="\t", infer_schema_length=None,
+                       schema_overrides={column: getattr(pl, field["type"]) for column, field in schema.items()})
+
+
+def _log2_mic(plain: pl.DataFrame) -> pl.DataFrame:
+    return plain.with_columns(log2_mic=pl.col("mic_value").log(2).round(6))
+
+
+def _by_value_as_category(column: str, by: str):
+    return lambda plain: plain.sort(by, maintain_order=True).with_columns(pl.col(column).cast(pl.Categorical))
+
+
+# The examples whose recipe has steps: the table each must give, computed here a second way (the steps are visible in the recipe).
+EXPECTED = {
+    "bar_horizontal": _by_value_as_category("amr_class", "mean_resistance"),
+    "lollipop_advanced": _by_value_as_category("species", "avg_growth"),
+    "connected_scatter": lambda plain: plain.sort(["drug_class", "year"], maintain_order=True),
+    "ecdf": _log2_mic,
+    "freqpoly": _log2_mic,
+    "tile_simple": lambda plain: plain.group_by(["species", "amr_class"], maintain_order=True).agg(
+        mean_growth_index=pl.col("growth_index").mean(), isolates=pl.len()),
+}
+
+
+def _has_steps(folder: Path) -> bool:
+    recipe = _recipe(folder)
+    plot = next(iter(recipe["analysis_groups"]["example"]["plots"].values()))
+    return bool(recipe["data_schemas"]["example"]["tier1"]["steps"] or (plot.get("tier3") or {}).get("steps"))
+
+
 @pytest.mark.parametrize("name", _accepted_names())
-def test_the_table_of_an_example_equals_its_data_file_and_its_plot_is_drawn(name, tmp_path, monkeypatch):
+def test_the_table_of_an_example_equals_what_its_recipe_says_and_its_plot_is_drawn(name, tmp_path, monkeypatch):
     monkeypatch.chdir(ROOT)
     folder = SHIPPED / name
-    plain = pl.read_csv(folder / "example_data.tsv", separator="\t", infer_schema_length=None)
     table = example_table(folder, tmp_path / "work")
-    assert table.schema == plain.schema
-    assert table.equals(plain)
+    plain = _declared(folder)
+    if name in EXPECTED:
+        assert _has_steps(folder)
+        expected = EXPECTED[name](plain)
+    else:
+        assert not _has_steps(folder), f"{name} has recipe steps: write the table they must give in EXPECTED"
+        expected = plain
+    assert table.schema == expected.schema
+    assert table.equals(expected)
     picture = render_example(folder, tmp_path / "work", tmp_path / f"{name}.png")
     with Image.open(picture) as image:
         assert image.size == (PREVIEW_SIZE["width"] * PREVIEW_SIZE["dpi"], PREVIEW_SIZE["height"] * PREVIEW_SIZE["dpi"])
+
+
+def test_expected_names_only_examples_that_have_steps():
+    assert set(EXPECTED) <= set(_accepted_names())
+    assert all(_has_steps(SHIPPED / n) for n in EXPECTED)
 
 
 def _project_with_example(tmp_path: Path, name: str = "bar_simple") -> Path:

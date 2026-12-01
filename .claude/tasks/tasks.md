@@ -647,6 +647,8 @@ Waits for clarification (no decision recorded, nothing built): Q-018 c, f, g, m;
 
 ### Towards 2 - DEMO Improved (D-0883, 2026-11-30)
 
+> 2026-12-01 (ledger D-0895, Eve): all big HOME and GALLERY changes are built before the demo (Tuesday 2026-12-08); fall-back is the local tag `demo-1-minimum` (dev 7d8c361f). The "after the demo" items that are decided (D-0830, D-0844, D-0860, Q-050 a / D-0801) are now before the demo; items whose content is not decided stay in "Stays after the demo" and wait for the answer in `FOR_EVE/QUESTIONS.md` ("Blocking now").
+
 Eve's decision (D-0883): the decided HOME and GALLERY items that were deferred to after the demo are built before it, towards the commit "2 - DEMO Improved", after "1. DEMO Minimum demo ready" and the regroup lanes already planned. Order: at most 3 builders, one lane per set of files. A full check (full headless suite, the selected browser tests, the demo walk) before the commit "2 - DEMO Improved". Freeze Friday 2026-12-04 18:00: what is not merged by then stays after the demo, and Eve is told. Open points are in `FOR_EVE/QUESTIONS.md` section 0b (H-1 to H-8, N-1 to N-6). The inventory is `tmpAI/reports/deferred_home_gallery_inventory_2026-11-30.md` (item numbers below).
 
 - **Lane S, sessions** (`session_manager.py`, `session_handlers.py`, `export_handlers.py`), in this order. Ready, no blocking point:

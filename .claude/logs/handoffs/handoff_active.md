@@ -1,5 +1,7 @@
 # Handoff: active state (last update 2026-12-01)
 
+- 2026-12-01 (ledger D-0895, Eve): all big HOME and GALLERY changes are built before the demo (Tue 2026-12-08), each merged into dev when reviewed; fall-back tag `demo-1-minimum` (dev 7d8c361f). Blocking questions are at the top of `FOR_EVE/QUESTIONS.md`.
+
 ## OPEN STATE 2026-12-01, running branches and what waits for Eve (scribe, read first; newest)
 
 - BUILT, IN REVIEW, NOT MERGED: `task/lane-r-checks` (head 9238d648; METADATA-DUPLICATE-IDS-REFUSED, VIRULENCE-GENES-SHAPE, METADATA-UNUSED-REFUSED; PLOT-FILES-PER-RECIPE hazard tests only). Report `tmpAI/reports/lane-r-checks_builder.md`.

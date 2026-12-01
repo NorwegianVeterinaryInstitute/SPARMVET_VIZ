@@ -39,7 +39,7 @@ from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.data_import_check import Candidate, apply_import
 from app.modules.data_store import SessionFile, put, session_intake
-from app.modules.orchestrator import DataOrchestrator, StoredFileMissing
+from app.modules.orchestrator import DataOrchestrator, StoredFileMissing, tier1_path_for
 from app.modules.session_manager import SessionManager, files_now
 from app.tests.register_seed import data_files
 from app.tests.test_session_errors_visible import DELETE, KEY, RESTORE, Screen
@@ -206,15 +206,15 @@ def test_every_reader_reads_the_kept_copy_and_the_users_file_is_unchanged(demo_u
     with contextlib.redirect_stdout(io.StringIO()):
         assert _rows_of(orch.read_source(DEMO, "ResFinder"), victim) == 0 < _rows_of(plain.read_source(DEMO, "ResFinder"), victim)
         keys = orch.compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])
-        home_t1 = orch.materialize_tier1(DEMO, "ResFinder", root / "home" / "ResFinder.parquet", keys=keys).collect()
-        plain_t1 = plain.materialize_tier1(DEMO, "ResFinder", root / "plain" / "ResFinder.parquet",
+        home_t1 = orch.materialize_tier1(DEMO, "ResFinder", tier1_path_for(root / "home", DEMO, "ResFinder"), keys=keys).collect()
+        plain_t1 = plain.materialize_tier1(DEMO, "ResFinder", tier1_path_for(root / "plain", DEMO, "ResFinder"),
                                            keys=plain.compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])).collect()
         assert not home_t1.equals(plain_t1)
         assert not home_t1.filter(pl.col("sample_id") == victim).equals(plain_t1.filter(pl.col("sample_id") == victim))
         home_plot = orch.materialize_tier3(DEMO, "amr_heatmap", root / "home", keys=keys).collect()
         # the opening builds and stores the tables from the same file
         run_opening(orch, DEMO, d["loaded"].raw, keys, root / "opening", draw=lambda *a: None)
-        assert pl.read_parquet(root / "opening" / "ResFinder.parquet").equals(home_t1)
+        assert pl.read_parquet(tier1_path_for(root / "opening", DEMO, "ResFinder")).equals(home_t1)
         assert orch.materialize_tier3(DEMO, "amr_heatmap", root / "opening", keys=keys).collect().equals(home_plot)
         # the audit run (the tables of an audit copy with no step: the original's tables)
         base = run_audit(orch, DEMO, start_audit(d["loaded"].raw, "1a2b3c4d").recipe, root / "audit_original", root / "audit_tables")
@@ -231,7 +231,7 @@ def test_the_trial_reads_the_kept_copy(demo_upload):
     orch, root = d["orch"], d["root"]
     with contextlib.redirect_stdout(io.StringIO()):
         keys = orch.compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])
-        home_t1 = orch.materialize_tier1(DEMO, "ResFinder", root / "trial_home" / "ResFinder.parquet", keys=keys).collect()
+        home_t1 = orch.materialize_tier1(DEMO, "ResFinder", tier1_path_for(root / "trial_home", DEMO, "ResFinder"), keys=keys).collect()
         other = sorted(s for s in home_t1["sample_id"].drop_nulls().unique().to_list() if s != d["victim"])[0]
         plans = compose_plan_book(orch, DEMO, d["loaded"])
         trial = PlaceTrial(orch, PlaceAudit(orch, root / "t_original", root / "t_audit"), root / TRIAL_FOLDER)

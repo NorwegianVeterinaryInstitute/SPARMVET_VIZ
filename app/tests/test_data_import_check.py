@@ -22,7 +22,7 @@ from app.modules import data_import_check
 from app.modules import data_store
 from app.modules.data_import_check import (Candidate, DataImportWriteError, apply_import, check_candidates,
                                            keep_all, refresh_replaced)
-from app.modules.orchestrator import DataOrchestrator
+from app.modules.orchestrator import DataOrchestrator, tier1_path_for
 from utils.errors import IngestionError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -578,8 +578,8 @@ def test_when_a_later_copy_fails_nothing_is_kept_nothing_is_mapped_and_nothing_i
     assert world.read("T")["sample_id"].to_list() == ["s1", "s2"] and world.read("U")["id"].to_list() == ["u1", "u2"]
     anchors = tmp_path / "anchors"
     anchors.mkdir()
-    (anchors / "T.parquet").write_bytes(b"x")
-    assert refresh_replaced(out, "tiny", anchors, lambda *args: None) is False and (anchors / "T.parquet").exists()
+    tier1_path_for(anchors, "tiny", "T").write_bytes(b"x")
+    assert refresh_replaced(out, "tiny", anchors, lambda *args: None) is False and tier1_path_for(anchors, "tiny", "T").exists()
 
 
 def test_refresh_replaced_refreshes_every_table_of_a_shared_file_and_nothing_when_nothing_was_written(tmp_path):
@@ -588,10 +588,10 @@ def test_refresh_replaced_refreshes_every_table_of_a_shared_file_and_nothing_whe
     anchors = tmp_path / "anchors"
     anchors.mkdir()
     for name in ("U", "S", "T"):
-        (anchors / f"{name}.parquet").write_bytes(b"x")
+        tier1_path_for(anchors, "tiny", name).write_bytes(b"x")
     seen = []
     assert refresh_replaced(out, "tiny", anchors, lambda r, d, *rest: seen.append(d)) is True
-    assert seen == ["U", "S"] and (anchors / "T.parquet").exists() and not (anchors / "U.parquet").exists() and not (anchors / "S.parquet").exists()
+    assert seen == ["U", "S"] and tier1_path_for(anchors, "tiny", "T").exists() and not tier1_path_for(anchors, "tiny", "U").exists() and not tier1_path_for(anchors, "tiny", "S").exists()
     refused = run(w, w.upload("U.tsv", "id\tvalue\nq\tnot a number\n", "U"))
     assert refresh_replaced(refused, "tiny", anchors, lambda *a: seen.append("never")) is False and "never" not in seen
 

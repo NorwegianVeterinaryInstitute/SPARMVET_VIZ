@@ -4,10 +4,13 @@ The stored tables of every recipe of a deployment live in one folder (`<app fold
 `<table>__T3_<plot>.parquet`). Her decision: the recipe id goes into the file name and into the clean-up at opening; plot ids stay as the author wrote them and two recipes
 may use the same ones. She asked for the hazards to be tested first, "including functioning of recipe and recipe with audit steps ... no mixing ... include edge cases".
 
-What these tests show on the code as it is (verified by running):
+BUILT (D-0771, task PLOT-FILES-PER-RECIPE): the stored files carry the recipe id, `<recipe id>@<table>[__T2|__T3_<plot>].parquet` (the form is PROVISIONAL), through ONE helper
+(`orchestrator.tier1_path_for`, `tier2_path_for`, `tier3_path_for`). The tests below hold the hazards of two recipes in one folder; the last section holds the naming, the old files and the audit copy.
+
+What these tests showed on the code before the build (verified by running):
 - NO MIXING of results, today: two recipes with the same table id and the same plot id, built into one folder in turn and again, always give each its own rows (the stored file
   carries its key; a file of the other recipe has another key and is rebuilt, never served). These tests pass and must keep passing after the files carry the recipe id.
-- WHAT IS NOT RIGHT, today (the tests of the decided state, marked `xfail` until the recipe id is in the file name; strict, so the day it is built they must be switched on):
+- WHAT WAS NOT RIGHT before the build (the two tests of the decided state, `xfail` until the recipe id was in the file name):
   the two recipes share the SAME file, so each opening of the other rebuilds it (the stored table is not kept per recipe), and the clean-up at the opening of one recipe removes
   the stored tier-3 file of the other recipe when it names a table of the same id and no plot of that id.
 
@@ -91,7 +94,6 @@ def test_the_same_plot_id_with_other_steps_gives_each_recipe_its_own_steps(tmp_p
     assert two.table("r1")["sample_id"].to_list() == ["s1", "s2", "s3"] and two.table("r2")["sample_id"].to_list() == ["s7", "s8"]
 
 
-@pytest.mark.xfail(strict=True, reason="D-0771 not built: the stored files do not carry the recipe id yet, so the two recipes share one file")
 def test_each_recipe_keeps_its_own_stored_files(tmp_path):
     two = Two(tmp_path)
     two.table("r1")
@@ -100,7 +102,6 @@ def test_each_recipe_keeps_its_own_stored_files(tmp_path):
     assert first <= set(two.files()) and len(two.files()) == 2 * len(first), "the files of r1 are still there and r2 has files of its own"
 
 
-@pytest.mark.xfail(strict=True, reason="D-0771 not built: the clean-up at opening looks at tables by name only, so it removes the stored tier-3 file of another recipe")
 def test_the_clean_up_at_the_opening_of_one_recipe_leaves_the_stored_files_of_the_other(tmp_path):
     two = Two(tmp_path, plot_ids=("p", "q"))                # r1 has the plot p, r2 has a plot q on a table of the same id
     two.opening("r1")
@@ -108,3 +109,114 @@ def test_the_clean_up_at_the_opening_of_one_recipe_leaves_the_stored_files_of_th
     assert any("__T3_p" in name for name in before)
     result = two.opening("r2")
     assert result.ok and any("__T3_p" in name for name in two.files()), "the opening of r2 removed the tier-3 file of r1"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The naming, in one helper
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def test_the_helper_names_every_stored_file_with_the_recipe_id(tmp_path):
+    from app.modules.orchestrator import tier1_path_for, tier2_path_for, tier3_path_for
+    t1 = tier1_path_for(tmp_path, "r1", "A")
+    assert t1.name == "r1@A.parquet" and tier2_path_for(t1).name == "r1@A__T2.parquet" and tier3_path_for(tmp_path, "r1", "A", "p").name == "r1@A__T3_p.parquet"
+    assert tier1_path_for(tmp_path, "r2", "A") != t1, "the same table id of two recipes is two files"
+
+
+@pytest.mark.parametrize("recipe_id,table", [("r@1", "A"), ("r1", "A@B"), ("", "A"), ("r1", "")])
+def test_an_id_that_could_make_two_pairs_one_name_is_refused_in_plain_words(tmp_path, recipe_id, table):
+    from app.modules.orchestrator import tier1_path_for
+    with pytest.raises(ValueError, match="cannot be used to name a stored table"):
+        tier1_path_for(tmp_path, recipe_id, table)
+
+
+def test_every_file_a_build_stores_is_named_with_its_recipe_and_nothing_else_is_in_the_folder(tmp_path):
+    two = Two(tmp_path)
+    two.opening("r1")
+    two.opening("r2")
+    assert two.files() and all(name.split("@")[0] in two.ids and "@A" in name for name in two.files()), two.files()
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The files of the older naming (no recipe id in the name) are removed when they are found
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def _flat_file(folder: Path, name: str = "A.parquet") -> Path:
+    """A stored table of the older naming: our footer key, no recipe id in its name."""
+    import polars as pl
+    path = folder / name
+    pl.DataFrame({"x": [1]}).write_parquet(path, metadata={"sparmvet_decision_hash": "k", "sparmvet_tier1_key": "k"})
+    return path
+
+
+def test_the_opening_removes_the_stored_tables_of_the_older_naming_and_keeps_every_named_file_and_every_foreign_file(tmp_path):
+    import polars as pl
+    two = Two(tmp_path)
+    old = [_flat_file(two.anchors, "A.parquet"), _flat_file(two.anchors, "A__T2.parquet"), _flat_file(two.anchors, "A__T3_p.parquet")]
+    pl.DataFrame({"x": [1]}).write_parquet(two.anchors / "not_ours.parquet")          # no key of ours: not a stored table, left alone
+    (two.anchors / "notes.txt").write_text("keep")
+    result = two.opening("r1")
+    assert result.ok and sorted(result.unnamed) == ["A.parquet", "A__T2.parquet", "A__T3_p.parquet"]
+    assert not any(path.exists() for path in old)
+    assert (two.anchors / "not_ours.parquet").exists() and (two.anchors / "notes.txt").exists()
+    assert {"r1@A.parquet", "r1@A__T3_p.parquet"} <= set(two.files())
+    again = two.opening("r1")
+    assert again.unnamed == [], "a second opening finds none"
+    assert two.table("r1")["sample_id"].to_list() == R1_ROWS
+
+
+def test_the_stored_tables_of_the_older_naming_are_removed_at_the_start_in_both_folders(tmp_path, monkeypatch):
+    from transformer.anchor import remove_tables_without_separator
+    folder = tmp_path / "tables"
+    folder.mkdir()
+    old, named = _flat_file(folder), _flat_file(folder, "r1@A.parquet")
+    assert remove_tables_without_separator(folder, "@") == ["A.parquet"]
+    assert not old.exists() and named.exists()
+    assert remove_tables_without_separator(tmp_path / "missing_folder", "@") == []
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The audit copy and the recipe itself never share a stored file; the audit copies of two recipes do not either
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def _audit(two: Two, rid: str, audit_dir: Path):
+    from app.modules.audit_run import run_audit
+    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.audit_copy import add_step, start_audit
+    original = load_data_analysis_recipe(two.recipes / f"{rid}.yaml").raw
+    audit = start_audit(original, "1a2b3c4d")
+    add_step(audit, "T1:A", {"action": "modif_filter", "column": "v", "op": "lt", "value": 10, "na": "remove"}, "because")
+    with contextlib.redirect_stdout(io.StringIO()):
+        return run_audit(two.orch, rid, audit.recipe, two.anchors, audit_dir)
+
+
+def test_an_audit_copy_and_its_recipe_never_share_a_stored_file_and_the_originals_are_not_touched(tmp_path):
+    import hashlib
+    two = Two(tmp_path)
+    two.opening("r1")
+    two.opening("r2")
+    originals = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in two.anchors.glob("*.parquet")}
+    audit_dir = tmp_path / "audit_tables"
+    run = _audit(two, "r1", audit_dir)
+    assert run.built_tables, "the step changes the table, so the copy builds its own"
+    audit_names = sorted(p.name for p in audit_dir.glob("*.parquet"))
+    assert audit_names and all(name.startswith("r1@") for name in audit_names), audit_names
+    assert {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in two.anchors.glob("*.parquet")} == originals, "the recipes' own stored files are byte-identical"
+    assert two.table("r2")["sample_id"].to_list() == R2_ROWS
+
+
+def test_the_audit_copies_of_two_recipes_with_the_same_table_id_share_one_audit_folder_without_mixing(tmp_path):
+    two = Two(tmp_path)
+    two.opening("r1")
+    two.opening("r2")
+    audit_dir = tmp_path / "audit_tables"
+    run1, run2 = _audit(two, "r1", audit_dir), _audit(two, "r2", audit_dir)
+    names = sorted(p.name for p in audit_dir.glob("*.parquet"))
+    assert any(n.startswith("r1@") for n in names) and any(n.startswith("r2@") for n in names), names
+    import polars as pl
+    assert pl.read_parquet(run1.tables["A"].t1_path)["sample_id"].to_list() == ["s1", "s2"]
+    assert pl.read_parquet(run2.tables["A"].t1_path)["sample_id"].to_list() == ["s7"]
+    run1_again = _audit(two, "r1", audit_dir)                          # the second recipe's run did not remove the first one's files
+    assert run1_again.built_tables == [] or all(t.t1 != "built" for t in run1_again.tables.values())

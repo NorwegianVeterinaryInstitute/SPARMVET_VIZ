@@ -40,7 +40,7 @@ from app.modules.engine_registry import PlotEngines
 from app.modules.opening_build import (
     LARGE_PLOT_ROWS, PLOT, TIER1, TIER2, TIER3, build_plan, collections_of, draw_plot_proof, large_plot_warning, opening_signature,
     progress_text, run_opening)
-from app.modules.orchestrator import DataOrchestrator
+from app.modules.orchestrator import DataOrchestrator, tier1_path_for, tier2_path_for, tier3_path_for
 from app.tests.test_tier3_reader import DROP_GROUP, KEEP_FROM_2, KEEP_FROM_3, KEEP_UP_TO_4, Tier3World
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,7 +156,7 @@ def test_the_opening_stores_every_table_by_key_and_the_tier3_only_for_the_plot_t
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     result = open_world(world)
     assert result.ok and result.warnings == []
-    assert stored(world) == ["C.parquet", "C__T2.parquet", "C__T3_p_steps.parquet"]
+    assert stored(world) == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]
     assert result.tables_done == 3
 
 
@@ -173,31 +173,31 @@ def test_the_fallbacks_add_no_file(tmp_path):
     """No recipe step for T3 then T3 = T2; none for T2 then T2 = T1: nothing extra is stored."""
     only_tier1 = Tier3World(tmp_path / "a", tier2=[], tier3=None)
     open_world(only_tier1)
-    assert stored(only_tier1) == ["C.parquet"]
+    assert stored(only_tier1) == ["tiny@C.parquet"]
     tier2_only = Tier3World(tmp_path / "b", tier2=[KEEP_FROM_2], tier3=None)
     open_world(tier2_only)
-    assert stored(tier2_only) == ["C.parquet", "C__T2.parquet"]
+    assert stored(tier2_only) == ["tiny@C.parquet", "tiny@C__T2.parquet"]
 
 
 def test_a_changed_tier3_step_rebuilds_only_that_plots_table(tmp_path):
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2], tier3=[KEEP_FROM_3])
     open_world(world)
     world.write(tier2=[KEEP_FROM_2], tier3=[KEEP_UP_TO_4])
-    assert stores_during(lambda: open_world(world)) == ["C__T3_p_steps.parquet"]
+    assert stores_during(lambda: open_world(world)) == ["tiny@C__T3_p_steps.parquet"]
 
 
 def test_a_changed_tier2_step_rebuilds_tier2_and_the_tier3_that_reads_it_not_tier1(tmp_path):
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2], tier3=[DROP_GROUP])
     open_world(world)
     world.write(tier2=[KEEP_FROM_3], tier3=[DROP_GROUP])
-    assert stores_during(lambda: open_world(world)) == ["C__T2.parquet", "C__T3_p_steps.parquet"]
+    assert stores_during(lambda: open_world(world)) == ["tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]
 
 
 @pytest.mark.parametrize("damage", ["missing", "corrupt"])
 @pytest.mark.parametrize("which, rebuilt", [
-    ("C__T3_p_steps.parquet", ["C__T3_p_steps.parquet"]),
-    ("C__T2.parquet", ["C__T2.parquet"]),
-    ("C.parquet", ["C.parquet", "C__T2.parquet"]),   # a rebuilt Tier 1 removes the Tier 2 stored on top of it (`_materialize_tier1`); the Tier 3 key still matches
+    ("tiny@C__T3_p_steps.parquet", ["tiny@C__T3_p_steps.parquet"]),
+    ("tiny@C__T2.parquet", ["tiny@C__T2.parquet"]),
+    ("tiny@C.parquet", ["tiny@C.parquet", "tiny@C__T2.parquet"]),   # a rebuilt Tier 1 removes the Tier 2 stored on top of it (`_materialize_tier1`); the Tier 3 key still matches
 ])
 def test_a_missing_or_corrupt_stored_table_is_rebuilt_not_served(tmp_path, damage, which, rebuilt):
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
@@ -221,8 +221,8 @@ def test_the_stored_tables_equal_what_the_old_way_gives(tmp_path):
     handed = loaded_from_resolved(original, original.raw)
     in_memory = world.orch.materialize_tier3("tiny", "p_steps", tmp_path / "other_anchors", keys=world.orch.compute_data_analysis_recipe_keys("tiny", loaded=handed),
                                              loaded=handed).collect()
-    assert pl.read_parquet(world.anchors / "C__T3_p_steps.parquet").equals(in_memory)
-    assert pl.read_parquet(world.anchors / "C__T2.parquet").equals(world.orch.materialize_tier2("tiny", "C", world.anchors / "C.parquet", keys=world.keys()).collect())
+    assert pl.read_parquet(world.anchors / "tiny@C__T3_p_steps.parquet").equals(in_memory)
+    assert pl.read_parquet(world.anchors / "tiny@C__T2.parquet").equals(world.orch.materialize_tier2("tiny", "C", world.anchors / "tiny@C.parquet", keys=world.keys()).collect())
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -244,15 +244,15 @@ def test_every_shipped_recipe_opens_and_its_stored_tables_are_the_golden_tables(
     expected = BASELINE["recipes"][recipe_id]
     plan = build_plan(raw, keys)
     for collection in collections_of(raw):
-        assert gb.table_record(pl.read_parquet(anchors / f"{collection}.parquet")) == expected["t1"][collection], f"{recipe_id} {collection} tier 1"
+        assert gb.table_record(pl.read_parquet(tier1_path_for(anchors, recipe_id, collection))) == expected["t1"][collection], f"{recipe_id} {collection} tier 1"
         has_tier2 = any(i.kind == TIER2 and i.ident == collection for i in plan)
-        assert (anchors / f"{collection}__T2.parquet").exists() == has_tier2
+        assert (tier2_path_for(tier1_path_for(anchors, recipe_id, collection))).exists() == has_tier2
         if has_tier2:
-            assert gb.table_record(pl.read_parquet(anchors / f"{collection}__T2.parquet")) == expected["t2"][collection], f"{recipe_id} {collection} tier 2"
+            assert gb.table_record(pl.read_parquet(tier2_path_for(tier1_path_for(anchors, recipe_id, collection)))) == expected["t2"][collection], f"{recipe_id} {collection} tier 2"
         else:
             assert expected["t2"][collection] == expected["t1"][collection], "T2 = T1 in the baseline too"
     # a tier 3 file exists for a plot that writes tier-3 steps and for no other, and holds the golden table of that plot (a plot without them adds no file, D-0343)
-    wanted = {f"{plot['target_dataset']}__T3_{pid}.parquet": pid for g in (raw.get("analysis_groups") or {}).values() for pid, plot in (g.get("plots") or {}).items() if plot.get("tier3", {}).get("steps")}
+    wanted = {tier3_path_for(anchors, recipe_id, plot['target_dataset'], pid).name: pid for g in (raw.get("analysis_groups") or {}).values() for pid, plot in (g.get("plots") or {}).items() if plot.get("tier3", {}).get("steps")}
     assert {p.name for p in anchors.glob("*__T3_*")} == set(wanted)
     for name, pid in wanted.items():
         assert gb.table_record(pl.read_parquet(anchors / name)) == expected["plots"][pid], f"{recipe_id} plot {pid} tier 3"
@@ -325,7 +325,7 @@ def test_a_table_that_cannot_be_built_is_named_once_and_its_plots_are_not_blamed
     result = open_world(world, draw=real_draw(world))
     assert len(result.problems) == 1, result.problems
     assert "tier 2 of the table 'C'" in result.problems[0] and "step 1 ('polars_drop')" in result.problems[0]
-    assert "C__T2.parquet" not in stored(world)
+    assert "tiny@C__T2.parquet" not in stored(world)
 
 
 def test_a_tier3_step_that_cannot_be_applied_is_named_by_the_plot_and_the_step(tmp_path):
@@ -447,7 +447,7 @@ def test_a_table_that_is_a_source_reads_that_source_and_only_that_one(tmp_path):
     """The positive control of the test above: a source that is needed is read (a build that reads nothing would fail here), and the other is not."""
     world = Tier3World(tmp_path)
     _with_an_unused_source(world)
-    read = _sources_read_during(world, lambda: world.orch.materialize_tier1("tiny", "U", world.anchors / "U.parquet", keys=world.keys()))
+    read = _sources_read_during(world, lambda: world.orch.materialize_tier1("tiny", "U", tier1_path_for(world.anchors, "tiny", "U"), keys=world.keys()))
     assert read == ["U"]
 
 
@@ -473,11 +473,11 @@ def test_the_stored_table_of_a_plot_that_is_not_in_the_recipe_any_more_is_remove
     """MUTATION P1: without the sweep the file of the plot that is gone stays for ever (nothing reads it, nothing removes it)."""
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     open_world(world)
-    assert "C__T3_p_steps.parquet" in stored(world)
+    assert "tiny@C__T3_p_steps.parquet" in stored(world)
     _rename_plot(world, "p_steps", "p_renamed")
     result = open_world(world)
-    assert result.ok and result.swept == ["C__T3_p_steps.parquet"]
-    assert stored(world) == ["C.parquet", "C__T2.parquet", "C__T3_p_renamed.parquet"], "the old file is gone, the file of the plot that is in the recipe is stored"
+    assert result.ok and result.swept == ["tiny@C__T3_p_steps.parquet"]
+    assert stored(world) == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_renamed.parquet"], "the old file is gone, the file of the plot that is in the recipe is stored"
 
 
 def test_the_sweep_leaves_the_files_it_must_leave(tmp_path):
@@ -485,20 +485,20 @@ def test_the_sweep_leaves_the_files_it_must_leave(tmp_path):
     mark are not orphans; the files of the plots of the plan stay."""
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     open_world(world)
-    stranger = world.anchors / "OtherRecipeTable__T3_q.parquet"
+    stranger = tier3_path_for(world.anchors, "another_recipe", "C", "q")
     stranger.write_bytes(b"belongs to another recipe")
     assert open_world(world).swept == [] and stranger.exists()
-    assert "C__T3_p_steps.parquet" in stored(world)
+    assert "tiny@C__T3_p_steps.parquet" in stored(world)
 
 
 def test_orphan_tier3_files_never_names_a_planned_table(tmp_path):
     from app.modules.opening_build import BuildItem, orphan_tier3_files
     folder = tmp_path
-    for name in ("A__T3_p.parquet", "A__T3_gone.parquet", "A__T2.parquet", "A.parquet", "B__T3_x.parquet"):
+    for name in ("r@A__T3_p.parquet", "r@A__T3_gone.parquet", "r@A__T2.parquet", "r@A.parquet", "r@B__T3_x.parquet", "other@A__T3_gone.parquet", "A__T3_gone.parquet"):
         (folder / name).write_bytes(b"x")
     plan = [BuildItem(TIER1, "A", "k"), BuildItem(TIER1, "A__T3_p", "k"), BuildItem(TIER3, "p2", "k", "A"), BuildItem(PLOT, "p2", "k", "A")]
-    found = sorted(path.name for path in orphan_tier3_files(folder, plan, ["A"]))
-    assert found == ["A__T3_gone.parquet"], "A__T3_p.parquet is the Tier 1 table of a table named A__T3_p; B is not a table of this recipe"
+    found = sorted(path.name for path in orphan_tier3_files(folder, "r", plan, ["A"]))
+    assert found == ["r@A__T3_gone.parquet"], "A__T3_p is the Tier 1 table of a table named A__T3_p; B is not a table of this recipe; the files of another recipe or with no recipe id are nobody's to judge here"
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -530,7 +530,7 @@ def test_the_check_before_a_tier3_store_reads_only_the_files_of_the_table_the_pl
     calls = _files_hashed_during(lambda: world.orch.materialize_tier3("tiny", "p_steps", world.anchors, keys=keys))
     assert len(calls) >= 2 and all(names == ["T.tsv", "U.tsv"] for names in calls[:-1]), f"the checks of the tier 1 and tier 2 tables read every file: {calls}"
     assert calls[-1] == ["T.tsv"], f"the tier 3 check read a file its table does not read: {calls[-1]}"
-    assert (world.anchors / "C__T3_p_steps.parquet").exists()
+    assert (world.anchors / "tiny@C__T3_p_steps.parquet").exists()
 
 
 def test_a_file_that_changes_after_the_narrowed_check_read_it_gives_another_key_at_the_next_opening(tmp_path):
@@ -552,7 +552,7 @@ def test_a_file_that_changes_after_the_narrowed_check_read_it_gives_another_key_
         # the check reads the file as it is before the change, so it sees nothing: the table IS stored under the key of the data it was built from, and the
         # next opening (the data is another now) has another key and builds again
         world.orch.materialize_tier3("tiny", "p_steps", world.anchors, keys=keys, on_inputs_changed=told.append)
-    assert told == [] and (world.anchors / "C__T3_p_steps.parquet").exists()
+    assert told == [] and (world.anchors / "tiny@C__T3_p_steps.parquet").exists()
     clear_data_analysis_recipe_cache()
     assert world.orch.compute_data_analysis_recipe_keys("tiny").plot_key_of("p_steps") != keys.plot_key_of("p_steps"), "the key of the next opening is not the stored one"
-    assert stores_during(lambda: world.orch.materialize_tier3("tiny", "p_steps", world.anchors, keys=world.keys())) == ["C.parquet", "C__T2.parquet", "C__T3_p_steps.parquet"]
+    assert stores_during(lambda: world.orch.materialize_tier3("tiny", "p_steps", world.anchors, keys=world.keys())) == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]

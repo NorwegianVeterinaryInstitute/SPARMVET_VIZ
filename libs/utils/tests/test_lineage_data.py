@@ -266,3 +266,21 @@ def test_an_audit_step_at_the_metadata_is_refused_everywhere_it_can_come_from():
 # ---------------------------------------------------------------- every shipped recipe -----------------------
 
 
+
+
+# ---------------------------------------------------------------- the source files and the unfollowed joins (Eve, 2026-12-01: the map shows meaning)
+
+def test_sources_list_the_files_of_the_original_tables_but_never_the_metadata():
+    lin = lineage_of(recipe({"A": schema(), "B": schema()}, {"J": join(["A", "B"], [jn("B")])}, {"p": plot("J")}, metadata=schema()))
+    assert [(ds, t1) for ds, t1, _s in lin.sources] == [("DS:A", "T1:A"), ("DS:B", "T1:B")] and lin.metadata_table == META
+    assert not any(n.id.startswith("DS:") for n in lin.nodes) and not any(c[0].startswith("DS:") for c in lin.edges), "a source file is no node and no arrow of the lineage"
+    assert lineage_of(recipe({"A": schema()}, plots={"p": plot("A")}, metadata=None)).sources == (("DS:A", "T1:A", "A"),)
+
+
+def test_a_join_of_a_kind_the_app_cannot_yet_follow_marks_its_place_and_a_followed_one_does_not():
+    for how in ("anti", "right", "full", "cross"):
+        lin = lineage_of(recipe({"A": schema(), "B": schema()}, {"J": join(["A", "B"], [jn("B", how)])}, {"p": plot("J")}))
+        assert lin.node("T1:J").unfollowed == how and lin.node("T1:A").unfollowed == "" and lin.node("T3:p").unfollowed == "", how
+    for how in ("left", "inner", "semi"):
+        lin = lineage_of(recipe({"A": schema(), "B": schema()}, {"J": join(["A", "B"], [jn("B", how)])}, {"p": plot("J")}))
+        assert lin.node("T1:J").unfollowed == "", how

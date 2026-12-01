@@ -65,7 +65,7 @@ from app.modules.audit_run import AuditRun, compare_shapes, removed_ids, same_ta
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.cache_keys import load_data_analysis_recipe, loaded_from_resolved
 from app.modules.timestamps import now_iso as _now_iso
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier2_path_for
+from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from utils.plan_book import PlanBook
@@ -394,7 +394,7 @@ class PlaceTrial:
             self.audited.forget()                       # before the first move: a run held for the old list must not be served while the files change
             self.audit_dir.mkdir(parents=True, exist_ok=True)
             for table in run.tables:
-                t1 = self.trial_dir / f"{table}.parquet"
+                t1 = tier1_path_for(self.trial_dir, recipe_id, table)
                 self._move_if_key(t1, TIER1_KEY_META, wanted.tier1_key_of(table), moved)
                 self._move_if_key(tier2_path_for(t1), TIER2_KEY_META, wanted.tier2_key_of(table), moved)
             self.discard()

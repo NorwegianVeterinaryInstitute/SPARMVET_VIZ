@@ -1,6 +1,6 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-12-01 (scribe: Eve's answers to the Blocking list, items 1 to 11, recorded D-0896 to D-0913; coordinator's restructure: blocking questions on top, in the order the build needs them; duplicates removed; answered lists and deferred list kept; the ledger line D-0895 (all big HOME and GALLERY changes before the demo) is applied to every item below). Earlier refreshes, newest first: 2026-12-01 (scribe: H-10, H-11, H-12 added from the builder reports of branch task/lane-r-checks and task/gallery-review; H-9 added from study b65bd282, D-0887; Q-039 answered, D-0894; H-1 to H-8 answered, D-0886 to D-0893; D-1 answered, D-0882); 2026-11-30 (Eve's second and first answers, D-0837 to D-0868 and D-0870 to D-0879); 2026-11-29 (answers D-0742 to D-0835 and D-0775 to D-0801); 2026-11-28 (D-0742 to D-0749 and the first questions).
+Owner: the coordinator. Last refreshed: 2026-12-01 night (scribe: item 4 column drop added to Blocking now; N-7 times line added to Not blocking; counts updated), after Eve's answers to items 1 to 9, and the recipe id survey added under item 1 (scribe: answered items moved to "Answered on 2026-12-01 evening", ledger D-0914 to D-0922; open: item 1 mechanism, item 2 range line, two points of item 3). Earlier: 2026-12-01 (scribe: Eve's answers to the Blocking list, items 1 to 11, recorded D-0896 to D-0913; coordinator's restructure: blocking questions on top, in the order the build needs them; duplicates removed; answered lists and deferred list kept; the ledger line D-0895 (all big HOME and GALLERY changes before the demo) is applied to every item below). Earlier refreshes, newest first: 2026-12-01 (scribe: H-10, H-11, H-12 added from the builder reports of branch task/lane-r-checks and task/gallery-review; H-9 added from study b65bd282, D-0887; Q-039 answered, D-0894; H-1 to H-8 answered, D-0886 to D-0893; D-1 answered, D-0882); 2026-11-30 (Eve's second and first answers, D-0837 to D-0868 and D-0870 to D-0879); 2026-11-29 (answers D-0742 to D-0835 and D-0775 to D-0801); 2026-11-28 (D-0742 to D-0749 and the first questions).
 
 Rule (coordinator, 2026-12-01): before a question is added here, the ledger and the answered lists below are searched for it; each new question names the ledger lines checked (or "none found").
 
@@ -26,7 +26,23 @@ Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-
 - Answer in chat: not a session problem; stored tables are a cache rebuilt from the data; option a built (branch task/stored-files-per-recipe) — keep a?
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-@eve: Question : is it not a session problem ? We need to ensure that there is a mechanism that prevent deleting stored files that are shared by recipes. Which means we should should have a mechanism (at a minimum a warning) so that deletion only deletes files that are not necessary to other recipes - my thoughts are that the solution is a the session level - that the session delete files that are specific to this session and and  keeps files that are used by other sessions. Or did I missunderstadn the problem ? 
+Eve's note (2026-12-01, kept as written): Question: is it not a session problem ? We need to ensure that there is a mechanism that prevent deleting stored files that are shared by recipes. Which means we should should have a mechanism (at a minimum a warning) so that deletion only deletes files that are not necessary to other recipes - my thoughts are that the solution is a the session level - that the session delete files that are specific to this session and and  keeps files that are used by other sessions. Or did I missunderstadn the problem ? 
+
+@eve: ok - putting recipe id fixes that. a) can be kept as build. BUT then we need to ensure that no recipe can have same id. Which means we will need a check of recipes id in the directories that are read -> this could be eg. done at app launch - reading recipes by time added in the directories - and then refusing recipes that are newer if they have same id as an older recipe OR a system when adding recipes to the directory (the problem is that the app cannot really control that if not launched). Tell me if you have better suggestions - a script a person adding a recipe to a directory runs for a control ? could be eg, in lab - and a check at save later on when we build blueprint ? 
+
+**Survey result for item 1 (scout, 2026-12-01; detail: `tmpAI/reports/recipe_id_unique_scout.md`)**
+- Today HOME reads recipes from one folder per deployment (`locations.data_analysis_recipes`), not from its subfolders (`app/src/bootloader.py:462`). Two files in one folder cannot have the same name, so two recipes with the same id cannot be open together in one app today.
+- A clash can still happen in three places:
+  1. Two deployments with two recipe folders that share one app folder. Their stored tables could share a name. The key check of each stored file stops a wrong reuse. The recipe id in the file name does not separate them if the ids are equal.
+  2. An audit copy and its original. A test comment says they clash today. The audit copy has its own folder.
+  3. A bundle import gets an id with the suffix `_imported_<time>`, so it never clashes.
+- No check of duplicate recipe ids exists today. File dates cannot tell which recipe is the newer: a git checkout or a copy resets them.
+- Options:
+  - a. Nothing more at start, because one folder already makes the ids unique. Add a check when a deployment's recipes are added: a script `assets/scripts/check_recipe_ids.py` lists the ids of the folders given and refuses duplicates. Later also from TEST_LAB and at save in BLUEPRINT.
+  - b. a, plus: the app folder remembers which deployment folder each recipe id came from, and refuses at start a recipe whose id was already seen from another folder. It names both files and opens neither.
+  - c. Keep the older one by file date. Not recommended: dates are unreliable, and the app would choose for the user.
+- Recommendation: a now; b if one app folder is shared by several deployments.
+@eve (second round):
 
 ### 2. Q-050 f. The range line of the filter dialog on unusual columns
 - **What.** Beside the value boxes the dialog shows the range of the column. An empty decimal column shows "0.0 to 1.0" (a range that does not exist); a column with one value only is shown widened around it.
@@ -36,21 +52,29 @@ Ledger checked for this list: D-0452, D-0454, D-0499, D-0501, D-0613, D-0632, D-
 - Use case in chat: an all-empty column shows "0.0 to 1.0", a one-year column shows "2018.5 to 2019.5"; fix the text only (yes/no)?
 - Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-@eve: ok - will that ever exist ? what would that change for the selection process - if all the range is fixed value is not the range value-value ? or missing-missing ? I do not understand what is the use case problem. 
+Eve's note (2026-12-01, kept as written): ok - will that ever exist ? what would that change for the selection process - if all the range is fixed value is not the range value-value ? or missing-missing ? I do not understand what is the use case problem. 
 
-### 3. Lineage map scheme: cases to confirm
-- The coordinator lists the cases in chat (2026-12-01): the colour of the source files (green in item 3, grey in item 4), the plot figure as a non-editable place, and the reading of "red" (a place where the lineage cannot be followed). Recorded: D-0898 (the scheme) and D-0899 (the metadata). Waits for her yes or changes.
-- Open points of the coordinator (short): (a) the colour of the source files: her item said green, her later item said grey; grey is built. (b) "built from the selected place": proposal keep a ring, another shade. (c) a T2 no plot reads: proposal grey. (d) a table no plot reads: green. (e) a place holding an audit step keeps its "*" mark.
-- Coordinator's answer in chat 2026-12-01; awaits her reply.
+@eve: Well it should not say anything false - so the problem is to find out why it says something false. Is it because the sentences have been predetermined and adjusted to a specific case ?  I do not understand why it can say something is false - it means we have an important mechanism that has not been identified and corrected. Please investigate and find out the cause. Your given example is still not clear. Use data scientist and user to find out from the different perspectives. 
 
-### 4. Gallery info view: which fields
-- Recorded: D-0902 (the info view is wanted). What to show (whom to contact and the information needed) is NOT decided. Waits for her list of fields.
-- Proposal: name, short description, contact, submission date, link to the source.
-- Coordinator's answer in chat 2026-12-01; awaits her reply.
 
-### 5. H-11. Virulence: the per-sample form and its tier (D-0905, D-0906)
-- Virulence: keep the per-sample form in the bar plot's own tier 3 (as built), or move it to tier 2 so other plots can share it?
-- Coordinator's answer in chat 2026-12-01; awaits her reply.
+### 3. Lineage map scheme: second round (ledger D-0916; D-0898, D-0899 refined)
+- Answered and recorded in D-0916: the legend, grey sources, teal, red, black, "*", squares and circles, the layout, the meaning said once in the legend. A yellow highlight instead of the blue ring is wanted if not too hard (feasibility to check).
+- Still open, each with an empty answer line below.
+- Open point 1, red places: "Is a red place editable today?"
+@eve: 
+
+- Open point 2, hover and focus: "Hover: no colour change; but a keyboard user needs a visible focus mark (accessibility): keep only a keyboard focus outline?"
+@eve: 
+
+
+### 4. Column drop: refuse when a later step or plot reads the column? (built on branch task/audit-followups, not merged)
+- What. In Audit mode you can drop a column at a table. Until today the app refused only a join key that a later join needs (D-0358), and otherwise let a later step fail (D-0371). Your decision D-0782 point b says: refuse when a later step or plot needs the column. That is now built: Try refuses such a drop with one sentence; any other drop gets a warning that the app cannot read formulas inside steps, so check the later steps yourself.
+- What changes in the demo. Dropping `gene` at ResFinder T1 is now refused (a later step reads it); dropping `sample_id` at ResFinder T2 is refused (a plot draws it). Dropping `overlap` at QA_AMR_per_sample T1 (the demo walk) still works.
+- Options. A. Refuse (built, follows D-0782 b; replaces D-0371 on this point). B. Allow with a warning only (as before, the later step fails).
+- Recommendation. A: a drop that breaks a plot is caught before it is written.
+- Ledger checked: D-0358, D-0371, D-0449, D-0781, D-0782.
+@eve:
+
 
 ## Not blocking
 
@@ -62,6 +86,7 @@ The build goes on. Your answer can change the words later.
 - **N-4. Session names are PROVISIONAL** (see Q-029). Old sessions are refused by the new format (D-0823, D-0824).
 - **N-5. Item 26: the note for ids that differ only by capitals or spaces.** Its wording is to be seen when it is built.
 - **N-6. Gallery was put after HOME (D-0580).** The Gallery text review now runs before the demo, in parallel, and each changed text is shown to you first (D-0895). Is that fine?
+- **N-7. Times: every time the app writes (session, export, audit log) is now local time with its offset,** for example 2026-12-01T21:05:00+01:00 (no decision named the form; built on task/audit-followups).
 - **Q-026. BLUEPRINT offers only the recipes of the app folder.** Blueprint lists only recipes of the app folder; HOME reads the deployment's recipe location. Options: a. decide inside the D-0394 study (one decision for HOME, Blueprint and saving); b. make Blueprint read the same places as HOME now. Recommendation a (the places are not decided; b would be built twice). Waits for the recipes-places study. BLUEPRINT is on hold (D-0848).
 - **Q-027. The button "Add plot wrangling" in Blueprint.** D-0305 says the button stays. On branch `task/engine-keys` it was removed. Options: a. keep it removed; b. restore it as D-0305 says. Recommendation: a until Blueprint is picked up again. Waits for the Blueprint pass after HOME and Gallery.
 - **Q-028. Test Lab uses `sample_id` when the join key field is left empty** (`app/handlers/test_lab_handlers.py:422,424`). Options: a. keep the default and say it in the hint; b. require the user to type the key; c. keep silent (as built). Recommendation b (a is the minimum). Waits for nothing.
@@ -70,9 +95,16 @@ The build goes on. Your answer can change the words later.
 - **Q-031. Small things only you can authorize.** `CLAUDE.md`: add the page `.claude/design/home_audit_what_is_true_now.md` to its table (add, recommended); `.aiignore` rule: add one sentence on reading the archive manifest (add, recommended); the 406 dated audit reports under `.claude/logs/` (leave, recommended); UML "(PROV.)" names, components in both models, HOME-VIEW-MATRIX and HOME-AUDIT-GUARDRAILS redraws, merge of two HOME wireframes (after the demo, recommended); Gallery picture changes one by one (per D-0401, D-0732: no picture changes without your yes per example; see H-12).
 - **Q-040. Limits of the test machine: confirm the rules.** `.claude/workflows/eve-test-env.md` (2026-11-29): three weights of task; at most one heavy task at a time; start a heavy task only when the load is below 6 and memory is free; note the load when a browser test fails; the headless suite threshold "load below 10" to 6. Options: a. confirm; b. change the numbers; c. tighten the headless threshold to 6. Recommendation a and c. The coordinator follows the page until you answer (PROVISIONAL).
 
-@eve:
-
-- **Ledger history test.** One old commit (151e4d99) holds D-0852 with one field too many; the test that reads every past version fails. a. Start the check after that commit (recommended). b. An exception for that one commit. Waits for her choice.
+## Answered on 2026-12-01 evening (items 1-9 of the Blocking list; ledger D-0914 to D-0922)
+- Item 1 (H-10, stored files): recipe id in the stored file name kept as built; no two recipes may share an id; the mechanism is still open (in the Blocking list): D-0914.
+- Item 2 (Q-050 f, range line): it must never say something false; the cause is to be found (still open, in the Blocking list): D-0915.
+- Item 3 (lineage map scheme): legend as written, grey sources, teal, red, black, "*", squares and circles, layout, legend once; yellow highlight wanted if not too hard. Red editability, hover colour and focus outline still open (in the Blocking list): D-0916.
+- Item 4 (Gallery info view): shown like the HOME info, at the same place; the list of fields is not decided: D-0917.
+- Item 5 (virulence): per-sample form in the bar plot's own tier 3, as built, no effect on the other plot: D-0918.
+- Item 6 (violins): trimmed to the real lowest and highest value; the guidance text says so: D-0919.
+- Item 7 (reason of several places): same reason at all places; the user is told at deletion; one place at a time (coordinator's reading, PROVISIONAL): D-0920.
+- Item 8 (lollipop, simple box plot): both changes kept, fill colour added to the simple box plot: D-0921.
+- Item 9 (ledger history test): option a, with a note; the cause is still to be found: D-0922.
 
 ## Answered on 2026-12-01 (ledger D-0896 to D-0913; items 2, 3, 6, 7, 8, 9, 10, 11 of the Blocking list)
 - Item 2 (H-9, full join): no change now; a study of use cases first, one of the last steps, maybe after 2 - DEMO. D-0897.
@@ -186,4 +218,4 @@ One line each: what she deferred, the ledger line, the task (all in `.claude/tas
 3. Answered lists, then the deferred list
 
 ## Counts (2026-12-01, after Eve's answers of 2026-12-01, ledger D-0896 to D-0913)
-Blocking now: 5 (1 H-10 stored files; 2 Q-050 f range line; 3 lineage map scheme; 4 Gallery info view; 5 virulence tier; the answered items 2, 3, 4, 6 to 11 were removed from the list, see "Answered on 2026-12-01"). Earlier count, before her answers: 11 (items 1 to 11 at the top: H-10, H-9, the read-only source files (item 4, source not in this file), Q-050 d, Q-050 f, H-12, H-11, FIG-1 (source not in this file), CGM-1 (source not in this file), D-2, D-3, D-4). Not blocking: N-1 to N-6 and Q-026 to Q-031 and Q-040 (BLUEPRINT and TEST_LAB on hold; the tests and housekeeping items wait for nothing). Answered: see the three answered lists. Deferred after the demo: the list at the end. D-1 answered (D-0882). Q-048 point 0 merged into item 1 (Q-050 a).
+Blocking now after the scribe's item 4 of 2026-12-01: 4 (4 column drop refusal, built on task/audit-followups; the three items of the evening answers D-0914 to D-0922 follow: 1 H-10 mechanism of the unique recipe id; 2 range line, cause; 3 two open points of the lineage legend: red editability, hover and focus). Earlier count before those answers: 9 (1 H-10 stored files; 2 Q-050 f range line; 3 lineage map scheme; 4 Gallery info view; 5 virulence tier; 6 violins on the log2 axis; 7 reason of a decision locked for several places; 8 lollipop and simple box plot; 9 ledger history test; the answered items 2, 3, 4, 6 to 11 were removed from the list, see "Answered on 2026-12-01"). Earlier count, before her answers: 11 (items 1 to 11 at the top: H-10, H-9, the read-only source files (item 4, source not in this file), Q-050 d, Q-050 f, H-12, H-11, FIG-1 (source not in this file), CGM-1 (source not in this file), D-2, D-3, D-4). Not blocking: N-1 to N-6 and Q-026 to Q-031 and Q-040 (BLUEPRINT and TEST_LAB on hold; the tests and housekeeping items wait for nothing). Answered: see the three answered lists. Deferred after the demo: the list at the end. D-1 answered (D-0882). Q-048 point 0 merged into item 1 (Q-050 a).

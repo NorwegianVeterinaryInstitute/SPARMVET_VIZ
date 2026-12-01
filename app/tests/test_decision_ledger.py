@@ -130,6 +130,12 @@ def test_cli_help_works():
 
 
 BASELINE_COMMIT = "77b663f1"
+# The history walk starts after commit 151e4d99 (Eve, D-0922, option a) and at c96f5d44, the first commit after
+# which every version parses. Older versions hold malformed lines: 151e4d99, 5ba032c3 and 7206cf5e have D-0852 with
+# 11 fields instead of 10; 0fa9e373 and ec2b5064 have lines D-0898 to D-0920 with a free text in the status field
+# or a missing field (written by scribes without running this test). History is not rewritten.
+# Cause: the ledger was edited without running the format check; the lines are fixed now.
+HISTORY_START = "c96f5d4478003278c469df13fe7c847c387eb4e2"
 BASELINE_LAST = 142
 LEDGER_REL = ".claude/knowledge/decision_ledger.md"
 STATUS_OF = {"EVE": "DECIDED", "AGENT": "PROVISIONAL", "NOT STATED": "NOT-STATED", "REVIEW SESSION": "RELAYED"}
@@ -263,7 +269,7 @@ def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimu
 
 
 def test_every_version_of_the_ledger_in_git_follows_the_one_before_it(tmp_path):
-    walk_versions(tmp_path, REAL_LEDGER)
+    walk_versions(tmp_path, REAL_LEDGER, baseline=HISTORY_START)
 
 
 def _scratch_repo(root, versions):

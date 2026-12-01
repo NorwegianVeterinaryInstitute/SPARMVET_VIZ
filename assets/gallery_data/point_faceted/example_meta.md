@@ -1,6 +1,6 @@
 ## Faceted Scatter
 
-> 📊 Evolution · 🔢 1 Year, 1 Numeric, 1 Categorical · 📈 Intermediate · ⚙️ geom_point · 🎯 trend · 📏 individual points
+> 📊 Evolution · 🔢 2 Numeric, 1 Categorical (Faceted) · 📈 Intermediate · ⚙️ geom_point · 🎯 trend · 📏 individual points
 
 ### Suitability
 Compares the same measurement over time in several groups by giving each group a panel of its own. Use it when one colour scale would crowd a single panel.

@@ -1,6 +1,6 @@
 ## Scatter Plot
 
-> 📊 Evolution · 🔢 1 Year, 1 Numeric, 1 Categorical · 📈 Simple · ⚙️ geom_point · 🎯 trend · 📏 individual points
+> 📊 Evolution · 🔢 2 Numeric, 1 Categorical · 📈 Simple · ⚙️ geom_point · 🎯 trend · 📏 individual points
 
 ### Suitability
 Shows individual measurements against time, one dot for each isolate. A scatter plot shows association or a time pattern; it does not show a cause.

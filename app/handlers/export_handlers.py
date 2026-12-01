@@ -1964,8 +1964,8 @@ def define_export_server(input, output, session, *,
             # What the checks of the ids found for the recipe and the data of THIS export, with the log of the user folder (the entries that say a person
             # read it too). Always in the bundle when a table takes part: "the person utilizing the results MUST read that log" (D-0582).
             _user_data = bootloader.get_location("user_data")
-            _id_run = run_id_checks(orchestrator, data_analysis_recipe_id, cfg.raw_config, export_keys, _user_data, write=False)
-            _id_log = export_log_text(_user_data, data_analysis_recipe_id, _id_run, export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash)
+            _id_run = run_id_checks(orchestrator, data_analysis_recipe_id, cfg.raw_config, export_keys, _user_data)
+            _id_log = export_log_text(_user_data, _audit_log_session, data_analysis_recipe_id, _id_run, export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash)
             if _id_log is not None:
                 zf.writestr(f"{bundle_dir}/id_log.yaml", _id_log)
                 id_log_line = ("  id_log.yaml       — the log of the ids: the ids that tables lack, the lines added for them (the app's words for such a line: "
@@ -1987,7 +1987,7 @@ def define_export_server(input, output, session, *,
                               + (f" {_audit_unrecorded} applied step(s) have no record in it." if _audit_unrecorded else ""))
             # What the README and the report say about the ids (D-0582): what was found, in the app's words with the sentence of the recipe maker, and whether
             # the warning was read in the app or the log is "automatic, no user". Never a reason to refuse the export.
-            _id_sentences = export_sentences(_id_run, read_status(id_log_folder(_user_data), data_analysis_recipe_id,
+            _id_sentences = export_sentences(_id_run, read_status(id_log_folder(_user_data), _audit_log_session,
                                                                    export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash))
 
             # ── Generate Quarto .qmd report ───────────────────────────────

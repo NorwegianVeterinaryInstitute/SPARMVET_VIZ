@@ -528,14 +528,25 @@ class SessionManager:
         return self._keep_recipe_snapshot(register, recipe_path, recipe_sha256)
 
     def _keep_recipe_snapshot(self, register: dict, recipe_path: Path | None, recipe_sha256: str) -> dict:
-        """S6: keep the copy of the recipe version `recipe_sha256` for this session when it has none (see `ensure_register`). Returns the register as it is now; never raises."""
-        if not (recipe_path and recipe_sha256) or sr.snapshot_record(register, recipe_sha256) is not None:
+        """S6: keep the copy of the recipe version `recipe_sha256` for this session when it has none (see `ensure_register`). Returns the register as it is now; never raises.
+
+        S9 defect fix: a record that exists is not enough. When its copy is missing or damaged (an imported session carries the record and not the file, S10; or the file was deleted outside
+        the app) and the recipe on disk is exactly the version the record names (`take` checks the hash), the copy is kept AGAIN and the register says so in an event. A recipe on disk that is
+        another version never replaces the copy of this one: it has its own record."""
+        if not (recipe_path and recipe_sha256):
+            return register
+        record = sr.snapshot_record(register, recipe_sha256)
+        unusable = recipe_snapshot.verify_record(self.store_root, record) if record is not None else None
+        if record is not None and unusable is None:
             return register
         from app.modules.error_notice import notice
         try:
             snapshot = recipe_snapshot.take(Path(recipe_path), recipe_sha256)
-            record = recipe_snapshot.keep(self.store_root, snapshot, register["data_analysis_recipe_id"], sr.now_iso())
-            register, _ = sr.update_register(self.root / register["session_id"], lambda reg: sr.note_snapshot(reg, record))
+            kept = recipe_snapshot.keep(self.store_root, snapshot, register["data_analysis_recipe_id"], sr.now_iso())
+            if record is None:
+                register, _ = sr.update_register(self.root / register["session_id"], lambda reg: sr.note_snapshot(reg, kept))
+            else:
+                register, _ = sr.update_register(self.root / register["session_id"], lambda reg: sr.replace_snapshot(reg, kept, unusable))
             self.write_store_index()
         except (recipe_snapshot.SnapshotError, OSError, sr.StaleRegister) as exc:
             self.snapshot_problem = notice(f"The app could not keep a copy of the recipe {register.get('data_analysis_recipe_id')} for this session ({exc})",

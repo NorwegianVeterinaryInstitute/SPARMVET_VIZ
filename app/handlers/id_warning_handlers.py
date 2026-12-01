@@ -50,7 +50,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
 
     def _status(state):
         read_version.get()
-        return read_status(state["folder"], state["recipe_id"], state["recipe_sha256"], state["data_batch_hash"])
+        return read_status(state["folder"], state.get("session_id"), state["recipe_sha256"], state["data_batch_hash"])
 
     @output
     @render.ui
@@ -75,7 +75,8 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
                 class_="spv-id-quiet", role="status")
         problem = click_problem.get()
         problem_text = problem[1] if problem and problem[0] == signature else (
-            "The log of the ids cannot be written, so your click cannot be kept." if run.outcome is not None and not run.outcome.written else None)
+            "The log of the ids cannot be written, so your click cannot be kept." if run.outcome is not None and not run.outcome.written else
+            ("No session is open for this recipe and data yet, so your click cannot be kept." if not state.get("session_id") else None))
         action = (ui.tags.a("Hide", href="#", class_="spv-id-link", onclick=_click("id_warning_hide") + " return false;") if status.read else
                   ui.tags.button(READ_BUTTON, type="button", id="id_warning_read", class_="btn btn-primary spv-id-button", onclick=_click("id_warning_read")))
         return ui.div(
@@ -113,7 +114,10 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         state = id_run_state.get()
         if not state:
             return
-        outcome = mark_read(state["folder"], state["recipe_id"], state["recipe_sha256"], state["data_batch_hash"])
+        if not state.get("session_id"):
+            click_problem.set((state["signature"], "No session is open for this recipe and data yet, so your click cannot be kept."))
+            return
+        outcome = mark_read(state["folder"], state["session_id"], state["recipe_id"], state["recipe_sha256"], state["data_batch_hash"])
         if outcome.written:
             click_problem.set(None)
             read_version.set(read_version.get() + 1)

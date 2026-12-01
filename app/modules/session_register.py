@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
 
 # @deps
-# provides: function:snapshot_record, function:note_snapshot, constant:EVENT_RECIPE_SNAPSHOT (S6: the kept copies of the recipe), function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:snapshot_record, function:note_snapshot, function:replace_snapshot, constant:EVENT_RECIPE_SNAPSHOT (S6: the kept copies of the recipe), function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
@@ -343,6 +343,19 @@ def note_snapshot(register: dict, record: Mapping, now: str | None = None) -> bo
     add_event(register, EVENT_RECIPE_SNAPSHOT, now, recipe_sha256=record.get("sha256"), files=record.get("files"),
               detail=f"kept by the app: the {record.get('files')} file(s) of the recipe {record.get('recipe_id')}")
     return True
+
+
+def replace_snapshot(register: dict, record: Mapping, reason: str, now: str | None = None) -> bool:
+    """Replace the record of the kept copy of the recipe version `record["sha256"]` by `record`, the copy kept AGAIN (its file was missing or damaged, `reason` says how, S9 defect fix).
+    Returns True when a record was replaced; False when the session has no record of that version (`note_snapshot` is the way to add one). The event says that the copy was kept again."""
+    snaps = register.get("recipe_snapshots") or []
+    for i, old in enumerate(snaps):
+        if isinstance(old, Mapping) and old.get("sha256") == record.get("sha256"):
+            snaps[i] = dict(record)
+            add_event(register, EVENT_RECIPE_SNAPSHOT, now, recipe_sha256=record.get("sha256"), files=record.get("files"),
+                      detail=f"kept again by the app: the {record.get('files')} file(s) of the recipe {record.get('recipe_id')}; the earlier copy was not usable ({reason})")
+            return True
+    return False
 
 
 def start_audit(register: dict, now: str | None = None, name: str | None = None) -> dict:

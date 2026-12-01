@@ -26,6 +26,7 @@ from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, quiet
 from utils.id_completion import added_line_words, starting_meaning
 from utils.id_log import AUTOMATIC, log_path, read_log
 
+SID = "s_20261124T100000_abc123"
 WHEN = "2026-11-24T10:00:00+01:00"
 
 
@@ -40,14 +41,14 @@ def run_of(tmp_path, tables, metadata=None, user=None):
     orchestrator, recipe = world(tmp_path, tables, metadata=metadata)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
     folder = user or tmp_path / "user"
-    return quiet(run_id_checks, orchestrator, "w", recipe, keys, folder, WHEN), keys, folder
+    return quiet(run_id_checks, orchestrator, "w", recipe, keys, folder, WHEN, session_id=SID), keys, folder
 
 
 def demo_run(tmp_path):
     orchestrator = DataOrchestrator(PIPELINES, ROOT)
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
-    return quiet(run_id_checks, orchestrator, DEMO, loaded.raw, keys, tmp_path, WHEN), keys
+    return quiet(run_id_checks, orchestrator, DEMO, loaded.raw, keys, tmp_path, WHEN, session_id=SID), keys
 
 
 # -- the lines -----------------------------------------------------------------------------
@@ -87,7 +88,7 @@ def test_a_table_that_cannot_be_read_gives_the_line_that_the_checks_failed(tmp_p
     orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s2"]})
     (tmp_path / "data" / "B.tsv").unlink()
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
-    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN)
+    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN, session_id=SID)
     (line,) = warning_lines(run)
     assert line.startswith("The checks of the ids could not be made") and has_warning(run)
 
@@ -103,7 +104,7 @@ def test_a_log_that_could_not_be_written_is_a_line_of_the_warning_and_the_place_
 def test_the_place_text_names_the_log_file_and_says_every_export_holds_it(tmp_path):
     run, _, folder = run_of(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     text = log_place_text(run)
-    assert str(log_path(id_log_folder(folder), "w")) in text and "Every export holds it (id_log.yaml)" in text
+    assert str(log_path(id_log_folder(folder), SID)) in text and "Every export holds it (id_log.yaml)" in text
 
 
 # -- the read state ------------------------------------------------------------------------
@@ -112,12 +113,12 @@ def test_a_click_is_written_in_the_log_with_the_date_and_no_person_and_is_read_b
     run, keys, folder = run_of(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     log_folder = id_log_folder(folder)
     sha, batch = keys.data_analysis_recipe_sha256, keys.data_batch_hash
-    assert read_status(log_folder, "w", sha, batch) == ReadStatus(False)
-    outcome = mark_read(log_folder, "w", sha, batch, when=WHEN)
+    assert read_status(log_folder, SID, sha, batch) == ReadStatus(False)
+    outcome = mark_read(log_folder, SID, "w", sha, batch, when=WHEN)
     assert outcome.written
-    status = read_status(log_folder, "w", sha, batch)
+    status = read_status(log_folder, SID, sha, batch)
     assert status.read and status.when == WHEN and status.who == READ_IN_APP
-    entry = read_log(log_path(log_folder, "w"))["entries"][-1]
+    entry = read_log(log_path(log_folder, SID))["entries"][-1]
     assert entry["kind"] == "read" and entry["who"] == READ_IN_APP and entry["who"] != AUTOMATIC
     assert quiet_line(status) == "Id warnings read on 2026-11-24."
 
@@ -125,35 +126,35 @@ def test_a_click_is_written_in_the_log_with_the_date_and_no_person_and_is_read_b
 def test_a_click_for_one_data_batch_or_one_recipe_does_not_count_for_another(tmp_path):
     _, keys, folder = run_of(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     log_folder = id_log_folder(folder)
-    mark_read(log_folder, "w", keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
-    assert not read_status(log_folder, "w", keys.data_analysis_recipe_sha256, "another-batch").read, "new data: red again"
-    assert not read_status(log_folder, "w", "another-recipe", keys.data_batch_hash).read, "changed recipe: red again"
-    assert not read_status(log_folder, "other", keys.data_analysis_recipe_sha256, keys.data_batch_hash).read
+    mark_read(log_folder, SID, "w", keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
+    assert not read_status(log_folder, SID, keys.data_analysis_recipe_sha256, "another-batch").read, "new data: red again"
+    assert not read_status(log_folder, SID, "another-recipe", keys.data_batch_hash).read, "changed recipe: red again"
+    assert not read_status(log_folder, "s_other", keys.data_analysis_recipe_sha256, keys.data_batch_hash).read
 
 
 def test_the_last_click_is_the_one_shown_and_an_earlier_one_stays_in_the_log(tmp_path):
     _, keys, folder = run_of(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     log_folder, sha, batch = id_log_folder(folder), keys.data_analysis_recipe_sha256, keys.data_batch_hash
-    mark_read(log_folder, "w", sha, batch, when="2026-11-24T09:00:00+01:00")
-    mark_read(log_folder, "w", sha, batch, when="2026-11-25T09:00:00+01:00")
-    assert read_status(log_folder, "w", sha, batch).when.startswith("2026-11-25")
-    assert [e["kind"] for e in read_log(log_path(log_folder, "w"))["entries"]] == ["checks", "read", "read"]
+    mark_read(log_folder, SID, "w", sha, batch, when="2026-11-24T09:00:00+01:00")
+    mark_read(log_folder, SID, "w", sha, batch, when="2026-11-25T09:00:00+01:00")
+    assert read_status(log_folder, SID, sha, batch).when.startswith("2026-11-25")
+    assert [e["kind"] for e in read_log(log_path(log_folder, SID))["entries"]] == ["checks", "read", "read"]
 
 
 def test_a_click_that_cannot_be_written_says_why_and_never_raises(tmp_path):
     blocker = tmp_path / "not_a_folder"
     blocker.write_text("x")
-    outcome = quiet(mark_read, id_log_folder(blocker), "w", "a", "b")
+    outcome = quiet(mark_read, id_log_folder(blocker), SID, "w", "a", "b")
     assert not outcome.written and outcome.problem and "could not be written" in outcome.problem
 
 
 def test_a_log_file_that_cannot_be_read_means_not_read(tmp_path):
     folder = id_log_folder(tmp_path)
     folder.mkdir(parents=True)
-    log_path(folder, "w").write_text("format: 9\nentries: []\n")
-    assert read_status(folder, "w", "a", "b") == ReadStatus(False)
-    log_path(folder, "w").write_text("entries: [unclosed\n")
-    assert read_status(folder, "w", "a", "b") == ReadStatus(False)
+    log_path(folder, SID).write_text("format: 9\nentries: []\n")
+    assert read_status(folder, SID, "a", "b") == ReadStatus(False)
+    log_path(folder, SID).write_text("entries: [unclosed\n")
+    assert read_status(folder, SID, "a", "b") == ReadStatus(False)
 
 
 # -- the export ----------------------------------------------------------------------------
@@ -167,8 +168,8 @@ def test_the_export_says_the_log_is_automatic_with_no_user_when_nobody_clicked(t
 
 def test_the_export_says_the_warning_was_read_in_the_app_after_a_click(tmp_path):
     run, keys = demo_run(tmp_path)
-    mark_read(id_log_folder(tmp_path), DEMO, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
-    status = read_status(id_log_folder(tmp_path), DEMO, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
+    mark_read(id_log_folder(tmp_path), SID, DEMO, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
+    status = read_status(id_log_folder(tmp_path), SID, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
     text = "\n".join(export_sentences(run, status))
     assert "read in the app on 2026-11-24" in text and AUTOMATIC not in text
 
@@ -183,7 +184,7 @@ def test_the_export_has_no_sentence_when_no_table_takes_part_and_names_a_failed_
     orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s2"]})
     (tmp_path / "data" / "B.tsv").unlink()
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
-    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN)
+    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN, session_id=SID)
     assert any("could not be made" in s for s in export_sentences(run, ReadStatus(False)))
 
 
@@ -255,3 +256,64 @@ def test_the_export_says_the_ids_were_not_equal_only_when_they_really_differ(tmp
 def test_the_title_of_the_warning_is_true_when_the_only_finding_is_the_log():
     from app.handlers.id_warning_handlers import LOG_TITLE, TITLE
     assert LOG_TITLE == "The log of the ids could not be written." and TITLE != LOG_TITLE
+
+
+# -- S9: the log is written when the session of this recipe and data is known ----------------
+
+def _opened_with_a_session(tmp_path, monkeypatch, home):
+    from shiny import reactive
+    from app.tests.test_opening_handler import Opening
+    from app.tests.test_tier3_reader import Tier3World
+    world_ = Tier3World(tmp_path)
+    state = reactive.Value(None)
+    home_state = reactive.Value(home)
+    opening = Opening(world_, monkeypatch, id_run_state=state, home_state=home_state)
+    opening.run()
+    return world_, opening, state, home_state
+
+
+def _log_of(world_, sid):
+    return log_path(id_log_folder(world_.root / "user"), sid)
+
+
+def test_the_entry_is_written_into_the_log_of_the_session_once_the_view_is_on_the_session_of_this_recipe_and_data(tmp_path, monkeypatch):
+    """MUTATION S9-M3: an effect that writes whatever session the view is on (no check of the hashes) puts the entry of this recipe into the log of another recipe's session."""
+    from shiny import reactive
+    world_, opening, state, home_state = _opened_with_a_session(tmp_path, monkeypatch, {})
+    keys = world_.orch.compute_data_analysis_recipe_keys("tiny")
+    with reactive.isolate():
+        assert state.get()["session_id"] is None
+    opening.write_id_log()
+    assert not _log_of(world_, SID).exists(), "no session known yet: nothing written, no file invented"
+    with reactive.isolate():
+        home_state.set({"session_id": "s_other_recipe", "data_analysis_recipe_sha256": "not-this-recipe", "data_batch_hash": keys.data_batch_hash})
+    opening.write_id_log()
+    assert not _log_of(world_, "s_other_recipe").exists(), "the view is still on the session of another recipe"
+    with reactive.isolate():
+        home_state.set({"session_id": SID, "data_analysis_recipe_sha256": keys.data_analysis_recipe_sha256, "data_batch_hash": keys.data_batch_hash})
+    opening.write_id_log()
+    entries = read_log(_log_of(world_, SID))["entries"]
+    assert [e["kind"] for e in entries] == ["checks"] and entries[0]["session"] == SID and entries[0]["recipe"] == "tiny"
+    with reactive.isolate():
+        written = state.get()
+        assert written["session_id"] == SID and written["run"].outcome.written
+    opening.write_id_log()
+    with reactive.isolate():
+        assert state.get() is written, "the same session and state again: nothing is written again (R3)"
+    assert len(read_log(_log_of(world_, SID))["entries"]) == 1
+
+
+def test_a_new_session_on_the_same_data_gets_its_own_log_and_the_old_one_is_left_as_it_was(tmp_path, monkeypatch):
+    from shiny import reactive
+    world_, opening, state, home_state = _opened_with_a_session(tmp_path, monkeypatch, {})
+    keys = world_.orch.compute_data_analysis_recipe_keys("tiny")
+    for sid in (SID, "s_20261201T120000_second"):
+        with reactive.isolate():
+            home_state.set({"session_id": sid, "data_analysis_recipe_sha256": keys.data_analysis_recipe_sha256, "data_batch_hash": keys.data_batch_hash})
+        opening.write_id_log()
+    assert _log_of(world_, SID).exists() and _log_of(world_, "s_20261201T120000_second").exists()
+
+
+def test_a_click_before_the_session_is_known_is_refused_in_words_and_nothing_is_written(tmp_path):
+    from app.modules.id_warning import read_status as rs
+    assert rs(id_log_folder(tmp_path), None, "a", "b") == ReadStatus(False) and rs(id_log_folder(tmp_path), "", "a", "b") == ReadStatus(False)

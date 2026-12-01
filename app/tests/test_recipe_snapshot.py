@@ -397,3 +397,74 @@ def test_a_recipe_that_cannot_be_compared_is_said_not_guessed(tmp_path):
     assert "cannot be compared" in text
     assert rs.recipe_notice({"recipe_snapshots": [record]}, sha, sha, path, manager.store_root) is None
     assert rs.recipe_notice({"recipe_snapshots": [record]}, "", "b" * 64, path, manager.store_root) is None, "a missing key is told by the handler's own 'not compared' sentence"
+
+
+# -- S9 defect fix: a record whose copy is gone is kept again when the recipe on disk is that exact version ----------------
+
+def _with_copy(tmp_path):
+    path = _recipe(tmp_path / "recipes")
+    manager, files = _manager(tmp_path), data_files(tmp_path / "data")
+    register = manager.ensure_register(DEMO, _hash(path), files, recipe_path=path)
+    return path, manager, files, register
+
+
+def test_a_record_whose_copy_file_is_missing_is_kept_again_for_the_same_recipe_version(tmp_path):
+    path, manager, files, register = _with_copy(tmp_path)
+    [record] = register["recipe_snapshots"]
+    data_store.path_of(manager.store_root, record["store_path"]).unlink()
+    assert rs.verify_record(manager.store_root, record) is not None
+    again = manager.ensure_register(DEMO, _hash(path), files, prefer=register["session_id"], recipe_path=path)
+    [new] = again["recipe_snapshots"]                                           # still one record for the version, not two
+    assert new["sha256"] == record["sha256"] and rs.verify_record(manager.store_root, new) is None     # MUTATION S9-M1 (return when a record exists) fails here
+    last = again["events"][-1]
+    assert last["kind"] == sr.EVENT_RECIPE_SNAPSHOT and "kept again" in last["detail"] and "no longer in the app's data folder" in last["detail"]
+
+
+def test_a_copy_changed_outside_the_app_is_replaced_by_a_good_one_for_the_same_version(tmp_path):
+    path, manager, files, register = _with_copy(tmp_path)
+    [record] = register["recipe_snapshots"]
+    data_store.path_of(manager.store_root, record["store_path"]).write_bytes(b"{}")
+    again = manager.ensure_register(DEMO, _hash(path), files, prefer=register["session_id"], recipe_path=path)
+    assert rs.verify_record(manager.store_root, again["recipe_snapshots"][0]) is None
+    assert "changed outside the app" in again["events"][-1]["detail"]
+
+
+def test_a_usable_copy_is_not_kept_again_and_no_event_is_added(tmp_path):
+    path, manager, files, register = _with_copy(tmp_path)
+    again = manager.ensure_register(DEMO, _hash(path), files, prefer=register["session_id"], recipe_path=path)
+    assert again["events"] == register["events"] and again["recipe_snapshots"] == register["recipe_snapshots"]
+
+
+def test_an_imported_session_gets_its_recipe_copy_when_the_same_recipe_is_opened(tmp_path):
+    path, source, files, register = _with_copy(tmp_path)
+    zip_bytes = source.export_session_zip(register["session_id"])
+    target = SessionManager(tmp_path / "other" / "user")
+    from app.modules.session_manager import SessionImportLimits
+    sid = target.import_session_zip(zip_bytes, limits=SessionImportLimits(max_zip_bytes=10**8, max_unpacked_bytes=10**9, where="the test"))
+    [record] = target.read_register(sid)["recipe_snapshots"]
+    assert rs.verify_record(target.store_root, record) is not None              # the zip carries no copy (S10)
+    after = target.ensure_register(DEMO, _hash(path), files, prefer=sid, recipe_path=path)
+    assert after["session_id"] == sid and rs.verify_record(target.store_root, after["recipe_snapshots"][0]) is None
+
+
+def test_a_different_recipe_on_disk_gives_no_false_copy_of_the_missing_version(tmp_path):
+    path, manager, files, register = _with_copy(tmp_path)
+    [old] = register["recipe_snapshots"]
+    data_store.path_of(manager.store_root, old["store_path"]).unlink()
+    _edit(path)
+    new_sha = _hash(path)
+    again = manager.ensure_register(DEMO, new_sha, files, prefer=register["session_id"], recipe_path=path)
+    by_sha = {r["sha256"]: r for r in again["recipe_snapshots"]}
+    assert set(by_sha) == {old["sha256"], new_sha}
+    assert rs.verify_record(manager.store_root, by_sha[new_sha]) is None
+    assert rs.verify_record(manager.store_root, by_sha[old["sha256"]]) is not None      # the old version stays honestly missing: the edited files are NOT kept under its name
+
+
+def test_a_recipe_edited_while_a_missing_copy_is_kept_again_is_not_kept(tmp_path):
+    path, manager, files, register = _with_copy(tmp_path)
+    [old] = register["recipe_snapshots"]
+    data_store.path_of(manager.store_root, old["store_path"]).unlink()
+    _edit(path)
+    clear_data_analysis_recipe_cache()
+    again = manager.ensure_register(DEMO, old["sha256"], files, prefer=register["session_id"], recipe_path=path)      # the hash the session records, the files are another version
+    assert rs.verify_record(manager.store_root, again["recipe_snapshots"][0]) is not None and manager.snapshot_problem

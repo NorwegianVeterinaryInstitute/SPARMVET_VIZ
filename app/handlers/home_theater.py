@@ -3243,6 +3243,7 @@ def define_server(input, output, session, *,
             notify=_notify,
             shown_recipe=shown_recipe,
             id_run_state=id_run_state,
+            home_state=home_state,
         )
     define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, id_run_state=id_run_state)
 

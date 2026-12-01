@@ -28,7 +28,7 @@ from shiny import reactive, ui
 from app.modules.recipe_start import recipe_choice
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice
-from app.modules.id_check_run import id_log_folder, run_id_checks
+from app.modules.id_check_run import id_log_folder, run_id_checks, write_id_log
 from app.modules.opening_build import build_plan, draw_plot_proof, opening_signature, progress_text, run_opening
 
 
@@ -80,7 +80,7 @@ def opening_waits(state: dict, available, recipe_id, signature) -> bool:
 
 
 def define_server(input, output, session, *, bootloader, orchestrator, viz_factory, safe_input, view_keys, recipe_gate_version, opening_state,
-                  notify, proven: ProvenDrawings | None = None, shown_recipe=None, id_run_state=None):
+                  notify, proven: ProvenDrawings | None = None, shown_recipe=None, id_run_state=None, home_state=None):
     """Registers the effect that opens the recipe HOME shows.
 
     `view_keys`: HOME's calc of the keys of the open recipe (computed once per project state). `recipe_gate_version`: server.py's shared value, read by
@@ -89,7 +89,8 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
     `reactive.Value` of the recipe HOME shows in this session (server.py); the effect writes the recipe it opens before it builds, so that the gate follower
     can name it on the first screen, when the selector value has not reached the server.
     `id_run_state`: the `reactive.Value` that holds what the checks of the ids found for the recipe HOME shows (read by `id_warning_handlers`, the red warning);
-    this effect writes it, with an equality guard, once per opening."""
+    this effect writes it, with an equality guard, once per opening. `home_state`: HOME's state, read by the effect that writes the log of the ids
+    into the log of the session the view is on (S9: the log is per session; the session is known only after HOME's provenance sync has run)."""
     memory = proven if proven is not None else PROVEN
 
     @reactive.Effect
@@ -161,10 +162,29 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
                 memory.add(signature)
         # The three checks of the ids and their log (D-0581, D-0582): written automatically, warnings only, never a refusal and never a stop. What they found is
         # handed to the warning of HOME (`id_warning_handlers`, the red warning and its button "I have read this"); the log is in the user folder and in the export.
+        # The log is per session (S9): the checks are made here, the entry is written by `_write_id_log` below when the session of this recipe and data is known.
         id_run = run_id_checks(orchestrator, recipe_id, loaded.raw, keys, bootloader.get_location("user_data"))
         if id_run_state is not None:
             with reactive.isolate():
                 if (id_run_state.get() or {}).get("signature") != signature:   # idempotent guard (section 14, R3)
                     id_run_state.set({"signature": signature, "recipe_id": recipe_id, "recipe_sha256": keys.data_analysis_recipe_sha256,
-                                      "data_batch_hash": keys.data_batch_hash, "folder": id_log_folder(bootloader.get_location("user_data")), "run": id_run})
+                                      "data_batch_hash": keys.data_batch_hash, "folder": id_log_folder(bootloader.get_location("user_data")), "session_id": None, "run": id_run})
         opening_state.set({"signature": signature, "status": status, "problems": list(result.problems) if result is not None else []})
+
+    @reactive.Effect
+    def _write_id_log():
+        """S9: write the entry of the checks into the log of the session the view is on, as soon as HOME's provenance sync has moved the view to the session of THIS recipe and data
+        (its recipe hash and data hash are the ones the checks were made on). Until then nothing is written; the state keeps `session_id` None and the warning says a click cannot be kept.
+        Written once per session and state (the equality guard, section 14 R3); a new session on the same data (the old one deleted) writes again."""
+        if id_run_state is None or home_state is None:
+            return
+        state = id_run_state.get()
+        cur = home_state.get()
+        sid = cur.get("session_id") or ""
+        if not state or not sid or state.get("session_id") == sid:
+            return
+        if cur.get("data_analysis_recipe_sha256") != state["recipe_sha256"] or cur.get("data_batch_hash") != state["data_batch_hash"]:
+            return      # the view is still on the session of another recipe or other data
+        with reactive.isolate():
+            run = write_id_log(state["run"], state["recipe_id"], state["recipe_sha256"], state["data_batch_hash"], bootloader.get_location("user_data"), sid)
+            id_run_state.set({**state, "session_id": sid, "run": run})

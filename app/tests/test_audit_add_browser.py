@@ -71,6 +71,7 @@ def reason_box(page: Page):
 
 def remove_every_step(page: Page) -> None:
     for _ in range(5):
+        wait_shiny(page)    # a click while Shiny is busy can land on the busy overlay or on a card that is drawn again (found 2026-12-01 in a run of the whole file)
         buttons = page.locator("[id^='t3_delete_']")
         if not buttons.count():
             return
@@ -298,6 +299,9 @@ def test_a_tier_the_user_folded_in_the_right_panel_stays_folded_when_the_panel_i
     expect(button("T1")).not_to_have_class(re.compile(r"\bcollapsed\b"))
     button("T1").click()
     expect(button("T1")).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
+    # Bootstrap sets `collapsed` when the fold starts; the accordion tells the server which panels are open only when the fold has ended (the event `hidden.bs.collapse`). Wait for that end,
+    # else the click on Show below can reach the server before the fold does and the panel is drawn from the old answer (found 2026-12-01: 2 runs of 4 failed on this race).
+    expect(item("T1").locator(".accordion-collapse")).not_to_have_class(re.compile(r"\b(collapsing|show)\b"), timeout=10_000)
     wait_shiny(page)
     show_place(page, "T2:ResFinder", keep_chosen=False)                          # another item: the panel is drawn again, with Tier 1 and Tier 2 of the table
     expect(item("T2")).to_be_attached(timeout=30_000)

@@ -1,8 +1,8 @@
 {
-  "key": "cb7a6b74edff33d498c2f1c9f7c2b552082d2f8414a98eaf9fa24fdb67c98deb",
+  "key": "de21261ec724d391db2dfd18b95dc746ba51390a494090f1a30a5d24cbc30566",
   "parts": {
     "data": "de6b7b0e9f2fc4dec29d51a5e837e594813f5d75f5e98fdb5ce85510ff140838",
     "plotnine": "0.15.4",
-    "recipe": "da76787aaad6d66af3d646d98da568ef9eae35a57175b549c5b5e357d0b960c2"
+    "recipe": "d05a5e18845b8ae9b2dbb971f6d6f3f4055c75e7f407bd6bf498f758e515d196"
   }
 }

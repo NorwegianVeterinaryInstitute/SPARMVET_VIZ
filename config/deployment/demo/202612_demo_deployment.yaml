@@ -25,8 +25,8 @@
 #     upload being OFF unless the deployment declares it (D-0439, D-0440). Today the upload is
 #     governed by the app features flags (import_helper_enabled, data_ingestion_enabled).
 #   - the write test at start and its switch (D-0440).
-#   - locations.logs, the place of the audit log.
-#   - the store of uploaded files by hash.
+#   - the audit log itself. The logs always live in the app folder (SPARMVET-VIZ_APP/logs, D-0894);
+#     there is no locations.logs key.
 #   - a recipe without its data is REJECTED at start by the data check, until the split of the
 #     checks is built.
 #   - which data is analysed is the user's (D-0434): the app does not decide it.

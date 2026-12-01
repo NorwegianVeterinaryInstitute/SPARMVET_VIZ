@@ -216,7 +216,7 @@ The key `cache` is required and resolved but **read by no code** (`libs/connecto
 | **S10** | **Export, import, bundle.** The register ids and versions in the bundle; the session zip (register and saves, no data bytes); session import; bundle import writes a session (done in S1 in its first form); `ExportFieldsStore` keyed by the session id (done in S1). | 2 | S1 | design |
 | **S11** | **The maintenance panel** (LATER): the sortable list (oldest, biggest), the suggestion, multi-select delete with the confirmation. | 2 | S3, S5 | later |
 | **S12** | **What the register replaces is removed; the records follow.** `debug_session_flow.py`, docs, the UML and ADR sync, the limits page. (`compute_session_key` and `restore_t1t2` were removed in S1.) | 1 | the others | design |
-| (other) | The audit log (`who` input, D-0677, `locations.logs`) and the recipes of section 5g (OWN-RECIPES-TWO-PLACES) are separate jobs with their own pages. | - | - | elsewhere |
+| (other) | The audit log (`who` input, D-0677; its folder is in the app folder, no `locations.logs` setting, D-0894) and the recipes of section 5g (OWN-RECIPES-TWO-PLACES) are separate jobs with their own pages. | - | - | elsewhere |
 
 **Order:** S1, S2, then S3 and S4 (independent), S5, then S6, S7, S8, S9, S10, S12; S11 later. S1 is the one that closes the silent mixing; S5 is the one that brings the data back. **Shaping S1 for the store** (done): the register records, per main data file, the hash, the original name, the date, the size and a `stored` flag (false until S5); `ensure_register` is what the orchestrator will ask ("which session is open") and `SessionManager.root` is the one base directory.
 

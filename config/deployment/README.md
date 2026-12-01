@@ -55,7 +55,7 @@ The key `cache` is removed (D-0731): a deployment file that lists it is refused 
 PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/demo/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000
 ```
 
-Not built yet: the key for the place that receives the browser upload and the upload off unless declared (D-0439, D-0440), the write test at start, `locations.logs` (it does not fit under the app folder as built: see the design page), the store of uploads by hash. Until the store is built an upload overwrites the data file at the recipe's own `source.path`: a recipe of the owner should declare its data path under `USER_DIRECTORY/`, not under `assets/test_data/`. A recipe whose data is missing is rejected at start. Its test: `app/tests/test_demo_deployment_file.py`.
+Not built yet: the key for the place that receives the browser upload and the upload off unless declared (D-0439, D-0440), the write test at start. There is no `locations.logs` key: the logs always live in the app folder (D-0894). The store of uploads is built (session slice S5, D-0720, D-0746): an upload is copied into the app's store, and neither the user's file nor the recipe's file at its `source.path` is written. A recipe of the owner should still declare its data path under `USER_DIRECTORY/`, not under `assets/test_data/`. A recipe whose data is missing is rejected at start. Its test: `app/tests/test_demo_deployment_file.py`.
 
 ## Branding and the name of a deployment
 

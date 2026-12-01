@@ -6,7 +6,7 @@ from typing import Dict, Any, List
 # Explicit imports to ensure registration occurs
 from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
-    _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, resolve_plot_config, spec_key_names, unknown_spec_keys)
+    _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
 from utils.random_layers import is_random_layer, is_seed_value, position_of
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.checked_plot import (
@@ -183,8 +183,9 @@ class VizFactory:
         Uses the five-tier plot config cascade (VIZFAC-PLOT-CASCADE-1):
         L5 (T3 aesthetic_override) > L4 (spec) > L3 (optimisation) >
         L2 (plot_defaults) > L1 (built-ins). Delegation to resolve_plot_config()
-        is the single merge point — _standardize_config and _auto_adjust_axis_labels
-        are no longer called from this path (VIZFAC-RENDER-WIRE-1).
+        is the single merge point — _standardize_config and the old axis-label method
+        are no longer called from this path (VIZFAC-RENDER-WIRE-1); the axis text is
+        set by compute_optimisation_layer (plot_config_resolver.py).
 
         aesthetic_override : dict | None
             T3 L5 overrides for this specific plot (fill_color, fill_palette,
@@ -336,6 +337,14 @@ class VizFactory:
                 raise explain_build_failure(plot_id, p, step, exc) from exc
             context.steps.append(step)
             return out
+
+        # 6b. The default titles (D-0892): the column name with its underscores written as spaces, for each mapped aesthetic that has
+        # an axis or legend title. Applied before every layer, so any title the author writes (a labs layer, a scale name, the spec's
+        # labels) comes after it and wins. Tick values and facet labels are data and are not touched.
+        titles = default_titles(mapping_spec)
+        if titles:
+            from plotnine import labs
+            p = apply(p, Step("default_titles", titles, lambda q, params: q + labs(**params), label="the default titles"))
 
         # 7. Apply resolved layers sequentially. The element_text layers (axis-text overrides, L3 and above) go last.
         deferred: list = []

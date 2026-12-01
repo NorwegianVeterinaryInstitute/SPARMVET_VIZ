@@ -122,7 +122,7 @@ Both filter paths (this one + `_apply_filter_rows` in `home_theater.py`) impleme
 
 ## Auto Axis Label Adjustment (IU-7, 2026-04-23)
 
-`VizFactory._auto_adjust_axis_labels(p, df_collected, x_col, y_col)` is applied automatically at the end of every `render()` call unless the data analysis recipe already has an explicit `element_text` layer targeting that axis.
+The axis text is adjusted automatically in every `render()` call, by the L3 optimisation layer (`compute_optimisation_layer` in `plot_config_resolver.py`, which gives `element_text` layers for `axis_text_x` and `axis_text_y`), unless the data analysis recipe already has an explicit `element_text` layer targeting that axis (a higher tier wins). It changes only the size, rotation and alignment of the tick text, never a title or a value.
 
 **X-axis rules (categorical only — numeric/datetime left untouched):**
 
@@ -133,7 +133,7 @@ Both filter paths (this one + `_apply_filter_rows` in `home_theater.py`) impleme
 | `n_unique > 12` (short labels) | size 8, no rotation |
 | `n_unique > 6` (short labels) | size 9, no rotation |
 
-**Y-axis rules (categorical only):**
+**Y-axis rules (a categorical axis by the length and number of its labels, a numeric axis by the number of distinct values):**
 
 | Condition | Result |
 |-----------|--------|
@@ -141,6 +141,15 @@ Both filter paths (this one + `_apply_filter_rows` in `home_theater.py`) impleme
 | `n_unique > 12` or `max_len > 12` | size 8 |
 
 To suppress auto-adjustment for a specific axis, add an `element_text` layer targeting `axis_text_x` or `axis_text_y` in the data analysis recipe — the auto-adjuster skips axes already addressed by the data analysis recipe.
+
+## Default axis and legend titles (D-0892)
+
+When a plot has no title written for an axis or a legend, the title shown is the column name with its underscores written as spaces (`mean_resistance` is shown as "mean resistance"). The rule is `default_titles` in `plot_config_resolver.py`, applied by `VizFactory.render` before every layer, for the aesthetics `x`, `y`, `color`, `fill`, `size`, `shape`, `alpha`, `linetype` and `stroke`:
+
+- Only TITLES change. Tick values, legend entries and facet labels are data (ids, gene names, species) and keep their underscores; the column names of the data are never touched.
+- A title the author writes always wins: a `labs`, `xlab`, `ylab` or `ggtitle` layer, a scale `name`, a guide `title`, the spec's `labels` block.
+- A column with no underscore in its name is shown as plotnine shows it (its name); no title is added.
+- The title is no longer equal to the column name: say so to a user who looks for the column. Tests: `libs/viz_factory/tests/test_default_titles.py`.
 
 ## Aesthetic Validation Gate (ADR-034)
 

@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
-from app.modules.lineage_view import DX, TOP, around_ids, column_headings, graph_labels, layout, node_detail, view_data
+from app.modules.lineage_view import DX, TOP, around_ids, column_headings, graph_labels, layout, node_detail, tier_class, view_data
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from utils.lineage_data import lineage_of
@@ -79,15 +79,18 @@ def world():
 def test_the_demo_has_one_dot_and_one_line_for_every_node_and_the_map_is_sound(world):
     lin, data = world
     ids = [n["id"] for n in data["nodes"]]
-    assert len(ids) == 56 and len(set(ids)) == 56 and ids == [n.id for n in lin.nodes]   # 51 until RECIPES-CONSOLIDATE-ST22 (2026-11-29): -1 Detailed_summary, +3 tables (PlasmidFinder, its join, the look-up AMR_phenotype_reference), +3 plots
-    assert len(data["groups"]) == 6 and sum(len(g["nodes"]) for g in data["groups"]) == 56, "every node is in the list once, under its independent graph"
+    lineage_ids = [i for i in ids if not i.startswith(("DS:", "FIG:"))]
+    assert len(lineage_ids) == 56 and lineage_ids == [n.id for n in lin.nodes]   # 51 until RECIPES-CONSOLIDATE-ST22 (2026-11-29): -1 Detailed_summary, +3 tables (PlasmidFinder, its join, the look-up AMR_phenotype_reference), +3 plots
+    n_plots = sum(n.kind == "T3" for n in lin.nodes)
+    assert len(ids) == len(set(ids)) == 56 + len(lin.sources) + n_plots, "the lineage nodes, a source file for each original table but the metadata and a figure for each plot"
+    assert len(data["groups"]) == 6 and sum(len(g["nodes"]) for g in data["groups"]) == len(ids), "every node is in the list once, under its independent graph"
     pos = {i: tuple(p) for i, p in data["layouts"][""].items()}
     assert set(pos) == set(ids) and _no_shared_position(pos)
     for parent, child in data["edges"]:
         assert pos[parent][0] < pos[child][0], (parent, child)
     w, h = data["sizes"][""]
     assert all(0 <= x <= w and 0 <= y <= h for x, y in pos.values())
-    assert not any(n["name"] == data["metadata_table"] or n["id"].startswith("DS:") for n in data["nodes"]), "the metadata and the files are not drawn"
+    assert not any(n["name"] == data["metadata_table"] for n in data["nodes"]), "the metadata is not drawn, not even as its own source file"
 
 
 def test_the_words_of_the_nodes(world):
@@ -96,9 +99,10 @@ def test_the_words_of_the_nodes(world):
     assert sum(n["meta"] for n in data["nodes"]) == 12 and by["T1:ST22_Anchor"]["line"].endswith("[+ meta]") and "[+ meta]" not in by["T1:ResFinder"]["line"]
     leaves = sorted(n["name"] for n in data["nodes"] if n["no_plot"])
     assert leaves == sorted(["Quality_metrics", "FastP_with_metadata", "Bracken_with_metadata", "AR1_MLST_Serotype_Virulence"])
-    assert Counter(n["cls"] for n in data["nodes"]) == {"tier1": 25, "tier2": 7, "result": 24}   # 24 = 20 plots + 4 tables no plot reads (it was 17 + 6)
+    n_synthetic = len(lin.sources) + sum(n.kind == "T3" for n in lin.nodes)
+    assert Counter(n["cls"] for n in data["nodes"]) == {"place": 56, "viewonly": n_synthetic}, "every lineage node of the demo is a place (green); the source files and the figures are grey; none is red"
     plot = next(n for n in data["nodes"] if n["kind"] == "T3")
-    assert plot["choosable"] and plot["built_from"] == [] and plot["line"].endswith(": Result data, T3")
+    assert plot["choosable"] and plot["built_from"] == [f"FIG:{plot['name']}"] and plot["line"].endswith(": Result data, T3") and plot["shape"] == "square"
     assert all(n["line"] and n["detail"] and n["shown"] for n in data["nodes"])
 
 
@@ -116,10 +120,11 @@ def test_a_place_that_can_be_chosen_says_what_is_built_from_it_and_the_steps_to_
 def test_a_tier2_no_plot_reads_cannot_be_chosen_and_says_why(world):
     lin, data = world
     blocked = [n for n in lin.nodes if not n.choosable]
+    assert all(tier_class(n) == "viewonly" for n in blocked), "a tier 2 no plot reads is grey (PROVISIONAL: not a place, not viewable)"
     for n in blocked:
         shown = next(x for x in data["nodes"] if x["id"] == n.id)
         assert "Cannot be chosen:" in "\n".join(shown["detail"]) and shown["reason"] and shown["id"] not in data["layouts"]
-    assert set(data["layouts"]) == {""} | {n.id for n in lin.nodes if n.choosable}
+    assert set(data["layouts"]) == {""} | {n.id for n in lin.nodes if n.choosable}, "a source file and a figure have no layout of their own"
 
 
 def test_around_my_selection_keeps_the_lineage_back_and_forward_and_has_its_own_compact_layout(world):
@@ -129,6 +134,8 @@ def test_around_my_selection_keeps_the_lineage_back_and_forward_and_has_its_own_
     back = {p for p, c in lin.edges if c == place}
     assert place in keep and set(lin.reach[place].built_from) <= set(keep)
     assert keep == [n.id for n in lin.nodes if n.id in set(keep)], "graph order"
+    shown = next(n for n in data["nodes"] if n["id"] == place)["around"]
+    assert "DS:ResFinder" in shown and f"FIG:amr_heatmap" in shown, "around a place the source file back of it and the figures of the plots built from it are kept"
     # the parents of every shown node (except the place's own parents, none here) are shown: ancestors are complete
     for plot in [n for n in lin.nodes if n.kind == "T3"]:
         keep_plot = set(around_ids(lin, plot.id))
@@ -137,9 +144,9 @@ def test_around_my_selection_keeps_the_lineage_back_and_forward_and_has_its_own_
             if c in keep_plot and (c == plot.id or c in set(lin.reach[plot.id].built_from) | {plot.id}):
                 assert p in keep_plot, (plot.id, p, c)
     sub = data["layouts"][place]
-    assert set(sub) == set(keep) and len(sub) < 51 and _no_shared_position({k: tuple(v) for k, v in sub.items()})
+    assert {i for i in sub if not i.startswith(("DS:", "FIG:"))} == set(keep) and set(sub) == set(shown) and len(sub) < len(data["nodes"]) and _no_shared_position({k: tuple(v) for k, v in sub.items()})
     assert data["sizes"][place][0] <= data["sizes"][""][0]
-    assert next(n for n in data["nodes"] if n["id"] == place)["around"] == keep
+    assert [i for i in next(n for n in data["nodes"] if n["id"] == place)["around"] if not i.startswith(("DS:", "FIG:"))] == keep
     with pytest.raises(KeyError):
         around_ids(lin, "T1:nothing")
     assert back == set()      # an original table has no parent
@@ -175,15 +182,17 @@ def test_the_headings_are_true_in_the_demo_where_a_level_mixes_tiers(world):
         members = columns[h["x"]]
         kinds = {(n["kind"], n["table_kind"]) for n in members}
         pure_original = all(k in (("T1", "original"), ("result", "original")) for k in kinds)
-        if pure_original:
+        if all(k == ("source", "source") for k in kinds):
+            assert h["text"] == "Source files"
+        elif pure_original:
             assert h["text"] == "Original tables"
         else:
             assert h["text"].startswith("Level "), "a column that holds anything but the tier 1 of original tables is not given a tier name"
         assert "Tier" not in h["text"] and "Plot" not in h["text"]
         assert "not a tier" in h["title"]
-    assert heads[0]["text"] == "Original tables" and heads[1]["text"] == "Level 1"
-    mixed = next(h for h in heads if h["text"] == "Level 1")["title"]
-    assert "plots (T3)" in mixed and "T1 of joined tables" in mixed and "T2 of original tables" in mixed, "what the column really holds is listed"
+    assert heads[0]["text"] == "Source files" and heads[1]["text"] == "Original tables" and heads[2]["text"] == "Level 2"
+    mixed = next(h for h in heads if h["text"] == "Level 2")["title"]
+    assert "Result data of plots (T3)" in mixed and "T1 of joined tables" in mixed and "T2 of original tables" in mixed, "what the column really holds is listed"
     assert any(len({(n["kind"], n["table_kind"]) for n in ms}) > 1 for ms in columns.values()), "the demo does have a mixed column (the reason for the wording)"
 
 
@@ -195,7 +204,9 @@ def test_the_headings_of_a_layout_around_a_place_are_true_for_that_layout(world)
         for h in data["heads"][place]:
             members = [by[i] for i, p in pos.items() if p[0] == h["x"]]
             kinds = {(n["kind"], n["table_kind"]) for n in members}
-            if h["text"] == "Original tables":
+            if h["text"] == "Source files":
+                assert all(k == ("source", "source") for k in kinds)
+            elif h["text"] == "Original tables":
                 assert all(k in (("T1", "original"), ("result", "original")) for k in kinds)
             else:
                 assert h["text"].startswith("Level ")
@@ -205,8 +216,8 @@ def test_a_small_recipe_without_a_join_has_two_columns(world):
     book = None
     bare = lineage_of(load_data_analysis_recipe(RECIPES / "3_test_no_joins.yaml").raw, book)
     data = view_data(bare)
-    assert [h["text"] for h in data["heads"][""]] == ["Original tables", "Level 1"]
-    assert "plot (T3)" in data["heads"][""][1]["title"]
+    assert [h["text"] for h in data["heads"][""]][:2] == ["Source files", "Original tables"]
+    assert len(data["heads"][""]) in (3, 4) and "Result data of a plot (T3)" in data["heads"][""][2]["title"]
 
 
 def test_column_headings_of_no_dot_are_none():
@@ -264,7 +275,7 @@ def test_a_line_is_a_plain_name_the_word_table_or_plot_data_and_a_short_tier_tag
     assert t2["line"].endswith(": Table, T2")
     for n in data["nodes"]:
         assert n["line"].startswith(n["shown"] + ": ") and "table after its tier" not in n["line"] and "(tier" not in n["line"]
-        assert n["line"].split(": ")[1].split(" [")[0] in ("Table, T1", "Table, T2", "Result data, T3")
+        assert n["line"].split(": ")[1].split(" [")[0] in ("Table, T1", "Table, T2", "Result data, T3", "Source file", "Figure")
 
 
 def test_the_name_without_a_label_is_the_id_with_spaces_and_the_same_name_is_in_the_text_area(world):
@@ -338,23 +349,66 @@ def test_made_of_tag_edge_cases():
     assert made_of_tag(LineageNode(brings_metadata=False, made_of=(), **base)) == ""
 
 
-# ---------------------------------------------------------------- the figure place of a plot, not selectable yet (LINEAGE-PLOT-PLACE-LATER-1, D-0853; wording PROVISIONAL)
+# ---------------------------------------------------------------- the source files and the figures: viewable, never a place (Eve, 2026-12-01; wording PROVISIONAL)
 
-def test_each_plot_has_a_figure_line_that_is_not_a_node_and_cannot_be_chosen(world):
+def test_every_original_table_but_the_metadata_has_a_source_file_node_at_the_start_and_every_plot_a_figure_node_after_its_data(world):
     lin, data = world
-    plots = [n for n in data["nodes"] if n["kind"] == "T3"]
-    assert plots and all(n["figure"] == "The figure: not selectable yet" and n["figure_title"] for n in plots)
-    assert all(n["figure"] == "" for n in data["nodes"] if n["kind"] != "T3")
-    assert len(data["nodes"]) == len(lin.nodes) and not any("figure" in n["id"] for n in data["nodes"]), "the figure line adds no node, so no dot, arrow or choice"
-    assert all(n["choosable"] for n in plots), "the data place of the plot is still the place"
+    by = {n["id"]: n for n in data["nodes"]}
+    pos = data["layouts"][""]
+    sources = [n for n in data["nodes"] if n["kind"] == "source"]
+    assert [n["id"] for n in sources] == [ds for ds, _t1, _shown in lin.sources] and len(sources) == sum(n.table_kind == "original" for n in lin.nodes if n.kind in ("T1", "result"))
+    assert "DS:metadata_schema" not in by and by["DS:ResFinder"]["line"] == "ResFinder: Source file"
+    assert {by["DS:Summary"]["id"], by["DS:Summary_quality"]["id"]} <= set(by), "two tables that read one file each have their own source dot"
+    assert min(p[0] for p in pos.values()) == pos["DS:ResFinder"][0] and all(pos[n["id"]][0] == pos["DS:ResFinder"][0] for n in sources), "the source files are the first column"
+    for n in sources:
+        assert [e for e in data["edges"] if e[0] == n["id"]] == [[n["id"], "T1:" + n["name"]]]
+        assert n["shape"] == "square" and n["cls"] == "viewonly" and not n["choosable"] and n["viewable"] and n["show_place"] == n["id"] and n["tag"] == "source file, read-only"
+    figures = [n for n in data["nodes"] if n["kind"] == "figure"]
+    assert len(figures) == sum(n.kind == "T3" for n in lin.nodes)
+    for f in figures:
+        assert [e for e in data["edges"] if e[1] == f["id"]] == [["T3:" + f["name"], f["id"]]] and pos[f["id"]][0] > pos["T3:" + f["name"]][0]
+        assert f["shape"] == "circle" and f["cls"] == "viewonly" and not f["choosable"] and f["viewable"] and f["show_place"] == "T3:" + f["name"] and f["tag"] == "figure, read-only"
+        assert f["id"] in by["T3:" + f["name"]]["around"] and f["id"] in by["T3:" + f["name"]]["built_from"] and f["reason"] and "Cannot be chosen" in "\n".join(f["detail"])
+    assert all(n["shape"] == "square" for n in data["nodes"] if n["kind"] not in ("figure",)), "every table is a square"
+
+
+def test_a_figure_and_a_source_file_can_never_be_a_place():
+    from utils.recipe_graph import build_graph
+    raw = load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml").raw
+    graph = build_graph(raw)
+    plot = next(i for i in graph.nodes() if i.startswith("T3:"))[3:]
+    assert not any(i.startswith(("FIG:", "DS:")) for i in graph.places())
+    assert graph.chosen_places_problem([f"FIG:{plot}"]) and graph.chosen_places_problem(["DS:ResFinder"]) and graph.chosen_places_problem(["DS:metadata_schema"])
+    assert graph.chosen_places_problem([f"T3:{plot}"]) is None
+
+
+def test_a_place_of_an_unfollowed_join_is_red_and_says_so_in_words():
+    import dataclasses
+    lin = lineage_of(load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml").raw, None)
+    node = lin.node("T1:ResFinder")
+    assert node.unfollowed == "" and tier_class(node) == "place"
+    red = dataclasses.replace(node, unfollowed="full")
+    assert tier_class(red) == "red"
+    lines = node_detail(lin, red)
+    assert any("YET follow" in ln and "full join" in ln for ln in lines)
+
+
+def test_a_recipe_with_no_metadata_and_a_plot_that_reads_a_table_directly_has_sources_and_figures_and_no_meta_source():
+    bare = lineage_of(load_data_analysis_recipe(RECIPES / "3_test_no_joins.yaml").raw, None)
+    data = view_data(bare)
+    assert bare.sources and all(n["id"].startswith("DS:") for n in data["nodes"] if n["kind"] == "source")
+    assert data["metadata_table"] is None or not any(n["name"] == data["metadata_table"] for n in data["nodes"])
+    for f in (n for n in data["nodes"] if n["kind"] == "figure"):
+        assert any(e[1] == f["id"] for e in data["edges"])
 
 
 # ---------------------------------------------------------------- the legend of the map (LINEAGE-LEGEND-1, D-0854; wording PROVISIONAL)
 
-def test_the_legend_names_the_shapes_and_the_three_colours_as_drawn_and_every_colour_is_a_class_of_a_node(world):
+def test_the_legend_names_the_shapes_and_the_colours_by_their_meaning_and_every_class_drawn_is_in_it(world):
     lin, data = world
     legend = data["legend"]
-    assert [i["text"].split(":")[0] for i in legend] == ["circle", "square", "grey", "blue", "green"]
+    assert [i["text"].split(":")[0] for i in legend] == ["square", "circle", "grey", "green", "black", "red"]
     classes = {n["cls"] for n in data["nodes"]}
-    assert {i["cls"] for i in legend if i["kind"] == "colour"} == classes == {"tier1", "tier2", "result"}, "the legend lists exactly the classes the map draws"
+    legend_classes = {i["cls"] for i in legend if i["kind"] == "colour"}
+    assert classes <= legend_classes == {"viewonly", "place", "chosen", "red"}, "the legend lists every colour the map can draw (black and red when something is chosen or unfollowed)"
     assert all(i["text"] for i in legend)

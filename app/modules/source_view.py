@@ -5,8 +5,8 @@ The original file of a table is the node `DS:<table>` of the recipe graph. It is
 SHOW it: it becomes the shown item like any place, its table is the file as read (`audit_place_view.table_for`, tier "Source"), and the screen says plainly that no audit step
 can be written there. This module holds the words and the two small rules around that, so that they can be tested without a browser.
 
-PROVISIONAL (the builder's choices; no ledger line decides them): all the words; that the source file of the metadata table can be shown too (it is only seen, no step is
-written there: D-0632 is about places for steps); that the entry is a list of buttons under the lineage map ("Source files (read-only)"), not dots on the map.
+2026-12-01 (Eve): the source files are grey dots at the beginning of the lineage map, each with a "Show" in the list (`lineage_view.view_data`); the metadata is NOT drawn as its own source
+file (the map leaves it out; `source_entries` still lists it, the rule of the graph). PROVISIONAL (the builder's choices): all the words.
 """
 from __future__ import annotations
 
@@ -16,9 +16,6 @@ from utils.recipe_graph import RecipeGraph
 
 SOURCE_PREFIX = "DS:"
 
-PANEL_TITLE = "Source files (read-only)"
-PANEL_NOTE = ("The file of a table as it is read, before any step of the recipe. You can look at it here; "
-              "no audit step can be written at a source file.")                                     # PROVISIONAL words
 BAND_LINE = "This is the file as read, before any step of the recipe. No audit step can be written here."   # PROVISIONAL words
 TRY_REFUSAL = ("The item shown is a source file, read-only: no audit step can be written there. "
                "Show a table (T1 or T2) or the Result data (T3) of a plot, then try the step. Nothing was tried.")   # PROVISIONAL words

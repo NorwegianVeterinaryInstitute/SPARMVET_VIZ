@@ -30,13 +30,15 @@ analysis_groups:
       lollipop_advanced:
         ui_label: Lollipop Advanced
         description: >-
-          Drawn with geom_segment; x is species, y is y_zero, xend is species, yend is avg_growth.
+          Drawn with geom_pointrange; x is species, y is avg_growth; the line runs from y_zero to avg_growth.
         taxonomy: {family: Ranking, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: ranking,
           sample_size: any}
         target_dataset: example
-        mapping: {x: species, y: y_zero, xend: species, yend: avg_growth}
+        mapping: {x: species, y: avg_growth, ymin: y_zero, ymax: avg_growth}
         layers:
-          - {name: geom_segment, params: {color: grey, size: 1}}
-          - {name: geom_point, params: {color: darkred, size: 4}}
+          - {name: geom_pointrange, params: {color: darkred, size: 1}}
+          - {name: scale_x_discrete, params: {limits: [P. aeruginosa, E. coli, K. pneumoniae, S. aureus]}}
           - {name: coord_flip, params: {}}
+          - name: labs
+            params: {x: Species, y: Average growth index (arbitrary units)}
           - {name: theme_bw, params: {}}

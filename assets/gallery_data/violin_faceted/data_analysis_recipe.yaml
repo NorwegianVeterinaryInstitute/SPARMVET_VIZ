@@ -5,13 +5,13 @@ plot_engine: python-plotnine
 info:
   ui_label: Violin Faceted
   description: >-
-    Distribution across species, split by AMR class. Advanced architectural partitioning.
+    The distribution of a measurement for each species, with one panel for each antibiotic class.
   submission_date: '2026-04-10'
 data_schemas:
   example:
     ui_label: Example data
     description: >-
-      The data of this example: 100 rows and 4 columns (id, species, mic_value, amr_class).
+      The data of this example: 320 rows and 4 columns (id, species, mic_value, amr_class).
     source: {type: local_tsv, path: ./assets/gallery_data/violin_faceted/example_data.tsv}
     null_values: []
     strip: true
@@ -40,3 +40,6 @@ analysis_groups:
         layers:
           - {name: geom_violin, params: {}}
           - {name: facet_wrap, params: {facets: amr_class}}
+          - {name: guide_none, params: {mapping: fill}}
+          - name: labs
+            params: {x: Species, y: MIC value}

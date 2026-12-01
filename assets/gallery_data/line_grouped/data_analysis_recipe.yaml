@@ -37,5 +37,5 @@ analysis_groups:
         layers:
           - {name: geom_line, params: {size: 1.0}}
           - {name: geom_point, params: {size: 2}}
-          - {name: labs, params: {x: Year, y: Mean Resistance (%), color: Species}}
+          - {name: labs, params: {x: Year, y: Resistant isolates (%), color: Species}}
           - {name: theme_minimal, params: {}}

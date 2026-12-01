@@ -1,22 +1,25 @@
 ## Line Chart (Simple)
 
-> 📊 Evolution · 🔢 1 Year, 1 Numeric · 📈 Simple · ⚙️ geom_line · 🎯 trend · 📏 medium+
+> 📊 Evolution · 🔢 1 Year, 1 Numeric · 📈 Simple · ⚙️ geom_line · 🎯 trend · 📏 any
 
 ### Suitability
-Use when you have a single numeric variable measured over time and want to reveal a trend or trajectory. Ideal for longitudinal AMR resistance rates, annual incidence, or cumulative counts at one aggregation level.
+Use it when one number is measured over time and you want to show the trend. Ideal for yearly resistance rates and other values already summarised to one number for each time point.
 
 ### Data Schema (Tier 1)
 - `year`: integer year (or any ordinal time axis)
-- `mean_resistance`: numeric — the value tracked over time
-- `n_isolates`: integer — sample count per time point (for reference, not mapped)
+- `mean_resistance`: numeric, the percentage of resistant isolates in that year
+- `n_isolates`: integer, the isolates behind each point (56 to 116 here); it is in the table for reference and is not drawn
 
 ### Transformation Logic (Tier 2)
-- Data should be pre-aggregated (one row per time point).
-- If raw isolate data: apply mean/count aggregation in tier2 before rendering.
+- The data should be pre-aggregated (one row for each time point).
+- If you start from isolate-level data, count and average in a step of the recipe before the plot.
 
 ### Interpretations
-- A rising slope indicates increasing resistance over time — a key surveillance signal.
-- Flat or declining lines after an intervention suggest treatment policy effectiveness.
+- A rising line shows that the share of resistant isolates rose from year to year: a surveillance signal.
+- A line does not show why it moves: a change after an intervention may have other causes, and there is no control or interval here. Each point rests on a different number of isolates (see `n_isolates`), which the line does not show.
+
+### About the data
+The data are invented for this example; no number here is a measurement.
 
 ### Inspiration & Resources
 - [R Graph Gallery — Line chart](https://r-graph-gallery.com/line-plot.html)

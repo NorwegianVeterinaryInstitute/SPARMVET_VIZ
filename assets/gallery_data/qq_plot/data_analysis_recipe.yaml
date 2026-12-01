@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Q-Q Plot (Quantile-Quantile)
   description: >-
-    Tests normality of a distribution. Points falling near the diagonal reference line indicate the data is approximately
-    normally distributed. Essential for validating statistical assumptions before parametric tests.
+    A visual check of how close a distribution is to a normal distribution. Points near the reference line mean the
+    values look roughly normal. It is a picture to look at, not a test.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -34,7 +34,7 @@ analysis_groups:
         description: >-
           Drawn with geom_qq; sample is log_mic, color is species.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Advanced, show: normality,
-          sample_size: medium+}
+          sample_size: individual points}
         target_dataset: example
         mapping: {sample: log_mic, color: species}
         layers:
@@ -42,6 +42,7 @@ analysis_groups:
           - {name: geom_qq_line, params: {size: 0.8}}
           - name: labs
             params:
-              title: Q-Q Plot of log(MIC) by Species
-              x: Theoretical Quantiles
-              y: Sample Quantiles
+              title: Q-Q plot of log2 MIC by species
+              x: Theoretical normal quantiles
+              y: Sample quantiles of log2 MIC
+              color: Species

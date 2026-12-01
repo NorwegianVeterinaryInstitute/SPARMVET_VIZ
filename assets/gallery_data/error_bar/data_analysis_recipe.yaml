@@ -5,8 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Error Bar / Point Range
   description: >-
-    Shows estimated means with uncertainty bands (confidence intervals or SD). Ideal for summarised data where individual
-    values are not available — communicates both the central estimate and its precision.
+    Shows estimated means with the 95% confidence interval of each mean. Ideal for summarised data where individual
+    values are not available. The interval is the uncertainty of the mean, not the spread of the isolates.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -42,6 +42,7 @@ analysis_groups:
           - {name: geom_pointrange, params: {size: 1.0}}
           - name: labs
             params:
-              title: Mean MIC with 95% Confidence Interval by Species
+              title: Mean log2 MIC with 95% confidence interval by species
               x: Species
-              y: Mean MIC (log2)
+              y: Mean log2 MIC
+              color: Species

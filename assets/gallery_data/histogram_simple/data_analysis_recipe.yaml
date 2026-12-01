@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: Histogram Simple
   description: >-
-    The 'Inventory' view. Groups continuous data into bins to count frequencies.
+    Shows how often the values of one numeric variable fall in each range (bin).
   submission_date: '2026-04-10'
 data_schemas:
   example:
@@ -31,9 +31,11 @@ analysis_groups:
       histogram_simple:
         ui_label: Histogram Simple
         description: >-
-          Drawn with geom_histogram; fill is amr_class, x is mic_value.
+          Drawn with geom_histogram; x is mic_value.
         taxonomy: {family: Distribution, pattern: 1 Numeric, difficulty: Simple, show: frequency, sample_size: medium+}
         target_dataset: example
-        mapping: {fill: amr_class, x: mic_value}
+        mapping: {x: mic_value}
         layers:
-          - {name: geom_histogram, params: {bins: 30}}
+          - {name: geom_histogram, params: {bins: 12, fill: '#90caf9', color: '#1565c0'}}
+          - name: labs
+            params: {x: MIC value, y: Number of isolates}

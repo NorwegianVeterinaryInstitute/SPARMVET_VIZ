@@ -12,13 +12,14 @@ data_schemas:
   example:
     ui_label: Example data
     description: >-
-      The data of this example: 45 rows and 2 columns (species, mic_value).
+      The data of this example: 45 rows and 3 columns (species, mic_value, log2_mic).
     source: {type: local_tsv, path: ./assets/gallery_data/freqpoly/example_data.tsv}
     null_values: []
     strip: true
     input_fields:
       species: {type: String}
       mic_value: {type: Float64}
+      log2_mic: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
   theme: theme_bw
@@ -31,12 +32,12 @@ analysis_groups:
       freqpoly:
         ui_label: Frequency Polygon
         description: >-
-          Drawn with geom_freqpoly; x is mic_value, color is species.
+          Drawn with geom_freqpoly; x is log2_mic (the log2 of mic_value, in the data file), color is species.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: frequency,
-          sample_size: medium+}
+          sample_size: individual points}
         target_dataset: example
-        mapping: {x: mic_value, color: species}
+        mapping: {x: log2_mic, color: species}
         layers:
-          - {name: geom_freqpoly, params: {binwidth: 0.5, size: 1.0}}
+          - {name: geom_freqpoly, params: {binwidth: 1, size: 1.0}}
           - name: labs
-            params: {title: MIC Frequency Polygon by Species, x: MIC Value, y: Count}
+            params: {title: MIC frequency polygon by species, x: log2 MIC (one step is one two-fold dilution), y: Number of isolates, color: Species}

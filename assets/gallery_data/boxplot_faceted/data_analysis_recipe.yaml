@@ -5,13 +5,13 @@ plot_engine: python-plotnine
 info:
   ui_label: Boxplot Faceted
   description: >-
-    Breaking down distribution by species using facets. A 'Comparative' example.
+    Compares the distribution of a number between antibiotic classes, with one panel for each species.
   submission_date: '2026-04-10'
 data_schemas:
   example:
     ui_label: Example data
     description: >-
-      The data of this example: 100 rows and 4 columns (id, amr_class, mic_value, species).
+      The data of this example: 320 rows and 4 columns (id, amr_class, mic_value, species).
     source: {type: local_tsv, path: ./assets/gallery_data/boxplot_faceted/example_data.tsv}
     null_values: []
     strip: true
@@ -40,3 +40,6 @@ analysis_groups:
         layers:
           - {name: geom_boxplot, params: {}}
           - {name: facet_wrap, params: {facets: species, ncol: 2}}
+          - {name: guide_none, params: {mapping: fill}}
+          - name: labs
+            params: {x: Antibiotic class, y: MIC value}

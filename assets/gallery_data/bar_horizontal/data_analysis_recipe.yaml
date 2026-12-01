@@ -6,7 +6,7 @@ info:
   ui_label: Horizontal Bar Chart
   description: >-
     Rank categories by a numeric value when category labels are long or numerous. The horizontal layout prevents
-    x-axis label overlap and makes left-to-right reading natural. Preferred over vertical bars for named rankings.
+    x-axis label overlap and makes left-to-right reading natural.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -34,10 +34,11 @@ analysis_groups:
         mapping: {x: amr_class, y: mean_resistance}
         layers:
           - {name: geom_col, params: {fill: '#ef5350'}}
+          - {name: scale_x_discrete, params: {limits: [Macrolide, Tetracycline, Fluoroquinolone, Aminoglycoside, Beta-lactam]}}
           - {name: coord_flip, params: {}}
           - name: labs
             params:
-              x: AMR Class
-              y: Mean Resistance (%)
-              title: Resistance by Antimicrobial Class
+              x: Antibiotic class
+              y: Resistant isolates (%)
+              title: Resistance by antibiotic class
           - {name: theme_minimal, params: {}}

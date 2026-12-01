@@ -5,9 +5,8 @@ plot_engine: python-plotnine
 info:
   ui_label: Jitter Strip Plot
   description: >-
-    Show individual data points distributed across categories. Ideal for small to medium datasets (n < 500 per group)
-    where you want to reveal the raw distribution rather than summary statistics. Pairs well with a boxplot overlay
-    (see boxplot_simple).
+    Show individual data points across categories. Ideal for small to medium datasets, where you want to reveal the
+    raw values rather than a summary. Pairs well with a boxplot overlay (see boxplot_simple).
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -37,5 +36,6 @@ analysis_groups:
         mapping: {x: species, y: resistance_pct, color: species}
         layers:
           - {name: geom_jitter, params: {width: 0.2, alpha: 0.6, size: 2, random_state: 0}}
-          - {name: labs, params: {x: Species, y: Resistance (%), color: Species}}
+          - {name: labs, params: {x: Species, y: Resistant isolates (%)}}
+          - {name: guide_none, params: {mapping: color}}
           - {name: theme_minimal, params: {}}

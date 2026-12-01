@@ -5,20 +5,21 @@ plot_engine: python-plotnine
 info:
   ui_label: ECDF Plot
   description: >-
-    The Empirical Cumulative Distribution Function shows what fraction of values fall below any given threshold.
-    Essential for comparing MIC distributions across species — allows reading off %S, %I, %R directly from breakpoints.
+    The empirical cumulative distribution function shows the share of values at or below any threshold. Useful for
+    comparing MIC distributions of several species without choosing bins.
   submission_date: '2026-05-03'
 data_schemas:
   example:
     ui_label: Example data
     description: >-
-      The data of this example: 30 rows and 2 columns (species, mic_value).
+      The data of this example: 30 rows and 3 columns (species, mic_value, log2_mic).
     source: {type: local_tsv, path: ./assets/gallery_data/ecdf/example_data.tsv}
     null_values: []
     strip: true
     input_fields:
       species: {type: String}
       mic_value: {type: Float64}
+      log2_mic: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
   theme: theme_bw
@@ -31,15 +32,16 @@ analysis_groups:
       ecdf:
         ui_label: ECDF Plot
         description: >-
-          Drawn with stat_ecdf; x is mic_value, color is species.
+          Drawn with stat_ecdf; x is log2_mic (the log2 of mic_value, in the data file), color is species.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: distribution,
-          sample_size: medium+}
+          sample_size: individual points}
         target_dataset: example
-        mapping: {x: mic_value, color: species}
+        mapping: {x: log2_mic, color: species}
         layers:
           - {name: stat_ecdf, params: {size: 1.2}}
           - name: labs
             params:
-              title: Empirical Cumulative Distribution of MIC by Species
-              x: MIC Value
-              y: Cumulative Proportion
+              title: Cumulative distribution of MIC by species
+              x: log2 MIC (one step is one two-fold dilution)
+              y: Proportion of isolates with log2 MIC at or below x
+              color: Species

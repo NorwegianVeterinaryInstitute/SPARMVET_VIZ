@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: Boxplot Simple
   description: >-
-    The 'Quality Control' plot. Displays median, quartiles, and outliers for numeric distributions.
+    Summarises the distribution of a number for each group: median, quartiles and unusual values.
   submission_date: '2026-04-10'
 data_schemas:
   example:
@@ -32,10 +32,12 @@ analysis_groups:
       boxplot_simple:
         ui_label: Boxplot Simple
         description: >-
-          Drawn with geom_boxplot; fill is species, x is amr_class, y is mic_value.
+          Drawn with geom_boxplot; x is amr_class, y is mic_value.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: distribution,
           sample_size: medium+}
         target_dataset: example
-        mapping: {fill: species, x: amr_class, y: mic_value}
+        mapping: {x: amr_class, y: mic_value}
         layers:
-          - {name: geom_boxplot, params: {}}
+          - {name: geom_boxplot, params: {fill: '#90caf9'}}
+          - name: labs
+            params: {x: Antibiotic class, y: MIC value}

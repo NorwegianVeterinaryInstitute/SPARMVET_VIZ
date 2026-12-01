@@ -38,8 +38,10 @@ analysis_groups:
         mapping: {x: species, y: mic_value, color: species}
         layers:
           - {name: geom_sina, params: {alpha: 0.6, size: 2, random_state: 0}}
+          - {name: scale_y_continuous, params: {trans: log2, breaks: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16], labels: ['0.125', '0.25', '0.5', '1', '2', '4', '8', '16']}}
+          - {name: guide_none, params: {mapping: color}}
           - name: labs
             params:
-              title: MIC Distribution by Species (Sina Plot)
+              title: MIC by species (sina plot)
               x: Species
-              y: MIC Value
+              y: MIC value (log2 scale)

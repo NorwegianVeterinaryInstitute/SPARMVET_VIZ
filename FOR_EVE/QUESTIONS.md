@@ -251,6 +251,16 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
+### 30. Wording of an empty text in the Filters dialog (HOME-MISSING-WORDS-1; PROVISIONAL; does not block the demo)
+- **What.** A text column can hold empty cells (no characters). The Filters dialog says what they are. The ledger line D-0865 (decided by you) has the template "Treated as {the recipe's missing-value list, or 'text'}". With a non-empty list that would be false: an empty text stays text, and only the words of the list count as missing. Built on branch `task/filter-dialog-words` (1832a6f5), not merged.
+- **Today's wording (PROVISIONAL).** "Empty {column}: N rows, not counted as missing. Treated as text in this recipe; only 'NA' count as missing." The words in quotes are the recipe's own list, so the sentence is true for that recipe. With an empty list the sentence would name no word and must be reworded (builder's open point).
+- **Options.** a. Keep this wording (it is true for every recipe that lists words). b. Other words of your choice, for example "Empty {column}: N rows, kept as text, not counted as missing." (the words of the recipe's list then stay out of the sentence).
+- **Recommendation.** a, with the empty-list case worded separately ("no word counts as missing") once you have chosen.
+- **What waits for it.** The final wording of the Filters dialog (HOME-MISSING-WORDS-1, before the demo if time).
+- **Ledger checked.** D-0865 (the empty column wording, decided by you, built); D-0863 (the filters follow the recipe's types). Source: `tmpAI/reports/filter-dialog-words_builder.md`.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -295,4 +305,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-01 night, after D-0927: open questions 29 (items 1 to 29 above; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-02, after D-0930: open questions 30 (items 1 to 30 above; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

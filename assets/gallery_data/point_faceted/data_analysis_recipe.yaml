@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: Point Faceted
   description: >-
-    High-dimensional comparison using a grid. The 'Multi-Course' view.
+    Shows individual measurements over time with one panel for each species.
   submission_date: '2026-04-10'
 data_schemas:
   example:
@@ -17,7 +17,7 @@ data_schemas:
     strip: true
     input_fields:
       id: {type: String}
-      date: {type: String}
+      date: {type: Date}
       growth_index: {type: Float64}
       species: {type: String}
       amr_class: {type: String}
@@ -33,11 +33,13 @@ analysis_groups:
       point_faceted:
         ui_label: Point Faceted
         description: >-
-          Drawn with geom_point; color is species, x is date, y is growth_index.
-        taxonomy: {family: Comparison, pattern: '2 Numeric, 1 Categorical (Faceted)', difficulty: Intermediate,
-          show: relationship, sample_size: individual points}
+          Drawn with geom_point; x is date, y is growth_index; one panel for each species.
+        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Intermediate,
+          show: trend, sample_size: individual points}
         target_dataset: example
-        mapping: {color: species, x: date, y: growth_index}
+        mapping: {x: date, y: growth_index}
         layers:
           - {name: geom_point, params: {}}
-          - {name: facet_grid, params: {cols: amr_class, rows: species}}
+          - {name: facet_wrap, params: {facets: species, ncol: 2}}
+          - name: labs
+            params: {x: Date, y: Growth index (arbitrary units)}

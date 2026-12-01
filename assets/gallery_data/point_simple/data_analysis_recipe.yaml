@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: Point Simple
   description: >-
-    The 'Trace' plot. Ideal for identifying correlations between two numeric variables or time series.
+    Shows individual measurements over time, one dot for each isolate, coloured by species.
   submission_date: '2026-04-10'
 data_schemas:
   example:
@@ -17,7 +17,7 @@ data_schemas:
     strip: true
     input_fields:
       id: {type: String}
-      date: {type: String}
+      date: {type: Date}
       growth_index: {type: Float64}
       species: {type: String}
     tier1: {steps: []}
@@ -33,9 +33,11 @@ analysis_groups:
         ui_label: Point Simple
         description: >-
           Drawn with geom_point; color is species, x is date, y is growth_index.
-        taxonomy: {family: Correlation, pattern: 2 Numeric, difficulty: Simple, show: relationship, sample_size: individual
-            points}
+        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Simple, show: trend,
+          sample_size: individual points}
         target_dataset: example
         mapping: {color: species, x: date, y: growth_index}
         layers:
           - {name: geom_point, params: {}}
+          - name: labs
+            params: {x: Date, y: Growth index (arbitrary units), color: Species}

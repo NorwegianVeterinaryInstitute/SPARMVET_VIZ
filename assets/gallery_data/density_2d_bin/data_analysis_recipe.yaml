@@ -32,14 +32,15 @@ analysis_groups:
       density_2d_bin:
         ui_label: 2D Bin Density
         description: >-
-          Drawn with geom_bin_2d; x is log_mic_drug_a, y is log_mic_drug_b.
-        taxonomy: {family: Correlation, pattern: 2 Numeric, difficulty: Intermediate, show: relationship, sample_size: large}
+          Drawn with geom_bin_2d; x is log_mic_drug_a, y is log_mic_drug_b; one bin is one dilution step on each axis, centred on the whole numbers.
+        taxonomy: {family: Correlation, pattern: 2 Numeric, difficulty: Intermediate, show: relationship, sample_size: medium+}
         target_dataset: example
         mapping: {x: log_mic_drug_a, y: log_mic_drug_b}
         layers:
-          - {name: geom_bin_2d, params: {bins: 15}}
+          - {name: geom_bin_2d, params: {breaks: [[-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5], [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5]]}}
           - name: labs
             params:
-              title: 2D Density of Cross-Resistance (Drug A vs Drug B)
-              x: log2 MIC Drug A
-              y: log2 MIC Drug B
+              title: Isolate counts, drug A against drug B
+              x: log2 MIC, drug A
+              y: log2 MIC, drug B
+              fill: Isolates (n)

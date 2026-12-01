@@ -33,13 +33,15 @@ analysis_groups:
         description: >-
           Drawn with stat_ecdf; x is mic_value, color is species.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: distribution,
-          sample_size: medium+}
+          sample_size: individual points}
         target_dataset: example
         mapping: {x: mic_value, color: species}
         layers:
           - {name: stat_ecdf, params: {size: 1.2}}
+          - {name: scale_x_continuous, params: {trans: log2, breaks: [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64], labels: ['0.0625', '0.125', '0.25', '0.5', '1', '2', '4', '8', '16', '32', '64']}}
           - name: labs
             params:
-              title: Empirical Cumulative Distribution of MIC by Species
-              x: MIC Value
-              y: Cumulative Proportion
+              title: Cumulative distribution of MIC by species
+              x: MIC value (log2 scale)
+              y: Proportion of isolates with MIC at or below x
+              color: Species

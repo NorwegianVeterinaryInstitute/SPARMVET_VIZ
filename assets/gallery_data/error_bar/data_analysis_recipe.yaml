@@ -42,6 +42,7 @@ analysis_groups:
           - {name: geom_pointrange, params: {size: 1.0}}
           - name: labs
             params:
-              title: Mean MIC with 95% Confidence Interval by Species
+              title: Mean log2 MIC with 95% confidence interval by species
               x: Species
-              y: Mean MIC (log2)
+              y: Mean log2 MIC
+              color: Species

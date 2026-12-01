@@ -1,18 +1,22 @@
 ## Frequency Polygon
 
-> 📊 Distribution · 🔢 1 Numeric, 1 Categorical · 📈 Simple · ⚙️ geom_freqpoly · 🎯 frequency · 📏 medium+
+> 📊 Distribution · 🔢 1 Numeric, 1 Categorical · 📈 Simple · ⚙️ geom_freqpoly · 🎯 frequency · 📏 individual points
 
 ### Suitability
-A line-based alternative to histogram. Connects bin midpoints with lines instead of bars — ideal for overlaying multiple groups without the visual clutter of stacked/overlapping bars.
+A line-based alternative to the histogram. It joins the bin counts with lines instead of bars, which makes it easy to overlay several groups without the clutter of overlapping bars.
 
 ### Data Schema
 | Column | Type | Description |
 |--------|------|-------------|
 | species | Categorical | Organism or group |
-| mic_value | Numeric | MIC or measurement value |
+| mic_value | Numeric | MIC value (two-fold dilution steps); the recipe adds `log2_mic`, its log2 |
 
 ### Interpretation
-Peaks indicate the most common values. Multiple overlapping lines allow direct comparison of distribution shape across groups. Choose `binwidth` to match the scale of the data (e.g., 0.5 for log2 MIC steps).
+Peaks mark the most common values. The lines show counts, not densities: compare groups of equal size only (here 15 isolates each).
+MIC values come in two-fold steps, so the recipe computes the log2 of the MIC in tier 1 (`log2_mic`) and `binwidth: 1` makes one bin one dilution step. A bin width of 0.5 on the raw values, used before, gave spikes and empty bins.
+
+### About the data
+The data are invented for this example; no number here is a measurement.
 
 ### R Graph Gallery
 [Frequency Polygon](https://r-graph-gallery.com/frequency-polygon.html)

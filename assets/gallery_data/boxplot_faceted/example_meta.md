@@ -17,7 +17,7 @@ Compares the distribution of a number between antibiotic classes, with one panel
 - The colour repeats the x axis, so its legend is hidden.
 
 ### About the data
-The data are invented for this example; no number here is a measurement. The data file was regenerated with 20 values in each box; the earlier file held 2 to 11 values in each box, too few for a boxplot.
+The data are invented for this example; no number here is a measurement. The data file was regenerated with 20 values in each box; the earlier file held 2 to 11 values in each box, too few for a boxplot. Made by `assets/scripts/gallery_synthetic_data.py`, with a fixed seed (20261201).
 
 ### Inspiration & Resources
 - [Inspired by R Graph Gallery](https://r-graph-gallery.com/boxplot.html)

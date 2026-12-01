@@ -16,7 +16,7 @@ Compares the distribution of a measurement between species, with one panel for e
 - The colour repeats the x axis, so its legend is hidden.
 
 ### About the data
-The data are invented for this example; no number here is a measurement. The data file was regenerated with 20 values in each violin; the earlier file held 2 to 12.
+The data are invented for this example; no number here is a measurement. The data file was regenerated with 20 values in each violin; the earlier file held 2 to 12. Made by `assets/scripts/gallery_synthetic_data.py`, with a fixed seed (20261202).
 
 ### Inspiration & Resources
 - [Inspired by R Graph Gallery](https://r-graph-gallery.com/violin.html)

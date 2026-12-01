@@ -16,7 +16,7 @@ Shows one value for each pair of two categories as a colour. Here each tile is t
 - A tile is a mean: it hides the spread of the isolates behind it.
 
 ### About the data
-The data are invented for this example; no number here is a measurement. The data file was regenerated as 16 means (from the 100 invented isolates of the earlier file).
+The data are invented for this example; no number here is a measurement. The data file holds 16 means with the number of isolates behind each; these are invented values, not computed from a larger file here. Made by `assets/scripts/gallery_synthetic_data.py` (the 16 means and counts are written in the script).
 
 ### Inspiration & Resources
 - [Inspired by R Graph Gallery](https://r-graph-gallery.com/heatmap.html)

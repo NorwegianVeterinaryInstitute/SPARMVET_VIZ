@@ -16,7 +16,7 @@ Shows individual measurements against time, one dot for each isolate. A scatter 
 - A scatter plot between two numeric variables shows association, not cause; with time on the x axis it shows a time pattern.
 
 ### About the data
-The data are invented for this example; no number here is a measurement.
+The data are invented for this example; no number here is a measurement. Made by `assets/scripts/gallery_synthetic_data.py`, with a fixed seed (20261203): 100 invented isolates; `day` is the number of days since 1 January 2024.
 
 ### Inspiration & Resources
 - [Inspired by R Graph Gallery](https://r-graph-gallery.com/scatterplot.html)

@@ -18,7 +18,7 @@ Shows how strongly pairs of variables move together. Each tile is one pair of dr
 - A strong coefficient between two drugs is an association, not a cause, and it says nothing about the mechanism.
 
 ### About the data
-The data are invented for this example; no number here is a measurement. The matrix was computed from 200 invented isolates and rounded to two decimals; the earlier file was not a valid correlation matrix (diagonal not 1, not symmetric) and was replaced.
+The data are invented for this example; no number here is a measurement. The matrix was computed from 200 invented isolates and rounded to two decimals; the earlier file was not a valid correlation matrix (diagonal not 1, not symmetric) and was replaced. Made by `assets/scripts/gallery_synthetic_data.py`, with a fixed seed (20261201): 200 invented isolates with four MIC variables are drawn and their correlation matrix is computed.
 
 ### Inspiration & Resources
 - [Inspired by R Graph Gallery](https://r-graph-gallery.com/199-correlation-matrix-with-ggally.html)

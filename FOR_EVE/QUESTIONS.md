@@ -1,12 +1,25 @@
 # Questions for Eve (one list, pin this file)
 
-Owner: the coordinator. Last refreshed: 2026-11-30 (scribe: Eve's second answers of 2026-11-30 processed, D-0860 to D-0868, Q-046 confirm open; before that Eve's answers of 2026-11-30 processed, D-0837 to D-0859; the open items, the new confirm item and her before-demo requests); 2026-11-29 late, clarifications (coordinator: Q-017, Q-018 and Q-042 clarified; Q-044 added; D-0836 deferred and recorded); 2026-11-29 late (coordinator's agent: Eve's answers of the evening processed, D-0802 to D-0835; clarify list `tmpAI/reports/questions_to_clarify_2026-11-29.md`); 2026-11-29 evening (scribe: Q-043 closed; layout B recorded, D-0801); 2026-11-29 (scribe, seventh batch: Q-007 answered (D-0790); Q-043 decided in part (D-0787 to D-0789), c and d with the review session (channel M744); scribe, sixth batch: Q-019 study block added and Q-043 point d added; scribe, fifth batch: Q-014 answered and removed (D-0784); Q-043 added to section 1; Q-007 mechanic D-0782 and D-0783, point c open; Q-019 D-0785; Q-034 parked D-0786; scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+Owner: the coordinator. Last refreshed: 2026-12-01 (scribe: Eve's answers to H-1 to H-8 and D-1 processed, D-0882 and D-0886 to D-0893; D-2 rewritten as a confirm item; Q-050 b, c, e, g, h marked answered; counts updated; before: 2026-11-30 (scribe: Eve's second answers of 2026-11-30 processed, D-0860 to D-0868, Q-046 confirm open; before that Eve's answers of 2026-11-30 processed, D-0837 to D-0859; the open items, the new confirm item and her before-demo requests); 2026-11-29 late, clarifications (coordinator: Q-017, Q-018 and Q-042 clarified; Q-044 added; D-0836 deferred and recorded); 2026-11-29 late (coordinator's agent: Eve's answers of the evening processed, D-0802 to D-0835; clarify list `tmpAI/reports/questions_to_clarify_2026-11-29.md`); 2026-11-29 evening (scribe: Q-043 closed; layout B recorded, D-0801); 2026-11-29 (scribe, seventh batch: Q-007 answered (D-0790); Q-043 decided in part (D-0787 to D-0789), c and d with the review session (channel M744); scribe, sixth batch: Q-019 study block added and Q-043 point d added; scribe, fifth batch: Q-014 answered and removed (D-0784); Q-043 added to section 1; Q-007 mechanic D-0782 and D-0783, point c open; Q-019 D-0785; Q-034 parked D-0786; scribe, fourth batch: Q-007 replaced by the study's mechanic (draft in tmpAI/panel/audit_entry_redesign/Q-007_draft.md); Q-014 answered; scribe, third batch: Q-015 and Q-016 answered (D-0778 to D-0781), Q-007 and Q-014 updated; scribe: Q-007 rewritten (reason box and Add button: options a, b, c); Q-041 answered, D-0776 and D-0777; Q-013 obsolete; Q-014 and Q-015 rewritten; Q-007 and Q-039 noted; Q-042 added; Q-009 answered, D-0775; Q-041 added to section 1; Q-008, Q-010, Q-011 and Q-012 answered, D-0771 to D-0774; her section-1 line recorded as D-0770; Q-007 corrected, Q-009 directed, Q-013 and Q-014 adapted to the current design; earlier: Q-038 answered, D-0766 to D-0769; Q-007 and Q-008 updated with her proposal and input; Q-036 and Q-037 answered; Q-038 rewritten to its open points; Q-040 added); 2026-11-28 evening (Q-038 added, D1 + D2 split of the data checks; Q-036 rewritten with the cause found; Q-037 added; Q-035 answered, D-0749; her answers of Q-001 to Q-006 and Q-033 recorded in the ledger; Q-036 added; the logs row of Q-029 updated to D-0748).
+
+Rule (coordinator, 2026-12-01): before a question is added here, the ledger and the answered lists above are searched for it; each new question names the ledger lines checked (or "none found").
 
 **Upkeep rule.** A scribe updates this file after every dispatch, report and merge. Every agent adds a question here the moment it finds one that only Eve can decide, and removes it when she answers; the answer goes to the ledger (`.claude/knowledge/decision_ledger.md`), never stays only here. A question the ledger already answers is not listed.
 
 **When Eve is answering, no agent writes in this file.** Agents write here only after she says she is done ("process those"), and the coordinator tells her when the file is free again (2026-11-29: a save of hers was refused because a scribe wrote at the same time).
 
 How a question is written: what it is, why it matters, the options with pros and cons, the coordinator's recommendation (a recommendation, not a decision), and what waits for the answer. Until you answer, the build goes on with the recommendation and marks it PROVISIONAL.
+
+## Answered on 2026-12-01 (H-1 to H-8; ledger D-0886 to D-0893)
+- D-1 the demo data: agents may read `USER_DIRECTORY/` (read only; nothing from it goes into git without your yes): D-0882.
+- H-1 audit entry redesign and audit log before the demo: option a, yes (last batch; fall-back is the commit "1. DEMO Minimum demo ready"). Her line: "1 - demo commit in case - please start the changes - Choosen A - yes". Recorded: D-0886.
+- H-2 full join follow: a study first, then you decide before or after the demo. Her line: "start with a study - then we review the study and see if we can decide for a solution that can be done before the demo or if it should be done after". Recorded: D-0887.
+- H-3 repeated id in the metadata: the file is refused, not the recipe; the user verifies and fixes the metadata. Her line: "We refuse the file (not the recipe) and the user must verify the metadata and fix it." Recorded: D-0888.
+- H-4 virulence count: first check identity and coverage; if present, the AMR best-hit filters; if not, one row per id with the unique genes as a string. Her line: "if they do same mechanism filters as the AMR result on identity and coverage ... if not then the virulence results must be concatenated so there is one id per row". Recorded: D-0889.
+- H-5 several chosen places and select and show: one place at a time to view; several places chosen, then the step added to all of them. Her line: "the user can verify all it wants and then choose several places and add the step to all the pleaces he had chosing. We do not need to over complicate". Recorded: D-0890.
+- H-6 heading of a column that mixes tiers: withdrawn, already decided. Her line: "the tiers are associated to the recipe and place - not sure what you mean here - use case please". Withdrawn: already decided by D-0810 (2026-11-29); nothing to answer. Recorded: D-0891.
+- H-7 Gallery axes, chart types and axis labels: the data science and statistician panels choose; labels human readable. Her line: "have the data science and statistician choose - just make the labels human redeable eg. including spaces and no underscores for the labels". Recorded: D-0892 (timing against D-0830 to confirm).
+- H-8 form in the step bar: the filter form stays in the left panel; the column drop is near the table; HOME-STEP-BAR-FORM-IN-BAR not built. Her line: "we had already decided filters is left panel - drop column is near the table". Recorded: D-0893.
 
 ## Answered on 2026-11-30 (recorded in the ledger, D-0837 to D-0859; her original words are in git, commit b5ed50ab)
 - Q-017 o, a Try is a test and is never recorded; the screen says "Try is a test. To apply, press Add.": D-0837.
@@ -66,7 +79,7 @@ Third round, 2026-11-30 (her answers in this file, commit 3f99414e; ledger D-087
 - Q-034 parked until the session behaviour is built and tested: D-0786.
 - Q-015 one ordered list of a table's steps: the place is selected in the centre and its recipe and audit steps are shown per tier: D-0779 (answers it).
 - Q-016 a column drop at every tier, scoped by the place selected, with a warning: D-0781.
-- Q-007 the reason box and "Add to audit pipeline": right panel (b): D-0778; the right panel per tier and the one-place-at-a-time rule: D-0779, D-0780; the mechanic of "User verified" and "Add" is open (see Q-007).
+- Q-007 the reason box and "Add to audit pipeline": right panel (b): D-0778; the right panel per tier and the one-place-at-a-time rule: D-0779, D-0780; the mechanic of "User verified" and "Add" is decided by D-0782 and D-0783 ("Confirm and add" at each place).
 - Q-007 point c, the removal helper finds the other places of a decision by the step id the app writes (`audit_<8 hex>_<k>`); the reason stays the step's `comment`; no `audit_comment` field: D-0790 (her answer "yes to the proposal", 2026-11-29).
 - Q-043 the wording "no hit", "Not Found" and "no hit" shown together, and bars counting only detected hits: D-0787 to D-0789 (points a, b; c and d are with the review session, channel M744).
 - Q-043 a and b: D-0787, D-0788, D-0789; the counting of the multi-resistance plots (samples, 3 categories; replaces "bar plots count only detected hits"): D-0792 to D-0794. Q-043 c (recipes): decided through the review session, channel M745 to M752, and the layout D-0801. Q-043 d (virulence genes): postponed until after the demo: D-0797.
@@ -89,7 +102,7 @@ Third round, 2026-11-30 (her answers in this file, commit 3f99414e; ledger D-087
 6. Session management workspace (planned)
 7. Tests and housekeeping (not a user space)
 
-Counts (2026-11-30, after Eve's third answers and the planning question Q-050): group 1 = 1 open (Q-050, eight parts a to h; Q-048 point 0 is its question a), HOME = 0 (Q-047 and Q-049 answered, D-0877 and D-0878), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040), DEMO = 4 (D-1 to D-4). Total 13 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
+Counts (2026-12-01): group 1 = 1 open (Q-050, parts a, d and f open; b, c, e, g, h answered; Q-048 point 0 is its question a), HOME = 0 (Q-047 and Q-049 answered, D-0877 and D-0878), GALLERY = 0, BLUEPRINT = 2 (Q-026, Q-027), TEST_LAB = 1, sessions = 1, tests and housekeeping = 4 (Q-030, Q-031, Q-039, Q-040), DEMO = 3 (D-2 confirm, D-3, D-4; D-1 answered by D-0882). H-1 to H-8 answered (D-0886 to D-0893). Total 12 open items. Q-046 (does the data preview show the true values) is answered yes, recorded as D-0869. The before-demo requests: all four answered (three in build, one after the demo). Deferred after the demo: see the section at the end.
 
 ---
 
@@ -97,27 +110,10 @@ Counts (2026-11-30, after Eve's third answers and the planning question Q-050): 
 
 Questions about the demo plan, the two demo sessions and the cgMLST demo recipe go here. Plan pages: FOR_EVE/demo/ (on branch task/demo-plan until merged); reviews: tmpAI/panel/demo_plan/.
 
-### D-1. The demo data
-- **What.** The reviewers and the builders cannot read `USER_DIRECTORY/demo_data/`. The permission system refuses it, and your permission in the chat does not reach them. The recipe must also name data that is inside the repository.
-- **Why it matters.** Without readable data, the demo recipe cannot be built, tested or run by the agents.
-- **Options.**
-  - a. You add a read rule for `USER_DIRECTORY/demo_data/` in your settings. Pro: the data stays where it is. Con: it depends on your settings for every agent.
-  - b. You copy the two converted datasets into the repository, for example `testing/data/cgmlst/small/` and `testing/data/cgmlst/large/` (where test and demo data go, D-0801). Pro: every agent can read it. Con: the files are in the repository.
-  - c. You tell the coordinator to make that copy. Pro: the same result as b, without you doing the copy. Con: one more step for the coordinator.
-  - Also: may this data be in git? The repository is pushed to GitHub, and the data comes from a colleague. If not, the files stay local and git-ignored, and only their paths are in the recipe.
-- **Recommendation.** b or c, git-ignored, unless you confirm the data may be public.
-- **Waits for it.** The cgMLST demo recipe and its data check.
-
-@eve:
-
-### D-2. Isolate1 and Isolate2 under one column "Isolate"
-- **What.** The two isolate columns, with their typed and missing alleles, must sit under one column "Isolate". No registered action stacks two columns under each other.
-- **Why it matters.** The demo recipe needs this shape. Without it, the recipe is long or wrong.
-- **Options.**
-  - a. A new small action for it, built and tested before it is used. Pro: one clear step in the recipe. Con: new code to review.
-  - b. A long route with the existing actions (a row index, three reshapes, two joins). Pro: no new code. Con: long, and easy to get wrong.
-- **Recommendation.** a.
-- **Waits for it.** The cgMLST demo recipe.
+### D-2. Isolate1 and Isolate2 under one column "Isolate" (confirm)
+- **What.** The two isolate columns, with their typed and missing alleles, sit under one column "Isolate". This is built without a new action: the two columns are concatenated into a list, then exploded (`assets/demo_recipes/cgmlst_hamming.yaml`, merged 3a242fd2).
+- **Options.** Built this way, without a new action. Confirm (yes), or ask for the new action (a).
+- **Waits for it.** Your yes, to close the cgMLST shape.
 
 @eve:
 
@@ -150,49 +146,6 @@ Questions about the demo plan, the two demo sessions and the cgMLST demo recipe 
 
 Your decision D-0883 (2026-11-30): the decided HOME and GALLERY items that were deferred to after the demo are built before it. The open points are below. Each one says what it blocks. The items that rewrite the demo path come last, and only with your yes. The task list is in `.claude/tasks/tasks.md`, section "Towards 2 - DEMO Improved".
 
-### Blocking
-
-- **H-1. Do the audit entry redesign and the audit log come in before the demo at all?**
-  - What. The redesign changes how a step is added: one reason per decision, "Confirm and add" one place at a time, a counter of written and pending places, removal per place, and a right panel per tier. The audit log records each place with the initials and the time. Both rewrite the demo walk. The new file names refuse your existing sessions (D-0823).
-  - Why it matters. The demo walk would change four days before the demo.
-  - Options. a. Yes: the last batch, only if merged by Friday 2026-12-04 18:00. b. No: after the demo.
-  - Recommendation. b, because the demo walk would change four days before the demo.
-  - Still open for this build: the mechanic of "User verified" and "Add" (line 69 of this file), the logs setting (Q-039), and the quotas (D-0682, Q-050 e).
-
-- **H-2. Full join follow in the lineage walk: before the demo?** (lineage item 15, LINEAGE-FULL-JOIN-FOLLOW-1)
-  - What. The lineage walk cannot follow a full join yet. The other key shows red, "cannot yet follow". A solution needs a study first (D-0844). It changes the key refusal that the demo shows (D-0452).
-  - Options. a. A study, then a solution, before the demo. b. After the demo.
-  - Recommendation. b. No solution is decided yet.
-
-- **H-3. A repeated id in the metadata doubles the rows of a data table (item 27).**
-  - What. The metadata is joined onto a data table with a left join. If the metadata holds one id twice, every row of that id is doubled. Nothing warns you. The measured case: 3 rows became 5 in the BLUEPRINT panel.
-  - Options. a. A warning in the red id block and in the id log (metadata only). b. The data check refuses the recipe. c. Nothing in the app; the guide tells the recipe maker to use the join's own uniqueness option (not verified).
-  - Recommendation. a, as the earlier HOME questions file recommends. It warns without refusing a recipe that may be right.
-
-- **H-4. The virulence count counts rows, not genes (item 28, VIRULENCE-GENES-SHAPE).**
-  - What. The virulence count counts the rows of the ResFinder join, not the genes. It changes a value in the recipe output, and the demo output was not checked for it.
-  - Options. Filter the rows to one row per gene, or keep a list column. Your review is still pending (GitHub issue #67, channel message M744).
-  - Recommendation. None: the task entry gives none.
-
-- **H-5. Several chosen places, and a better select and show in the lineage map (items 4 and 13).**
-  - What. When you choose several places in "Path of the data", there is no good way yet to show one of them. Selecting and showing on the map is also clunky.
-  - Options. A way chosen from the task entries (they name none yet), or a study with the user panel first.
-  - Recommendation. The study. The Show buttons stay for the demo (D-0868).
-
-- **H-6. What the heading of a column that mixes tiers says (item 14).**
-  - What. The map columns are levels, not tiers. One column can hold tier 1 of a joined table and tier 2 of an original table. The heading "Level N" does not say that.
-  - Options. a. The tiers present, for example "T1 + T2". b. Keep "Level N" for such a column only. c. No heading, only a hover text.
-  - Recommendation. a.
-
-- **H-7. Gallery axes, chart types and the axis labels of automatic plots (items 30, 31, 36).**
-  - What. Which labels, and on which examples. No picture changes without your yes for each example (D-0401, D-0732).
-  - Options. Decide the axes now with the examples you give, or after the demo.
-  - Recommendation. After the demo, unless you give the examples now. The axes study is already decided for after the demo (D-0830).
-
-- **H-8. The form in the step bar (item 10).**
-  - What. The condition form (column, operator, values, staged rows) sits in the Filters panel. Three options: a. leave it in the Filters panel; b. one form in the bar in both modes (this also changes Exploration); c. a two-phase mount (a round trip at each mode switch).
-  - Recommendation. a for the demo.
-
 ### Not blocking
 
 The build goes on. Your answer can change the words later.
@@ -214,13 +167,13 @@ The coordinator answers this in the chat and in `FOR_EVE/DEMO_TIMELINE.md` (comi
 The plan is in `FOR_EVE/DEMO_TIMELINE.md`. Each question has the coordinator's recommendation (a recommendation, not a decision). Estimates are marked.
 
 - a. The testing folder move (Q-048 point 0, asked here once): before or after the demo? Recommendation: after. May only the two deletions go before (the three unused data folders, D-0874, and the four old templates, D-0876)? Recommendation: yes, after their check.
-- b. Which extras go before the demo, in which order: right panel opens at the table shown, missing-value words, source table read-only, the two trial sentences, the test-only filler, sessions cards (stretch)? Recommendation: the trial sentences and the missing-value words first; the sessions cards last, only if you want them (DEMO_SEQUENCE.md says not for the demo).
-- c. A column on the map can hold several tiers. What should its heading say? Options: "Level N" with a hover that lists the tiers (as built); or "T1 and T2" listed. Recommendation: keep "Level N" with the hover.
+- b. (Answered: built by D-0883.) Which extras go before the demo, in which order: right panel opens at the table shown, missing-value words, source table read-only, the two trial sentences, the test-only filler, sessions cards (stretch)? Recommendation: the trial sentences and the missing-value words first; the sessions cards last, only if you want them (DEMO_SEQUENCE.md says not for the demo).
+- c. (Answered: H-6 withdrawn, already decided by D-0810.) A column on the map can hold several tiers. What should its heading say? Options: "Level N" with a hover that lists the tiers (as built); or "T1 and T2" listed. Recommendation: keep "Level N" with the hover.
 - d. What should the colours of the map show first (risky places, steps that can be followed)? Recommendation: decide after the demo, with the legend (D-0854, D-0862).
-- e. Audit log: may the quotas start (D-0682), and which logs setting (Q-039 a, b or c)? The new file names (D-0823) refuse your existing sessions; is that fine? Recommendation: start the log after the demo, with option a of Q-039.
+- e. (Answered: H-1, D-0886.) Audit log: may the quotas start (D-0682), and which logs setting (Q-039 a, b or c)? The new file names (D-0823) refuse your existing sessions; is that fine? Recommendation: start the log after the demo, with option a of Q-039.
 - f. Range line edge cases (an empty decimal column shows 0.0 to 1.0; a constant column is widened): before or after the demo? Recommendation: after.
-- g. Full joins: a study first or a build? Recommendation: a study first (D-0844).
-- h. Visuals: which examples may change, and may a Gallery picture change (D-0401, D-0732)? Is the CLAUDE.md line for an agent (RECORD-CLAUDE-LINE-1) a yes? D-0829 may already answer it; if so, no answer is needed. Recommendation: after the demo.
+- g. (Answered: H-2, D-0887.) Full joins: a study first or a build? Recommendation: a study first (D-0844).
+- h. (Answered: H-7, D-0892.) Visuals: which examples may change, and may a Gallery picture change (D-0401, D-0732)? Is the CLAUDE.md line for an agent (RECORD-CLAUDE-LINE-1) a yes? D-0829 may already answer it; if so, no answer is needed. Recommendation: after the demo.
 
 Q-048 point (0) is question a here: it is answered in Q-050 a, not twice.
 

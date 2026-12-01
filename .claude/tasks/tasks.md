@@ -591,8 +591,8 @@ This queue is not "deferred": deferred means later, this queue means as soon as 
 - [x] **HOME-SAME-STEP-WARN-1** `[sonnet/low]` — merged 5a580479 (2026-11-30); wiring in `trial_handlers.py` has no test: see HOME-SAME-STEP-WARN-WIRING-TEST. Before the demo. The same step added a second time is accepted, but the trial shows a warning, not only "0 rows removed" (D-0819, Q-018 i).
 - [x] **GALLERY-PLOTNINE-DECL-1** `[haiku/low]` — before the demo. Write the plotnine declaration in `libs/viz_gallery/pyproject.toml` (Eve authorised a builder, D-0835). A reviewer checks it. Merged into dev in 8cc3fdb1 (2026-11-30, D-0835).
 - [ ] **RECORD-CLAUDE-LINE-1** `[haiku/low]` — before the demo. One line in CLAUDE.md section 3: `.claude/outdated/` is an archive, not current rules (D-0829). CLAUDE.md is Eve's file: Eve makes the line (or says yes to an agent's edit).
-- [ ] **HOME-AUDIT-LOG-MARK-1** `[sonnet/medium]` Moved before the demo by D-0883, last (only with H-1 yes). — after the demo, with AUDIT-LOG-DESIGN-AND-BUILD. A removed applied step is marked in the audit log (D-0817). Also carries the renames of D-0823 (`audit_steps.yaml`, `audits/<id>/audit_<time>.json`, format 8, old names refused).
-- [ ] **HOME-CHOSEN-SEVERAL-1** `[sonnet/medium]` Moved before the demo by D-0883, lane H (after H-5). — after the demo. A way to show a chosen place when several are chosen (her "consider having a way to show", D-0804).
+- [ ] **HOME-AUDIT-LOG-MARK-1** `[sonnet/medium]` Moved before the demo by D-0883; H-1 yes (D-0886): in the batch of the audit entry redesign. — after the demo, with AUDIT-LOG-DESIGN-AND-BUILD. A removed applied step is marked in the audit log (D-0817). Also carries the renames of D-0823 (`audit_steps.yaml`, `audits/<id>/audit_<time>.json`, format 8, old names refused).
+- [ ] **HOME-CHOSEN-SEVERAL-1** `[sonnet/medium]` NOT BUILT (H-5, D-0890: D-0803 and D-0868 confirmed; D-0804 stays). Was moved before the demo by D-0883, lane H (after H-5). — after the demo. A way to show a chosen place when several are chosen (her "consider having a way to show", D-0804).
 - [ ] **HOME-JOIN-TAG-1** `[sonnet/medium]` Moved before the demo by D-0883, lane H. — after the demo. Short tag for a joined table: "= A + B + meta" (D-0813, "would be nice").
 - [ ] **HOME-VALUE-SENTENCE-1** `[sonnet/low]` — after the demo. One sentence in the trial when a value computed earlier in the tier (z-score, mean, rank) still includes removed rows (D-0820).
 - [ ] **TEST-PLOT-ERRORS-EXPORT-ORDER** `[sonnet/medium]` — before the demo. `app/tests/test_shiny_plot_errors.py::test_the_export_panel_opens_and_the_bundle_says_the_plot_was_not_drawn` times out waiting for the download when run after the other tests of its file; passes alone; fails the same way on dev 8cc3fdb1 (found in batch-3 review, 2026-11-30).
@@ -636,10 +636,10 @@ Before the demo, only if small. Eve's rule: nothing new before the demo (D-0800)
 After the demo.
 - [ ] **LINEAGE-PLOT-PLACE-LATER-1** `[sonnet/medium]` Moved before the demo by D-0883, lane H. — after the demo. A lineage place for plots that is not selectable yet, so that plots may become places later for adjusting plots (D-0853, order a).
 - [ ] **LINEAGE-LEGEND-1** `[sonnet/low]` Moved before the demo by D-0883, lane H (after H-5 and D-0862 answers). — after the demo, placed with care. Small legend in "Path of the data": circle and square, green, grey and blue (D-0854, order b). Also here: the review of the colour meaning and symbols (colour shows risky places or places with steps that can be followed, not the tiers, which are columns; D-0862). Names made by an unpivot stay plain (D-0862).
-- [ ] **LINEAGE-SELECT-SHOW-1** `[sonnet/medium]` Moved before the demo by D-0883, lane H (after H-5). — after the demo. Improve selecting on and off, and showing, in the lineage map; it is clunky (D-0855, order c).
+- [ ] **LINEAGE-SELECT-SHOW-1** `[sonnet/medium]` NOT BUILT (H-5, D-0890: D-0803 and D-0868 confirmed). Was moved before the demo by D-0883, lane H (after H-5). — after the demo. Improve selecting on and off, and showing, in the lineage map; it is clunky (D-0855, order c).
 - [ ] **ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1** `[opus/high]` — after the demo. Plan the engine-specific refactoring and efficiency, and the choice of engine in the Gallery (D-0856, order d).
 - [ ] **BLUEPRINT-ENGINE-STUDY-1** `[opus/high]` — after the demo, a study. BLUEPRINT engine specificity, blocking the adding of elements, the accordion of the right panel; and the requirement that BLUEPRINT must not disturb HOME's work (D-0857, D-0847; Q-042 b, c, d are deferred to this study, D-0846).
-- [ ] **LINEAGE-FULL-JOIN-FOLLOW-1** `[opus/high]` Moved before the demo by D-0883, last (a study first; only with H-2 yes). — after the demo. Find solutions to follow full joins in the lineage walk; until then the other table's key is red, "cannot yet follow" (D-0844, D-0452).
+- [ ] **LINEAGE-FULL-JOIN-FOLLOW-1** `[opus/high]` Moved before the demo by D-0883; study now (H-2, D-0887). — after the demo. Find solutions to follow full joins in the lineage walk; until then the other table's key is red, "cannot yet follow" (D-0844, D-0452).
 - [ ] **VISUALS-AXES-LABELS-1** `[sonnet/medium]` Moved before the demo by D-0883, lane G (after H-7). — after the demo. Improve the automatic visuals: axes and their labels (D-0858, order f).
 - [ ] **LINEAGE-TIER-NAMES-T1-T2-T3-1** `[sonnet/low]` Moved before the demo by D-0883, lane H. — after the demo, or before if there is time ("can be after demo if time limited"). Show T1, T2, T3 instead of "Level 1, 2, 3" on the lineage map (D-0859, order g).
 
@@ -658,31 +658,31 @@ Eve's decision (D-0883): the decided HOME and GALLERY items that were deferred t
   - **SESSION-REGISTER-S12** `[haiku/low]` (item 20).
   - **S5-FOLLOW-UPS-AFTER-DEMO** `[sonnet/medium]` (item 21).
 - **Lane H, HOME right panel and lineage map** (`home_theater.py` right panel, `audit_stack.py`, `lineage_view.py`/`.js`, `lineage_handlers.py`):
-  - **HOME-RIGHT-PANEL-OPEN-1** `[sonnet/medium]` (already planned, line 583), together with:
-  - **HOME-PLACE-ACCORDION-1** `[sonnet/medium]` (item 6).
+  - **HOME-RIGHT-PANEL-OPEN-1** `[sonnet/medium]` (already planned, line 583). Note (2026-12-01): it and **HOME-PLACE-ACCORDION-1** `[sonnet/medium]` (item 6) overlap the right panel per tier of the audit entry redesign (D-0779); they are done inside that batch, not separately.
   - **HOME-JOIN-TAG-1** `[sonnet/medium]` (item 5; tag wording PROVISIONAL, N-3).
   - **LINEAGE-PLOT-PLACE-LATER-1** `[sonnet/medium]` (item 12).
-  - **LINEAGE-TIER-NAMES-T1-T2-T3-1** `[sonnet/low]` (item 14; the heading of a column that mixes tiers waits for H-6).
-  - After her answers only: **LINEAGE-LEGEND-1** `[sonnet/low]` (item 11, H-5 and D-0862), **LINEAGE-SELECT-SHOW-1** `[sonnet/medium]` (item 13, H-5), **HOME-CHOSEN-SEVERAL-1** `[sonnet/medium]` (item 4, H-5).
-- **Lane R, recipe check and stored files** (libs/utils recipe check, store file names): ONE pass, as D-0797 says:
+  - **LINEAGE-TIER-NAMES-T1-T2-T3-1** `[sonnet/low]` (item 14; heading as D-0810: "Original Tables" or "Level N" with a hover text; H-6 withdrawn, D-0891).
+  - H-5 answered (D-0890): **LINEAGE-SELECT-SHOW-1** (item 13) and **HOME-CHOSEN-SEVERAL-1** (item 4) are NOT BUILT; D-0803 and D-0868 are confirmed; D-0804 stays (after the demo). **LINEAGE-LEGEND-1** `[sonnet/low]` (item 11, D-0862) still waits for her.
+  - **HOME-STEP-BAR-FORM-IN-BAR** (item 10): NOT BUILT (H-8, D-0893: the filter form stays in the Filters panel; the column drop is next to the table).
+- **Lane R, recipe check and stored files** (libs/utils recipe check, store file names): STARTED 2026-12-01 on branch `task/lane-r-checks`, worktree `.claude/worktrees/lane-r-checks`. ONE pass, as D-0797 says:
   - **PLOT-FILES-PER-RECIPE** `[sonnet/high]` (item 29).
   - **METADATA-UNUSED-REFUSED** `[sonnet/medium]` (item 25).
   - **METADATA-DUPLICATE-IDS-REFUSED** `[sonnet/high]` (item 26; note wording PROVISIONAL, N-5).
-  - **METADATA-DUPLICATE-ID-MULTIPLIES-ROWS** (item 27) and **VIRULENCE-GENES-SHAPE** (item 28) join the pass only after H-3 and H-4.
+  - **METADATA-DUPLICATE-ID-MULTIPLIES-ROWS** (item 27; H-3, D-0888: the file is refused, not the recipe) and **VIRULENCE-GENES-SHAPE** (item 28; H-4, D-0889: identity and coverage first, else one row per id with the unique genes as a string) join the pass now, before the demo (D-0883 lifts D-0797 for them; coordinator's reading).
   - Gate: the demo recipe and every shipped recipe must still pass. A new refusal must not refuse the demo recipe.
 - **Lane G, GALLERY** (`assets/gallery_data`, scripts; no HOME file):
   - **GALLERY-TEXT-REVIEW** `[sonnet/high]` (item 32): statistician and scientist panels review; each changed text is shown to Eve before it is written.
   - **GALLERY-PICTURE-REDRAW-AUTOMATION** `[sonnet/low]` (item 33).
-  - After H-7 only: **GALLERY-AXES-STUDY-1** `[opus/high]` (item 30), **GALLERY-CHART-TYPE-1** `[sonnet/medium]` (item 31), **VISUALS-AXES-LABELS-1** `[sonnet/medium]` (item 36).
-- **Last, only with her yes (H-1, H-2).** If not merged by the freeze, after the demo:
+  - H-7 answered (D-0892: the data science and statistician panels choose; each changed picture still shown to her first): the Gallery lane may start. **GALLERY-AXES-STUDY-1** `[opus/high]` (item 30), **GALLERY-CHART-TYPE-1** `[sonnet/medium]` (item 31), **VISUALS-AXES-LABELS-1** `[sonnet/medium]` (item 36).
+- **Batch, started 2026-12-01 (H-1 yes, D-0886): branch `task/audit-entry-redesign`, worktree `.claude/worktrees/audit-entry-redesign`. If not merged by Friday 2026-12-04 18:00, it goes after the demo (fall-back: the commit "1. DEMO Minimum demo ready").** Items:
   - **AUDIT-ENTRY-REDESIGN-BUILD** `[sonnet/high]` (item 1), **AUDIT-LOG-DESIGN-AND-BUILD** `[sonnet/high]` (item 2), **HOME-AUDIT-LOG-MARK-1** `[sonnet/medium]` (item 3): one batch, reuses the drop at T1/T2 slice (AUDIT-DROP-T1-T2-1).
-  - **LINEAGE-FULL-JOIN-FOLLOW-1** `[opus/high]` (item 15): a study first (H-2).
-- **Stays after the demo** (not decided, or not a HOME/GALLERY build): items 7 (HOME-TAG-EARLIER-SESSION-1), 9 (until N-1), 10 (until H-8), 22 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY), 23 and 24 (RECIPES-CONSOLIDATE, RECIPE-HIDE-OPTIONS-STUDY; unless Q-050 a says before), 34 (GALLERY-MAP), 35 (ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1), 37 (RECIPE-SWITCH-AUDIT-RECIPE).
+  - **LINEAGE-FULL-JOIN-FOLLOW-1** `[opus/high]` (item 15): a study first, now (H-2, D-0887); Eve then decides before or after the demo.
+- **Stays after the demo** (not decided, or not a HOME/GALLERY build): items 7 (HOME-TAG-EARLIER-SESSION-1), 9 (until N-1), 10 (HOME-STEP-BAR-FORM-IN-BAR: not built, D-0893), 22 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY), 23 and 24 (RECIPES-CONSOLIDATE, RECIPE-HIDE-OPTIONS-STUDY; unless Q-050 a says before), 34 (GALLERY-MAP), 35 (ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1), 37 (RECIPE-SWITCH-AUDIT-RECIPE).
 - **Not placed in any lane:** item 8 (HOME-REOPEN-LAST-SESSION-1). It waits for N-2 (D-0849 b against session_register.md:275). Not decided by this plan.
 
 ### Demo without Blueprint, and the Blueprint rebuild (D-0884, D-0885, 2026-11-30)
 
-- [ ] **DEMO-NO-BLUEPRINT** `[sonnet/medium]`: the demo deployment loads neither Blueprint nor Test Lab; HOME and GALLERY work without them, with tests that show it (the demo deployment is the one switched off, not the code). Decided: D-0884. Branch `task/demo-no-blueprint`, in progress (builder, worktree `.claude/worktrees/demo-no-blueprint`, dispatched 2026-11-30). Before the demo.
+- [x] **DEMO-NO-BLUEPRINT** `[sonnet/medium]` (done 2026-12-01: merged into dev as 7d8c361f, branch tip fa49b314): the demo deployment loads neither Blueprint nor Test Lab; HOME and GALLERY work without them, with tests that show it (the demo deployment is the one switched off, not the code). Decided: D-0884. Before the demo. Branch `task/demo-no-blueprint`, merged.
 - [ ] **BLUEPRINT-REBUILD-STUDY** `[opus/max]`: complete study of the Blueprint rebuild, after the demo. Direction decided, details OPEN (D-0885): (1) redo its lineage map, possibly with the secondary visual choice considered for HOME's "Path of the data"; (2) the user adds steps to and works with T1, T2, T3 and plots; (3) its own read-and-write user place for recipes being developed, connected differently from HOME's recipes so that nothing is erased; (4) Blueprint sessions adapted, perhaps in a Blueprint subfolder of the app folder; (5) review of the UI and of how elements are added; (6) the current recipe spec is the base, and the study defines build mechanisms that make building recipes efficient. Note: the failing Blueprint test (`test_shiny_smoke_blueprint.py::TestBlueprintNodeClick[branch]`, not listed in this file before this entry) waits for this rebuild, because the lineage mechanism changed (Eve, 2026-11-30).
 
 ### Open proposals (not decided, nothing built)

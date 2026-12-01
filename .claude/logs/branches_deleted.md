@@ -163,3 +163,10 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/audit-drop-t1-t2, tip 28cb6b74 (drops at T1 and T2 tables, D-0878, D-0861, D-0358). Restore: git branch task/audit-drop-t1-t2 28cb6b74
 - task/register-s8, tip 11df92e5 (S8: an upload of other main data asks first in a dialog; M722, M723, M727, D-0720, D-0743, D-0746). Restore: git branch task/register-s8 11df92e5
 - task/demo-screens, tip 42a1178d (branded figshare deployment, logo plate, cheatsheet). Restore: git branch task/demo-screens 42a1178d
+
+## 2026-12-01, records (coordinator; deleted local branches after their merge into dev; restore with the command given)
+
+- task/demo-no-blueprint, tip fa49b314 (demo loads HOME and GALLERY only, D-0884), merged into dev as 7d8c361f. Restore: git branch task/demo-no-blueprint fa49b314
+- task/cgmlst-recipe, tip 016da156 (cgMLST demo recipe and its two deployments), merged into dev as 3a242fd2. Restore: git branch task/cgmlst-recipe 016da156
+- task/demo-best-hit, tip 04117a3b. Merged into dev (ancestor of dev, checked by the coordinator); the merge commit was not found in the handoff or the tasks at this record. Restore: git branch task/demo-best-hit 04117a3b
+- task/demo-plan, tip afb5bbf0. Merged into dev (ancestor of dev, checked by the coordinator); the merge commit was not found in the handoff or the tasks at this record. Restore: git branch task/demo-plan afb5bbf0

@@ -79,22 +79,48 @@ def test_an_applied_step_with_no_record_in_the_log_is_said_plainly(tmp_path, mon
     assert not (yaml.safe_load(members["effective_run.yaml"])["audit_log"]["error"]), "a missing session is not an error of the export"
 
 
-def test_with_a_session_the_export_is_an_event_of_its_log_and_the_run_file_holds_the_last_hash(tmp_path, monkeypatch):
-    from app.tests.test_export_download_path import _download_function, _run
+SESSION = "s_20261201T090000_abcdef"
+
+
+def _session_export(tmp_path, monkeypatch, change_the_data=False):
+    """Run the real download with a session; returns (members of the zip or None, the records of the LIVE log, the world)."""
+    from app.modules.app_root import app_folder
+    from app.tests.test_export_download_path import _change_the_data_during_the_first_build, _download_function, _run
     from app.tests.audit_export_harness import FLAGS, audit_kwargs
     from app.tests.test_export_unread_tables import Wide
     import io
     import zipfile
     world = Wide(tmp_path)
     kwargs = audit_kwargs(world, [])
-    state = kwargs["home_state"].get()
-    state["session_id"] = "s_20261201T090000_abcdef"
+    kwargs["home_state"].get()["session_id"] = SESSION
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
-    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **kwargs))
+    function = _download_function(world, view, [], monkeypatch, flags=FLAGS, **kwargs)
+    if change_the_data:
+        _change_the_data_during_the_first_build(world, monkeypatch)
+    yielded = _run(function)
     archive = zipfile.ZipFile(io.BytesIO(yielded[0]))
     members = {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}
+    live = L.AuditLog(L.log_path(app_folder(world.root / "user", "audit_logs"), SESSION)).read()
+    return members, live
+
+
+def test_with_a_session_the_export_is_written_in_the_live_log_after_the_bundle_and_names_the_hash_the_copy_ends_on(tmp_path, monkeypatch):
+    """The review of the audit entry redesign: `export_made` was written BEFORE the bundle was built, so an export that failed was in the log as made. Now the bundle's copy ends before its own export,
+    the run file and the README name that hash, and the EXPORT MADE record of the live log names the same hash. MUTATION E1 (the record is written before the copy is read) fails here."""
+    members, live = _session_export(tmp_path, monkeypatch)
     records = [json.loads(line) for line in members["audit_log.jsonl"].decode().splitlines()]
-    assert [r["event"] for r in records] == [L.EVENT_OPENED, L.EVENT_EXPORT]
+    assert [r["event"] for r in records] == [L.EVENT_OPENED], "the bundle's copy does not hold its own export"
     run = yaml.safe_load(members["effective_run.yaml"])
-    assert run["audit_log"]["last_record_hash"] == records[-1]["hash"] and run["audit_log"]["records"] == 2
-    assert f"Last record hash: {records[-1]['hash']}" in members["audit_log.md"].decode()
+    assert run["audit_log"]["last_record_hash"] == records[-1]["hash"] and run["audit_log"]["records"] == 1
+    assert f"Last record hash: {records[-1]['hash']}" in members["audit_log.md"].decode() and "does not hold it" in members["README.txt"].decode()
+    assert "This copy ends before the export it belongs to" in members["audit_log.md"].decode()
+    assert [r["event"] for r in live] == [L.EVENT_OPENED, L.EVENT_EXPORT], "the live log has it, after the bundle"
+    assert live[-1]["bundle_log_last_hash"] == records[-1]["hash"] and live[-1]["prev"] == records[-1]["hash"]
+    assert f"the bundle's copy of this log ends on hash {records[-1]['hash']}" in L.render_view(live)
+
+
+def test_an_export_that_is_refused_is_not_in_the_log_as_made(tmp_path, monkeypatch):
+    """The data changed while the bundle was built: only EXPORT_NOT_CREATED.txt is handed over, and the log of the session does not say an export was made."""
+    members, live = _session_export(tmp_path, monkeypatch, change_the_data=True)
+    assert list(members) == ["EXPORT_NOT_CREATED.txt"]
+    assert L.EVENT_EXPORT not in [r["event"] for r in live], "MUTATION E1: written before the refusal, it would be here"

@@ -104,12 +104,13 @@ def record_restored(user_data, state: Mapping[str, Any], recipe_id: str, steps_i
     return _guarded(go)
 
 
-def record_export(user_data, state: Mapping[str, Any], recipe_id: str, steps_in_force: List[str], recipe_sha256: str, data_batch_hash: str) -> Optional[str]:
-    """Write the `export_made` record (which steps were in force and the hashes of the export)."""
+def record_export(user_data, state: Mapping[str, Any], recipe_id: str, steps_in_force: List[str], recipe_sha256: str, data_batch_hash: str, bundle_last_hash: str = "") -> Optional[str]:
+    """Write the `export_made` record (which steps were in force, the hashes of the export and the hash the bundle's own copy of the log ends on). Called when the bundle is complete, not before."""
     def go() -> Optional[str]:
         log = log_of(user_data, state, recipe_id)
         if log is None:
             return None
-        log.append(L.EVENT_EXPORT, {"steps_in_force": list(steps_in_force), "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash})
+        log.append(L.EVENT_EXPORT, {"steps_in_force": list(steps_in_force), "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
+                                         "bundle_log_last_hash": bundle_last_hash})
         return None
     return _guarded(go)

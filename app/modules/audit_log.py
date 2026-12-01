@@ -265,7 +265,11 @@ def _ids_text(removed: Optional[Mapping[str, Any]], seq: Any) -> str:
     return f"      Ids ({removed.get('column')}): {len(ids)} lost all their rows here: {shown}{more}" if ids else f"      Ids ({removed.get('column')}): no id lost all its rows here"
 
 
-def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = "", recipe_id: str = "", id_log_line: str = "", name: str = "audit_log.jsonl", unrecorded: int = 0) -> str:
+BUNDLE_NOTE = ("This copy ends before the export it belongs to: an export is written into the log of the session only after the bundle is complete (an export that fails is never "
+               "recorded as made). The log of the session then holds an EXPORT MADE record that names the last record hash below.")   # PROVISIONAL words
+
+
+def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = "", recipe_id: str = "", id_log_line: str = "", name: str = "audit_log.jsonl", unrecorded: int = 0, note: str = "") -> str:
     """The human view of a log: what it was made from, a summary, the steps with their state, then the events in order; every field of every record is shown; the words in capitals are fixed so that a text
     search finds every event of a kind. With no step it opens with `NO_STEP_TEXT`. Pure: the text depends only on the records."""
     last = records[-1]["hash"] if records else ""
@@ -279,6 +283,8 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
              f"Made from {name} ({len(records)} records). Do not edit: it is made again from the file. Last record hash: {last or 'none'}"]
     if id_log_line:
         lines.append(id_log_line)
+    if note:
+        lines.append(note)
     lines += ["", "SUMMARY"]
     if unrecorded:
         lines += [f"  {unrecorded} applied audit step(s) have NO RECORD in this log (made before the log existed, or the log could not be written). They are in audit_steps / audit_steps.yaml and in the audit recipe."]
@@ -321,6 +327,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
         elif r["event"] == EVENT_RESTORED:
             lines.append(f"{stamp}  SESSION RESTORED  {r.get('steps_in_force')} steps in force")
         elif r["event"] == EVENT_EXPORT:
-            lines.append(f"{stamp}  EXPORT MADE  steps in force: {', '.join(str(s)[:8] for s in (r.get('steps_in_force') or [])) or 'none'}  recipe sha256 {r.get('recipe_sha256')}")
+            ended = f"  the bundle's copy of this log ends on hash {r.get('bundle_log_last_hash')}" if r.get("bundle_log_last_hash") else ""
+            lines.append(f"{stamp}  EXPORT MADE  steps in force: {', '.join(str(s)[:8] for s in (r.get('steps_in_force') or [])) or 'none'}  recipe sha256 {r.get('recipe_sha256')}{ended}")
     lines += ["", LIMITS_TEXT]
     return "\n".join(lines) + "\n"

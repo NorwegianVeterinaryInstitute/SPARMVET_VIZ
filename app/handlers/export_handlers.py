@@ -1842,6 +1842,8 @@ def define_export_server(input, output, session, *,
                 "plot_warnings_unreadable": list(_warnings_unreadable),
                 # the audit log of the session (D-0681): the hash of its last record, so that a later cut of the end of the log can be seen; a block of its own, not one of the fields compared to prove "same analysis"
                 "audit_log": {"file": "audit_log.jsonl", "records": len(_audit_records), "last_record_hash": _audit_last_hash, "session_id": _audit_log_session, "error": _audit_log_error},
+                # S10: the ids and versions of the register the export was made from (a block of its own: not a field compared to prove "same analysis")
+                "session": _session_record(),
             }
             zf.writestr(
                 f"{bundle_dir}/effective_run.yaml",
@@ -2592,6 +2594,27 @@ def define_export_server(input, output, session, *,
         _record_export(bundle_dir, export_keys)
         buf.seek(0)
         yield buf.read()
+
+    def _session_record() -> dict:
+        """S10: what the bundle says about the session it was made from: the session id, the audit, the metadata version, the main data hash and the events written so far (the
+        event of this export is written after the bundle is handed over). Plain words when there is no session or it cannot be read; never stops the export."""
+        from app.modules import session_register as sr
+        with reactive.isolate():
+            sid = _session_key()
+        if session_manager is None or not sid:
+            return {"session_id": None, "note": "no session was open when this bundle was made"}
+        try:
+            register = session_manager.read_register(sid)
+        except Exception as exc:      # noqa: BLE001 - the export goes on and the bundle says why the record is missing
+            return {"session_id": sid, "note": f"the register of this session could not be read ({type(exc).__name__}: {exc})"}
+        if register is None:
+            return {"session_id": sid, "note": "the register of this session was not found"}
+        audit = sr.current_audit(register) or {}
+        metadata = sr.current_metadata(register) or {}
+        return {"session_id": register.get("session_id"), "session_label": register.get("label"), "register_revision": register.get("revision"),
+                "recipe_id": register.get("data_analysis_recipe_id"), "recipe_sha256": register.get("data_analysis_recipe_sha256"),
+                "main_data_hash": (register.get("main_data") or {}).get("data_hash"), "audit_id": audit.get("id"), "audit_of": audit.get("audit_of"),
+                "metadata_version": metadata.get("id"), "metadata_sha256": metadata.get("sha256"), "events": list(register.get("events") or [])}
 
     def _record_export(bundle_name: str, keys) -> None:
         with reactive.isolate():

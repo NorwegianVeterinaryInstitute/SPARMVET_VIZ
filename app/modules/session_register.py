@@ -44,6 +44,8 @@ SOURCES = (SOURCE_RECIPE_PATH, SOURCE_UPLOADED, SOURCE_PIPELINE, SOURCE_BUNDLE)
 _SOURCE_WORDS = {SOURCE_RECIPE_PATH: "found at the place the recipe reads", SOURCE_UPLOADED: "uploaded in Data Import",
                  SOURCE_PIPELINE: "delivered by the pipeline", SOURCE_BUNDLE: "carried by an imported bundle"}
 EVENT_RESTORE, EVENT_EXPORT, EVENT_DATA_KEPT, EVENT_FOUND_ON_DISK = "restore", "export", "data_kept", "found_on_disk"
+EVENT_BUNDLE_IMPORTED = "bundle_imported"      # S10: the session was made by importing an export bundle; the event names the session the bundle was made from
+EVENT_IMPORTED = "imported"      # S10: the session came in with a session zip; the event names the copies the zip did not carry
 EVENT_RECIPE_SNAPSHOT = "recipe_snapshot"      # S6: the app kept a copy of the files of a recipe version the session was open on
 WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on an audit while the app has no input for initials (small point 3)
 
@@ -151,6 +153,35 @@ def file_words(rec: Mapping | None) -> str:
     if not rec:
         return "no such file"
     return f"{rec.get('original_name') or '?'}, {rec.get('date') or 'no date'}, hash {str(rec.get('sha256') or '?')[:8]}"
+
+
+def copies_of(register: Mapping) -> list[dict]:
+    """Every copy in the app's store that the register points to (S10): `{"what": "data"|"metadata"|"recipe", "name", "sha256", "store_path"}`. `sha256` is the hash of the
+    copy's CONTENT, which is also its name in the store. A record with no `store_path` (a file read at its usual place) has no copy."""
+    out: list[dict] = []
+    for table, rec in ((register.get("main_data") or {}).get("files") or {}).items():
+        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
+            out.append({"what": "data", "name": f"{table} ({file_words(rec)})", "sha256": str(rec.get("sha256") or ""), "store_path": rec["store_path"]})
+    for rec in register.get("metadata_versions") or []:
+        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
+            out.append({"what": "metadata", "name": f"metadata {rec.get('id')} ({file_words(rec)})", "sha256": str(rec.get("sha256") or ""), "store_path": rec["store_path"]})
+    for rec in register.get("recipe_snapshots") or []:
+        if isinstance(rec, Mapping) and rec.get("store_path"):
+            out.append({"what": "recipe", "name": f"the recipe {register.get('data_analysis_recipe_id')} as kept on {str(rec.get('taken_at') or '')[:10]}",
+                        "sha256": str(rec.get("content_sha256") or ""), "store_path": rec["store_path"]})
+    return out
+
+
+def imported_without(register: Mapping) -> dict[str, dict]:
+    """`{content sha256: copy}` for the copies that the session zip this session came in with did NOT carry (the event `imported`, S10). Empty for a session that was not imported.
+    A copy listed here may be in the store now (the same file uploaded again): the caller checks the store before it says the copy is missing."""
+    out: dict[str, dict] = {}
+    for event in register.get("events") or []:
+        if isinstance(event, Mapping) and event.get("kind") == EVENT_IMPORTED:
+            for copy in event.get("copies_not_carried") or []:
+                if isinstance(copy, Mapping) and copy.get("sha256"):
+                    out[str(copy["sha256"])] = dict(copy)
+    return out
 
 
 # ----------------------------------------------------------------------------------------------------------------------

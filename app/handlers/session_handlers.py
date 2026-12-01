@@ -359,6 +359,14 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
         _notify(f"✅ Session imported: {restored_key}" + (f" ({what})" if what else ""), type="message", duration=6)
+        try:
+            not_carried = session_manager.copies_not_carried(restored_key)
+        except Exception:      # noqa: BLE001 - the import is done; the extra line is only information
+            not_carried = []
+        if not_carried:
+            _notify("⚠️ " + notice("A session zip carries the register and the saves of the audit, not the data files or the copy of the recipe. This app has no copy of: "
+                                   + "; ".join(c["name"] for c in not_carried),
+                                   "to restore this session, upload the same data files in the Data Import panel; the audit steps are in the session"), type="warning", duration=20)
 
     @reactive.Effect
     @reactive.event(input.session_import_upload)

@@ -179,6 +179,13 @@ def difference_words(diff: Difference) -> str:
     return "; ".join(parts)
 
 
+def _copy_present(store_root: Path, record: Mapping) -> bool:
+    try:
+        return data_store.path_of(store_root, record.get("store_path")).is_file()
+    except ValueError:
+        return False
+
+
 def recipe_notice(register: Mapping, saved_sha256: str, open_sha256: str, recipe_path: Path | None, store_root: Path) -> str | None:
     """The one plain notice of a Restore about the recipe, or None when there is nothing to tell (`saved_sha256`, the recipe hash the restored save was made on, equals `open_sha256`, the
     hash of the recipe the view runs: the recipe IS the one used, proved by the hash). Never refuses and never changes the view: the user decides with what is said.
@@ -187,12 +194,17 @@ def recipe_notice(register: Mapping, saved_sha256: str, open_sha256: str, recipe
     with the reason. PROVISIONAL wording (D-0050: the sentence tells, it does not choose)."""
     if not saved_sha256 or not open_sha256 or saved_sha256 == open_sha256:
         return None
+    from app.modules import session_register as sr
     record = next((r for r in register.get("recipe_snapshots") or [] if isinstance(r, Mapping) and r.get("sha256") == saved_sha256), None)
     head = "This session was saved on another version of the recipe than the one open now, so its audit steps were made on a recipe that is not the one they are applied to now"
     if record is None:
         return notice(head + ". The app has no kept copy of that earlier version (the session was made before the app kept copies of recipes), so it cannot say what differs",
                       "check the restored audit steps and the plots before you trust them, or ask the person who changed the recipe what was changed")
     try:
+        if record.get("content_sha256") in sr.imported_without(register) and not _copy_present(store_root, record):
+            # S10: the session came in with a session zip, which carries the register but not the copy of the recipe
+            return notice(head + ". This session was imported from a session zip, and a session zip does not carry the copy of the recipe: the app has no copy of that earlier version, so it cannot say what differs",
+                          "check the restored audit steps and the plots before you trust them, or ask the person who made the session what the recipe was")
         snapshot = read_kept(store_root, record)
     except SnapshotError as exc:
         return notice(head + f". The app's kept copy of that earlier version cannot be used: {exc}, so it cannot say what differs",

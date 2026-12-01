@@ -864,6 +864,12 @@ class SessionManager:
                             "Rename the folder inside the zip.")
             for name in assembly_files:
                 zipped = json.loads(zf.read(name))
+                for copy in sr.copies_of(zipped):
+                    try:
+                        data_store.path_of(self.store_root, copy["store_path"])
+                    except ValueError as exc:
+                        raise SessionImportRefused(
+                            f"The zip was refused and nothing was written: the register {_shown(name)} names a copy ({copy['name']}) at a place outside the app's data folder ({exc}).") from exc
                 same = self._stored_register_equal_to(zipped)
                 if same is not None:
                     raise SessionSameRegister(same, zipped)
@@ -885,8 +891,10 @@ class SessionManager:
                 if on_exists == "keep_both" and target.exists():
                     stored_key = f"{session_id}_imported_{stamp}"
                     _mark_as_imported_copy(staged, stored_key, session_id)
+                    self._note_import(staged, session_id)
                     staged.rename(self.root / stored_key)
                     return stored_key
+                self._note_import(staged, session_id)
                 if target.exists():
                     backup = self.root / f".replaced_{uuid.uuid4().hex}"
                     target.rename(backup)
@@ -901,6 +909,24 @@ class SessionManager:
                 return session_id
             finally:
                 shutil.rmtree(work, ignore_errors=True)
+
+    def _note_import(self, staged: Path, zip_session_id: str) -> None:
+        """S10: write the event `imported` into the register of the unpacked session (before it is moved into place), naming the copies in the app's store that the register points to
+        and that this app does not have. A session zip carries the register and the saves, never the data files or the copies of the recipe, so a Restore of this session can say
+        "imported without its copy" and not "deleted outside the app". The register is otherwise as it was in the zip (events are append only)."""
+        register = json.loads((staged / sr.REGISTER_FILE).read_text())
+        missing = [c for c in sr.copies_of(register) if not data_store.path_of(self.store_root, c["store_path"]).is_file()]
+        sr.add_event(register, sr.EVENT_IMPORTED, from_session_id=zip_session_id, copies_not_carried=missing,
+                     detail="imported from a session zip" + (": the zip carries no data files and no copy of the recipe, so " + "; ".join(c["name"] for c in missing)
+                                                           + " is not in this app" if missing else ""))
+        sr.write_register(staged, register)
+
+    def copies_not_carried(self, session_id: str) -> list[dict]:
+        """The copies that the zip a session was imported from did not carry and that are still not in the store (the event `imported`, S10). Empty for a session that was not imported."""
+        register = self.read_register(session_id)
+        if register is None:
+            return []
+        return [c for c in sr.imported_without(register).values() if not data_store.path_of(self.store_root, c["store_path"]).is_file()]
 
     def _stored_register_equal_to(self, zipped: dict) -> dict | None:
         """D-0743: the stored register with the same recipe and the same main data as the register of an imported zip, or None. A folder that cannot be read is not a match."""

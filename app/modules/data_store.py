@@ -252,17 +252,20 @@ def stored_data_problem(register: Mapping, store_root: Path) -> str | None:
     except ValueError as exc:
         return notice(f"Session {register.get('label') or register.get('session_id')} was not restored: its record names a place outside the app's data store ({exc})",
                       "delete the session and start a new one")
-    gone, changed = [], []
+    gone, changed, not_carried = [], [], []
+    imported = sr.imported_without(register)      # S10: copies the session zip did not carry
     for table, stored in sorted(mapping.items()):
         rec = _record_of(register, table)
         if not stored.path.is_file():
-            gone.append(f"{table} ({sr.file_words(rec)})")
+            (not_carried if stored.sha256 in imported else gone).append(f"{table} ({sr.file_words(rec)})")
         elif sha256_of(stored.path) != stored.sha256:
             changed.append(f"{table} ({sr.file_words(rec)})")
-    if not gone and not changed:
+    if not gone and not changed and not not_carried:
         return None
     name = register.get("label") or register.get("session_id")
     parts = []
+    if not_carried:
+        parts.append("this session was imported from a session zip, and a session zip carries no data files: the app has no copy of " + "; ".join(not_carried))
     if gone:
         parts.append("the copy the app kept of " + "; ".join(gone) + " is no longer in the app's data folder (it was deleted outside the app)")
     if changed:

@@ -144,9 +144,9 @@ def test_a_change_of_kind_shows_the_new_boxes_and_adds_nothing(page: Page, stage
     expect(page.locator("#fb_value_hi")).to_have_value("")
     assert page.locator("#fb_value").count() == 0, "the one-value box is gone: another kind of box is mounted"
     assert "value" not in _rows(page), "nothing is added until the user presses + Add row"
-    # and back: the one-value box is a new box at the column's smallest value, visibly
+    # and back: the one-value box is a new, EMPTY box (D-0915): the typed value was not carried
     page.locator("#fb_op").select_option("ge")
     page.wait_for_selector("#fb_value", timeout=15_000)
     _wait_shiny(page)
-    expect(page.locator("#fb_value")).to_have_value("1")
+    expect(page.locator("#fb_value")).to_have_value("")
     assert "value" not in _rows(page)

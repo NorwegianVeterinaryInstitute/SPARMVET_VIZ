@@ -38,4 +38,6 @@ def test_range_text_empty_and_int_columns():
 def test_handler_uses_the_column_aware_function():
     import inspect
     from app.handlers import filter_and_audit_handlers as h
-    assert "whole_column_range_text(lf, col," in inspect.getsource(h)
+    from app.modules import t3_audit_engine as e
+    assert "range_line_text(lf, col)" in inspect.getsource(h)
+    assert "whole_column_range_text(lf, column," in inspect.getsource(e.range_line_text)

@@ -188,7 +188,7 @@ def test_write_list_t3_ghosts(sm, tmp_path):
     assert len(ghosts) == 2
     assert ghosts[0]["saved_at"] >= ghosts[1]["saved_at"]      # sorted newest-first
     audit = sm.read_register(sid)["audits"][0]
-    assert audit["audit_of"] == sid and len(audit["saves"]) == 2 and audit["saves"][0].startswith(f"audits/{audit['id']}/t3_")
+    assert audit["audit_of"] == sid and len(audit["saves"]) == 2 and audit["saves"][0].startswith(f"audits/{audit['id']}/audit_")
 
 
 def test_a_save_into_a_session_with_no_register_is_refused_and_writes_nothing(sm):

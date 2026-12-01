@@ -173,7 +173,7 @@ def test_the_plotted_table_keeps_its_files_and_every_other_member_is_unchanged(t
     assert "C/T2_data.tsv" not in members, "C has no tier 2 steps"
     new = {f"{t}/T1_data.tsv" for t in "TUVD"}
     assert sorted(set(members) - new) == sorted(
-        ["C/T1_data.tsv", "C/plots/p.png", "README.txt", "report.qmd", "effective_run.yaml", "lineage/lineage_graph.json", "id_log.yaml"]
+        ["C/T1_data.tsv", "C/plots/p.png", "README.txt", "report.qmd", "effective_run.yaml", "lineage/lineage_graph.json", "id_log.yaml", "audit_log.jsonl", "audit_log.md"]
         + [n for n in members if n.startswith("report_")]), sorted(members)
 
 

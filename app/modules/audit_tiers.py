@@ -14,7 +14,7 @@ PROVISIONAL (the builder's words and choices; the owner reads them): the titles 
 
 # @deps
 # provides: function:tiers_of, function:recipe_lines, function:tier_title, constant:TIER_NAMES
-# consumes: libs/utils/src/utils/recipe_tiers.py (author_steps, collection_body, plot_entry, tier3_steps)
+# consumes: libs/utils/src/utils/recipe_tiers.py (step_list, collection_body, tier3_steps)
 # consumed_by: app/handlers/audit_stack.py, app/tests/test_audit_tiers.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0779)
 # @end_deps
@@ -60,7 +60,7 @@ def recipe_lines(raw: dict, tier: str, table: Optional[str], plot_id: str) -> Li
     """The recipe's own steps of one tier of the item shown, one line each ("action: label"); empty when there is none (T2 equal to T1 and a plot with no tier 3 own none)."""
     if tier in ("T1", "T2") and table:
         body = recipe_tiers.collection_body(raw, table)
-        return [_line(s) for s in recipe_tiers.author_steps(body, "tier1" if tier == "T1" else "tier2")]
+        return [_line(s) for s in recipe_tiers.step_list(body, "tier1" if tier == "T1" else "tier2")]       # the open recipe is the ORIGINAL: its audit lists are empty, the audit steps are the cards
     if tier == "T3" and plot_id:
-        return [_line(s) for s in recipe_tiers.author_steps(recipe_tiers.plot_entry(raw, plot_id), "tier3")]
+        return [_line(s) for s in recipe_tiers.tier3_steps(raw, plot_id)]
     return []

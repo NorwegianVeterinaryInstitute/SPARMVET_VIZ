@@ -99,6 +99,38 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
+### 13. Does HOME reopen the last session by itself after a reload? (N-2; does not block the demo)
+- **What.** D-0849 (2026-11-30) option a: before the demo the user presses Restore after a reload, if there is time; option b: HOME reopens the last session by itself, after the demo. The session design page says this is not decided. The coordinator follows D-0849 (the later line) and will correct the page.
+- **Options.** a. Yes, as D-0849 says: option b after the demo. b. No: the user always presses Restore.
+- **Recommendation.** a. Item 8 of the handoff waits for this answer and is not placed in any lane until you confirm.
+- **Ledger checked.** D-0849.
+
+@eve:
+
+### 14. Format of the tag of a joined table, for example "= A + B + meta" (N-3; does not block the demo)
+- **What.** A short tag shows what a joined table is made of (D-0813, after the demo: "yes would be nice"). Question: is this format fine?
+- **Options.** a. Yes, the format "= A + B + meta". b. Another format: please write it.
+- **Recommendation.** a.
+- **Ledger checked.** D-0813.
+
+@eve:
+
+### 15. Session names and the refusal of old session files (N-4; does not block the demo)
+- **What.** The session names are PROVISIONAL (see the open point Q-029 of the earlier question list). Old session files are refused by the new format (D-0823, D-0824): they are not read and not converted.
+- **Options.** a. Keep the names and the refusal of old files as built. b. Change the names (name them), or allow old files to be read.
+- **Recommendation.** a.
+- **Ledger checked.** D-0823, D-0824.
+
+@eve:
+
+### 16. Wording for two metadata ids that differ only by capitals or spaces (N-5; does not block the demo)
+- **What.** The refusal of a duplicated metadata id is decided (D-0888). The note for ids that differ only by capitals or spaces is not yet written; its wording is to be seen when it is built.
+- **Options.** a. Say so, and name both ids and their lines. b. Say nothing about it.
+- **Recommendation.** a. The wording itself is checked on screen when it is built.
+- **Ledger checked.** D-0888, D-0775.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -132,6 +164,8 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-01, lost questions recovered (the cleanup of commit e84bfcc6 had removed them; texts from git 9b6083ba^ and 538f9053): Q-050 d, map colours: D-0898 (refined by D-0916, D-0925, D-0926). Q-050 f, range line: the principle is D-0915 (it must never say something false); the cause and the fix are open as task RANGE-LINE-CAUSE-1 (merged 28df5dd1). N-1, a table with plot data: D-0877 (D-0808 is the earlier line; the part that shows a table's own plot stays not built). N-6, Gallery after HOME: timing D-0895 (the big HOME and GALLERY changes before the demo); each changed picture is shown to her first, D-0892.
+
 - 2026-12-01 night: unique recipe id, option a now, option b planned (D-0923, D-0924); red places are editable (D-0925); hover and keyboard focus get an outline (D-0926); column drop refused when a later step or plot reads the column (D-0927, replaces in part D-0371).
 - 2026-12-01 evening: H-10 recipe id in the stored file name kept, unique id needed (D-0914); range line must never say something false, cause open as a task (D-0915); lineage map legend, colours and layout (D-0916); Gallery info view like HOME info, the field list open (D-0917); virulence per-sample form in the bar plot's own tier 3 (D-0918); violins trimmed to the real values (D-0919); the same reason at all places, information at deletion (D-0920); lollipop kept, fill colour on the simple box plot (D-0921); ledger history test, option a with a note (D-0922).
 - 2026-12-01: Gallery data and the list of Gallery changes (D-0896 build scope: HOME and GALLERY now, BLUEPRINT and TEST_LAB deferred); read-only source files (D-0898, D-0899); Gallery review examples kept, steps where the data needs them, tags, log2 for MIC box and violin (D-0900 to D-0904); virulence bar plot without colour by gene, genes joined alphabetically, only the 11 APEC/STEC genes (D-0905, D-0906); demo recipes FIG-1 and CGM-1 (D-0907 to D-0910); D-2 two isolate columns (D-0911); D-3 (D-0912); D-4 (D-0913); the H-9 full join study (D-0897); the metadata repeated id refused in the file (D-0888); H-1 audit entry redesign and audit log before the demo (D-0886); H-2 (D-0887); H-3 (D-0888); H-4 virulence count (D-0889); H-5 several places, one at a time to view (D-0890); H-6 withdrawn (D-0891); H-7 Gallery axes and labels (D-0892); H-8 filter form stays in the left panel (D-0893); the logs stay in the app folder (D-0894, Q-039); the testing folder move before the demo (D-0895, Q-050 a); the agents read `USER_DIRECTORY/` read only (D-0882); which extras go before the demo (Q-050 b, built, D-0883); D-0884 and D-0885 (their wording is in the ledger, not re-checked in this pass).
@@ -140,4 +174,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-01 night, after D-0927: open questions 12 (items 1 to 12 above; items 8 to 12 added after D-0930, items 10 to 12 from the session S3 builder report); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-01 night, after D-0927: open questions 16 (items 1 to 16 above; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

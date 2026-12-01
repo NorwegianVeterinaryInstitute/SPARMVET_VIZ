@@ -664,13 +664,13 @@ Eve's decision (D-0883): the decided HOME and GALLERY items that were deferred t
 - **Lane H, HOME right panel and lineage map** (`home_theater.py` right panel, `audit_stack.py`, `lineage_view.py`/`.js`, `lineage_handlers.py`):
   - Status 2026-12-01: lane STARTED on `task/lane-h-lineage`. Full-join study done (b65bd282, `.claude/design/studies/full_join_follow/study.md`); H-9 answered by D-0897 (a study first, maybe after the demo; see LINEAGE-FULL-JOIN-FOLLOW-1).
   - **HOME-RIGHT-PANEL-OPEN-1** `[sonnet/medium]` (already planned, line 583). Note (2026-12-01): it and **HOME-PLACE-ACCORDION-1** `[sonnet/medium]` (item 6) overlap the right panel per tier of the audit entry redesign (D-0779); they are done inside that batch, not separately.
-  - **HOME-JOIN-TAG-1** `[sonnet/medium]` (item 5; tag wording PROVISIONAL, N-3).
+  - **HOME-JOIN-TAG-1** `[sonnet/medium]` (item 5; tag wording PROVISIONAL, N-3: question 14 of `FOR_EVE/QUESTIONS.md`).
   - **LINEAGE-PLOT-PLACE-LATER-1** `[sonnet/medium]` (item 12).
   - **LINEAGE-TIER-NAMES-T1-T2-T3-1** `[sonnet/low]` (item 14; heading as D-0810: "Original Tables" or "Level N" with a hover text; H-6 withdrawn, D-0891).
   - H-5 answered (D-0890): **LINEAGE-SELECT-SHOW-1** (item 13) and **HOME-CHOSEN-SEVERAL-1** (item 4) are NOT BUILT; D-0803 and D-0868 are confirmed; D-0804 stays (after the demo). **LINEAGE-LEGEND-1** `[sonnet/low]` (item 11, D-0862) still waits for her.
   - **HOME-STEP-BAR-FORM-IN-BAR** (item 10): NOT BUILT (H-8, D-0893: the filter form stays in the Filters panel; the column drop is next to the table).
 - **Lane R, recipe check and stored files** (libs/utils recipe check, store file names): STARTED 2026-12-01 on branch `task/lane-r-checks`, worktree `.claude/worktrees/lane-r-checks`. ONE pass, as D-0797 says:
-  - Status 2026-12-01: built on `task/lane-r-checks` (head 9238d648), IN REVIEW, not merged: **METADATA-DUPLICATE-IDS-REFUSED** (item 26; commit db1844af; wording PROVISIONAL, N-5), **VIRULENCE-GENES-SHAPE** (item 28; f8384f9b; figures for H-11), **METADATA-UNUSED-REFUSED** (item 25; 72ab5357, rule S11). Report `tmpAI/reports/lane-r-checks_builder.md`.
+  - Status 2026-12-01: built on `task/lane-r-checks` (head 9238d648), IN REVIEW, not merged: **METADATA-DUPLICATE-IDS-REFUSED** (item 26; commit db1844af; wording PROVISIONAL, N-5: question 16 of `FOR_EVE/QUESTIONS.md`), **VIRULENCE-GENES-SHAPE** (item 28; f8384f9b; figures for H-11), **METADATA-UNUSED-REFUSED** (item 25; 72ab5357, rule S11). Report `tmpAI/reports/lane-r-checks_builder.md`.
   - [x] **PLOT-FILES-PER-RECIPE** `[sonnet/high]` (item 29): MERGED de9fbdb6 on 2026-12-01 (option a, D-0914); the hazard tests came first (9238d648) (9238d648, `app/tests/test_stored_files_per_recipe.py`, two strict xfails). H-10 is answered: option a (D-0914); the check script is D-0923 (RECIPE-ID-CHECK-SCRIPT-1); option b is planned, not built (D-0924). Nothing waits.
   - **METADATA-UNUSED-REFUSED** `[sonnet/medium]` (item 25): built, see above.
   - **METADATA-DUPLICATE-IDS-REFUSED** `[sonnet/high]` (item 26): built, see above.
@@ -684,8 +684,8 @@ Eve's decision (D-0883): the decided HOME and GALLERY items that were deferred t
 - **Batch, started 2026-12-01 (H-1 yes, D-0886): branch `task/audit-entry-redesign`, worktree `.claude/worktrees/audit-entry-redesign`. If not merged by Friday 2026-12-04 18:00, it goes after the demo (fall-back: the commit "1. DEMO Minimum demo ready").** Items:
   - DONE 801bd68c (2026-12-01): **AUDIT-ENTRY-REDESIGN-BUILD** `[sonnet/high]` (item 1), **AUDIT-LOG-DESIGN-AND-BUILD** `[sonnet/high]` (item 2), **HOME-AUDIT-LOG-MARK-1** `[sonnet/medium]` (item 3): one batch, reuses the drop at T1/T2 slice (AUDIT-DROP-T1-T2-1).
   - **LINEAGE-FULL-JOIN-FOLLOW-1** `[opus/high]` (item 15): a study first (H-2, D-0887); D-0897 (2026-12-01): no change of the full-join following now, the study is one of the last steps, maybe after 2 - DEMO (see the section "From Eve's answers in FOR_EVE/QUESTIONS.md, 2026-12-01").
-- **Stays after the demo** (not decided, or not a HOME/GALLERY build): items 7 (HOME-TAG-EARLIER-SESSION-1), 9 (until N-1), 10 (HOME-STEP-BAR-FORM-IN-BAR: not built, D-0893), 22 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY), 23 and 24 (RECIPES-CONSOLIDATE, RECIPE-HIDE-OPTIONS-STUDY; unless Q-050 a says before), 34 (GALLERY-MAP), 35 (ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1), 37 (RECIPE-SWITCH-AUDIT-RECIPE).
-- **Not placed in any lane:** item 8 (HOME-REOPEN-LAST-SESSION-1). It waits for N-2 (D-0849 b against session_register.md:275). Not decided by this plan.
+- **Stays after the demo** (not decided, or not a HOME/GALLERY build): items 7 (HOME-TAG-EARLIER-SESSION-1), 9 (until N-1; N-1 answered by D-0877), 10 (HOME-STEP-BAR-FORM-IN-BAR: not built, D-0893), 22 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY), 23 and 24 (RECIPES-CONSOLIDATE, RECIPE-HIDE-OPTIONS-STUDY; unless Q-050 a says before), 34 (GALLERY-MAP), 35 (ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1), 37 (RECIPE-SWITCH-AUDIT-RECIPE).
+- **Not placed in any lane:** item 8 (HOME-REOPEN-LAST-SESSION-1). It waits for N-2 (question 13 of `FOR_EVE/QUESTIONS.md`; the coordinator's reading is D-0849 b, the later line; the session design page is to be fixed to match). Not decided by this plan.
 
 ### From Eve's answers in FOR_EVE/QUESTIONS.md, 2026-12-01 (ledger D-0896 to D-0913)
 

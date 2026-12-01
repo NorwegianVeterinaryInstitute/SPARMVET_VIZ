@@ -59,6 +59,198 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
+### 8. Gallery info view: which fields (BLOCKING for GALLERY-INFO-LIKE-HOME-1 and GALLERY-INFO-VIEW-1)
+- **What.** A Gallery example should show its info in the same place and the same way as a HOME recipe does, so that a user with a problem can contact the people named (D-0917, D-0902; decided). Not decided: which fields the Gallery info shows.
+- **Options.** a. The fields that the HOME info block shows (the recipe's `info` block: its name and its `contact` when the recipe names one). Consequence: nothing new to write in the examples; the contact is optional, so an example may show no one to contact. b. A fixed list for the Gallery: name, short description, contact, submission date, link to the source (the coordinator's proposal). Consequence: every example needs these fields, and a check refuses one that lacks them. c. Another list: please name the fields.
+- **Recommendation.** b, with contact required, so that every example names someone to ask. The list itself is yours. Until you answer, the build waits; nothing is built on a guess.
+- **Ledger checked.** D-0902, D-0917 (place and way decided; fields not decided), D-0410, D-0470 (the HOME info block).
+
+@eve:
+
+### 9. Which deployments load Blueprint (does not block the demo)
+- **What.** D-0848 (2026-11-30): Blueprint must stay visible and load, but it is not used to make recipes until it is designed. D-0884 (2026-11-30): the demo deployment loads neither Blueprint nor Test Lab. The ledger does not say which other deployments load Blueprint.
+- **Options.** a. Every deployment except the demo loads Blueprint (the coordinator's reading of D-0848 and D-0884). b. Only the developer deployment loads Blueprint; the others do not. c. Say nothing in the records; the choice stays as the deployment files set it.
+- **Recommendation.** a. The demo is not affected: its deployment is fixed by D-0884 whatever you answer.
+- **Ledger checked.** D-0848, D-0884, D-0846, D-0847.
+
+@eve:
+
+### 10. Growth warning of the sessions panel: keep the limits and the words? (does not block the demo)
+- **What.** The sessions panel warns when the app folder or the sessions grow large (session_growth.py, LIMITS). The warning only tells: it deletes and blocks nothing (D-0722). Limits as built, all PROVISIONAL: app folder above 1 GB (strong above 5 GB); above 30 sessions (strong above 100); a sentence for sessions not used for 6 months when they use more than 100 MB.
+- **Options.** a. Keep these limits and words. b. Change the numbers (name them). c. Remove the warning.
+- **Recommendation.** a, to be checked on real data after the demo.
+- **Ledger checked.** D-0722 (deletes nothing by the warning); the limits are not in the ledger.
+
+@eve:
+
+### 11. Restore and Delete per audit inside a session? (does not block the demo)
+- **What.** Today Restore and Delete work per session. A session shows one audit on screen. Should Restore and Delete also work for one audit inside a session, when a session holds more than one?
+- **Options.** a. No: per session only, as built. b. Yes: each audit of a session has its own Restore and Delete.
+- **Recommendation.** a until a session really holds several audits in use.
+- **Ledger checked.** no decision found on this point.
+
+@eve:
+
+### 12. Does the lookup of a session use the new index? (does not block the demo)
+- **What.** The session register is the truth; the new index only speeds up the sessions panel and the growth warning. The lookup of a session (ensure_register) still reads the registers.
+- **Options.** a. Keep reading the registers for the lookup (safe: the index can never give a wrong answer). b. Let the lookup use the index (faster on many sessions; a stale index would need a check).
+- **Recommendation.** a.
+- **Ledger checked.** S3 slice of session_register.md; no decision found on the lookup.
+
+@eve:
+
+### 13. Does HOME reopen the last session by itself after a reload? (N-2; does not block the demo)
+- **What.** D-0849 (2026-11-30) option a: before the demo the user presses Restore after a reload, if there is time; option b: HOME reopens the last session by itself, after the demo. The session design page says this is not decided. The coordinator follows D-0849 (the later line) and will correct the page.
+- **Options.** a. Yes, as D-0849 says: option b after the demo. b. No: the user always presses Restore.
+- **Recommendation.** a. Item 8 of the handoff waits for this answer and is not placed in any lane until you confirm.
+- **Ledger checked.** D-0849.
+
+@eve:
+
+### 14. Format of the tag of a joined table, for example "= A + B + meta" (N-3; does not block the demo)
+- **What.** A short tag shows what a joined table is made of (D-0813, after the demo: "yes would be nice"). Question: is this format fine?
+- **Options.** a. Yes, the format "= A + B + meta". b. Another format: please write it.
+- **Recommendation.** a.
+- **Ledger checked.** D-0813.
+
+@eve:
+
+### 15. Session names and the refusal of old session files (N-4; does not block the demo)
+- **What.** The session names are PROVISIONAL (see the open point Q-029 of the earlier question list). Old session files are refused by the new format (D-0823, D-0824): they are not read and not converted.
+- **Options.** a. Keep the names and the refusal of old files as built. b. Change the names (name them), or allow old files to be read.
+- **Recommendation.** a.
+- **Ledger checked.** D-0823, D-0824.
+
+@eve:
+
+### 16. Wording for two metadata ids that differ only by capitals or spaces (N-5; does not block the demo)
+- **What.** The refusal of a duplicated metadata id is decided (D-0888). The note for ids that differ only by capitals or spaces is not yet written; its wording is to be seen when it is built.
+- **Options.** a. Say so, and name both ids and their lines. b. Say nothing about it.
+- **Recommendation.** a. The wording itself is checked on screen when it is built.
+- **Ledger checked.** D-0888, D-0775.
+
+@eve:
+
+### 17. Restore on an edited recipe (BLOCKING the merge of the session branch, D-0721)
+- **What.** Session slice S6 (branch `task/session-s6`, commit fe7a0c53, not merged) keeps a copy of the recipe each session was opened on. At Restore, when the recipe on disk differs, one warning names the files that differ. The steps still run on the recipe ON DISK. D-0721 says that a Restore uses the recipe that was used, so as built D-0721 is met only in part.
+- **Options.**
+  - a. Keep as built: the warning tells, the steps run on the disk recipe. Least risk before the demo. It departs from D-0721 until option c is built. The scientist accepts it only as an interim, with three conditions: (1) the export names the hash of the recipe saved and the hash of the recipe run, and the names of the differing files, inside the export files; (2) the warning stays visible in the view, not as a one-time message; (3) per step on a differing recipe, the rows it removes now are shown against the rows when it was written.
+  - b. Refuse Restore when the recipe differs. Small and never wrong, but every session of an edited recipe is unusable until S7. It also departs from D-0721, which chose the snapshot and not the refusal (D-0721, option b not chosen).
+  - c. Run the session on the kept copy, as its own slice S6b. The only option that meets D-0721. It needs one function that gives the recipe file of a session, used at 16 places; plot slots from every kept copy; the gate, the export and BLUEPRINT working on that path. About 2 days with browser tests; high risk before a freeze.
+- **Recommendation.** a for the demo, with conditions (1) and (2) built before the merge, and the demo script that edits a recipe, restores it and checks the export text. Then c as S6b right after the demo and before S7. Both the architect and the scientist reject b.
+- **What waits for it.** The merge of `task/session-s6`; the wording of the limit in `current_limits.md` ("not built" for a Restore on the copy); the demo script. Sub-questions for you: what BLUEPRINT and the export show for an old copy; whether a missing or damaged copy refuses Restore once option c exists (item 19).
+- **Ledger checked.** D-0721 (the snapshot, option b not chosen), D-0716, D-0744, D-0722. Sources: `tmpAI/panel/s6-restore-copy/architect.md`, `scientist.md`, `tmpAI/reports/session-s6_builder.md`.
+
+@eve:
+
+### 18. Session format number after the copy of the recipe (not blocking)
+- **What.** S6 added the field `recipe_snapshots` to the session register without raising the format number. Older sessions stay usable and get a copy the next time they are seen.
+- **Options.** a. No raise (as built): older sessions keep working. b. Raise to number 9: every earlier session is refused as a whole (D-0312).
+- **Recommendation.** a.
+- **What waits for it.** Nothing; the merge of `task/session-s6` goes on either way.
+- **Ledger checked.** D-0312, D-0721, D-0823 (the format number 8).
+
+@eve:
+
+### 19. A missing or damaged recipe copy at Restore (not blocking)
+- **What.** When the kept copy of a recipe is missing or damaged, Restore tells the user but does not refuse. Nothing depends on the copy yet, because the session still runs on the disk recipe (item 17).
+- **Options.** a. Keep: tell, do not refuse (as built). b. Refuse Restore once, like a missing data copy, when option c of item 17 exists.
+- **Recommendation.** b, but only once option c is built.
+- **What waits for it.** Item 17 (option c). Nothing before.
+- **Ledger checked.** D-0744 (the check at Restore), D-0050 (no silent error), D-0721.
+
+@eve:
+
+### 20. Should the script `check_recipe_ids.py` also flag an `id:` that differs from its file name (not blocking)
+- **What.** The new script `assets/scripts/check_recipe_ids.py` (branch `task/data-checks`, commit b0c1201b) checks the ids of the recipe files. ADR-092 already makes the recipe check report an `id:` that differs from the file name, so the same finding can be reported twice.
+- **Options.** a. No: the script checks what its name says, the recipe check keeps the file name rule (as the builder proposes). b. Yes: the script also reports the difference.
+- **Recommendation.** a.
+- **What waits for it.** Nothing; the branch can be merged either way.
+- **Ledger checked.** ADR-092 (`rules_data_analysis_recipe_structure.md` section 12). The builder's report names D-0924 (option b, key name) as not built; the coordinator did not re-read that line in this pass.
+
+@eve:
+
+### 21. Which recipe folders the pre-merge routine checks with `check_recipe_ids.py` (not blocking)
+- **What.** The script takes the folders as arguments and has no folder of its own. Someone must name the folders each time the routine runs.
+- **Options.** a. Name the folders in the pre-merge routine (for example the pipelines, the retest, the templates and the deployment folders). The script stays general. b. Put a default list of folders into the script.
+- **Recommendation.** a.
+- **What waits for it.** Nothing; the routine can be written after the merge of `task/data-checks`.
+- **Ledger checked.** none found in this pass (the builder's recommendation, `tmpAI/reports/data-checks_builder.md`).
+
+@eve:
+
+### 22. Session zip: do the kept copies travel in it? (does not block the demo)
+- **What.** The session zip holds the register and the saves, and no data bytes (built on branch `task/session-s10`, commit 5378ce2c, not merged). After an import the recipe copy and the data are missing: the data must be uploaded again, and the recipe notice says so.
+- **Options.** a. As built: nothing travels. b. The recipe copies travel (they are small); the data does not. c. Both travel, with a size warning and a tick "include my data files", as in D-0301.
+- **Recommendation.** b. The recipe notice then works after an import, and "no data bytes" still holds.
+- **What waits for it.** Nothing is merged or changed until you answer. Item 24 (where the id log of an old session is found) depends on this answer.
+- **Ledger checked.** No line on what the zip holds. Related: D-0720 (copies in the app's store), D-0722 (what is deleted), D-0301 (the model for option c).
+
+@eve:
+
+### 23. Deleting a session also deletes its id log? (does not block the demo)
+- **What.** The id log of a session (`logs/id_logs/<session id>.id_log.yaml`, S9) stays when the session is deleted. The audit log of a session goes with it (D-0683).
+- **Options.** a. Yes: the id log goes with the session, and the confirmation says so. b. No: the id log stays.
+- **Recommendation.** a, with one sentence in the confirmation. Exports made before keep their own copy of the id log.
+- **What waits for it.** The merge of `task/session-s9` (commit 066eebf4) does not change the deletion until you answer.
+- **Ledger checked.** D-0683 (the audit log goes with its session), D-0748 (the logs), D-0894 (the logs stay in the app folder).
+
+@eve:
+
+### 24. Where is the id log of an older or deleted session found? (does not block the demo)
+- **What.** Today the id log of a session is found only in the app folder. Once the session is deleted (item 23), its id log can no longer be found there. Sessions can also be moved to another machine by the zip.
+- **Options.** a. The app folder only (as built). b. Carried in the session zip. c. Listed in the Session Management panel.
+- **Recommendation.** b.
+- **What waits for it.** Items 22 and 23.
+- **Ledger checked.** D-0748, D-0894 (the logs in the app folder), D-0683.
+
+@eve:
+
+### 25. Old id logs named by recipe: leave them? (does not block the demo)
+- **What.** Id logs written before S9 are named by recipe. They stay where they are, the app no longer reads them, and the click "I have read this" is asked again for the session.
+- **Options.** a. Leave them (as built). b. Note them in the README of the app folder.
+- **Recommendation.** a.
+- **What waits for it.** Nothing.
+- **Ledger checked.** None found on the names of the old id logs. Related: D-0582, D-0585 (the id warning).
+
+@eve:
+
+### 26. S7 (metadata update of a session): which set of ids may a new metadata file use? (BLOCKS SLICE S7)
+- **What.** D-0714 says an id that is not in the session's total set is refused and named. The total set is not defined yet.
+- **Options.** a. The ids of the main tables plus the ids of the previous metadata (the union D-0572 already uses). b. The ids of the main tables only.
+- **Recommendation.** a.
+- **What waits for it.** Slice S7 (size 4, state "design") cannot be dispatched until this is answered.
+- **Ledger checked.** D-0714 (option A: entities left undescribed are allowed), D-0572 (the union of the ids), D-0713 (the session model).
+
+@eve:
+
+### 27. S7: a metadata update refuses a new id; does that fit "nothing blocks"? (BLOCKS SLICE S7)
+- **What.** D-0714 says a new id is refused and named. D-0715 says a metadata update never blocks. Reading of the builder: the refusal applies to that uploaded file only; the user corrects the file and uploads it again; nothing in the session is blocked.
+- **Options.** a. Yes, that reading holds: the file is refused, the session is not. b. No: a new id is accepted and only warned about. c. Another rule (name it).
+- **Recommendation.** a. It matches D-0763 (a wrong file is refused as a file) and keeps the session usable.
+- **What waits for it.** Slice S7.
+- **Ledger checked.** D-0714, D-0715 (never blocks), D-0763 (a wrong file refused as a file).
+
+@eve:
+
+### 28. S7: where are the re-measured rows and the steps that cannot run shown? (BLOCKS SLICE S7)
+- **What.** D-0715: after a metadata update each audit step is applied again, the rows it removes are measured again and shown, and a step that cannot run is set aside. Today a step that cannot run raises one error on the plots it reaches; nothing is set aside.
+- **Options.** a. On the card of the step in the audit panel. b. In the result of Data Import. c. In both places.
+- **Recommendation.** a.
+- **What waits for it.** Slice S7.
+- **Ledger checked.** D-0715 (the re-measure and the set-aside). The present error behaviour is the audit run as built (`rules_data_engine.md`, the audit places).
+
+@eve:
+
+### 29. S7: is "update to the current recipe" part of S7, or its own slice? (BLOCKS SLICE S7; tied to item 17)
+- **What.** A session keeps a copy of the recipe it was opened on (S6, item 17). "Update to the current recipe" would move a session to the recipe on disk. D-0721 says a recipe fix reaches an old session only through an explicit update.
+- **Options.** a. Part of S7. b. Its own slice, after the answer to item 17 (recommended). 
+- **Recommendation.** b: the update needs the copy mechanism that item 17 decides.
+- **What waits for it.** Slice S7 and item 17.
+- **Ledger checked.** D-0721 (the snapshot and the explicit update), D-0716, D-0744.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -92,6 +284,9 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-01, the D5 points of the session review (not questions; source: `tmpAI/reports/session-d5_builder.md`): D5 (b), carrying steps to other data, refused by her on 2026-11-28 (ledger D-0712: option C refused); D5 (c), where a session's data lives, answered by S5 (D-0720: the app keeps a copy of each upload); D5 (d), a running session follows a change of data or recipe, built by S1 (test `app/tests/test_steps_cannot_mix_live.py`); D5 (e), the metadata update, is slice S7: items 26 to 29.
+- 2026-12-01, lost questions recovered (the cleanup of commit e84bfcc6 had removed them; texts from git 9b6083ba^ and 538f9053): Q-050 d, map colours: D-0898 (refined by D-0916, D-0925, D-0926). Q-050 f, range line: the principle is D-0915 (it must never say something false); the cause and the fix are open as task RANGE-LINE-CAUSE-1 (merged 28df5dd1). N-1, a table with plot data: D-0877 (D-0808 is the earlier line; the part that shows a table's own plot stays not built). N-6, Gallery after HOME: timing D-0895 (the big HOME and GALLERY changes before the demo); each changed picture is shown to her first, D-0892.
+
 - 2026-12-01 night: unique recipe id, option a now, option b planned (D-0923, D-0924); red places are editable (D-0925); hover and keyboard focus get an outline (D-0926); column drop refused when a later step or plot reads the column (D-0927, replaces in part D-0371).
 - 2026-12-01 evening: H-10 recipe id in the stored file name kept, unique id needed (D-0914); range line must never say something false, cause open as a task (D-0915); lineage map legend, colours and layout (D-0916); Gallery info view like HOME info, the field list open (D-0917); virulence per-sample form in the bar plot's own tier 3 (D-0918); violins trimmed to the real values (D-0919); the same reason at all places, information at deletion (D-0920); lollipop kept, fill colour on the simple box plot (D-0921); ledger history test, option a with a note (D-0922).
 - 2026-12-01: Gallery data and the list of Gallery changes (D-0896 build scope: HOME and GALLERY now, BLUEPRINT and TEST_LAB deferred); read-only source files (D-0898, D-0899); Gallery review examples kept, steps where the data needs them, tags, log2 for MIC box and violin (D-0900 to D-0904); virulence bar plot without colour by gene, genes joined alphabetically, only the 11 APEC/STEC genes (D-0905, D-0906); demo recipes FIG-1 and CGM-1 (D-0907 to D-0910); D-2 two isolate columns (D-0911); D-3 (D-0912); D-4 (D-0913); the H-9 full join study (D-0897); the metadata repeated id refused in the file (D-0888); H-1 audit entry redesign and audit log before the demo (D-0886); H-2 (D-0887); H-3 (D-0888); H-4 virulence count (D-0889); H-5 several places, one at a time to view (D-0890); H-6 withdrawn (D-0891); H-7 Gallery axes and labels (D-0892); H-8 filter form stays in the left panel (D-0893); the logs stay in the app folder (D-0894, Q-039); the testing folder move before the demo (D-0895, Q-050 a); the agents read `USER_DIRECTORY/` read only (D-0882); which extras go before the demo (Q-050 b, built, D-0883); D-0884 and D-0885 (their wording is in the ledger, not re-checked in this pass).
@@ -100,4 +295,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-01 night, after D-0927: open questions 7 (items 1 to 7 above); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-01 night, after D-0927: open questions 29 (items 1 to 29 above; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

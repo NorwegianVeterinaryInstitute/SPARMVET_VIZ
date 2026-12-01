@@ -67,6 +67,15 @@ def figure_line(node: LineageNode) -> str:
     return FIGURE_WORDS if node.kind == "T3" else ""
 
 
+LEGEND = [      # (kind of mark, class, words): what a mark of the map means as drawn today (D-0854, D-0862: what the colours SHOW is under review; this legend says what they are now). PROVISIONAL words.
+    ("shape", "circle", "circle: a table"),
+    ("shape", "square", "square: a plot"),
+    ("colour", "tier1", "grey: a table after its T1"),
+    ("colour", "tier2", "blue: a table after its T2"),
+    ("colour", "result", "green: a plot, or a result table that nothing is built from"),
+]
+
+
 def tier_class(node: LineageNode) -> str:
     """The colour class of a node: `tier1`, `tier2` or `result` (a plot or a leaf table)."""
     if node.kind == "T1":
@@ -264,4 +273,4 @@ def view_data(lineage: Lineage) -> Dict[str, Any]:
             "around": around,
         })
     groups = [{"id": c.id, "nodes": list(c.nodes), "parents": list(c.parents), "first_places": list(c.first_places)} for c in lineage.components]
-    return {"nodes": nodes, "edges": edges, "groups": groups, "layouts": layouts, "sizes": sizes, "heads": heads, "glabels": glabels, "top": TOP, "metadata_table": lineage.metadata_table}
+    return {"nodes": nodes, "edges": edges, "groups": groups, "layouts": layouts, "sizes": sizes, "heads": heads, "glabels": glabels, "top": TOP, "legend": [{"kind": k, "cls": c, "text": t} for k, c, t in LEGEND], "metadata_table": lineage.metadata_table}

@@ -130,6 +130,16 @@
     chosenInfo.setAttribute("aria-live", "polite");
     bar.appendChild(chosenInfo);
     root.appendChild(bar);
+    var legend = el("div", "spv-lin-legend");
+    legend.setAttribute("role", "note");
+    legend.setAttribute("aria-label", "Legend of the map");
+    (data.legend || []).forEach(function (it) {
+      var item = el("span", "spv-lin-legend-item");
+      item.appendChild(el("span", "spv-lin-legend-mark " + it.kind + " " + it.cls));
+      item.appendChild(el("span", "", it.text));
+      legend.appendChild(item);
+    });
+    root.appendChild(legend);
 
     // the chosen places, to be shown one by one (choosing only stages them)
     var staged = el("div", "spv-lin-staged");

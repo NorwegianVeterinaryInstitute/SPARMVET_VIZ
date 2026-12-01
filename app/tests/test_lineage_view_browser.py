@@ -366,6 +366,21 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
 
 
 @NEEDS_AUDIT
+def test_legend_joined_tag_and_figure_lines(ready: Page):
+    page = ready
+    _open_panel(page)
+    _clear_choice(page)
+    legend = page.locator("#lineage_root .spv-lin-legend").inner_text()
+    assert "circle: a table" in legend and "square: a plot" in legend and "grey:" in legend and "blue:" in legend and "green:" in legend
+    tag = page.locator("#lineage_root .spv-lin-madeof")
+    assert tag.count() >= 1 and tag.first.inner_text().startswith("= "), "a joined table says what it is made of"
+    figs = page.locator("#lineage_root .spv-lin-figure")
+    assert figs.count() >= 1 and figs.first.inner_text() == "The figure: not selectable yet"
+    figs.first.click()
+    assert page.locator("#lineage_root .spv-lin-line.chosen").count() == 0
+
+
+@NEEDS_AUDIT
 def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     page = ready
     _open_panel(page)

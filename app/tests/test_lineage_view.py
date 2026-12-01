@@ -347,3 +347,14 @@ def test_each_plot_has_a_figure_line_that_is_not_a_node_and_cannot_be_chosen(wor
     assert all(n["figure"] == "" for n in data["nodes"] if n["kind"] != "T3")
     assert len(data["nodes"]) == len(lin.nodes) and not any("figure" in n["id"] for n in data["nodes"]), "the figure line adds no node, so no dot, arrow or choice"
     assert all(n["choosable"] for n in plots), "the data place of the plot is still the place"
+
+
+# ---------------------------------------------------------------- the legend of the map (LINEAGE-LEGEND-1, D-0854; wording PROVISIONAL)
+
+def test_the_legend_names_the_shapes_and_the_three_colours_as_drawn_and_every_colour_is_a_class_of_a_node(world):
+    lin, data = world
+    legend = data["legend"]
+    assert [i["text"].split(":")[0] for i in legend] == ["circle", "square", "grey", "blue", "green"]
+    classes = {n["cls"] for n in data["nodes"]}
+    assert {i["cls"] for i in legend if i["kind"] == "colour"} == classes == {"tier1", "tier2", "result"}, "the legend lists exactly the classes the map draws"
+    assert all(i["text"] for i in legend)

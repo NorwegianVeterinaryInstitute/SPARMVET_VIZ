@@ -25,6 +25,7 @@ from __future__ import annotations
 # @end_deps
 
 from shiny import reactive, render, ui
+from shiny.types import SilentException
 
 from utils.fix_text import fix_label
 from utils.recipe_graph import RecipeGraphError, build_graph
@@ -33,7 +34,7 @@ from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.audit_add import decisions, removal_notice, verified_card_line
 from app.modules.audit_log_use import record_removed
-from app.modules.audit_tiers import recipe_lines, tier_title, tiers_of
+from app.modules.audit_tiers import recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from app.modules.audit_places import nodes_reaching_node, place_line, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
@@ -144,9 +145,9 @@ def plot_target_dataset(raw_config: dict, p_id: str) -> str | None:
     return top_plot.get("target_dataset") if top_plot else None
 
 
-def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict):
+def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict, open_tiers=None):
     """The right panel of Audit mode per tier (D-0779; HOME-PLACE-ACCORDION-1): one accordion panel for each tier of the item shown, holding the recipe's own steps of that tier (violet) and, after them, the
-    audit steps written at that tier (the yellow cards, each with its place and its bin). With no item shown (no tier) the cards are listed as they were. Every tier is open when the panel is drawn."""
+    audit steps written at that tier (the yellow cards, each with its place and its bin). With no item shown (no tier) the cards are listed as they were. A tier is open when it is new in this draw; one the user folded stays folded (`open_tiers(shown)`: the panels to draw open, `audit_tiers.tiers_open`; None = all open)."""
     shown = tuple(tiers) if tiers else tuple(t for t in ("T1", "T2", "T3") if cards_by_tier.get(t))
     if not shown:
         return ui.span()
@@ -158,8 +159,9 @@ def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict):
         if not lines:
             body.append(ui.div("The recipe writes no steps of its own here." if tier != "T2" else "The recipe writes no tier 2 steps: this table is the same as its tier 1.", class_="text-muted spv-text-sm"))
         body.extend(cards)
-        panels.append(ui.accordion_panel(tier_title(tier, len(lines), len(cards)), *body, value=f"audit_tier_{tier}"))
-    return ui.accordion(*panels, id="audit_tier_accordion", open=[f"audit_tier_{t}" for t in shown], multiple=True, class_="spv-audit-tiers")
+        panels.append(ui.accordion_panel(tier_title(tier, len(lines), len(cards)), *body, value=tier_value(tier)))
+    opened = open_tiers(shown) if open_tiers is not None else [tier_value(t) for t in shown]
+    return ui.accordion(*panels, id="audit_tier_accordion", open=opened, multiple=True, class_="spv-audit-tiers")
 
 
 def define_server(input, output, session, *,
@@ -177,6 +179,25 @@ def define_server(input, output, session, *,
     )
 
     _graph_memo: dict = {}
+    _tiers_drawn: dict = {"existing": None}     # the tier panels of the last draw (plain memory of the render, nothing reads it reactively)
+
+    def _user_open_tiers():
+        """The tier panels the page says are open, or None when it has not said yet. Read isolated: the answer is only kept, so a click on a tier must not draw the panel again (R4). An empty
+        selection is an answer (the user folded every tier)."""
+        with reactive.isolate():
+            try:
+                value = input.audit_tier_accordion()
+            except SilentException:
+                return None
+        if value is None:
+            return []
+        return [value] if isinstance(value, str) else list(value)
+
+    def _open_tiers(shown):
+        """The tier panels to draw open now: what the user did to a tier stays (D-0502, as for the left panel); a new tier opens."""
+        opened = tiers_open(tuple(shown), _tiers_drawn["existing"], _user_open_tiers())
+        _tiers_drawn["existing"] = [tier_value(t) for t in shown]
+        return opened
 
     def _graph_of_open_recipe():
         """The recipe graph of the open recipe, kept while the recipe is the same object; None when it cannot be drawn (the card then says nothing of the place's reach)."""
@@ -298,7 +319,7 @@ def define_server(input, output, session, *,
             return ui.div(
                 ui.h6(f"My Adjustments — {plot_name}"),
                 ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;"),
-                _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, {}),
+                _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, {}, _open_tiers),
                 class_="spv-audit-mine",
             )
 
@@ -376,7 +397,7 @@ def define_server(input, output, session, *,
                 )
             )
 
-        return ui.div(adj_header, _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, cards_by_tier), class_="spv-audit-mine")
+        return ui.div(adj_header, _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, cards_by_tier, _open_tiers), class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
     # Delete-step handler: removal of an added step, from every place it was written at

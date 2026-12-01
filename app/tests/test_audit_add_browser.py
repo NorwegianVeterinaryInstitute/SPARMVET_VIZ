@@ -23,6 +23,7 @@ Mutation index (each seen failing): MUTATION W1 `_add_at` writes every place at 
 """
 import json
 import os
+import re
 from pathlib import Path
 
 import polars as pl
@@ -278,3 +279,26 @@ def test_without_the_audit_there_is_no_add(page: Page, shiny_app: ShinyAppProc):
     for element in ("#step_try", "button[id^='place_add_']", "#trial_discard", "#trial_entry_ui .spv-trial-entry"):
         assert page.locator(element).count() == 0, element
     expect(page.locator(".spv-trial-panel")).to_have_count(0)
+
+
+@NEEDS_AUDIT
+def test_a_tier_the_user_folded_in_the_right_panel_stays_folded_when_the_panel_is_drawn_again(ready: Page):
+    """D-0502 for the right panel (HOME-PLACE-ACCORDION-1): fold Tier 1 of the plot shown, show another item (the panel is drawn again with another set of tiers): Tier 1 is still folded and the tier that is new
+    (Tier 2 of the table) opens. MUTATION F1 (every tier opens at each draw) fails here."""
+    page = ready
+    enter_audit(page)
+    show_place(page, f"T3:{PLOT}", keep_chosen=False)
+    item = lambda tier: page.locator(f"#audit_tier_accordion .accordion-item[data-value='audit_tier_{tier}']")   # noqa: E731
+    button = lambda tier: item(tier).locator(".accordion-button")                                                 # noqa: E731
+    expect(item("T1")).to_be_attached(timeout=30_000)
+    expect(button("T1")).not_to_have_class(re.compile(r"\bcollapsed\b"))
+    button("T1").click()
+    expect(button("T1")).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
+    wait_shiny(page)
+    show_place(page, "T2:ResFinder", keep_chosen=False)                          # another item: the panel is drawn again, with Tier 1 and Tier 2 of the table
+    expect(item("T2")).to_be_attached(timeout=30_000)
+    wait_shiny(page)
+    expect(button("T1")).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
+    expect(button("T2")).not_to_have_class(re.compile(r"\bcollapsed\b"))
+    button("T1").click()                                                          # leave the page as it was for the next test
+    wait_shiny(page)

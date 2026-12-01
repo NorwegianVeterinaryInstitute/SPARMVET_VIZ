@@ -42,7 +42,9 @@ Eve's note (2026-12-01, kept as written): Question: is it not a session problem 
   - b. a, plus: the app folder remembers which deployment folder each recipe id came from, and refuses at start a recipe whose id was already seen from another folder. It names both files and opens neither.
   - c. Keep the older one by file date. Not recommended: dates are unreliable, and the app would choose for the user.
 - Recommendation: a now; b if one app folder is shared by several deployments.
-@eve (second round):
+@eve (second round): a. now.  + b : plan for a "several deployement" and make sure that this be gatter and explicitely written in the deployement configuration file which type of deployement is used. so b can be activated / deactivated depending on deployement (or if we see we also need it in normal deployement)   
+
+
 
 ### 2. Q-050 f. The range line of the filter dialog on unusual columns
 - **What.** Beside the value boxes the dialog shows the range of the column. An empty decimal column shows "0.0 to 1.0" (a range that does not exist); a column with one value only is shown widened around it.
@@ -56,15 +58,17 @@ Eve's note (2026-12-01, kept as written): ok - will that ever exist ? what would
 
 @eve: Well it should not say anything false - so the problem is to find out why it says something false. Is it because the sentences have been predetermined and adjusted to a specific case ?  I do not understand why it can say something is false - it means we have an important mechanism that has not been identified and corrected. Please investigate and find out the cause. Your given example is still not clear. Use data scientist and user to find out from the different perspectives. 
 
+@eve your answer in chat "**Range line:** the reviewer found the fix itself correct. The sentence comes only from the data, and the box limits are never narrower than the data. But two browser tests of the filter dialog now fail. Their helper waits for the old pre-filled value in the number box, and the box now starts empty by design. So these are old tests, not an app bug. A builder is changing the helpers to wait for the box and then type the value they need, without weakening what each test checks." So nothing to do for me. 
+
 
 ### 3. Lineage map scheme: second round (ledger D-0916; D-0898, D-0899 refined)
 - Answered and recorded in D-0916: the legend, grey sources, teal, red, black, "*", squares and circles, the layout, the meaning said once in the legend. A yellow highlight instead of the blue ring is wanted if not too hard (feasibility to check).
 - Still open, each with an empty answer line below.
 - Open point 1, red places: "Is a red place editable today?"
-@eve: 
+@eve:  ok I see the answer its yes
 
 - Open point 2, hover and focus: "Hover: no colour change; but a keyboard user needs a visible focus mark (accessibility): keep only a keyboard focus outline?"
-@eve: 
+@eve: no put both with yes outline would be good
 
 
 ### 4. Column drop: refuse when a later step or plot reads the column? (built on branch task/audit-followups, not merged)
@@ -73,7 +77,7 @@ Eve's note (2026-12-01, kept as written): ok - will that ever exist ? what would
 - Options. A. Refuse (built, follows D-0782 b; replaces D-0371 on this point). B. Allow with a warning only (as before, the later step fails).
 - Recommendation. A: a drop that breaks a plot is caught before it is written.
 - Ledger checked: D-0358, D-0371, D-0449, D-0781, D-0782.
-@eve:
+@eve: A
 
 
 ## Not blocking

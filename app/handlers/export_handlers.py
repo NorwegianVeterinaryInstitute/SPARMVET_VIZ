@@ -269,7 +269,7 @@ def build_export_provenance(
     )
 
     return {
-        "created_at": now.isoformat(),
+        "created_at": now.astimezone().isoformat(timespec="seconds"),
         "data_analysis_recipe_id": data_analysis_recipe_id,
         "data_analysis_recipe_name": data_analysis_recipe_name,
         "data_analysis_recipe_path": data_analysis_recipe_path_str,
@@ -1628,7 +1628,7 @@ def define_export_server(input, output, session, *,
                     try:
                         import yaml as _yaml
                         t3_steps_data = {
-                            "generated": now.isoformat(),
+                            "generated": now.astimezone().isoformat(timespec="seconds"),
                         }
                         # the seed pins of the plots (Reshuffle): not a step on data, listed apart (PROVISIONAL name `plot_seeds`; before FLOW-3 they sat in a per-plot list `t3_steps`)
                         if _plot_seed_steps:
@@ -1814,7 +1814,7 @@ def define_export_server(input, output, session, *,
                     "Publication and Reproducibility exports — compare two separately "
                     "exported copies field by field to confirm they're the same analysis."
                 ),
-                "generated": now.isoformat(),
+                "generated": now.astimezone().isoformat(timespec="seconds"),
                 "data_analysis_recipe_sha256": prov["data_analysis_recipe_sha256"],
                 "data_batch_hash": prov["data_batch_hash"],
                 "audit_steps_sha256": prov["audit_steps_sha256"],
@@ -1928,7 +1928,7 @@ def define_export_server(input, output, session, *,
                     if _lineage_nodes:
                         import json as _json
                         _graph_payload = {
-                            "generated": now.isoformat(),
+                            "generated": now.astimezone().isoformat(timespec="seconds"),
                             "nodes": list(_lineage_nodes.values()),
                             "edges": [
                                 {"from": _f, "to": _t}
@@ -2026,7 +2026,7 @@ def define_export_server(input, output, session, *,
                 f"Data analysis recipe: **{_qp(data_analysis_recipe_id)}**  ",
                 f"App features: **{_qp(app_features)}**  ",
                 f"Export preset: **{_qp(preset)}**  ",
-                f"Generated: {_qp(now.strftime('%Y-%m-%d %H:%M:%S'))}  ",
+                f"Generated: {_qp(now.astimezone().isoformat(timespec='seconds', sep=' '))}  ",
                 "",
                 "## Dataset → Plot Mapping",
                 "",

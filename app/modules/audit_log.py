@@ -29,9 +29,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+from app.modules import timestamps
 
 try:                                    # an advisory lock is how two sessions of one app add to one file safely; where the OS has none the add still goes (one writer at a time in practice)
     import fcntl
@@ -81,7 +82,7 @@ def delete_notice(session_id: str) -> str:
 
 
 def _now() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return timestamps.now_iso()
 
 
 def _canonical(record: Mapping[str, Any]) -> str:

@@ -34,6 +34,7 @@ from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.audit_add import decisions, removal_notice, verified_card_line
 from app.modules.audit_log_use import record_removed
+from app.modules.timestamps import sort_key
 from app.modules.audit_tiers import recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from app.modules.audit_places import nodes_reaching_node, place_line, plots_below
 from app.modules.audit_session_save import save_audit_session
@@ -302,7 +303,7 @@ def define_server(input, output, session, *,
         else:
             committed_here = []
 
-        all_nodes = sorted(committed_here, key=lambda n: n.get("created_at", ""))
+        all_nodes = sorted(committed_here, key=lambda n: sort_key(n.get("created_at", "")))
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.

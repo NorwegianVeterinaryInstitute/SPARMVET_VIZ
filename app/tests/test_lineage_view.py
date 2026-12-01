@@ -407,8 +407,8 @@ def test_a_recipe_with_no_metadata_and_a_plot_that_reads_a_table_directly_has_so
 def test_the_legend_names_the_shapes_and_the_colours_by_their_meaning_and_every_class_drawn_is_in_it(world):
     lin, data = world
     legend = data["legend"]
-    assert [i["text"].split(":")[0] for i in legend] == ["square", "circle", "grey", "green", "black", "red"]
+    assert [i["text"].split(":")[0] for i in legend] == ["square", "circle", "grey", "teal", "red", "black", "yellow", "*"]
     classes = {n["cls"] for n in data["nodes"]}
     legend_classes = {i["cls"] for i in legend if i["kind"] == "colour"}
-    assert classes <= legend_classes == {"viewonly", "place", "chosen", "red"}, "the legend lists every colour the map can draw (black and red when something is chosen or unfollowed)"
+    assert classes <= legend_classes == {"viewonly", "place", "red", "chosen", "built"}, "the legend lists every colour the map can draw (black and red when something is chosen or unfollowed)"
     assert all(i["text"] for i in legend)

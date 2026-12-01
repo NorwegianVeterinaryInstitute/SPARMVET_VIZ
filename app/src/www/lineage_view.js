@@ -135,7 +135,7 @@
     legend.setAttribute("aria-label", "Legend of the map");
     (data.legend || []).forEach(function (it) {
       var item = el("span", "spv-lin-legend-item");
-      item.appendChild(el("span", "spv-lin-legend-mark " + it.kind + " " + it.cls));
+      if (it.kind !== "mark") item.appendChild(el("span", "spv-lin-legend-mark " + it.kind + " " + it.cls));      // a mark is the character in its words
       item.appendChild(el("span", "", it.text));
       legend.appendChild(item);
     });
@@ -239,7 +239,8 @@
         if (n.made_of) { var mo = el("span", "spv-lin-madeof", n.made_of); mo.title = "What this joined table is made of."; line.appendChild(mo); }
         if (n.no_plot) { var tag = el("span", "spv-lin-tag", "no plot"); tag.title = "No plot reads this table."; line.appendChild(tag); }
         if (n.tag) {
-          var kindTag = el("span", "spv-lin-tag " + n.cls, n.tag);       // the meaning in words too: a colour is never the only signal
+          // the meaning is said once, in the legend: here the words are only for a screen reader (visually hidden) and the hover text
+          var kindTag = el("span", "spv-lin-sr", n.tag);
           kindTag.title = n.reason || n.detail[n.detail.length - 1] || n.tag;
           line.appendChild(kindTag);
         }
@@ -489,11 +490,9 @@
       var chosenSet = {}, built = {};
       chosen.forEach(function (c) { chosenSet[c] = true; byId[c].built_from.forEach(function (b) { built[b] = true; }); });
       var hot = st.hot;
-      var hotBuilt = {};
-      if (hot && byId[hot].choosable) byId[hot].built_from.forEach(function (b) { hotBuilt[b] = true; });
       data.nodes.forEach(function (n) {
         var r = refs[n.id], on = !!visible[n.id];
-        var cls = (chosenSet[n.id] ? " chosen" : "") + (built[n.id] ? " built" : "") + (hot === n.id ? " hot" : "") + (hotBuilt[n.id] && !built[n.id] ? " built-hint" : "") + (lastMarks[n.id] ? " marked" : "");
+        var cls = (chosenSet[n.id] ? " chosen" : "") + (built[n.id] ? " built" : "") + (lastMarks[n.id] ? " marked" : "");
         r.line.style.display = on ? "" : "none";
         r.line.className = "spv-lin-line " + n.cls + (n.choosable || n.viewable ? "" : " not-choosable") + cls + (lastShown === n.id ? " shown" : "");
         r.shownTag.textContent = lastShown === n.id ? "shown" : "";
@@ -514,7 +513,9 @@
           r.shownmark.textContent = lastShown === n.id ? "shown" : "";
         }
         var mk = lastMarks[n.id];
-        r.mark.textContent = mk ? ("audit step" + (mk > 1 ? "s: " + mk : "")) : "";
+        r.mark.textContent = mk ? "*" : "";
+        r.mark.title = mk ? ("audit step" + (mk > 1 ? "s: " + mk : "")) : "";
+        if (mk) r.mark.setAttribute("aria-label", "holds " + (mk > 1 ? mk + " audit steps" : "an audit step")); else r.mark.removeAttribute("aria-label");
       });
       heads.forEach(function (h) {
         h.el.style.display = h.nodes.some(function (i) { return visible[i]; }) ? "" : "none";

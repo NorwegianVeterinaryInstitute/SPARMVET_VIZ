@@ -33,9 +33,11 @@ analysis_groups:
       bar_simple:
         ui_label: Bar Simple
         description: >-
-          Drawn with geom_bar; fill is amr_class, x is species.
-        taxonomy: {family: Ranking, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: ranking, sample_size: any}
+          Drawn with geom_bar; fill is amr_class, x is species; the bar height is the number of rows.
+        taxonomy: {family: Comparison, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: frequency, sample_size: any}
         target_dataset: example
         mapping: {fill: amr_class, x: species}
         layers:
           - {name: geom_bar, params: {}}
+          - name: labs
+            params: {x: Species, y: Number of isolates, fill: Antibiotic class}

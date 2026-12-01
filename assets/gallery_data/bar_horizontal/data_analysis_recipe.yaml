@@ -6,7 +6,7 @@ info:
   ui_label: Horizontal Bar Chart
   description: >-
     Rank categories by a numeric value when category labels are long or numerous. The horizontal layout prevents
-    x-axis label overlap and makes left-to-right reading natural. Preferred over vertical bars for named rankings.
+    x-axis label overlap and makes left-to-right reading natural.
   submission_date: '2026-05-03'
 data_schemas:
   example:
@@ -19,7 +19,10 @@ data_schemas:
     input_fields:
       amr_class: {type: String}
       mean_resistance: {type: Float64}
-    tier1: {steps: []}
+    tier1:
+      steps:
+        - {action: polars_sort, by: [mean_resistance], maintain_order: true}
+        - {action: polars_cast, columns: [amr_class], dtype: Categorical}
 analysis_groups:
   example:
     ui_label: Example
@@ -37,7 +40,7 @@ analysis_groups:
           - {name: coord_flip, params: {}}
           - name: labs
             params:
-              x: AMR Class
-              y: Mean Resistance (%)
-              title: Resistance by Antimicrobial Class
+              x: Antibiotic class
+              y: Resistant isolates (%)
+              title: Resistance by antibiotic class
           - {name: theme_minimal, params: {}}

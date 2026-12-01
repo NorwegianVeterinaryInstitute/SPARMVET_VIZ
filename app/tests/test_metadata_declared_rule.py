@@ -49,7 +49,7 @@ def test_recipes_with_a_metadata_table_are_found():
 
 @pytest.mark.parametrize("path", RECIPES, ids=lambda p: str(p.relative_to(ROOT)))
 def test_a_recipe_with_a_metadata_table_has_a_table_of_data_and_a_join_that_uses_it(path):
-    result = check_recipe_file(path, "run", catalogs=CATALOGS)
+    result = check_recipe_file(path, "run", catalogs=CATALOGS, home_gate=True)
     assert [p.text(path.name) for p in result.problems if p.code in ("S10", "S11")] == []
 
 

@@ -174,6 +174,9 @@ CASES = {
 }
 
 
+COUNTS_ON_OTHER_ROWS = {"T3:virulence_bar"}
+
+
 @pytest.mark.parametrize("label", list(CASES))
 def test_with_audit_steps_every_place_shows_the_table_the_audit_run_writes_for_it(world, label):
     nodes = [world.node(place=place, value=world.victim) for place, _ in CASES[label]]
@@ -196,7 +199,12 @@ def test_with_audit_steps_every_place_shows_the_table_the_audit_run_writes_for_i
             original_places.append(node.id)
         else:
             assert got.equals(expected) and facts.state == "audited" and facts.why_original == "", f"{label}: {node.id} must be the audited table"
-            assert not got.equals(original_of(world, node)), f"{label}: {node.id} the audited table must differ from the original"
+            if node.id in COUNTS_ON_OTHER_ROWS:
+                # virulence_bar counts virulence genes per sample (VIRULENCE-GENES-SHAPE): an AMR step reaches it through ST22_Anchor but removes none of the rows it counts,
+                # so its audited table equals the original by evidence, not by a missed step; every other audited place must differ.
+                assert got.equals(original_of(world, node)), f"{label}: {node.id} is expected to count the same rows"
+            else:
+                assert not got.equals(original_of(world, node)), f"{label}: {node.id} the audited table must differ from the original"
             audited_places.append(node.id)
     assert audited_places and original_places, "a case that audits nothing, or everything, proves nothing"
     for place, _ in CASES[label]:

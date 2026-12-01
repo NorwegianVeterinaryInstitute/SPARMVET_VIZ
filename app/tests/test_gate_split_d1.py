@@ -248,3 +248,21 @@ def test_asking_again_does_not_read_or_parse_the_recipe_again_until_a_file_chang
     recipe.write_text(recipe.read_text() + "\n# edited\n")
     b.data_status("late")
     assert len(calls) == 1
+
+
+def test_s11_unused_metadata_is_refused_by_home_gate_only(tmp_path, monkeypatch, data_dir):
+    """D-0773: a metadata table no joined table uses is refused in HOME (not listed, shown beneath the selector) and allowed in the generic check (BLUEPRINT, writers)."""
+    import copy
+    from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+    dep, root = _deployment(tmp_path)
+    folder = root / "data_analysis_recipes"
+    recipe = tiny_recipe("unused_meta", data_path="./" + os.path.relpath(TINY, REPO))
+    recipe["metadata_schema"] = copy.deepcopy(recipe["data_schemas"]["A"])
+    recipe["metadata_schema"]["completion"] = {"marker": "metadata_not_in_original_data", "meaning": "no metadata for this entity"}
+    path = write_tiny(folder, recipe)
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    b = Bootloader()
+    assert "unused_meta" in b.rejected_data_analysis_recipes and "unused_meta" not in b.available_data_analysis_recipes
+    assert any("S11" in text for text in b.rejected_data_analysis_recipes["unused_meta"]["problems"])
+    assert not any("S11" in str(p) for p in validate_data_analysis_recipe(path))
+    assert any("S11" in str(p) for p in validate_data_analysis_recipe(path, home_gate=True))

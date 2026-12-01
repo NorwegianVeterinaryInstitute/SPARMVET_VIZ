@@ -156,8 +156,9 @@ class Result:
 
 
 class _Check:
-    def __init__(self, raw, profile, file_stem, catalogs, graph, roots, base, bundle_dir, plans=None) -> None:
+    def __init__(self, raw, profile, file_stem, catalogs, graph, roots, base, bundle_dir, plans=None, home_gate=False) -> None:
         self.raw = raw
+        self.home_gate = home_gate   # the rules of HOME's gate only (S11); the generic check, BLUEPRINT and the writers leave it off
         self.plans = plans   # the engine's plan book of the recipe without its audit steps, for AU04 (None: the names the recipe declares)
         self.profile = profile
         self.file_stem = file_stem
@@ -217,7 +218,8 @@ class _Check:
         self.schemas(raw)
         self.completion(raw)
         self.joins(raw)
-        self.metadata_unused_rule(raw)
+        if self.home_gate:
+            self.metadata_unused_rule(raw)
         self.groups(raw)
         self.plot_defaults(raw)
         if self.profile == "gallery":
@@ -884,8 +886,8 @@ class _Check:
         """S11 (D-0773): a recipe that declares the metadata table when no joined table lists it among its ingredients is refused: the metadata adds nothing to any table.
 
         The other two halves of the same decision are S10 (no data table) and J17 (a joined table lists the metadata and does not join it). Only a metadata that is declared and has
-        data tables is judged here (S10 says the rest). The check is on the recipe as written: BLUEPRINT may hold such a recipe while it is being built, and only HOME's gate and the
-        Validate action report it (D-0773: "in blueprint this will be authorized due to building process ongoing"). The wording is PROVISIONAL.
+        data tables is judged here (S10 says the rest). The check is on the recipe as written: BLUEPRINT may hold such a recipe while it is being built (D-0773: "in blueprint this will be authorized due to building process ongoing"), so the rule runs only
+        with `home_gate=True`, which HOME's gate sets and nothing else does. The wording is PROVISIONAL.
         """
         meta = recipe_tiers.METADATA_SCHEMA
         if meta not in raw or not self.data_schema_ids:
@@ -1447,11 +1449,15 @@ def _as_list(value: Any) -> list:
 
 
 def check_recipe(raw: Any, profile: str = "run", *, file_stem: Optional[str] = None, catalogs: Optional[dict] = None,
-                 graph: Any = None, roots: Optional[Iterable] = None, base: Any = None, bundle_dir: Any = None, plans: Any = None) -> Result:
+                 graph: Any = None, roots: Optional[Iterable] = None, base: Any = None, bundle_dir: Any = None, plans: Any = None,
+                 home_gate: bool = False) -> Result:
     """Judge one recipe (a dictionary) in a profile; see the module text for the arguments and the spec for the checks.
 
     `plans`: the engine's plan book of the recipe WITHOUT its audit steps (a `utils.plan_book.PlanBook`), for AU04, the rule of a key drop (`utils.key_drop`); the audit
-    profile is the only one that reads it. Without it the rule reads only the names the recipe declares."""
+    profile is the only one that reads it. Without it the rule reads only the names the recipe declares.
+
+    `home_gate`: also run the rules that only HOME's gate applies (S11, D-0773: a metadata table that no joined table uses is refused in HOME and allowed in BLUEPRINT while a recipe
+    is built). Off for every other caller: the Bootstrapper and the writers produce such a recipe on purpose, BLUEPRINT's Validate holds it."""
     if profile not in PROFILES:
         raise ValueError(f"profile {profile!r} is not one of {PROFILES}")
-    return _Check(raw, profile, file_stem, catalogs, graph, roots, base, bundle_dir, plans).run()
+    return _Check(raw, profile, file_stem, catalogs, graph, roots, base, bundle_dir, plans, home_gate).run()

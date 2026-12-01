@@ -24,11 +24,11 @@ def with_meta(raw, joined=False):
 
 
 def codes(raw, profile="run"):
-    return [p.code for p in check_recipe(raw, profile, catalogs=CATALOGS).problems]
+    return [p.code for p in check_recipe(raw, profile, catalogs=CATALOGS, home_gate=True).problems]
 
 
 def s11(raw):
-    return [p for p in check_recipe(raw, "run", catalogs=CATALOGS).problems if p.code == "S11"]
+    return [p for p in check_recipe(raw, "run", catalogs=CATALOGS, home_gate=True).problems if p.code == "S11"]
 
 
 def test_a_metadata_that_a_join_lists_and_joins_is_accepted():
@@ -78,3 +78,9 @@ def test_a_malformed_joins_section_does_not_crash_the_check():
     assert "S11" in codes(raw)
     raw["joins"] = ["not", "a", "mapping"]
     assert "S11" in codes(raw)
+
+
+def test_the_generic_check_does_not_apply_s11_only_home_gate_does():
+    raw = with_meta(copy.deepcopy(valid()), joined=False)
+    assert "S11" in codes(raw)
+    assert "S11" not in [p.code for p in check_recipe(raw, "run", catalogs=CATALOGS).problems]

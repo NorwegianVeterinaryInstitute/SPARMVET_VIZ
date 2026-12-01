@@ -39,7 +39,7 @@ from app.modules.cache_keys import (
     data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe, table_definition_for_key, table_key_parts, tier1_key,
     tier2_key,
 )
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier2_path_for
+from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier1_path_for, tier2_path_for
 from app.modules.session_manager import SessionManager
 from utils.config_loader import ConfigManager
 from utils.errors import IngestionError
@@ -540,7 +540,7 @@ class Staged:
         return self.orch.compute_data_analysis_recipe_keys("staged")
 
     def anchor(self, table):
-        return self.anchors / f"{table}.parquet"
+        return tier1_path_for(self.anchors, "staged", table)
 
     def build_all(self):
         keys = self.keys()
@@ -581,9 +581,9 @@ def test_one_changed_source_file_rebuilds_only_the_tables_that_read_it(tmp_path)
     s = Staged(tmp_path)
     s.build_all()
     s.write_data("B", "sample_id\tgroup\ns1\tB\ns2\tB\n")
-    assert stores_during(s, s.build_all) == ["B.parquet", "J.parquet", "J__T2.parquet"]
+    assert stores_during(s, s.build_all) == ["staged@B.parquet", "staged@J.parquet", "staged@J__T2.parquet"]
     s.write_data("X", "sample_id\tgroup\ns1\tB\ns2\tB\ns3\tA\n")
-    assert stores_during(s, s.build_all) == ["X.parquet", "X__T2.parquet"]
+    assert stores_during(s, s.build_all) == ["staged@X.parquet", "staged@X__T2.parquet"]
     assert stores_during(s, s.build_all) == [], "nothing changed: every table is served"
 
 
@@ -591,14 +591,14 @@ def test_a_changed_step_of_one_table_rebuilds_that_table_and_what_is_built_from_
     s = Staged(tmp_path)
     s.build_all()
     s.write_recipe(**{"data_schemas/A/tier1/steps": [FILTER_A]})
-    assert stores_during(s, s.build_all) == ["A.parquet", "J.parquet", "J__T2.parquet"]
+    assert stores_during(s, s.build_all) == ["staged@A.parquet", "staged@J.parquet", "staged@J__T2.parquet"]
 
 
 def test_a_changed_tier2_step_rebuilds_the_tier2_only(tmp_path):
     s = Staged(tmp_path)
     s.build_all()
     s.write_recipe(**{"joins/J/tier2/steps": [FILTER_B]})
-    assert stores_during(s, s.build_all) == ["J__T2.parquet"]
+    assert stores_during(s, s.build_all) == ["staged@J__T2.parquet"]
 
 
 def test_a_change_in_a_plot_or_a_comment_rebuilds_nothing(tmp_path):

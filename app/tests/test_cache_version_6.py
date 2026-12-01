@@ -243,9 +243,20 @@ def test_a_start_with_nothing_stored_shows_no_notice(launch):
     from app.src.bootloader import Bootloader
     assert Bootloader().take_stored_tables_notice() is None
     launch.mkdir(parents=True, exist_ok=True)
-    _store(launch / "C.parquet", "k", TIER1_KEY_META, cache_keys.ENGINE_CACHE_VERSION)
+    _store(launch / "r@C.parquet", "k", TIER1_KEY_META, cache_keys.ENGINE_CACHE_VERSION)
     assert Bootloader().take_stored_tables_notice() is None
-    assert (launch / "C.parquet").exists()
+    assert (launch / "r@C.parquet").exists()
+
+
+def test_the_start_removes_a_stored_table_of_the_older_naming_even_of_this_cache_version_and_keeps_a_named_one(launch):
+    """D-0771: a table whose name holds no recipe id belongs to no recipe, whatever its cache version; a named table of this version stays."""
+    from app.src.bootloader import Bootloader
+    launch.mkdir(parents=True, exist_ok=True)
+    _store(launch / "C.parquet", "k", TIER1_KEY_META, cache_keys.ENGINE_CACHE_VERSION)
+    _store(launch / "r@C.parquet", "k", TIER1_KEY_META, cache_keys.ENGINE_CACHE_VERSION)
+    boot = Bootloader()
+    assert not (launch / "C.parquet").exists() and (launch / "r@C.parquet").exists()
+    assert boot.take_stored_tables_notice() is None, "this is not the cache-version notice"
 
 
 def test_the_handler_tells_the_notice_once_through_the_alerts_notifier():

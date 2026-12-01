@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.modules import data_store
+from app.modules.orchestrator import tier1_path_for
 from ingestion.ingestor import file_kind, find_dataset_file, ingest_file
 from utils.errors import SPARMVET_Error
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal
@@ -308,7 +309,7 @@ def refresh_replaced(outcome: ImportOutcome, recipe_id: str, anchor_dir: Path, s
     """Drop what the app kept of every table that now reads a new copy (its stored anchor, its cached table). Returns True when anything was kept, i.e. when the
     plots must be refreshed."""
     for ds_id in outcome.tables_written:
-        stored = anchor_dir / f"{ds_id}.parquet"
+        stored = tier1_path_for(anchor_dir, recipe_id, ds_id)
         if stored.exists():
             stored.unlink()
         set_cached_asset(recipe_id, ds_id, "anchor", "lf", None)

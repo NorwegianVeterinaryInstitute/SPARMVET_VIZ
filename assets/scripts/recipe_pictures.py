@@ -238,7 +238,7 @@ def draw_recipe(recipe_id: str, path: Path, data_root: Path, palettes: Optional[
     matplotlib.use("Agg")
     import polars as pl
     from app.modules.cache_keys import clear_data_analysis_recipe_cache
-    from app.modules.orchestrator import DataOrchestrator
+    from app.modules.orchestrator import DataOrchestrator, tier1_path_for
     from utils.config_loader import ConfigManager
     from app.modules.engine_registry import PlotEngines
 
@@ -263,7 +263,7 @@ def draw_recipe(recipe_id: str, path: Path, data_root: Path, palettes: Optional[
         for collection in collections_of(raw):
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
-                    anchor = work / f"{collection}.parquet"
+                    anchor = tier1_path_for(work, recipe_id, collection)
                     orchestrator.materialize_tier1(recipe_id, collection, anchor, keys=keys)
                     tables[collection] = orchestrator.materialize_tier2(recipe_id, collection, anchor, keys=keys)
             except BaseException as error:  # noqa: BLE001

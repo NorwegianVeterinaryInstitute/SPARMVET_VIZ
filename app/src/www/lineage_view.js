@@ -130,6 +130,16 @@
     chosenInfo.setAttribute("aria-live", "polite");
     bar.appendChild(chosenInfo);
     root.appendChild(bar);
+    var legend = el("div", "spv-lin-legend");
+    legend.setAttribute("role", "note");
+    legend.setAttribute("aria-label", "Legend of the map");
+    (data.legend || []).forEach(function (it) {
+      var item = el("span", "spv-lin-legend-item");
+      item.appendChild(el("span", "spv-lin-legend-mark " + it.kind + " " + it.cls));
+      item.appendChild(el("span", "", it.text));
+      legend.appendChild(item);
+    });
+    root.appendChild(legend);
 
     // the chosen places, to be shown one by one (choosing only stages them)
     var staged = el("div", "spv-lin-staged");
@@ -226,6 +236,7 @@
         line.appendChild(chip);
         line.appendChild(el("span", "spv-lin-swatch " + n.cls));
         line.appendChild(el("span", "spv-lin-line-text", n.line));
+        if (n.made_of) { var mo = el("span", "spv-lin-madeof", n.made_of); mo.title = "What this joined table is made of."; line.appendChild(mo); }
         if (n.no_plot) { var tag = el("span", "spv-lin-tag", "no plot"); tag.title = "No plot reads this table."; line.appendChild(tag); }
         var shownTag = el("span", "spv-lin-shown");
         line.appendChild(shownTag);
@@ -235,6 +246,14 @@
         list.appendChild(line);
         refs[id] = refs[id] || {};
         refs[id].line = line; refs[id].mark = mark; refs[id].shownTag = shownTag;
+        if (n.figure) {
+          var fig = el("div", "spv-lin-figure", n.figure);
+          fig.setAttribute("role", "listitem");
+          fig.setAttribute("aria-disabled", "true");
+          fig.title = n.figure_title;
+          list.appendChild(fig);
+          refs[id].figure = fig;
+        }
       });
     });
 
@@ -467,6 +486,7 @@
         var r = refs[n.id], on = !!visible[n.id];
         var cls = (chosenSet[n.id] ? " chosen" : "") + (built[n.id] ? " built" : "") + (hot === n.id ? " hot" : "") + (hotBuilt[n.id] && !built[n.id] ? " built-hint" : "") + (lastMarks[n.id] ? " marked" : "");
         r.line.style.display = on ? "" : "none";
+        if (r.figure) r.figure.style.display = on ? "" : "none";
         r.line.className = "spv-lin-line " + n.cls + (n.choosable ? "" : " not-choosable") + cls + (lastShown === n.id ? " shown" : "");
         r.shownTag.textContent = lastShown === n.id ? "shown" : "";
         r.line.setAttribute("aria-selected", chosenSet[n.id] ? "true" : "false");

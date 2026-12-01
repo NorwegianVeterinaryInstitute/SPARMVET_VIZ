@@ -31,7 +31,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
-from app.modules.audit_place_view import AUDIT, TableFacts, Viewed, viewed
+from app.modules.audit_place_view import AUDIT, SOURCE, TableFacts, Viewed, viewed
+from app.modules.source_view import BAND_LINE
 from utils.lineage_data import Lineage
 from utils.recipe_graph import RecipeGraph
 
@@ -73,6 +74,12 @@ def band_lines(name: str, facts: TableFacts, others: int = 0, from_open_plot: Op
         lines.append(f"Restored session: {restored_steps} audit step{' is' if restored_steps == 1 else 's are'} applied.")
     if facts.table is None:
         lines.append(nothing_note or facts.why_original)
+        if others:
+            lines.append(_others_words(others))
+        return tuple(lines)
+    if facts.tier == SOURCE:
+        # a source file opened to be seen (HOME-SOURCE-TABLE-READONLY-1, D-0842): no original/audited state, one plain sentence
+        lines.append(f"Shown: {name}. {BAND_LINE}")
         if others:
             lines.append(_others_words(others))
         return tuple(lines)

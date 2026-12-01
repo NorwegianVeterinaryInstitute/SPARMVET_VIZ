@@ -183,7 +183,7 @@ def test_the_headings_are_true_in_the_demo_where_a_level_mixes_tiers(world):
         assert "not a tier" in h["title"]
     assert heads[0]["text"] == "Original tables" and heads[1]["text"] == "Level 1"
     mixed = next(h for h in heads if h["text"] == "Level 1")["title"]
-    assert "plots (tier 3)" in mixed and "tier 1 of joined tables" in mixed and "tier 2 of original tables" in mixed, "what the column really holds is listed"
+    assert "plots (T3)" in mixed and "T1 of joined tables" in mixed and "T2 of original tables" in mixed, "what the column really holds is listed"
     assert any(len({(n["kind"], n["table_kind"]) for n in ms}) > 1 for ms in columns.values()), "the demo does have a mixed column (the reason for the wording)"
 
 
@@ -206,7 +206,7 @@ def test_a_small_recipe_without_a_join_has_two_columns(world):
     bare = lineage_of(load_data_analysis_recipe(RECIPES / "3_test_no_joins.yaml").raw, book)
     data = view_data(bare)
     assert [h["text"] for h in data["heads"][""]] == ["Original tables", "Level 1"]
-    assert "plot (tier 3)" in data["heads"][""][1]["title"]
+    assert "plot (T3)" in data["heads"][""][1]["title"]
 
 
 def test_column_headings_of_no_dot_are_none():
@@ -310,3 +310,51 @@ def test_names_without_labels_and_a_recipe_that_is_not_a_mapping():
     assert readable_name(None, "a_b_c") == "a b c" and readable_name("  ", "a_b") == "a b" and readable_name(" Nice ", "x") == "Nice"
     assert shown_names(None) == {} and shown_names({}) == {}
     assert shown_name({}, "table", "gone_table") == "gone table"
+
+
+# ---------------------------------------------------------------- the tag of a joined table (HOME-JOIN-TAG-1, D-0813; wording PROVISIONAL)
+
+def test_a_joined_table_has_a_made_of_tag_and_no_other_node_has_one(world):
+    lin, data = world
+    by = {n["id"]: n for n in data["nodes"]}
+    anchor = lin.node("T1:ST22_Anchor")
+    tag = by["T1:ST22_Anchor"]["made_of"]
+    assert tag.startswith("= ") and tag.endswith(" + meta") and len(anchor.made_of) >= 1
+    assert all(name in tag for name in anchor.made_of)
+    assert any(line == f"Made of: {tag[2:]}." for line in by["T1:ST22_Anchor"]["detail"])
+    for n in data["nodes"]:
+        if n["table_kind"] != "joined":
+            assert n["made_of"] == "", "only a joined table says what it is made of"
+    assert by["T1:ResFinder"]["made_of"] == "" and by["T3:amr_heatmap"]["made_of"] == ""
+
+
+def test_made_of_tag_edge_cases():
+    from utils.lineage_data import LineageNode
+    from app.modules.lineage_view import made_of_tag
+    base = dict(id="x", kind="T1", tier=1, name="x", table_kind="joined", what="", ui_label="", description="", choosable=True, not_choosable_reason="", n_steps=0, columns=None, columns_note="", shown="X")
+    assert made_of_tag(LineageNode(brings_metadata=False, made_of=("A", "B"), **base)) == "= A + B"
+    assert made_of_tag(LineageNode(brings_metadata=True, made_of=("A",), **base)) == "= A + meta"
+    assert made_of_tag(LineageNode(brings_metadata=True, made_of=(), **base)) == "= meta"
+    assert made_of_tag(LineageNode(brings_metadata=False, made_of=(), **base)) == ""
+
+
+# ---------------------------------------------------------------- the figure place of a plot, not selectable yet (LINEAGE-PLOT-PLACE-LATER-1, D-0853; wording PROVISIONAL)
+
+def test_each_plot_has_a_figure_line_that_is_not_a_node_and_cannot_be_chosen(world):
+    lin, data = world
+    plots = [n for n in data["nodes"] if n["kind"] == "T3"]
+    assert plots and all(n["figure"] == "The figure: not selectable yet" and n["figure_title"] for n in plots)
+    assert all(n["figure"] == "" for n in data["nodes"] if n["kind"] != "T3")
+    assert len(data["nodes"]) == len(lin.nodes) and not any("figure" in n["id"] for n in data["nodes"]), "the figure line adds no node, so no dot, arrow or choice"
+    assert all(n["choosable"] for n in plots), "the data place of the plot is still the place"
+
+
+# ---------------------------------------------------------------- the legend of the map (LINEAGE-LEGEND-1, D-0854; wording PROVISIONAL)
+
+def test_the_legend_names_the_shapes_and_the_three_colours_as_drawn_and_every_colour_is_a_class_of_a_node(world):
+    lin, data = world
+    legend = data["legend"]
+    assert [i["text"].split(":")[0] for i in legend] == ["circle", "square", "grey", "blue", "green"]
+    classes = {n["cls"] for n in data["nodes"]}
+    assert {i["cls"] for i in legend if i["kind"] == "colour"} == classes == {"tier1", "tier2", "result"}, "the legend lists exactly the classes the map draws"
+    assert all(i["text"] for i in legend)

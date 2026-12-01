@@ -155,6 +155,8 @@ class Readers:
 def _refusal(graph: RecipeGraph, lineage: Lineage, place: str) -> Optional[str]:
     """None when `place` is a place of the lineage panel that can be chosen; else one plain sentence (never an exception: a stale id after a change of recipe is a normal case)."""
     ids = {n.id: n for n in lineage.nodes}
+    if place.startswith("DS:") and graph.has_node(place):
+        return None      # a source file can be SHOWN (read-only); it is never a place for a step (`graph.places()`, `chosen_places_problem`)
     if place in ids:
         return None if ids[place].choosable else (ids[place].not_choosable_reason or "No audit step can be written at that place.")
     if not graph.has_node(place):
@@ -207,6 +209,9 @@ def viewed(mode: str, data_view: str, source_table: Optional[str], open_plot: Op
         return Viewed(AUDIT, "T3", open_target, open_node, open_plot, open_plot, True, True, 0, tuple(refused))
     place = valid[0]
     node = graph.node(place)
+    if node.kind == "DS":
+        # the file as read: shown, read-only; no plot "reads" it in the sense of a step place, and the open plot is not what it is built from
+        return Viewed(AUDIT, SOURCE, node.name, place, open_plot, None, False, False, len(valid) - 1, tuple(refused))
     tier = node.kind
     shown_plot = node.name if tier == "T3" else None
     table = graph.plot_target(node.name) if tier == "T3" else node.name

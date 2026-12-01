@@ -50,6 +50,32 @@ def line_text(node: LineageNode) -> str:
     return display_names.tagged_name(node.shown, node.kind == "T3", node.tier) + (" [+ meta]" if node.brings_metadata else "")
 
 
+def made_of_tag(node: LineageNode) -> str:
+    """The short tag of what a joined table is made of: "= A + B + meta" ("" for any other node). The names are the shown names of the tables it joins, in the order of its arrows;
+    "meta" when it takes the metadata in. A joined table that joins nothing but the metadata is "= meta". PROVISIONAL words (D-0813, "would be nice")."""
+    parts = list(node.made_of) + (["meta"] if node.brings_metadata else [])
+    return "= " + " + ".join(parts) if parts else ""
+
+
+FIGURE_WORDS = "The figure: not selectable yet"
+FIGURE_TITLE = "Adjusting the figure itself (its style, not its data) may become a place of its own later. It cannot be chosen now; the data of the plot is the place above."
+
+
+def figure_line(node: LineageNode) -> str:
+    """The list sub-line under a plot: a place for the figure of the plot that cannot be chosen yet (D-0853: plots may become places later, for adjusting plots). "" for a table. It is
+    only a line of the list: not a node, not an arrow, no dot, no choice, so no layout or rule of choosing changes. PROVISIONAL words."""
+    return FIGURE_WORDS if node.kind == "T3" else ""
+
+
+LEGEND = [      # (kind of mark, class, words): what a mark of the map means as drawn today (D-0854, D-0862: what the colours SHOW is under review; this legend says what they are now). PROVISIONAL words.
+    ("shape", "circle", "circle: a table"),
+    ("shape", "square", "square: a plot"),
+    ("colour", "tier1", "grey: a table after its T1"),
+    ("colour", "tier2", "blue: a table after its T2"),
+    ("colour", "result", "green: a plot, or a result table that nothing is built from"),
+]
+
+
 def tier_class(node: LineageNode) -> str:
     """The colour class of a node: `tier1`, `tier2` or `result` (a plot or a leaf table)."""
     if node.kind == "T1":
@@ -98,10 +124,10 @@ def layout(ids: Sequence[str], edges: Sequence[Tuple[str, str]], group_of: Optio
 
 
 _KIND_WORDS = {      # (one, several)
-    ("T1", "original"): ("tier 1 of an original table", "tier 1 of original tables"), ("T1", "joined"): ("tier 1 of a joined table", "tier 1 of joined tables"),
-    ("result", "original"): ("result table (tier 1)", "result tables (tier 1)"), ("result", "joined"): ("result table (tier 1)", "result tables (tier 1)"),
-    ("T2", "original"): ("tier 2 of an original table", "tier 2 of original tables"), ("T2", "joined"): ("tier 2 of a joined table", "tier 2 of joined tables"),
-    ("T3", "plot"): ("plot (tier 3)", "plots (tier 3)"),
+    ("T1", "original"): ("T1 of an original table", "T1 of original tables"), ("T1", "joined"): ("T1 of a joined table", "T1 of joined tables"),
+    ("result", "original"): ("result table (T1)", "result tables (T1)"), ("result", "joined"): ("result table (T1)", "result tables (T1)"),
+    ("T2", "original"): ("T2 of an original table", "T2 of original tables"), ("T2", "joined"): ("T2 of a joined table", "T2 of joined tables"),
+    ("T3", "plot"): ("plot (T3)", "plots (T3)"),
 }
 
 
@@ -120,7 +146,7 @@ def column_headings(nodes: Sequence[LineageNode], pos: Dict[str, Tuple[int, int]
             held[(n.kind, n.table_kind)] = held.get((n.kind, n.table_kind), 0) + 1
         only_original_t1 = all(n.kind in ("T1", "result") and n.table_kind == "original" for n in columns[x])
         text, short = ("Original tables", "Orig.") if only_original_t1 else (f"Level {level}", f"L{level}")
-        title = "Holds: " + ", ".join(f"{count} {_KIND_WORDS[kind][0 if count == 1 else 1]}" for kind, count in sorted(held.items())) + ". A level is one arrow further from the original tables; it is not a tier."
+        title = "Holds: " + ", ".join(f"{count} {_KIND_WORDS[kind][0 if count == 1 else 1]}" for kind, count in sorted(held.items())) + ". A level is one arrow further from the original tables; it is not a tier (T1, T2, T3)."
         out.append({"x": x, "text": text, "short": short, "title": title})
     return out
 
@@ -182,6 +208,8 @@ def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> Li
         """A node in a path: the shown name, with "(T2)" for a tier 2 (the table's tier 1 and tier 2 have the same name)."""
         n = names[i]
         return f"{n.shown} (T2)" if n.kind == "T2" else n.shown
+    if made_of_tag(node):
+        lines.append(f"Made of: {made_of_tag(node)[2:]}.")
     lines.append(f"Id in the recipe: {node.name}")
     if node.columns is not None:
         lines.append(f"{len(node.columns)} columns at this place (the engine's plan).")
@@ -238,11 +266,11 @@ def view_data(lineage: Lineage) -> Dict[str, Any]:
             put(n.id, around)
         nodes.append({
             "id": n.id, "name": n.name, "shown": n.shown, "kind": n.kind, "cls": tier_class(n), "tier": n.tier, "table_kind": n.table_kind,
-            "label": n.ui_label, "line": line_text(n), "meta": n.brings_metadata, "choosable": n.choosable, "reason": n.not_choosable_reason,
+            "label": n.ui_label, "made_of": made_of_tag(n), "figure": figure_line(n), "figure_title": FIGURE_TITLE if n.kind == "T3" else "", "line": line_text(n), "meta": n.brings_metadata, "choosable": n.choosable, "reason": n.not_choosable_reason,
             "no_plot": n.kind == "result", "group": group_of[n.id], "detail": node_detail(lineage, n),
             "gnum": group_of[n.id] + 1, "summary": built_from_sentence(lineage, n.id) if n.choosable else "",
             "built_from": list(lineage.reach[n.id].built_from) if n.choosable else [],
             "around": around,
         })
     groups = [{"id": c.id, "nodes": list(c.nodes), "parents": list(c.parents), "first_places": list(c.first_places)} for c in lineage.components]
-    return {"nodes": nodes, "edges": edges, "groups": groups, "layouts": layouts, "sizes": sizes, "heads": heads, "glabels": glabels, "top": TOP, "metadata_table": lineage.metadata_table}
+    return {"nodes": nodes, "edges": edges, "groups": groups, "layouts": layouts, "sizes": sizes, "heads": heads, "glabels": glabels, "top": TOP, "legend": [{"kind": k, "cls": c, "text": t} for k, c, t in LEGEND], "metadata_table": lineage.metadata_table}

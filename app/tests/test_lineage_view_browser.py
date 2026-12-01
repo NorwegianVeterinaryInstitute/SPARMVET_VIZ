@@ -366,6 +366,21 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
 
 
 @NEEDS_AUDIT
+def test_legend_joined_tag_and_figure_lines(ready: Page):
+    page = ready
+    _open_panel(page)
+    _clear_choice(page)
+    legend = page.locator("#lineage_root .spv-lin-legend").inner_text()
+    assert "circle: a table" in legend and "square: a plot" in legend and "grey:" in legend and "blue:" in legend and "green:" in legend
+    tag = page.locator("#lineage_root .spv-lin-madeof")
+    assert tag.count() >= 1 and tag.first.inner_text().startswith("= "), "a joined table says what it is made of"
+    figs = page.locator("#lineage_root .spv-lin-figure")
+    assert figs.count() >= 1 and figs.first.inner_text() == "The figure: not selectable yet"
+    figs.first.click()
+    assert page.locator("#lineage_root .spv-lin-line.chosen").count() == 0
+
+
+@NEEDS_AUDIT
 def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     page = ready
     _open_panel(page)
@@ -373,7 +388,7 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     heads = page.eval_on_selector_all("#lineage_root .spv-lin-head", "els => els.filter(e => e.style.display !== 'none').map(e => Array.from(e.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(''))")
     assert heads[0] == "Original tables" and heads[1] == "Level 1" and not any("Tier" in h or "Plot" in h for h in heads), heads
     titles = page.eval_on_selector_all("#lineage_root .spv-lin-head title", "els => els.map(e => e.textContent)")
-    assert any("not a tier" in t and "plots (tier 3)" in t for t in titles)
+    assert any("not a tier" in t and "plots (T3)" in t for t in titles)
     nums = page.eval_on_selector_all("#lineage_root .spv-lin-gnum-svg", "els => els.filter(e => e.style.display !== 'none').map(e => e.textContent)")
     assert nums == [str(i) for i in range(1, N_GRAPHS + 1)], nums
     head_texts = page.eval_on_selector_all("#lineage_root .spv-lin-group-title", "els => els.map(e => e.textContent.split(' ')[2])")

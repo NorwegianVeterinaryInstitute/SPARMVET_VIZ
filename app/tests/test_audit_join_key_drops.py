@@ -221,9 +221,12 @@ def test_without_a_recipe_the_trial_judges_nothing_and_tries_the_drop(monkeypatc
 
 
 def test_several_columns_at_once_next_to_a_key_are_all_tried_at_a_plot(monkeypatch):
-    """ADAPTED (D-0358): before, one key among the deselected columns refused ALL of them."""
-    world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "year", "source")])
-    assert _nodes_of(world) == [("sample_id", "T3:p1"), ("year", "T3:p1"), ("source", "T3:p1")]
+    """ADAPTED (D-0358): before, one key among the deselected columns refused ALL of them. ADAPTED again (D-0782 point b): `year` is the x of the plots, so a plot reads it and it is refused with the sentence of
+    that rule; the columns no plot draws are all tried."""
+    world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "gene", "source")])
+    assert _nodes_of(world) == [("sample_id", "T3:p1"), ("gene", "T3:p1"), ("source", "T3:p1")]
+    drawn = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "year")])
+    assert _nodes_of(drawn) == [] and "the plot 'p1' draws 'year'" in drawn.notes[-1] and drawn.notes[-1].endswith("Nothing was tried."), drawn.notes[-1]
 
 
 def test_a_filter_on_either_column_of_a_two_name_key_carries_the_warning():

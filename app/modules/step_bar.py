@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Optional, Sequence, Tuple
 
+from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_try import KIND_DROP, KIND_FILTER, drops_from_selection
 
 STEP_BAR_LABEL = "Create an audit step"                      # the accessible name of the region
@@ -56,7 +57,10 @@ def try_state(kind: str, n_rows: int, shown_place: Optional[str], column_names: 
     """(enabled, why not, the columns to drop) for the button Try of the bar. Never a silent grey: when the button is off the second item says why in one plain sentence.
 
     A condition needs at least one staged row. A drop needs a place to be the item shown (a table at T1 or T2, or the Result data (T3) of a plot; D-0878) and at least one column deselected in
-    the column chooser."""
+    the column chooser. A source file (or any item that is not a place) shown is refused FIRST, whatever the kind: the one sentence of `source_view` says that no step can be written there (D-0842)."""
+    refusal = step_place_refusal(shown_place)
+    if refusal:
+        return False, refusal, ()
     if kind == KIND_DROP:
         if not shown_place or not str(shown_place).startswith(DROP_PLACE_PREFIXES):
             return False, NEEDS_PLACE_FOR_DROP, ()

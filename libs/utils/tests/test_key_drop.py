@@ -259,3 +259,35 @@ def test_a_column_that_is_not_the_one_a_join_reads_is_not_refused_by_its_name():
     recipe = copy.deepcopy(recipe)
     recipe["data_schemas"]["Z"] = F.schema(["sample_id", "other"], keys=["sample_id"])
     assert key_drop.key_drop_problem(recipe, "T1:Z", ["sample_id"]) is None and key_drop.key_drop_problem(recipe, "T1:A", ["sample_id"]) is not None
+
+
+# ----------------------------------------------------------------------------------------------------------------------------- D-0782 point b: a later step or plot that reads the column
+
+def _used_chain():
+    recipe, tables = F.chain()
+    recipe["data_schemas"]["A"]["tier2"] = {"steps": [{"action": "polars_select", "exprs": ["sample_id", "year", "val"]}]}
+    recipe["analysis_groups"]["g"]["plots"]["P3"] = {**F.plot("A"), "mapping": {"x": "year"}}
+    _, real = setup(recipe, tables)
+    return recipe, real
+
+
+def test_a_column_that_a_later_step_or_a_plot_reads_is_refused_with_what_reads_it():
+    """D-0782 point b. MUTATION U1 (`later_use_problem` returns None) fails here."""
+    recipe, real = _used_chain()
+    gate = key_drop.DropGate(recipe, real)
+    said = gate.later_use_problem("T1:A", ["year"])
+    assert said and "the column 'year' at T1:A" in said and "step 1 of T2:A (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said
+    assert "Cannot drop" in said and "Choose another place" in said
+    assert "the plot 'P3' draws 'year'" in gate.later_use_problem("T3:P3", ["year"]), "the plot's own table too: it draws the column"
+    assert gate.later_use_problem("T2:A", ["year"]) and gate.later_use_problem("T1:A", ["val", "year"]).count("the column") == 2
+
+
+def test_a_column_nothing_later_reads_is_not_refused_here_and_a_key_or_an_unfollowed_column_keeps_its_own_sentence():
+    recipe, real = _used_chain()
+    gate = key_drop.DropGate(recipe, real)
+    assert gate.later_use_problem("T1:A", ["country"]) is None and gate.later_use_problem("T3:P3", ["val"]) is None
+    assert gate.later_use_problem("T1:A", []) is None and gate.later_use_problem("T1:A", "year") is None and gate.later_use_problem("T1:A", [3]) is None
+    assert gate.later_use_problem("T1:Nope", ["year"]) is None, "a place the recipe does not have is not judged"
+    assert gate.later_use_problem("T1:A", ["sample_id"]) is None and gate.problem("T1:A", ["sample_id"]), "a key that a join reads has its own sentence (`problem`, asked first); this rule does not repeat it"
+    assert "step 1 of T2:A" not in (gate.problem("T1:A", ["year"]) or ""), "`problem` itself does not refuse a later use: a step already written is never judged again (D-0371)"
+    assert key_drop.DropGate(recipe).later_use_problem("T1:A", ["country"]) is None

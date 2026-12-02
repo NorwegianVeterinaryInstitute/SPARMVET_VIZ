@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.audit_tiers import recipe_lines, tier_title, tiers_of
+from app.modules.audit_tiers import recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from app.modules.cache_keys import load_data_analysis_recipe
 
 
@@ -50,3 +50,30 @@ def test_an_unknown_table_a_missing_table_or_a_plot_without_tier_3_give_no_line(
     assert recipe_lines(raw, "T1", None, "") == []
     assert recipe_lines(raw, "T3", None, "") == []
     assert recipe_lines(raw, "T3", "ResFinder", "no_such_plot") == []
+
+
+def test_a_tier_the_user_folded_stays_folded_after_a_redraw_and_a_new_tier_opens():
+    """D-0502 for the right panel. MUTATION F1 (`tiers_open` returns every shown tier) fails here."""
+    first = ("T1", "T2", "T3")
+    assert tiers_open(first, None, None) == ["audit_tier_T1", "audit_tier_T2", "audit_tier_T3"], "the first draw opens every tier"
+    drawn = [tier_value(t) for t in first]
+    assert tiers_open(first, drawn, ["audit_tier_T2"]) == ["audit_tier_T2"], "T1 and T3 were folded by the user: they stay folded"
+    assert tiers_open(first, drawn, []) == [], "every tier folded is an answer, not 'not said yet'"
+    assert tiers_open(first, drawn, None) == ["audit_tier_T1", "audit_tier_T2", "audit_tier_T3"], "the page has not said anything yet: the default"
+    assert tiers_open(("T1",), drawn, ["audit_tier_T2"]) == [], "a tier that is no longer shown is not opened, and T1 was folded"
+    assert tiers_open(("T1", "T2", "T3"), [tier_value("T1")], ["audit_tier_T1"]) == ["audit_tier_T1", "audit_tier_T2", "audit_tier_T3"], "T2 and T3 are new in this draw: they open"
+
+
+def test_the_accordion_is_drawn_with_the_tiers_the_callback_names_open(raw):
+    from app.handlers.audit_stack import _tier_accordion
+    seen = []
+
+    def only_t2(shown):
+        seen.append(tuple(shown))
+        return ["audit_tier_T2"]
+    html = str(_tier_accordion(raw, "ResFinder", "", ("T1", "T2"), {}, only_t2))
+    assert seen == [("T1", "T2")]
+    t1 = html.split('data-value="audit_tier_T1"')[1].split('data-value="audit_tier_T2"')[0]
+    t2 = html.split('data-value="audit_tier_T2"')[1]
+    assert "show" not in t1.split("accordion-body")[0].split("accordion-collapse")[-1] and "show" in t2.split("accordion-body")[0].split("accordion-collapse")[-1], html[:2000]
+    assert "audit_tier_T1" in str(_tier_accordion(raw, "ResFinder", "", ("T1",), {})), "no callback: every tier open, as before"

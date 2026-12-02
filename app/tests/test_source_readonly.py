@@ -11,7 +11,8 @@ Mutation index (each seen failing): MUTATION R1 `_refusal` of audit_place_view s
 import polars as pl
 import pytest
 
-from app.modules.audit_place_view import AUDIT, SOURCE, Readers, table_for, viewed
+from app.modules.audit_place_view import AUDIT, NOT_A_STEP_PLACE, SOURCE, Readers, step_place_refusal, table_for, viewed
+from app.modules.audit_try import trial_places
 from app.modules.audit_shown import band_lines, request_to_show
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.source_view import BAND_LINE, TRY_REFUSAL, is_source_place, source_entries, source_name, try_refusal
@@ -78,3 +79,21 @@ def test_try_is_not_refused_for_a_table_or_a_plot_or_nothing(place):
 def test_a_stale_source_id_is_a_plain_sentence(world):
     outcome = request_to_show("DS:NoSuchTable", [], world.graph, world.lineage)
     assert outcome.place is None and "not a place of this recipe" in outcome.problem
+
+
+def test_the_second_guard_refuses_any_id_that_is_not_a_place_for_a_step():
+    """`step_place_refusal` is the one guard of Try: a source file has its own sentence, any other id that is not T1/T2/T3 (a figure node of a later drawing) the general one. MUTATION S2 (it returns None) fails."""
+    assert step_place_refusal("DS:ResFinder") == TRY_REFUSAL
+    assert step_place_refusal("FIG:amr_heatmap") == NOT_A_STEP_PLACE
+    assert step_place_refusal("anything") == NOT_A_STEP_PLACE
+    for ok in ("T1:ResFinder", "T2:ResFinder", "T3:amr_heatmap", None, ""):
+        assert step_place_refusal(ok) is None, ok
+
+
+def test_trial_places_refuses_a_shown_or_chosen_id_that_is_not_a_place_and_computes_nothing(world):
+    nid, _t = source_entries(world.graph)[0]
+    assert trial_places(nid, [], world.graph, world.lineage) == ((), TRY_REFUSAL)
+    assert trial_places("T1:ResFinder", [nid], world.graph, world.lineage) == ((), TRY_REFUSAL), "also when it is only among the places chosen"
+    assert trial_places("FIG:x", [], world.graph, world.lineage) == ((), NOT_A_STEP_PLACE)
+    places, problem = trial_places("T1:ResFinder", [], world.graph, world.lineage)
+    assert places == ("T1:ResFinder",) and not problem, "a real place is not refused"

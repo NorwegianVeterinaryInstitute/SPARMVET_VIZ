@@ -14,7 +14,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import set_compare, set_mode, set_source, set_view, show_place
+from app.tests.browser_view import give_a_value, set_compare, set_mode, set_source, set_view, show_place
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _open_filters_panel, _wait_shiny
 
@@ -37,6 +37,7 @@ def _apply_a_filter(page: Page) -> None:
     _wait_shiny(page)
     page.locator("#fb_op").select_option("ne")
     _wait_shiny(page)
+    give_a_value(page)
     page.locator("#filter_add_row").click()
     expect(page.locator("#filter_remove_0")).to_be_visible(timeout=5_000)
     page.locator("#filter_apply").click()

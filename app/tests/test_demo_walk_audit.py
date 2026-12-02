@@ -145,7 +145,7 @@ def stage_add_table(page: Page, expected: dict) -> None:
     expect(page.locator(".spv-trial-panel")).to_contain_text("TRIAL: Nothing applied, saved, nor exported", timeout=30_000)
     add_to_pipeline(page, REASON, expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at ResFinder: Table, T1", timeout=20_000)
-    expect(_line(page, PLACE).locator(".spv-lin-mark")).to_contain_text("audit step", timeout=15_000)
+    expect(_line(page, PLACE).locator(".spv-lin-mark")).to_have_text("*", timeout=15_000)
     show_place(page, f"T3:{PLOT}", keep_chosen=False)
     expect(page.locator(f"#plot_badge_{PLOT}")).to_contain_text("its table changed", timeout=20_000)
     wait_preview_rows(page, expected["after"], timeout=60_000)           # the rows went down by exactly the rows the filter removes

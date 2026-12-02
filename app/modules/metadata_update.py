@@ -29,7 +29,7 @@ app/handlers/audit_stack.py (the card), app/handlers/data_import_handlers.py (th
 If deleted: a metadata update is not checked against the ids of the session and the steps are never re-measured or set aside.
 
 # @deps
-# provides: function:check_id_set, function:id_set_refusal, function:not_complete_words, function:reapply, function:needs_reapply, function:stamp, function:card_lines, function:result_lines, function:set_aside_nodes, class:IdSetCheck, class:StepOutcome, class:ReapplyResult, constant:SET_ASIDE, constant:REMEASURED, constant:MEASURED_ON
+# provides: function:metadata_change_line, function:check_id_set, function:id_set_refusal, function:not_complete_words, function:reapply, function:needs_reapply, function:stamp, function:card_lines, function:result_lines, function:set_aside_nodes, class:IdSetCheck, class:StepOutcome, class:ReapplyResult, constant:SET_ASIDE, constant:REMEASURED, constant:MEASURED_ON
 # consumes: -
 # consumed_by: app/modules/data_import_check.py, app/modules/audit_places.py, app/handlers/metadata_update_handlers.py, app/handlers/audit_stack.py, app/handlers/data_import_handlers.py, app/handlers/export_handlers.py, app/tests/test_metadata_update.py
 # doc: .claude/design/session_register.md (S7), .claude/knowledge/decision_ledger.md (D-0713 to D-0715, D-0763, D-0775, D-0828, D-0958, D-0985 to D-0987)
@@ -264,6 +264,14 @@ def result_lines(result: ReapplyResult, place_name: Callable[[str], str] = lambd
         lines.append(f"{len(result.set_aside)} step(s) are set aside: they are shown in red in the audit panel and are not applied to the plots, the tables or the export. "
                      "Remove them, or upload a metadata file they can run on.")
     return lines
+
+
+def metadata_change_line(event: dict) -> str:
+    """The one plain line told to the user when the metadata the session reads changes (D-1017): which version, why, and what it changes. PROVISIONAL words."""
+    tables = ", ".join(event.get("tables_rebuilt") or []) or "none"
+    head = f"Metadata of this session: {event.get('from') or 'none'} -> {event.get('to')}"
+    return (f"{head}: {event.get('why') or 'no reason recorded'}. The tables that read it ({tables}) are built again from it, and so is every table and plot built from them; "
+            "the audit steps of the session are applied again and re-measured.")
 
 
 def event_steps(result: ReapplyResult) -> List[dict]:

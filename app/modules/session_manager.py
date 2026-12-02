@@ -396,6 +396,7 @@ class SessionManager:
     # are not the ones an earlier session of the recipe was made on (`found_on_disk_notice` words it).
     created_register: bool = False
     found_on_disk: dict | None = None
+    metadata_change: dict | None = None         # S7, D-1017: the `metadata_update` event the last `ensure_register` wrote (None when the metadata read did not change); HOME tells it
     snapshot_problem: str | None = None         # S6: why the app could not keep a copy of the recipe at the last `ensure_register` (None when it could, or had one); HOME tells it once
     index_write_problem: str | None = None      # S3: why `sessions/index.json` could not be written at the last scan (None when it could)
 
@@ -500,6 +501,7 @@ class SessionManager:
         """
         self.created_register, self.found_on_disk = False, None
         self.snapshot_problem = None
+        self.metadata_change = None
         if not self.writable:
             return None
         data_hash = sr.main_data_hash_of(files)
@@ -531,9 +533,15 @@ class SessionManager:
             metadata_changed = sr.note_metadata(reg, files, source=source, intake=intake)      # both are evaluated: a change of each is recorded
             kept = bool(sr.note_stored(reg, intake))      # S5: the same bytes uploaded again: from now on the session reads the copy the app keeps
             return recipe_changed or metadata_changed or kept
+        version_before = register.get("current_metadata_version")
+        events_before = len(register.get("events") or [])
         if change(json.loads(json.dumps(register))):
             register, _ = sr.update_register(self.root / register["session_id"], change)
             self.write_store_index()
+            # D-1017: the change of the metadata is told and written to the audit log by the caller, never silent
+            new_events = (register.get("events") or [])[events_before:]
+            self.metadata_change = next((e for e in reversed(new_events) if e.get("kind") == "metadata_update"), None) \
+                if register.get("current_metadata_version") != version_before or any(e.get("kind") == "metadata_update" for e in new_events) else None
         return self._keep_recipe_snapshot(register, recipe_path, recipe_sha256)
 
     def note_steps_reapplied(self, session_id: str, metadata_version: str | None, steps: list[dict]) -> dict | None:

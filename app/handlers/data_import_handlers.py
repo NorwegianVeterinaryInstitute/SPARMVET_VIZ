@@ -384,6 +384,10 @@ def define_data_import_server(input, output, session, *,
         )
         # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file
         meta = next(((v, kept) for v, kept in zip(verdicts, outcome.kept) if v.ds_id == METADATA_ID), None)
+        _read_now = ((home_state.get().get("data_files") or {}).get(METADATA_ID) or {}).get("sha256") if home_state is not None else None
+        if meta is not None and _read_now and meta[1].sha256 == _read_now:
+            # D-1017: an upload of the bytes the session reads now changes nothing: said, never silent (PROVISIONAL words)
+            _notify(f"'{meta[0].name}' has the same bytes as the metadata this session reads now: nothing changes (no new version, no table built again).", type="message", duration=10)
         if update_report is not None and meta is not None:
             update_report.set({"recipe": data_analysis_recipe_id, "session_id": (home_state.get().get("session_id") if home_state is not None else "") or "",
                                "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "step_lines": None, "version": None})

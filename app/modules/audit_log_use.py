@@ -104,6 +104,30 @@ def record_restored(user_data, state: Mapping[str, Any], recipe_id: str, steps_i
     return _guarded(go)
 
 
+def record_metadata_change(user_data, state: Mapping[str, Any], recipe_id: str, event: Mapping[str, Any]) -> Optional[str]:
+    """Write the `metadata_changed` record (S7, D-1017): the version before and now, why, the tables built again. Returns a plain warning when it could not be written."""
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return None
+        log.append(L.EVENT_METADATA, {k: event.get(k) for k in ("from", "to", "old_sha256", "new_sha256", "same_bytes_as", "why", "tables_rebuilt")})
+        return None
+    return _guarded(go)
+
+
+def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, result) -> Optional[str]:
+    """Write the `steps_reapplied` record (S7, D-1019): each step applied again, re-measured, set aside or back. `result` is a `metadata_update.ReapplyResult`."""
+    from app.modules.metadata_update import event_steps
+
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return None
+        log.append(L.EVENT_REAPPLIED, {"metadata_version": result.version, "metadata_sha256": result.sha256, "step_results": event_steps(result)})
+        return None
+    return _guarded(go)
+
+
 def record_export(user_data, state: Mapping[str, Any], recipe_id: str, steps_in_force: List[str], recipe_sha256: str, data_batch_hash: str, bundle_last_hash: str = "") -> Optional[str]:
     """Write the `export_made` record (which steps were in force, the hashes of the export and the hash the bundle's own copy of the log ends on). Called when the bundle is complete, not before."""
     def go() -> Optional[str]:

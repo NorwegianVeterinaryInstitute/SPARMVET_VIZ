@@ -92,6 +92,12 @@ def define_metadata_update_server(input, output, session, *, home_state, session
             warning = save_session(new_state) if save_session is not None else None
             if warning:
                 _notify(warning, type="warning", duration=10)
+            if session_manager is not None:
+                # D-1019: the audit log records the steps applied again, set aside or back
+                from app.modules.audit_log_use import record_steps_reapplied
+                log_warning = record_steps_reapplied(session_manager.location_4, new_state, recipe_id(), result)
+                if log_warning:
+                    _notify(log_warning, type="warning", duration=10)
             try:
                 if session_manager is not None:
                     session_manager.note_steps_reapplied(session_id, version, mu.event_steps(result))

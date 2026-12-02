@@ -2200,6 +2200,17 @@ def define_server(input, output, session, *,
                         if session_manager.snapshot_problem:
                             with reactive.isolate():
                                 _notify("⚠️ " + session_manager.snapshot_problem, type="warning", duration=12)
+                    if session_manager.metadata_change:
+                        # S7, D-1017: the metadata the session reads changed (an upload, a reload that reads the recipe's own file again, a Restore): one plain line, and a record in the audit log
+                        from app.modules.metadata_update import metadata_change_line
+                        from app.modules.audit_log_use import record_metadata_change
+                        _change = dict(session_manager.metadata_change)
+                        with reactive.isolate():
+                            _notify(metadata_change_line(_change), type="message", duration=15)
+                            _log_warning = record_metadata_change(session_manager.location_4, {**cur, "session_id": new_session_id, "data_analysis_recipe_sha256": new_msig,
+                                                                                               "data_batch_hash": new_dbh}, data_analysis_recipe_id, _change)
+                            if _log_warning:
+                                _notify(_log_warning, type="warning", duration=10)
                     if session_manager.found_on_disk:
                         # S4: a file at the recipe's place is not the one an earlier session was made on: said once, in the user's words (name and date first); the event is in the new session
                         with reactive.isolate():

@@ -93859,8 +93859,8 @@
 									"_parent": {
 										"$ref": "AAAAAAGht1wIN2twOS8="
 									},
-									"name": "keep the trial in session state, not saved",
-									"documentation": "The trial is never saved nor exported (D-0302, D-0327).",
+									"name": "trial kept in session state, not saved",
+									"documentation": "Held in the reactive value trial_state from Try until it ends; never written to a file (D-0302, D-0327).",
 									"source": {
 										"$ref": "AAAAAAGht1wJQ2ufihY="
 									},
@@ -93950,8 +93950,8 @@
 									"_parent": {
 										"$ref": "AAAAAAGht1wIN2twOS8="
 									},
-									"name": "audited plot and tables show the steps",
-									"documentation": "Original box text:\nthe audited plot and the audited tables show the steps",
+									"name": "pending places recomputed; plot updates",
+									"documentation": "After each add the trial of the places still pending is recomputed on the new state, and the audited plot and tables show the step (trial_handlers._add_at).",
 									"source": {
 										"$ref": "AAAAAAGht1wKRmve7RI="
 									},
@@ -133885,6 +133885,181 @@
 											"technologyLabel": {
 												"$ref": "AAAAAAGiNbPnrwSnKCw="
 											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbe0VgXn7jk=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbe0VgXoMTE=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0VgXn7jk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbe0VgXpJbU=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0VgXn7jk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbe0VgXq/JA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0VgXn7jk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 830,
+											"top": 1090,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbe0VgXoMTE="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbe0VgXpJbU="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbe0VgXq/JA="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbe0WQX3isw=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbe0WQX177w="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbe0WQX4QFM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0WQX3isw="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbe0WQX3isw="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbe0WQX5/J0=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0WQX3isw="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbe0WQX3isw="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbe0VgXn7jk="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiEzo2VxlGZl0="
+											},
+											"lineStyle": 1,
+											"points": "947:845;947:1090",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbe0WQX4QFM="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbe0WQX5/J0="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbe0WgX/ZBE=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbe0WgX9eSs="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbe0WgYAmWM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0WgX/ZBE="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbe0WgX/ZBE="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbe0WgYB960=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0WgX/ZBE="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbe0WgX/ZBE="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbe0VgXn7jk="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiEzo2WBlVOdg="
+											},
+											"lineStyle": 1,
+											"points": "947:305;947:1090",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbe0WgYAmWM="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbe0WgYB960="
+											}
 										}
 									]
 								},
@@ -134003,7 +134178,7 @@
 											"target": {
 												"$ref": "AAAAAAGht0v879QT+60="
 											},
-											"description": "T1, T2"
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -134017,7 +134192,7 @@
 											"target": {
 												"$ref": "AAAAAAGht0v98dRh1yk="
 											},
-											"description": "render"
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -134591,7 +134766,7 @@
 											"target": {
 												"$ref": "AAAAAAGht0v879QT+60="
 											},
-											"description": "T1, T2"
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -134605,7 +134780,7 @@
 											"target": {
 												"$ref": "AAAAAAGht0v98dRh1yk="
 											},
-											"description": "render"
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -141001,6 +141176,20 @@
 											"technologyLabel": {
 												"$ref": "AAAAAAGiNbR6VAWjK7A="
 											}
+										},
+										{
+											"_type": "UMLNoteView",
+											"_id": "AAAAAAGiNbe0ZAYFDVU=",
+											"_parent": {
+												"$ref": "AAAAAAGht95S6aCT04E="
+											},
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 20,
+											"top": 420,
+											"width": 400,
+											"height": 80,
+											"text": "XlsxExtractor (libs/test_lab) is used nowhere in the app; only its own test uses it."
 										}
 									]
 								},
@@ -141726,6 +141915,19 @@
 												"$ref": "AAAAAAGiEzo2WhlibNo="
 											},
 											"description": "nodes become audit steps"
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbe0WQX177w=",
+											"_parent": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
+											},
+											"source": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											}
 										}
 									],
 									"documentation": "Audit places: an audit step is written at T1:<table>, T2:<table> or T3:<plot>, one mechanism for the three tiers: the rule of places (at most one place on a path), nodes written at a place. The metadata table is not a place (D-0632). PROVISIONAL first form (D-0535, D-0553).",
@@ -141806,6 +142008,19 @@
 											},
 											"target": {
 												"$ref": "AAAAAAGiNbPnXQPFwWs="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbe0WgX9eSs=",
+											"_parent": {
+												"$ref": "AAAAAAGiEzo2WBlTm+U="
+											},
+											"source": {
+												"$ref": "AAAAAAGiEzo2WBlTm+U="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
 											}
 										}
 									],
@@ -142038,7 +142253,7 @@
 											"target": {
 												"$ref": "AAAAAAGiEzo2XxmNrF4="
 											},
-											"description": "reads the result"
+											"description": "reads id_run_state (no import)"
 										}
 									],
 									"documentation": "The red id warning of HOME: what the checks found, the log, the button 'I have read this' (blocks nothing; the click is written in the log). PROVISIONAL words and place (D-0582, D-0585, D-0613).",
@@ -143244,6 +143459,37 @@
 										}
 									],
 									"description": "Creates and caches the agent adapter (get_agent_adapter) and hands it to the handler."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbe0VgXldv0=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "t3_translator",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbe0VwXv41o=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbe0WAXypTU=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "libs/blueprint_arch/src/blueprint_arch/t3_translator.py:translate_t3_node"
+										}
+									],
+									"description": "blueprint_arch: writes an audit node as a recipe step; used by HOME's audit."
 								}
 							],
 							"tags": [

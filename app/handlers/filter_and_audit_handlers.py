@@ -132,7 +132,7 @@ def define_filter_audit_server(input, output, session, *,
                                 _resolve_active_spec, _resolve_active_lf,
                                 _spec_discrete_axes, _table_identity,
                                 notification_log=None,
-                                audit_write_ok=None, trial_alive=None):
+                                audit_write_ok=None, trial_alive=None, recipe_missing_words=None):
     """Register the filter UI (the condition builder, Exploration's Apply, the button Try of Audit mode).
 
     Reactive deps (kwargs) — all shared with home_theater.define_server:
@@ -145,6 +145,8 @@ def define_filter_audit_server(input, output, session, *,
       active_home_subtab    reactive.Value[str]    — current home plot subtab id
     Helpers (kwargs):
       safe_input(input, key, default) → value
+      recipe_missing_words(column) → list[str] | None — the missing-value words of the table the column comes from (D-0865); None: no single table can be named, the dialog names no words
+
     Closures from home_theater.define_server (kwargs):
       _resolve_active_spec(p_id) → spec dict | None
       view_source_table()        → str | None   — the source table of the Source choice (None for another choice)
@@ -665,7 +667,11 @@ def define_filter_audit_server(input, output, session, *,
             # column for one round; the box is rebuilt from the new table and this output runs again with the right column.
             # Asking the counts now logged a KeyError and showed "The counts could not be computed." for that moment.
             return ui.div()
-        text = dialog_lines(frame, col, op, na)
+        if recipe_missing_words:
+            words = recipe_missing_words(col)
+            text = dialog_lines(frame, col, op, na, words, words_unknown=words is None)
+        else:
+            text = dialog_lines(frame, col, op, na)
         return ui.div(
             *[ui.tags.small(line, class_="d-block spv-text-meta " + ("text-warning" if line == text.warning else "text-muted"))
               for line in text.lines],

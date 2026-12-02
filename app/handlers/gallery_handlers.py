@@ -163,7 +163,7 @@ def define_server(input, output, session, *,
 
         The contact is a link to the issues of the repository, which says how to get help; the words are PROVISIONAL."""
         import yaml
-        from app.modules.info_view import info_view_ui
+        from app.modules.info_view import GALLERY_INFO_LABELS, GALLERY_INFO_LINK_KEYS, info_view_ui
         rid = _current_rid()
         info = None
         if rid:
@@ -176,8 +176,8 @@ def define_server(input, output, session, *,
                           ui.tags.a("CONTRIBUTING.md", href=CONTRIBUTING_URL, target="_blank", rel="noopener noreferrer"), ".",
                           class_="text-muted"),
             class_="mt-2", id="gallery_info_help")
-        return info_view_ui(info, empty_text="No info for this example.", link_keys=("contact", "source_url"),
-                            labels={"contact": "Contact", "source_url": "Method source"}, footer=footer)
+        return info_view_ui(info, empty_text="No info for this example.", link_keys=GALLERY_INFO_LINK_KEYS,
+                            labels=GALLERY_INFO_LABELS, footer=footer)
 
     @output
     @render.ui

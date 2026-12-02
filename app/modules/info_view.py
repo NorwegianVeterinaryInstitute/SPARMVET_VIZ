@@ -19,6 +19,10 @@ from shiny import ui
 from app.modules.data_analysis_recipe_info import info_lines
 
 
+GALLERY_INFO_LINK_KEYS = ("contact", "source_url")
+GALLERY_INFO_LABELS = {"contact": "Contact", "source_url": "Method source"}  # D-0990, D-0937 (words PROVISIONAL)
+
+
 def info_view_ui(info: Any, *, empty_text: str, link_keys: Iterable[str] = (), labels: Optional[Mapping[str, str]] = None,
                  footer: Any = None):
     """The lines of `info` as the Info panel shows them; `empty_text` when there is nothing to show."""

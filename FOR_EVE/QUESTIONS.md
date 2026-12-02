@@ -10,54 +10,6 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 ## Open questions
 
-### 4. Times written by the app
-- **What.** Every time the app writes (session, export, audit log) is now local time with its offset, for example 2026-12-01T21:05:00+01:00. No decision named the form. Built on the branch task/audit-followups.
-- **Question.** Is this form fine?
-- **Ledger checked.** none found.
-
-@eve: Explain pros and cons - if we deploy with an app eg in different countries on different time zones. One possible solution would be a "universal time" and give the user the correspondance eg +2 h -2h depending on its time zone ? 
-
-Coordinator's answer (2026-12-02):
-- **Local time with offset (today, D-0928).** For: readable at the place where it was written. Against: the files cannot be sorted correctly as plain text when their offsets differ.
-- **Universal time (UTC, written with `Z`) in all files, shown on screen in the browser's own time zone with the offset written.** For: comparing and sorting give the same result in every country, and the time never shifts at daylight saving. Against: a raw file is harder to read by eye; showing the reader's own time needs a small browser script that tells the server the time zone.
-- **Options.** a. Keep D-0928 (local time with offset). b. Universal time in the files, local time on screen. c. Keep D-0928 now, decide b after the demo.
-- **Recommendation.** b. It would replace D-0928 in its form for the files; the screen shows the reader's time with its offset. Nothing changes before her answer.
-- **Ledger checked.** D-0928 (the one form of the app's times).
-
-### 7. Test expected-error types (housekeeping)
-- **What.** Four tests whose expected error type is unsure: `app/tests/test_data_import_check.py` (one error type, `IngestionError`, recommended); `app/tests/test_export_ready_button.py` (narrow to the Playwright timeout, recommended); `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py`; `libs/viz_factory/src/viz_factory/scales/__init__.py` (import the module, recommended). Agent housekeeping: the build goes on with the recommendation.
-- **Ledger checked.** none found.
-
-@eve: yes : recommendations with pro and cons of the different choices, agent architect and data scientist.
-
-Status (2026-12-02): the viewpoints are in `tmpAI/panel/q7_expected_errors/architect.md` and `scientist.md`. Sites 2 and 3 are merged (commit 5bdb1ed1); one site was already done. Site 1, the data-import test, waits for her choice: four of its seven damaged-file cases raise a raw Polars error (ComputeError) when the data is read, not the app's IngestionError with a tip. So "IngestionError only" cannot pass without a change in the engine (ADR-034).
-- **Options for site 1.** a. Wrap the engine's read errors now, then narrow the test. b. Now: each case expects the error type it raises today. After the demo: the engine wrap, then narrow the test.
-- **Recommendation.** b.
-- **Ledger checked.** D-0936 (the recommendations of this item are decided; the choice for the data-import test is not in the ledger). 
-
-### 9. Which deployments load Blueprint (does not block the demo)
-- **What.** D-0848 (2026-11-30): Blueprint must stay visible and load, but it is not used to make recipes until it is designed. D-0884 (2026-11-30): the demo deployment loads neither Blueprint nor Test Lab. The ledger does not say which other deployments load Blueprint.
-- **Options.** a. Every deployment except the demo loads Blueprint (the coordinator's reading of D-0848 and D-0884). b. Only the developer deployment loads Blueprint; the others do not. c. Say nothing in the records; the choice stays as the deployment files set it.
-- **Recommendation.** a. The demo is not affected: its deployment is fixed by D-0884 whatever you answer.
-- **Ledger checked.** D-0848, D-0884, D-0846, D-0847.
-
-@eve:
-
-### 10. Growth warning of the sessions panel: keep the limits and the words? (does not block the demo)
-- **What.** The sessions panel warns when the app folder or the sessions grow large (session_growth.py, LIMITS). The warning only tells: it deletes and blocks nothing (D-0722). Limits as built, all PROVISIONAL: app folder above 1 GB (strong above 5 GB); above 30 sessions (strong above 100); a sentence for sessions not used for 6 months when they use more than 100 MB.
-- **Options.** a. Keep these limits and words. b. Change the numbers (name them). c. Remove the warning.
-- **Recommendation.** a, to be checked on real data after the demo.
-- **Ledger checked.** D-0722 (deletes nothing by the warning); the limits are not in the ledger.
-
-@eve:
-
-### 11. Restore and Delete per audit inside a session? (does not block the demo)
-- **What.** Today Restore and Delete work per session. A session shows one audit on screen. Should Restore and Delete also work for one audit inside a session, when a session holds more than one?
-- **Options.** a. No: per session only, as built. b. Yes: each audit of a session has its own Restore and Delete.
-- **Recommendation.** a until a session really holds several audits in use.
-- **Ledger checked.** no decision found on this point.
-
-@eve:
 
 ### 12. Does the lookup of a session use the new index? (does not block the demo)
 - **What.** The session register is the truth; the new index only speeds up the sessions panel and the growth warning. The lookup of a session (ensure_register) still reads the registers.
@@ -65,7 +17,23 @@ Status (2026-12-02): the viewpoints are in `tmpAI/panel/q7_expected_errors/archi
 - **Recommendation.** a.
 - **Ledger checked.** S3 slice of session_register.md; no decision found on the lookup.
 
-@eve:
+@eve: What would be reasons of cases where index could stale ? I would like proposal with pro and cons please
+
+Coordinator's answer (2026-12-02), from the architect's review of the code (`tmpAI/panel/q12_session_index/architect.md`):
+- **When the index can disagree with the session files.**
+  - It is updated only when the sessions panel is opened. After a session is created, imported or deleted it lags until then.
+  - A crash, or two browser tabs at once, can leave a session out of it.
+  - A session folder copied in, deleted or edited by hand is not seen until the panel opens.
+  - A backup restore, or a sync service such as Insync or Google Drive, can bring back an older index next to newer sessions. The index file itself can get a sync conflict copy.
+  - A full disk keeps the old index.
+  - A format change is safe: the index is rebuilt.
+- **Speed today** (reading every session file, local disk): 5 sessions 1 ms, 50 sessions 10 ms, 500 sessions about 0.1 s. Reading the index: 0.2 ms, 0.5 ms and 3 ms.
+- **Options.**
+  - a. The lookup keeps reading the session files: always right; about 0.1 s at 500 sessions.
+  - b. The lookup uses the index: wrong when the index lags. A missing session would make the app create a second session for the same recipe and data, which is then refused.
+  - c. Use the index, then check it: safe only with an extra comparison of the folder list. It saves about 0.1 s at 500 sessions, and adds a second path for the same lookup.
+- **Recommendation.** a.
+- **A fact only you know.** Does the app folder sit inside a synced folder (Insync, Google Drive)? That decides how much c could ever matter.
 
 ### 13. Does HOME reopen the last session by itself after a reload? (N-2; does not block the demo)
 - **What.** D-0849 (2026-11-30) option a: before the demo the user presses Restore after a reload, if there is time; option b: HOME reopens the last session by itself, after the demo. The session design page says this is not decided. The coordinator follows D-0849 (the later line) and will correct the page.
@@ -73,7 +41,15 @@ Status (2026-12-02): the viewpoints are in `tmpAI/panel/q7_expected_errors/archi
 - **Recommendation.** a. Item 8 of the handoff waits for this answer and is not placed in any lane until you confirm.
 - **Ledger checked.** D-0849.
 
-@eve:
+@eve: pros and cons please - I am thinking we have no other real choice than b. Because sessions are associated to recipes - we do not know if the user wants to do a new session, use a different recipe and upload different data. I think here we cant automatize because that would be making an important choice for the user.
+
+Coordinator's answer (2026-12-02):
+- (a) Reopen automatically: one click saved, but the app chooses for the user. A reload may be on purpose, to start a new session, another recipe or other data.
+- (b) Always press Restore: the user decides, and nothing opens by surprise. After an accidental reload the screen is empty until Restore, but the steps are safe on disk.
+- (c) Offer it: after a reload, HOME shows one line, "Your last session: recipe X, data Y, N steps. Restore?", with a button. Nothing opens until the user clicks.
+- Recommendation: b, with the offer of c. Question back: does she want the offer?
+
+In progress (2026-12-02): the coordinator's answer is above. Waiting for her. 
 
 ### 14. Format of the tag of a joined table, for example "= A + B + meta" (N-3; does not block the demo)
 - **What.** A short tag shows what a joined table is made of (D-0813, after the demo: "yes would be nice"). Question: is this format fine?
@@ -81,15 +57,9 @@ Status (2026-12-02): the viewpoints are in `tmpAI/panel/q7_expected_errors/archi
 - **Recommendation.** a.
 - **Ledger checked.** D-0813.
 
-@eve:
+@eve: Could that be clearer and feasible ? For me the format would be depending of order of joints ((A+B)+meta)+C --- internal brachets are first order ..so here A+B is first then its joined with meta and then its joined with C. If too complex we can of course work with A+B+meta. The question here is what is important to show - all the dependencies that are involved in a place OR the order of the events in addition. Pros and cons please. Both data scientist and user agents.
 
-### 15. Session names and the refusal of old session files (N-4; does not block the demo)
-- **What.** The session names are PROVISIONAL (see the open point Q-029 of the earlier question list). Old session files are refused by the new format (D-0823, D-0824): they are not read and not converted.
-- **Options.** a. Keep the names and the refusal of old files as built. b. Change the names (name them), or allow old files to be read.
-- **Recommendation.** a.
-- **Ledger checked.** D-0823, D-0824.
-
-@eve:
+In progress (2026-12-02): Data scientist and user viewpoints running. Nothing changes yet.
 
 ### 16. Wording for two metadata ids that differ only by capitals or spaces (N-5; does not block the demo)
 - **What.** The refusal of a duplicated metadata id is decided (D-0888). The note for ids that differ only by capitals or spaces is not yet written; its wording is to be seen when it is built.
@@ -97,19 +67,11 @@ Status (2026-12-02): the viewpoints are in `tmpAI/panel/q7_expected_errors/archi
 - **Recommendation.** a. The wording itself is checked on screen when it is built.
 - **Ledger checked.** D-0888, D-0775.
 
-@eve:
+@eve: We have to be able to trim spaces around ids (left and right). But no more - the user is supposed to verify the consistency of ids - for that we have a script (that will need to be updated) in the LAB
 
-### 17. Restore on an edited recipe (BLOCKING the merge of the session branch, D-0721)
-- **What.** Session slice S6 (branch `task/session-s6`, commit fe7a0c53, not merged) keeps a copy of the recipe each session was opened on. At Restore, when the recipe on disk differs, one warning names the files that differ. The steps still run on the recipe ON DISK. D-0721 says that a Restore uses the recipe that was used, so as built D-0721 is met only in part.
-- **Options.**
-  - a. Keep as built: the warning tells, the steps run on the disk recipe. Least risk before the demo. It departs from D-0721 until option c is built. The scientist accepts it only as an interim, with three conditions: (1) the export names the hash of the recipe saved and the hash of the recipe run, and the names of the differing files, inside the export files; (2) the warning stays visible in the view, not as a one-time message; (3) per step on a differing recipe, the rows it removes now are shown against the rows when it was written.
-  - b. Refuse Restore when the recipe differs. Small and never wrong, but every session of an edited recipe is unusable until S7. It also departs from D-0721, which chose the snapshot and not the refusal (D-0721, option b not chosen).
-  - c. Run the session on the kept copy, as its own slice S6b. The only option that meets D-0721. It needs one function that gives the recipe file of a session, used at 16 places; plot slots from every kept copy; the gate, the export and BLUEPRINT working on that path. About 2 days with browser tests; high risk before a freeze.
-- **Recommendation.** a for the demo, with conditions (1) and (2) built before the merge, and the demo script that edits a recipe, restores it and checks the export text. Then c as S6b right after the demo and before S7. Both the architect and the scientist reject b.
-- **What waits for it.** The merge of `task/session-s6`; the wording of the limit in `current_limits.md` ("not built" for a Restore on the copy); the demo script. Sub-questions for you: what BLUEPRINT and the export show for an old copy; whether a missing or damaged copy refuses Restore once option c exists (item 19).
-- **Ledger checked.** D-0721 (the snapshot, option b not chosen), D-0716, D-0744, D-0722. Sources: `tmpAI/panel/s6-restore-copy/architect.md`, `scientist.md`, `tmpAI/reports/session-s6_builder.md`.
+In progress (2026-12-02): decided as D-0946 (trimming spaces at the left and right, nothing more; the Test Lab script to be updated). It may touch D-0593 to D-0596 (HOME does no cleaning; trimming is the recipe's `strip`). Question back: do you mean that the recipe must be able to trim ids, as today with `strip`, or that the app always trims ids itself? Ids that differ by capitals are different ids, and the app says nothing today: please confirm.
 
-@eve:
+
 
 ### 18. Session format number after the copy of the recipe (not blocking)
 - **What.** S6 added the field `recipe_snapshots` to the session register without raising the format number. Older sessions stay usable and get a copy the next time they are seen.
@@ -363,6 +325,14 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-02, second round, item 17 (Restore on an edited recipe: a restored session runs on its kept copy, Blueprint not part of it): option c, now; D-0947.
+- 2026-12-02, second round, item 16 (trimming spaces around ids; reading PROVISIONAL, question back open): D-0946.
+- 2026-12-02, second round, item 15 (session names and the refusal of old files): a, as built; D-0945.
+- 2026-12-02, second round, item 11 (Restore and Delete per session; maintenance panel is SESSION-REGISTER-S11): a, as built; D-0944.
+- 2026-12-02, second round, item 10 (growth notices: keep the limits of D-0932 and the words): a; D-0943.
+- 2026-12-02, second round, item 9 (which deployments load Blueprint): b, no change to the deployment files now; D-0942.
+- 2026-12-02, second round, item 7 (data-import test: wrap the engine's read errors, then narrow the test): D-0941.
+- 2026-12-02, second round, item 4 (times written by the app: local time with offset kept): D-0940.
 - 2026-12-02, item 1 (deleting a session's stored files): A, consistent with D-0722; D-0931.
 - 2026-12-02, item 2 (growth notices, limits set in the deployment file; reading "10 G" as 10 sessions PROVISIONAL): D-0932.
 - 2026-12-02, item 3 (Gallery texts shown after the demo, from Tuesday 2026-12-08): D-0933.
@@ -381,4 +351,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-02, after D-0939 and the new items 38 to 43: open questions 36 (items 4, 7, 9 to 36 and 38 to 43; items 1, 2, 3, 5, 6, 8 and 37 were answered on 2026-12-02 and moved to the answered index; items 4 and 7 now carry the coordinator's answer and wait for her); before that the count was 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 939 (EVE 921, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-02, after D-0947 (second round: items 4, 7, 9, 10, 11, 15 and 17 answered and moved to the answered index; items 12, 13, 14 and 16 stay open with a line "In progress"): open questions 29 (items 12 to 14, 16, 18 to 36 and 38 to 43). Before that, 2026-12-02, after D-0939 and the new items 38 to 43: open questions 36 (items 4, 7, 9 to 36 and 38 to 43; items 1, 2, 3, 5, 6, 8 and 37 were answered on 2026-12-02 and moved to the answered index; items 4 and 7 now carry the coordinator's answer and wait for her); before that the count was 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 939 (EVE 921, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

@@ -12,41 +12,12 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-### 26. S7 (metadata update of a session): which set of ids may a new metadata file use? (BLOCKS SLICE S7)
-- **What.** D-0714 says an id that is not in the session's total set is refused and named. The total set is not defined yet.
-- **Options.** a. The ids of the main tables plus the ids of the previous metadata (the union D-0572 already uses). b. The ids of the main tables only.
-- **Recommendation.** a.
-- **What waits for it.** Slice S7 (size 4, state "design") cannot be dispatched until this is answered.
-- **Ledger checked.** D-0714 (option A: entities left undescribed are allowed), D-0572 (the union of the ids), D-0713 (the session model).
+No open question in this section today. Items 26, 27, 28 and 38 are answered (2026-12-02); see the answered index.
 
-@eve:
 
-### 27. S7: a metadata update refuses a new id; does that fit "nothing blocks"? (BLOCKS SLICE S7)
-- **What.** D-0714 says a new id is refused and named. D-0715 says a metadata update never blocks. Reading of the builder: the refusal applies to that uploaded file only; the user corrects the file and uploads it again; nothing in the session is blocked.
-- **Options.** a. Yes, that reading holds: the file is refused, the session is not. b. No: a new id is accepted and only warned about. c. Another rule (name it).
-- **Recommendation.** a. It matches D-0763 (a wrong file is refused as a file) and keeps the session usable.
-- **What waits for it.** Slice S7.
-- **Ledger checked.** D-0714, D-0715 (never blocks), D-0763 (a wrong file refused as a file).
 
-@eve:
+ 
 
-### 28. S7: where are the re-measured rows and the steps that cannot run shown? (BLOCKS SLICE S7)
-- **What.** D-0715: after a metadata update each audit step is applied again, the rows it removes are measured again and shown, and a step that cannot run is set aside. Today a step that cannot run raises one error on the plots it reaches; nothing is set aside.
-- **Options.** a. On the card of the step in the audit panel. b. In the result of Data Import. c. In both places.
-- **Recommendation.** a.
-- **What waits for it.** Slice S7.
-- **Ledger checked.** D-0715 (the re-measure and the set-aside). The present error behaviour is the audit run as built (`rules_data_engine.md`, the audit places).
-
-@eve:
-
-### 38. Gallery picture fingerprints (blocks the Gallery info branch)
-- **What.** Each Gallery picture stores a fingerprint of its recipe file (`libs/viz_gallery/src/viz_gallery/picture_key.py:62-64`, D-0400). Adding the contact and the source link to the `info` block changes that fingerprint. The app then names all 34 examples "not current", although no picture changes.
-- **Options.** a. Rewrite the fingerprints now; the pixels stay identical. b. Leave `info` out of the fingerprint; the fingerprints are rewritten once. c. Accept the notice.
-- **Recommendation.** b.
-- **What waits for it.** The Gallery info branch `task/gallery-info` waits for this answer.
-- **Ledger checked.** D-0400 (the picture key), D-0937 (the Gallery info fields).
-
-@eve:
 
 ## 2. Recipe for the demo
 
@@ -56,129 +27,23 @@ About the demo recipe or the demo data. No open question in this section today.
 
 About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
 
-### 19. A missing or damaged recipe copy at Restore (not blocking)
-- **What.** When the kept copy of a recipe is missing or damaged, Restore tells the user but does not refuse. Nothing depends on the copy yet, because the session still runs on the disk recipe (item 17).
-- **Options.** a. Keep: tell, do not refuse (as built). b. Refuse Restore once, like a missing data copy, when option c of item 17 exists.
-- **Recommendation.** b, but only once option c is built.
-- **What waits for it.** Item 17 (option c). Nothing before.
-- **Ledger checked.** D-0744 (the check at Restore), D-0050 (no silent error), D-0721.
+Items 19, 22 to 25, 30 and 40 to 59 are answered (2026-12-02); see the answered index. No item of this section is open.
 
-@eve:
 
-### 22. Session zip: do the kept copies travel in it? (does not block the demo)
-- **What.** The session zip holds the register and the saves, and no data bytes (built on branch `task/session-s10`, commit 5378ce2c, not merged). After an import the recipe copy and the data are missing: the data must be uploaded again, and the recipe notice says so.
-- **Options.** a. As built: nothing travels. b. The recipe copies travel (they are small); the data does not. c. Both travel, with a size warning and a tick "include my data files", as in D-0301.
-- **Recommendation.** b. The recipe notice then works after an import, and "no data bytes" still holds.
-- **What waits for it.** Nothing is merged or changed until you answer. Item 24 (where the id log of an old session is found) depends on this answer.
-- **Ledger checked.** No line on what the zip holds. Related: D-0720 (copies in the app's store), D-0722 (what is deleted), D-0301 (the model for option c).
 
-@eve:
 
-### 23. Deleting a session also deletes its id log? (does not block the demo)
-- **What.** The id log of a session (`logs/id_logs/<session id>.id_log.yaml`, S9) stays when the session is deleted. The audit log of a session goes with it (D-0683).
-- **Options.** a. Yes: the id log goes with the session, and the confirmation says so. b. No: the id log stays.
-- **Recommendation.** a, with one sentence in the confirmation. Exports made before keep their own copy of the id log.
-- **What waits for it.** The merge of `task/session-s9` (commit 066eebf4) does not change the deletion until you answer.
-- **Ledger checked.** D-0683 (the audit log goes with its session), D-0748 (the logs), D-0894 (the logs stay in the app folder).
 
-@eve:
 
-### 24. Where is the id log of an older or deleted session found? (does not block the demo)
-- **What.** Today the id log of a session is found only in the app folder. Once the session is deleted (item 23), its id log can no longer be found there. Sessions can also be moved to another machine by the zip.
-- **Options.** a. The app folder only (as built). b. Carried in the session zip. c. Listed in the Session Management panel.
-- **Recommendation.** b.
-- **What waits for it.** Items 22 and 23.
-- **Ledger checked.** D-0748, D-0894 (the logs in the app folder), D-0683.
 
-@eve:
 
-### 25. Old id logs named by recipe: leave them? (does not block the demo)
-- **What.** Id logs written before S9 are named by recipe. They stay where they are, the app no longer reads them, and the click "I have read this" is asked again for the session.
-- **Options.** a. Leave them (as built). b. Note them in the README of the app folder.
-- **Recommendation.** a.
-- **What waits for it.** Nothing.
-- **Ledger checked.** None found on the names of the old id logs. Related: D-0582, D-0585 (the id warning).
 
-@eve:
-
-### 30. Wording of an empty text in the Filters dialog (HOME-MISSING-WORDS-1; PROVISIONAL; does not block the demo)
-- **What.** A text column can hold empty cells (no characters). The Filters dialog says what they are. The ledger line D-0865 (decided by you) has the template "Treated as {the recipe's missing-value list, or 'text'}". With a non-empty list that would be false: an empty text stays text, and only the words of the list count as missing. Built on branch `task/filter-dialog-words` (1832a6f5), not merged.
-- **Today's wording (PROVISIONAL).** "Empty {column}: N rows, not counted as missing. Treated as text in this recipe; only 'NA' count as missing." The words in quotes are the recipe's own list, so the sentence is true for that recipe. With an empty list the sentence would name no word and must be reworded (builder's open point).
-- **Options.** a. Keep this wording (it is true for every recipe that lists words). b. Other words of your choice, for example "Empty {column}: N rows, kept as text, not counted as missing." (the words of the recipe's list then stay out of the sentence).
-- **Recommendation.** a, with the empty-list case worded separately ("no word counts as missing") once you have chosen.
-- **What waits for it.** The final wording of the Filters dialog (HOME-MISSING-WORDS-1, before the demo if time).
-- **Ledger checked.** D-0865 (the empty column wording, decided by you, built); D-0863 (the filters follow the recipe's types). Source: `tmpAI/reports/filter-dialog-words_builder.md`.
-
-@eve:
-
-### 40. The right panel after a round trip (not blocking)
-- **What.** If she opens or closes the right panel by hand, should it stay that way after GALLERY and back to HOME? Today it follows the mode: closed in Exploration, open in Audit mode.
-- **Options.** a. Keep her choice after a round trip. b. Follow the mode, as built.
-- **Recommendation.** b, reasoned: the mode decides the panel today; a change needs her yes.
-- **Ledger checked.** D-0381, D-0385 (the panel follows the mode), D-0938 (return to HOME).
-
-@eve:
-
-### 41. The "Step to create" switch after she leaves Audit mode (not blocking)
-- **What.** Since the fix of item 37, the switch "Condition on rows" or "Drop columns" is remembered when she leaves Audit mode and comes back.
-- **Options.** a. Keep it remembered. b. Reset it at each entry into Audit mode. c. Keep it only for a round trip to another user space (GALLERY and back).
-- **Recommendation.** c.
-- **Ledger checked.** D-0672 (one kind at a time), D-0938 (return to HOME).
-
-@eve:
-
-### 42. A value typed in the add-row form after a round trip (not blocking)
-- **What.** A value typed in the Filters add-row form, and not yet added, is lost after a round trip to GALLERY. The column and the operator stay.
-- **Options.** a. Keep the typed value too. b. Keep as built (the value is lost).
-- **Recommendation.** a, the same rule as D-0938 (the previous open state comes back).
-- **Ledger checked.** D-0938.
-
-@eve:
-
-### 43. The growth limit "10 G" read as 10 sessions (not blocking)
-- **What.** In her answer to item 2, "10 G" was read as 10 sessions: the strong notice is above 10 sessions. D-0932 marks this reading PROVISIONAL.
-- **Options.** a. Yes, 10 sessions. b. No, another number (name it).
-- **Recommendation.** a.
-- **Ledger checked.** D-0932.
-
-@eve:
-
-### 44. Joined-table tag: which joins are marked (HOME, not blocking)
-- **What.** The tag of a joined table (D-0948) marks a join that can remove rows. The builder's version (merged 9428f3f2) does not mark an as-of join, because it keeps every left row. It marks full and cross joins, which D-0948 does not name, although a cross join never removes rows. The builder's choices are PROVISIONAL.
-- **Options.** a. Confirm as built: as-of not marked; full and cross marked. b. Mark only the joins that can remove rows, as the words of D-0948 say; as-of, full and cross not marked. c. Mark every join kind that is not a plain left join.
-- **Recommendation.** b, because it is the rule of D-0948 and the tag is meant to show lost rows. If you choose b, the coordinator writes the exact list of kinds.
-- **What waits for it.** The final tag of a joined table in HOME's lineage panel.
-- **Ledger checked.** D-0948 (the tag and its order), D-0813 (the first tag), D-0844 (a full join is shown red, not marked as lost rows).
-
-@eve:
-
-### 45. "All rows" and the folded data panel after a recipe change (HOME, not blocking)
-- **What.** With the HOME return state (D-0938, merged 48c96cb3), "All rows" and the folded data panel keep their state when the recipe changes. Nothing else of the view is kept by a change of recipe.
-- **Options.** a. Keep both at a recipe change (as built). b. Reset both at a recipe change.
-- **Recommendation.** a: they are view settings, not a choice of data, and they change no result.
-- **Ledger checked.** D-0938 (return to HOME), D-0311 (filters cleared when the viewed table changes; these settings are not filters), D-0772 (exploration filters cleared when the data choice changes).
-
-@eve:
-
-### 46. Confirm D-0952: trimming of ids stays the recipe's `strip` (HOME, not blocking)
-- **What.** D-0952 is the coordinator's reading (PROVISIONAL, AGENT) of the answer to item 16: the app never changes an id. Trimming spaces around an id stays the recipe's own `strip`, and the checks of the ids warn about ids that differ only by capitals or spaces (D-0951).
-- **Options.** a. Confirm: the recipe trims, the app warns. b. The app trims the ids itself.
-- **Recommendation.** a, as D-0951 says "we cannot modify but we can warn".
-- **Ledger checked.** D-0946, D-0951, D-0952 (AGENT, goes back to her), D-0593 to D-0596 (HOME does no cleaning).
-
-@eve:
 
 ## 4. GALLERY, not blocking
 
 About the GALLERY user space: the Gallery texts, the info fields, the pictures.
 
-### 39. The label "Method source" in the Gallery info (not blocking)
-- **What.** The Gallery info field "link to the source" holds the page each example took its method from. All examples use invented data, so the method page is the only source. The field is labelled "Method source".
-- **Options.** a. Yes, "Method source" is the meaning. b. Another label or meaning (name it).
-- **Recommendation.** a.
-- **Ledger checked.** D-0937 (the field list, option b).
+No open question in this section today. Item 39 is answered (2026-12-02); see the answered index.
 
-@eve:
 
 ## 5. BLUEPRINT
 
@@ -305,6 +170,35 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-02, fourth round, item 59 (the coordinator gives Eve the exact folders for the old sessions and id logs; she deletes them): Recorded (2026-12-02): D-1009.
+- 2026-12-02, fourth round, item 55 (deleting the only copy: the words name what goes and say the template and the user's own files stay): Recorded (2026-12-02): D-1008.
+- 2026-12-02, fourth round, item 52 (the data file is named in a deployment setting that an environment variable can override): Recorded (2026-12-02): D-1007.
+- 2026-12-02, fourth round, item 50 (a new session on other main data starts from the template in the list): Recorded (2026-12-02): D-1006.
+- 2026-12-02, fourth round, item 58 (S7, the metadata update of a session, is built before the demo; overrides the recommendation b): Recorded (2026-12-02): D-1005.
+- 2026-12-02, fourth round, item 57 (the export warns above the zip limit of 500 MB, monitored): Recorded (2026-12-02): D-1004.
+- 2026-12-02, fourth round, item 56 (the 20 sessions and total size limits are a warning only): Recorded (2026-12-02): D-1003.
+- 2026-12-02, fourth round, item 54 (the session's recipe copy is checked at every opening): Recorded (2026-12-02): D-1002.
+- 2026-12-02, fourth round, item 53 (very large data is always copied into the session, with the growth warning): Recorded (2026-12-02): D-1001.
+- 2026-12-02, fourth round, item 51 (source.type stays in the recipe; to be reviewed later): Recorded (2026-12-02): D-1000.
+- 2026-12-02, fourth round, item 49 (one session per recipe and the exact same set of data files): Recorded (2026-12-02): D-0999.
+- 2026-12-02, fourth round, item 44 (the joined-table tag marks only the joins the app does not follow): Recorded (2026-12-02): D-0998.
+- 2026-12-02, third round, item 19 (a missing recipe copy at Restore: refused; the export carries the recipes): D-0980 (confirms D-0960).
+- 2026-12-02, third round, item 22 (what the session export carries: recipe and TSV data, no tick, size warning above a limit): D-0981.
+- 2026-12-02, third round, item 23 (deleting a session deletes its id log): D-0982.
+- 2026-12-02, third round, item 24 (the id log of a session is carried in its zip): D-0983.
+- 2026-12-02, third round, item 25 (all previous sessions and id logs are removed): D-0984.
+- 2026-12-02, third round, item 26 (the ids of a metadata update: the union of D-0572): D-0985.
+- 2026-12-02, third round, item 27 (the set of ids of a session does not change in an update): D-0986.
+- 2026-12-02, third round, item 28 (re-measured rows and steps set aside: on the card and in Data Import): D-0987.
+- 2026-12-02, third round, item 30 (empty text wording in the Filters dialog: kept; empty-list case open): D-0988.
+- 2026-12-02, third round, item 38 (Gallery picture fingerprints: rewritten now, pixels identical): D-0989.
+- 2026-12-02, third round, item 39 ("Method source" is the Gallery info label): D-0990.
+- 2026-12-02, third round, item 40 (the right panel follows the mode after a round trip): D-0991.
+- 2026-12-02, third round, item 41 (the Step to create switch kept only for a round trip to another space): D-0992.
+- 2026-12-02, third round, item 42 (a value typed in the add-row form kept on a round trip): D-0993.
+- 2026-12-02, third round, item 43 (growth limits 10 GB and 20 sessions, settable in the deployment file): D-0994 (replaces D-0932 and D-0943 on the numbers); refined by D-0997 (10 GB is the total of all the app's storage).
+- 2026-12-02, third round, item 45 ("All rows" and the folded data panel kept at a recipe change; verify with the session change): D-0995.
+- 2026-12-02, third round, item 46 (trimming of ids stays the recipe's strip; confirms D-0952): D-0996.
 - 2026-12-02, item 48 (before the demo: the coordinator merges task/session-d5 and writes the design page for D-0954, no code): D-0957.
 - 2026-12-02, item 29 (is "update to the current recipe" part of S7: for now no update, reconsider later): D-0958 (deferred, see "Deferred after 2 - DEMO").
 - 2026-12-02, item 18 (session format number and the copy of the recipe: a session works on its own copy; an imported session of another app or engine version is refused for now): D-0954, D-0955, D-0956.
@@ -336,6 +230,12 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-11-28 and 2026-11-29: the hand-copied session folder refused (D-0742); "keep both" on an equal session import refused (D-0743); no hash of a stored file at every read (D-0744); a table with zero rows is valid (D-0745); both upload refusals lifted (D-0746); exact duplicate rows removed as a visible step (D-0747); the stored file of a plot belongs to its recipe (D-0771, replaces D-0534); exploration filters cleared when the data choice changes (D-0772); a metadata table no join uses refused in HOME (D-0773); date and time comparisons kept (D-0774); a duplicated id in the metadata refused at the data check (D-0775); samples with no hit get a line (D-0776, D-0777); the no-hit wording and the counts (D-0787 to D-0794, D-0801); the ledger of the export re-runs the checks of Add (D-0784); one ordered list of a table's steps (D-0779); a column drop at every tier with a warning (D-0781); the reason box and Add (D-0778 to D-0780, D-0782, D-0783, D-0790); the audit log and the session names (D-0785, D-0823); the logs in the app folder (D-0748); the parked session (D-0786, D-0825); the three parked branches (D-0749); the rows that look doubled after a join (D-0757, D-0758); the VirulenceFinder step removed (D-0759); the recipe with a bug and the data checked only when chosen (D-0766 to D-0768, D-0769, D-0770); HOME's Audit flow (D-0802 to D-0817); the lineage walk and the trial (D-0818 to D-0822); the layout of the test data (D-0801); the recipe of the names (D-0827 to D-0829).
 
 ## Counts
+
+2026-12-02, fourth round: 12 items answered (44, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59), recorded as D-0998 to D-1009 (D-0998 was already recorded). Open questions 9: section 1 Blocking 0; section 2 Recipe for the demo 0; section 3 HOME 0; section 4 GALLERY 0; section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47). Ledger total 1009 (EVE 990, AGENT 13, NOT STATED 2, REVIEW SESSION 4).
+
+2026-12-02, after the coordinator's addition: item 43 refined by D-0997 (10 GB is the total of all the app's storage, 20 sessions, both settable); item 44 has its options; new items 49 to 59 (section 3, HOME): open questions 21 (section 1: 0; section 3: 12, items 44 and 49 to 59; section 4: 0; section 7: 9). Ledger total 997 (EVE 978, AGENT 13, NOT STATED 2, REVIEW SESSION 4).
+
+2026-12-02, third round: 17 items answered (19, 22 to 28, 30, 38 to 43, 45, 46), recorded as D-0980 to D-0996 (the state of the counts is the paragraph above).
 
 2026-12-02, after the reorganisation into the sections 1 to 7 (items 12, 13, 14 and 16 moved to the answered index; item 18 answered in its main part by D-0954, its sub-question open; new items 44 to 48): open questions 27 (items 18, 29 and 48 closed later the same day by D-0956, D-0958 and D-0957; moved to the answered index). Section 1 Blocking 4 (26, 27, 28, 38); section 2 Recipe for the demo 0; section 3 HOME 13 (19, 22, 23, 24, 25, 30, 40, 41, 42, 43, 44, 45, 46); section 4 GALLERY 1 (39); section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47). Ledger total 958 (EVE 940, AGENT 13, NOT STATED 2, REVIEW SESSION 4), with D-0955 to D-0958 added.
 Before that, 2026-12-02, after D-0947 (second round: items 4, 7, 9, 10, 11, 15 and 17 answered and moved to the answered index; items 12, 13, 14 and 16 stay open with a line "In progress"): open questions 29 (items 12 to 14, 16, 18 to 36 and 38 to 43). Before that, 2026-12-02, after D-0939 and the new items 38 to 43: open questions 36 (items 4, 7, 9 to 36 and 38 to 43; items 1, 2, 3, 5, 6, 8 and 37 were answered on 2026-12-02 and moved to the answered index; items 4 and 7 now carry the coordinator's answer and wait for her); before that the count was 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 939 (EVE 921, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

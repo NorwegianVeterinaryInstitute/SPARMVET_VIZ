@@ -19,6 +19,7 @@ def report(extra=()):
 
 
 def entry(sha="r1", batch="d1", **kw):
+    kw.setdefault("session_id", "s_one")
     return build_entry(report(), "rec", sha * 8, batch * 8, when=WHEN, **kw)
 
 
@@ -46,7 +47,7 @@ def test_the_data_of_the_entry_holds_the_apps_words_and_the_sentence_per_table()
 def test_the_first_write_creates_the_folder_and_the_file_with_a_format_number(tmp_path):
     folder = tmp_path / "user" / "SPARMVET-VIZ_APP" / "logs" / "id_logs"
     out = write_entry(folder, entry())
-    assert out.written and out.new and out.path == log_path(folder, "rec")
+    assert out.written and out.new and out.path == log_path(folder, "s_one")
     data = yaml.safe_load(out.path.read_text())
     assert data["format"] == 1 and len(data["entries"]) == 1 and data["entries"][0]["ids"]["ids_in_the_union"] == 3
 
@@ -55,21 +56,25 @@ def test_the_same_recipe_on_the_same_data_adds_nothing_the_log_records_states_no
     write_entry(tmp_path, entry())
     again = write_entry(tmp_path, entry())
     assert again.written and not again.new
-    assert len(read_log(log_path(tmp_path, "rec"))["entries"]) == 1
+    assert len(read_log(log_path(tmp_path, "s_one"))["entries"]) == 1
 
 
 def test_another_data_batch_or_another_recipe_state_adds_an_entry(tmp_path):
     write_entry(tmp_path, entry())
     assert write_entry(tmp_path, entry(batch="d2")).new
     assert write_entry(tmp_path, entry(sha="r2")).new
-    assert [e["data_batch_hash"][:2] for e in read_log(log_path(tmp_path, "rec"))["entries"]] == ["d1", "d2", "d1"]
+    assert [e["data_batch_hash"][:2] for e in read_log(log_path(tmp_path, "s_one"))["entries"]] == ["d1", "d2", "d1"]
 
 
-def test_the_logs_of_two_recipes_are_two_files(tmp_path):
+def test_the_logs_of_two_sessions_are_two_files_even_for_the_same_recipe(tmp_path):
     write_entry(tmp_path, entry())
-    other = build_entry(report(), "other", "x", "y", when=WHEN)
-    write_entry(tmp_path, other)
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["other.id_log.yaml", "rec.id_log.yaml"]
+    write_entry(tmp_path, entry(session_id="s_two"))
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["s_one.id_log.yaml", "s_two.id_log.yaml"]
+
+
+def test_an_entry_with_no_session_is_not_written_and_says_why(tmp_path, capsys):
+    out = write_entry(tmp_path, entry(session_id=""))
+    assert not out.written and "not a session id" in out.problem and not list(tmp_path.iterdir())
 
 
 def test_a_folder_that_cannot_be_written_warns_on_the_console_returns_the_text_and_raises_nothing(tmp_path, capsys):
@@ -81,7 +86,7 @@ def test_a_folder_that_cannot_be_written_warns_on_the_console_returns_the_text_a
 
 
 def test_a_log_file_of_another_format_is_left_alone_and_nothing_is_added(tmp_path):
-    path = log_path(tmp_path, "rec")
+    path = log_path(tmp_path, "s_one")
     path.write_text("format: 2\nentries: []\n")
     out = write_entry(tmp_path, entry())
     assert not out.written and "format" in out.problem
@@ -89,7 +94,7 @@ def test_a_log_file_of_another_format_is_left_alone_and_nothing_is_added(tmp_pat
 
 
 def test_a_file_that_is_not_a_log_is_refused_not_overwritten(tmp_path):
-    path = log_path(tmp_path, "rec")
+    path = log_path(tmp_path, "s_one")
     path.write_text("- just\n- a list\n")
     out = write_entry(tmp_path, entry())
     assert not out.written and path.read_text() == "- just\n- a list\n"
@@ -98,25 +103,25 @@ def test_a_file_that_is_not_a_log_is_refused_not_overwritten(tmp_path):
 def test_no_temporary_file_is_left_behind(tmp_path):
     write_entry(tmp_path, entry())
     write_entry(tmp_path, entry(batch="d2"))
-    assert [p.name for p in tmp_path.iterdir()] == ["rec.id_log.yaml"]
+    assert [p.name for p in tmp_path.iterdir()] == ["s_one.id_log.yaml"]
 
 
 def test_the_click_i_have_read_this_is_recorded_with_who_and_when_and_never_by_the_automatic_name(tmp_path):
     write_entry(tmp_path, entry())
-    out = record_read(tmp_path, "rec", "r1" * 8, "d1" * 8, who="EZ", when=WHEN)
+    out = record_read(tmp_path, "s_one", "rec", "r1" * 8, "d1" * 8, who="EZ", when=WHEN)
     assert out.written and out.new
-    kinds = [(e["kind"], e["who"]) for e in read_log(log_path(tmp_path, "rec"))["entries"]]
+    kinds = [(e["kind"], e["who"]) for e in read_log(log_path(tmp_path, "s_one"))["entries"]]
     assert kinds == [("checks", AUTOMATIC), ("read", "EZ")]
     assert "EZ has read the log" in out.text
     for bad in ("", "   ", AUTOMATIC):
         with pytest.raises(ValueError, match=r"needs the name or the initials of the person who read it"):
-            record_read(tmp_path, "rec", "r1", "d1", who=bad)
-    assert len(read_log(log_path(tmp_path, "rec"))["entries"]) == 2
+            record_read(tmp_path, "s_one", "rec", "r1", "d1", who=bad)
+    assert len(read_log(log_path(tmp_path, "s_one"))["entries"]) == 2
 
 
 def test_a_read_entry_does_not_hide_a_new_state(tmp_path):
     write_entry(tmp_path, entry())
-    record_read(tmp_path, "rec", "r1" * 8, "d1" * 8, who="EZ", when=WHEN)
+    record_read(tmp_path, "s_one", "rec", "r1" * 8, "d1" * 8, who="EZ", when=WHEN)
     assert not write_entry(tmp_path, entry()).new        # same state: still one checks entry
     assert write_entry(tmp_path, entry(batch="d2")).new   # new data: a new entry, to be read again
 

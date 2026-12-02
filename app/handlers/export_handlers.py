@@ -38,6 +38,7 @@ from app.modules.export_fields_store import (
 from app.modules.plot_issue_reporter import plot_warning_text
 from viz_factory.checked_plot import plot_warnings
 from app.modules.export_refusal import export_refusal
+from app.modules.recipe_run import recipe_run_words
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import export_sentences, read_status
 from utils.id_completion import added_line_words
@@ -199,12 +200,16 @@ def build_export_provenance(
     data_analysis_recipe_path_str = "n/a"
     data_analysis_recipe_name = "n/a"
     try:
-        _mp = bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
+        # S6b: the recipe the view RAN (the kept copy of a restored session, else the recipe on disk): `orchestrator.recipe_file`
+        _mp = orchestrator.recipe_file(data_analysis_recipe_id) if orchestrator is not None else bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
         if _mp:
             data_analysis_recipe_path_str = str(_mp)
             data_analysis_recipe_name = Path(str(_mp)).stem
     except Exception:
         pass
+    # which recipe the figures came from, in words a reader can check (S6b): written in every bundle, so a run on the recipe on disk is told as plainly as a run on a kept copy
+    from app.modules.recipe_run import run_record
+    recipe_run_info = run_record(orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None, data_analysis_recipe_id, data_analysis_recipe_sha)
 
     # Data source paths (EXPORT-AUDIT-COMPLETE-1)
     data_source_paths: dict[str, str] = {}
@@ -275,6 +280,7 @@ def build_export_provenance(
         "data_analysis_recipe_id": data_analysis_recipe_id,
         "data_analysis_recipe_name": data_analysis_recipe_name,
         "data_analysis_recipe_path": data_analysis_recipe_path_str,
+        "recipe_run": recipe_run_info,
         "app_features": app_features,
         "screen_view": screen_view,
         "bundle_label": safe_name,
@@ -1078,7 +1084,8 @@ def define_export_server(input, output, session, *,
         except (ValueError, FileNotFoundError) as _error:  # GATE-GAP-1: the recipe cannot be read any more
             _unreadable = _error
         with reactive.isolate():
-            _refusal = export_refusal(bootloader, data_analysis_recipe_id, _unreadable, _notify)
+            # S6b: a view that runs on the kept copy of its recipe exports from that copy; the recipe on disk failing its checks is not what this export is made from
+            _refusal = None if (_unreadable is None and orchestrator.recipe_run(data_analysis_recipe_id) is not None) else export_refusal(bootloader, data_analysis_recipe_id, _unreadable, _notify)
         if _refusal is not None:
             yield _refusal
             return
@@ -1676,7 +1683,7 @@ def define_export_server(input, output, session, *,
                 """The engine's plan book of the ORIGINAL recipe, for the rule of a key drop that the export re-checks (the same check as Add): built when a step needs it, nothing stored."""
                 from app.modules.cache_keys import load_data_analysis_recipe as _load_recipe
                 from app.modules.plan_composer import compose_plan_book as _compose
-                return _compose(orchestrator, data_analysis_recipe_id, _load_recipe(orchestrator.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"))
+                return _compose(orchestrator, data_analysis_recipe_id, _load_recipe(orchestrator.recipe_file(data_analysis_recipe_id)))
 
             audit_recipe_file = ""
             audit_recipe_failed = False
@@ -1819,6 +1826,8 @@ def define_export_server(input, output, session, *,
                 ),
                 "generated": now.astimezone().isoformat(timespec="seconds"),
                 "data_analysis_recipe_sha256": prov["data_analysis_recipe_sha256"],
+                # S6b: the recipe the view ran: the kept copy of a restored session or the recipe on disk, with the hash of each and the files that differ
+                "recipe_run": prov["recipe_run"],
                 "data_batch_hash": prov["data_batch_hash"],
                 "audit_steps_sha256": prov["audit_steps_sha256"],
                 "engine_fingerprint": prov["engine_fingerprint"],
@@ -1844,6 +1853,8 @@ def define_export_server(input, output, session, *,
                 "plot_warnings_unreadable": list(_warnings_unreadable),
                 # the audit log of the session (D-0681): the hash of its last record, so that a later cut of the end of the log can be seen; a block of its own, not one of the fields compared to prove "same analysis"
                 "audit_log": {"file": "audit_log.jsonl", "records": len(_audit_records), "last_record_hash": _audit_last_hash, "session_id": _audit_log_session, "error": _audit_log_error},
+                # S10: the ids and versions of the register the export was made from (a block of its own: not a field compared to prove "same analysis")
+                "session": _session_record(),
             }
             zf.writestr(
                 f"{bundle_dir}/effective_run.yaml",
@@ -1865,7 +1876,7 @@ def define_export_server(input, output, session, *,
                     build_plot_lineage as _bpl,
                     recipe_structure_of_file as _rsf,
                 )
-                _mnf_path_obj = bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
+                _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # S6b: the recipe the view ran
                 if _mnf_path_obj:
                     _mnf_str = str(_mnf_path_obj)
                     _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
@@ -1964,8 +1975,8 @@ def define_export_server(input, output, session, *,
             # What the checks of the ids found for the recipe and the data of THIS export, with the log of the user folder (the entries that say a person
             # read it too). Always in the bundle when a table takes part: "the person utilizing the results MUST read that log" (D-0582).
             _user_data = bootloader.get_location("user_data")
-            _id_run = run_id_checks(orchestrator, data_analysis_recipe_id, cfg.raw_config, export_keys, _user_data, write=False)
-            _id_log = export_log_text(_user_data, data_analysis_recipe_id, _id_run, export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash)
+            _id_run = run_id_checks(orchestrator, data_analysis_recipe_id, cfg.raw_config, export_keys, _user_data)
+            _id_log = export_log_text(_user_data, _audit_log_session, data_analysis_recipe_id, _id_run, export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash)
             if _id_log is not None:
                 zf.writestr(f"{bundle_dir}/id_log.yaml", _id_log)
                 id_log_line = ("  id_log.yaml       — the log of the ids: the ids that tables lack, the lines added for them (the app's words for such a line: "
@@ -1989,7 +2000,7 @@ def define_export_server(input, output, session, *,
                               + (f" {_audit_unrecorded} applied step(s) have no record in it." if _audit_unrecorded else ""))
             # What the README and the report say about the ids (D-0582): what was found, in the app's words with the sentence of the recipe maker, and whether
             # the warning was read in the app or the log is "automatic, no user". Never a reason to refuse the export.
-            _id_sentences = export_sentences(_id_run, read_status(id_log_folder(_user_data), data_analysis_recipe_id,
+            _id_sentences = export_sentences(_id_run, read_status(id_log_folder(_user_data), _audit_log_session,
                                                                    export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash))
 
             # ── Generate Quarto .qmd report ───────────────────────────────
@@ -2084,6 +2095,7 @@ def define_export_server(input, output, session, *,
                 f"**Release:** {_qc(prov['release_version'])}  ",
                 f"**Software:** {_sw_qmd_str}  ",
                 f"**Data analysis recipe:** {_qc(prov['data_analysis_recipe_name'])} — {_qc(prov['data_analysis_recipe_path'])}  ",
+                f"**Recipe the figures ran on:** {_qc(recipe_run_words(prov['recipe_run']))}  ",
                 "",
                 "> The full verification record — recipe/data/T3-steps/engine hashes, per-plot",
                 "> seeds, environment — is in **`effective_run.yaml`**, included in this bundle.",
@@ -2448,6 +2460,7 @@ def define_export_server(input, output, session, *,
                 f"Data analysis recipe: {prov['data_analysis_recipe_id']}",
                 f"Data analysis recipe name    : {prov['data_analysis_recipe_name']}",
                 f"Data analysis recipe path    : {prov['data_analysis_recipe_path']}",
+                f"Recipe the figures ran on    : {recipe_run_words(prov['recipe_run'])}",
                 f"User             : {prov['bundle_label']}",
                 f"App features     : {prov['app_features']}",
                 f"Preset           : {prov['preset']} (DPI={prov['dpi']}, {prov['plot_width']}×{prov['plot_height']} in)",
@@ -2597,6 +2610,27 @@ def define_export_server(input, output, session, *,
         _record_export(bundle_dir, export_keys)
         buf.seek(0)
         yield buf.read()
+
+    def _session_record() -> dict:
+        """S10: what the bundle says about the session it was made from: the session id, the audit, the metadata version, the main data hash and the events written so far (the
+        event of this export is written after the bundle is handed over). Plain words when there is no session or it cannot be read; never stops the export."""
+        from app.modules import session_register as sr
+        with reactive.isolate():
+            sid = _session_key()
+        if session_manager is None or not sid:
+            return {"session_id": None, "note": "no session was open when this bundle was made"}
+        try:
+            register = session_manager.read_register(sid)
+        except Exception as exc:      # noqa: BLE001 - the export goes on and the bundle says why the record is missing
+            return {"session_id": sid, "note": f"the register of this session could not be read ({type(exc).__name__}: {exc})"}
+        if register is None:
+            return {"session_id": sid, "note": "the register of this session was not found"}
+        audit = sr.current_audit(register) or {}
+        metadata = sr.current_metadata(register) or {}
+        return {"session_id": register.get("session_id"), "session_label": register.get("label"), "register_revision": register.get("revision"),
+                "recipe_id": register.get("data_analysis_recipe_id"), "recipe_sha256": register.get("data_analysis_recipe_sha256"),
+                "main_data_hash": (register.get("main_data") or {}).get("data_hash"), "audit_id": audit.get("id"), "audit_of": audit.get("audit_of"),
+                "metadata_version": metadata.get("id"), "metadata_sha256": metadata.get("sha256"), "events": list(register.get("events") or [])}
 
     def _record_audit_export_made(args, bundle_last_hash: str) -> None:
         """The EXPORT MADE record of the audit log, written when the bundle is complete and about to be handed over (D-0679; not before: an export that is refused or fails is not "made"). It names the hash

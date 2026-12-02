@@ -54,8 +54,17 @@ def tables_missing_entities() -> dict:
 
 
 def log_entries() -> list:
-    path = g.WORK / "user" / "SPARMVET-VIZ_APP" / "logs" / "id_logs" / f"{g.STAGE}.id_log.yaml"
-    return yaml.safe_load(path.read_text())["entries"] if path.exists() else []
+    """The entries of THE log of the one session the app opened (S9: the file is named by the session id, not by the recipe)."""
+    folder = g.WORK / "user" / "SPARMVET-VIZ_APP" / "logs" / "id_logs"
+    paths = sorted(folder.glob("*.id_log.yaml")) if folder.exists() else []
+    assert len(paths) <= 1, paths
+    return yaml.safe_load(paths[0].read_text())["entries"] if paths else []
+
+
+def session_log_name() -> str:
+    sessions = [p.name for p in (g.WORK / "user" / "SPARMVET-VIZ_APP" / "sessions").iterdir() if p.is_dir()]
+    assert len(sessions) == 1, sessions
+    return f"{sessions[0]}.id_log.yaml"
 
 
 def open_home(page: Page, url: str) -> None:
@@ -86,7 +95,7 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
             assert f"{table}: {n} {'entity' if n == 1 else 'entities'} missing in original table. The recipe says: " in text, (table, n, text)
         assert "no hit, counted as 0" in text, text
         assert len(warning.locator("li").all()) == len(missing), text
-        assert "Check the ids before you use these results." in text and f"{g.STAGE}.id_log.yaml" in text and "Every export holds it" in text
+        assert "Check the ids before you use these results." in text and session_log_name() in text and "Every export holds it" in text
         expect(page.locator("#id_warning_read")).to_have_text("I have read this")
         box = warning.bounding_box()
         assert box["y"] < page.locator(".nav-link:has-text('Quality Control')").first.bounding_box()["y"], "the warning is above the tabs"

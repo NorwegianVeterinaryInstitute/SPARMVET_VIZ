@@ -101,14 +101,14 @@ def test_the_opening_never_raises_when_the_keys_or_the_folder_are_wrong_either(t
     orchestrator, recipe = world(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     keys = {"no_keys": None, "keys_without_the_hashes": object(), "no_folder": quiet(orchestrator.compute_data_analysis_recipe_keys, "w")}[what]
     folder = None if what == "no_folder" else tmp_path / "user"
-    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, folder)
+    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, folder, session_id="s_one")
     assert run.report is None and run.error and run.error.startswith("the checks of the ids could not be made"), "said in plain words, never raised"
 
 
 def test_a_recipe_that_is_correct_still_runs_the_checks_and_writes_the_log(tmp_path):
     orchestrator, recipe = world(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
-    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user")
+    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", session_id="s_one")
     assert run.error is None and run.report is not None and run.outcome.written
 
 

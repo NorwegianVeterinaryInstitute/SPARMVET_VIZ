@@ -1,6 +1,6 @@
 """
 @deps
-provides: function:load_data_analysis_recipe, function:tier1_material, function:tier1_engines, function:tier2_engine, function:collection_tier2_key, function:plot_tier3_key, function:tier3_key, function:tier3_engine, function:tier2_steps (from utils.recipe_tiers), function:tier3_steps (from utils.recipe_tiers), function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, function:data_analysis_recipe_fileset_hash, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part
+provides: function:load_data_analysis_recipe, function:tier1_material, function:tier1_engines, function:tier2_engine, function:collection_tier2_key, function:plot_tier3_key, function:tier3_key, function:tier3_engine, function:tier2_steps (from utils.recipe_tiers), function:tier3_steps (from utils.recipe_tiers), function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part
 consumes: libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe, part of the key of a table that reads a table that takes part), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier), libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back, source_tables, parents: which definitions and which data files a table depends on, ADR-101), libs/utils/src/utils/audit_copy.py (audit_operation), libs/utils/src/utils/recipe_tiers.py (audit_steps_of, tier2_parts, tier3_parts, without_audit_steps: the audit_steps lists of a copy are the audit parts of a key, not its definition)
 consumed_by: app/modules/orchestrator.py, app/modules/session_manager.py, app/src/server.py, app/src/bootloader.py, app/handlers/export_handlers.py, app/tests/test_cache_keys.py, app/tests/test_engine_keys.py, app/tests/test_table_keys.py, app/tests/test_tier3_reader.py, app/tests/test_audit_keys.py, app/modules/audit_run.py
 doc: .claude/knowledge/architecture_decisions.md#adr-089, .claude/knowledge/architecture_decisions.md#adr-101, docs/foundations/reproducibility_hash_schema.qmd
@@ -337,18 +337,25 @@ def plot_tier3_key(raw: dict, plot_id: str, tier2_key_value: str) -> str:
     return f"{key}.{audit_part('a3', audit, engine)}" if audit else key
 
 
+def fileset_hash_of(pairs: Iterable[tuple[str, str]]) -> str:
+    """Hash of a data analysis recipe file set from `(relative path, sha256 of the file)` pairs: the lines `relative_path:sha256`, sorted, joined, hashed again. The one formula: the hash
+    of a recipe on disk (`data_analysis_recipe_fileset_hash`) and the hash of a recipe snapshot kept in the store (`recipe_snapshot`) are the same number for the same files. A file
+    listed twice counts twice, as it always did (the hashes already recorded in sessions and exports stay valid)."""
+    return hash_text("\n".join(sorted(f"{rel}:{digest}" for rel, digest in pairs)))
+
+
 def data_analysis_recipe_fileset_hash(files: Iterable[Union[str, Path]], base_dir: Union[str, Path]) -> str:
-    """Hash of the data analysis recipe file set: `relative_path:sha256` lines, sorted, joined, hashed again."""
+    """Hash of the data analysis recipe file set: `relative_path:sha256` lines, sorted, joined, hashed again (`fileset_hash_of`)."""
     base = os.path.abspath(str(base_dir))
-    lines = []
+    pairs = []
     for f in files:
         absolute = os.path.abspath(str(f))
         try:
             digest = hashlib.sha256(Path(absolute).read_bytes()).hexdigest()
         except OSError:
             digest = "MISSING"
-        lines.append(f"{os.path.relpath(absolute, base)}:{digest}")
-    return hash_text("\n".join(sorted(lines)))
+        pairs.append((os.path.relpath(absolute, base), digest))
+    return fileset_hash_of(pairs)
 
 
 def files_signature(files: Iterable[Union[str, Path]]) -> tuple:

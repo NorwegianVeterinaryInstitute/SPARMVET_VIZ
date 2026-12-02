@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
 
 # @deps
-# provides: function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:snapshot_record, function:note_snapshot, function:replace_snapshot, constant:EVENT_RECIPE_SNAPSHOT (S6: the kept copies of the recipe), function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
@@ -45,6 +45,9 @@ SOURCES = (SOURCE_RECIPE_PATH, SOURCE_UPLOADED, SOURCE_PIPELINE, SOURCE_BUNDLE)
 _SOURCE_WORDS = {SOURCE_RECIPE_PATH: "found at the place the recipe reads", SOURCE_UPLOADED: "uploaded in Data Import",
                  SOURCE_PIPELINE: "delivered by the pipeline", SOURCE_BUNDLE: "carried by an imported bundle"}
 EVENT_RESTORE, EVENT_EXPORT, EVENT_DATA_KEPT, EVENT_FOUND_ON_DISK = "restore", "export", "data_kept", "found_on_disk"
+EVENT_BUNDLE_IMPORTED = "bundle_imported"      # S10: the session was made by importing an export bundle; the event names the session the bundle was made from
+EVENT_IMPORTED = "imported"      # S10: the session came in with a session zip; the event names the copies the zip did not carry
+EVENT_RECIPE_SNAPSHOT = "recipe_snapshot"      # S6: the app kept a copy of the files of a recipe version the session was open on
 WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on an audit while the app has no input for initials (small point 3)
 
 
@@ -153,6 +156,35 @@ def file_words(rec: Mapping | None) -> str:
     return f"{rec.get('original_name') or '?'}, {rec.get('date') or 'no date'}, hash {str(rec.get('sha256') or '?')[:8]}"
 
 
+def copies_of(register: Mapping) -> list[dict]:
+    """Every copy in the app's store that the register points to (S10): `{"what": "data"|"metadata"|"recipe", "name", "sha256", "store_path"}`. `sha256` is the hash of the
+    copy's CONTENT, which is also its name in the store. A record with no `store_path` (a file read at its usual place) has no copy."""
+    out: list[dict] = []
+    for table, rec in ((register.get("main_data") or {}).get("files") or {}).items():
+        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
+            out.append({"what": "data", "name": f"{table} ({file_words(rec)})", "sha256": str(rec.get("sha256") or ""), "store_path": rec["store_path"]})
+    for rec in register.get("metadata_versions") or []:
+        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
+            out.append({"what": "metadata", "name": f"metadata {rec.get('id')} ({file_words(rec)})", "sha256": str(rec.get("sha256") or ""), "store_path": rec["store_path"]})
+    for rec in register.get("recipe_snapshots") or []:
+        if isinstance(rec, Mapping) and rec.get("store_path"):
+            out.append({"what": "recipe", "name": f"the recipe {register.get('data_analysis_recipe_id')} as kept on {str(rec.get('taken_at') or '')[:10]}",
+                        "sha256": str(rec.get("content_sha256") or ""), "store_path": rec["store_path"]})
+    return out
+
+
+def imported_without(register: Mapping) -> dict[str, dict]:
+    """`{content sha256: copy}` for the copies that the session zip this session came in with did NOT carry (the event `imported`, S10). Empty for a session that was not imported.
+    A copy listed here may be in the store now (the same file uploaded again): the caller checks the store before it says the copy is missing."""
+    out: dict[str, dict] = {}
+    for event in register.get("events") or []:
+        if isinstance(event, Mapping) and event.get("kind") == EVENT_IMPORTED:
+            for copy in event.get("copies_not_carried") or []:
+                if isinstance(copy, Mapping) and copy.get("sha256"):
+                    out[str(copy["sha256"])] = dict(copy)
+    return out
+
+
 # ----------------------------------------------------------------------------------------------------------------------
 # The register
 # ----------------------------------------------------------------------------------------------------------------------
@@ -208,6 +240,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "data_analysis_recipe_id": recipe_id,
         "data_analysis_recipe_sha256": recipe_sha256,
         "recipe_sha256_seen": [recipe_sha256] if recipe_sha256 else [],
+        "recipe_snapshots": [],      # S6: one record per recipe version the app kept (`recipe_snapshot.keep`); the store file is shared by every session that kept the same version
         "main_data": {"data_hash": main_data_hash_of(files), "files": main},
         "metadata_versions": [],
         "current_metadata_version": None,
@@ -295,6 +328,35 @@ def note_recipe(register: dict, recipe_sha256: str, now: str | None = None) -> b
         seen.append(recipe_sha256)
     add_event(register, "recipe_change", now, old_sha256=old, new_sha256=recipe_sha256)
     return True
+
+
+def snapshot_record(register: Mapping, recipe_sha256: str) -> dict | None:
+    """The record of the kept copy of the recipe version `recipe_sha256` (the hash of its file set), or None when the session has none of that version (S6)."""
+    return next((r for r in register.get("recipe_snapshots") or [] if isinstance(r, Mapping) and r.get("sha256") == recipe_sha256), None)
+
+
+def note_snapshot(register: dict, record: Mapping, now: str | None = None) -> bool:
+    """Record that the app kept a copy of the recipe version `record["sha256"]` for this session (`recipe_snapshot.keep` made `record`). Returns True when something was recorded; a version the
+    session already has a record for is not recorded twice. The event names the version and the number of files."""
+    if snapshot_record(register, record.get("sha256")) is not None:
+        return False
+    register.setdefault("recipe_snapshots", []).append(dict(record))
+    add_event(register, EVENT_RECIPE_SNAPSHOT, now, recipe_sha256=record.get("sha256"), files=record.get("files"),
+              detail=f"kept by the app: the {record.get('files')} file(s) of the recipe {record.get('recipe_id')}")
+    return True
+
+
+def replace_snapshot(register: dict, record: Mapping, reason: str, now: str | None = None) -> bool:
+    """Replace the record of the kept copy of the recipe version `record["sha256"]` by `record`, the copy kept AGAIN (its file was missing or damaged, `reason` says how, S9 defect fix).
+    Returns True when a record was replaced; False when the session has no record of that version (`note_snapshot` is the way to add one). The event says that the copy was kept again."""
+    snaps = register.get("recipe_snapshots") or []
+    for i, old in enumerate(snaps):
+        if isinstance(old, Mapping) and old.get("sha256") == record.get("sha256"):
+            snaps[i] = dict(record)
+            add_event(register, EVENT_RECIPE_SNAPSHOT, now, recipe_sha256=record.get("sha256"), files=record.get("files"),
+                      detail=f"kept again by the app: the {record.get('files')} file(s) of the recipe {record.get('recipe_id')}; the earlier copy was not usable ({reason})")
+            return True
+    return False
 
 
 def start_audit(register: dict, now: str | None = None, name: str | None = None) -> dict:
@@ -479,3 +541,95 @@ def found_on_disk(earlier: dict, now_files: Mapping) -> list[dict]:
             continue
         out.append({"table": table, "recorded": dict(recorded[table]), "found": dict(found)})
     return out
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The index of the sessions (S3). NEVER THE TRUTH: the registers are. A missing, corrupt, older or stale index is rebuilt from them.
+# ----------------------------------------------------------------------------------------------------------------------
+
+INDEX_FILE = "index.json"
+INDEX_FORMAT = 1      # PROVISIONAL
+
+
+def index_path(root: Path) -> Path:
+    return Path(root) / INDEX_FILE
+
+
+def folder_size(folder: Path) -> int:
+    """The bytes of every file under `folder` (a file that vanishes while it is counted counts 0)."""
+    total = 0
+    for path in Path(folder).rglob("*"):
+        try:
+            if path.is_file():
+                total += path.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def _index_entry(register: Mapping, folder: Path, size: int) -> dict:
+    main = register.get("main_data") or {}
+    return {"revision": int(register.get("revision") or 0), "recipe_id": register.get("data_analysis_recipe_id", ""),
+            "main_data_hash": main.get("data_hash", ""), "label": register.get("label", ""), "last_used": register.get("last_used", ""),
+            "created_at": register.get("created_at", ""), "metadata_version": register.get("current_metadata_version"), "size": size}
+
+
+def read_index(root: Path) -> dict | None:
+    """The index on disk, or None when it is missing, unreadable, not a mapping, of another format number or without its `sessions` mapping. No error: the caller rebuilds it."""
+    try:
+        data = json.loads(index_path(root).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("format") != INDEX_FORMAT or not isinstance(data.get("sessions"), dict):
+        return None
+    return data
+
+
+def build_index(root: Path, previous: dict | None = None, skipped: list | None = None) -> dict:
+    """The index of the registers under `root`, made by reading them. An entry of `previous` is reused only when its revision equals the register's AND it holds a size (the size is the
+    slow part: a walk of the folder). A folder with no register, with a refused or unreadable one, is not in the index; with `skipped` a list it is added as in `find_registers`."""
+    old = (previous or {}).get("sessions") or {}
+    sessions: dict = {}
+    root = Path(root)
+    if root.exists():
+        for folder in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")):
+            try:
+                register = read_register(folder)
+            except Exception as exc:
+                if skipped is not None:
+                    skipped.append({"session_id": folder.name, "reason": str(exc) or type(exc).__name__})
+                continue
+            if register is None:
+                continue
+            kept = old.get(folder.name)
+            if isinstance(kept, dict) and kept.get("revision") == int(register.get("revision") or 0) and isinstance(kept.get("size"), int):
+                size = kept["size"]
+            else:
+                size = folder_size(folder)
+            sessions[folder.name] = _index_entry(register, folder, size)
+    return {"format": INDEX_FORMAT, "sessions": sessions}
+
+
+def refresh_index(root: Path, skipped: list | None = None, *, write: bool = True) -> dict:
+    """The index made right now from the registers; written to `index.json` when it differs from the one on disk (atomic). Never raises for a file that cannot be written: the index is
+    for speed and for the maintenance views; the in-memory result is the answer and `index_write_problem` is None or one plain line.
+
+    Returns the index; the key `index_write_problem` is added to it (not stored) so that the caller can tell the user (D-0050)."""
+    previous = read_index(root)
+    index = build_index(root, previous, skipped)
+    problem = None
+    if write and previous != index:
+        tmp = Path(root) / f".{INDEX_FILE}.{uuid.uuid4().hex}.tmp"
+        try:
+            tmp.write_text(json.dumps(index, indent=2))
+            os.replace(tmp, index_path(root))
+        except OSError as exc:
+            problem = f"The index of the sessions could not be written ({exc.strerror or exc}); it is rebuilt from the sessions each time."
+        finally:
+            tmp.unlink(missing_ok=True)
+    return {**index, "index_write_problem": problem}
+
+
+def sessions_of(index: Mapping, recipe_id: str, main_data_hash: str) -> list[str]:
+    """The session ids the index lists for this recipe on this main data. The index can be stale: the register is read before it is used."""
+    return sorted(sid for sid, e in (index.get("sessions") or {}).items() if e.get("recipe_id") == recipe_id and e.get("main_data_hash") == main_data_hash)

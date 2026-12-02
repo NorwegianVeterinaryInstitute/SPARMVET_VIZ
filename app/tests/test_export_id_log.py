@@ -6,6 +6,8 @@ the user folder), README.txt says in one line what it is, and the export writes 
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_id_log.py -q
 """
+from types import SimpleNamespace
+
 import pytest
 import yaml
 
@@ -57,9 +59,19 @@ def test_the_entries_of_the_user_folder_are_in_the_export_log(tmp_path, monkeypa
     from utils.id_log import record_read
     world = Wide(tmp_path)
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
-    record_read(id_log_folder(world.root / "user"), "tiny", view.data_analysis_recipe_sha256, view.data_batch_hash, who="EZ")
+    sid = "s_20261201T090000_abcdef"
+    state = SimpleNamespace(get=lambda: {"session_id": sid})      # the export reads the session the view is on
+    record_read(id_log_folder(world.root / "user"), sid, "tiny", view.data_analysis_recipe_sha256, view.data_batch_hash, who="EZ")
+    record_read(id_log_folder(world.root / "user"), "s_20261201T100000_other0", "tiny", view.data_analysis_recipe_sha256, view.data_batch_hash, who="OTHER")
+    log = yaml.safe_load(_members(_zip(_export(world, monkeypatch, home_state=state)[0]))["id_log.yaml"])
+    assert [e["kind"] for e in log["entries"]] == ["read", "checks"], "the click of THIS session, then the entry of this export; another session's click is not in it"
+    assert [e["who"] for e in log["entries"]][0] == "EZ" and log["entries"][1]["session"] == sid
+
+
+def test_an_export_with_no_open_session_says_the_session_log_cannot_be_read_and_still_holds_its_entry(tmp_path, monkeypatch):
+    world = Wide(tmp_path)
     log = yaml.safe_load(_members(_zip(_export(world, monkeypatch)[0]))["id_log.yaml"])
-    assert [e["kind"] for e in log["entries"]] == ["read", "checks"], "the click of the user folder, then the entry of this export"
+    assert [e["kind"] for e in log["entries"]] == ["checks"] and "could not be read" in log["note"] and "not a session id" in log["note"]
 
 
 def test_a_recipe_where_no_table_takes_part_has_no_log_and_no_line(tmp_path, monkeypatch):

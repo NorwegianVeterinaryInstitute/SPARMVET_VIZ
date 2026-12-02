@@ -605,6 +605,13 @@ This queue is not "deferred": deferred means later, this queue means as soon as 
 - [x] **GALLERY-CHART-TYPE-1** (DONE 2026-12-01, merged into dev in 707a564a) `[sonnet/medium]` Moved before the demo by D-0883, lane G (after H-7). — after the demo. Chart type words after the axes decision (D-0831, Q-021).
 - [ ] **GALLERY-INDEX-FILE-TEST-1** `[sonnet/low]` — after the demo. Verify whether the index file is rewritten when a Gallery folder is read-only, and add a test (D-0834, Q-024).
 - [ ] **RELEASE-FORMAT-NUMBER-1** `[opus/high]` — before the release and after the demo. Release versioning and a format number for export bundles (D-0824, Q-019 option b direction).
+- [ ] **RELEASE-READINESS** `[opus/high]` — after the demo, before a first release (D-0964). Each sub-task: study first, design thinking, then build; none is built before its study. Release numbering stays with RELEASE-FORMAT-NUMBER-1 (D-0824).
+  - [ ] **ENGINE-MULTI-REFACTOR**: study first; make the app run different engines (refactoring). A recipe is code specific to its engine (D-0963). Relates D-0458, D-0239.
+  - [ ] **CODE-ORGANISATION-REVIEW**: study first; review whether the app code organisation can be simplified.
+  - [ ] **LIBS-SPLIT-STUDY**: study first; whether the libraries are split into sub git repositories.
+  - [ ] **REPO-CLEAN-FOR-DEPLOYMENT**: study first; keep only what a clean deployment needs.
+  - [ ] **SECURITY-REVIEW**: study first; verify security.
+  - [ ] **DOCUMENTATION-RELEASE**: study first; documentation for the release.
 
 ### From Eve's answers in FOR_EVE/QUESTIONS.md, 2026-11-30 (ledger D-0837 to D-0859)
 
@@ -711,7 +718,8 @@ Before the demo (HOME and GALLERY, D-0896):
 - [ ] **EXPORT-AESTHETIC-OVERRIDE-LEFTOVER** `[sonnet/low]`: `app/handlers/export_handlers.py:566, 609, 622-631` still handle an audit step of type `aesthetic_override`, which nothing creates since D-0665 (it prints "visual properties overridden"). `app/modules/renamed_keys.py:249` still lists the type as known. Remove it as `.claude/rules/rules_legacy_management.md` says (a marked tombstone and a test that such a file is refused). The Reshuffle seed pin (`plot_seeds.py:64`) stays. Source: `tmpAI/reports/uml_verify_review.md`.
 - [ ] **HOME-PLOT-COLLAPSE-TRACK** `[sonnet/low]`: a latent defect. `_track_plot_collapse` records the plot panel as closed before the accordion reports it. The plot panel has no visible title, so the user cannot see it. Source: `tmpAI/reports/home_return_state_builder.md`. Related: D-0938.
 - [ ] **UML-PNG-EXPORT** `[haiku/low]`: export the 44 diagram pictures to `docs/UML/diagrams/` (42 old files; 4 missing; 2 obsolete, named in `.claude/design/uml_model_plan.md`). Blocked: StarUML hangs on a file dialog opened by `project:export-diagram-to-png`; Eve must dismiss it first. Then get each picture with `get_diagram_image_by_id`. Never use the export command through the MCP. Open point: M691 (2026-11-25) says not to regenerate these pictures before the StarUML licence (they carry the trial watermark "UNREGISTERED"); Eve to confirm before this runs.
-- [ ] **ENGINE-READ-ERROR-WRAP** `[sonnet/high]` in build now (D-0941, FOR_EVE item 7): the engine wraps its read errors (a raw Polars ComputeError on a damaged file) as a SPARMVET error with a tip (ADR-034); then `app/tests/test_data_import_check.py` expects IngestionError only. The test is narrowed after the wrap, not before (no half solution).
+- [x] **ENGINE-READ-ERROR-WRAP** `[sonnet/high]` merged into dev 59b14ce4, 2026-12-02 (D-0941, FOR_EVE item 7): the engine wraps its read errors (a raw Polars ComputeError on a damaged file) as a SPARMVET error with a tip (ADR-034); then `app/tests/test_data_import_check.py` expects IngestionError only. The test is narrowed after the wrap, not before (no half solution).
+- [ ] **SHORT-ROW-REFUSE** `[sonnet/medium]` — a fix, before the demo: refuse a data file with a row shorter than the header, as a damaged file, message names table, file and line (D-0965). In `ingestion.ingestor.validate_read`; a test that fails first.
 - [ ] **Q7-EXPECTED-ERROR-HOUSEKEEPING** `[sonnet/low]`: the four tests and modules of FOR_EVE item 7 (D-0936). Sites 2 and 3 are merged (commit 5bdb1ed1); one site was already done. Site 1, `app/tests/test_data_import_check.py`, is in build now (D-0941, option a: the wrap first, ENGINE-READ-ERROR-WRAP). The other option, each case expecting its real type now, was not chosen. Views: `tmpAI/panel/q7_expected_errors/architect.md` and `scientist.md`.
 
 After "2 - DEMO":
@@ -1111,6 +1119,8 @@ New task entries (2026-11-20):
 - [x] **SESSION-AS-WORKSPACE-STUDY** `[sonnet/high]` — done 2026-12-02, answered by D-0954 (option c: the session works on its own copy of the recipe; the recipe list is the templates). Study panel: `tmpAI/panel/session_workspace/` (architect, scientist, user); scout: `tmpAI/reports/session_workspace_scout.md`. Open points: D-0954 (i) to (iii).
 - [ ] **SESSION-WORKSPACE-BUILD** `[sonnet/high]` — after the demo (2026-12-08), plan to follow: build D-0954 (session works on its own recipe copy, template-changed notice with "Keep my copy" or "Start a new session on the new template"). Waits for: the merge of the task/session-d5 chain (after FOR_EVE item 17 is answered); open points D-0954 (i) and (ii).
   - S6b button "Use the recipe on disk" removed before the merge (D-0959), done by the builder in the merge of dev.
+  - S6b: a Restore whose kept recipe copy is missing or damaged is refused, nothing applied (FOR_EVE item 19 of the current file, D-0960, option b); refused sessions are deleted by the user, no migration (D-0962).
+  - W1 = read the app version from pyproject.toml; record the app version, polars, plotnine and the git commit in the session and the export; refuse a session only on another app version or engine version (polars, plotnine), the commit is recorded, not compared (D-0961, D-0956); a refused session is deleted by the user, no migration (D-0962).
   - W2 includes the rename of the recipe list in the left panel to "data analysis templates" (D-0955).
   - W3 = the notice when the template changes, with "Keep my copy" and "Start a new session on the new template"; no update button (D-0958).
   - W4 = refuse an imported session of another app or engine version (D-0956, to be reviewed later).

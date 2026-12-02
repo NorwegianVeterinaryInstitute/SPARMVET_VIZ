@@ -22,7 +22,7 @@ These flags are always meaningful regardless of any other flag.
 
 | Flag | Default (static) | Effect when true |
 |---|---|---|
-| `export_enabled` | `true` | Export accordion panel: bundle zip + 3-way scope toggle. Gates the full panel. (`demo-vetinst`/`web-demo`: `false`) |
+| `export_enabled` | `true` | Export accordion panel: bundle zip (all plots; no scope choice, D-0292). Gates the full panel. (`demo-vetinst`/`web-demo`: `false`) |
 
 > **REMOVED (LEGACY-AUDIT-FLAG-1, Phase 34, 2026-05-22):** `audit_report_enabled` flag has been deleted from all app features files, `AppFeaturesValidator`, and `Bootloader`. The T3 audit trail is auto-included in `report.qmd` with no flag gating. Templates that still declare this key should remove it.
 > **Tombstone expires:** Phase 36 (delete this block after two phases)
@@ -102,7 +102,7 @@ blueprint_enabled: true/false        ← GATE for Blueprint Architect
 
 `gallery_enabled` can be set independently — a `standalone` app features has Gallery access without the Test Lab (Phase 25-A flipped this to `true` for standalone). It remains a policy choice rather than a technical constraint, so other app features files can enable Gallery without enabling `test_lab_enabled`.
 
-`data_analysis_recipe_edit_enabled` (ADR-075): enables the YAML escape hatch in the BLUEPRINT IDE in **editable** mode. When `false` (all non-developer app features files), the escape hatch is **read-only** (visible but not editable, so the user can inspect the data analysis recipe fragment). When `true`, the YAML panel becomes an editable textarea that emits a `developer_raw_yaml` T3 node on save. **Dependency:** `data_analysis_recipe_edit_enabled: true` with `blueprint_enabled: false` is a **fatal** cascade (ADR-077) — the validator refuses to start, it is never silently rewritten to `false`. See Cascade Enforcement §4 below.
+`data_analysis_recipe_edit_enabled` (ADR-075): enables the YAML escape hatch in the BLUEPRINT IDE in **editable** mode. When `false` (all non-developer app features files), the escape hatch is **read-only** (visible but not editable, so the user can inspect the data analysis recipe fragment). When `true`, the YAML panel becomes an editable textarea; on save it updates the BLUEPRINT recipe (`BP-ESCAPE-1`), and writes no audit step (`developer_raw_yaml` is removed). **Dependency:** `data_analysis_recipe_edit_enabled: true` with `blueprint_enabled: false` is a **fatal** cascade (ADR-077) — the validator refuses to start, it is never silently rewritten to `false`. See Cascade Enforcement §4 below.
 
 `blueprint_agent_enabled` (ADR-076): enables the conversational AI agent panel in the BLUEPRINT right sidebar. The app features file also declares a `blueprint_agent:` config block (`backend`, `model`, `instructions_file`, etc.) which is read by the bootloader to instantiate the appropriate `AgentAdapter`. **Dependency:** `blueprint_agent_enabled: true` with `blueprint_enabled: false` is a **fatal** cascade (ADR-077) — the validator refuses to start, it is never silently rewritten to `false`. See Cascade Enforcement §5 below. Default is `false` for all scientist app features files (static, simple, advanced, standalone, demo-vetinst, web-demo) and `true` for `developer` and `qa` — Phase 1 rollout per ADR-076 §6.
 

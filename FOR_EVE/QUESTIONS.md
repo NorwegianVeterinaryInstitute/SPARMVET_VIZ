@@ -308,6 +308,7 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 - **Options.** a. Eve reads the list, and an agent moves the files she approves. b. An agent first completes the list (all of `tasks.md` and all of `tmpAI/`), then Eve reads it, then (a).
 - **Recommendation.** b, then a.
 - **For the six missing files.** The source names a file that does not exist. The way out is to remove the reference or to find the file in git history; no agent guesses which.
+- **Complete list (2026-12-02).** The complete list is in `tmpAI/reports/scratch_permanent_list.md`: 31 candidates, 5 still in tmpAI, 26 missing. The two most important: `deployment_io/TABLE_FOR_THE_OWNER.md` (basis of D-0418) and `BRANCHES_DELETED.md` (D-0750), which is not found.
 - **Ledger checked.** D-0419, D-0421, D-0750.
 
 @eve:

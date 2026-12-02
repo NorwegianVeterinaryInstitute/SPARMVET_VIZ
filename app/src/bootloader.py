@@ -487,7 +487,30 @@ class Bootloader:
         issue: the common deployment pattern is "restart after changing recipes", same as any
         other app features/deployment config change today."""
         mf_files = list(self.data_analysis_recipes_dir.glob("*.yaml"))
-        return {f.stem: str(f) for f in mf_files}
+        found = {f.stem: str(f) for f in mf_files}
+        # D-0872 (PROVISIONAL key name): a deployment may list the recipes HOME offers, so that recipes made only for tests stay out of it.
+        # Without the key every recipe of the folder is offered. A listed name that is not in the folder is refused in plain words.
+        listed = self.deployment_config.get("listed_data_analysis_recipes")
+        if listed is None:
+            return found
+        if not isinstance(listed, list) or not all(isinstance(n, str) for n in listed):
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem="listed_data_analysis_recipes must be a list of recipe names.",
+                location=f"listed_data_analysis_recipes in {self.deployment_path}",
+                fix="Write the file names, without .yaml, of the data analysis recipes HOME offers, one per line, or remove the key to offer every recipe of the folder.",
+                who="operator", reference=_BOOT_REF,
+            )])
+        missing = [n for n in listed if n not in found]
+        if missing:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=f"The deployment lists data analysis recipes that are not in the recipes folder: {missing}.",
+                location=f"listed_data_analysis_recipes in {self.deployment_path} (data analysis recipes folder: {self.data_analysis_recipes_dir})",
+                fix=f"Use the file name without .yaml of a recipe of that folder. Found: {sorted(found) or 'none'}.",
+                who="operator", reference=_BOOT_REF,
+            )])
+        return {n: found[n] for n in listed}
 
     def _contact_of(self, path: str) -> str | None:
         """The contact HOME shows for a rejected recipe: its own `info.contact`, else the deployment's, else None (ADR-094; read without loading the recipe)."""

@@ -22,7 +22,7 @@ testing/deployments/             ← the deployments of the demo and of the test
 ```
 
 The recipes, data and branding that these deployments use are in `testing/recipes/`, `testing/data/` and `testing/branding/` (D-0801).
-Which recipes HOME offers is decided by the folder a deployment names in `locations.data_analysis_recipes` (for example `testing/recipes/retest/` offers only the retest recipes).
+Which recipes HOME offers is decided by the folder a deployment names in `locations.data_analysis_recipes` (for example `testing/recipes/retest/` offers only the retest recipes). The optional key `listed_data_analysis_recipes` (PROVISIONAL, D-0872) narrows it to the named recipes (file names without `.yaml`); a name that is not in the folder stops the app with a plain message. `202612_demo_deployment.yaml` uses it to leave out the recipes made only for tests.
 
 ## Deployment Resolution Order
 

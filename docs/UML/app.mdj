@@ -17801,7 +17801,7 @@
 								"$ref": "AAAAAAGhypjRhEM2UxI="
 							},
 							"name": "HOME-AUDIT-LINEAGE Where an audit step is written (places), with real ST22 collections",
-							"documentation": "[2026-11-26] Scope is the place: T1 or T2 of a table, or the Result data (T3) of a plot. The \"This plot only / All plots / All plots except\" choices of the old pop-up are not part of the model (D-0662).",
+							"documentation": "Scope is the place: T1 or T2 of a table, or the Result data (T3) of a plot, chosen in Path of the data (D-0662). A step in several plots separately means choosing the Result data (T3) of each plot.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30605,7 +30605,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Plot shown: one item, no tabs",
-							"documentation": "Earlier name: Plot tabs of the group\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] Target: in Audit mode no plot tabs, one item at a time (D-0657)."
+							"documentation": "Audit mode draws one item, no plot tabs: the plot shown (with Compare), or a note while a table is shown (slice 3b, D-0657)."
 						},
 						{
 							"_type": "WFPanel",
@@ -30843,7 +30843,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "My Adjustments: one accordion per tier",
-							"documentation": "Original box text:\nWhere each step is written: T1:<table>, T2:<table> or T3:<plot>, and the badge \"Applied to N plots\" for a step written at several plots\n\nEarlier name: Where each step is written; Applied to N\n\nThe badge \"Applied to N plots\" (plot as scope) is old thinking, built today: the place line and its reach replace it (D-0662, D-0646). Removal on hold. [2026-11-26]"
+							"documentation": "The right panel follows the item shown: one accordion per tier, the recipe's own steps and the audit steps with their place line; each card has its own bin."
 						},
 						{
 							"_type": "WFPanel",

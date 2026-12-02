@@ -177,6 +177,7 @@
 							"top": 300,
 							"width": 64.18359375,
 							"height": 80,
+							"showProperty": false,
 							"nameCompartment": {
 								"$ref": "AAAAAAGht1WHitu5EqE="
 							},
@@ -267,9 +268,9 @@
 											"parentStyle": true,
 											"left": 295,
 											"top": 65.5,
-											"width": 230,
+											"width": 230.9150390625,
 											"height": 13,
-											"text": "{status=\"implemented\"}",
+											"text": "{status=\"implemented\", adr=\"ADR-107\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -644,6 +645,7 @@
 							"lineStyle": 1,
 							"points": "95:313;363:95",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WH2NwU3lc="
 							},
@@ -1125,6 +1127,7 @@
 							"lineStyle": 1,
 							"points": "95:323;398:172",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WIR9yfM/k="
 							},
@@ -1606,6 +1609,7 @@
 							"lineStyle": 1,
 							"points": "95:330;300:266",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WIwt1RyU0="
 							},
@@ -2087,6 +2091,7 @@
 							"lineStyle": 1,
 							"points": "95:338;239:331",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WJNt4qQFo="
 							},
@@ -2568,6 +2573,7 @@
 							"lineStyle": 1,
 							"points": "95:345;356:384",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WJpd8qNVk="
 							},
@@ -3052,6 +3058,7 @@
 							"lineStyle": 1,
 							"points": "95:351;495:478",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WKNeCBMOk="
 							},
@@ -3536,6 +3543,7 @@
 							"lineStyle": 1,
 							"points": "95:358;476:568",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WK9uIIWgM="
 							},
@@ -3617,7 +3625,7 @@
 											"top": 688,
 											"width": 482,
 											"height": 13,
-											"text": "Send a filter or drop to audit, with a reason"
+											"text": "Try a step at the places chosen"
 										},
 										{
 											"_type": "LabelView",
@@ -3643,9 +3651,9 @@
 											"parentStyle": true,
 											"left": 309.5,
 											"top": 695.5,
-											"width": 300.33935546875,
+											"width": 637.29833984375,
 											"height": 13,
-											"text": "{status=\"implemented\", flag=\"t3_sandbox_enabled\"}",
+											"text": "{status=\"implemented\", flag=\"t3_sandbox_enabled\", code=\"app/handlers/trial_handlers.py:define_trial_server\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -4020,6 +4028,7 @@
 							"lineStyle": 1,
 							"points": "95:362;544:658",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WLluO/Rp8="
 							},
@@ -4101,7 +4110,7 @@
 											"top": 58,
 											"width": 326,
 											"height": 13,
-											"text": "Apply audit steps, each with a reason"
+											"text": "Confirm and add a step, one place at a time"
 										},
 										{
 											"_type": "LabelView",
@@ -4127,9 +4136,9 @@
 											"parentStyle": true,
 											"left": 729.5,
 											"top": 65.5,
-											"width": 300.33935546875,
+											"width": 558.568359375,
 											"height": 13,
-											"text": "{status=\"implemented\", flag=\"t3_sandbox_enabled\"}",
+											"text": "{status=\"implemented\", flag=\"t3_sandbox_enabled\", code=\"app/modules/audit_add.py:can_add\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -4504,6 +4513,7 @@
 							"lineStyle": 1,
 							"points": "95:332;1123:95",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WMPeWm1zE="
 							},
@@ -4585,7 +4595,7 @@
 											"top": 148,
 											"width": 268,
 											"height": 13,
-											"text": "Export a bundle: Global, group or plot"
+											"text": "Export a bundle of all the plots"
 										},
 										{
 											"_type": "LabelView",
@@ -4988,6 +4998,7 @@
 							"lineStyle": 1,
 							"points": "95:335;1049:179",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WNHue9XJw="
 							},
@@ -5472,6 +5483,7 @@
 							"lineStyle": 1,
 							"points": "95:337;1049:259",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WN1uoE410="
 							},
@@ -5956,6 +5968,7 @@
 							"lineStyle": 1,
 							"points": "95:340;1049:330",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WOtOx727M="
 							},
@@ -6440,6 +6453,7 @@
 							"lineStyle": 1,
 							"points": "95:342;1049:402",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WPm+8i0pY="
 							},
@@ -6921,6 +6935,7 @@
 							"lineStyle": 1,
 							"points": "95:345;1049:478",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGht1WQQ/GBBOs="
 							},
@@ -6954,501 +6969,6 @@
 							},
 							"headQualifiersCompartment": {
 								"$ref": "AAAAAAGht1WQQ/GL2MA="
-							}
-						},
-						{
-							"_type": "UMLUseCaseView",
-							"_id": "AAAAAAGht1WQifKEy8g=",
-							"_parent": {
-								"$ref": "AAAAAAGht1WHVNuzAN0="
-							},
-							"model": {
-								"$ref": "AAAAAAGht1WQifKCsd0="
-							},
-							"subViews": [
-								{
-									"_type": "UMLNameCompartmentView",
-									"_id": "AAAAAAGht1WQifKF7DA=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WQifKEy8g="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WQifKCsd0="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGht1WQifKGE+M=",
-											"_parent": {
-												"$ref": "AAAAAAGht1WQifKF7DA="
-											},
-											"fillColor": "$gray6",
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 1113.5,
-											"top": 583,
-											"width": 272,
-											"height": 13,
-											"text": "«t3_sandbox_enabled»"
-										},
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGht1WQifKHpVg=",
-											"_parent": {
-												"$ref": "AAAAAAGht1WQifKF7DA="
-											},
-											"fillColor": "$gray6",
-											"font": "Arial;13;1",
-											"parentStyle": true,
-											"left": 1113.5,
-											"top": 598,
-											"width": 272,
-											"height": 13,
-											"text": "Change plot style"
-										},
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGht1WQifKI1Ho=",
-											"_parent": {
-												"$ref": "AAAAAAGht1WQifKF7DA="
-											},
-											"visible": false,
-											"fillColor": "$gray6",
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"width": 77.27001953125,
-											"height": 13,
-											"text": "(from HOME)"
-										},
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGht1WQifKJ/2Y=",
-											"_parent": {
-												"$ref": "AAAAAAGht1WQifKF7DA="
-											},
-											"visible": false,
-											"fillColor": "$gray6",
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 723.5,
-											"top": 605.5,
-											"width": 272.18115234375,
-											"height": 13,
-											"text": "{status=\"planned\", flag=\"t3_sandbox_enabled\"}",
-											"horizontalAlignment": 1
-										}
-									],
-									"fillColor": "$gray6",
-									"font": "Arial;13;0",
-									"parentStyle": true,
-									"left": 1108.5,
-									"top": 578,
-									"width": 282,
-									"height": 38,
-									"stereotypeLabel": {
-										"$ref": "AAAAAAGht1WQifKGE+M="
-									},
-									"nameLabel": {
-										"$ref": "AAAAAAGht1WQifKHpVg="
-									},
-									"namespaceLabel": {
-										"$ref": "AAAAAAGht1WQifKI1Ho="
-									},
-									"propertyLabel": {
-										"$ref": "AAAAAAGht1WQifKJ/2Y="
-									}
-								},
-								{
-									"_type": "UMLAttributeCompartmentView",
-									"_id": "AAAAAAGht1WQifKKy7E=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WQifKEy8g="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WQifKCsd0="
-									},
-									"visible": false,
-									"fillColor": "$gray6",
-									"font": "Arial;13;0",
-									"parentStyle": true,
-									"width": 10,
-									"height": 10
-								},
-								{
-									"_type": "UMLOperationCompartmentView",
-									"_id": "AAAAAAGht1WQifKL6pk=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WQifKEy8g="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WQifKCsd0="
-									},
-									"visible": false,
-									"fillColor": "$gray6",
-									"font": "Arial;13;0",
-									"parentStyle": true,
-									"width": 10,
-									"height": 10
-								},
-								{
-									"_type": "UMLReceptionCompartmentView",
-									"_id": "AAAAAAGht1WQifKMPOc=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WQifKEy8g="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WQifKCsd0="
-									},
-									"visible": false,
-									"fillColor": "$gray6",
-									"font": "Arial;13;0",
-									"parentStyle": true,
-									"width": 10,
-									"height": 10
-								},
-								{
-									"_type": "UMLTemplateParameterCompartmentView",
-									"_id": "AAAAAAGht1WQifKNLBo=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WQifKEy8g="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WQifKCsd0="
-									},
-									"visible": false,
-									"fillColor": "$gray6",
-									"font": "Arial;13;0",
-									"parentStyle": true,
-									"width": 10,
-									"height": 10
-								},
-								{
-									"_type": "UMLExtensionPointCompartmentView",
-									"_id": "AAAAAAGht1WQifKOlLU=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WQifKEy8g="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WQifKCsd0="
-									},
-									"visible": false,
-									"fillColor": "$gray6",
-									"font": "Arial;13;0",
-									"parentStyle": true,
-									"width": 10,
-									"height": 10
-								}
-							],
-							"fillColor": "$gray6",
-							"font": "Arial;13;0",
-							"parentStyle": false,
-							"containerChangeable": true,
-							"left": 1050,
-							"top": 560,
-							"width": 399,
-							"height": 74,
-							"showProperty": false,
-							"nameCompartment": {
-								"$ref": "AAAAAAGht1WQifKF7DA="
-							},
-							"suppressAttributes": true,
-							"suppressOperations": true,
-							"attributeCompartment": {
-								"$ref": "AAAAAAGht1WQifKKy7E="
-							},
-							"operationCompartment": {
-								"$ref": "AAAAAAGht1WQifKL6pk="
-							},
-							"receptionCompartment": {
-								"$ref": "AAAAAAGht1WQifKMPOc="
-							},
-							"templateParameterCompartment": {
-								"$ref": "AAAAAAGht1WQifKNLBo="
-							},
-							"extensionPointCompartment": {
-								"$ref": "AAAAAAGht1WQifKOlLU="
-							}
-						},
-						{
-							"_type": "UMLAssociationView",
-							"_id": "AAAAAAGht1WRzfSHM+k=",
-							"_parent": {
-								"$ref": "AAAAAAGht1WHVNuzAN0="
-							},
-							"model": {
-								"$ref": "AAAAAAGht1WRzfSDPH0="
-							},
-							"subViews": [
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzfSIbb4=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSDPH0="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 587,
-									"top": 432,
-									"height": 13,
-									"alpha": 1.5707963267948966,
-									"distance": 15,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"edgePosition": 1
-								},
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzvSJc3Q=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSDPH0="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 590,
-									"top": 417,
-									"height": 13,
-									"alpha": 1.5707963267948966,
-									"distance": 30,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"edgePosition": 1
-								},
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzvSKP/Y=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSDPH0="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 580,
-									"top": 461,
-									"height": 13,
-									"alpha": -1.5707963267948966,
-									"distance": 15,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"edgePosition": 1
-								},
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzvSLtB8=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSEmiw="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 123,
-									"top": 331,
-									"height": 13,
-									"alpha": 0.5235987755982988,
-									"distance": 30,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"edgePosition": 2
-								},
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzvSMxRg=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSEmiw="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 128,
-									"top": 319,
-									"height": 13,
-									"alpha": 0.7853981633974483,
-									"distance": 40,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"edgePosition": 2
-								},
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzvSNfGs=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSEmiw="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 113,
-									"top": 357,
-									"height": 13,
-									"alpha": -0.5235987755982988,
-									"distance": 25,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"edgePosition": 2
-								},
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzvSOCbY=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSFXz0="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 1050,
-									"top": 532,
-									"height": 13,
-									"alpha": -0.5235987755982988,
-									"distance": 30,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									}
-								},
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzvSPPeE=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSFXz0="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 1051,
-									"top": 519,
-									"height": 13,
-									"alpha": -0.7853981633974483,
-									"distance": 40,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									}
-								},
-								{
-									"_type": "EdgeLabelView",
-									"_id": "AAAAAAGht1WRzvSQwmc=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSFXz0="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 1049,
-									"top": 560,
-									"height": 13,
-									"alpha": 0.5235987755982988,
-									"distance": 25,
-									"hostEdge": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									}
-								},
-								{
-									"_type": "UMLQualifierCompartmentView",
-									"_id": "AAAAAAGht1WRzvSRL34=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSEmiw="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": true,
-									"width": 10,
-									"height": 10
-								},
-								{
-									"_type": "UMLQualifierCompartmentView",
-									"_id": "AAAAAAGht1WRzvSSGEw=",
-									"_parent": {
-										"$ref": "AAAAAAGht1WRzfSHM+k="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1WRzfSFXz0="
-									},
-									"visible": false,
-									"font": "Arial;13;0",
-									"parentStyle": true,
-									"width": 10,
-									"height": 10
-								}
-							],
-							"font": "Arial;13;0",
-							"parentStyle": false,
-							"head": {
-								"$ref": "AAAAAAGht1WQifKEy8g="
-							},
-							"tail": {
-								"$ref": "AAAAAAGht1WHidu4sEE="
-							},
-							"lineStyle": 1,
-							"points": "95:347;1073:559",
-							"showVisibility": true,
-							"nameLabel": {
-								"$ref": "AAAAAAGht1WRzfSIbb4="
-							},
-							"stereotypeLabel": {
-								"$ref": "AAAAAAGht1WRzvSJc3Q="
-							},
-							"propertyLabel": {
-								"$ref": "AAAAAAGht1WRzvSKP/Y="
-							},
-							"showEndOrder": "hide",
-							"tailRoleNameLabel": {
-								"$ref": "AAAAAAGht1WRzvSLtB8="
-							},
-							"tailPropertyLabel": {
-								"$ref": "AAAAAAGht1WRzvSMxRg="
-							},
-							"tailMultiplicityLabel": {
-								"$ref": "AAAAAAGht1WRzvSNfGs="
-							},
-							"headRoleNameLabel": {
-								"$ref": "AAAAAAGht1WRzvSOCbY="
-							},
-							"headPropertyLabel": {
-								"$ref": "AAAAAAGht1WRzvSPPeE="
-							},
-							"headMultiplicityLabel": {
-								"$ref": "AAAAAAGht1WRzvSQwmc="
-							},
-							"tailQualifiersCompartment": {
-								"$ref": "AAAAAAGht1WRzvSRL34="
-							},
-							"headQualifiersCompartment": {
-								"$ref": "AAAAAAGht1WRzvSSGEw="
 							}
 						},
 						{
@@ -7908,6 +7428,7 @@
 							"lineStyle": 1,
 							"points": "95:335;1699:102",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGhy/InnWjyueY="
 							},
@@ -7988,7 +7509,7 @@
 											"top": 174.5,
 											"width": 424,
 											"height": 13,
-											"text": "Make an audit step at a place, then Apply"
+											"text": "Create an audit step: stage, Try, add"
 										},
 										{
 											"_type": "LabelView",
@@ -8016,9 +7537,9 @@
 											"parentStyle": true,
 											"left": 1495.5,
 											"top": 182,
-											"width": 424,
+											"width": 696.58544921875,
 											"height": 13,
-											"text": "{status=\"implemented\", flag=\"t3_sandbox_enabled\"}",
+											"text": "{status=\"implemented\", flag=\"t3_sandbox_enabled\", code=\"app/handlers/step_bar_handlers.py:define_step_bar_server\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -8400,6 +7921,7 @@
 							"lineStyle": 1,
 							"points": "95:337;1699:205",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGhy/IofWlL7n8="
 							},
@@ -8480,7 +8002,7 @@
 											"top": 284.5,
 											"width": 441,
 											"height": 13,
-											"text": "Remove an audit step: any step (D-0314)"
+											"text": "Remove an audit step at one place"
 										},
 										{
 											"_type": "LabelView",
@@ -8892,6 +8414,7 @@
 							"lineStyle": 1,
 							"points": "95:339;1699:298",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGhy/IpCWmkj+s="
 							},
@@ -9384,6 +8907,7 @@
 							"lineStyle": 1,
 							"points": "95:341;1699:390",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGhy/IqC2n9c9E="
 							},
@@ -9462,7 +8986,7 @@
 											"top": 504.5,
 											"width": 629,
 											"height": 13,
-											"text": "Add an audit step at a result table, no plot"
+											"text": "Show a table no plot reads, and audit it"
 										},
 										{
 											"_type": "LabelView",
@@ -9865,6 +9389,7 @@
 							"lineStyle": 1,
 							"points": "95:343;1795:481",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGiEzuueh08K/s="
 							},
@@ -10346,6 +9871,7 @@
 							"lineStyle": 1,
 							"points": "95:344;1828:571",
 							"showVisibility": true,
+							"showProperty": false,
 							"nameLabel": {
 								"$ref": "AAAAAAGiEzuufR16MwA="
 							},
@@ -10379,6 +9905,968 @@
 							},
 							"headQualifiersCompartment": {
 								"$ref": "AAAAAAGiEzuufR2Ev+8="
+							}
+						},
+						{
+							"_type": "UMLUseCaseView",
+							"_id": "AAAAAAGiNZuP4PcSbQw=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WHVNuzAN0="
+							},
+							"model": {
+								"$ref": "AAAAAAGiNZuP4PcQSEQ="
+							},
+							"subViews": [
+								{
+									"_type": "UMLNameCompartmentView",
+									"_id": "AAAAAAGiNZuP4PcTQ9c=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP4PcSbQw="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP4PcQSEQ="
+									},
+									"subViews": [
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZuP4PcUO/U=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZuP4PcTQ9c="
+											},
+											"visible": false,
+											"font": "Arial;13;0",
+											"parentStyle": true,
+											"height": 13
+										},
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZuP4PcVOJU=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZuP4PcTQ9c="
+											},
+											"font": "Arial;13;1",
+											"parentStyle": true,
+											"left": 1822.5,
+											"top": 677,
+											"width": 554,
+											"height": 13,
+											"text": "Read the audit log of the session"
+										},
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZuP4PcWaE8=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZuP4PcTQ9c="
+											},
+											"visible": false,
+											"font": "Arial;13;0",
+											"parentStyle": true,
+											"width": 77.27001953125,
+											"height": 13,
+											"text": "(from HOME)"
+										},
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZuP4PcXTkc=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZuP4PcTQ9c="
+											},
+											"font": "Arial;13;0",
+											"parentStyle": true,
+											"left": 1822.5,
+											"top": 692,
+											"width": 554,
+											"height": 13,
+											"text": "{status=\"implemented\", code=\"app/modules/audit_log.py:AuditLog\", flag=\"t3_sandbox_enabled\"}",
+											"horizontalAlignment": 1
+										}
+									],
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"left": 1817.5,
+									"top": 670,
+									"width": 565.66748046875,
+									"height": 40,
+									"stereotypeLabel": {
+										"$ref": "AAAAAAGiNZuP4PcUO/U="
+									},
+									"nameLabel": {
+										"$ref": "AAAAAAGiNZuP4PcVOJU="
+									},
+									"namespaceLabel": {
+										"$ref": "AAAAAAGiNZuP4PcWaE8="
+									},
+									"propertyLabel": {
+										"$ref": "AAAAAAGiNZuP4PcXTkc="
+									}
+								},
+								{
+									"_type": "UMLAttributeCompartmentView",
+									"_id": "AAAAAAGiNZuP4PcYXr4=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP4PcSbQw="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP4PcQSEQ="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLOperationCompartmentView",
+									"_id": "AAAAAAGiNZuP4PcZlKY=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP4PcSbQw="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP4PcQSEQ="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLReceptionCompartmentView",
+									"_id": "AAAAAAGiNZuP4PcaBcQ=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP4PcSbQw="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP4PcQSEQ="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLTemplateParameterCompartmentView",
+									"_id": "AAAAAAGiNZuP4PcbiAY=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP4PcSbQw="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP4PcQSEQ="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLExtensionPointCompartmentView",
+									"_id": "AAAAAAGiNZuP4PccWEs=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP4PcSbQw="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP4PcQSEQ="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								}
+							],
+							"font": "Arial;13;0",
+							"parentStyle": false,
+							"containerChangeable": true,
+							"left": 1700,
+							"top": 662,
+							"width": 799,
+							"height": 56,
+							"showProperty": false,
+							"nameCompartment": {
+								"$ref": "AAAAAAGiNZuP4PcTQ9c="
+							},
+							"suppressAttributes": true,
+							"suppressOperations": true,
+							"attributeCompartment": {
+								"$ref": "AAAAAAGiNZuP4PcYXr4="
+							},
+							"operationCompartment": {
+								"$ref": "AAAAAAGiNZuP4PcZlKY="
+							},
+							"receptionCompartment": {
+								"$ref": "AAAAAAGiNZuP4PcaBcQ="
+							},
+							"templateParameterCompartment": {
+								"$ref": "AAAAAAGiNZuP4PcbiAY="
+							},
+							"extensionPointCompartment": {
+								"$ref": "AAAAAAGiNZuP4PccWEs="
+							}
+						},
+						{
+							"_type": "UMLAssociationView",
+							"_id": "AAAAAAGiNZuP5fc7T6s=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WHVNuzAN0="
+							},
+							"model": {
+								"$ref": "AAAAAAGiNZuP5fc3m1g="
+							},
+							"subViews": [
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fc8cGY=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc3m1g="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1014,
+									"top": 482,
+									"height": 13,
+									"alpha": 1.5707963267948966,
+									"distance": 15,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"edgePosition": 1
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fc9IEE=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc3m1g="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1017,
+									"top": 467,
+									"height": 13,
+									"alpha": 1.5707963267948966,
+									"distance": 30,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"edgePosition": 1
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fc+ARI=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc3m1g="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1009,
+									"top": 511,
+									"height": 13,
+									"alpha": -1.5707963267948966,
+									"distance": 15,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"edgePosition": 1
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fc/+DU=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc4Q0w="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 123,
+									"top": 329,
+									"height": 13,
+									"alpha": 0.5235987755982988,
+									"distance": 30,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"edgePosition": 2
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fdAE58=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc4Q0w="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 127,
+									"top": 316,
+									"height": 13,
+									"alpha": 0.7853981633974483,
+									"distance": 40,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"edgePosition": 2
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fdBEgc=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc4Q0w="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 114,
+									"top": 355,
+									"height": 13,
+									"alpha": -0.5235987755982988,
+									"distance": 25,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"edgePosition": 2
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fdC36Y=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc5QPs="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1906,
+									"top": 635,
+									"height": 13,
+									"alpha": -0.5235987755982988,
+									"distance": 30,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									}
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fdDGQQ=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc5QPs="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1906,
+									"top": 622,
+									"height": 13,
+									"alpha": -0.7853981633974483,
+									"distance": 40,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									}
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP5fdEy/g=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc5QPs="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1906,
+									"top": 663,
+									"height": 13,
+									"alpha": 0.5235987755982988,
+									"distance": 25,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									}
+								},
+								{
+									"_type": "UMLQualifierCompartmentView",
+									"_id": "AAAAAAGiNZuP5fdFT6k=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc4Q0w="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLQualifierCompartmentView",
+									"_id": "AAAAAAGiNZuP5fdG8XE=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP5fc7T6s="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP5fc5QPs="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								}
+							],
+							"font": "Arial;13;0",
+							"parentStyle": false,
+							"head": {
+								"$ref": "AAAAAAGiNZuP4PcSbQw="
+							},
+							"tail": {
+								"$ref": "AAAAAAGht1WHidu4sEE="
+							},
+							"lineStyle": 1,
+							"points": "95:346;1930:661",
+							"showVisibility": true,
+							"showProperty": false,
+							"nameLabel": {
+								"$ref": "AAAAAAGiNZuP5fc8cGY="
+							},
+							"stereotypeLabel": {
+								"$ref": "AAAAAAGiNZuP5fc9IEE="
+							},
+							"propertyLabel": {
+								"$ref": "AAAAAAGiNZuP5fc+ARI="
+							},
+							"showEndOrder": "hide",
+							"tailRoleNameLabel": {
+								"$ref": "AAAAAAGiNZuP5fc/+DU="
+							},
+							"tailPropertyLabel": {
+								"$ref": "AAAAAAGiNZuP5fdAE58="
+							},
+							"tailMultiplicityLabel": {
+								"$ref": "AAAAAAGiNZuP5fdBEgc="
+							},
+							"headRoleNameLabel": {
+								"$ref": "AAAAAAGiNZuP5fdC36Y="
+							},
+							"headPropertyLabel": {
+								"$ref": "AAAAAAGiNZuP5fdDGQQ="
+							},
+							"headMultiplicityLabel": {
+								"$ref": "AAAAAAGiNZuP5fdEy/g="
+							},
+							"tailQualifiersCompartment": {
+								"$ref": "AAAAAAGiNZuP5fdFT6k="
+							},
+							"headQualifiersCompartment": {
+								"$ref": "AAAAAAGiNZuP5fdG8XE="
+							}
+						},
+						{
+							"_type": "UMLUseCaseView",
+							"_id": "AAAAAAGiNZuP6vdXKLY=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WHVNuzAN0="
+							},
+							"model": {
+								"$ref": "AAAAAAGiNZuP6vdVNoM="
+							},
+							"subViews": [
+								{
+									"_type": "UMLNameCompartmentView",
+									"_id": "AAAAAAGiNZuP6vdYshw=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP6vdXKLY="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP6vdVNoM="
+									},
+									"subViews": [
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZuP6vdZkHA=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZuP6vdYshw="
+											},
+											"visible": false,
+											"font": "Arial;13;0",
+											"parentStyle": true,
+											"height": 13
+										},
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZuP6vdaoyE=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZuP6vdYshw="
+											},
+											"font": "Arial;13;1",
+											"parentStyle": true,
+											"left": 1122.5,
+											"top": 575,
+											"width": 315,
+											"height": 13,
+											"text": "Fix the seed of a random plot (Reshuffle)"
+										},
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZuP6vdb/MU=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZuP6vdYshw="
+											},
+											"visible": false,
+											"font": "Arial;13;0",
+											"parentStyle": true,
+											"width": 77.27001953125,
+											"height": 13,
+											"text": "(from HOME)"
+										},
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZuP6vdcHN4=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZuP6vdYshw="
+											},
+											"font": "Arial;13;0",
+											"parentStyle": true,
+											"left": 1122.5,
+											"top": 590,
+											"width": 315,
+											"height": 13,
+											"text": "{status=\"implemented\", flag=\"t3_sandbox_enabled\"}",
+											"horizontalAlignment": 1
+										}
+									],
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"left": 1117.5,
+									"top": 568,
+									"width": 325,
+									"height": 40,
+									"stereotypeLabel": {
+										"$ref": "AAAAAAGiNZuP6vdZkHA="
+									},
+									"nameLabel": {
+										"$ref": "AAAAAAGiNZuP6vdaoyE="
+									},
+									"namespaceLabel": {
+										"$ref": "AAAAAAGiNZuP6vdb/MU="
+									},
+									"propertyLabel": {
+										"$ref": "AAAAAAGiNZuP6vdcHN4="
+									}
+								},
+								{
+									"_type": "UMLAttributeCompartmentView",
+									"_id": "AAAAAAGiNZuP6vdd4+k=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP6vdXKLY="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP6vdVNoM="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLOperationCompartmentView",
+									"_id": "AAAAAAGiNZuP6vdeA8s=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP6vdXKLY="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP6vdVNoM="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLReceptionCompartmentView",
+									"_id": "AAAAAAGiNZuP6vdfQJI=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP6vdXKLY="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP6vdVNoM="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLTemplateParameterCompartmentView",
+									"_id": "AAAAAAGiNZuP6/dgIqI=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP6vdXKLY="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP6vdVNoM="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLExtensionPointCompartmentView",
+									"_id": "AAAAAAGiNZuP6/dhk1U=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP6vdXKLY="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP6vdVNoM="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								}
+							],
+							"font": "Arial;13;0",
+							"parentStyle": false,
+							"containerChangeable": true,
+							"left": 1050,
+							"top": 560,
+							"width": 460,
+							"height": 56,
+							"showProperty": false,
+							"nameCompartment": {
+								"$ref": "AAAAAAGiNZuP6vdYshw="
+							},
+							"suppressAttributes": true,
+							"suppressOperations": true,
+							"attributeCompartment": {
+								"$ref": "AAAAAAGiNZuP6vdd4+k="
+							},
+							"operationCompartment": {
+								"$ref": "AAAAAAGiNZuP6vdeA8s="
+							},
+							"receptionCompartment": {
+								"$ref": "AAAAAAGiNZuP6vdfQJI="
+							},
+							"templateParameterCompartment": {
+								"$ref": "AAAAAAGiNZuP6/dgIqI="
+							},
+							"extensionPointCompartment": {
+								"$ref": "AAAAAAGiNZuP6/dhk1U="
+							}
+						},
+						{
+							"_type": "UMLAssociationView",
+							"_id": "AAAAAAGiNZuP7/d99C4=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WHVNuzAN0="
+							},
+							"model": {
+								"$ref": "AAAAAAGiNZuP7vd5Irs="
+							},
+							"subViews": [
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/d+Cf8=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7vd5Irs="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 618,
+									"top": 432,
+									"height": 13,
+									"alpha": 1.5707963267948966,
+									"distance": 15,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"edgePosition": 1
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/d/59g=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7vd5Irs="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 621,
+									"top": 417,
+									"height": 13,
+									"alpha": 1.5707963267948966,
+									"distance": 30,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"edgePosition": 1
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/eAICI=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7vd5Irs="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 613,
+									"top": 461,
+									"height": 13,
+									"alpha": -1.5707963267948966,
+									"distance": 15,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"edgePosition": 1
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/eBMnY=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7/d6zvc="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 123,
+									"top": 331,
+									"height": 13,
+									"alpha": 0.5235987755982988,
+									"distance": 30,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"edgePosition": 2
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/eCnpY=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7/d6zvc="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 128,
+									"top": 318,
+									"height": 13,
+									"alpha": 0.7853981633974483,
+									"distance": 40,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"edgePosition": 2
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/eDOIY=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7/d6zvc="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 113,
+									"top": 357,
+									"height": 13,
+									"alpha": -0.5235987755982988,
+									"distance": 25,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"edgePosition": 2
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/eEPy8=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7/d79Uc="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1115,
+									"top": 533,
+									"height": 13,
+									"alpha": -0.5235987755982988,
+									"distance": 30,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									}
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/eFIPo=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7/d79Uc="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1115,
+									"top": 519,
+									"height": 13,
+									"alpha": -0.7853981633974483,
+									"distance": 40,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									}
+								},
+								{
+									"_type": "EdgeLabelView",
+									"_id": "AAAAAAGiNZuP7/eGX8g=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7/d79Uc="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"left": 1114,
+									"top": 560,
+									"height": 13,
+									"alpha": 0.5235987755982988,
+									"distance": 25,
+									"hostEdge": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									}
+								},
+								{
+									"_type": "UMLQualifierCompartmentView",
+									"_id": "AAAAAAGiNZuP7/eHIqw=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7/d6zvc="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								},
+								{
+									"_type": "UMLQualifierCompartmentView",
+									"_id": "AAAAAAGiNZuP7/eINeQ=",
+									"_parent": {
+										"$ref": "AAAAAAGiNZuP7/d99C4="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZuP7/d79Uc="
+									},
+									"visible": false,
+									"font": "Arial;13;0",
+									"parentStyle": true,
+									"width": 10,
+									"height": 10
+								}
+							],
+							"font": "Arial;13;0",
+							"parentStyle": false,
+							"head": {
+								"$ref": "AAAAAAGiNZuP6vdXKLY="
+							},
+							"tail": {
+								"$ref": "AAAAAAGht1WHidu4sEE="
+							},
+							"lineStyle": 1,
+							"points": "95:347;1138:559",
+							"showVisibility": true,
+							"showProperty": false,
+							"nameLabel": {
+								"$ref": "AAAAAAGiNZuP7/d+Cf8="
+							},
+							"stereotypeLabel": {
+								"$ref": "AAAAAAGiNZuP7/d/59g="
+							},
+							"propertyLabel": {
+								"$ref": "AAAAAAGiNZuP7/eAICI="
+							},
+							"showEndOrder": "hide",
+							"tailRoleNameLabel": {
+								"$ref": "AAAAAAGiNZuP7/eBMnY="
+							},
+							"tailPropertyLabel": {
+								"$ref": "AAAAAAGiNZuP7/eCnpY="
+							},
+							"tailMultiplicityLabel": {
+								"$ref": "AAAAAAGiNZuP7/eDOIY="
+							},
+							"headRoleNameLabel": {
+								"$ref": "AAAAAAGiNZuP7/eEPy8="
+							},
+							"headPropertyLabel": {
+								"$ref": "AAAAAAGiNZuP7/eFIPo="
+							},
+							"headMultiplicityLabel": {
+								"$ref": "AAAAAAGiNZuP7/eGX8g="
+							},
+							"tailQualifiersCompartment": {
+								"$ref": "AAAAAAGiNZuP7/eHIqw="
+							},
+							"headQualifiersCompartment": {
+								"$ref": "AAAAAAGiNZuP7/eINeQ="
 							}
 						}
 					]
@@ -10771,33 +11259,6 @@
 						},
 						{
 							"_type": "UMLAssociation",
-							"_id": "AAAAAAGht1WRzfSDPH0=",
-							"_parent": {
-								"$ref": "AAAAAAGht1WHidu2lUQ="
-							},
-							"end1": {
-								"_type": "UMLAssociationEnd",
-								"_id": "AAAAAAGht1WRzfSEmiw=",
-								"_parent": {
-									"$ref": "AAAAAAGht1WRzfSDPH0="
-								},
-								"reference": {
-									"$ref": "AAAAAAGht1WHidu2lUQ="
-								}
-							},
-							"end2": {
-								"_type": "UMLAssociationEnd",
-								"_id": "AAAAAAGht1WRzfSFXz0=",
-								"_parent": {
-									"$ref": "AAAAAAGht1WRzfSDPH0="
-								},
-								"reference": {
-									"$ref": "AAAAAAGht1WQifKCsd0="
-								}
-							}
-						},
-						{
-							"_type": "UMLAssociation",
 							"_id": "AAAAAAGhy/InnWjt+QA=",
 							"_parent": {
 								"$ref": "AAAAAAGht1WHidu2lUQ="
@@ -10957,6 +11418,60 @@
 									"$ref": "AAAAAAGiEzuuex1V+9E="
 								}
 							}
+						},
+						{
+							"_type": "UMLAssociation",
+							"_id": "AAAAAAGiNZuP5fc3m1g=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WHidu2lUQ="
+							},
+							"end1": {
+								"_type": "UMLAssociationEnd",
+								"_id": "AAAAAAGiNZuP5fc4Q0w=",
+								"_parent": {
+									"$ref": "AAAAAAGiNZuP5fc3m1g="
+								},
+								"reference": {
+									"$ref": "AAAAAAGht1WHidu2lUQ="
+								}
+							},
+							"end2": {
+								"_type": "UMLAssociationEnd",
+								"_id": "AAAAAAGiNZuP5fc5QPs=",
+								"_parent": {
+									"$ref": "AAAAAAGiNZuP5fc3m1g="
+								},
+								"reference": {
+									"$ref": "AAAAAAGiNZuP4PcQSEQ="
+								}
+							}
+						},
+						{
+							"_type": "UMLAssociation",
+							"_id": "AAAAAAGiNZuP7vd5Irs=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WHidu2lUQ="
+							},
+							"end1": {
+								"_type": "UMLAssociationEnd",
+								"_id": "AAAAAAGiNZuP7/d6zvc=",
+								"_parent": {
+									"$ref": "AAAAAAGiNZuP7vd5Irs="
+								},
+								"reference": {
+									"$ref": "AAAAAAGht1WHidu2lUQ="
+								}
+							},
+							"end2": {
+								"_type": "UMLAssociationEnd",
+								"_id": "AAAAAAGiNZuP7/d79Uc=",
+								"_parent": {
+									"$ref": "AAAAAAGiNZuP7vd5Irs="
+								},
+								"reference": {
+									"$ref": "AAAAAAGiNZuP6vdVNoM="
+								}
+							}
 						}
 					]
 				},
@@ -10967,6 +11482,7 @@
 						"$ref": "AAAAAAGht1V6z9k+p4w="
 					},
 					"name": "Open a data analysis recipe",
+					"documentation": "Choose a recipe in the selector; its first entry is the empty choice. A recipe with a bug is not listed; a missing or wrong data file is named and never removes the recipe (ADR-107).",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -10977,6 +11493,16 @@
 							"name": "status",
 							"kind": "string",
 							"value": "implemented"
+						},
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZt/ZfcNLfM=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WHpNvfgB0="
+							},
+							"name": "adr",
+							"kind": "string",
+							"value": "ADR-107"
 						}
 					],
 					"stereotype": "data_analysis_recipe_selector.visible"
@@ -11133,8 +11659,8 @@
 					"_parent": {
 						"$ref": "AAAAAAGht1V6z9k+p4w="
 					},
-					"name": "Send a filter or drop to audit, with a reason",
-					"documentation": "Original box text:\nSend a filter or drop to audit, at a place, with a reason",
+					"name": "Try a step at the places chosen",
+					"documentation": "Stage a condition (Filters panel) or a column drop (column chooser), then press Try in the step bar. The effect at each place is computed as a trial: nothing is applied, saved or exported (FLOW-1, D-0656).",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -11155,6 +11681,16 @@
 							"name": "flag",
 							"kind": "string",
 							"value": "t3_sandbox_enabled"
+						},
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZt/YPbsUxs=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WLMeKg8Qo="
+							},
+							"name": "code",
+							"kind": "string",
+							"value": "app/handlers/trial_handlers.py:define_trial_server"
 						}
 					],
 					"stereotype": "t3_sandbox_enabled"
@@ -11165,7 +11701,8 @@
 					"_parent": {
 						"$ref": "AAAAAAGht1V6z9k+p4w="
 					},
-					"name": "Apply audit steps, each with a reason",
+					"name": "Confirm and add a step, one place at a time",
+					"documentation": "One reason for the decision; the button Confirm and add writes the step at that place and records User verified (D-0782). Needs a reason.",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -11186,6 +11723,16 @@
 							"name": "flag",
 							"kind": "string",
 							"value": "t3_sandbox_enabled"
+						},
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZt/Yfbz1bI=",
+							"_parent": {
+								"$ref": "AAAAAAGht1WL0ORmNo8="
+							},
+							"name": "code",
+							"kind": "string",
+							"value": "app/modules/audit_add.py:can_add"
 						}
 					],
 					"stereotype": "t3_sandbox_enabled"
@@ -11196,7 +11743,8 @@
 					"_parent": {
 						"$ref": "AAAAAAGht1V6z9k+p4w="
 					},
-					"name": "Export a bundle: Global, group or plot",
+					"name": "Export a bundle of all the plots",
+					"documentation": "Every export holds all the plots of the recipe; there is no choice of group or plot (D-0292). The audit log is in every bundle (D-0478).",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -11335,37 +11883,6 @@
 					]
 				},
 				{
-					"_type": "UMLUseCase",
-					"_id": "AAAAAAGht1WQifKCsd0=",
-					"_parent": {
-						"$ref": "AAAAAAGht1V6z9k+p4w="
-					},
-					"name": "Change plot style",
-					"tags": [
-						{
-							"_type": "Tag",
-							"_id": "AAAAAAGht1WQ3fOBMxU=",
-							"_parent": {
-								"$ref": "AAAAAAGht1WQifKCsd0="
-							},
-							"name": "status",
-							"kind": "string",
-							"value": "planned"
-						},
-						{
-							"_type": "Tag",
-							"_id": "AAAAAAGht1WRn/QCblQ=",
-							"_parent": {
-								"$ref": "AAAAAAGht1WQifKCsd0="
-							},
-							"name": "flag",
-							"kind": "string",
-							"value": "t3_sandbox_enabled"
-						}
-					],
-					"stereotype": "t3_sandbox_enabled"
-				},
-				{
 					"_type": "WFWireframe",
 					"_id": "AAAAAAGht1l62kunOxA=",
 					"_parent": {
@@ -11379,7 +11896,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1V6z9k+p4w="
 							},
-							"name": "UI-HOME The screen as built today (before the audit redesign)",
+							"name": "UI-HOME The screen as built today",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -11434,9 +11951,6 @@
 											"$ref": "AAAAAAGht1mDSEwond8="
 										},
 										{
-											"$ref": "AAAAAAGht1mD5EwzArk="
-										},
-										{
 											"$ref": "AAAAAAGht1mEeUw+Lwc="
 										},
 										{
@@ -11449,13 +11963,7 @@
 											"$ref": "AAAAAAGht1mGq0xfdKQ="
 										},
 										{
-											"$ref": "AAAAAAGht1mHeExt23s="
-										},
-										{
 											"$ref": "AAAAAAGht1mIS0x7WFY="
-										},
-										{
-											"$ref": "AAAAAAGht1mI5kyGNU0="
 										}
 									],
 									"font": "Arial;13;0",
@@ -11463,7 +11971,7 @@
 									"left": 10,
 									"top": 10,
 									"width": 1500,
-									"height": 1020
+									"height": 1060
 								},
 								{
 									"_type": "WFPanelView",
@@ -11677,11 +12185,6 @@
 									"containerView": {
 										"$ref": "AAAAAAGht1l7nEuuuO8="
 									},
-									"containedViews": [
-										{
-											"$ref": "AAAAAAGht1xUxXzESAU="
-										}
-									],
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
@@ -11711,34 +12214,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 160,
+									"top": 650,
 									"width": 810,
-									"height": 45
-								},
-								{
-									"_type": "WFPanelView",
-									"_id": "AAAAAAGht1mD5EwzArk=",
-									"_parent": {
-										"$ref": "AAAAAAGht1l62kuo/R0="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1mD5Ewx6Go="
-									},
-									"containerView": {
-										"$ref": "AAAAAAGht1l7nEuuuO8="
-									},
-									"containedViews": [
-										{
-											"$ref": "AAAAAAGht1xVY3zUQE4="
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 350,
-									"top": 215,
-									"width": 810,
-									"height": 45
+									"height": 35
 								},
 								{
 									"_type": "WFPanelView",
@@ -11761,7 +12239,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 265,
+									"top": 165,
 									"width": 810,
 									"height": 45
 								},
@@ -11786,9 +12264,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 315,
+									"top": 220,
 									"width": 810,
-									"height": 330
+									"height": 420
 								},
 								{
 									"_type": "WFPanelView",
@@ -11811,7 +12289,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 655,
+									"top": 695,
 									"width": 810,
 									"height": 340
 								},
@@ -11842,31 +12320,6 @@
 								},
 								{
 									"_type": "WFPanelView",
-									"_id": "AAAAAAGht1mHeExt23s=",
-									"_parent": {
-										"$ref": "AAAAAAGht1l62kuo/R0="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1mHeExrXMo="
-									},
-									"containerView": {
-										"$ref": "AAAAAAGht1l7nEuuuO8="
-									},
-									"containedViews": [
-										{
-											"$ref": "AAAAAAGht1xXKnz8/7M="
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 1170,
-									"top": 490,
-									"width": 330,
-									"height": 50
-								},
-								{
-									"_type": "WFPanelView",
 									"_id": "AAAAAAGht1mIS0x7WFY=",
 									"_parent": {
 										"$ref": "AAAAAAGht1l62kuo/R0="
@@ -11889,32 +12342,6 @@
 									"top": 130,
 									"width": 320,
 									"height": 40
-								},
-								{
-									"_type": "WFPanelView",
-									"_id": "AAAAAAGht1mI5kyGNU0=",
-									"_parent": {
-										"$ref": "AAAAAAGht1l62kuo/R0="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1mI5kyE6zo="
-									},
-									"containerView": {
-										"$ref": "AAAAAAGht1l7nEuuuO8="
-									},
-									"containedViews": [
-										{
-											"$ref": "AAAAAAGht1xXtH0MOZc="
-										}
-									],
-									"fillColor": "$gray6",
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 1170,
-									"top": 620,
-									"width": 330,
-									"height": 70
 								},
 								{
 									"_type": "WFTextView",
@@ -12061,7 +12488,7 @@
 											"top": 316,
 											"width": 308,
 											"height": 13,
-											"text": "Filters: form, Add row, Apply, Send to Audit",
+											"text": "Filters: form, + Add, Apply, Reset",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -12225,7 +12652,7 @@
 											"top": 56,
 											"width": 798,
 											"height": 13,
-											"text": "Title banner: info.ui_label or file name",
+											"text": "Title banner: recipe name; mode control at right",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -12242,47 +12669,6 @@
 									"height": 38,
 									"nameLabel": {
 										"$ref": "AAAAAAGht1xUdHy9Bok="
-									}
-								},
-								{
-									"_type": "WFTextView",
-									"_id": "AAAAAAGht1xUxXzESAU=",
-									"_parent": {
-										"$ref": "AAAAAAGht1l62kuo/R0="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1xUxHzCttw="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGht1xUxXzFXVs=",
-											"_parent": {
-												"$ref": "AAAAAAGht1xUxXzESAU="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 356,
-											"top": 116,
-											"width": 798,
-											"height": 13,
-											"text": "Mode: Exploration | Audit (home_mode)",
-											"horizontalAlignment": 0,
-											"wordWrap": true
-										}
-									],
-									"containerView": {
-										"$ref": "AAAAAAGht1mCs0wds0g="
-									},
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 356,
-									"top": 116,
-									"width": 798,
-									"height": 33,
-									"nameLabel": {
-										"$ref": "AAAAAAGht1xUxXzFXVs="
 									}
 								},
 								{
@@ -12304,7 +12690,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 166,
+											"top": 656,
 											"width": 798,
 											"height": 13,
 											"text": "Table to view: Source | T1 | T2 | T3",
@@ -12319,52 +12705,11 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 166,
+									"top": 656,
 									"width": 798,
-									"height": 33,
+									"height": 23,
 									"nameLabel": {
 										"$ref": "AAAAAAGht1xVFHzNwE8="
-									}
-								},
-								{
-									"_type": "WFTextView",
-									"_id": "AAAAAAGht1xVY3zUQE4=",
-									"_parent": {
-										"$ref": "AAAAAAGht1l62kuo/R0="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1xVY3zS1WQ="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGht1xVY3zVTFU=",
-											"_parent": {
-												"$ref": "AAAAAAGht1xVY3zUQE4="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 356,
-											"top": 221,
-											"width": 798,
-											"height": 13,
-											"text": "Group tabs from analysis_groups",
-											"horizontalAlignment": 0,
-											"wordWrap": true
-										}
-									],
-									"containerView": {
-										"$ref": "AAAAAAGht1mD5EwzArk="
-									},
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 356,
-									"top": 221,
-									"width": 798,
-									"height": 33,
-									"nameLabel": {
-										"$ref": "AAAAAAGht1xVY3zVTFU="
 									}
 								},
 								{
@@ -12386,7 +12731,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 271,
+											"top": 171,
 											"width": 798,
 											"height": 13,
 											"text": "Plot tabs of the group",
@@ -12401,7 +12746,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 271,
+									"top": 171,
 									"width": 798,
 									"height": 33,
 									"nameLabel": {
@@ -12427,7 +12772,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 321,
+											"top": 226,
 											"width": 798,
 											"height": 13,
 											"text": "Plot: badge, Reshuffle when jitter unpinned",
@@ -12442,9 +12787,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 321,
+									"top": 226,
 									"width": 798,
-									"height": 318,
+									"height": 408,
 									"nameLabel": {
 										"$ref": "AAAAAAGht1xWYHzlTQo="
 									}
@@ -12468,7 +12813,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 661,
+											"top": 701,
 											"width": 798,
 											"height": 13,
 											"text": "Data preview: 100 rows, column selector",
@@ -12483,7 +12828,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 661,
+									"top": 701,
 									"width": 798,
 									"height": 328,
 									"nameLabel": {
@@ -12512,7 +12857,7 @@
 											"top": 56,
 											"width": 318,
 											"height": 13,
-											"text": "Pipeline Audit: steps of the open plot",
+											"text": "Pipeline Audit: empty in Exploration, opens in Audit",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -12529,47 +12874,6 @@
 									"height": 418,
 									"nameLabel": {
 										"$ref": "AAAAAAGht1xW6nz1iTg="
-									}
-								},
-								{
-									"_type": "WFTextView",
-									"_id": "AAAAAAGht1xXKnz8/7M=",
-									"_parent": {
-										"$ref": "AAAAAAGht1l62kuo/R0="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1xXKnz6GDc="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGht1xXKnz9RoM=",
-											"_parent": {
-												"$ref": "AAAAAAGht1xXKnz8/7M="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 1176,
-											"top": 496,
-											"width": 318,
-											"height": 13,
-											"text": "Apply",
-											"horizontalAlignment": 0,
-											"wordWrap": true
-										}
-									],
-									"containerView": {
-										"$ref": "AAAAAAGht1mHeExt23s="
-									},
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 1176,
-									"top": 496,
-									"width": 318,
-									"height": 38,
-									"nameLabel": {
-										"$ref": "AAAAAAGht1xXKnz9RoM="
 									}
 								},
 								{
@@ -12611,47 +12915,6 @@
 									"height": 28,
 									"nameLabel": {
 										"$ref": "AAAAAAGht1xXbn0F+6A="
-									}
-								},
-								{
-									"_type": "WFTextView",
-									"_id": "AAAAAAGht1xXtH0MOZc=",
-									"_parent": {
-										"$ref": "AAAAAAGht1l62kuo/R0="
-									},
-									"model": {
-										"$ref": "AAAAAAGht1xXtH0Kvy4="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGht1xXtH0NHu0=",
-											"_parent": {
-												"$ref": "AAAAAAGht1xXtH0MOZc="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 1176,
-											"top": 626,
-											"width": 318,
-											"height": 13,
-											"text": "Plot Style: not shown today",
-											"horizontalAlignment": 0,
-											"wordWrap": true
-										}
-									],
-									"containerView": {
-										"$ref": "AAAAAAGht1mI5kyGNU0="
-									},
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 1176,
-									"top": 626,
-									"width": 318,
-									"height": 58,
-									"nameLabel": {
-										"$ref": "AAAAAAGht1xXtH0NHu0="
 									}
 								},
 								{
@@ -12713,6 +12976,38 @@
 									"height": 58,
 									"nameLabel": {
 										"$ref": "AAAAAAGhuxDA//OeYgo="
+									}
+								},
+								{
+									"_type": "WFTextView",
+									"_id": "AAAAAAGiNZz1K/rMjtQ=",
+									"_parent": {
+										"$ref": "AAAAAAGht1l62kuo/R0="
+									},
+									"model": {
+										"$ref": "AAAAAAGiNZz1KvrKnGg="
+									},
+									"subViews": [
+										{
+											"_type": "LabelView",
+											"_id": "AAAAAAGiNZz1K/rN4f0=",
+											"_parent": {
+												"$ref": "AAAAAAGiNZz1K/rMjtQ="
+											},
+											"font": "Arial;13;0",
+											"parentStyle": true,
+											"horizontalAlignment": 0
+										}
+									],
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"containerChangeable": true,
+									"left": 356,
+									"top": 116,
+									"width": 798,
+									"height": 33,
+									"nameLabel": {
+										"$ref": "AAAAAAGiNZz1K/rN4f0="
 									}
 								}
 							]
@@ -12889,7 +13184,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Filters: form, Add row, Apply, Send to Audit",
+							"name": "Filters: form, + Add, Apply, Reset",
 							"documentation": "Original box text:\nFilters: column, operator, value; Add row, Apply, Send to Audit, Reset",
 							"tags": [
 								{
@@ -12910,7 +13205,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/handlers/filter_and_audit_handlers.py:sidebar_filters"
+									"value": "app/handlers/filter_and_audit_handlers.py:define_filter_audit_server"
 								},
 								{
 									"_type": "Tag",
@@ -13112,7 +13407,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Title banner: info.ui_label or file name",
+							"name": "Title banner: recipe name, mode control",
 							"documentation": "Original box text:\nTitle banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name",
 							"tags": [
 								{
@@ -13133,7 +13428,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/handlers/home_theater.py:dynamic_tabs"
+									"value": "app/handlers/home_theater.py:home_mode_row_ui"
 								}
 							]
 						},
@@ -13143,7 +13438,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Mode: Exploration | Audit (home_mode)",
+							"name": "Group tabs from analysis_groups",
 							"documentation": "Original box text:\nMode: Exploration | Audit (home_mode; the switch needs t3_sandbox_enabled)",
 							"tags": [
 								{
@@ -13165,6 +13460,16 @@
 									"name": "flag",
 									"kind": "string",
 									"value": "interactivity_enabled"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZzbmPpUs4k=",
+									"_parent": {
+										"$ref": "AAAAAAGht1mCs0wbpVo="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/home_theater.py:dynamic_tabs"
 								}
 							]
 						},
@@ -13196,36 +13501,16 @@
 									"name": "flag",
 									"kind": "string",
 									"value": "interactivity_enabled"
-								}
-							]
-						},
-						{
-							"_type": "WFPanel",
-							"_id": "AAAAAAGht1mD5Ewx6Go=",
-							"_parent": {
-								"$ref": "AAAAAAGht1l62kunOxA="
-							},
-							"name": "Group tabs from analysis_groups",
-							"tags": [
-								{
-									"_type": "Tag",
-									"_id": "AAAAAAGht1mEGEw2CUE=",
-									"_parent": {
-										"$ref": "AAAAAAGht1mD5Ewx6Go="
-									},
-									"name": "status",
-									"kind": "string",
-									"value": "implemented"
 								},
 								{
 									"_type": "Tag",
-									"_id": "AAAAAAGht1mESUw5cQ0=",
+									"_id": "AAAAAAGiNZzb9/qVelc=",
 									"_parent": {
-										"$ref": "AAAAAAGht1mD5Ewx6Go="
+										"$ref": "AAAAAAGht1mDSEwmH2I="
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/handlers/home_theater.py:dynamic_tabs"
+									"value": "app/handlers/home_theater.py:data_strip_ui"
 								}
 							]
 						},
@@ -13327,7 +13612,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Pipeline Audit: steps of the open plot",
+							"name": "Pipeline Audit: opens in Audit mode",
 							"documentation": "Original box text:\nPipeline Audit: Tier 2 steps, audit steps of the open plot, reason of each",
 							"tags": [
 								{
@@ -13348,53 +13633,13 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/handlers/audit_stack.py:audit_nodes_tier3"
+									"value": "app/handlers/audit_stack.py:define_server"
 								},
 								{
 									"_type": "Tag",
 									"_id": "AAAAAAGht1mHRUxo7IU=",
 									"_parent": {
 										"$ref": "AAAAAAGht1mGq0xdXDc="
-									},
-									"name": "flag",
-									"kind": "string",
-									"value": "t3_sandbox_enabled"
-								}
-							]
-						},
-						{
-							"_type": "WFPanel",
-							"_id": "AAAAAAGht1mHeExrXMo=",
-							"_parent": {
-								"$ref": "AAAAAAGht1l62kunOxA="
-							},
-							"name": "Apply",
-							"tags": [
-								{
-									"_type": "Tag",
-									"_id": "AAAAAAGht1mHq0xwEtU=",
-									"_parent": {
-										"$ref": "AAAAAAGht1mHeExrXMo="
-									},
-									"name": "status",
-									"kind": "string",
-									"value": "implemented"
-								},
-								{
-									"_type": "Tag",
-									"_id": "AAAAAAGht1mH40xzMtA=",
-									"_parent": {
-										"$ref": "AAAAAAGht1mHeExrXMo="
-									},
-									"name": "code",
-									"kind": "string",
-									"value": "app/handlers/audit_stack.py:btn_apply_ui"
-								},
-								{
-									"_type": "Tag",
-									"_id": "AAAAAAGht1mIGEx2GBM=",
-									"_parent": {
-										"$ref": "AAAAAAGht1mHeExrXMo="
 									},
 									"name": "flag",
 									"kind": "string",
@@ -13433,36 +13678,6 @@
 							]
 						},
 						{
-							"_type": "WFPanel",
-							"_id": "AAAAAAGht1mI5kyE6zo=",
-							"_parent": {
-								"$ref": "AAAAAAGht1l62kunOxA="
-							},
-							"name": "Plot Style: not shown today",
-							"tags": [
-								{
-									"_type": "Tag",
-									"_id": "AAAAAAGht1mJGUyJEtQ=",
-									"_parent": {
-										"$ref": "AAAAAAGht1mI5kyE6zo="
-									},
-									"name": "status",
-									"kind": "string",
-									"value": "planned"
-								},
-								{
-									"_type": "Tag",
-									"_id": "AAAAAAGht1mJTkyMwPY=",
-									"_parent": {
-										"$ref": "AAAAAAGht1mI5kyE6zo="
-									},
-									"name": "code",
-									"kind": "string",
-									"value": "app/handlers/audit_stack.py:aesthetic_style_panel_ui"
-								}
-							]
-						},
-						{
 							"_type": "WFText",
 							"_id": "AAAAAAGht1xSdnyCCbY=",
 							"_parent": {
@@ -13494,7 +13709,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Filters: form, Add row, Apply, Send to Audit",
+							"name": "Filters: form, + Add, Apply, Reset",
 							"documentation": "Original box text:\nFilters: column, operator, value; Add row, Apply, Send to Audit, Reset"
 						},
 						{
@@ -13529,17 +13744,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Title banner: info.ui_label or file name",
+							"name": "Title banner: recipe name, mode control",
 							"documentation": "Original box text:\nTitle banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name"
-						},
-						{
-							"_type": "WFText",
-							"_id": "AAAAAAGht1xUxHzCttw=",
-							"_parent": {
-								"$ref": "AAAAAAGht1l62kunOxA="
-							},
-							"name": "Mode: Exploration | Audit (home_mode)",
-							"documentation": "Original box text:\nMode: Exploration | Audit (home_mode; the switch needs t3_sandbox_enabled)"
 						},
 						{
 							"_type": "WFText",
@@ -13590,16 +13796,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Pipeline Audit: steps of the open plot",
+							"name": "Pipeline Audit: opens in Audit mode",
 							"documentation": "Original box text:\nPipeline Audit: Tier 2 steps, audit steps of the open plot, reason of each"
-						},
-						{
-							"_type": "WFText",
-							"_id": "AAAAAAGht1xXKnz6GDc=",
-							"_parent": {
-								"$ref": "AAAAAAGht1l62kunOxA="
-							},
-							"name": "Apply"
 						},
 						{
 							"_type": "WFText",
@@ -13611,11 +13809,11 @@
 						},
 						{
 							"_type": "WFText",
-							"_id": "AAAAAAGht1xXtH0Kvy4=",
+							"_id": "AAAAAAGiNZz1KvrKnGg=",
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Plot Style: not shown today"
+							"name": "Group tabs from analysis_groups"
 						}
 					]
 				},
@@ -18115,7 +18313,7 @@
 											"top": 494,
 											"width": 240,
 											"height": 13,
-											"text": "PLACE T3:<plot>: the tier 3 of one plot",
+											"text": "PLACE T3:<plot> Result data of one plot",
 											"wordWrap": true
 										}
 									],
@@ -19215,7 +19413,7 @@
 											"top": 45,
 											"width": 260,
 											"height": 13,
-											"text": "AUDIT MODE: audit T3 of the selected plot",
+											"text": "AUDIT MODE: Result data (T3) of open plot",
 											"wordWrap": true
 										}
 									],
@@ -26440,7 +26638,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "UI-HOME-EXPLORATION The screen with audit mode off (target)",
+							"name": "UI-HOME-EXPLORATION The screen with audit mode off",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -26468,7 +26666,7 @@
 									"left": 10,
 									"top": 10,
 									"width": 1500,
-									"height": 1020
+									"height": 1060
 								},
 								{
 									"_type": "WFPanelView",
@@ -26767,7 +26965,7 @@
 											"top": 316,
 											"width": 308,
 											"height": 13,
-											"text": "Filters: shared form; Add to preview, Reset",
+											"text": "Filters: form, + Add, Apply, Reset",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27082,7 +27280,7 @@
 											"top": 56,
 											"width": 798,
 											"height": 13,
-											"text": "Title banner: info.ui_label or file name",
+											"text": "Title banner: recipe name; mode control at right",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27096,7 +27294,7 @@
 									"left": 356,
 									"top": 56,
 									"width": 798,
-									"height": 52,
+									"height": 38,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9T63GUdaEY="
 									}
@@ -27120,9 +27318,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 110,
+									"top": 650,
 									"width": 810,
-									"height": 45
+									"height": 35
 								},
 								{
 									"_type": "WFTextView",
@@ -27143,10 +27341,10 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 116,
+											"top": 656,
 											"width": 798,
 											"height": 13,
-											"text": "Exploration: one choice, Table to view",
+											"text": "Table to view: Source | T1 | T2 | T3",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27158,9 +27356,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 116,
+									"top": 656,
 									"width": 798,
-									"height": 33,
+									"height": 23,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9T7cGU3sDs="
 									}
@@ -27182,9 +27380,9 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
-									"left": 530,
-									"top": 165,
-									"width": 630,
+									"left": 350,
+									"top": 110,
+									"width": 810,
 									"height": 45
 								},
 								{
@@ -27205,9 +27403,9 @@
 											},
 											"font": "Arial;13;0",
 											"parentStyle": true,
-											"left": 536,
-											"top": 171,
-											"width": 618,
+											"left": 356,
+											"top": 116,
+											"width": 798,
 											"height": 13,
 											"text": "Group tabs from analysis_groups",
 											"horizontalAlignment": 0,
@@ -27220,9 +27418,9 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
-									"left": 536,
-									"top": 171,
-									"width": 618,
+									"left": 356,
+									"top": 116,
+									"width": 798,
 									"height": 33,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9T7xmVEWEU="
@@ -27246,7 +27444,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 215,
+									"top": 165,
 									"width": 810,
 									"height": 45
 								},
@@ -27269,7 +27467,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 221,
+											"top": 171,
 											"width": 798,
 											"height": 13,
 											"text": "Plot tabs of the group",
@@ -27284,7 +27482,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 221,
+									"top": 171,
 									"width": 798,
 									"height": 33,
 									"nameLabel": {
@@ -27309,9 +27507,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 265,
+									"top": 220,
 									"width": 810,
-									"height": 380
+									"height": 420
 								},
 								{
 									"_type": "WFTextView",
@@ -27332,7 +27530,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 271,
+											"top": 226,
 											"width": 798,
 											"height": 13,
 											"text": "Result plot: never changed by a filter",
@@ -27347,9 +27545,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 271,
+									"top": 226,
 									"width": 798,
-									"height": 368,
+									"height": 408,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9T8eWVeLAU="
 									}
@@ -27372,7 +27570,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 655,
+									"top": 695,
 									"width": 810,
 									"height": 340
 								},
@@ -27395,10 +27593,10 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 661,
+											"top": 701,
 											"width": 798,
 											"height": 13,
-											"text": "Data preview of the chosen view, 100 rows",
+											"text": "Data preview of the chosen table, 100 rows",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27410,7 +27608,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 661,
+									"top": 701,
 									"width": 798,
 									"height": 328,
 									"nameLabel": {
@@ -27526,7 +27724,7 @@
 											"top": 186,
 											"width": 318,
 											"height": 13,
-											"text": "Not in this mode: Compare, Send to Audit",
+											"text": "Not in this mode: Compare, Try, the step bar",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27627,10 +27825,10 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
-									"left": 350,
-									"top": 165,
+									"left": 980,
+									"top": 56,
 									"width": 170,
-									"height": 45
+									"height": 38
 								},
 								{
 									"_type": "WFTextView",
@@ -27650,11 +27848,11 @@
 											},
 											"font": "Arial;13;0",
 											"parentStyle": true,
-											"left": 356,
-											"top": 171,
+											"left": 986,
+											"top": 62,
 											"width": 158,
 											"height": 26,
-											"text": "Mode switch: Exploration (active) | Audit",
+											"text": "Mode control: Exploration (open) | Audit",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27665,10 +27863,10 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
-									"left": 356,
-									"top": 171,
+									"left": 986,
+									"top": 62,
 									"width": 158,
-									"height": 156,
+									"height": 26,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy/HU6mihwgI="
 									}
@@ -27855,8 +28053,40 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Filters: shared form; Add to preview, Reset",
-							"documentation": "Original box text:\nFilters: the shared filter form (column, operator, value). Buttons: Add to preview, Reset. The header names the view and dataset it acts on (new)"
+							"name": "Filters: form, + Add, Apply, Reset",
+							"documentation": "Original box text:\nFilters: the shared filter form (column, operator, value). Buttons: Add to preview, Reset. The header names the view and dataset it acts on (new)",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZypuvm2Td8=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9T5L2TU0+s="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZypuvm5iOQ=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9T5L2TU0+s="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/filter_and_audit_handlers.py:define_filter_audit_server"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZypuvm8OP0=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9T5L2TU0+s="
+									},
+									"name": "flag",
+									"kind": "string",
+									"value": "interactivity_enabled"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -27864,7 +28094,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Filters: shared form; Add to preview, Reset",
+							"name": "Filters: form, + Add, Apply, Reset",
 							"documentation": "Original box text:\nFilters: the shared filter form (column, operator, value). Buttons: Add to preview, Reset. The header names the view and dataset it acts on (new)"
 						},
 						{
@@ -28079,7 +28309,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Title banner: info.ui_label or file name",
+							"name": "Title banner: recipe name, mode control",
 							"documentation": "Original box text:\nTitle banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name",
 							"tags": [
 								{
@@ -28100,7 +28330,17 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/handlers/home_theater.py:dynamic_tabs"
+									"value": "app/handlers/home_theater.py:home_mode_row_ui"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZypl/mSG48=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9T6smUVqHM="
+									},
+									"name": "flag",
+									"kind": "string",
+									"value": "t3_sandbox_enabled"
 								}
 							]
 						},
@@ -28110,7 +28350,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Title banner: info.ui_label or file name",
+							"name": "Title banner: recipe name, mode control",
 							"documentation": "Original box text:\nTitle banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name"
 						},
 						{
@@ -28119,8 +28359,40 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Exploration: one choice, Table to view",
-							"documentation": "Original box text:\nExploration: one choice Table to view: Source | T1 | T2 | T3 (D-0310). No \"Plot to show\", no grey explanations (changed)"
+							"name": "Table to view: Source | T1 | T2 | T3",
+							"documentation": "Original box text:\nExploration: one choice Table to view: Source | T1 | T2 | T3 (D-0310). No \"Plot to show\", no grey explanations (changed)",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZyp/foPiO4=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9T7VWUvVSQ="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZyp/foS1i4=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9T7VWUvVSQ="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/home_theater.py:data_strip_ui"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZyp/voVlcY=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9T7VWUvVSQ="
+									},
+									"name": "flag",
+									"kind": "string",
+									"value": "interactivity_enabled"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -28128,7 +28400,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Exploration: one choice, Table to view",
+							"name": "Table to view: Source | T1 | T2 | T3",
 							"documentation": "Original box text:\nExploration: one choice Table to view: Source | T1 | T2 | T3 (D-0310). No \"Plot to show\", no grey explanations (changed)"
 						},
 						{
@@ -28231,7 +28503,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Data preview of the chosen view, 100 rows",
+							"name": "Data preview of the chosen table, 100 rows",
 							"documentation": "Original box text:\nData preview of the chosen view (Source, T1, T2 or T3), first 100 rows, with the column selector (preview only). Badge: Viewing Source/T1/T2/T3 and N preview filter(s) on, not saved"
 						},
 						{
@@ -28240,7 +28512,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Data preview of the chosen view, 100 rows",
+							"name": "Data preview of the chosen table, 100 rows",
 							"documentation": "Original box text:\nData preview of the chosen view (Source, T1, T2 or T3), first 100 rows, with the column selector (preview only). Badge: Viewing Source/T1/T2/T3 and N preview filter(s) on, not saved"
 						},
 						{
@@ -28267,7 +28539,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Not in this mode: Compare, Send to Audit",
+							"name": "Not in this mode: Compare, Try, the step bar",
 							"documentation": "Original box text:\nNot in this mode: Compare, Send to Audit, any change to a plot or to the data"
 						},
 						{
@@ -28276,7 +28548,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Not in this mode: Compare, Send to Audit",
+							"name": "Not in this mode: Compare, Try, the step bar",
 							"documentation": "Original box text:\nNot in this mode: Compare, Send to Audit, any change to a plot or to the data"
 						},
 						{
@@ -28303,8 +28575,40 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Mode switch: Exploration (active) | Audit",
-							"documentation": "Original box text:\nMode switch: Exploration (active) | Audit mode. Only with the sandbox flag"
+							"name": "Mode control: Exploration (open) | Audit",
+							"documentation": "Original box text:\nMode switch: Exploration (active) | Audit mode. Only with the sandbox flag",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZypqPmpM6I=",
+									"_parent": {
+										"$ref": "AAAAAAGhy/HUuGiZq/E="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/home_theater.py:home_mode_row_ui"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZypqfmsiX4=",
+									"_parent": {
+										"$ref": "AAAAAAGhy/HUuGiZq/E="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZypqfmv8To=",
+									"_parent": {
+										"$ref": "AAAAAAGhy/HUuGiZq/E="
+									},
+									"name": "flag",
+									"kind": "string",
+									"value": "t3_sandbox_enabled"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -28312,7 +28616,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Mode switch: Exploration (active) | Audit",
+							"name": "Mode control: Exploration (open) | Audit",
 							"documentation": "Original box text:\nMode switch: Exploration (active) | Audit mode. Only with the sandbox flag"
 						}
 					]
@@ -28331,7 +28635,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "UI-HOME-AUDIT The screen with audit mode on (target)",
+							"name": "UI-HOME-AUDIT The screen with audit mode on",
 							"documentation": "[2026-11-26] This wireframe shows what is BUILT today in Audit mode, although its title says target. Boxes marked \"built, to go\" are old thinking (D-0662). The planned screen (toggle beside the recipe title, no plot tabs, Compare above the plot, step bar next to the preview title) is drawn as a flow in HOME-AUDIT-FLOW, not here: no planned screen is drawn until the owner has read the behaviour page.",
 							"tags": [
 								{
@@ -28659,7 +28963,7 @@
 											"top": 316,
 											"width": 308,
 											"height": 13,
-											"text": "Filters: form; Send to Audit (built, to go)",
+											"text": "Filters: form, + Add, Reset (Try is in the step bar)",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -28974,7 +29278,7 @@
 											"top": 56,
 											"width": 798,
 											"height": 13,
-											"text": "Title banner: info.ui_label or file name",
+											"text": "Title banner: recipe name; mode control at right",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -28988,7 +29292,7 @@
 									"left": 356,
 									"top": 56,
 									"width": 798,
-									"height": 52,
+									"height": 38,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9Uw4WYenaA="
 									}
@@ -29007,7 +29311,6 @@
 											"$ref": "AAAAAAGhy9UxTmY3xJI="
 										}
 									],
-									"fillColor": "$gray6",
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
@@ -29038,7 +29341,7 @@
 											"top": 116,
 											"width": 798,
 											"height": 13,
-											"text": "Exploration strip: minimised in Audit mode",
+											"text": "Compare with the original: one switch",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29059,69 +29362,6 @@
 								},
 								{
 									"_type": "WFPanelView",
-									"_id": "AAAAAAGhy9UxeGY/iBw=",
-									"_parent": {
-										"$ref": "AAAAAAGhy9UugmWYaSs="
-									},
-									"model": {
-										"$ref": "AAAAAAGhy9UxeGY97R4="
-									},
-									"containedViews": [
-										{
-											"$ref": "AAAAAAGhy9Uxn2ZEpbU="
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 530,
-									"top": 150,
-									"width": 630,
-									"height": 45
-								},
-								{
-									"_type": "WFTextView",
-									"_id": "AAAAAAGhy9Uxn2ZEpbU=",
-									"_parent": {
-										"$ref": "AAAAAAGhy9UugmWYaSs="
-									},
-									"model": {
-										"$ref": "AAAAAAGhy9Uxn2ZCct8="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGhy9Uxn2ZF2Yc=",
-											"_parent": {
-												"$ref": "AAAAAAGhy9Uxn2ZEpbU="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 536,
-											"top": 156,
-											"width": 618,
-											"height": 13,
-											"text": "Group tabs from analysis_groups",
-											"horizontalAlignment": 0,
-											"wordWrap": true
-										}
-									],
-									"containerView": {
-										"$ref": "AAAAAAGhy9UxeGY/iBw="
-									},
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"containerChangeable": true,
-									"left": 536,
-									"top": 156,
-									"width": 618,
-									"height": 33,
-									"nameLabel": {
-										"$ref": "AAAAAAGhy9Uxn2ZF2Yc="
-									}
-								},
-								{
-									"_type": "WFPanelView",
 									"_id": "AAAAAAGhy9Ux9mZMV6Q=",
 									"_parent": {
 										"$ref": "AAAAAAGhy9UugmWYaSs="
@@ -29138,9 +29378,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 240,
+									"top": 200,
 									"width": 810,
-									"height": 45
+									"height": 36
 								},
 								{
 									"_type": "WFTextView",
@@ -29161,10 +29401,10 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 246,
+											"top": 206,
 											"width": 798,
 											"height": 13,
-											"text": "Plot tabs in Audit (built, to be removed)",
+											"text": "Plot shown: one item, no tabs; a note for a table",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29176,9 +29416,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 246,
+									"top": 206,
 									"width": 798,
-									"height": 33,
+									"height": 24,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9UyGmZSHig="
 									}
@@ -29202,9 +29442,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 295,
+									"top": 245,
 									"width": 400,
-									"height": 350
+									"height": 330
 								},
 								{
 									"_type": "WFTextView",
@@ -29225,10 +29465,10 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 301,
+											"top": 251,
 											"width": 388,
 											"height": 13,
-											"text": "Original Result plot (reference), if Compare",
+											"text": "Original Result plot, if Compare is on",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29240,9 +29480,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 301,
+									"top": 251,
 									"width": 388,
-									"height": 338,
+									"height": 318,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9UylmZfU84="
 									}
@@ -29266,9 +29506,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 760,
-									"top": 295,
+									"top": 245,
 									"width": 400,
-									"height": 350
+									"height": 330
 								},
 								{
 									"_type": "WFTextView",
@@ -29289,7 +29529,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 766,
-											"top": 301,
+											"top": 251,
 											"width": 388,
 											"height": 13,
 											"text": "Audited plot (Result data T3)",
@@ -29304,9 +29544,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 766,
-									"top": 301,
+									"top": 251,
 									"width": 388,
-									"height": 338,
+									"height": 318,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9Uy72Zs+gw="
 									}
@@ -29330,9 +29570,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 655,
+									"top": 695,
 									"width": 810,
-									"height": 380
+									"height": 340
 								},
 								{
 									"_type": "WFTextView",
@@ -29353,10 +29593,10 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 661,
+											"top": 701,
 											"width": 798,
 											"height": 13,
-											"text": "Audit data table: audit T3, 100 rows",
+											"text": "Data preview: the item shown (Show)",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29368,9 +29608,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 661,
+									"top": 701,
 									"width": 798,
-									"height": 368,
+									"height": 328,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9UzhmZ5grs="
 									}
@@ -29393,10 +29633,10 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
-									"left": 420,
-									"top": 680,
-									"width": 680,
-									"height": 250
+									"left": 350,
+									"top": 585,
+									"width": 810,
+									"height": 100
 								},
 								{
 									"_type": "WFTextView",
@@ -29416,11 +29656,11 @@
 											},
 											"font": "Arial;13;0",
 											"parentStyle": true,
-											"left": 426,
-											"top": 686,
-											"width": 668,
+											"left": 356,
+											"top": 591,
+											"width": 798,
 											"height": 13,
-											"text": "Scope pop-up: Send to Audit (built, to go)",
+											"text": "Step bar: band, Condition | Drop columns, Try",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29431,10 +29671,10 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
-									"left": 426,
-									"top": 686,
-									"width": 668,
-									"height": 238,
+									"left": 356,
+									"top": 591,
+									"width": 798,
+									"height": 88,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9UzzWaGur8="
 									}
@@ -29460,7 +29700,7 @@
 									"left": 1170,
 									"top": 50,
 									"width": 330,
-									"height": 190
+									"height": 40
 								},
 								{
 									"_type": "WFTextView",
@@ -29498,7 +29738,7 @@
 									"left": 1176,
 									"top": 56,
 									"width": 318,
-									"height": 247,
+									"height": 28,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9U0dGaTVWc="
 									}
@@ -29522,7 +29762,7 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 1170,
-									"top": 250,
+									"top": 400,
 									"width": 330,
 									"height": 50
 								},
@@ -29545,10 +29785,10 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 1176,
-											"top": 256,
+											"top": 406,
 											"width": 318,
 											"height": 13,
-											"text": "Remove step: any step (D-0314)",
+											"text": "Remove at one place: own bin, no reason",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29560,9 +29800,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 1176,
-									"top": 256,
+									"top": 406,
 									"width": 318,
-									"height": 104,
+									"height": 38,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9U06maguxQ="
 									}
@@ -29586,9 +29826,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 1170,
-									"top": 310,
+									"top": 240,
 									"width": 330,
-									"height": 120
+									"height": 150
 								},
 								{
 									"_type": "WFTextView",
@@ -29609,10 +29849,10 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 1176,
-											"top": 316,
+											"top": 246,
 											"width": 318,
 											"height": 13,
-											"text": "Where each step is written; Applied to N",
+											"text": "My Adjustments: one accordion per tier",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29624,9 +29864,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 1176,
-									"top": 316,
+									"top": 246,
 									"width": 318,
-									"height": 208,
+									"height": 138,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9U1Rmatmfk="
 									}
@@ -29650,9 +29890,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 1170,
-									"top": 440,
+									"top": 460,
 									"width": 330,
-									"height": 110
+									"height": 70
 								},
 								{
 									"_type": "WFTextView",
@@ -29673,7 +29913,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 1176,
-											"top": 446,
+											"top": 466,
 											"width": 318,
 											"height": 13,
 											"text": "A step that cannot run: one plain error",
@@ -29688,9 +29928,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 1176,
-									"top": 446,
+									"top": 466,
 									"width": 318,
-									"height": 182,
+									"height": 58,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9U1z2a6tLw="
 									}
@@ -29709,14 +29949,14 @@
 											"$ref": "AAAAAAGhy9U2kmbTv7M="
 										}
 									],
-									"fillColor": "$gray6",
+									"fillColor": "$blue5",
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 1170,
-									"top": 630,
+									"top": 100,
 									"width": 330,
-									"height": 100
+									"height": 130
 								},
 								{
 									"_type": "WFTextView",
@@ -29737,10 +29977,10 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 1176,
-											"top": 636,
+											"top": 106,
 											"width": 318,
 											"height": 13,
-											"text": "Apply with staged cards (built, on hold)",
+											"text": "Entry: one reason, Confirm and add per place",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29752,9 +29992,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 1176,
-									"top": 636,
+									"top": 106,
 									"width": 318,
-									"height": 247,
+									"height": 118,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy9U2kmbU1W0="
 									}
@@ -29777,10 +30017,10 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
-									"left": 350,
-									"top": 150,
+									"left": 980,
+									"top": 56,
 									"width": 170,
-									"height": 45
+									"height": 38
 								},
 								{
 									"_type": "WFTextView",
@@ -29800,11 +30040,11 @@
 											},
 											"font": "Arial;13;0",
 											"parentStyle": true,
-											"left": 356,
-											"top": 156,
+											"left": 986,
+											"top": 62,
 											"width": 158,
 											"height": 26,
-											"text": "Mode switch: Exploration | Audit (active)",
+											"text": "Mode control: Exploration | Audit (Audit open)",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29815,10 +30055,10 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"containerChangeable": true,
-									"left": 356,
-									"top": 156,
+									"left": 986,
+									"top": 62,
 									"width": 158,
-									"height": 78,
+									"height": 26,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy/HVimi1kIU="
 									}
@@ -29836,9 +30076,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 350,
-									"top": 200,
+									"top": 150,
 									"width": 810,
-									"height": 35
+									"height": 40
 								},
 								{
 									"_type": "WFTextView",
@@ -29859,7 +30099,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 356,
-											"top": 206,
+											"top": 156,
 											"width": 798,
 											"height": 13,
 											"text": "Path of the data: list and map, Audit mode",
@@ -29874,9 +30114,9 @@
 									"parentStyle": false,
 									"containerChangeable": true,
 									"left": 356,
-									"top": 206,
+									"top": 156,
 									"width": 798,
-									"height": 416,
+									"height": 28,
 									"nameLabel": {
 										"$ref": "AAAAAAGiEztf+hzekXE="
 									}
@@ -30063,8 +30303,20 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Filters: form; Send to Audit (built, to go)",
-							"documentation": "Original box text:\nFilters: the same shared form (column, operator, value). Button: Send to Audit (sandbox flag, T3 viewed). Opens the Send to Audit dialog\n\nEarlier name: Filters: shared form; Send to Audit (T3)\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] The button is one of four entries; one entry will remain, the step bar (HOME-AUDIT-FLOW)."
+							"name": "Filters: form, + Add, Reset (no Try here)",
+							"documentation": "Original box text:\nFilters: the same shared form (column, operator, value). Button: Send to Audit (sandbox flag, T3 viewed). Opens the Send to Audit dialog\n\nEarlier name: Filters: shared form; Send to Audit (T3)\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] The button is one of four entries; one entry will remain, the step bar (HOME-AUDIT-FLOW).",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxjdfgR7a4=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UvuGXVPoM="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/filter_and_audit_handlers.py:define_filter_audit_server"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30072,7 +30324,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Filters: form; Send to Audit (built, to go)",
+							"name": "Filters: form, + Add, Reset (no Try here)",
 							"documentation": "Original box text:\nFilters: the same shared form (column, operator, value). Button: Send to Audit (sandbox flag, T3 viewed). Opens the Send to Audit dialog\n\nEarlier name: Filters: shared form; Send to Audit (T3)\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] The button is one of four entries; one entry will remain, the step bar (HOME-AUDIT-FLOW)."
 						},
 						{
@@ -30287,7 +30539,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Title banner: info.ui_label or file name",
+							"name": "Title banner: recipe name, mode control",
 							"documentation": "Original box text:\nTitle banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name",
 							"tags": [
 								{
@@ -30308,7 +30560,17 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/handlers/home_theater.py:dynamic_tabs"
+									"value": "app/handlers/home_theater.py:home_mode_row_ui"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxjh/gqlaY=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UwyWYWSn8="
+									},
+									"name": "flag",
+									"kind": "string",
+									"value": "t3_sandbox_enabled"
 								}
 							]
 						},
@@ -30318,7 +30580,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Title banner: info.ui_label or file name",
+							"name": "Title banner: recipe name, mode control",
 							"documentation": "Original box text:\nTitle banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name"
 						},
 						{
@@ -30327,32 +30589,24 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Exploration strip: minimised in Audit mode",
-							"documentation": "Original box text:\nExploration strip: minimised (exclusive with audit mode)"
-						},
-						{
-							"_type": "WFText",
-							"_id": "AAAAAAGhy9UxTmY1k5w=",
-							"_parent": {
-								"$ref": "AAAAAAGhy9UugmWXWBE="
-							},
-							"name": "Exploration strip: minimised in Audit mode",
-							"documentation": "Original box text:\nExploration strip: minimised (exclusive with audit mode)"
-						},
-						{
-							"_type": "WFPanel",
-							"_id": "AAAAAAGhy9UxeGY97R4=",
-							"_parent": {
-								"$ref": "AAAAAAGhy9UugmWXWBE="
-							},
-							"name": "Group tabs in Audit (built, to be removed)",
-							"documentation": "Earlier name: Group tabs from analysis_groups\n\nOld thinking: built today; replaced by the place model (D-0662; D-0657). Removal on hold until the owner answers. [2026-11-26] Target: no group or plot tabs in Audit mode.",
+							"name": "Compare with the original: one switch",
+							"documentation": "Original box text:\nExploration strip: minimised (exclusive with audit mode)",
 							"tags": [
 								{
 									"_type": "Tag",
-									"_id": "AAAAAAGiFlGH+1Nl9V8=",
+									"_id": "AAAAAAGiNZxjqfhexBM=",
 									"_parent": {
-										"$ref": "AAAAAAGhy9UxeGY97R4="
+										"$ref": "AAAAAAGhy9UxMWYwVdw="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/home_theater.py:compare_switch_ui"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxjqvhh6M4=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UxMWYwVdw="
 									},
 									"name": "status",
 									"kind": "string",
@@ -30360,24 +30614,24 @@
 								},
 								{
 									"_type": "Tag",
-									"_id": "AAAAAAGiFlGH+1No3Io=",
+									"_id": "AAAAAAGiNZxjqvhkuPk=",
 									"_parent": {
-										"$ref": "AAAAAAGhy9UxeGY97R4="
+										"$ref": "AAAAAAGhy9UxMWYwVdw="
 									},
-									"name": "code",
+									"name": "flag",
 									"kind": "string",
-									"value": "app/handlers/home_theater.py:dynamic_tabs"
+									"value": "comparison_mode_enabled"
 								}
 							]
 						},
 						{
 							"_type": "WFText",
-							"_id": "AAAAAAGhy9Uxn2ZCct8=",
+							"_id": "AAAAAAGhy9UxTmY1k5w=",
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Group tabs in Audit (built, to be removed)",
-							"documentation": "Earlier name: Group tabs from analysis_groups\n\nOld thinking: built today; replaced by the place model (D-0662; D-0657). Removal on hold until the owner answers. [2026-11-26] Target: no group or plot tabs in Audit mode."
+							"name": "Compare with the original: one switch",
+							"documentation": "Original box text:\nExploration strip: minimised (exclusive with audit mode)"
 						},
 						{
 							"_type": "WFPanel",
@@ -30385,7 +30639,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Plot tabs in Audit (built, to be removed)",
+							"name": "Plot shown: one item, no tabs",
 							"documentation": "Earlier name: Plot tabs of the group\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] Target: in Audit mode no plot tabs, one item at a time (D-0657).",
 							"tags": [
 								{
@@ -30406,7 +30660,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/handlers/home_theater.py:dynamic_tabs"
+									"value": "app/handlers/home_theater.py:home_plots_area_ui"
 								}
 							]
 						},
@@ -30416,7 +30670,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Plot tabs in Audit (built, to be removed)",
+							"name": "Plot shown: one item, no tabs",
 							"documentation": "Earlier name: Plot tabs of the group\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] Target: in Audit mode no plot tabs, one item at a time (D-0657)."
 						},
 						{
@@ -30425,8 +30679,20 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Original Result plot (reference), if Compare",
-							"documentation": "Original box text:\nOriginal Result plot (reference). Shown only when Compare is on. Compare: on/off toggle (flag comparison_mode_enabled)"
+							"name": "Original Result plot, if Compare is on",
+							"documentation": "Original box text:\nOriginal Result plot (reference). Shown only when Compare is on. Compare: on/off toggle (flag comparison_mode_enabled)",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxj6vinFgU=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UyWWZXS0Y="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30434,7 +30700,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Original Result plot (reference), if Compare",
+							"name": "Original Result plot, if Compare is on",
 							"documentation": "Original box text:\nOriginal Result plot (reference). Shown only when Compare is on. Compare: on/off toggle (flag comparison_mode_enabled)"
 						},
 						{
@@ -30444,7 +30710,19 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Audited plot (Result data T3)",
-							"documentation": "Original box text:\nAudited plot (audit T3 of this plot): the plot with the audit data. Full width when Compare is off. Badge says which steps apply\n\nEarlier name: Audited plot (audit T3 of this plot)\n\nWords: the audited plot is drawn from the Result data (T3) with the audit steps applied (D-0646). [2026-11-26]"
+							"documentation": "Original box text:\nAudited plot (audit T3 of this plot): the plot with the audit data. Full width when Compare is off. Badge says which steps apply\n\nEarlier name: Audited plot (audit T3 of this plot)\n\nWords: the audited plot is drawn from the Result data (T3) with the audit steps applied (D-0646). [2026-11-26]",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxj+vi+2+Q=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UyxmZktnw="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30461,8 +30739,30 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Audit data table: audit T3, 100 rows",
-							"documentation": "Original box text:\nAudit data table: audit T3 of the plot (first 100 rows), column chooser: an unselected column is only a candidate for an audit drop"
+							"name": "Data preview: the item shown (Show)",
+							"documentation": "Original box text:\nAudit data table: audit T3 of the plot (first 100 rows), column chooser: an unselected column is only a candidate for an audit drop",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkHfj04UI=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UzZmZxvAE="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/home_theater.py:home_data_preview"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkHvj3BGo=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UzZmZxvAE="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30470,7 +30770,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Audit data table: audit T3, 100 rows",
+							"name": "Data preview: the item shown (Show)",
 							"documentation": "Original box text:\nAudit data table: audit T3 of the plot (first 100 rows), column chooser: an unselected column is only a candidate for an audit drop"
 						},
 						{
@@ -30479,8 +30779,40 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Scope pop-up: Send to Audit (built, to go)",
-							"documentation": "Original box text:\nDIALOG Send to Audit (opens over the screen; it stages the steps, the reasons are typed in the Pipeline Audit panel). Asks where the step is written: This plot only | All plots | All plots except... | At a table this plot is built from. A clash of places is refused in one plain line. DECIDED, not built (D-0316, D-0325): rows and plots affected shown before confirm. Cancel | Stage\n\nEarlier name: DIALOG Send to Audit: stages the steps\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] "
+							"name": "Step bar: band, Condition | Drop columns, Try",
+							"documentation": "Region Create an audit step (D-0663, D-0672): the band that names the item shown and its state (original, audited, trial); the switch Condition on rows | Drop columns; the step in words; the one button Try; the fold-out of the answer (places, what the step does there, Discard). The condition form stays in the Filters panel.",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkC/jXlIk=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UzqWZ+QyI="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/step_bar_handlers.py:step_bar_ui"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkDPjamG4=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UzqWZ+QyI="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkDPjdQyc=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9UzqWZ+QyI="
+									},
+									"name": "flag",
+									"kind": "string",
+									"value": "t3_sandbox_enabled"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30488,7 +30820,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Scope pop-up: Send to Audit (built, to go)",
+							"name": "Step bar: band, Condition | Drop columns, Try",
 							"documentation": "Original box text:\nDIALOG Send to Audit (opens over the screen; it stages the steps, the reasons are typed in the Pipeline Audit panel). Asks where the step is written: This plot only | All plots | All plots except... | At a table this plot is built from. A clash of places is refused in one plain line. DECIDED, not built (D-0316, D-0325): rows and plots affected shown before confirm. Cancel | Stage\n\nEarlier name: DIALOG Send to Audit: stages the steps\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] "
 						},
 						{
@@ -30515,8 +30847,20 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Remove step: any step (D-0314)",
-							"documentation": "Original box text:\nRemove step: the user picks any step and removes it (no 'remove last', no 'remove all', D-0314)"
+							"name": "Remove at one place: own bin, no reason",
+							"documentation": "Original box text:\nRemove step: the user picks any step and removes it (no 'remove last', no 'remove all', D-0314)",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkavldP/4=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9U0tGaY94s="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30524,7 +30868,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Remove step: any step (D-0314)",
+							"name": "Remove at one place: own bin, no reason",
 							"documentation": "Original box text:\nRemove step: the user picks any step and removes it (no 'remove last', no 'remove all', D-0314)"
 						},
 						{
@@ -30533,8 +30877,30 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Where each step is written (place line)",
-							"documentation": "Original box text:\nWhere each step is written: T1:<table>, T2:<table> or T3:<plot>, and the badge \"Applied to N plots\" for a step written at several plots\n\nEarlier name: Where each step is written; Applied to N\n\nThe badge \"Applied to N plots\" (plot as scope) is old thinking, built today: the place line and its reach replace it (D-0662, D-0646). Removal on hold. [2026-11-26]"
+							"name": "My Adjustments: one accordion per tier",
+							"documentation": "Original box text:\nWhere each step is written: T1:<table>, T2:<table> or T3:<plot>, and the badge \"Applied to N plots\" for a step written at several plots\n\nEarlier name: Where each step is written; Applied to N\n\nThe badge \"Applied to N plots\" (plot as scope) is old thinking, built today: the place line and its reach replace it (D-0662, D-0646). Removal on hold. [2026-11-26]",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkWflD6yE=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9U1GGaldIM="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/audit_stack.py:define_server"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkWflGPqc=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9U1GGaldIM="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30542,7 +30908,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Where each step is written (place line)",
+							"name": "My Adjustments: one accordion per tier",
 							"documentation": "Original box text:\nWhere each step is written: T1:<table>, T2:<table> or T3:<plot>, and the badge \"Applied to N plots\" for a step written at several plots\n\nEarlier name: Where each step is written; Applied to N\n\nThe badge \"Applied to N plots\" (plot as scope) is old thinking, built today: the place line and its reach replace it (D-0662, D-0646). Removal on hold. [2026-11-26]"
 						},
 						{
@@ -30569,8 +30935,40 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Apply with staged cards (built, on hold)",
-							"documentation": "Original box text:\nApply is in the Pipeline Audit panel and is locked while a step has no reason; the dialog \"Send to Audit\" only stages the steps (no preview Apply). To review: the Inherited (Tier 2) nodes, the filter inventory and the pending badge of the panel\n\nEarlier name: Apply: in Pipeline Audit, needs a reason\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] Whether the separate Apply goes is not decided (D-0662)."
+							"name": "Entry: one reason, Confirm and add per place",
+							"documentation": "The entry at the top of the right panel (AUDIT-ENTRY-REDESIGN, D-0778 to D-0783): the reason typed once for the decision, the initials typed once per session, one button Confirm and add per place (records User verified and the moment), the counter of places written and pending.",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkP/kkVac=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9U2YWbMS+g="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/trial_handlers.py:trial_entry_ui"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkQPknNzw=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9U2YWbMS+g="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxkQPkqIfw=",
+									"_parent": {
+										"$ref": "AAAAAAGhy9U2YWbMS+g="
+									},
+									"name": "flag",
+									"kind": "string",
+									"value": "t3_sandbox_enabled"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30578,7 +30976,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Apply with staged cards (built, on hold)",
+							"name": "Entry: one reason, Confirm and add per place",
 							"documentation": "Original box text:\nApply is in the Pipeline Audit panel and is locked while a step has no reason; the dialog \"Send to Audit\" only stages the steps. To review: the Inherited (Tier 2) nodes, the filter inventory and the pending badge of the panel\n\nEarlier name: Apply: in Pipeline Audit, needs a reason\n\nOld thinking: built today; replaced by the place model (D-0662; D-0022, D-0093, D-0535, D-0553, D-0621). Removal on hold until the owner answers. [2026-11-26] Whether the separate Apply goes is not decided (D-0662)."
 						},
 						{
@@ -30587,8 +30985,40 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Mode switch: Exploration | Audit (active)",
-							"documentation": "Original box text:\nMode switch: Exploration | Audit mode (active)"
+							"name": "Mode: Exploration | Audit (Audit open)",
+							"documentation": "Original box text:\nMode switch: Exploration | Audit mode (active)",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxjmPhBebw=",
+									"_parent": {
+										"$ref": "AAAAAAGhy/HVPGit+mc="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/handlers/home_theater.py:home_mode_row_ui"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxjmfhE/og=",
+									"_parent": {
+										"$ref": "AAAAAAGhy/HVPGit+mc="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNZxjmfhHY1U=",
+									"_parent": {
+										"$ref": "AAAAAAGhy/HVPGit+mc="
+									},
+									"name": "flag",
+									"kind": "string",
+									"value": "t3_sandbox_enabled"
+								}
+							]
 						},
 						{
 							"_type": "WFText",
@@ -30596,7 +31026,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Mode switch: Exploration | Audit (active)",
+							"name": "Mode: Exploration | Audit (Audit open)",
 							"documentation": "Original box text:\nMode switch: Exploration | Audit mode (active)"
 						},
 						{
@@ -30687,8 +31117,8 @@
 					"_parent": {
 						"$ref": "AAAAAAGht1V6z9k+p4w="
 					},
-					"name": "Make an audit step at a place, then Apply",
-					"documentation": "Original box text:\nMake an audit step at a place (dialog or lineage panel), reason, Apply\n\nUpdate 2026-11-26: the dialog is old thinking (the scope pop-up, built today, to be removed, D-0662); planned: places chosen in \"Path of the data\", Show, Try, verify, \"Add to audit pipeline\" from one step bar (HOME-AUDIT-FLOW). Whether Apply stays is not decided.",
+					"name": "Create an audit step: stage, Try, add",
+					"documentation": "The one way to create a step (FLOW-3, D-0672): show a place in Path of the data, stage the step, Try, give the reason, Confirm and add at each place. The condition form stays in the Filters panel; the step bar holds the one button Try.",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -30709,6 +31139,16 @@
 							"name": "flag",
 							"kind": "string",
 							"value": "t3_sandbox_enabled"
+						},
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZt/Yvb6AL0=",
+							"_parent": {
+								"$ref": "AAAAAAGhy/In+2kZxt4="
+							},
+							"name": "code",
+							"kind": "string",
+							"value": "app/handlers/step_bar_handlers.py:define_step_bar_server"
 						}
 					]
 				},
@@ -30718,8 +31158,8 @@
 					"_parent": {
 						"$ref": "AAAAAAGht1V6z9k+p4w="
 					},
-					"name": "Remove an audit step: any step (D-0314)",
-					"documentation": "Original box text:\nRemove an audit step: any step, no remove-last, no remove-all (D-0314)",
+					"name": "Remove an audit step at one place",
+					"documentation": "Each card of the right panel is one step at one place with its own bin; no reason is asked; the other places of the decision keep the step until removed there (D-0780, D-0790, D-0817).",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -32425,8 +32865,8 @@
 					"_parent": {
 						"$ref": "AAAAAAGht1V6z9k+p4w="
 					},
-					"name": "Add an audit step at a result table, no plot",
-					"documentation": "Original box text:\nAdd an audit step at a result table no plot reads (small form of the lineage panel)",
+					"name": "Show a table no plot reads, and audit it",
+					"documentation": "A table no plot reads is a place like any other (D-0675): show it with Show, build the step in the Filters panel, Try, add. The old small form of the lineage panel is gone (FLOW-3).",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -32488,6 +32928,78 @@
 							"name": "code",
 							"kind": "string",
 							"value": "app/handlers/id_warning_handlers.py:define_server"
+						}
+					]
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "AAAAAAGiNZuP4PcQSEQ=",
+					"_parent": {
+						"$ref": "AAAAAAGht1V6z9k+p4w="
+					},
+					"name": "Read the audit log of the session",
+					"documentation": "The session's history file and its readable view (audit_log.md) are written in every export, with the hash of the last record (D-0679, D-0681). Initials are typed once per session, not checked (D-0677).",
+					"tags": [
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZuP4/cuFcY=",
+							"_parent": {
+								"$ref": "AAAAAAGiNZuP4PcQSEQ="
+							},
+							"name": "status",
+							"kind": "string",
+							"value": "implemented"
+						},
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZuP4/cxArc=",
+							"_parent": {
+								"$ref": "AAAAAAGiNZuP4PcQSEQ="
+							},
+							"name": "code",
+							"kind": "string",
+							"value": "app/modules/audit_log.py:AuditLog"
+						},
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZuP5Pc0bak=",
+							"_parent": {
+								"$ref": "AAAAAAGiNZuP4PcQSEQ="
+							},
+							"name": "flag",
+							"kind": "string",
+							"value": "t3_sandbox_enabled"
+						}
+					]
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "AAAAAAGiNZuP6vdVNoM=",
+					"_parent": {
+						"$ref": "AAAAAAGht1V6z9k+p4w="
+					},
+					"name": "Fix the seed of a random plot (Reshuffle)",
+					"documentation": "Only in Audit mode, only for a plot with a random layer; the pin is kept as a plot seed, not as an audit step (D-0341, D-0665).",
+					"tags": [
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZuP7fdzgac=",
+							"_parent": {
+								"$ref": "AAAAAAGiNZuP6vdVNoM="
+							},
+							"name": "status",
+							"kind": "string",
+							"value": "implemented"
+						},
+						{
+							"_type": "Tag",
+							"_id": "AAAAAAGiNZuP7vd2Jz4=",
+							"_parent": {
+								"$ref": "AAAAAAGiNZuP6vdVNoM="
+							},
+							"name": "flag",
+							"kind": "string",
+							"value": "t3_sandbox_enabled"
 						}
 					]
 				}
@@ -64774,6 +65286,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGht0wF9tYEf6o="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 25,
@@ -64789,7 +65302,7 @@
 									"left": 20,
 									"top": 30,
 									"width": 991,
-									"height": 53,
+									"height": 38,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht0wF9tYFN/4="
 									},
@@ -64983,6 +65496,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGht0wGDNYtLYE="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 55,
@@ -64998,7 +65512,7 @@
 									"left": 50,
 									"top": 80,
 									"width": 211,
-									"height": 53,
+									"height": 38,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht0wGDNYuFms="
 									},
@@ -65169,6 +65683,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGht0wGI9ZWAoU="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 325,
@@ -65184,7 +65699,7 @@
 									"left": 320,
 									"top": 80,
 									"width": 661,
-									"height": 53,
+									"height": 38,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht0wGI9ZXLwY="
 									},
@@ -66975,6 +67490,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGht1TJfNkNX+0="
 											},
+											"visible": false,
 											"fillColor": "$gray6",
 											"font": "Arial;13;0",
 											"parentStyle": true,
@@ -66992,7 +67508,7 @@
 									"left": 1060,
 									"top": 80,
 									"width": 321.400390625,
-									"height": 53,
+									"height": 38,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht1TJfNkONf4="
 									},
@@ -75690,7 +76206,7 @@
 											},
 											"font": "Arial;13;0",
 											"parentStyle": true,
-											"left": 8364.458984375,
+											"left": 8566,
 											"top": 283,
 											"width": 814.44580078125,
 											"height": 13,
@@ -75704,7 +76220,7 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 8364.458984375,
+											"left": 8566,
 											"top": 298,
 											"width": 814.44580078125,
 											"height": 13,
@@ -75729,6 +76245,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGhuk/hItK1LEg="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 8364.458984375,
@@ -75741,10 +76258,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 8359.458984375,
+									"left": 8561,
 									"top": 278,
 									"width": 824.44580078125,
-									"height": 53,
+									"height": 38,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGhuk/hItK23L4="
 									},
@@ -75839,8 +76356,8 @@
 											},
 											"font": "Arial;13;0",
 											"parentStyle": true,
-											"left": 8364.458984375,
-											"top": 336,
+											"left": 8566,
+											"top": 321,
 											"width": 814.44580078125,
 											"height": 13,
 											"text": "text = \"Data must match the data analysis recipe's declared contract before the engine trusts it, and the user is told exactly where it does not.\"",
@@ -75851,8 +76368,8 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 8359.458984375,
-									"top": 331,
+									"left": 8561,
+									"top": 316,
 									"width": 824.44580078125,
 									"height": 23
 								}
@@ -75861,7 +76378,7 @@
 							"parentStyle": false,
 							"left": 8561,
 							"top": 278,
-							"width": 420,
+							"width": 823.44580078125,
 							"height": 76,
 							"showProperty": false,
 							"nameCompartment": {
@@ -75924,9 +76441,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 7846.170166015625,
+											"left": 8044,
 											"top": 691.5,
-											"width": 671.34423828125,
+											"width": 276,
 											"height": 13,
 											"text": "validate_data_analysis_recipe_data"
 										},
@@ -75949,6 +76466,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGhuk/hhdLgKaU="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 7846.170166015625,
@@ -75961,10 +76479,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 7841.170166015625,
+									"left": 8039,
 									"top": 684.5,
-									"width": 681.34423828125,
-									"height": 40,
+									"width": 286,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGhuk/hhdLh5YQ="
 									},
@@ -76106,9 +76624,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 8556.514404296875,
-											"top": 719,
-											"width": 680.70068359375,
+											"left": 8717,
+											"top": 734,
+											"width": 359,
 											"height": 13,
 											"text": "test_validate_runs_the_data_contract_check"
 										},
@@ -76131,6 +76649,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGhuk/h5dMINA0="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 8556.514404296875,
@@ -76143,10 +76662,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 8551.514404296875,
-									"top": 712,
-									"width": 690.70068359375,
-									"height": 40,
+									"left": 8712,
+									"top": 727,
+									"width": 369,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGhuk/h5dMJnt8="
 									},
@@ -76335,7 +76854,7 @@
 								"$ref": "AAAAAAGhuk/hhdLfw9E="
 							},
 							"lineStyle": 3,
-							"points": "8171:684;8171:637;8698:355",
+							"points": "8171:684;8171:637;8875:355",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGhuk/2e9Mu8VA="
@@ -76434,7 +76953,7 @@
 								"$ref": "AAAAAAGhuk/h5dMH5JE="
 							},
 							"lineStyle": 3,
-							"points": "8896:661;8896:637;8786:355",
+							"points": "8896:661;8896:637;8963:355",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGhuk/23dM8O/w="
@@ -76474,9 +76993,9 @@
 											},
 											"font": "Arial;13;0",
 											"parentStyle": true,
-											"left": 747,
+											"left": 751,
 											"top": 905,
-											"width": 418.35205078125,
+											"width": 411,
 											"height": 13,
 											"text": "«requirement»"
 										},
@@ -76488,9 +77007,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 747,
+											"left": 751,
 											"top": 920,
-											"width": 418.35205078125,
+											"width": 411,
 											"height": 13,
 											"text": "REQ-VIZ-META-01"
 										},
@@ -76513,6 +77032,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrGwxqgTFk="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 747,
@@ -76525,10 +77045,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 742,
+									"left": 746,
 									"top": 900,
-									"width": 428.35205078125,
-									"height": 53,
+									"width": 421,
+									"height": 38,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrGwxqhEhA="
 									},
@@ -76613,9 +77133,9 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 742,
-									"top": 953,
-									"width": 428.35205078125,
+									"left": 746,
+									"top": 938,
+									"width": 421,
 									"height": 10
 								}
 							],
@@ -76686,9 +77206,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 1273,
+											"left": 1402,
 											"top": 1167,
-											"width": 379.3076171875,
+											"width": 121,
 											"height": 13,
 											"text": "recipe_check"
 										},
@@ -76711,6 +77231,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrGxxrA9lg="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 1273,
@@ -76723,10 +77244,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 1268,
+									"left": 1397,
 									"top": 1160,
-									"width": 389.3076171875,
-									"height": 40,
+									"width": 131,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrGxxrB0ms="
 									},
@@ -76849,7 +77370,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1229,
+									"left": 1230,
 									"top": 1102,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -76870,7 +77391,7 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1198,
+									"left": 1199,
 									"top": 1116,
 									"width": 51.3017578125,
 									"height": 13,
@@ -76894,7 +77415,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1242,
+									"left": 1243,
 									"top": 1075,
 									"height": 13,
 									"alpha": -1.5707963267948966,
@@ -76914,7 +77435,7 @@
 								"$ref": "AAAAAAGiEzrGxxq/mT4="
 							},
 							"lineStyle": 1,
-							"points": "1374:1159;1098:1031",
+							"points": "1376:1160;1098:1031",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGiEzrGyhre1jo="
@@ -76967,9 +77488,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 25,
-											"top": 1377,
-											"width": 491,
+											"left": 154,
+											"top": 1392,
+											"width": 234,
 											"height": 13,
 											"text": "test_metadata_join_rule.py"
 										},
@@ -76992,6 +77513,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrGyxro39g="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 25,
@@ -77004,10 +77526,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 20,
-									"top": 1370,
-									"width": 501,
-									"height": 40,
+									"left": 149,
+									"top": 1385,
+									"width": 244,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrGyxrpMc0="
 									},
@@ -77131,7 +77653,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 587,
+									"left": 588,
 									"top": 1156,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -77152,7 +77674,7 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 557,
+									"left": 558,
 									"top": 1143,
 									"width": 45.51904296875,
 									"height": 13,
@@ -77176,7 +77698,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 602,
+									"left": 603,
 									"top": 1181,
 									"height": 13,
 									"alpha": -1.5707963267948966,
@@ -77196,7 +77718,7 @@
 								"$ref": "AAAAAAGiEzrGyxrn1JY="
 							},
 							"lineStyle": 1,
-							"points": "349:1319;842:1031",
+							"points": "349:1319;843:1031",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGiEzrGzhsGGMs="
@@ -77249,9 +77771,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 545,
-											"top": 1377,
-											"width": 491,
+											"left": 643,
+											"top": 1392,
+											"width": 296,
 											"height": 13,
 											"text": "test_recipe_check_metadata_join.py"
 										},
@@ -77274,6 +77796,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrGzxsQpiM="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 545,
@@ -77286,10 +77809,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 540,
-									"top": 1370,
-									"width": 501,
-									"height": 40,
+									"left": 638,
+									"top": 1385,
+									"width": 306,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrGzxsRlto="
 									},
@@ -77413,7 +77936,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 854,
+									"left": 855,
 									"top": 1163,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -77434,7 +77957,7 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 818,
+									"left": 819,
 									"top": 1157,
 									"width": 45.51904296875,
 									"height": 13,
@@ -77458,7 +77981,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 881,
+									"left": 882,
 									"top": 1174,
 									"height": 13,
 									"alpha": -1.5707963267948966,
@@ -77478,7 +78001,7 @@
 								"$ref": "AAAAAAGiEzrGzxsPKVM="
 							},
 							"lineStyle": 1,
-							"points": "809:1319;928:1031",
+							"points": "809:1319;929:1031",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGiEzrG0hsu+54="
@@ -77531,9 +78054,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 1065,
-											"top": 1377,
-											"width": 502.17919921875,
+											"left": 1153,
+											"top": 1392,
+											"width": 327,
 											"height": 13,
 											"text": "test_recipe_check_metadata_declared.py"
 										},
@@ -77556,6 +78079,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG0xs4MgM="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 1065,
@@ -77568,10 +78092,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 1060,
-									"top": 1370,
-									"width": 512.17919921875,
-									"height": 40,
+									"left": 1148,
+									"top": 1385,
+									"width": 337,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG0xs5HH0="
 									},
@@ -77695,7 +78219,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1132,
+									"left": 1133,
 									"top": 1179,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -77716,7 +78240,7 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1099,
+									"left": 1100,
 									"top": 1189,
 									"width": 45.51904296875,
 									"height": 13,
@@ -77740,7 +78264,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1155,
+									"left": 1156,
 									"top": 1158,
 									"height": 13,
 									"alpha": -1.5707963267948966,
@@ -77760,7 +78284,7 @@
 								"$ref": "AAAAAAGiEzrG0xs3sUs="
 							},
 							"lineStyle": 1,
-							"points": "1274:1319;1014:1031",
+							"points": "1275:1319;1015:1031",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGiEzrG1htWEKg="
@@ -77839,6 +78363,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG1xtglGE="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 747,
@@ -77854,7 +78379,7 @@
 									"left": 742,
 									"top": 1520,
 									"width": 421,
-									"height": 53,
+									"height": 38,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG1xthZSw="
 									},
@@ -77940,7 +78465,7 @@
 									"font": "Arial;13;0",
 									"parentStyle": true,
 									"left": 742,
-									"top": 1573,
+									"top": 1558,
 									"width": 421,
 									"height": 10
 								}
@@ -78012,9 +78537,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 1273,
+											"left": 1683,
 											"top": 1787,
-											"width": 941.99560546875,
+											"width": 121,
 											"height": 13,
 											"text": "audit_places"
 										},
@@ -78037,6 +78562,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG2ht/mOg="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 1273,
@@ -78049,10 +78575,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 1268,
+									"left": 1678,
 									"top": 1780,
-									"width": 951.99560546875,
-									"height": 40,
+									"width": 131,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG2huA0GY="
 									},
@@ -78175,8 +78701,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1210,
-									"top": 1722,
+									"left": 1405,
+									"top": 1728,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -78196,8 +78722,8 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1178,
-									"top": 1735,
+									"left": 1376,
+									"top": 1742,
 									"width": 51.3017578125,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -78220,8 +78746,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1223,
-									"top": 1695,
+									"left": 1414,
+									"top": 1699,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -78240,7 +78766,7 @@
 								"$ref": "AAAAAAGiEzrG2ht+sqs="
 							},
 							"lineStyle": 1,
-							"points": "1611:1779;1163:1647",
+							"points": "1657:1793;1163:1647",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGiEzrG3BudSpM="
@@ -78293,9 +78819,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 25,
-											"top": 1997,
-											"width": 491,
+											"left": 177,
+											"top": 2012,
+											"width": 187,
 											"height": 13,
 											"text": "test_audit_places.py"
 										},
@@ -78318,6 +78844,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG3RuncSE="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 25,
@@ -78330,10 +78857,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 20,
-									"top": 1990,
-									"width": 501,
-									"height": 40,
+									"left": 172,
+									"top": 2005,
+									"width": 197,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG3huo53Q="
 									},
@@ -78575,9 +79102,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 545,
-											"top": 1997,
-											"width": 491,
+											"left": 682,
+											"top": 2012,
+											"width": 218,
 											"height": 13,
 											"text": "test_audit_tier_views.py"
 										},
@@ -78600,6 +79127,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG4RvPRD4="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 545,
@@ -78612,10 +79140,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 540,
-									"top": 1990,
-									"width": 501,
-									"height": 40,
+									"left": 677,
+									"top": 2005,
+									"width": 228,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG4RvQGlU="
 									},
@@ -78883,6 +79411,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG5Rv38wI="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 747,
@@ -78898,7 +79427,7 @@
 									"left": 742,
 									"top": 2140,
 									"width": 421,
-									"height": 53,
+									"height": 38,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG5Rv4uZA="
 									},
@@ -78984,7 +79513,7 @@
 									"font": "Arial;13;0",
 									"parentStyle": true,
 									"left": 742,
-									"top": 2193,
+									"top": 2178,
 									"width": 421,
 									"height": 10
 								}
@@ -79056,9 +79585,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 1273,
+											"left": 1736,
 											"top": 2407,
-											"width": 1046.68115234375,
+											"width": 121,
 											"height": 13,
 											"text": "id_completion"
 										},
@@ -79081,6 +79610,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG5xwWUuE="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 1273,
@@ -79093,10 +79623,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 1268,
+									"left": 1731,
 									"top": 2400,
-									"width": 1056.68115234375,
-									"height": 40,
+									"width": 131,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG5xwXLzE="
 									},
@@ -79219,8 +79749,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1228,
-									"top": 2342,
+									"left": 1432,
+									"top": 2346,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -79240,8 +79770,8 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1197,
-									"top": 2356,
+									"left": 1403,
+									"top": 2360,
 									"width": 51.3017578125,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -79264,8 +79794,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 1241,
-									"top": 2315,
+									"left": 1439,
+									"top": 2317,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -79284,7 +79814,7 @@
 								"$ref": "AAAAAAGiEzrG5xwVI5Y="
 							},
 							"lineStyle": 1,
-							"points": "1655:2399;1163:2263",
+							"points": "1710:2414;1163:2263",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGiEzrG7Bw00rU="
@@ -79337,9 +79867,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 25,
-											"top": 2617,
-											"width": 491,
+											"left": 173,
+											"top": 2632,
+											"width": 195,
 											"height": 13,
 											"text": "test_id_completion.py"
 										},
@@ -79362,6 +79892,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG7Bw+0jc="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 25,
@@ -79374,10 +79905,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 20,
-									"top": 2610,
-									"width": 501,
-									"height": 40,
+									"left": 168,
+									"top": 2625,
+									"width": 205,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG7Bw/Elc="
 									},
@@ -79619,9 +80150,9 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 545,
-											"top": 2617,
-											"width": 491,
+											"left": 705,
+											"top": 2632,
+											"width": 171,
 											"height": 13,
 											"text": "test_id_warning.py"
 										},
@@ -79644,6 +80175,7 @@
 											"_parent": {
 												"$ref": "AAAAAAGiEzrG7xxm+tE="
 											},
+											"visible": false,
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 545,
@@ -79656,10 +80188,10 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 540,
-									"top": 2610,
-									"width": 501,
-									"height": 40,
+									"left": 700,
+									"top": 2625,
+									"width": 181,
+									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGiEzrG7xxnQSk="
 									},
@@ -89746,7 +90278,7 @@
 														"$ref": "AAAAAAGht1wNkGynZco="
 													},
 													"edgePosition": 1,
-													"text": "6 : [Audit mode, T3 viewed] Send to Audit"
+													"text": "6 : [Audit, T3 viewed] Send to Audit (built, old)"
 												},
 												{
 													"_type": "EdgeLabelView",
@@ -90211,7 +90743,7 @@
 														"$ref": "AAAAAAGht1wOLGzRXLI="
 													},
 													"edgePosition": 1,
-													"text": "8 : ask: this plot, all plots, or all except"
+													"text": "8 : Scope pop-up asks (built, to be removed)"
 												},
 												{
 													"_type": "EdgeLabelView",
@@ -109391,11 +109923,11 @@
 											"fontColor": "#000000",
 											"font": "Arial;13;0",
 											"parentStyle": true,
-											"left": 330,
+											"left": 323,
 											"top": 570,
-											"width": 240,
-											"height": 26,
-											"text": "Key of plot data (T3) = key(T2) . [s3] . [a3]",
+											"width": 254,
+											"height": 13,
+											"text": "Key of Result data (T3) = key(T2).[s3].[a3]",
 											"wordWrap": true
 										}
 									],
@@ -111252,7 +111784,7 @@
 										"$ref": "AAAAAAGiFpzrhmTxKb4="
 									},
 									"lineStyle": 1,
-									"points": "581:570;639:560;691:515",
+									"points": "588:569;639:560;691:515",
 									"nameLabel": {
 										"$ref": "AAAAAAGiFp+eSm4ijT0="
 									}

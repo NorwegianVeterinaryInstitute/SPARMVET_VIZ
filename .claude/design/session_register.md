@@ -42,7 +42,7 @@ One file per session, `<user data>/SPARMVET-VIZ_APP/sessions/<session id>/sessio
 
 ```json
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "session_id": "s_20261128T064836_8f5406",       // STABLE: made once from the time and 6 random hex, never from content; also the folder name
   "revision": 3,                                    // +1 at every write; a write on a stale revision is refused (two tabs)
   "created_at": "2026-11-28T06:48:36",
@@ -279,7 +279,7 @@ The register and the lookup are as section 2 and 3. **Differences and PROVISIONA
 - **Delete** names, with size and date, the copies only the deleted session(s) use (the one-session Delete and Delete all), deletes them after the session folders (the references are read again then, so a copy another tab started to use stays) and the view forgets a deleted copy (it reads the recipe's own data again, with a notice).
 - **The data check of a chosen recipe follows the view** (`Bootloader.data_status(name, session_files)`, cached per recipe and mapping; `usable_config`, the opening, the gate notes and HOME's waiting text pass the view's mapping).
 - **The export names the data it read** (follow-up of the review, 2026-11-29): README.txt, report.qmd and `effective_run.yaml` (`data_files`) say for each table the original file name, its date and its sha256, and whether it was read from the app's copy of an upload (`export_handlers.data_file_records`); the path stays as a detail.
-- **Not built (not S5):** the snapshot of the recipe (S6), the metadata update rules (S7), the cards and the growth warning (S3), the maintenance panel (S11). A new page reads the recipe's own data until a session is restored: reopening the last session by itself is not decided. The dependency index (`build_dep_graph.py`) and the UML were not regenerated or edited in the branch.
+- **Not built (not S5):** the snapshot of the recipe (S6), the metadata update rules (S7), the cards and the growth warning (S3), the maintenance panel (S11). A new page reads the recipe's own data until a session is restored: HOME does not reopen the last session by itself: the user always presses Restore (D-0950, which replaces D-0849 on this point). The dependency index (`build_dep_graph.py`) and the UML were not regenerated or edited in the branch.
 - **UML (`docs/UML/app.mdj`), not edited, to check:** a `DataStore` component (`app/modules/data_store.py`) beside `SessionManager`; the Data Import flow (upload kept in the store, no write at the recipe's path); the orchestrator's file lookup with the per-session mapping; Restore and Delete reaching the store.
 
 ## 9f. What S6 built and what differs from the design above (branch `task/session-s6`, 2026-12-01; PROVISIONAL, the builder's)

@@ -132,7 +132,7 @@ def define_filter_audit_server(input, output, session, *,
                                 _resolve_active_spec, _resolve_active_lf,
                                 _spec_discrete_axes, _table_identity,
                                 notification_log=None,
-                                audit_write_ok=None, trial_alive=None):
+                                audit_write_ok=None, trial_alive=None, recipe_missing_words=None, home_visits=None):
     """Register the filter UI (the condition builder, Exploration's Apply, the button Try of Audit mode).
 
     Reactive deps (kwargs) — all shared with home_theater.define_server:
@@ -145,6 +145,8 @@ def define_filter_audit_server(input, output, session, *,
       active_home_subtab    reactive.Value[str]    — current home plot subtab id
     Helpers (kwargs):
       safe_input(input, key, default) → value
+      recipe_missing_words(column) → list[str] | None — the missing-value words of the table the column comes from (D-0865); None: no single table can be named, the dialog names no words
+
     Closures from home_theater.define_server (kwargs):
       _resolve_active_spec(p_id) → spec dict | None
       view_source_table()        → str | None   — the source table of the Source choice (None for another choice)
@@ -398,6 +400,8 @@ def define_filter_audit_server(input, output, session, *,
         column, operator and value the user has just chosen are not put back to the first column while the server has not yet
         received them.
         """
+        if home_visits is not None:
+            home_visits()             # drawn again when HOME returns from another user space, with the column the user had chosen (HOME-RETURN-STATE)
         _dialog_schema_signal.get()   # the dependency: the form is mounted again when its columns or types change, not when the table is rebuilt
         _form_reset.get()             # and when the filters are cleared by a change of view (HOME-WALK C)
         _lf, types, _disc = _dialog_table_now()
@@ -436,6 +440,8 @@ def define_filter_audit_server(input, output, session, *,
         """The operators of the chosen column; reads fb_col and the schema signal. The operator kept is read isolated."""
         _dialog_schema_signal.get()
         _form_reset.get()
+        if home_visits is not None:
+            home_visits()             # see filter_form_ui
         _lf, types, disc = _dialog_table_now()
         col = _selected_column(types)
         choices = _op_choices(types.get(col), col in disc)
@@ -665,7 +671,11 @@ def define_filter_audit_server(input, output, session, *,
             # column for one round; the box is rebuilt from the new table and this output runs again with the right column.
             # Asking the counts now logged a KeyError and showed "The counts could not be computed." for that moment.
             return ui.div()
-        text = dialog_lines(frame, col, op, na)
+        if recipe_missing_words:
+            words = recipe_missing_words(col)
+            text = dialog_lines(frame, col, op, na, words, words_unknown=words is None)
+        else:
+            text = dialog_lines(frame, col, op, na)
         return ui.div(
             *[ui.tags.small(line, class_="d-block spv-text-meta " + ("text-warning" if line == text.warning else "text-muted"))
               for line in text.lines],

@@ -15,8 +15,8 @@ The central engine for data wrangling and Phase 4 relational assembly. It enforc
 - `DataAssembler (data_assembler.py)`: Relational join orchestrator. Implements **Strict Assembly Enforcement**: requires all ingredients explicitly defined in a step list, otherwise triggers a controlled crash to protect data integrity.
 - `ActionRegistry (registry.py)`: Central dictionary mapping YAML action keys to Python function logic.
 - `test_action_recipe_pairs.py` - [Test]: every registered action has its 1:1:1 pair (recipe and data file in `tests/data/`); the pair runs through ingestion and the wrangler and equals the direct Polars call.
-- `debug_wrangler.py` - [Dev Tool]: CLI runner that wrangles one format 1 recipe and writes the result as a TSV (`@verify` evidence). Entry: `main()`.
-- `debug_assembler.py` - [Dev Tool]: CLI runner for multi-source assembly (the join's last tier-1 step publishes the columns). Entry: `run_assembler_debug()`.
+- `tests/debug_wrangler.py` - [Dev Tool]: CLI runner that wrangles one format 1 recipe and writes the result as a TSV (`@verify` evidence). Entry: `main()`.
+- `tests/debug_assembler.py` - [Dev Tool]: CLI runner for multi-source assembly (the join's last tier-1 step publishes the columns). Entry: `run_assembler_debug()`.
 - **Actions (`actions/`)**: `polars_calls.py` holds the `polars_<name>` actions (exactly the Polars call), `polars_aggregations.py` the twelve whole-table aggregations (`polars_sum` ... `polars_last`), `modified.py` the `modif_<name>` actions (today `modif_filter`), `composite.py` the `step_<name>` actions (today `step_top_n_other`), `polars_rows.py` the ten row actions (pick, cut, number, reverse or remove rows: `polars_head` ... `polars_remove`), `polars_time_joins.py` rank, time windows and special joins (`polars_rank`, `polars_join_asof`, `modif_join_where`, `polars_group_by_dynamic`, `polars_rolling`; each states what order or sorted key it needs and refuses a table that does not meet it), `base.py` the `register_action` decorator and the form schemas (`ACTION_SCHEMAS`).
 - `Anchor (anchor.py)`: Tier 1 and Tier 2 disk anchors, written and read by the engine and never named in a data analysis recipe.
 - **Reactive State (Tier 3)**: Transient views generated via Predicate Pushdown. Audit steps are added with "Add to audit pipeline" (a reason is required), allowing for side-by-side inspection in **Comparison Mode** (T2 reference vs T3 active).
@@ -67,7 +67,7 @@ joins:
 
 - **The Boolean Shield**: To prevent the YAML parser from misinterpreting `on:` as `True`, always write `'on':` with quotes; the data analysis recipe checker refuses an unquoted `on`.
 - **Relational Strategy**: When joining multiple 'Long' format datasets (e.g., AMR + Virulence), prefer a semi or anti `polars_join` (`how: semi` / `how: anti`) or a tier-2 aggregation to keep the row count manageable. A non-key column carried by both tables of a join is refused (Polars would silently rename one).
-- **Flat-list rejection (LEGACY-FLAT-WRANGLING-1, Phase 34, 2026-05-22):** A tier written as a list (e.g. `tier1: [{action: ...}]`) and the old container `wrangling:` are refused by the data analysis recipe checker (and by `DataWrangler.tier_steps()` with a `DataAnalysisRecipeError`; before 2026-11-17 `_resolve_tier()`). Migrate to the tiered structure above.
+- **Flat-list rejection (LEGACY-FLAT-WRANGLING-1, Phase 34, 2026-05-22):** A tier written as a list (e.g. `tier1: [{action: ...}]`) and the old container `wrangling:` are refused by the data analysis recipe checker (and by `DataWrangler.tier_steps()` with a `DataAnalysisRecipeError`; before 2026-11-17 a helper named `_resolve_tier()`, since removed). Migrate to the tiered structure above.
 
 ### Identity Logic (ADR-014)
 

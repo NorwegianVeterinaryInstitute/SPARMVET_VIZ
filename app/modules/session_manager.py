@@ -40,6 +40,7 @@ from typing import Any, TypedDict
 
 from app.modules import data_store
 from app.modules import recipe_snapshot
+from app.modules import timestamps
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
@@ -761,7 +762,7 @@ class SessionManager:
             except Exception as exc:
                 unreadable.append({"session_id": folder.name, "name": sr.REGISTER_FILE, "reason": _reason(exc), "kind": "session"})
                 continue
-        sessions.sort(key=lambda s: s["latest_t3_saved_at"] or s["assembled_at"], reverse=True)
+        sessions.sort(key=lambda s: timestamps.sort_key(s["latest_t3_saved_at"] or s["assembled_at"]), reverse=True)
         return sessions, unreadable
 
     def growth(self) -> dict:
@@ -1260,7 +1261,7 @@ def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
         data["session_id"] = new_id
         if path.name == sr.REGISTER_FILE and path.parent == folder:
             old = data.get("label", "")
-            data["label"] = f"Imported {when} UTC (copy of {original_id})" + (f": {old}" if old else "")
+            data["label"] = f"Imported {when} (copy of {original_id})" + (f": {old}" if old else "")
             data["imported_at"] = when
             data["imported_from_id"] = original_id
             for audit in data.get("audits") or []:
@@ -1275,7 +1276,7 @@ def _reason(exc: BaseException) -> str:
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    return timestamps.now_iso()
 
 
 def _timestamp() -> str:

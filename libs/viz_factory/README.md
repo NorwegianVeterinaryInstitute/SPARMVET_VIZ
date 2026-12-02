@@ -83,7 +83,7 @@ Which layers are random is one rule, `utils.random_layers.is_random_layer` (jitt
 
 ## Palette Injection (ADR-081)
 
-`VizFactory` accepts a `palette_registry` dict at construction time (injected by `bootloader.get_palettes()`). Palette names are resolved from the plot config cascade and applied via `_apply_palette()`:
+`VizFactory` accepts a `palette_registry` dict at construction time (injected by `app/src/bootloader.py` `Bootloader.get_palettes()`, line 1020). Palette names are resolved from the plot config cascade and applied via `_apply_palette()`:
 
 | Palette name | Scale injected |
 |---|---|
@@ -200,10 +200,10 @@ A complete theme (`theme_bw`, `theme_minimal`, ...) replaces a complete theme: t
 - **headless art audit (libs/viz_factory/tests/debug_gallery.py)**: [Audit Utility] Cross-pillar tool for materializing all plots in a data analysis recipe into Layer 3 PNGs for bulk verification.
 - **IntegritySuite (viz_factory_integrity_suite.py)**: [Orchestrator] Programmatically audits all 193+ registered components for 1:1:1 evidence (was 176 before DECO-2).
 
-- **VisualisationRunner (debug_runner.py)** - [Dev Tool]: High-performance CLI for rendering isolated components and verifying data analysis recipe mappings.
-- **Audit (debug_audit.py)** - [Validator]: Scans for Ghost Tasks (Tasks marked [x] but missing logic).
-- **Distiller (debug_distiller.py)** - [Component Debugger]: Isolated test for Color Distiller palettes and scaling.
-- **Sync (debug_bulk_sync.py)** - [Developer Utility]: Logic tool to auto-reflect library test results into the central task tracker.
+- **VisualisationRunner (tests/debug_runner.py)** - [Dev Tool]: High-performance CLI for rendering isolated components and verifying data analysis recipe mappings.
+- **Audit (tests/debug_audit.py)** - [Validator]: Scans for Ghost Tasks (Tasks marked [x] but missing logic).
+- **Distiller (tests/debug_distiller.py)** - [Component Debugger]: Isolated test for Color Distiller palettes and scaling.
+- **Sync (tests/debug_bulk_sync.py)** - [Developer Utility]: Logic tool to auto-reflect library test results into the central task tracker.
 - **ActionRegistry (registry.py)**: Decorator-based system for the dynamic extension of plot components.
 
 ## Tests

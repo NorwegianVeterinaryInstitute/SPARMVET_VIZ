@@ -1,0 +1,77 @@
+name: Bug report
+description: Something does not work, or a result looks wrong.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One problem per issue. Please search the existing issues first.
+        Do not paste data that is not public. A wrong or doubtful scientific result is a bug,
+        even when the app shows no error.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens
+      description: What you see. Paste the error message if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: What you expected instead, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps that someone else can follow. A small example beats a story.
+      placeholder: |
+        1. Open the app with the recipe ...
+        2. In HOME, choose ...
+        3. Click ...
+    validations:
+      required: true
+  - type: dropdown
+    id: space
+    attributes:
+      label: User space
+      options: [HOME, BLUEPRINT, TEST_LAB, GALLERY, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: recipe
+    attributes:
+      label: Data analysis recipe
+      description: The file name of the recipe, or "none".
+  - type: input
+    id: features
+    attributes:
+      label: App features and deployment
+      description: For example `qa` and `config/deployment/local/local.yaml`. These are the values of `SPARMVET_APP_FEATURES` and `SPARMVET_DEPLOYMENT` if you set them.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Output of `git rev-parse --short HEAD`, or the release name.
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and browser
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Screenshots, logs, what you already tried, links to related issues (#12).
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How anyone can tell the bug is fixed. One checkbox per line.
+      value: |
+        - [ ] The steps above give the expected result.
+        - [ ] A test fails without the fix and passes with it.
+    validations:
+      required: true

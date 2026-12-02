@@ -49,6 +49,7 @@ from utils.na_choice import na_of
 from app.modules.audit_view import AUDIT_ERRORS
 from app.modules import audit_log as _audit_log_mod
 from app.modules.audit_add import coverage_sentences, decision_ids, decisions
+from app.modules.audit_log import BUNDLE_NOTE as AUDIT_LOG_BUNDLE_NOTE
 from app.modules.audit_log_use import log_of as _audit_log_of, record_export as _record_audit_export
 from app.modules.audit_places import steps_by_place_yaml, audit_recipe_of, audit_recipe_sentence, bake_place_steps, t3_file_sentence, place_step_records, place_words, plots_below, steps_changing_table, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
@@ -275,7 +276,7 @@ def build_export_provenance(
     )
 
     return {
-        "created_at": now.isoformat(),
+        "created_at": now.astimezone().isoformat(timespec="seconds"),
         "data_analysis_recipe_id": data_analysis_recipe_id,
         "data_analysis_recipe_name": data_analysis_recipe_name,
         "data_analysis_recipe_path": data_analysis_recipe_path_str,
@@ -1636,7 +1637,7 @@ def define_export_server(input, output, session, *,
                     try:
                         import yaml as _yaml
                         t3_steps_data = {
-                            "generated": now.isoformat(),
+                            "generated": now.astimezone().isoformat(timespec="seconds"),
                         }
                         # the seed pins of the plots (Reshuffle): not a step on data, listed apart (PROVISIONAL name `plot_seeds`; before FLOW-3 they sat in a per-plot list `t3_steps`)
                         if _plot_seed_steps:
@@ -1791,13 +1792,14 @@ def define_export_server(input, output, session, *,
             _audit_jsonl = ""
             _audit_log_error = None
             _audit_log_session = ""
+            _audit_export_args = None
             try:
                 _audit_state = home_state.get() if home_state is not None else {}
                 _audit_log_session = str((_audit_state or {}).get("session_id") or "")
                 _audit_user_data = bootloader.get_location("user_data")
-                _warn = _record_audit_export(_audit_user_data, _audit_state or {}, data_analysis_recipe_id, list(decision_ids(_place_nodes_all)), prov["data_analysis_recipe_sha256"], prov["data_batch_hash"])
-                if _warn:
-                    _audit_log_error = _warn
+                # The export is recorded in the log only AFTER the bundle is complete and handed over (`_record_audit_export_made`, below): a bundle that is refused or fails is never in the log as made.
+                # The copy of the log inside the bundle therefore ends BEFORE its own export; the run file and the README name the hash it ends on, and the EXPORT MADE record names the same hash.
+                _audit_export_args = (_audit_user_data, _audit_state or {}, data_analysis_recipe_id, list(decision_ids(_place_nodes_all)), prov["data_analysis_recipe_sha256"], prov["data_batch_hash"])
                 _alog = _audit_log_of(_audit_user_data, _audit_state or {}, data_analysis_recipe_id)
                 if _alog is not None:
                     _audit_records = _alog.read()
@@ -1822,7 +1824,7 @@ def define_export_server(input, output, session, *,
                     "Publication and Reproducibility exports — compare two separately "
                     "exported copies field by field to confirm they're the same analysis."
                 ),
-                "generated": now.isoformat(),
+                "generated": now.astimezone().isoformat(timespec="seconds"),
                 "data_analysis_recipe_sha256": prov["data_analysis_recipe_sha256"],
                 # S6b: the recipe the view ran: the kept copy of a restored session or the recipe on disk, with the hash of each and the files that differ
                 "recipe_run": prov["recipe_run"],
@@ -1940,7 +1942,7 @@ def define_export_server(input, output, session, *,
                     if _lineage_nodes:
                         import json as _json
                         _graph_payload = {
-                            "generated": now.isoformat(),
+                            "generated": now.astimezone().isoformat(timespec="seconds"),
                             "nodes": list(_lineage_nodes.values()),
                             "edges": [
                                 {"from": _f, "to": _t}
@@ -1988,10 +1990,12 @@ def define_export_server(input, output, session, *,
             # ── The audit log in every bundle, at the top level (D-0679): the history file and its human view, made from the file now; with no step the view says so plainly ──
             zf.writestr(f"{bundle_dir}/audit_log.jsonl", _audit_jsonl)
             zf.writestr(f"{bundle_dir}/audit_log.md", _audit_log_mod.render_view(_audit_records, session_label=_audit_log_session, recipe_id=data_analysis_recipe_id,
-                                                                                    id_log_line=("Id log: id_log.yaml (the log of the ids is a file of its own)" if id_log_line else ""), unrecorded=_audit_unrecorded))
+                                                                                    id_log_line=("Id log: id_log.yaml (the log of the ids is a file of its own)" if id_log_line else ""), unrecorded=_audit_unrecorded,
+                                                                                    note=AUDIT_LOG_BUNDLE_NOTE))
             _audit_size_line = _audit_log_mod.size_line(len(_audit_jsonl.encode("utf-8")), max((len(x) for x in _audit_jsonl.splitlines()), default=0))
             audit_log_line = (f"  audit_log.jsonl, audit_log.md — the audit log of the session: every audit step added or removed, with who, when, why and what it removed (the ids of the removed rows, all of them); "
-                              f"audit_log.md is the human view made from it. {len(_audit_records)} record(s); last record hash {_audit_last_hash or 'none'} (also in effective_run.yaml)."
+                              f"audit_log.md is the human view made from it. {len(_audit_records)} record(s); last record hash {_audit_last_hash or 'none'} (also in effective_run.yaml). "
+                              f"This export is written into the log of the session only after the bundle is complete, so this copy does not hold it: the EXPORT MADE record names this last hash."
                               + (f" {_audit_size_line}" if _audit_size_line else "") + (f" The log could not be fully read or written: {_audit_log_error}" if _audit_log_error else "")
                               + (f" {_audit_unrecorded} applied step(s) have no record in it." if _audit_unrecorded else ""))
             # What the README and the report say about the ids (D-0582): what was found, in the app's words with the sentence of the recipe maker, and whether
@@ -2038,7 +2042,7 @@ def define_export_server(input, output, session, *,
                 f"Data analysis recipe: **{_qp(data_analysis_recipe_id)}**  ",
                 f"App features: **{_qp(app_features)}**  ",
                 f"Export preset: **{_qp(preset)}**  ",
-                f"Generated: {_qp(now.strftime('%Y-%m-%d %H:%M:%S'))}  ",
+                f"Generated: {_qp(now.astimezone().isoformat(timespec='seconds', sep=' '))}  ",
                 "",
                 "## Dataset → Plot Mapping",
                 "",
@@ -2602,6 +2606,7 @@ def define_export_server(input, output, session, *,
 
         # S4: the bundle is handed over: the event `export` in the register of the session the view is on (what was made, on which recipe and data); the content of the bundle is
         # slice S10. A record that cannot be written is told, and the bundle is still given.
+        _record_audit_export_made(_audit_export_args, _audit_last_hash)
         _record_export(bundle_dir, export_keys)
         buf.seek(0)
         yield buf.read()
@@ -2626,6 +2631,16 @@ def define_export_server(input, output, session, *,
                 "recipe_id": register.get("data_analysis_recipe_id"), "recipe_sha256": register.get("data_analysis_recipe_sha256"),
                 "main_data_hash": (register.get("main_data") or {}).get("data_hash"), "audit_id": audit.get("id"), "audit_of": audit.get("audit_of"),
                 "metadata_version": metadata.get("id"), "metadata_sha256": metadata.get("sha256"), "events": list(register.get("events") or [])}
+
+    def _record_audit_export_made(args, bundle_last_hash: str) -> None:
+        """The EXPORT MADE record of the audit log, written when the bundle is complete and about to be handed over (D-0679; not before: an export that is refused or fails is not "made"). It names the hash
+        the bundle's own copy of the log ends on. A log that cannot be written is told in one notice; the bundle is given anyway (D-0581: nothing blocks)."""
+        if args is None:
+            return
+        warning = _record_audit_export(*args, bundle_last_hash=bundle_last_hash)
+        if warning:
+            with reactive.isolate():
+                _notify("⚠️ " + warning, type="warning", duration=10)
 
     def _record_export(bundle_name: str, keys) -> None:
         with reactive.isolate():

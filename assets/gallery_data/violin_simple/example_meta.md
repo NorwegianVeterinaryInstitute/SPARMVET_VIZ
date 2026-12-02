@@ -12,6 +12,7 @@ Shows the shape of a distribution for each group as a mirrored, smoothed density
 - None. Each violin is drawn from the 20 to 28 values of its class.
 
 ### Interpretations
+- The tails are trimmed: each violin ends at the lowest and the highest real value of its group (`trim: true`), so the outline is never drawn past the data.
 - Width = smoothed density (a gaussian kernel with a bandwidth chosen by a rule of thumb); the outline rests on 20 to 28 values, so small bumps may be noise.
 - The colour repeats the x axis, so its legend is hidden.
 - The y axis is a log2 scale: each step of the ticks is a doubling of the MIC, so equal distances mean equal fold changes. On a plain axis the large values would squash the shapes of the small ones.

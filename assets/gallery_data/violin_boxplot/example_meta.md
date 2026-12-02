@@ -13,7 +13,7 @@ Combines the smoothed density outline of a violin with the quartile summary of a
 
 ### Interpretation
 The violin width is the smoothed density at each value. The inner boxplot shows the median (middle line), the quartiles (box) and the whiskers (1.5 x IQR).
-There are only 10 values for each species. With so few the outline is a smoothing guess (the violin is drawn past the smallest and largest value, `trim: false`), and a bimodal shape cannot be seen reliably; draw the points on top, or use a jitter plot, when a group has fewer than about 30 values.
+There are only 10 values for each species. With so few the outline is a smoothing guess (each violin is trimmed: it ends at the smallest and the largest real value of its species, `trim: true`, so the tails are not drawn past the data), and a bimodal shape cannot be seen reliably; draw the points on top, or use a jitter plot, when a group has fewer than about 30 values.
 The y axis is a log2 scale: each step of the ticks is a doubling of the MIC, so equal distances mean equal fold changes.
 
 ### About the data

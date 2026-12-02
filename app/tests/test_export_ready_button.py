@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from shiny.run import ShinyAppProc
 
 from app.handlers.export_handlers import EXPORT_READY_TEXTS
@@ -219,7 +220,7 @@ def test_a_grey_button_cannot_be_used_by_keyboard_or_a_second_click(blocked):
     for action in (lambda: page.keyboard.press("Enter"), lambda: page.keyboard.press("Space"),
                    lambda: page.locator(BTN).dispatch_event("click"),
                    lambda: page.locator(BTN).click(force=True, no_wait_after=True)):
-        with pytest.raises(Exception):
+        with pytest.raises(PlaywrightTimeout):
             with page.expect_download(timeout=700):
                 action()
     assert _is_grey(page)
@@ -246,7 +247,7 @@ def test_a_middle_click_on_the_grey_button_starts_no_download(blocked):
     page = blocked
     page.locator("#export_user_name").fill("middle")
     assert _is_grey(page)
-    with pytest.raises(Exception):
+    with pytest.raises(PlaywrightTimeout):
         with page.expect_download(timeout=3000):
             page.locator(BTN).click(button="middle", force=True, no_wait_after=True)
 

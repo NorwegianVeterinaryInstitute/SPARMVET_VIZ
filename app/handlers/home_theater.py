@@ -77,6 +77,7 @@ from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, p
 from app.modules.lineage_view import line_text
 from app.handlers.id_warning_handlers import define_server as define_id_warning_server
 from app.handlers.opening_handlers import define_server as define_opening_server, opening_cover_text, opening_waits
+from utils.missing_values import column_missing_words
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
 from viz_factory.viz_factory import show_draw_errors
@@ -91,6 +92,7 @@ from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.sidebar_registry import is_panel_active
 from app.modules.sidebar_open_panels import open_panels_after_redraw
+from app.modules.orchestrator_helpers import accordion_open
 from app.handlers.session_handlers import define_session_server
 from app.handlers.export_handlers import define_export_server
 from app.handlers.filter_and_audit_handlers import define_filter_audit_server
@@ -1254,6 +1256,7 @@ def define_server(input, output, session, *,
         @output(id=f"plot_cell_{p_id}")
         @render.ui
         def _plot_cell_ui():
+            _home_visits.get()     # drawn again when HOME returns from another user space, so that the folded plot panel is as the user left it (the browser would replay the last draw)
             # Compare lives in Audit mode only (D-0016, D-0018): the original plot beside the audited plot.
             in_comparison = (
                 _in_audit()
@@ -1551,6 +1554,12 @@ def define_server(input, output, session, *,
         # so the Shiny output ID is always mounted.
         # The step bar (D-0663): the region that holds the band (what is shown), the switch and the step being built, Try and its fold-out. It is one output, empty in Exploration.
         # (An empty container must keep its box: Shiny does not run an output whose container is not visible, so the bar could never appear.)
+        # What the user did with the two controls that this output mounts itself is read here, isolated (R4), from the value the server still holds for them, so that this output drawn
+        # again (a return from another user space, a recipe change) does not put them back: "All rows" and the folded data panel (HOME-RETURN-STATE).
+        with reactive.isolate():
+            _all_rows_now = bool(safe_input(input, "preview_all_rows", False))
+            # `open=None` of an accordion opens its FIRST panel; an empty list closes all (the folded state must be written as the empty list)
+            _data_panel_open = ["data_panel"] if accordion_open(input, "acc_home_data", "data_panel", True) else []
         data_preview_section = ui.div(
             ui.output_ui("step_bar_ui"),
             ui.accordion(
@@ -1564,7 +1573,7 @@ def define_server(input, output, session, *,
                         ),
                         # PREVIEW-ALLROWS-1: "Show all rows" toggle — off by default (100-row cap).
                         # the switch sits inside the panel's header button; app/src/www/preview_switch.js keeps its click from folding the panel
-                        ui.input_switch("preview_all_rows", "All rows", value=False),
+                        ui.input_switch("preview_all_rows", "All rows", value=_all_rows_now),
                         class_="d-flex align-items-center justify-content-between w-100 pe-3",
                     ),
                     # Phase 21-F-3: Column selector above the DataGrid
@@ -1573,7 +1582,7 @@ def define_server(input, output, session, *,
                     value="data_panel",
                 ),
                 id="acc_home_data",
-                open="data_panel",
+                open=_data_panel_open,
             ),
             class_="spv-panel overflow-visible",
         )
@@ -1737,6 +1746,7 @@ def define_server(input, output, session, *,
     def home_plots_area_ui():
         """The plots area of HOME: the group and plot tabs in Exploration, the one plot (or the note of a table) in Audit mode (slice 3b). Its own output, so that a Show or a change of
         mode draws this area only (R4); it mounts the inputs of the tabs and never reads them."""
+        _home_visits.get()     # drawn again when HOME returns from another user space, with the tab it had (HOME-RETURN-STATE)
         cfg = active_cfg()
         if _in_audit():
             return _audit_plot_area_ui(cfg)
@@ -1765,6 +1775,7 @@ def define_server(input, output, session, *,
         plot = (active_home_subtab.get() or "").removeprefix("subtab_")
         if not _trial_reaches(plot):
             return ui.div()
+        _home_visits.get()     # see data_strip_ui
         with reactive.isolate():
             left = _trial_left_original.get()
         return ui.div(ui.input_switch("trial_left_original", "Show the original on the left", value=left), class_="spv-compare-line")
@@ -1784,6 +1795,7 @@ def define_server(input, output, session, *,
         while Audit mode is open (HOM-08: the value is the reactive `data_view`)."""
         if not bootloader.is_enabled("interactivity_enabled") or _in_audit():
             return ui.div()
+        _home_visits.get()     # drawn again when HOME returns from another user space: the browser would give back the radio as this output last drew it (HOME-RETURN-STATE)
 
         def _tier_label(label: str, sub: str, tooltip: str) -> object:
             return ui.HTML(
@@ -2041,6 +2053,7 @@ def define_server(input, output, session, *,
         open plot and the recipe; the pick itself is read isolated (R4: the list does not read what it mounts)."""
         if data_view.get() != "SRC":
             return ui.div()
+        _home_visits.get()     # see data_strip_ui
         p_id = _open_plot_id()
         try:
             tables = _source_tables_of(p_id)
@@ -2080,6 +2093,7 @@ def define_server(input, output, session, *,
         # reads, so showing another plot DOES draw the switch again; its state is kept because `compare_on` is read isolated and is the value the new switch starts with.
         if not (_in_audit() and bootloader.is_enabled("comparison_mode_enabled") and active_home_subtab.get()):
             return ui.div()
+        _home_visits.get()     # see data_strip_ui
         with reactive.isolate():
             compare_on = _audit_compare.get()
         return ui.div(
@@ -2496,6 +2510,7 @@ def define_server(input, output, session, *,
     def home_col_selector_ui():
         if not bootloader.is_enabled("interactivity_enabled"):
             return ui.div()
+        _home_visits.get()     # drawn again when HOME returns from another user space: the chooser keeps the columns the user chose (below), instead of the last draw's
         subtab = active_home_subtab.get()
         p_id = subtab.removeprefix("subtab_") if subtab else None
         spec = _resolve_active_spec(p_id)
@@ -2512,6 +2527,15 @@ def define_server(input, output, session, *,
                 else "Table columns (view only — no effect on plot):"
             )
 
+            # The columns the user chose stay chosen when this output is drawn again for the SAME table (a return from another user space): the chooser carries the key of its table
+            # (`preview_col_selector_key`), and only a chooser built for the table now shown keeps its choice. Any other cause of a new draw (another table, plot, recipe) starts from all columns.
+            with reactive.isolate():
+                _kept_choice = safe_input(input, "preview_col_selector", None)
+                _kept_key = safe_input(input, "preview_col_selector_key", None)
+            _key_now = _chooser_key(p_id)
+            _selected = cols
+            if _kept_choice is not None and _key_now is not None and _kept_key == _key_now:
+                _selected = [c for c in cols if c in set([_kept_choice] if isinstance(_kept_choice, str) else _kept_choice)]
             return ui.div(
                 # Header row: label left, audit-drop button right
                 ui.div(
@@ -2523,7 +2547,7 @@ def define_server(input, output, session, *,
                     "preview_col_selector",
                     label=None,
                     choices=cols,
-                    selected=cols,
+                    selected=_selected,
                     multiple=True,
                     options={
                         "placeholder": "Select columns…",
@@ -2660,15 +2684,26 @@ def define_server(input, output, session, *,
     # when the space really changes (section 14, R3), so the render below follows changes of the space and nothing else.
     _active_space = reactive.Value(frame_widths.HOME)
 
+    # The number of times HOME came back from another user space. A control that HOME mounts from a render is mounted again, in a new place of the page, when the user returns, and the
+    # browser first gives it the LAST value the render sent (its cache), which may be older than what the user did since (the render reads the user's choice isolated, R4). The renders
+    # that mount such controls read this counter, so that they are drawn again with the choice as it is now when HOME returns, and never otherwise (HOME-RETURN-STATE, Eve 2026-12-02).
+    _home_visits = reactive.Value(0)
+
     @reactive.Effect
     def _sync_active_space():
         now = safe_input(input, "sidebar_nav", frame_widths.HOME)
         with reactive.isolate():
-            if _active_space.get() != now:
+            before = _active_space.get()
+            if before != now:
                 _active_space.set(now)
+                if now == frame_widths.HOME:
+                    _home_visits.set(_home_visits.get() + 1)
 
     # What the last draw of the left sidebar held (plain memory of the render, not a reactive value: nothing reads it reactively)
     _left_drawn = {"space": None, "existing": None}
+    # The panels of HOME that were open when the user left it, kept for the return: `(the panels that existed, the panels that were open)` (HOME-RETURN-STATE; it replaces the fixed list at a
+    # return, D-0502). Plain memory of the render, written only when another user space is drawn after HOME, read when HOME is drawn after another space.
+    _left_memory: dict = {}
 
     def _user_open_panels():
         """The panels the page says are open in the left accordion, or None when the page has not said yet.
@@ -2858,6 +2893,11 @@ def define_server(input, output, session, *,
             and closed stay as they are; `open_panels` (the fixed list) decides only the first draw after a change of space and
             the panels that are new."""
             sidebar_cfg = bootloader.get_sidebar_config(workspace_key, "left")
+            if not keep_user_panels and _left_drawn["space"] == "home" and _left_drawn["existing"] is not None:
+                # HOME is being left: the accordion the page still holds is HOME's, so what it says is what the user had open
+                _open_when_left = _user_open_panels()
+                if _open_when_left is not None:
+                    _left_memory["home"] = (list(_left_drawn["existing"]), _open_when_left)
             panels = []
             freestanding = []
             include_notification_log = False
@@ -2887,12 +2927,11 @@ def define_server(input, output, session, *,
             if keep_user_panels:
                 existing = [p._data_value for p in panels]
                 same_space = _left_drawn["space"] == workspace_key
-                open_panels = open_panels_after_redraw(
-                    open_panels,
-                    existing,
-                    _left_drawn["existing"] if same_space else None,
-                    _user_open_panels() if same_space else None,
-                )
+                if same_space:
+                    _before_existing, _before_open = _left_drawn["existing"], _user_open_panels()
+                else:
+                    _before_existing, _before_open = _left_memory.get(workspace_key, (None, None))    # a return: the panels as the user left them
+                open_panels = open_panels_after_redraw(open_panels, existing, _before_existing, _before_open)
                 _left_drawn["space"], _left_drawn["existing"] = workspace_key, existing
             else:
                 _left_drawn["space"], _left_drawn["existing"] = workspace_key, None
@@ -3342,6 +3381,7 @@ def define_server(input, output, session, *,
         orchestrator=orchestrator,
         data_refresh_trigger=data_refresh_trigger,
         recipe_run_version=recipe_run_version,
+        home_visits=_home_visits.get,
     )
 
     # ── Phase 25-F: Data Import panel ────────────────────────────────────────
@@ -3367,6 +3407,8 @@ def define_server(input, output, session, *,
         in_audit=_in_audit,
         data_view=_view_for_handlers,
         audit_write_ok=_audit_write_ok,
+        recipe_missing_words=lambda column: column_missing_words(active_cfg().raw_config, column),
+        home_visits=_home_visits.get,
         view_source_table=_view_source_table,
         current_view_key=_current_view_key,
         active_home_subtab=active_home_subtab,
@@ -3423,6 +3465,7 @@ def define_server(input, output, session, *,
         pending_filters=_pending_filters,
         shown_place=_effective_shown_place,
         columns_at=_columns_at_place,
+        home_visits=_home_visits.get,
     )
 
     # ── LINEAGE-VIEW-G: the lineage panel of Audit mode (list and map of dots to choose the place of an audit step, D-0629, D-0634) ──
@@ -3440,5 +3483,6 @@ def define_server(input, output, session, *,
         restored_steps=restored_steps,
         effective_shown_place=_effective_shown_place,
         open_graph=_open_graph,
+        home_visits=_home_visits.get,
     )
 

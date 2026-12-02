@@ -278,7 +278,7 @@ def define_data_import_server(input, output, session, *,
             title += f" (metadata {report['version']})"
         lines = [ui.div(title, class_="spv-metadata-result-title")]
         lines.extend(ui.div("⚠️ " + w, class_="spv-audit-partial") for w in report.get("warnings") or [])
-        steps = report.get("steps")
+        steps = report.get("step_lines")
         if steps is None:
             committed = (home_state.get().get("audit_pipeline") or []) if home_state is not None else []
             steps = ["No audit step to apply again in this session."] if not committed else ["The audit steps are being applied again on this metadata..."]
@@ -386,7 +386,7 @@ def define_data_import_server(input, output, session, *,
         meta = next(((v, kept) for v, kept in zip(verdicts, outcome.kept) if v.ds_id == METADATA_ID), None)
         if update_report is not None and meta is not None:
             update_report.set({"recipe": data_analysis_recipe_id, "session_id": (home_state.get().get("session_id") if home_state is not None else "") or "",
-                               "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "steps": None, "version": None})
+                               "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "step_lines": None, "version": None})
 
     @reactive.Effect
     @reactive.event(input.data_import_apply)

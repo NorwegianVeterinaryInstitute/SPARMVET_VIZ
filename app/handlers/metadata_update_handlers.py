@@ -101,5 +101,5 @@ def define_metadata_update_server(input, output, session, *, home_state, session
             previous = update_report.get() if update_report is not None else None
             if update_report is not None:
                 base = previous if (previous and previous.get("sha256") == sha and previous.get("recipe") == recipe_id()) else {"recipe": recipe_id(), "sha256": sha, "file": None, "warnings": []}
-                update_report.set({**base, "version": version, "steps": lines, "set_aside": len(result.set_aside)})
+                update_report.set({**base, "version": version, "step_lines": lines, "set_aside": len(result.set_aside)})
             _notify(("⚠️ " if result.set_aside else "") + " ".join(lines), type="warning" if result.set_aside else "message", duration=20)

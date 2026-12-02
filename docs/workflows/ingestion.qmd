@@ -22,7 +22,18 @@ Because the app accepts user-uploaded files, the Ingestion Layer acts as a secur
 4. **Excel is refused in HOME:** an `.xlsx` or `.xls` upload in Data Import is not converted. It is refused with the line "convert it to a tab-separated file first" (`app/modules/data_import_check.py:50`, `:122`; `app/handlers/data_import_handlers.py:163`, `:182`).
 5. **Your files are never replaced (Data Import panel of HOME):** a data file you upload there is checked in full, then the app KEEPS A COPY of it in its own folder (`SPARMVET-VIZ_APP/data_hashed/` in your user directory, named by the hash of its content) and your session reads that copy. The recipe's data file, the folder a pipeline fills and the folder of an imported bundle are never written. The session records the name you uploaded, its date and its hash; restoring the session later reads the copy again. A copy is deleted only when you delete the last session that uses it (the confirmation names it). Do not edit or delete the files in `data_hashed` by hand: a session whose copy is gone cannot be restored, and the app says which file is missing.
 
-## Summary table of functions 
+### Data Import in HOME: the check before anything is kept
+
+When you upload a file in the Data Import panel of HOME, the app checks it before it keeps anything (`app/modules/data_import_check.py`; the rules are in `.claude/rules/ui_implementation_contract.md`, section 9; wording of the messages is PROVISIONAL).
+
+1. **Every file is read whole.** The app reads the whole file with the same reader the build uses: the columns are found by their name, the missing-value words and the declared types are applied, and every row is read. A row with too many fields, a quote that is never closed, a byte that is not UTF-8 or a value that does not fit its type is refused here, not at the next build.
+2. **All files or none.** If one file of an upload is refused, no file is kept. Each file shows its own reason. A file for the metadata with the same entity id on two lines is refused too, with the lines named.
+3. **The format must match.** The file must have the format of the file the table is read from: `.tsv` for a tab-separated table, `.parquet` for a Parquet one. A comma-separated or Excel file is refused with the line to convert it to a tab-separated file first. The app does not convert files for you.
+4. **The app keeps a copy; your files are never written.** Only after all files pass, each file is copied into the app's own store. The recipe's data file, the folder a pipeline fills and the folder of an imported bundle are never written. If a copy cannot be made, the copies made in that upload are removed and nothing is imported.
+
+The same check runs again when you choose a recipe in HOME: a file that is missing or does not meet the recipe is named, and the recipe stays in the list.
+
+## Summary table of functions
 
 | Function | Role | Input | Output | Location |
 | :--- | :--- | :--- | :--- | :--- |

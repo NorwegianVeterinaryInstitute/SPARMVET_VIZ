@@ -536,6 +536,14 @@ class SessionManager:
             self.write_store_index()
         return self._keep_recipe_snapshot(register, recipe_path, recipe_sha256)
 
+    def note_steps_reapplied(self, session_id: str, metadata_version: str | None, steps: list[dict]) -> dict | None:
+        """S7: write the event `steps_reapplied` (the metadata version, each step with its state and its rows now and before) into the register of the session. None when the
+        sessions folder cannot be written or the session has no register; raises what the write raises."""
+        if not (self.writable and sr.valid_session_id(session_id)) or sr.read_register(self.root / session_id) is None:
+            return None
+        register, _ = sr.update_register(self.root / session_id, lambda reg: sr.add_event(reg, sr.EVENT_STEPS_REAPPLIED, metadata_version=metadata_version, steps=steps))
+        return register
+
     def _keep_recipe_snapshot(self, register: dict, recipe_path: Path | None, recipe_sha256: str) -> dict:
         """S6: keep the copy of the recipe version `recipe_sha256` for this session when it has none (see `ensure_register`). Returns the register as it is now; never raises.
 

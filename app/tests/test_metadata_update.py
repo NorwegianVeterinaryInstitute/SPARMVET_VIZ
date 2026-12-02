@@ -249,3 +249,21 @@ def test_a_save_records_the_metadata_it_was_made_on_and_restore_reads_that_versi
     mapping = session_files_of_register(reg, manager.store_root, metadata_version=ghost["metadata_version"])
     assert mapping["metadata_schema"].sha256 == "m-two", "Restore reads the metadata the save was made on"
     assert "metadata_schema" not in session_files_of_register(reg, manager.store_root), "without a version: the current one (m1, read at the recipe's place)"
+
+
+# -- the export: a step set aside is named, never applied, and the rows are the ones measured again -------------------------------------------------------------
+
+def test_the_export_names_a_step_set_aside_and_the_decision_is_partial():
+    from app.handlers.export_handlers import _SET_ASIDE_HEADING, _set_aside_lines
+    from app.modules.audit_add import coverage_sentences, decisions
+    applied = {"id": "d1", "place": "T1:A", "action": "filter_row", "params": {"column": "country"}, "reason": "r", "decision_places": ["T1:A", "T1:AM"],
+               "rows_before": 3, "rows_after": 2, "remeasured": {"rows_before": 4, "rows_after": 3}}
+    aside = {"id": "d1", "place": "T1:AM", "place_words": "Table AM (tier 1)", "action": "filter_row", "params": {"column": "country"}, "reason": "r",
+             "decision_places": ["T1:A", "T1:AM"], "set_aside": {"metadata_version": "m2", "reason": "the join cannot be built"}}
+    (d,) = decisions([applied, aside], set_aside=[("d1", "T1:AM")])
+    assert d["written"] == ["T1:A"] and d["set_aside"] == ["T1:AM"] and d["not_written"] == [] and d["partial"]
+    assert d["rows"]["T1:A"] == (4, 3), "the rows of the export are the ones measured again after the update"
+    (sentence,) = coverage_sentences([applied, aside], set_aside=[("d1", "T1:AM")])
+    assert "SET ASIDE (written, not applied" in sentence and "PARTIAL DECISION" in sentence and "NOT written" not in sentence
+    (line,) = _set_aside_lines([aside])
+    assert "Table AM (tier 1)" in line and "set aside on metadata m2: the join cannot be built" in line and "NOT applied" in _SET_ASIDE_HEADING

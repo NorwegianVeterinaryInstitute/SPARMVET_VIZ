@@ -1,0 +1,105 @@
+"""The metadata update of a session in HOME (slice S7): after the view reads another metadata in the SAME session, every audit step is applied again, re-measured, or set aside.
+
+When it runs: the effect sees, in the state of HOME, a committed step whose state was established on another metadata than the one the view reads now (`metadata_update.needs_reapply`:
+the hash `metadata_sha256` of each step). That happens after a metadata update in Data Import (the session stays: D-0713), after a Restore of a session saved on another metadata, and once
+for a step saved before S7. It runs AFTER HOME's sync of the session (priority -10): the sync is what puts the new metadata into the state, in the same flush.
+
+What it does (D-0715, D-0987): the steps are tried again one by one with the engine of "Try" (`audit_trial.PlaceTrial`, in a trial folder of its own, emptied at the end), on top of the
+steps before them that run; each gets its new rows or is set aside (`metadata_update.reapply`); the state gets the new list, the session is saved, the register gets the event
+`steps_reapplied`, the user gets one notice, and the result is kept for the Data Import panel (`update_report`). Nothing is silent: a step set aside is red on its card, listed in
+Data Import and in the export, and never applied (`audit_places.place_nodes`). When the run itself cannot be made, the user is told once and nothing changes.
+
+Two-Category Law (ADR-045): Shiny wiring only; the rule is `app/modules/metadata_update.py`. The words are PROVISIONAL.
+
+# @deps
+# provides: function:define_metadata_update_server
+# consumes: app/modules/metadata_update.py (needs_reapply, reapply, trial_try_step, result_lines, event_steps), app/modules/audit_trial.py (PlaceTrial, new_token, clean_trials), app/modules/audit_view.py (PlaceAudit), app/modules/session_manager.py (note_steps_reapplied, read_register), libs/utils/src/utils/id_completion.py (METADATA_ID)
+# consumed_by: app/handlers/home_theater.py
+# doc: .claude/design/session_register.md (S7), .claude/rules/ui_implementation_contract.md#9, .claude/rules/ui_implementation_contract.md#12d
+# @end_deps
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import shutil
+
+from shiny import reactive
+
+from app.modules import metadata_update as mu
+from app.modules.audit_trial import PlaceTrial, new_token
+from app.modules.audit_view import PlaceAudit
+from app.modules.timestamps import now_iso
+from utils.id_completion import METADATA_ID
+
+
+def define_metadata_update_server(input, output, session, *, home_state, session_manager, orchestrator, tables_dir, trial_root, recipe_id, recipe_plans,
+                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: ""):
+    """Register the effect that applies the audit steps again after the metadata of the session changed (see the module text).
+
+    `tables_dir` is the folder of the original's stored tables, `trial_root` the trial folder (`audit_trial`); `save_session(state)` writes the session and returns a warning or None;
+    `update_report` a reactive value shared with the Data Import panel; `place_name(place)` the name of a place as the lineage writes it; `condition_of(node)` the step in words."""
+    from app.modules.notification_utils import make_notifier
+    _notify = make_notifier(notification_log)
+    _told = {"key": None}      # a run that could not be made is told once for the same session, metadata and steps
+
+    def _version_of(session_id: str) -> str | None:
+        try:
+            register = session_manager.read_register(session_id) if session_manager is not None else None
+        except Exception:      # noqa: BLE001 - the version is a label; the steps are still applied again
+            register = None
+        return (register or {}).get("current_metadata_version")
+
+    def _run(steps: list[dict], version: str | None, sha: str) -> mu.ReapplyResult:
+        base_dir = trial_root / new_token()
+        trial = PlaceTrial(orchestrator, PlaceAudit(orchestrator, tables_dir, base_dir), trial_root)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return mu.reapply(steps, mu.trial_try_step(trial, recipe_id(), recipe_plans()), version=version, metadata_sha256=sha, now=now_iso(), condition_of=condition_of)
+        finally:
+            trial.discard()
+            shutil.rmtree(base_dir, ignore_errors=True)
+
+    @reactive.Effect(priority=-10)
+    def _apply_steps_again_on_new_metadata():
+        if home_state is None:
+            return
+        state = home_state.get()
+        session_id = state.get("session_id") or ""
+        meta = (state.get("data_files") or {}).get(METADATA_ID)
+        sha = str(meta.get("sha256") or "") if meta else None
+        steps = list(state.get("audit_pipeline") or [])
+        if not session_id or not mu.needs_reapply(steps, sha):
+            return
+        key = (session_id, sha, tuple((n.get("id"), n.get("place")) for n in steps))
+        if _told["key"] == key:
+            return
+        with reactive.isolate():
+            version = _version_of(session_id)
+            try:
+                result = _run(steps, version, sha)
+            except Exception as exc:      # noqa: BLE001 - told once; the steps stay as they are
+                _told["key"] = key
+                _notify(f"⚠️ The metadata of this session changed, and the audit steps could not be applied again on it: {exc}. The steps stay as they were; "
+                        "check the audited plots and tables.", type="warning", duration=15)
+                return
+            _told["key"] = None
+            current = home_state.get()
+            if (current.get("session_id") or "") != session_id or list(current.get("audit_pipeline") or []) != steps:
+                return      # the view moved while the steps were measured: the effect runs again on the new state
+            new_state = {**current, "audit_pipeline": result.nodes}
+            home_state.set(new_state)
+            warning = save_session(new_state) if save_session is not None else None
+            if warning:
+                _notify(warning, type="warning", duration=10)
+            try:
+                if session_manager is not None:
+                    session_manager.note_steps_reapplied(session_id, version, mu.event_steps(result))
+            except Exception as exc:      # noqa: BLE001 - the register could not be written: said, the steps are applied again anyway
+                _notify(f"⚠️ The record of this session could not be written (the steps applied again on the new metadata are not in its history): {exc}", type="warning", duration=10)
+            lines = mu.result_lines(result, place_name)
+            previous = update_report.get() if update_report is not None else None
+            if update_report is not None:
+                base = previous if (previous and previous.get("sha256") == sha) else {"sha256": sha, "file": None, "warnings": []}
+                update_report.set({**base, "version": version, "steps": lines, "set_aside": len(result.set_aside)})
+            _notify(("⚠️ " if result.set_aside else "") + " ".join(lines), type="warning" if result.set_aside else "message", duration=20)

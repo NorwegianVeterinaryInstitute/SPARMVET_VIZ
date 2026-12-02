@@ -86,7 +86,7 @@ T_OTHER = "sample_id\tcountry\ns7\tDK\ns8\tFI\n"
 T_THIRD = "sample_id\tcountry\ns9\tIS\n"
 U_OWN = "id\tvalue\nu1\t1.5\n"
 M_OWN = "sample_id\tspecies\ns1\tcat\ns2\tdog\n"
-M_NEW = "sample_id\tspecies\ns1\tcat\ns2\tdog\ns3\thorse\n"
+M_NEW = "sample_id\tspecies\ns1\tcat\ns2\thorse\n"      # S7: an update keeps the ids of the session (D-0986); it changes information only
 T_BAD = "sample_id\tcountry\ns1\tNO\textra\tfield\n"
 
 
@@ -161,7 +161,7 @@ def test_other_main_data_asks_and_names_the_table_and_the_uploaded_file(world):
     assert "your own files are not changed" in text
 
 
-def test_a_metadata_only_upload_asks_nothing_s7_is_not_built(world):
+def test_a_metadata_only_upload_asks_nothing_it_is_an_update_of_the_same_session(world):
     impact = world.impact(world.upload("meta.tsv", M_NEW, "metadata_schema"))
     assert not impact.asks and impact.metadata_too and impact.changed == ()
 

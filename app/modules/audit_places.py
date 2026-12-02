@@ -189,7 +189,7 @@ def place_step_records(graph: RecipeGraph, nodes: Iterable[dict]) -> List[Dict[s
                 records[-1]["verified_at"] = node["verified_at"]
             if "verified_by" in node:
                 records[-1]["verified_by"] = node["verified_by"]
-        for extra in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note"):   # what the decision was tried at and what the user saw at this place (D-0782 point 5)
+        for extra in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note", "remeasured", "set_aside"):   # what the decision was tried at and what the user saw at this place (D-0782 point 5); S7: measured again after a metadata update, or set aside
             if extra in node:
                 records[-1][extra] = list(node[extra]) if extra == "decision_places" else node[extra]
     return records
@@ -203,7 +203,7 @@ def steps_by_place_yaml(records: Iterable[dict]) -> List[Dict[str, Any]]:
          "plots_built_from_it": r["plots"],
          **({"user_verified": r["user_verified"], **({"verified_at": r["verified_at"]} if r.get("verified_at") else {}), **({"verified_by": r["verified_by"]} if "verified_by" in r else {})}
             if "user_verified" in r else {}),
-         **{k: r[k] for k in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note") if k in r}}
+         **{k: r[k] for k in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note", "remeasured", "set_aside") if k in r}}
         for r in records
     ]
 

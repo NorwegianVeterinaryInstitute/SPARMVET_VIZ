@@ -26,7 +26,7 @@ switch).
 from __future__ import annotations
 
 # @deps
-# provides: function:define_data_import_server, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui
+# provides: function:define_data_import_server, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui, output:data_import_result_ui
 # consumes: app/modules/orchestrator.py (session_files: the copies this view reads), app/modules/data_import_check.py (the check, and the copy kept in the app's store, S5), app/modules/data_import_session.py (S8: what an Apply of other main data does to the session, told before Apply), app/modules/session_manager.py (files_now), app/src/bootloader.py (get_app_folder("data_hashed")), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-052
@@ -40,6 +40,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
 from app.modules.data_import_check import Candidate, apply_import, check_candidates, refresh_replaced
 from app.src.bootloader import bootloader
+from utils.id_completion import METADATA_ID
 
 
 
@@ -60,7 +61,8 @@ def define_data_import_server(input, output, session, *,
                               data_refresh_trigger=None,
                               notification_log=None,
                               home_state=None,
-                              session_manager=None):
+                              session_manager=None,
+                              update_report=None):
     """Register the Data Import panel render handler.
 
     Parameters
@@ -75,6 +77,9 @@ def define_data_import_server(input, output, session, *,
         signature for the callers.
     session_manager : SessionManager | None
         S8: read only, to tell the user, before Apply, what an upload of other main data does to the session (its registers are looked up, never written here).
+    update_report : reactive.Value[dict | None] | None
+        S7: the result of the last metadata update (D-0987): this panel writes the check of the file (the file, the warning that it is not complete); HOME's effect of the update
+        (`metadata_update_handlers`) adds the steps applied again, re-measured or set aside; `data_import_result_ui` shows both.
     """
     from app.modules.notification_utils import make_notifier
     _notify = make_notifier(notification_log)
@@ -184,6 +189,8 @@ def define_data_import_server(input, output, session, *,
                     ),
                     # Assignment table + Apply rendered separately (stable DOM node)
                     ui.output_ui("data_import_assignment_ui"),
+                    # S7: the result of the last metadata update (its own output: it mounts no control, R4)
+                    ui.output_ui("data_import_result_ui"),
                     class_="mb-2 px-2",
                 )
             )
@@ -252,6 +259,29 @@ def define_data_import_server(input, output, session, *,
             ),
             class_="spv-text-sm",
         )
+
+    # ── S7: the result of the last metadata update (D-0987) ─────────────────
+
+    @output
+    @render.ui
+    def data_import_result_ui():
+        """The result of the last metadata update of this view: the file and its warnings (this panel's check), then the audit steps applied again, re-measured or set aside (HOME's
+        effect of the update). Reads the report and the state; mounts no input (R4). PROVISIONAL words."""
+        report = update_report.get() if update_report is not None else None
+        if not report:
+            return ui.div()
+        title = f"Last metadata update: '{report['file']}'" if report.get("file") else "Last metadata change of this session"
+        if report.get("version"):
+            title += f" (metadata {report['version']})"
+        lines = [ui.div(title, class_="spv-metadata-result-title")]
+        lines.extend(ui.div("⚠️ " + w, class_="spv-audit-partial") for w in report.get("warnings") or [])
+        steps = report.get("steps")
+        if steps is None:
+            committed = (home_state.get().get("audit_pipeline") or []) if home_state is not None else []
+            steps = ["No audit step to apply again in this session."] if not committed else ["The audit steps are being applied again on this metadata..."]
+        for line in steps:
+            lines.append(ui.div(line, class_="spv-audit-set-aside" if line.startswith("SET ASIDE") else ""))
+        return ui.div(*lines, class_="spv-metadata-result", role="status", id="data_import_result")
 
     # ── Reactive: capture uploaded files ────────────────────────────────────
 
@@ -343,11 +373,16 @@ def define_data_import_server(input, output, session, *,
         _import_pending.set([])
         # PROVISIONAL words (S5): what was kept, by name, and that the user's own files were not touched
         names = "; ".join(f"{v.name} -> {', '.join(v.tables)}" for v in verdicts)
+        warnings = [w for v in verdicts for w in v.warnings]
         _notify(
             f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. Plots are refreshing now. {names}. "
-            "This data is a session of its own (Session Management panel).",
-            type="success", duration=10,
+            "This data is a session of its own (Session Management panel)." + ("".join(" ⚠️ " + w for w in warnings)),
+            type="warning" if warnings else "success", duration=15 if warnings else 10,
         )
+        # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file
+        meta = next(((v, kept) for v, kept in zip(verdicts, outcome.kept) if v.ds_id == METADATA_ID), None)
+        if update_report is not None and meta is not None:
+            update_report.set({"sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "steps": None, "version": None})
 
     @reactive.Effect
     @reactive.event(input.data_import_apply)

@@ -140,8 +140,8 @@ def test_an_upload_of_a_metadata_with_a_repeated_id_is_refused_with_the_same_wor
 def test_an_upload_of_a_clean_metadata_is_accepted(tmp_path):
     make(tmp_path, "sample_id\tyear\ns1\t1\n")
     with contextlib.redirect_stdout(io.StringIO()):
-        verdicts = check_candidates(orch(tmp_path), "w", [candidate(tmp_path, "sample_id\tyear\ns1\t1\ns2\t2\n", "metadata_schema")])
-    assert verdicts[0].ok
+        verdicts = check_candidates(orch(tmp_path), "w", [candidate(tmp_path, "sample_id\tyear\ns1\t2\n", "metadata_schema")])
+    assert verdicts[0].ok, verdicts[0].error      # S7: the same ids as the session (D-0986), other information
 
 
 def test_an_upload_for_a_data_table_with_a_repeated_id_is_accepted(tmp_path):

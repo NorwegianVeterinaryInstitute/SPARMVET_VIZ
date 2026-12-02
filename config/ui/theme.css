@@ -34,6 +34,8 @@
  *  31. HOME Audit mode: the chosen places with Show, the shown mark and the band above the preview (slice 3a)
  *  32. HOME Audit mode: trying an audit step (FLOW-1) and adding it (FLOW-2)
  *  34. HOME Audit mode: the empty plot holder of a table with no plot (D-0808, D-0850)
+ *  35. HOME Audit mode: the entry of a step in the right panel and the right panel per tier
+ *  36. A metadata update of a session (S7): a step set aside (red) or applied again on its card, the result in Data Import
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1442,3 +1444,13 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-audit-tiers.accordion { --bs-accordion-btn-padding-y: 4px; --bs-accordion-btn-padding-x: 8px; --bs-accordion-body-padding-y: 4px; --bs-accordion-body-padding-x: 6px; margin-top: 4px; }
 .spv-audit-tiers .accordion-button { font-size: 0.85rem; font-weight: 700; }
 .spv-audit-partial { font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; padding: 2px 6px; margin-top: 2px; overflow-wrap: anywhere; }
+
+/* ── 36. A metadata update of a session (S7, D-0715, D-0987; PROVISIONAL) ──── */
+/* Existing tokens only (rules_css_style_spec.md 1e, 2). A step set aside is told in words ("SET ASIDE, not applied") and in the error colours of section 1e (#d62828 on #ffe0e0),
+   with a 3 px left bar, so the state is not told by colour alone; a step applied again is a muted line (0.75rem, #6c757d); the result in Data Import is the info surface of section 1a. */
+.spv-audit-set-aside { font-size: 0.75rem; font-weight: 700; color: #d62828; background: #ffe0e0; border-left: 3px solid #d62828; border-radius: 4px; padding: 2px 6px; margin-top: 2px; overflow-wrap: anywhere; }
+.audit-node-tier3.spv-audit-card-set-aside { border: 1px solid #d62828; }
+.spv-audit-remeasured { font-size: 0.75rem; color: #6c757d; margin-top: 2px; overflow-wrap: anywhere; }
+.spv-metadata-result { font-size: 0.75rem; color: #1a1a1a; background: #fafafa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px 8px; margin-top: 6px; overflow-wrap: anywhere; }
+.spv-metadata-result-title { font-size: 0.8rem; font-weight: 700; color: #345beb; margin-bottom: 2px; }
+.spv-metadata-result .spv-audit-set-aside { margin-top: 2px; }

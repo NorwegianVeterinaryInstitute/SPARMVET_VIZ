@@ -135,19 +135,26 @@ def _decision_title(record: Mapping[str, Any]) -> str:
     return f"{record.get('action', 'step')} ({detail})" if detail else str(record.get("action", "step"))
 
 
-def decisions(records: Sequence[Mapping[str, Any]], name_of: Optional[Callable[[str], str]] = None) -> List[Dict[str, Any]]:
+def decisions(records: Sequence[Mapping[str, Any]], name_of: Optional[Callable[[str], str]] = None, set_aside: Iterable[Tuple[str, str]] = ()) -> List[Dict[str, Any]]:
     """One entry for each decision (the records that share an id), in the order the steps were added, for the export and the card.
 
     Each entry: `id`, `title`, `intended` (every place the decision was tried at: the union of the `decision_places` of its records, else the places written), `written` (the places that still hold the
     step), `not_written` (intended minus written: a place the user left out or removed), `partial` (not_written is not empty), `rows` (`{place: (before, after)}` for the places where the user saw them),
-    `verified` (`{place: (time, who)}`). A record of the old way (no `decision_places`) is intended at the places written only: it is never called partial. `name_of(place)` words a place (default: the id)."""
+    `verified` (`{place: (time, who)}`). A record of the old way (no `decision_places`) is intended at the places written only: it is never called partial. `name_of(place)` words a place (default: the id).
+
+    S7: `set_aside` are the (decision id, place) of steps that are written and SET ASIDE after a metadata update (not applied, `metadata_update`; their records may be among `records`): such a
+    place is listed in `set_aside`, not in `written` or `not_written`, and makes the decision `partial` (it is not applied there). `rows` are the rows measured again after the last metadata update when there are any (`remeasured`), else the
+    rows the user saw when adding."""
     word = name_of or (lambda p: p)
+    aside: Dict[str, List[str]] = {}
+    for gid, place in set_aside:
+        aside.setdefault(str(gid), []).append(str(place))
     groups: Dict[str, List[Mapping[str, Any]]] = {}
     for record in records:
         groups.setdefault(str(record.get("id")), []).append(record)
     out: List[Dict[str, Any]] = []
     for gid, group in groups.items():
-        written = list(dict.fromkeys(str(r.get("place")) for r in group if r.get("place")))
+        written = list(dict.fromkeys(str(r.get("place")) for r in group if r.get("place") and str(r.get("place")) not in aside.get(gid, [])))
         intended: List[str] = []
         for r in group:
             for p in (r.get("decision_places") or []):
@@ -156,27 +163,43 @@ def decisions(records: Sequence[Mapping[str, Any]], name_of: Optional[Callable[[
         for p in written:
             if p not in intended:
                 intended.append(p)
-        not_written = [p for p in intended if p not in written]
-        rows = {str(r.get("place")): (r.get("rows_before"), r.get("rows_after")) for r in group if r.get("rows_before") is not None}
+        for p in aside.get(gid, []):
+            if p not in intended:
+                intended.append(p)
+        set_aside_here = [p for p in intended if p in aside.get(gid, [])]
+        not_written = [p for p in intended if p not in written and p not in set_aside_here]
+        rows = {str(r.get("place")): _rows_of(r) for r in group if _rows_of(r)[0] is not None}
         verified = {str(r.get("place")): (str(r.get("verified_at") or ""), str(r.get("verified_by") or "")) for r in group if r.get("user_verified")}
         out.append({"id": gid, "title": _decision_title(group[0]), "reason": str(group[0].get("reason") or ""), "intended": intended, "written": written, "not_written": not_written,
-                    "partial": bool(not_written), "rows": rows, "verified": verified, "words": {p: word(p) for p in intended}})
+                    "set_aside": set_aside_here, "partial": bool(not_written or set_aside_here), "rows": rows, "verified": verified, "words": {p: word(p) for p in intended}})
     return out
 
 
-def coverage_sentences(records: Sequence[Mapping[str, Any]], name_of: Optional[Callable[[str], str]] = None) -> List[str]:
+def _rows_of(record: Mapping[str, Any]) -> Tuple[Any, Any]:
+    """The rows before and after at a record's place: measured again after the last metadata update (S7) when there are any, else as the user saw them when adding."""
+    again = record.get("remeasured") or {}
+    if again.get("rows_before") is not None:
+        return again.get("rows_before"), again.get("rows_after")
+    return record.get("rows_before"), record.get("rows_after")
+
+
+def coverage_sentences(records: Sequence[Mapping[str, Any]], name_of: Optional[Callable[[str], str]] = None, set_aside: Iterable[Tuple[str, str]] = ()) -> List[str]:
     """One plain sentence for each decision, for README.txt and report.qmd (D-0782 point 5): the places written and not written, the rows before and after at each place written, and a flag when the
     decision is written at only some of its places (the figures would then disagree on the number of samples). PROVISIONAL words."""
     sentences: List[str] = []
-    for d in decisions(records, name_of):
+    for d in decisions(records, name_of, set_aside):
         words = d["words"]
         parts = []
         for p in d["written"]:
             rows = d["rows"].get(p)
             parts.append(f"{words[p]} ({rows[0]} rows before, {rows[1]} after)" if rows and rows[0] is not None and rows[1] is not None else words[p])
         line = f"Step {d['title']}: written at {len(d['written'])} of {len(d['intended'])} {_places_word(len(d['intended']))}: {'; '.join(parts) if parts else 'none'}."
+        if d["set_aside"]:
+            line += f" SET ASIDE (written, not applied: it cannot run on the metadata of the session now) at: {', '.join(words[p] for p in d['set_aside'])}."
         if d["not_written"]:
-            line += f" NOT written at: {', '.join(words[p] for p in d['not_written'])}. PARTIAL DECISION: the tables and figures built from the places without the step keep the rows it removes elsewhere."
+            line += f" NOT written at: {', '.join(words[p] for p in d['not_written'])}."
+        if d["partial"]:
+            line += " PARTIAL DECISION: the tables and figures built from the places without the step keep the rows it removes elsewhere."
         sentences.append(line)
     return sentences
 

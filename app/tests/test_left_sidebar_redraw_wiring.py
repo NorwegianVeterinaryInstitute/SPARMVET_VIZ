@@ -133,9 +133,29 @@ def test_the_page_has_not_answered_yet_uses_the_fixed_list(home):
     assert open_names(draw(home)) == [CHOICE]
 
 
-def test_a_change_of_space_and_back_uses_the_fixed_list_again(home):
+def test_a_change_of_space_and_back_returns_to_the_panels_the_user_left(home):
+    """HOME-RETURN-STATE (Eve, 2026-12-02): it replaces the rule of D-0502 that a change of user space starts again from the fixed list."""
     draw(home)
     home.fake.value = [EXPORT]
+    go_to(home, "Gallery")
+    draw(home)
+    go_to(home, "Home")
+    assert open_names(draw(home)) == [EXPORT]
+
+
+def test_a_return_after_everything_was_closed_stays_closed(home):
+    draw(home)
+    home.fake.value = []
+    go_to(home, "Gallery")
+    draw(home)
+    go_to(home, "Home")
+    assert open_names(draw(home)) == []
+
+
+def test_a_return_without_a_known_answer_uses_the_fixed_list(home):
+    """The page had not told the app which panels were open when HOME was left: nothing is known, the fixed list decides."""
+    draw(home)
+    home.fake.value = home.fake.ABSENT
     go_to(home, "Gallery")
     draw(home)
     go_to(home, "Home")

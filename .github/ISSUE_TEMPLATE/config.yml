@@ -1,0 +1,3 @@
+# Blank issues are off: a template asks for the expected result, the steps and the context,
+# so that the problem can be understood and repeated. Questions have their own template.
+blank_issues_enabled: false

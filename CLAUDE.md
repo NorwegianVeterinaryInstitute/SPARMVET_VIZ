@@ -61,6 +61,8 @@ When one session coordinates other agents (subagents started with the Agent tool
 
 Read files on-demand as relevant to the task. The **always-read** set is small — only load additional files when the task requires it.
 
+Superseded content is not current context: `.claude/outdated/` is an archive, ledger lines that are superseded or replaced, and ADR entries marked `Superseded by`, are not read as current rules; read them only when the history is needed, and say that you did (D-0934, D-0829).
+
 ### 3.1 Always Read First
 
 | File | Purpose |

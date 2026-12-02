@@ -25,7 +25,7 @@ from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_ana
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 REPO = Path(__file__).resolve().parents[2]
-OWN_FILE = REPO / "assets" / "test_data" / "1_test_data_ST22_dummy" / "test_metadata_20260307_105756.tsv"
+OWN_FILE = REPO / "testing" / "data" / "1_test_data_ST22_dummy" / "test_metadata_20260307_105756.tsv"
 
 
 def _open_data_import(page: Page, url: str) -> None:

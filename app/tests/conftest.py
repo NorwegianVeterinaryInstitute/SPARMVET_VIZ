@@ -44,7 +44,7 @@ def _own_state_deployment() -> None:
     worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
     folder = REPO / "tmpAI" / "browser_state" / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
-    config = yaml.safe_load((REPO / "config" / "deployment" / "local" / "local.yaml").read_text(encoding="utf-8"))
+    config = yaml.safe_load((REPO / "testing" / "deployments" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
     # D2 (D-0741): with the recipe selector visible and no recipe named, HOME opens with NONE chosen. The browser tests were written for an app that opens a
     # recipe by itself (they took the first one, in an unspecified file order, and assume this one: its groups and plots), so the deployment generated for
@@ -71,7 +71,7 @@ def _staged_recipes_do_not_leak():
     leaked = gate_stage.own_leftovers()
     for path in leaked:
         gate_stage.remove_path(path)
-    assert not leaked, f"staged recipe files left in config/data_analysis_recipes by this process: {[p.name for p in leaked]}"
+    assert not leaked, f"staged recipe files left in testing/recipes by this process: {[p.name for p in leaked]}"
 
 
 @pytest.fixture(scope="session", autouse=True)

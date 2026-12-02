@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def _an_older_version(folder: Path) -> Path:
     """The demo recipe as an older version: its first group has another name and it holds one plot more."""
-    pipelines = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+    pipelines = ROOT / "testing" / "recipes"
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy(pipelines / f"{DEMO}.yaml", folder / f"{DEMO}.yaml")
     shutil.copytree(pipelines / DEMO, folder / DEMO, dirs_exist_ok=True)

@@ -15,8 +15,8 @@ data analysis recipe structures (ADR-012b, ADR-024) without regression.
 
 class TestUIRefactoringAudit(unittest.TestCase):
     def setUp(self):
-        self.data_analysis_recipes_dir = Path("config/data_analysis_recipes/pipelines")
-        self.raw_data_dir = Path("assets/test_data/1_test_data_ST22_dummy")
+        self.data_analysis_recipes_dir = Path("testing/recipes")
+        self.raw_data_dir = Path("testing/data/1_test_data_ST22_dummy")
         self.orchestrator = DataOrchestrator(
             self.data_analysis_recipes_dir, self.raw_data_dir)
         self.output_dir = Path("tmp/app_logic_audit")

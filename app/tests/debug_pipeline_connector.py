@@ -28,7 +28,7 @@ FAIL = "❌ FAIL"
 WARN = "⚠️  WARN"
 INFO = "   "
 
-PIPELINE_TEST_DEPLOYMENT = ROOT / "config/deployment/pipeline_test/pipeline_test.yaml"
+PIPELINE_TEST_DEPLOYMENT = ROOT / "testing/deployments/pipeline_test.yaml"
 
 APP_FEATURES = {
     "pipeline-static":             ROOT / "config/app_features/pipeline-static.yaml",

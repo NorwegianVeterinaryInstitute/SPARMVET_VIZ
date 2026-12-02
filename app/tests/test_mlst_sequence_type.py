@@ -15,8 +15,8 @@ from app.modules.orchestrator import DataOrchestrator
 from utils.config_loader import ConfigManager
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_ANALYSIS_RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
-RAW = ROOT / "assets" / "test_data" / "1_test_data_ST22_dummy" / "test_data_MLST_results_20260307_105756.tsv"
+DATA_ANALYSIS_RECIPES_DIR = ROOT / "testing" / "recipes"
+RAW = ROOT / "testing" / "data" / "1_test_data_ST22_dummy" / "test_data_MLST_results_20260307_105756.tsv"
 # The ingestion step turns these into nulls (libs/ingestion DataSanitizer); the data analysis recipe labels them.
 UNDETERMINED = "Non Determined"
 
@@ -24,7 +24,7 @@ UNDETERMINED = "Non Determined"
 @pytest.fixture(scope="module")
 def mlst():
     raw = ConfigManager(str(DATA_ANALYSIS_RECIPES_DIR / "1_test_data_ST22_dummy.yaml")).raw_config
-    orchestrator = DataOrchestrator(DATA_ANALYSIS_RECIPES_DIR, ROOT / "assets" / "test_data")
+    orchestrator = DataOrchestrator(DATA_ANALYSIS_RECIPES_DIR, ROOT / "testing" / "data")
     return orchestrator.prepare_ingredient("MLST", raw["data_schemas"]["MLST"], recipe=raw).collect()
 
 

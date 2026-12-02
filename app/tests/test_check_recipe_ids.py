@@ -73,6 +73,6 @@ def test_help_runs_and_no_folder_is_refused():
 
 
 def test_the_recipe_folders_of_the_repository_have_unique_ids():
-    folders = [p for p in (ROOT / "config" / "data_analysis_recipes").iterdir() if p.is_dir()]
+    folders = [p for p in (ROOT / "testing" / "recipes").iterdir() if p.is_dir() and any(p.glob("*.yaml"))] + [ROOT / "testing" / "recipes"]
     duplicated, unreadable = cri.check(folders)
     assert not duplicated and not unreadable

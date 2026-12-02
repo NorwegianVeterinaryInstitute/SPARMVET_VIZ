@@ -233,7 +233,7 @@ Once manual test passes:
 
 ### 3. Data analysis recipe Structure Integrity Check
 
-- **Purpose:** Run all data analysis recipes in `config/data_analysis_recipes/pipelines/` through the assembler + gallery validator to detect structural errors before they surface at runtime.
+- **Purpose:** Run all data analysis recipes in `testing/recipes/` through the assembler + gallery validator to detect structural errors before they surface at runtime.
 - **Frequency:** Weekly
 - **Schedule:** Wednesdays 22:00 local time (cron: `0 22 * * 3`)
 - **Command:** `.venv/bin/python scripts/audit_data_analysis_recipe_integrity.py --output tmp/audit_data_analysis_recipes_$(date +%Y-%m-%d).md`
@@ -443,14 +443,14 @@ Once manual test passes:
 
 ### 13. Data analysis recipe Coherence
 
-- **Purpose:** Static validation of all data analysis recipes in `config/data_analysis_recipes/pipelines/` without running the assembler. Checks four things: (1) TSV source column headers match `input_fields` slugs; (2) all wrangling `action:` names are registered; (3) all `layers: name:` values in plot specs are registered; (4) join `'on':` keys are valid (catches the YAML boolean trap: bare `on:` key). Uses `audit_exclusions.yaml` for known false positives (e.g. assembly-derived join keys not in `input_fields`).
+- **Purpose:** Static validation of all data analysis recipes in `testing/recipes/` without running the assembler. Checks four things: (1) TSV source column headers match `input_fields` slugs; (2) all wrangling `action:` names are registered; (3) all `layers: name:` values in plot specs are registered; (4) join `'on':` keys are valid (catches the YAML boolean trap: bare `on:` key). Uses `audit_exclusions.yaml` for known false positives (e.g. assembly-derived join keys not in `input_fields`).
 - **Frequency:** Weekly (Wednesdays 22:00) — same slot as Routine 3 (Data analysis recipe Structure Integrity).
 - **Schedule:** Wednesdays 22:00 local time (cron: `0 22 * * 3`)
 - **Command:** `.venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --output .claude/logs/audits/audit_data_analysis_recipe_coherence_$(date +%Y-%m-%d).md`
 - **Fast variants:**
   - `--skip-tsv` — skip TSV column vs input_fields check (faster if no source data changes)
   - `--skip-join` — skip join key validation
-  - `--data-analysis-recipe config/data_analysis_recipes/pipelines/foo.yaml` — single data analysis recipe only
+  - `--data-analysis-recipe testing/recipes/foo.yaml` — single data analysis recipe only
 - **Output:** `.claude/logs/audits/audit_data_analysis_recipe_coherence_YYYY-MM-DD.md`
 - **Violations checked:**
   - `FIELD_MISSING` — `input_fields` slug not found in source TSV header

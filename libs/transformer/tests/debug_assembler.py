@@ -65,7 +65,7 @@ def run_assembler_debug(data_analysis_recipe_path: str, data_dir_override: str =
 
     # 2. Initialize Ingestor
     # Default search directory for mock assets per Project Conventions
-    default_data_dir = str(project_root / "assets/test_data")
+    default_data_dir = str(project_root / "testing/data")
     data_dir = data_dir_override or default_data_dir
 
     if not os.path.exists(data_dir):

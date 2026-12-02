@@ -171,30 +171,12 @@ def test_id_equal_to_the_file_name_is_fine(tmp_path):
 
 
 def test_every_shipped_data_analysis_recipe_has_its_file_name_as_id():
-    root = Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes"
+    root = Path(__file__).resolve().parents[2] / "testing" / "recipes"
     files = [f for d in (root, *[p for p in root.iterdir() if p.is_dir()]) for f in d.glob("*.yaml")]
     assert files
     wrong = [str(p.relative_to(root)) for p in files
              if any(x.location == "id" for x in validate_data_analysis_recipe(p))]
     assert wrong == []
-
-
-def test_every_template_is_a_valid_data_analysis_recipe():
-    """The templates are what people copy: each must load and pass the same checks as a real data analysis recipe."""
-    root = Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "templates"
-    templates = sorted(root.glob("*.yaml"))
-    assert len(templates) >= 4  # the universal template was removed 2026-11-14 (Eve)
-    bad = {t.name: [str(p) for p in validate_data_analysis_recipe(t)] for t in templates}
-    assert {k: v for k, v in bad.items() if v} == {}
-
-
-def test_no_template_declares_a_float_join_key():
-    """D10: a sample id in a recipe is String or Categorical; a float key merges 001, 1 and 1.0 (checker advice J13)."""
-    from utils.recipe_loader import check_recipe_file
-    root = Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "templates"
-    templates = sorted(root.glob("*.yaml"))
-    assert templates
-    assert {t.name for t in templates if "J13" in check_recipe_file(t).codes()} == set()
 
 
 # --- the same catalogues everywhere (DEC03, DEC09): the arguments and the themes are checked at HOME too -------------

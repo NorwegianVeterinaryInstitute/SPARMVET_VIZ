@@ -36,7 +36,7 @@ def broken_gallery_app(tmp_path_factory):
     text = recipe.read_text()
     assert "name: geom_" in text
     recipe.write_text(text.replace("name: geom_", "name: not_a_real_component_", 1))
-    deployment = (REPO / "config/deployment/local/local.yaml").read_text()
+    deployment = (REPO / "testing/deployments/local.yaml").read_text()
     deployment, n = re.subn(r"(?m)^(\s*gallery:\s*).*$", lambda m: f'{m.group(1)}"{gallery}/"', deployment)
     assert n == 1
     # Read-only folder: the old index stays and still lists the broken example, so the handlers must filter it

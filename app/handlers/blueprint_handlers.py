@@ -976,7 +976,7 @@ def define_server(input, output, session, *,
         if not blueprint_is_open(input, safe_input):
             return
 
-        config_dir = Path("config/data_analysis_recipes/pipelines")
+        config_dir = Path("testing/recipes")
         if not config_dir.exists():
             config_dir = Path("config")
 
@@ -2635,7 +2635,7 @@ def define_server(input, output, session, *,
 
     # ══════════════════════════════════════════════════════════════════════
     # BP-NEW-1 — Create new data analysis recipe from scratch (ADR-082 Q2)
-    # Writes a minimal YAML stub to config/data_analysis_recipes/pipelines/ and
+    # Writes a minimal YAML stub to testing/recipes/ and
     # refreshes the data analysis recipe selector so the user can start editing.
     # ══════════════════════════════════════════════════════════════════════
 
@@ -2656,7 +2656,7 @@ def define_server(input, output, session, *,
                 ui.input_text("bp_new_author", "Author (optional)",
                               placeholder="Your name or team"),
                 ui.tags.small(
-                    "Creates a minimal data analysis recipe stub in config/data_analysis_recipes/pipelines/.",
+                    "Creates a minimal data analysis recipe stub in testing/recipes/.",
                     class_="text-muted d-block mt-1",
                 ),
                 title="Create new data analysis recipe",
@@ -2688,7 +2688,7 @@ def define_server(input, output, session, *,
             )
             return
 
-        config_dir = Path("config/data_analysis_recipes/pipelines")
+        config_dir = Path("testing/recipes")
         config_dir.mkdir(parents=True, exist_ok=True)
         dest = config_dir / f"{slug}.yaml"
         if dest.exists():

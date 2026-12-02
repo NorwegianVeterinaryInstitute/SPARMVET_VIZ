@@ -1,4 +1,4 @@
-"""The retest data analysis recipes in config/data_analysis_recipes/retest/ must keep working, with the numbers the retest
+"""The retest data analysis recipes in testing/recipes/retest/ must keep working, with the numbers the retest
 procedure (.claude/workflows/retest_procedure.md) tells the tester to expect.
 
 If this test fails, the procedure is wrong too: fix both.
@@ -19,8 +19,8 @@ from app.src.bootloader import Bootloader
 from utils.errors import IngestionError
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_ANALYSIS_RECIPES = ROOT / "config" / "data_analysis_recipes" / "retest"
-RAW = ROOT / "assets" / "test_data"
+DATA_ANALYSIS_RECIPES = ROOT / "testing" / "recipes" / "retest"
+RAW = ROOT / "testing" / "data"
 RETEST_RECIPES = ["retest_tier2", "retest_top_n_other", "retest_broken_header", "retest_bad_select_column"]
 
 # The file edits of the scripted walkthrough (RT-04, RT-05, RT-30, RT-31) are plain functions of the script. They are
@@ -205,7 +205,7 @@ def test_the_load_gate_refuses_the_two_broken_recipes_and_gives_the_reasons_of_t
     (tmp_path / "home").mkdir()
     monkeypatch.chdir(ROOT)
     # The retest deployment as shipped, with its user folder moved out of the repository
-    deployment = yaml.safe_load((ROOT / "config/deployment/local/retest.yaml").read_text(encoding="utf-8"))
+    deployment = yaml.safe_load((ROOT / "testing/deployments/retest.yaml").read_text(encoding="utf-8"))
     deployment["locations"]["user_data"] = str(tmp_path / "user")
     path = tmp_path / "retest.yaml"
     path.write_text(yaml.safe_dump(deployment), encoding="utf-8")

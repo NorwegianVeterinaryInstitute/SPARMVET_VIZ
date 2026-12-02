@@ -2,7 +2,7 @@
 # @deps
 # provides: script:debug_gallery
 # consumes: libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet), libs/viz_factory/src/viz_factory/viz_factory.py, libs/transformer/src/transformer/data_wrangler.py (runs the tier3 steps of a plot), libs/utils/src/utils/recipe_tiers.py (tier3_steps)
-# consumed_by: config/data_analysis_recipes/pipelines/*/README.md
+# consumed_by: testing/recipes/*/README.md
 # doc: .claude/rules/rules_agent_role_bioscientist.md#7
 # @end_deps
 """

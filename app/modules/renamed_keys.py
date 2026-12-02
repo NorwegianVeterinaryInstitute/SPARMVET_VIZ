@@ -102,7 +102,7 @@ def renamed_env_var_errors(environ) -> list[DeploymentError]:
             continue
         if new is None:
             problem = f"The environment variable {old} was removed."
-            fix = (f"Unset {old}. The development fallback is config/deployment/local/local.yaml; "
+            fix = (f"Unset {old}. The development fallback is testing/deployments/local.yaml; "
                    "to use another deployment file set SPARMVET_DEPLOYMENT.")
         else:
             problem = f"The environment variable {old} was renamed to {new}."

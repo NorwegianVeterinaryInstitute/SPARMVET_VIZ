@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def shipped_recipes():
-    for base in ("config/data_analysis_recipes", "assets/gallery_data"):
+    for base in ("testing/recipes", "assets/gallery_data"):
         for path in sorted((ROOT / base).rglob("*.yaml")):
             raw, _ = load_recipe(path)
             if isinstance(raw, dict) and isinstance(raw.get("data_schemas"), dict):

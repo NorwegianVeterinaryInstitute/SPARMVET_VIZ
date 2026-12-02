@@ -328,9 +328,9 @@ workspaces:
 The file is loaded at startup by `Bootloader.get_theme_css_path()`, which reads `branding.theme_css` of the deployment file, and injected into the page head via `ui.tags.style()`. To customise styling for a deployment, create a new CSS file with only the differences and point `branding.theme_css` at it — no Python changes are needed.
 
 ```yaml
-# config/deployment/<deployment>.yaml (as in config/deployment/demo/web-demo.yaml)
+# config/deployment/<deployment>.yaml (as in testing/deployments/web-demo.yaml)
 branding:
-  theme_css: "assets/demo/web_demo.css"
+  theme_css: "testing/branding/web_demo.css"
 ```
 
 The base theme (`config/ui/theme.css`) is always available as a reference and fallback.

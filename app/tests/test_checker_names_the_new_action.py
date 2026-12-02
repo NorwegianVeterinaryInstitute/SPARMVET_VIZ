@@ -17,14 +17,14 @@ from utils.recipe_check import check_recipe
 from utils.step_migration import NEW_ACTIONS, REMOVED_ACTIONS
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = yaml.safe_load((ROOT / "config/data_analysis_recipes/templates/simple_template.yaml").read_text())
+TEMPLATE = yaml.safe_load((ROOT / "app/tests/fixtures/simple_recipe.yaml").read_text())
 CATALOGS = checker_catalogs()
 
 
 def refusal(name):
     raw = copy.deepcopy(TEMPLATE)
     raw["joins"]["main_collection"]["tier1"]["steps"].append({"action": name})
-    return [p for p in check_recipe(raw, "run", file_stem="simple_template", catalogs=CATALOGS).errors if p.code == "ST02"]
+    return [p for p in check_recipe(raw, "run", file_stem="simple_recipe", catalogs=CATALOGS).errors if p.code == "ST02"]
 
 
 @pytest.mark.parametrize("old", sorted(NEW_ACTIONS))

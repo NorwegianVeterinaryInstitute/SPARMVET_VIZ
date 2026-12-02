@@ -18,22 +18,22 @@ from app.tests.test_data_analysis_recipe_load_gate import _deployment, clean_lau
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
 
 REPO = Path(__file__).resolve().parents[2]
-TEMPLATES = REPO / "config" / "data_analysis_recipes" / "templates"
+RECIPE = REPO / "testing" / "recipes" / "figshare_integration"
 
 
-def _template_with_float_key(tmp_path) -> Path:
-    """The shipped complex template, copied, with the key of its two tables declared Float64 again (as it was before JOIN-FLOAT-1)."""
-    shutil.copy(TEMPLATES / "complex_template.yaml", tmp_path / "complex_template.yaml")
-    shutil.copytree(TEMPLATES / "complex_template", tmp_path / "complex_template")
-    for name in ("metadata_input.yaml", "genomics_input.yaml"):
-        path = tmp_path / "complex_template" / name
-        path.write_text(path.read_text().replace('type: "String"', 'type: "Float64"', 1))
-    return tmp_path / "complex_template.yaml"
+def _recipe_with_float_key(tmp_path) -> Path:
+    """The shipped figshare recipe, copied, with the key (the sample id, the first field) of its three tables declared Float64 (as it was before JOIN-FLOAT-1)."""
+    shutil.copy(RECIPE.with_suffix(".yaml"), tmp_path / "figshare_integration.yaml")
+    shutil.copytree(RECIPE, tmp_path / "figshare_integration")
+    for name in ("fg_metadata_input_fields.yaml", "fg_genotypes_input_fields.yaml", "fg_phenotypes_input_fields.yaml"):
+        path = tmp_path / "figshare_integration" / "input_fields" / name
+        path.write_text(path.read_text().replace("type: String", "type: Float64", 1))
+    return tmp_path / "figshare_integration.yaml"
 
 
-def test_the_shipped_template_with_a_float_key_is_advised_j13_and_refused_only_by_e03(tmp_path):
+def test_a_shipped_recipe_with_a_float_key_is_advised_j13_and_refused_only_by_e03(tmp_path):
     """The key is the sample id (is_entity_id): a number there is refused by E03 (D-0225). J13 itself stays an advice and refuses nothing."""
-    path = _template_with_float_key(tmp_path)
+    path = _recipe_with_float_key(tmp_path)
     problems = validate_data_analysis_recipe(path)
     assert problems and all(p.problem.startswith("[E03]") for p in problems), "only E03 refuses; the advice J13 does not"
     assert all("Float64" in p.problem and "Suggestion:" in p.tip for p in problems)
@@ -42,8 +42,8 @@ def test_the_shipped_template_with_a_float_key_is_advised_j13_and_refused_only_b
     assert "text type" in advices[0].tip and "001" in advices[0].problem
 
 
-def test_the_shipped_template_has_no_advice():
-    assert checker_advices(TEMPLATES / "complex_template.yaml") == []
+def test_the_shipped_recipe_has_no_advice():
+    assert checker_advices(RECIPE.with_suffix(".yaml")) == []
 
 
 def test_a_recipe_with_an_advice_stays_available_and_its_advice_is_listed_for_home(tmp_path, monkeypatch):
@@ -63,9 +63,8 @@ def test_a_recipe_with_an_advice_stays_available_and_its_advice_is_listed_for_ho
 
 
 def test_no_shipped_recipe_gets_a_join_advice():
-    """The shipped recipes and templates are written so that J12 and J13 do not fire on them."""
-    recipes = REPO / "config" / "data_analysis_recipes"
-    files = [*recipes.glob("pipelines/*.yaml"), *recipes.glob("templates/*.yaml"),
+    """The shipped recipes are written so that J12 and J13 do not fire on them."""
+    files = [*(REPO / "testing" / "recipes").glob("*.yaml"),
              *(REPO / "assets" / "gallery_data").rglob("data_analysis_recipe.yaml")]
     assert files, "no shipped recipe found"
     found = {f.name: [a.problem[:6] for a in checker_advices(f)] for f in files}
@@ -107,7 +106,7 @@ def test_st12_the_order_advice_is_one_of_the_advices_shown_to_the_author_and_nev
     """DECIDED 4 (Eve, 2026-11-15): a position step after a step that does not fix the row order is advised, not refused."""
     from app.modules.data_analysis_recipe_validator import SHOWN_ADVICES
     assert "ST13" in SHOWN_ADVICES
-    path = _template_with_float_key(tmp_path)
+    path = _recipe_with_float_key(tmp_path)
     assert all(not a.problem.startswith("[ST13]") for a in checker_advices(path))
 
 

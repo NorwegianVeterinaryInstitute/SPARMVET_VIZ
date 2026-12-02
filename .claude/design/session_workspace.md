@@ -136,7 +136,7 @@ Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`o
 - Data: 12 top-level recipes with 31 `source.path` lines (`data_manifest_scout.md` section 3), plus the Gallery examples (`example_data.tsv`, GP06) and the test recipes of the libraries (not counted).
 
 **W6 (pipeline data handoff)**
-- `app/src/bootloader.py:137` (`data_lookup`), `:374-379`; `config/deployment/pipeline_test/pipeline_test.yaml:19-28`; `libs/ingestion/src/ingestion/ingestor.py:19-32` `find_dataset_file` (`dev`).
+- `app/src/bootloader.py:137` (`data_lookup`), `:374-379`; `testing/deployments/pipeline_test.yaml:19-28`; `libs/ingestion/src/ingestion/ingestor.py:19-32` `find_dataset_file` (`dev`).
 
 **W7 (template changed)**
 - `app/modules/recipe_run.py:43` `disk_hash_of` (becomes the content hash of the template now); a new HOME output; `session_manager.ensure_register` and the duplicate check `:504-511` (question 1).

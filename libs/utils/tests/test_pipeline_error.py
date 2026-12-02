@@ -21,7 +21,7 @@ def _minimal() -> PipelineError:
     return PipelineError(
         component="DataWrangler",
         problem="Column 'species' not found in dataset.",
-        location="config/data_analysis_recipes/pipelines/test.yaml :: tier1 step 2",
+        location="testing/recipes/test.yaml :: tier1 step 2",
         fix="Add 'species' to input_fields or correct the action column name.",
         who="data_analysis_recipe_author",
         category="wrangling",

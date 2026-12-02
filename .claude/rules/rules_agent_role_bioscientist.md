@@ -353,7 +353,7 @@ Validates ingestion, wrangling, assembly, and the published columns (the last `p
 
 ```bash
 ./.venv/bin/python libs/transformer/tests/debug_assembler.py \
-  --data-analysis-recipe config/data_analysis_recipes/pipelines/<your_data_analysis_recipe>.yaml \
+  --data-analysis-recipe testing/recipes/<your_data_analysis_recipe>.yaml \
   --tmp tmp/2026-04-23/<lineage_id>/
 ```
 
@@ -368,7 +368,7 @@ Validates plot specs and VizFactory component names. Must be run AFTER Step 1.
 
 ```bash
 ./.venv/bin/python libs/viz_factory/tests/debug_gallery.py \
-  --data-analysis-recipe config/data_analysis_recipes/pipelines/<your_data_analysis_recipe>.yaml \
+  --data-analysis-recipe testing/recipes/<your_data_analysis_recipe>.yaml \
   --tmp tmp/2026-04-23/<lineage_id>/ \
   --output_root tmp/2026-04-23/<lineage_id>/plots/
 ```

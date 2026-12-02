@@ -17,8 +17,8 @@ from app.tests.subprocess_env import app_command, app_env
 from playwright.sync_api import Page, expect
 
 REPO = Path(__file__).resolve().parents[2]
-LOCAL = "config/deployment/local/local.yaml"
-PIPELINE = "config/deployment/pipeline_test/pipeline_test.yaml"
+LOCAL = "testing/deployments/local.yaml"
+PIPELINE = "testing/deployments/pipeline_test.yaml"
 CASES = [
     ("developer", LOCAL),
     ("qa", LOCAL),
@@ -26,8 +26,8 @@ CASES = [
     ("pipeline-exploration-advanced", PIPELINE),
     ("pipeline-exploration-simple", PIPELINE),
     ("pipeline-static", PIPELINE),
-    ("demo-vetinst", "config/deployment/demo/demo-vetinst.yaml"),
-    ("web-demo", "config/deployment/demo/web-demo.yaml"),
+    ("demo-vetinst", "testing/deployments/demo-vetinst.yaml"),
+    ("web-demo", "testing/deployments/web-demo.yaml"),
 ]
 # app features whose blueprint_enabled flag is on: the Blueprint Architect tab must exist and open
 WITH_BLUEPRINT = {"developer", "qa", "standalone"}

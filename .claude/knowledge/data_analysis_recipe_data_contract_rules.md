@@ -214,8 +214,8 @@ Result: UNION of {MLST.input_fields} ∪ {metadata_schema.output_fields}
 | > ~80 lines OR > 2 schemas OR > 3 plots | **Modular** — use `!include` to keep the master data analysis recipe readable at a glance |
 
 Canonical examples:
-- **Inline showcase:** `config/data_analysis_recipes/templates/simple_template.yaml` — 1 schema, 1 plot, all inline
-- **Modular showcase:** `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml` — 9 schemas, 9 assemblies, 9 plots (290 lines via `!include`)
+- **Inline showcase:** `testing/recipes/3_test_no_joins.yaml` — 1 schema, no joins
+- **Modular showcase:** `testing/recipes/1_test_data_ST22_dummy.yaml` — 9 schemas, 9 assemblies, 9 plots (290 lines via `!include`)
 
 ### 6.1 Inline (monolithic)
 
@@ -238,7 +238,7 @@ Master YAML contains `!include 'subdir/file.yaml'` markers. Components live in t
 Fragment files live in a subdirectory named after the master data analysis recipe (without `.yaml`):
 
 ```
-config/data_analysis_recipes/pipelines/
+testing/recipes/
   1_test_data_ST22_dummy.yaml          ← master (290 lines)
   1_test_data_ST22_dummy/
     input_fields/
@@ -270,9 +270,9 @@ config/data_analysis_recipes/pipelines/
 Paths are **relative to the master data analysis recipe directory**. `ConfigManager` resolves them via a custom `!include` constructor on `yaml.SafeLoader`.
 
 ```yaml
-# In 1_test_data_ST22_dummy.yaml (located in config/data_analysis_recipes/pipelines/)
+# In 1_test_data_ST22_dummy.yaml (located in testing/recipes/)
 input_fields: !include '1_test_data_ST22_dummy/input_fields/MLST_input_fields.yaml'
-#                       ↑ relative to config/data_analysis_recipes/pipelines/
+#                       ↑ relative to testing/recipes/
 ```
 
 #### Auto-unnesting of wrapper keys

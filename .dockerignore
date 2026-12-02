@@ -8,7 +8,7 @@ __pycache__/
 .claude/
 
 # Test / dev artifacts
-assets/test_data/
+testing/
 tmp/
 *.tmp
 

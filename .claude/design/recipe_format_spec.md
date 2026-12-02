@@ -107,7 +107,7 @@ Each line: the decision, why in a few words, who and when. *Ref* is the label of
 | DEC09 | **The registries are fixed** (widgets for lists and dictionaries, corrected declarations) and **plot arguments are checked** | plot instructions are part of the recipe (issue #87) | 2026-11-13 | 16 |
 | DEC10 | **Errors of a recipe from a data-science point of view are fixed**, not documented (section 18) | the RULE | 2026-11-11/12 | 17 |
 | DEC11 | The worked example is `1_test_data_ST22_dummy` | the most advanced, the default of Eve's tests | 2026-11-13 | 18 |
-| DEC12 | **The two legacy recipes are removed**: `config/data_analysis_recipes/VIGAS-P/` and `Virulence_genes_APEC_data_analysis_recipe.yaml` in `assets/ref_data/Virulence_genes_APEC/` (removed in `4a93f9dd`). `Virulence_genes_APEC_input_fields.yaml` is not legacy (the Abromics pipeline includes it) | no code reads them | 2026-11-13 | 24 |
+| DEC12 | **The two legacy recipes are removed**: `config/data_analysis_recipes/VIGAS-P/` and `Virulence_genes_APEC_data_analysis_recipe.yaml` in `testing/data/1_test_data_ST22_dummy/Virulence_genes_APEC/` (removed in `4a93f9dd`). `Virulence_genes_APEC_input_fields.yaml` is not legacy (the Abromics pipeline includes it) | no code reads them | 2026-11-13 | 24 |
 
 **Elements of the recipe**
 

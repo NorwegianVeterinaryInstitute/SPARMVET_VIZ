@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit: Data analysis recipe structure integrity.
 
-Discovers all pipeline data analysis recipes in config/data_analysis_recipes/pipelines/ and runs each
+Discovers all pipeline data analysis recipes in testing/recipes/ and runs each
 through the assembler (debug_assembler.py) in headless mode. A data analysis recipe passes
 if the assembler exits 0. Failures indicate broken wrangling, missing fields,
 or invalid YAML structure.
@@ -13,7 +13,7 @@ Usage:
   .venv/bin/python scripts/audit_data_analysis_recipe_integrity.py
   .venv/bin/python scripts/audit_data_analysis_recipe_integrity.py --output .claude/logs/audits/audit_data_analysis_recipe_2026-05-12.md
   .venv/bin/python scripts/audit_data_analysis_recipe_integrity.py --project-root /path/to/project
-  .venv/bin/python scripts/audit_data_analysis_recipe_integrity.py --data-analysis-recipe config/data_analysis_recipes/pipelines/myfile.yaml
+  .venv/bin/python scripts/audit_data_analysis_recipe_integrity.py --data-analysis-recipe testing/recipes/myfile.yaml
 """
 import argparse
 import subprocess
@@ -21,7 +21,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-DATA_ANALYSIS_RECIPES_GLOB = "config/data_analysis_recipes/pipelines/*.yaml"
+DATA_ANALYSIS_RECIPES_GLOB = "testing/recipes/*.yaml"
 ASSEMBLER_SCRIPT = "libs/transformer/tests/debug_assembler.py"
 SCRATCH_DIR = "tmpAI/audit_data_analysis_recipe_integrity"
 
@@ -39,7 +39,7 @@ def list_data_analysis_recipes(project_root: Path, single: str | None) -> list[P
         if not p.is_absolute():
             p = project_root / p
         return [p] if p.exists() else []
-    data_analysis_recipes_dir = project_root / "config/data_analysis_recipes/pipelines"
+    data_analysis_recipes_dir = project_root / "testing/recipes"
     return sorted(data_analysis_recipes_dir.glob("*.yaml")) if data_analysis_recipes_dir.exists() else []
 
 

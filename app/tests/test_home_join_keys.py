@@ -25,7 +25,7 @@ from app.modules.session_manager import extract_primary_keys
 from app.tests.test_audit_join_key_drops import _nodes_of, _trial_of_drop
 from utils import key_drop
 
-DEMO = Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DEMO = Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 
 
 def demo_raw() -> dict:

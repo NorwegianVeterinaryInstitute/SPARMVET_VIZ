@@ -25,7 +25,7 @@ from app.modules.data_analysis_recipe_validator import validate_data_analysis_re
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_audit_view import RECIPE_ID, ROOT, World
 
-RAW = ROOT / "assets" / "test_data"
+RAW = ROOT / "testing" / "data"
 
 
 @pytest.fixture(scope="module")

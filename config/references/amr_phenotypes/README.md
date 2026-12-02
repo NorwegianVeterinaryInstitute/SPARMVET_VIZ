@@ -10,7 +10,7 @@ This directory contains external reference databases used to map raw genome/phen
 - **Update Frequency:** As needed when new resistance phenotypes are discovered.
 
 **Wrangling Instructions:**
-`derive_categories` is removed (recipe format 1). A lookup is a `polars_join` with this table as an ingredient of the join; the worked example is the join `ResFinder_with_metadata` of `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml` (and its fragment `wrangling/ResFinder_Metadata_wrangling.yaml`). Use the following exact column names from the `.tsv` file (in `original_name` of the ingredient's `input_fields`):
+`derive_categories` is removed (recipe format 1). A lookup is a `polars_join` with this table as an ingredient of the join; the worked example is the join `ResFinder_with_metadata` of `testing/recipes/1_test_data_ST22_dummy.yaml` (and its fragment `wrangling/ResFinder_Metadata_wrangling.yaml`). Use the following exact column names from the `.tsv` file (in `original_name` of the ingredient's `input_fields`):
 
 - **Join key (the right side of the join):** `Predicted Phenotype` (a drug name). The match is made on the lower case of the name with leading and trailing spaces removed, so `Ampicillin` here matches `ampicillin` in the ResFinder file.
   - *Data Formatting Rule:* The reference dataset must be in a pure **1-to-1 mapping format**. Do not use comma-separated lists in your join keys. Each phenotype term must have its own dedicated row, and each drug has one category (a drug listed twice would multiply the hits of a sample at the join).

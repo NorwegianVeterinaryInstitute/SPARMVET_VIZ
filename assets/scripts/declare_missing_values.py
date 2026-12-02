@@ -20,8 +20,8 @@ Without --apply nothing is written: the script lists what it would change. Safe 
 `null_values` is already `[]` is left as it is; a field that already has its own `null_values` is left as it is).
 
 Examples:
-  .venv/bin/python assets/scripts/declare_missing_values.py config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml
-  .venv/bin/python assets/scripts/declare_missing_values.py --apply config/data_analysis_recipes/pipelines
+  .venv/bin/python assets/scripts/declare_missing_values.py testing/recipes/1_test_data_ST22_dummy.yaml
+  .venv/bin/python assets/scripts/declare_missing_values.py --apply testing/recipes
 """
 import argparse
 import json

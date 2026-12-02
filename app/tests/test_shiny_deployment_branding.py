@@ -21,10 +21,10 @@ from app.tests.test_shiny_smoke import _wait_shiny
 
 REPO = Path(__file__).resolve().parents[2]
 CASES = {
-    "demo-vetinst": "config/deployment/demo/demo-vetinst.yaml",
-    "web-demo": "config/deployment/demo/web-demo.yaml",
+    "demo-vetinst": "testing/deployments/demo-vetinst.yaml",
+    "web-demo": "testing/deployments/web-demo.yaml",
 }
-# the banner colour each deployment's own stylesheet sets (assets/demo/*.css, section 1); the base theme sets none
+# the banner colour each deployment's own stylesheet sets (testing/branding/*.css, section 1); the base theme sets none
 BANNER_BACKGROUND = {"demo-vetinst": "rgb(0, 79, 110)", "web-demo": "rgb(0, 245, 200)"}
 # the recipe banner of the default recipe 1_test_data_ST22_dummy (its info.ui_label)
 RECIPE_TITLE = "ST22 Dummy Dataset"

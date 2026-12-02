@@ -29,7 +29,7 @@ Scaffolds a new pipeline data analysis recipe from a directory of TSV files. Ins
 PYTHONPATH=. ./.venv/bin/python assets/scripts/create_data_analysis_recipe.py \
     --data_dir assets/test_data/my_data_analysis_recipe/ \
     --primary_key_data sample_id \
-    --out_file config/data_analysis_recipes/pipelines/my_data_analysis_recipe.yaml
+    --out_file testing/recipes/my_data_analysis_recipe.yaml
 ```
 
 **Arguments:** `--data_dir` (a directory of TSV/CSV files) or `--data_files` (explicit file list) —
@@ -47,8 +47,8 @@ Variant of `create_data_analysis_recipe.py` tailored for Figshare and other exte
 
 ```bash
 ./.venv/bin/python assets/scripts/SF_create_data_analysis_recipe.py \
-    --data assets/test_data/figshare.21737288/amr_results.tsv \
-    --output config/data_analysis_recipes/pipelines/figshare_amr.yaml
+    --data testing/data/figshare.21737288/amr_results.tsv \
+    --output testing/recipes/figshare_amr.yaml
 ```
 
 ---
@@ -57,7 +57,7 @@ Variant of `create_data_analysis_recipe.py` tailored for Figshare and other exte
 
 **Script:** `assets/scripts/create_test_deployment.py`
 
-Generates an **ADR-048 compliant** deployment file for local testing. The deployment is written to `config/deployment/local/` (singular `deployment`, not `connectors`). Flags use underscores except `--app-features`, and `--deployment_file` (the output filename) and `--description` (written as a comment at the top of the file: a deployment has no name key) are both required alongside `--data_analysis_recipe_id`.
+Generates an **ADR-048 compliant** deployment file for local testing. The deployment is written to `testing/deployments/` (singular `deployment`, not `connectors`). Flags use underscores except `--app-features`, and `--deployment_file` (the output filename) and `--description` (written as a comment at the top of the file: a deployment has no name key) are both required alongside `--data_analysis_recipe_id`.
 
 ```bash
 ./.venv/bin/python assets/scripts/create_test_deployment.py \

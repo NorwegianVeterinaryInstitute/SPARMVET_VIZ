@@ -45,7 +45,7 @@ from app.tests.register_seed import data_files
 from app.tests.test_session_errors_visible import DELETE, KEY, RESTORE, Screen
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+PIPELINES = ROOT / "testing" / "recipes"
 DEMO = "1_test_data_ST22_dummy"
 
 
@@ -169,7 +169,7 @@ def demo_upload(tmp_path_factory):
     """The demo recipe and its real data; an upload of ResFinder without the rows of one sample, kept in the store of a view."""
     root = tmp_path_factory.mktemp("demo_upload")
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(PIPELINES, ROOT / "assets" / "test_data")
+    orch = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     schema = orch.dataset_schemas(DEMO)["ResFinder"]
     own = orch.locate_dataset_file(DEMO, "ResFinder", schema)
@@ -200,7 +200,7 @@ def test_every_reader_reads_the_kept_copy_and_the_users_file_is_unchanged(demo_u
     from utils.audit_copy import start_audit
     d = demo_upload
     orch, victim, root = d["orch"], d["victim"], d["root"]
-    plain = DataOrchestrator(PIPELINES, ROOT / "assets" / "test_data")      # a view with no upload: the recipe's own file
+    plain = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")      # a view with no upload: the recipe's own file
     assert d["own"].read_bytes() == d["own_bytes"]                                                   # the recipe's own file is never written
     assert orch.get_source_files(DEMO)["ResFinder"] == d["copy"].path                                # the export reads these paths  (MUTATION M1 fails here)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -250,9 +250,9 @@ def test_the_same_bytes_give_the_same_key_whether_they_are_read_from_the_store_o
     d = demo_upload
     elsewhere = tmp_path / "elsewhere.tsv"
     shutil.copyfile(d["copy"].path, elsewhere)
-    other_view = DataOrchestrator(PIPELINES, ROOT / "assets" / "test_data")
+    other_view = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
     other_view.set_session_files(DEMO, {"ResFinder": SessionFile(elsewhere, "zz/elsewhere.tsv", d["copy"].sha256, "x.tsv")})
-    plain = DataOrchestrator(PIPELINES, ROOT / "assets" / "test_data")
+    plain = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
     with contextlib.redirect_stdout(io.StringIO()):
         k_store = d["orch"].compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])
         k_else = other_view.compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])

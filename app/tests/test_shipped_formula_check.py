@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 def test_every_formula_in_the_shipped_recipes_is_allowed():
     """The allow-list must keep the shipped recipes working: every `expression:` of config, assets and the libs' tests."""
     found = []
-    for root in ("config", "assets", "libs"):
+    for root in ("config", "testing", "assets", "libs"):
         for path in (REPO / root).rglob("*.yaml"):
             if ".venv" in path.parts or "outdated" in path.parts:
                 continue

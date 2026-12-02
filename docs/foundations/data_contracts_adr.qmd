@@ -180,7 +180,7 @@ Key points:
 For large pipelines, fragment the data analysis recipe into separate files:
 
 ```text
-config/data_analysis_recipes/pipelines/
+testing/recipes/
 ├── my_pipeline.yaml              <- master data analysis recipe (headers + !includes)
 └── my_pipeline/                  <- mirror directory for fragments
     ├── input_fields/

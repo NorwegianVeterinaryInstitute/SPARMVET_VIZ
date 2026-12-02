@@ -57,7 +57,7 @@ def test_a_recipe_that_fails_structure_is_excluded_and_recorded(tmp_path, monkey
 def test_a_recipe_whose_data_is_missing_is_listed_and_its_missing_file_is_named_when_it_is_chosen(tmp_path, monkeypatch):
     """The recipe is a valid format 1 recipe (the checker accepts it); only its data is wrong: the file is not there."""
     dep, root = _deployment(tmp_path)
-    recipe = tiny_recipe("mismatched", data_path="./assets/test_data/tiny/does_not_exist.tsv")
+    recipe = tiny_recipe("mismatched", data_path="./testing/data/tiny/does_not_exist.tsv")
     write_tiny(root / "data_analysis_recipes", recipe)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
 

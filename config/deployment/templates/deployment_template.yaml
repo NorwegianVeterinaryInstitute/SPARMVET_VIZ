@@ -15,7 +15,7 @@
 #   1. SPARMVET_DEPLOYMENT env var → path to this file
 #   2. ~/.sparmvet/deployment.yaml
 #   3. /etc/sparmvet/deployment.yaml
-#   4. config/deployment/local/local.yaml (dev fallback)
+#   4. testing/deployments/local.yaml (dev fallback)
 
 # ─── Identity ─────────────────────────────────────────────────────────────────
 # deployment_type: what kind of system is this?

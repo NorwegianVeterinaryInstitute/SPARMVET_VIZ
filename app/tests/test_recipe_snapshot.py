@@ -38,7 +38,7 @@ from app.tests.test_data_store import TinyView
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+PIPELINES = ROOT / "testing" / "recipes"
 DEMO = "1_test_data_ST22_dummy"
 EDITED = "Added by the test"
 

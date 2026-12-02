@@ -19,7 +19,7 @@ from app.modules.data_analysis_recipe_validator import _graph_of, checker_catalo
 from utils.recipe_check import check_recipe
 from utils.recipe_loader import load_recipe
 
-ROOT = "config/data_analysis_recipes/pipelines/"
+ROOT = "testing/recipes/"
 SHAPES = [[], {}, 7, None, True, [[1]], [{"a": 1}], {"a": [1]}, [None], ["x"]]
 
 

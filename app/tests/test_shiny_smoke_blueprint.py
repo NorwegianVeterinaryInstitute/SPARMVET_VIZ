@@ -497,7 +497,7 @@ def _demo_plots() -> list[tuple[str, dict]]:
         pass
 
     _Loader.add_constructor("!include", lambda loader, node: loader.construct_scalar(node))
-    pipelines = Path("config/data_analysis_recipes/pipelines")
+    pipelines = Path("testing/recipes")
     recipe = yaml.load((pipelines / f"{_DEMO_RECIPE}.yaml").read_text(encoding="utf-8"), Loader=_Loader)
     plots = []
     for group in recipe["analysis_groups"].values():

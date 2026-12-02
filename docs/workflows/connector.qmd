@@ -20,7 +20,7 @@ code:not(.sourceCode) {
 
 The active directory is `config/deployment/`. It was renamed from `config/connectors/` in Phase 23-A (2026-04-30). The new name better reflects the purpose of these files: they describe *how SPARMVET is deployed into a specific environment*, not merely how it connects to a data source.
 
-The dev fallback deployment is at `config/deployment/local/local.yaml`. The schema template is at `config/deployment/templates/deployment_template.yaml`.
+The dev fallback deployment is at `testing/deployments/local.yaml`. The schema template is at `config/deployment/templates/deployment_template.yaml`.
 
 ---
 
@@ -52,7 +52,7 @@ The Bootloader finds the active deployment through four levels (first match wins
 3.  /etc/sparmvet/deployment.yaml
     Used by: institutional server (sysadmin places at deploy time).
 
-4.  config/deployment/local/local.yaml   ← dev fallback
+4.  testing/deployments/local.yaml   ← dev fallback
     Used by: developer running directly from the repository.
 ```
 
@@ -182,9 +182,9 @@ This mirrors production connector behaviour: in Galaxy and IRIDA, pipeline outpu
 
 | Deployment | Set? | Reason |
 |---|---|---|
-| `config/deployment/pipeline_test/pipeline_test.yaml` | Yes | Simulates production connector delivery for pipeline app features testing |
+| `testing/deployments/pipeline_test.yaml` | Yes | Simulates production connector delivery for pipeline app features testing |
 | Galaxy / IRIDA production deployments | Yes | Pipeline delivers data to `raw_data_dir` |
-| `config/deployment/local/local.yaml` (dev fallback) | No | Developers use `source.path` to point at arbitrary test data locations |
+| `testing/deployments/local.yaml` (dev fallback) | No | Developers use `source.path` to point at arbitrary test data locations |
 
 ## `deployment_type: galaxy`
 
@@ -244,15 +244,15 @@ When `false`: the Data Ingestion section in System Tools is suppressed entirely,
 
 ## Dev fallback (`local.yaml`)
 
-The dev fallback is at `config/deployment/local/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root` (paths resolve relative to CWD — the repository root when running locally).
+The dev fallback is at `testing/deployments/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root` (paths resolve relative to CWD — the repository root when running locally).
 
 ```yaml
-# config/deployment/local/local.yaml — dev fallback (level 4)
+# testing/deployments/local.yaml — dev fallback (level 4)
 # SPARMVET_VIZ (Local Dev)
 deployment_type: filesystem
 locations:
-  raw_data: "assets/test_data/"
-  data_analysis_recipes: "config/data_analysis_recipes/pipelines/"
+  raw_data: "testing/data/"
+  data_analysis_recipes: "testing/recipes/"
   user_data: "tmp/UI_TEST/user/"
   gallery: "assets/gallery_data/"
 ```

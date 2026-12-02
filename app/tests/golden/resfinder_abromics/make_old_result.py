@@ -86,7 +86,7 @@ def old_step(registry: dict, lf: pl.LazyFrame, step: dict) -> pl.LazyFrame:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--resfinder", type=Path, default=Path("assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv"))
+    parser.add_argument("--resfinder", type=Path, default=Path("testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv"))
     parser.add_argument("--out-dir", type=Path, default=Path("app/tests/golden/resfinder_abromics"))
     parser.add_argument("--code-ref", default="d63d3f3d^", help="the commit with the old actions (default: the one before the removal)")
     parser.add_argument("--reference-ref", default="c2d0436f", help="the commit with the old reference table")

@@ -10,9 +10,9 @@ from utils.recipe_graph import below as below_of
 from utils.recipe_loader import load_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-DEMO = ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DEMO = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 SHIPPED = sorted(
-    glob.glob(str(ROOT / "config" / "data_analysis_recipes" / "*" / "*.yaml"))
+    glob.glob(str(ROOT / "testing" / "recipes" / "*.yaml")) + glob.glob(str(ROOT / "testing" / "recipes" / "retest" / "*.yaml"))
     + glob.glob(str(ROOT / "assets" / "gallery_data" / "*" / "data_analysis_recipe.yaml"))
     + glob.glob(str(ROOT / "app" / "tests" / "equality" / "recipes" / "*.yaml")))
 

@@ -10,7 +10,7 @@ the app imported; the two handler modules must not be among them.
 Run: ./.venv/bin/python -m pytest app/tests/test_demo_without_blueprint.py -q
 
 # @deps
-# consumes: config/deployment/demo/202612_demo_deployment.yaml (app_features_override), app/src/server.py (gated registration), app/modules/app_features_validator.py
+# consumes: testing/deployments/202612_demo_deployment.yaml (app_features_override), app/src/server.py (gated registration), app/modules/app_features_validator.py
 # doc: .claude/rules/rules_app_features_flags.md
 # @end_deps
 """
@@ -30,7 +30,7 @@ from app.src.bootloader import Bootloader
 from app.tests.subprocess_env import app_command, app_env
 
 REPO = Path(__file__).resolve().parents[2]
-DEMO = REPO / "config" / "deployment" / "demo" / "202612_demo_deployment.yaml"
+DEMO = REPO / "testing" / "deployments" / "202612_demo_deployment.yaml"
 FLAGS_OFF = ("blueprint_enabled", "data_analysis_recipe_edit_enabled", "blueprint_agent_enabled", "test_lab_enabled")
 SERVER_ERRORS = ("Unhandled error", "Traceback", "ReactiveWarning")
 

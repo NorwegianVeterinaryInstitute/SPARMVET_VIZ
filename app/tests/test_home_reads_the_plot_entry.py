@@ -20,7 +20,7 @@ from app.modules.session_manager import extract_primary_keys
 from utils import action_names
 
 ROOT = Path(__file__).resolve().parents[2]
-DEMO = ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DEMO = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 
 
 def test_a_group_tab_reads_ui_label_and_nothing_else():

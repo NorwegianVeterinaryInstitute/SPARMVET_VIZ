@@ -21,7 +21,7 @@ from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_ana
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 REPO = Path(__file__).resolve().parents[2]
 OPEN_RECIPE = "1_test_data_ST22_dummy"
-TABLE_FILE = REPO / "assets" / "test_data" / OPEN_RECIPE / "test_data_ResFinder_20260307_105756.tsv"
+TABLE_FILE = REPO / "testing" / "data" / OPEN_RECIPE / "test_data_ResFinder_20260307_105756.tsv"
 REASON = "seeded step of the earlier session"
 
 

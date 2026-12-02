@@ -18,12 +18,12 @@ from app.modules.orchestrator import DataOrchestrator
 from utils.errors import IngestionError
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_ANALYSIS_RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+DATA_ANALYSIS_RECIPES_DIR = ROOT / "testing" / "recipes"
 
 
 @pytest.mark.parametrize("path", find_data_analysis_recipes(DATA_ANALYSIS_RECIPES_DIR), ids=lambda p: p.name)
 def test_shipped_data_analysis_recipes_declare_only_columns_their_datasets_have(path):
-    problems = validate_data_analysis_recipe_data(path, ROOT / "assets" / "test_data")
+    problems = validate_data_analysis_recipe_data(path, ROOT / "testing" / "data")
     assert problems == [], "\n".join(str(p) for p in problems)
 
 

@@ -209,7 +209,7 @@ def test_a_restore_of_a_session_saved_on_the_recipe_on_disk_ends_the_run(tmp_pat
     assert scene.view.recipe_run(DEMO) is not None
     # the user puts the recipe back as it was: the session is now saved on the recipe that is on disk
     shutil.rmtree(scene.path.parent / DEMO)
-    shutil.copytree(Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "pipelines" / DEMO, scene.path.parent / DEMO)
+    shutil.copytree(Path(__file__).resolve().parents[2] / "testing" / "recipes" / DEMO, scene.path.parent / DEMO)
     clear_data_analysis_recipe_cache()
     assert _hash(scene.path) == scene.first
     scene.screen.notes.clear()

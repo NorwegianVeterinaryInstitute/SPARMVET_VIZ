@@ -28,7 +28,7 @@ from transformer.data_assembler import DataAssembler
 from utils.recipe_check import check_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = yaml.safe_load((ROOT / "config/data_analysis_recipes/templates/simple_template.yaml").read_text())
+TEMPLATE = yaml.safe_load((ROOT / "app/tests/fixtures/simple_recipe.yaml").read_text())
 CATALOGS = checker_catalogs()
 A, B = "primary_data", "metadata_schema"
 
@@ -75,7 +75,7 @@ def recipe_with(steps):
 
 
 def checked(steps):
-    return check_recipe(recipe_with(steps), "run", file_stem="simple_template", catalogs=CATALOGS)
+    return check_recipe(recipe_with(steps), "run", file_stem="simple_recipe", catalogs=CATALOGS)
 
 
 def build(steps, frames=None):

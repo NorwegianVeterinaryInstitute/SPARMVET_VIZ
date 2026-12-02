@@ -13,7 +13,7 @@ debug_assembler = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(debug_assembler)
 
 ROOT = Path(__file__).resolve().parents[2]
-SHIPPED = "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
+SHIPPED = "testing/recipes/1_test_data_ST22_dummy.yaml"
 
 
 def test_a_shipped_pipeline_recipe_is_assembled_for_every_join(tmp_path, monkeypatch):

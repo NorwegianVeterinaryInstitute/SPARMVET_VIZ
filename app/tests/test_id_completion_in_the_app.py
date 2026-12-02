@@ -32,7 +32,7 @@ from utils.id_completion import report_lines
 from utils.recipe_factory import minimal_recipe, minimal_schema, write_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+PIPELINES = ROOT / "testing" / "recipes"
 DEMO = "1_test_data_ST22_dummy"
 NOT_IN_ORIGINAL = ["40503315", "52676003", "75442817", "87836481"]
 MARKER = "ResFinder_not_in_original_data"   # the demo writes one marker per table (two tables never share one, E06)

@@ -9,8 +9,8 @@ import polars as pl
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPE_DIR = ROOT / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy"
-DATA = ROOT / "assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
+RECIPE_DIR = ROOT / "testing/recipes/1_test_data_ST22_dummy"
+DATA = ROOT / "testing/data/1_test_data_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
 
 
 def _lines():

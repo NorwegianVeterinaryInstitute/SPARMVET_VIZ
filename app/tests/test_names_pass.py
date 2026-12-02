@@ -176,7 +176,7 @@ def test_a_shipped_app_features_file_is_not_refused():
 
 
 def test_the_shipped_deployments_are_not_refused():
-    for path in (REPO / "config/deployment").glob("*/*.yaml"):
+    for path in [*(REPO / "config/deployment").glob("*/*.yaml"), *(REPO / "testing/deployments").glob("*.yaml")]:
         assert rk.renamed_deployment_key_errors(yaml.safe_load(path.read_text()), str(path)) == [], path
 
 
@@ -252,7 +252,7 @@ def test_no_banner_when_nothing_can_name_the_recipe():
 # -- the export writes the app features file as "ui_label (file name)" (D-0497) ---------------------------------------------------
 
 def test_the_export_text_for_web_demo_is_the_label_with_the_file_name(monkeypatch):
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(REPO / "config/deployment/demo/web-demo.yaml"))
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(REPO / "testing/deployments/web-demo.yaml"))
     monkeypatch.delenv("SPARMVET_APP_FEATURES", raising=False)
     monkeypatch.chdir(REPO)
     b = Bootloader()
@@ -260,7 +260,7 @@ def test_the_export_text_for_web_demo_is_the_label_with_the_file_name(monkeypatc
 
 
 def _boot_features(monkeypatch, features):
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(REPO / "config/deployment/local/local.yaml"))
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(REPO / "testing/deployments/local.yaml"))
     monkeypatch.setenv("SPARMVET_APP_FEATURES", features)
     monkeypatch.setenv("SPARMVET_DATA_ANALYSIS_RECIPE", "1_test_data_ST22_dummy")
     monkeypatch.chdir(REPO)
@@ -288,7 +288,7 @@ def test_a_file_without_ui_label_is_written_by_its_file_name(tmp_path, monkeypat
 
 def _demo_raw():
     from app.modules.cache_keys import load_data_analysis_recipe
-    return load_data_analysis_recipe(REPO / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml").config.raw_config
+    return load_data_analysis_recipe(REPO / "testing/recipes/1_test_data_ST22_dummy.yaml").config.raw_config
 
 
 def test_the_report_names_each_plot_and_each_group_as_home_does():
@@ -335,7 +335,7 @@ def test_no_name_is_invented_for_a_group_or_a_plot():
 
 # -- the search: nothing removed is left anywhere ----------------------------------------------------------------------------------------
 
-DATA_ROOTS = ["config", "assets/gallery_data", "app/tests/equality", "assets/template_data_analysis_recipes"]
+DATA_ROOTS = ["config", "testing", "assets/gallery_data", "app/tests/equality", "assets/template_data_analysis_recipes"]
 # files that name an old key on purpose: the refusal tables, the specification (its `renamed` table), the migration tools and the checks of this pass
 ON_PURPOSE = {
     "app/modules/renamed_keys.py", "libs/utils/src/utils/recipe_spec.yaml", "libs/utils/src/utils/engine_keys_migration.py",
@@ -369,7 +369,7 @@ def test_no_shipped_yaml_holds_a_removed_key():
 
 def test_no_shipped_recipe_names_anything_with_the_old_label_keys():
     bad = []
-    for p in _files(["config/data_analysis_recipes", "assets/gallery_data", "app/tests/equality"], {".yaml"}):
+    for p in _files(["config/data_analysis_recipes", "testing/recipes", "assets/gallery_data", "app/tests/equality"], {".yaml"}):
         raw = yaml.safe_load(p.read_text(encoding="utf-8"))
         if not isinstance(raw, dict) or "data_schemas" not in raw:
             continue

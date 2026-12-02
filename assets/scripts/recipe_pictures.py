@@ -27,7 +27,7 @@ Modes:
                 is the same. A plot stored as unstable is reported "unstable, not compared" and does not fail the check.
 
 Run from the root of the checkout that holds this script (the data path of a recipe is relative to it). Defaults: recipe
-folders are the four folders of `config/data_analysis_recipes` and `app/tests/equality/recipes`; data root `assets/test_data`.
+folders are `testing/recipes`, its `retest` folder and `app/tests/equality/recipes`; data root `testing/data`.
 
 Which code draws: the shared `.venv` has editable installs of the libraries that point at the MAIN folder. With a plain
 `PYTHONPATH=.` only `app/` and `assets/` come from this checkout and `libs/` comes from the main folder, so after a change in
@@ -49,7 +49,7 @@ a check made with another seed says so. A random seed (variable not set) gives a
 Examples (the prefix is the same for every mode):
   PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --write tmpAI/pictures_before
   PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --check tmpAI/pictures_before --out tmpAI/pictures_check
-  PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --write /tmp/p --recipe-dir config/data_analysis_recipes/retest
+  PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --write /tmp/p --recipe-dir testing/recipes/retest
 
 # @deps
 # provides: script:recipe_pictures
@@ -76,12 +76,11 @@ import yaml
 from PIL import Image
 
 DEFAULT_RECIPE_DIRS = [
-    "config/data_analysis_recipes/pipelines",
-    "config/data_analysis_recipes/templates",
-    "config/data_analysis_recipes/retest",
+    "testing/recipes",
+    "testing/recipes/retest",
     "app/tests/equality/recipes",
 ]
-DEFAULT_DATA_ROOT = "assets/test_data"
+DEFAULT_DATA_ROOT = "testing/data"
 DEFAULT_PALETTES = "config/palettes.yaml"
 DEFAULT_SIZE = {"width": 8, "height": 5, "dpi": 120}
 MANIFEST = "manifest.json"

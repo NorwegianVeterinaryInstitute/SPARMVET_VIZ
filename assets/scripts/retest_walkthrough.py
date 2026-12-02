@@ -36,10 +36,10 @@ from app.modules.orchestrator import tier1_path_for, tier2_path_for
 from utils import action_names
 
 REPO = Path(__file__).resolve().parents[2]
-RETEST_TIER2 = REPO / "config/data_analysis_recipes/retest/retest_tier2.yaml"
-BROKEN = REPO / "config/data_analysis_recipes/retest/retest_broken_header.yaml"
-BAD_SELECT = REPO / "config/data_analysis_recipes/retest/retest_bad_select_column.yaml"
-SAMPLES = REPO / "assets/test_data/retest/samples.tsv"
+RETEST_TIER2 = REPO / "testing/recipes/retest/retest_tier2.yaml"
+BROKEN = REPO / "testing/recipes/retest/retest_broken_header.yaml"
+BAD_SELECT = REPO / "testing/recipes/retest/retest_bad_select_column.yaml"
+SAMPLES = REPO / "testing/data/retest/samples.tsv"
 # The stored tables live in the app folder of the retest deployment (user_data tmp/RETEST/user/); the path comes from the one function.
 ANCHORS = app_folder(REPO / "tmp/RETEST/user", "tables")
 T1_NAME = tier1_path_for(ANCHORS, "retest_tier2", "Result").name   # the stored tables of the recipe carry its id (D-0771)
@@ -132,7 +132,7 @@ def main() -> int:
 
     originals = {p: p.read_text(encoding="utf-8") for p in (RETEST_TIER2, BROKEN, BAD_SELECT, SAMPLES)}
     shutil.rmtree(REPO / "tmp/RETEST", ignore_errors=True)
-    env = {**os.environ, "PYTHONPATH": ".", "SPARMVET_DEPLOYMENT": "config/deployment/local/retest.yaml",
+    env = {**os.environ, "PYTHONPATH": ".", "SPARMVET_DEPLOYMENT": "testing/deployments/retest.yaml",
            "SPARMVET_APP_FEATURES": "qa"}
     srv = None
 

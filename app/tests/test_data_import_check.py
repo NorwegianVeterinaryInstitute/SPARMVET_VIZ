@@ -26,7 +26,7 @@ from app.modules.orchestrator import DataOrchestrator, tier1_path_for
 from utils.errors import IngestionError
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES_ROOT = ROOT / "config" / "data_analysis_recipes"
+RECIPES_ROOT = ROOT / "testing" / "recipes"
 
 # T: headers in the file differ from the slugs (original_name); U: no original_name (the slug is the header); W: a recipe path whose file does not exist yet
 RECIPE = """id: tiny
@@ -400,7 +400,7 @@ EXPECTED_SKIPS = ([], ["retest_broken_header/Genes"])    # the one shipped recip
 def _shipped_datasets():
     found = []
     for recipe in sorted(RECIPES_ROOT.rglob("*.yaml")):
-        if recipe.parent.name not in ("pipelines", "templates", "retest"):
+        if recipe.parent != RECIPES_ROOT and recipe.parent.name != "retest":
             continue
         found.append(recipe)
     return found
@@ -410,7 +410,7 @@ def test_the_recipes_own_data_file_is_accepted_for_every_shipped_recipe_whose_da
     checked = 0
     skipped_recipes, skipped_tables = [], []
     for recipe in _shipped_datasets():
-        orch = DataOrchestrator(recipe.parent, ROOT / "assets" / "test_data")
+        orch = DataOrchestrator(recipe.parent, ROOT / "testing" / "data")
         with contextlib.redirect_stdout(io.StringIO()):
             try:
                 schemas = orch.dataset_schemas(recipe.stem)
@@ -584,7 +584,7 @@ def test_two_files_for_two_tables_that_do_not_share_a_file_are_not_refused_for_s
 
 def test_in_the_demo_recipe_the_own_file_of_summary_is_accepted_and_names_summary_quality(tmp_path):
     recipe = "1_test_data_ST22_dummy"
-    orch = DataOrchestrator(RECIPES_ROOT / "pipelines", ROOT / "assets" / "test_data")
+    orch = DataOrchestrator(RECIPES_ROOT, ROOT / "testing" / "data")
     schemas = orch.dataset_schemas(recipe)
     located = orch.locate_dataset_file(recipe, "Summary", schemas["Summary"])
     assert located == orch.locate_dataset_file(recipe, "Summary_quality", schemas["Summary_quality"])      # one file, two tables

@@ -31,8 +31,8 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPE_ID = "1_test_data_ST22_dummy"
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
-RAW_DATA = ROOT / "assets" / "test_data"
+PIPELINES = ROOT / "testing" / "recipes"
+RAW_DATA = ROOT / "testing" / "data"
 AUD = "1a2b3c4d"
 NO_KEY_TABLE = "APEC_STEC_virulence_genes"
 NO_KEY_TABLES = (NO_KEY_TABLE, "AMR_phenotype_reference")   # the two look-up tables have no sample column

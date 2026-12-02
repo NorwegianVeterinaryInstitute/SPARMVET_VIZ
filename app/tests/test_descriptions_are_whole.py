@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-FILES = sorted(set((ROOT / "config/data_analysis_recipes").rglob("*.yaml")) | set((ROOT / "assets/gallery_data").rglob("*.yaml")))
+FILES = sorted(set((ROOT / "testing/recipes").rglob("*.yaml")) | set((ROOT / "assets/gallery_data").rglob("*.yaml")))
 
 
 def descriptions(text: str):

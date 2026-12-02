@@ -8,17 +8,21 @@ One Docker image + one deployment = one running SPARMVET instance.
 
 ```
 config/deployment/
-├── local/
-│   └── local.yaml               ← Dev fallback (resolution level 4)
-├── demo/
-│   └── 202612_demo_deployment.yaml  ← the owner's demo of December 2026 (no default recipe, no default data)
 ├── connect/
 │   └── connect_template.yaml    ← Posit Connect template (DEPLOY-CONNECT-1)
-├── pipeline_test/
-│   └── pipeline_test.yaml       ← Headless CI deployment
 └── templates/
     └── deployment_template.yaml          ← Full schema reference with inline comments
+
+testing/deployments/             ← the deployments of the demo and of the tests (not shipped in a production image)
+├── local.yaml                   ← Dev fallback (resolution level 4)
+├── retest.yaml                  ← the retest recipes (testing/recipes/retest/)
+├── pipeline_test.yaml           ← Headless CI deployment (data_lookup: by_dataset_id, data in testing/data/by_dataset_id/)
+├── 202612_demo_deployment.yaml  ← the owner's demo of December 2026 (no default recipe, no default data)
+└── demo-vetinst.yaml, demo-vetinst-figshare.yaml, web-demo.yaml
 ```
+
+The recipes, data and branding that these deployments use are in `testing/recipes/`, `testing/data/` and `testing/branding/` (D-0801).
+Which recipes HOME offers is decided by the folder a deployment names in `locations.data_analysis_recipes` (for example `testing/recipes/retest/` offers only the retest recipes).
 
 ## Deployment Resolution Order
 
@@ -29,7 +33,7 @@ The Bootloader finds the active deployment at startup (first match wins):
 | 1 | `SPARMVET_DEPLOYMENT` env var | Galaxy XML wrapper, IRIDA container, Docker Compose, systemd |
 | 2 | `~/.sparmvet/deployment.yaml` | Local PC scientist / admin |
 | 3 | `/etc/sparmvet/deployment.yaml` | Institutional server (sysadmin) |
-| 4 | `config/deployment/local/local.yaml` | Developer running from the repo |
+| 4 | `testing/deployments/local.yaml` | Developer running from the repo |
 
 The active level is logged at startup: `[Bootloader] Deployment resolved at level N (label): path`
 
@@ -49,13 +53,13 @@ The key `cache` is removed (D-0731): a deployment file that lists it is refused 
 
 ## The demo deployment of December 2026
 
-`demo/202612_demo_deployment.yaml` is for the owner's demo: app features `developer`, no default recipe (the first recipe that passes the load gate opens; the selector is visible), the shipped recipes folder, `raw_data` as in `local.yaml`, and `user_data: USER_DIRECTORY/` (the simulated user directory at the repository root, git-ignored, created on demand). PROVISIONAL. Start it with:
+`testing/deployments/202612_demo_deployment.yaml` is for the owner's demo: app features `developer`, no default recipe (the first recipe that passes the load gate opens; the selector is visible), the shipped recipes folder, `raw_data` as in `local.yaml`, and `user_data: USER_DIRECTORY/` (the simulated user directory at the repository root, git-ignored, created on demand). PROVISIONAL. Start it with:
 
 ```bash
-PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/demo/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000
+PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000
 ```
 
-Not built yet: the key for the place that receives the browser upload and the upload off unless declared (D-0439, D-0440), the write test at start. There is no `locations.logs` key: the logs always live in the app folder (D-0894). The store of uploads is built (session slice S5, D-0720, D-0746): an upload is copied into the app's store, and neither the user's file nor the recipe's file at its `source.path` is written. A recipe of the owner should still declare its data path under `USER_DIRECTORY/`, not under `assets/test_data/`. A recipe whose data is missing is rejected at start. Its test: `app/tests/test_demo_deployment_file.py`.
+Not built yet: the key for the place that receives the browser upload and the upload off unless declared (D-0439, D-0440), the write test at start. There is no `locations.logs` key: the logs always live in the app folder (D-0894). The store of uploads is built (session slice S5, D-0720, D-0746): an upload is copied into the app's store, and neither the user's file nor the recipe's file at its `source.path` is written. A recipe of the owner should still declare its data path under `USER_DIRECTORY/`, not under `testing/data/`. A recipe whose data is missing is rejected at start. Its test: `app/tests/test_demo_deployment_file.py`.
 
 ## Branding and the name of a deployment
 
@@ -63,9 +67,9 @@ A deployment has no name key (`deployment_name` was removed, D-0479, and is refu
 
 ```yaml
 branding:
-  theme_css: "assets/demo/web_demo.css"       # layered over the default stylesheet
+  theme_css: "testing/branding/web_demo.css"       # layered over the default stylesheet
   banner:                                      # optional: shown at the top of the app and in the Deployment panel
-    logo_url: "assets/demo/logo-no.svg"
+    logo_url: "testing/branding/logo-no.svg"
     ui_label: "AMR Surveillance"               # the name (was `title`)
     description: "Norwegian Veterinary Institute"   # one line of text (was `subtitle`)
   contact: "team@example.org"                  # shown when a recipe is refused

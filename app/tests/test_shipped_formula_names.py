@@ -17,7 +17,7 @@ def test_no_shipped_formula_uses_a_member_that_is_refused_by_name():
     from utils.formula_check import REFUSED_BY_NAME
     names = {name for (_, name) in REFUSED_BY_NAME if name != "meta"}
     hits = []
-    for root in ("config", "assets", "libs"):
+    for root in ("config", "testing", "assets", "libs"):
         for path in (repo / root).rglob("*.yaml"):
             if ".venv" in path.parts or "outdated" in path.parts:
                 continue

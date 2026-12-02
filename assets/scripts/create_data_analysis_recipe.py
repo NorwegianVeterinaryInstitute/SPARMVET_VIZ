@@ -29,7 +29,7 @@ Run it with `PYTHONPATH=.` from the project root (the catalogs are read from the
 Examples (from the project root):
   PYTHONPATH=. ./.venv/bin/python assets/scripts/create_data_analysis_recipe.py \\
       --data_dir assets/test_data/my_data --primary_key_data sample_id \\
-      --out_file config/data_analysis_recipes/pipelines/my_recipe.yaml
+      --out_file testing/recipes/my_recipe.yaml
   PYTHONPATH=. ./.venv/bin/python assets/scripts/create_data_analysis_recipe.py \\
       --data_files assets/test_data/a.tsv assets/test_data/b.tsv --metadata_file assets/test_data/meta.tsv \\
       --primary_key_data sample_id --primary_key_metadata sample_id --out_file tmpAI/scaffold/my_recipe.yaml

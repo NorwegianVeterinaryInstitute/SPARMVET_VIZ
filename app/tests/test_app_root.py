@@ -103,8 +103,8 @@ def test_a_deployment_that_lists_cache_is_refused():
 
 
 def test_no_shipped_deployment_lists_cache():
-    root = Path(__file__).resolve().parents[2] / "config" / "deployment"
-    for path in sorted(root.rglob("*.yaml")):
+    repo = Path(__file__).resolve().parents[2]
+    for path in sorted([*(repo / "config" / "deployment").rglob("*.yaml"), *(repo / "testing" / "deployments").rglob("*.yaml")]):
         locations = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("locations") or {}
         assert "cache" not in locations, path
 

@@ -2,7 +2,7 @@
 
 `tiny_recipe()` returns the recipe as a dictionary (one table `A` with one text column `a`, one group, one bar plot);
 a test changes what it is about and writes it with `write_tiny()`. Its data file is in the repository
-(`assets/test_data/tiny/A.tsv`, three rows), so the recipe also passes the data check when the tests run from the project root. The recipe passes `check_recipe` in profile `run`
+(`testing/data/tiny/A.tsv`, three rows), so the recipe also passes the data check when the tests run from the project root. The recipe passes `check_recipe` in profile `run`
 (`test_tiny_recipe_is_valid` in `test_data_analysis_recipe_validator.py` keeps it so).
 """
 from pathlib import Path
@@ -12,7 +12,7 @@ import yaml
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 
-def tiny_recipe(recipe_id: str = "m", data_path: str = "./assets/test_data/tiny/A.tsv") -> dict:
+def tiny_recipe(recipe_id: str = "m", data_path: str = "./testing/data/tiny/A.tsv") -> dict:
     schema = minimal_schema(data_path, {"a": {"type": "String", "ui_label": "A"}}, label="A")
     schema["description"] = "One row per a."
     plot = minimal_plot("A", {"x": "a"}, [{"name": "geom_bar", "params": {}}], label="P")

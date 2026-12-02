@@ -14,7 +14,7 @@ import pytest
 from utils.recipe_loader import load_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPE_DIRS = [ROOT / "config" / "data_analysis_recipes", ROOT / "assets" / "gallery_data"]
+RECIPE_DIRS = [ROOT / "testing" / "recipes", ROOT / "assets" / "gallery_data"]
 
 
 def _shipped_recipes():

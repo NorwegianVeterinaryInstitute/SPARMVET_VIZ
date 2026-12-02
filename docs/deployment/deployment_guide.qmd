@@ -104,7 +104,7 @@ The app looks for a deployment in this order — the first match wins:
 1. Environment variable:   SPARMVET_DEPLOYMENT=/path/to/deployment.yaml
 2. User home:              ~/.sparmvet/deployment.yaml
 3. System-wide:            /etc/sparmvet/deployment.yaml
-4. Developer fallback:     config/deployment/local/local.yaml  (repo only)
+4. Developer fallback:     testing/deployments/local.yaml  (repo only)
 ```
 
 An admin configuring a server only needs to place the file at `/etc/sparmvet/deployment.yaml` — no environment variable is required. Galaxy and IRIDA set `SPARMVET_DEPLOYMENT` automatically via their wrapper mechanisms. A developer working in the repository uses the fallback without any setup.
@@ -190,7 +190,7 @@ services:
 For a developer or a scientist running the app locally with admin privileges:
 
 **Option A — data analysis recipe fallback (developer):**
-No setup needed. The app uses `config/deployment/local/local.yaml` from the repository. This is the current development mode.
+No setup needed. The app uses `testing/deployments/local.yaml` from the repository. This is the current development mode.
 
 **Option B — app features:**
 Place a deployment at `~/.sparmvet/deployment.yaml` pointing at local data directories. The app picks it up automatically without touching the repository files.
@@ -298,7 +298,7 @@ from blueprint_arch.data_analysis_recipe_navigator import (
 
 ```python
 # Trace a plot backward to its raw data sources
-lineage = build_plot_lineage("amr_heatmap", "config/data_analysis_recipes/pipelines/master.yaml")
+lineage = build_plot_lineage("amr_heatmap", "testing/recipes/master.yaml")
 for step in lineage:
     print(f"{step['rel']} ({step['role']}) → {step['schema_id']}")
 # Output:
@@ -312,7 +312,7 @@ for step in lineage:
 
 ```python
 # List all plot IDs in a specific analysis group
-plot_ids = get_plot_ids_in_group("AMR_Resistance", "config/data_analysis_recipes/pipelines/master.yaml")
+plot_ids = get_plot_ids_in_group("AMR_Resistance", "testing/recipes/master.yaml")
 for plot_id in plot_ids:
     print(plot_id)
 # Output:
@@ -325,4 +325,4 @@ The API is fully headless and carries no UI dependencies — suitable for automa
 
 ---
 
-> **Note for developers:** The `config/deployment/local/local.yaml` file is the developer fallback and is committed to the repository. It uses relative paths under `tmp/` and `assets/` that exist in the repo. Do not use it for production deployments.
+> **Note for developers:** The `testing/deployments/local.yaml` file is the developer fallback and is committed to the repository. It uses relative paths under `tmp/` and `assets/` that exist in the repo. Do not use it for production deployments.

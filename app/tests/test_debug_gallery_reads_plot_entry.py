@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RECIPE = PROJECT_ROOT / "config/data_analysis_recipes/pipelines/figshare_integration.yaml"
+RECIPE = PROJECT_ROOT / "testing/recipes/figshare_integration.yaml"
 ASSEMBLER = PROJECT_ROOT / "libs/transformer/tests/debug_assembler.py"
 GALLERY = PROJECT_ROOT / "libs/viz_factory/tests/debug_gallery.py"
 SUMMARY = re.compile(r"GALLERY COMPLETE .* (\d+)/(\d+) rendered, (\d+) failed")
@@ -41,7 +41,7 @@ def test_gallery_renders_plots_read_from_plot_entries(tmp_path):
     assert len(pngs) == rendered
 
 
-ALL_PLOTS_RECIPE = PROJECT_ROOT / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
+ALL_PLOTS_RECIPE = PROJECT_ROOT / "testing/recipes/1_test_data_ST22_dummy.yaml"
 
 
 @pytest.mark.skipif(not ALL_PLOTS_RECIPE.exists(), reason="shipped ST22 demo recipe not present")

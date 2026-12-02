@@ -108,8 +108,8 @@ grep -r "mirrors:.*orchestrator.py" . --include="*.py" --include="*.yaml" --incl
 # @deps
 # provides: assembly:AMR_Profile_Joint
 # consumes: action:mutate, action:join, action:cast, dataset:metadata_schema
-# include_parent: config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml
-# consumed_by: config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml
+# include_parent: testing/recipes/1_test_data_ST22_dummy.yaml
+# consumed_by: testing/recipes/1_test_data_ST22_dummy.yaml
 # @end_deps
 ```
 

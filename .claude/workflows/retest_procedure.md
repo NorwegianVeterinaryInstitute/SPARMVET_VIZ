@@ -20,7 +20,7 @@ PYTHONPATH=. SPARMVET_APP_FEATURES=config/app_features/developer.yaml ./.venv/bi
 normal `tmp/UI_TEST/`):
 
 ```
-PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/local/retest.yaml SPARMVET_APP_FEATURES=config/app_features/qa.yaml ./.venv/bin/shiny run app/src/main.py --port 8000
+PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/retest.yaml SPARMVET_APP_FEATURES=config/app_features/qa.yaml ./.venv/bin/shiny run app/src/main.py --port 8000
 ```
 
 The qa app features has every feature on (filters, My view, T3, export). The retest set has four data analysis recipes.
@@ -37,11 +37,11 @@ Start clean when you want: `rm -rf tmp/RETEST` (deletes only the retest cache).
 
 | File | Used in |
 |---|---|
-| `config/data_analysis_recipes/retest/retest_tier2.yaml` (places marked `EDIT HERE`) | RT-04, RT-05, RT-07 |
-| `assets/test_data/retest/samples.tsv` | RT-06, RT-07 |
-| `config/data_analysis_recipes/retest/retest_top_n_other.yaml` | RT-21 |
-| `config/data_analysis_recipes/retest/retest_broken_header.yaml` | RT-30 |
-| `config/data_analysis_recipes/retest/retest_bad_select_column.yaml` | RT-31 |
+| `testing/recipes/retest/retest_tier2.yaml` (places marked `EDIT HERE`) | RT-04, RT-05, RT-07 |
+| `testing/data/retest/samples.tsv` | RT-06, RT-07 |
+| `testing/recipes/retest/retest_top_n_other.yaml` | RT-21 |
+| `testing/recipes/retest/retest_broken_header.yaml` | RT-30 |
+| `testing/recipes/retest/retest_bad_select_column.yaml` | RT-31 |
 
 Undo any edit with `git checkout -- <file>`.
 
@@ -84,10 +84,10 @@ tier2 step: keep `value >= 10`. The join **All_samples** has no tier2 step.
   ```
   Save, F5. Raw now shows **8** rows (the step is in Tier 1), the badge says **T2=T1**, and `Result__T2.parquet`
   is **gone** (no false T2 data). `Result.parquet` has a new time.
-- [ ] **RT-06 Change the data.** Restore the data analysis recipe (`git checkout -- config/data_analysis_recipes/retest/retest_tier2.yaml`).
+- [ ] **RT-06 Change the data.** Restore the data analysis recipe (`git checkout -- testing/recipes/retest/retest_tier2.yaml`).
   Add a line at the end of `samples.tsv` (tabs between the fields): `s13	A	40	2024`. Save, F5.
   Raw shows **13** rows, Result **9**. Both parquet files have new times.
-  Then `git checkout -- assets/test_data/retest/samples.tsv`.
+  Then `git checkout -- testing/data/retest/samples.tsv`.
 - [ ] **RT-07 Export refused when files changed after the view was opened**.
   Open `retest_tier2` and **do not reload**. Edit `samples.tsv` as in RT-06 (or change `value: 10` in the tier2 step of the data analysis recipe) and save.
   Left panel Export, click "Export Bundle". Expected: a red notification "Export blocked: the data files (or the data analysis recipe)

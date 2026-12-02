@@ -25,7 +25,7 @@ from app.tests.test_shiny_smoke import (
     _load_data_analysis_recipe, _navigate_to_mlst_plot, _navigate_to_phenotype_plot, _open_filters_panel, _wait_shiny,
 )
 
-DATA_DIR = Path("assets/test_data/1_test_data_ST22_dummy")
+DATA_DIR = Path("testing/data/1_test_data_ST22_dummy")
 
 
 def _download(page: Page) -> zipfile.ZipFile:

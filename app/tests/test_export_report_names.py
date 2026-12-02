@@ -17,7 +17,7 @@ from app.handlers.home_theater import plot_tab_label
 from app.modules.cache_keys import load_data_analysis_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-SHIPPED = ["pipelines/1_test_data_ST22_dummy.yaml", "pipelines/3_test_no_joins.yaml"]
+SHIPPED = ["1_test_data_ST22_dummy.yaml", "3_test_no_joins.yaml"]
 
 
 def test_the_name_is_the_ui_label_and_nothing_else():
@@ -52,7 +52,7 @@ def test_the_methods_text_names_a_plot_the_recipe_no_longer_has_by_its_id():
 
 
 def _plots_of(recipe_rel: str):
-    raw = load_data_analysis_recipe(ROOT / "config" / "data_analysis_recipes" / recipe_rel).config.raw_config
+    raw = load_data_analysis_recipe(ROOT / "testing" / "recipes" / recipe_rel).config.raw_config
     return {pid: entry for group in raw["analysis_groups"].values() for pid, entry in group["plots"].items()}
 
 
@@ -69,7 +69,7 @@ def test_a_shipped_recipe_reports_the_name_that_home_shows(recipe):
 
 def test_the_export_draws_the_plot_entries_with_their_content():
     from app.handlers.export_handlers import export_plot_entries
-    raw = load_data_analysis_recipe(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml").config.raw_config
+    raw = load_data_analysis_recipe(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").config.raw_config
     entries = export_plot_entries(raw)
     assert len(entries) == 20 and len({p for p, _ in entries}) == 20   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29)
     for p_id, entry in entries:

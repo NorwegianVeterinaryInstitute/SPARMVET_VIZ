@@ -2,7 +2,7 @@
 
 The owner's requirement: "We need to ensure that the recipe read the test data as a default fallback". The paths in the shipped
 recipes are examples and the default used when no data file is selected; the test data is optional. With the local development
-deployment (`config/deployment/local/local.yaml`, `data_lookup` not written, so `data_analysis_recipe_paths`), each shipped recipe, with
+deployment (`testing/deployments/local.yaml`, `data_lookup` not written, so `data_analysis_recipe_paths`), each shipped recipe, with
 no data file selected by a user, must read exactly the file its `source.path` names.
 
 What "a data file selected by a user" is in the code today: there is no selector that overrides the recipe's path. HOME's Data Import
@@ -25,8 +25,8 @@ from ingestion.ingestor import ingest_file
 from utils.errors import IngestionError
 
 REPO = Path(__file__).resolve().parents[2]
-LOCAL_DEPLOYMENT = REPO / "config" / "deployment" / "local" / "local.yaml"
-RECIPES_DIR = REPO / "config" / "data_analysis_recipes" / "pipelines"
+LOCAL_DEPLOYMENT = REPO / "testing" / "deployments" / "local.yaml"
+RECIPES_DIR = REPO / "testing" / "recipes"
 SHIPPED = find_data_analysis_recipes(RECIPES_DIR)
 DEMO = "1_test_data_ST22_dummy"
 # Recipes that are broken on purpose are not in this folder (the retest recipes have their own folder and tests,
@@ -64,7 +64,7 @@ def test_the_local_deployment_follows_the_recipe_paths(local):
     boot, orchestrator = local
     assert boot.data_lookup == "data_analysis_recipe_paths"
     assert orchestrator.discover_by_dataset_id is False
-    assert Path(boot.get_location("raw_data")).resolve() == (REPO / "assets" / "test_data").resolve()
+    assert Path(boot.get_location("raw_data")).resolve() == (REPO / "testing" / "data").resolve()
 
 
 @pytest.mark.parametrize("recipe_path", SHIPPED, ids=lambda p: p.stem)
@@ -91,9 +91,9 @@ def test_each_table_reads_the_file_its_source_path_names(local, recipe_path):
         assert Path(located).resolve() == expected, f"{recipe_id}/{table}: reads {located}, the recipe names {declared}"
         assert expected.is_file(), f"{recipe_id}/{table}: {declared} does not exist"
         assert REPO in expected.parents, f"{recipe_id}/{table}: {declared} is outside the repository"
-        # a path under assets/test_data is the repository's test data; the other examples (reference data, a library's test data) stay inside the repository
-        if "assets/test_data" in str(declared):
-            assert (REPO / "assets" / "test_data").resolve() in expected.parents
+        # a path under testing/data is the repository's test data; the other examples (reference data, a library's test data) stay inside the repository
+        if "testing/data" in str(declared):
+            assert (REPO / "testing" / "data").resolve() in expected.parents
         # the file `get_source_files` hashes for the session key is that same file
         assert Path(orchestrator.get_source_files(recipe_id)[table]).resolve() == expected
         # the place where Data Import writes is that same file

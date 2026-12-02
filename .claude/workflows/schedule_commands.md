@@ -255,7 +255,7 @@ Create a weekly audit routine for the SPARMVET_VIZ project that runs every Wedne
 
 Name: "SPARMVET: Data analysis recipe Integrity"
 
-Purpose: Run all pipeline data analysis recipes in config/data_analysis_recipes/pipelines/ through the assembler
+Purpose: Run all pipeline data analysis recipes in testing/recipes/ through the assembler
 (debug_assembler.py) to verify they produce valid Parquet output without errors.
 Catches broken wrangling steps, missing fields, YAML syntax issues, and action name typos.
 
@@ -267,7 +267,7 @@ After running:
 2. For each FAIL data analysis recipe:
    - Read the error output in the report carefully (assembler stderr)
    - Create a task in .claude/tasks/tasks.md:
-     - [ ] [AUDIT] Fix data analysis recipe `config/data_analysis_recipes/pipelines/NAME.yaml`: [brief error summary] [sonnet/medium]
+     - [ ] [AUDIT] Fix data analysis recipe `testing/recipes/NAME.yaml`: [brief error summary] [sonnet/medium]
 3. Assembler scratch artifacts are in tmpAI/audit_data_analysis_recipe_integrity/ — inspect TSV outputs
    for data contract issues
 4. Update the status matrix in .claude/workflows/audit_routine_registry.md
@@ -690,7 +690,7 @@ Create a weekly audit routine for the SPARMVET_VIZ project that runs every Wedne
 
 Name: "SPARMVET: Data analysis recipe Coherence"
 
-Purpose: Static validation of all pipeline data analysis recipes in config/data_analysis_recipes/pipelines/ without
+Purpose: Static validation of all pipeline data analysis recipes in testing/recipes/ without
 running the assembler. Checks four structural contracts:
   1. Input field coverage — every input_fields slug must match an actual column
      in the source TSV (catches silent skip-on-mismatch bugs).
@@ -711,7 +711,7 @@ For faster run without TSV column checks:
   .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --skip-tsv --output .claude/logs/audits/audit_data_analysis_recipe_coherence_$(date +%Y-%m-%d).md
 
 For a single data analysis recipe:
-  .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --data-analysis-recipe config/data_analysis_recipes/pipelines/NAME.yaml --output .claude/logs/audits/audit_data_analysis_recipe_coherence_$(date +%Y-%m-%d).md
+  .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --data-analysis-recipe testing/recipes/NAME.yaml --output .claude/logs/audits/audit_data_analysis_recipe_coherence_$(date +%Y-%m-%d).md
 
 After running:
 1. Read the generated report at .claude/logs/audits/audit_data_analysis_recipe_coherence_YYYY-MM-DD.md

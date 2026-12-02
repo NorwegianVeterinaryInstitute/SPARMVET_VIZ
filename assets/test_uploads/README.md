@@ -8,12 +8,10 @@ for data by name, and these files must never be found by that search.
 
 ## Before you start
 
-A **successful** import overwrites the data file the app reads for that dataset (the recipe's `source.path` in this setup), which is a
-tracked file in `testing/data/1_test_data_ST22_dummy/`. After testing, restore the data:
-
-```bash
-git restore testing/data/
-```
+A **successful** import writes nothing at the recipe's data file (`source.path`, in `testing/data/1_test_data_ST22_dummy/`) and never
+changes your own file: the app keeps a copy of each uploaded file in its own store (`SPARMVET-VIZ_APP/data_hashed`, in the user data
+folder of the deployment) and reads that copy for the session. So the tracked test data needs no restoring. To start again, delete the
+session in the Session Management panel (it also removes the copies only that session used).
 
 Use the `developer.yaml` configuration and the data analysis recipe `1_test_data_ST22_dummy`.
 

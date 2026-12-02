@@ -1,6 +1,14 @@
 # Handoff: active state (last update 2026-12-02)
 
-## OPEN STATE 2026-12-02 (records block; read this first)
+## OPEN STATE 2026-12-03 (read this first; newest)
+
+- **Merged to `dev` 2026-12-03:** `task/testing-layout` as 7eb47292 (testing/ layout B, D-0870 to D-0876, D-0801; review MERGE, `tmpAI/reports/testing_layout_review.md`). Full browser list on the branch: 520 passed, 10 skipped, 2 xfailed, 3 failed, 1 error. Two failures fail the same way on dev before the merge (`test_home_return_state_browser::test_exploration_source_table_and_a_folded_data_panel_come_back`, `test_export_ready_button::test_the_same_value_set_again_after_a_user_space_switch_greys_the_button_again`): task HOME-BROWSER-PREEXISTING-2. Two others passed on rerun (load flakiness, not proven).
+- **Merged to `dev` 2026-12-03:** `task/identical-upload` as cacc7389: an upload byte-identical to the metadata in use is refused, nothing written (D-1020); an earlier version is accepted as a change back, rerun and recorded (D-1021); a table that reads the metadata's file is refused the same way (the builder's reading of D-1020, PROVISIONAL). Tests 94 passed.
+- **In build 2026-12-03:** `task/testing-followups` (TESTING-LAYOUT-FOLLOWUPS: stale paths, D-0872 recipe list, dependency index) and `task/zip-limits` (SESSION-ZIP-LIMITS-CONFIG, slice Z: D-0972, D-0973, D-1004). Both still on the timeline of D-1010 (before the demo, 2026-12-08).
+- **Waits for Eve:** keep `testing/data/tiny/` (five tests read it; D-0874 said delete); the old recipes `3_test_no_joins`, `figshare_integration`, `stress_test_master` moved to `testing/recipes/`; keep or delete the near-empty `config/data_analysis_recipes/` (README only); the kept fixture `app/tests/fixtures/simple_recipe.yaml`.
+- The 2026-12-02 block below is older; its "in build" bullet (testing/ move) is done now.
+
+## OPEN STATE 2026-12-02 (records block; earlier)
 
 - **Merged to `dev` today:** the flaky browser tests (`task/flaky-and-range`, 60ff01ac); the contributing guide and the issue templates (da8b1986); the Q7 housekeeping, sites 2 and 3 (5bdb1ed1); the smoke-test waits (`task/smoke-accordion`, 2bdb1cf7); the UML verification commits (8f614b60, ca4d5126, f4f460fd, 68566771, ecc023ef, b7b20f89, 0bc09e6a).
 - **Merged 2026-12-02, 48c96cb3:** `task/home-return-state` (question 37, D-0938): HOME keeps its controls when the user returns from another space. Review verdict MERGE (`tmpAI/reports/home_return_review.md`); three browser tests are flaky in a batch (task HOME-FLAKY-IMPORT-EXPORT-1). **For Eve:** "All rows" and the folded data panel now also survive a change of recipe (not in the docs; harmless per the reviewer). Keep them, or reset them at a recipe change?

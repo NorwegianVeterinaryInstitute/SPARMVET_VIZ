@@ -35,7 +35,8 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from utils import display_names
-from utils.lineage_data import ASOF, CONDITIONS, KEEPS_EVERY_ROW, Lineage, LineageNode
+from utils import step_effects
+from utils.lineage_data import ASOF, CONDITIONS, Lineage, LineageNode
 
 DX = 78          # pixels between two levels
 DY = 17          # pixels between two dots of one level
@@ -57,13 +58,19 @@ def line_text(node: LineageNode) -> str:
 def made_of_tag(node: LineageNode) -> str:
     """The short tag of what a joined table is made of ("" for any other node), one line.
 
-    With the join steps of its tier 1 read (`node.joins`): "= <base> + <next> + ...", the tables in the order the steps join them, the base being the table the first join starts from; a join
-    that can remove rows of the table so far carries its kind in brackets ("+ APEC (inner)"). A left join (and an as-of join, which keeps every left row) carries no mark: it never removes a
-    row of the table so far, and the text area says so; it can still ADD rows when a key repeats on its right, which the tag does not say (the text area does). Without readable join
+    With the join steps of its tier 1 read (`node.joins`): "= <base> + <next> + ...", the tables in the order the steps join them. A join the app does not follow carries its kind in brackets
+    ("+ APEC (full)"): every kind outside `step_effects.FOLLOWED_JOINS` (anti, right, full, cross, as-of, on conditions), and a self-join (the right table is the base or already joined) as
+    "(self-join)". Left, inner and semi carry no mark (D-0998, refining D-0948). Without readable join
     steps: the set of the ingredients as written, "= A + B + meta", which says nothing about order or kind (the text area says so). A joined table that joins nothing but the metadata is "= meta".
-    PROVISIONAL words (D-0813; Eve, 2026-12-02, "c+d")."""
+    PROVISIONAL words."""
     if node.joins:
-        return "= " + " + ".join([node.join_base] + [j.right + (f" ({j.how})" if j.how not in KEEPS_EVERY_ROW else "") for j in node.joins])
+        seen = {node.join_base}
+        parts = [node.join_base]
+        for j in node.joins:
+            mark = "self-join" if j.right in seen else j.how if j.how not in step_effects.FOLLOWED_JOINS else ""
+            seen.add(j.right)
+            parts.append(j.right + (f" ({mark})" if mark else ""))
+        return "= " + " + ".join(parts)
     parts = list(node.made_of) + (["meta"] if node.brings_metadata else [])
     return "= " + " + ".join(parts) if parts else ""
 

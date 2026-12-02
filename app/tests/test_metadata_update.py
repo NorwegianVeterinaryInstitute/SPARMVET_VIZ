@@ -243,6 +243,7 @@ def test_a_save_records_the_metadata_it_was_made_on_and_restore_reads_that_versi
     import json
     ghost = json.loads(Path(saved).read_text())
     assert (ghost["metadata_version"], ghost["metadata_sha256"]) == ("m2", "m-two")
+    assert manager.list_t3_ghosts(sid)[0]["metadata_version"] == "m2", "the Restore reads it from the scanned save"
     # a reload: the view reads the recipe's own metadata again, the register goes back to m1
     reg = manager.ensure_register(RECIPE, "r1", _files("m-one"), prefer=sid)
     assert reg["current_metadata_version"] == "m1"

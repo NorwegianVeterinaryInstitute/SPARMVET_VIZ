@@ -710,6 +710,8 @@ class SessionManager:
                 "saved_at": data.get("saved_at", ""),
                 "data_analysis_recipe_sha256": data.get("data_analysis_recipe_sha256", ""),
                 "main_data_hash": data.get("main_data_hash", ""),
+                "metadata_version": data.get("metadata_version"),      # S7: the metadata the steps of the save were measured on (None in a save made before S7)
+                "metadata_sha256": data.get("metadata_sha256"),
                 "schema_version": data.get("schema_version"),
                 "audit_pipeline": data.get("audit_pipeline") or [],
                 "t3_plot_overrides": data.get("t3_plot_overrides", {}),

@@ -50,7 +50,7 @@ WHAT THE CALLER (SLICE 3) MUST DO
 Consumed by: app/tests/test_audit_place_view.py (slice 3 wires it into app/handlers/home_theater.py). If deleted: nothing, until slice 3.
 
 # @deps
-# provides: function:viewed, function:table_for, function:view_identity, function:condition_fits, class:Viewed, class:TableFacts, class:Readers, class:NothingToShow, constant:SOURCE
+# provides: function:step_place_refusal, const:NOT_A_STEP_PLACE, function:viewed, function:table_for, function:view_identity, function:condition_fits, class:Viewed, class:TableFacts, class:Readers, class:NothingToShow, constant:SOURCE
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/lineage_data.py (Lineage), app/modules/t3_audit_engine.py (view_key, viewed_table)
 # consumed_by: app/tests/test_audit_place_view.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0311, D-0457, D-0505, D-0506, D-0622, D-0630, D-0632)
@@ -63,6 +63,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence, Tuple
 
+from app.modules.source_view import try_refusal as source_try_refusal
 from app.modules.t3_audit_engine import view_key, viewed_table
 from utils.lineage_data import Lineage
 from utils.recipe_graph import RecipeGraph
@@ -150,6 +151,25 @@ class Readers:
     committed_steps: int = 0
     trial_table: Optional[Callable[[str, str], Optional[Any]]] = None
     trial_plot: Optional[Callable[[str], Optional[Any]]] = None
+
+
+STEP_PLACE_PREFIXES = ("T1:", "T2:", "T3:")      # the only ids where an audit step can be written: a table at tier 1 or 2, the Result data (T3) of a plot (D-0632, D-0842)
+NOT_A_STEP_PLACE = ("The item shown is not a place where an audit step can be written. "
+                    "Show a table (T1 or T2) or the Result data (T3) of a plot, then try the step. Nothing was tried.")   # PROVISIONAL words
+
+
+def step_place_refusal(place: Optional[str]) -> Optional[str]:
+    """None when `place` is empty (the caller says "nothing shown" in its own words) or a place a step can be written at; else ONE plain sentence. A source file (`DS:<table>`, D-0842) has its own sentence;
+    any other id that is not `T1:`, `T2:` or `T3:` (a node the drawing may add later, such as a figure) is refused with the general one. The second guard of Try: `trial_places` and the step bar call it first,
+    so a node that is only SHOWN can never be tried."""
+    if not place:
+        return None
+    sentence = source_try_refusal(place)
+    if sentence:
+        return sentence
+    if not str(place).startswith(STEP_PLACE_PREFIXES):
+        return NOT_A_STEP_PLACE
+    return None
 
 
 def _refusal(graph: RecipeGraph, lineage: Lineage, place: str) -> Optional[str]:

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Callable, Mapping
 
 from app.modules.cache_keys import batch_hash_of
+from app.modules.timestamps import now_iso as _now_iso, sort_key
 from utils.id_completion import METADATA_ID
 
 # The format number of a session file (the register and the saves). Every writer writes it and every reader compares it (D-0312): a file with no number, a lower or a higher one is
@@ -76,7 +77,7 @@ def session_format_problem(data, where: str) -> str | None:
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    return _now_iso()
 
 
 def new_session_id(now: datetime | None = None) -> str:
@@ -446,7 +447,7 @@ def registers_of_recipe(root: Path, recipe_id: str, skipped: list | None = None)
         if register is None or register.get("data_analysis_recipe_id") != recipe_id:
             continue
         found.append(register)
-    found.sort(key=lambda r: (r.get("events") or [{}])[-1].get("at", "") or r.get("created_at", ""), reverse=True)
+    found.sort(key=lambda r: sort_key((r.get("events") or [{}])[-1].get("at", "") or r.get("created_at", "")), reverse=True)
     return found
 
 

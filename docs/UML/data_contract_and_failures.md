@@ -28,7 +28,7 @@ run by themselves, at two moments:
 - **When the app starts, the recipe itself** (its structure) is checked, for every recipe the app
   can find. A recipe with a bug (a step or key the app does not know, an included file that is
   missing, a YAML error) **never appears in HOME's recipe selector** and never opens by itself.
-  The "Data analysis recipe Choice" panel in the left sidebar shows, beneath the selector, which
+  The "Data analysis templates" panel in the left sidebar shows, beneath the selector, which
   recipes were left out and why — the problem, and who to contact about it.
 - **When you choose a recipe, your data** is checked against what the recipe expects. A problem
   of the data never removes the recipe from the list: it is the **file** that is refused, not the

@@ -16,8 +16,8 @@ from __future__ import annotations
 
 from typing import Iterable
 
-NO_RECIPE_PROMPT = "Choose a data analysis recipe"
-NO_RECIPE_LINE = "No data analysis recipe is chosen yet. Choose one in the list \"Data analysis recipe\" on the left."
+NO_RECIPE_PROMPT = "Choose a data analysis template"
+NO_RECIPE_LINE = "No data analysis template is chosen yet. Choose one in the list \"Data analysis template\" on the left."
 
 
 def initial_recipe(selector_visible: bool, run_name: str | None, deployment_recipe: str | None,

@@ -21,7 +21,7 @@ Tier 3 is the plot's own stage: T1 feeds T2 feeds T3 feeds the plot (D-0179). T3
 
 The UI implements a high-density **3-column nested shell** to maximize screen real estate. The right column (Pipeline Audit) is **flag-gated** and suppressed entirely for lower app features files (see ADR-044):
 
-- **Left Sidebar**: Accordion of named panels: Data analysis recipe Choice, Data Import, Filters, Export (gated; no scope toggle: every export holds all plots of the recipe, `export_handlers.py:744`, `:1091`), Session Management (gated). Panels are context-reactive — filter widgets are scoped to the active plot sub-tab's `plot_spec` aesthetics. Uses a Dark Grey (#c0c0c0) background.
+- **Left Sidebar**: Accordion of named panels: Data analysis templates, Data Import, Filters, Export (gated; no scope toggle: every export holds all plots of the recipe, `export_handlers.py:744`, `:1091`), Session Management (gated). Panels are context-reactive — filter widgets are scoped to the active plot sub-tab's `plot_spec` aesthetics. Uses a Dark Grey (#c0c0c0) background.
 - **Home Theater (Center)**: The primary workspace. Structure (post-ADR-043):
   - Top-level tabs are **exclusively** driven by data analysis recipe `analysis_groups` — no hardcoded tabs (Inspector removed). Exploration only: Audit mode has no tabs, one plot area shows one item at a time (slice 3b, D-0657; see below).
   - Each group tab contains `navset_underline` sub-tabs (one per declared plot), wrapped in a **collapsible accordion panel**.
@@ -459,7 +459,7 @@ Shared sidebar configs live in `config/ui/sidebars/` and are referenced via `!in
 | `data_analysis_recipe_info` | — | any | Data analysis recipe title, description, dataset summary |
 | `test_lab_info` | — | test_lab | Test Lab's own Info panel — static placeholder text, never the open data analysis recipe's `info:` block (issue #33, 2026-11-08: Test Lab tools don't operate on an open recipe, so showing recipe content there is actively wrong, not just unused). Content TBD once Test Lab's own panels are finished. |
 | `deployment_info` | — | any | Branding: logo, contact, institution (params in template) |
-| `data_analysis_recipe_choice` | `data_analysis_recipe_selector.visible` | home | Data analysis recipe selector dropdown. Its first entry is always the empty choice "Choose a data analysis recipe" (D-0765). Beneath it: the recipes with a bug (failed structure check), each with its reason and contact; the warnings of the data of the chosen recipe. The data is checked when a recipe is chosen; a missing or refused data FILE is told in the centre and never removes the recipe from the list (ADR-107; `rules_data_analysis_recipe_structure.md` section 11a) |
+| `data_analysis_recipe_choice` | `data_analysis_recipe_selector.visible` | home | Data analysis recipe selector dropdown. Its first entry is always the empty choice "Choose a data analysis template" (D-0765). Beneath it: the recipes with a bug (failed structure check), each with its reason and contact; the warnings of the data of the chosen recipe. The data is checked when a recipe is chosen; a missing or refused data FILE is told in the centre and never removes the recipe from the list (ADR-107; `rules_data_analysis_recipe_structure.md` section 11a) |
 | `filters` | `interactivity_enabled` | home | Row filter builder (§8) |
 | `data_import` | `metadata_ingestion_enabled` | home | Metadata upload + optional multi-file (§9/§10) |
 | `export` | `export_enabled` | home | Export bundle, all plots of the recipe (§7.2; no scope toggle as built) |

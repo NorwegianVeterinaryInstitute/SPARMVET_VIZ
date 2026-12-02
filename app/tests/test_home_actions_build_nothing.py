@@ -17,6 +17,23 @@ from app.tests.gate_stage import wait_shiny
 from app.tests.test_opening_browser import built_lines, store_state
 
 
+def _choose_data_view(page: Page, radio: str) -> None:
+    """Click one radio of "Table to view" and wait until the page says it is checked. The strip is drawn again by the server shortly after the
+    opening and after a plot is opened; a click that lands in that redraw is undone and Playwright raises "Clicking the checkbox did not change
+    its state" (flaky run of 2026-12-02). The cause is the redraw of the control, so the test waits for Shiny to be idle and clicks again; it
+    fails plainly when the radio never stays checked. No pause is used: the signal is the checked state."""
+    last = None
+    for _ in range(5):
+        try:
+            page.locator(radio).check(force=True)
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+        wait_shiny(page, 60_000)
+        if page.locator(radio).is_checked():
+            return
+    raise AssertionError(f"{radio} never stayed checked after 5 clicks (last error: {last})")
+
+
 def test_user_actions_after_the_opening_build_nothing(page: Page, tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONUNBUFFERED", "1")   # the server's log is read as it is written
     with g.running_app(tmp_path) as (url, log):
@@ -29,8 +46,7 @@ def test_user_actions_after_the_opening_build_nothing(page: Page, tmp_path, monk
         open_plot(page, "mlst_bar")   # by id: the group of a plot is found from the page, whatever the order of the groups
         # the waits are long: under the load of a parallel run a redraw can take more than the 10 s of `browser_view`
         for radio in ("#data_view input[value=T1]", "#data_view input[value=T2]", "#data_view input[value=SRC]", "#data_view input[value=T3]"):
-            page.locator(radio).check(force=True)
-            wait_shiny(page, 60_000)
+            _choose_data_view(page, radio)
         # the mode row is drawn again while a mode is entered or left, which can undo a bare click under load (nightly run of 2026-11-29): `set_mode` waits until
         # the server has taken the mode, retries, and fails plainly when the mode never changes
         set_mode(page, "audit")

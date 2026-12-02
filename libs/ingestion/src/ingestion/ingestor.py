@@ -1,6 +1,6 @@
 # engine: python-polars (reads data files into Polars tables with the declared types)
 # @deps
-# provides: class:DataIngestor, method:ingest, method:find_file, function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind, function:validate_read
+# provides: class:DataIngestor, method:ingest, method:find_file, function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind, function:validate_read, function:check_row_widths
 # consumes: libs/ingestion/src/ingestion/declared.py
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-INGESTION-1)
 # consumed_by: app/modules/orchestrator.py (find_dataset_file, validate_read: the one full read of a source file at read time, ADR-034), app/modules/data_import_check.py (ingest_file, file_kind: the Data Import check is this read), libs/transformer/tests/debug_assembler.py
@@ -157,11 +157,37 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
         if err.__cause__ is not None:
             raise _unreadable(shown, err.__cause__) from err.__cause__
         raise
-    validate_read(lf, dataset_name, shown)
+    validate_read(lf, dataset_name, shown, path=path)
     return lf
 
 
-def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str) -> None:
+def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
+    """Refuse a tab-separated file that has a row with FEWER fields than the header (D-0965). Polars pads such a row with missing values, so nothing else
+    would tell the user; a row with more fields is refused by the reader itself (`validate_read`). A blank line (the one at the end of a file) is not a row,
+    a quoted field may hold a tab or a newline (the line number is the line the row starts on, the header is line 1), and a row with empty last fields
+    keeps its tabs and so has the full number of fields. A Parquet file has no rows of text and is not checked."""
+    if file_kind(path) != "tsv":
+        return
+    import csv
+    with open(path, newline="", encoding="utf-8", errors="replace") as handle:
+        reader = csv.reader(handle, delimiter="\t", quotechar='"')
+        width = None
+        previous_end = 0
+        for row in reader:
+            start = previous_end + 1
+            previous_end = reader.line_num
+            if width is None:
+                width = len(row)
+                continue
+            if row and len(row) < width:
+                raise IngestionError(
+                    f"The file '{file_name}' (table '{dataset_name}') has a row with fewer fields than the header: line {start} has {len(row)} "
+                    f"field(s), the header has {width}.",
+                    tip="Check that every row has as many tab-separated fields as the header line (an empty value still needs its tab), "
+                        "and that no tab was lost in that row. The app does not fill a short row in for you.")
+
+
+def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str, path: Optional[Path] = None) -> None:
     """Read the whole table `lf` once, so that a file whose content cannot be read with the declared schema fails HERE, as an IngestionError that names the
     table and the file and carries a tip (ADR-034), and not later as a raw Polars error at whatever `.collect()` meets it first.
 
@@ -173,6 +199,8 @@ def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str) -> None:
         lf.null_count().collect(engine="streaming")
     except CONTENT_ERRORS as exc:
         raise _unreadable(file_name, exc, dataset_name) from exc
+    if path is not None:
+        check_row_widths(Path(path), dataset_name, file_name)
 
 
 class DataIngestor:

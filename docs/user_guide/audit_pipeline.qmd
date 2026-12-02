@@ -96,7 +96,7 @@ In Audit mode, below the strip at the top of HOME, the panel **Path of the data*
 
 #### What the dots and squares mean
 
-The map and the list show the same items. Each meaning is said once, in the legend above the list (the words are PROVISIONAL):
+The map and the list show the same items. Each meaning is said once, in the legend above the list (the wording on screen may change):
 
 - **Square**: a table (a source file, T1, T2 or the Result data T3). **Circle**: a figure (the picture of a plot).
 - **Grey**: can be viewed, cannot be edited (a source file, a figure, a tier 2 that no plot reads).

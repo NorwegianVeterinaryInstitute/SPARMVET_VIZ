@@ -20,6 +20,11 @@ BASE = {"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64, "a
 
 
 class _Manager:
+    index_write_problem = None
+
+    def growth(self):
+        return {"level": None, "lines": []}
+
     def scan_sessions(self):
         return [], []
 

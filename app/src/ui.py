@@ -400,6 +400,7 @@ window.cyFit     = cyFit;
             ui.div(
                 # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
                 ui.output_ui("id_warning_ui"),
+                ui.output_ui("recipe_run_banner_ui"),     # S6b: the view runs on the session's kept copy of the recipe (recipe_run_handlers.py)
                 ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                 ui.output_ui("dynamic_tabs"),
                 class_="central-theater p-0 bg-transparent h-100",
@@ -420,6 +421,7 @@ window.cyFit     = cyFit;
                 # 2. Central Theater (Center)
                 ui.div(
                     ui.output_ui("id_warning_ui"),
+                    ui.output_ui("recipe_run_banner_ui"),     # S6b: the view runs on the session's kept copy of the recipe (recipe_run_handlers.py)
                     ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                     ui.output_ui("dynamic_tabs"),
                     class_="central-theater p-0 bg-transparent h-100"

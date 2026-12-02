@@ -22,6 +22,8 @@ from shiny import reactive, render, ui
 from shiny.types import SilentException
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
+from app.modules import recipe_run
+from app.modules import recipe_snapshot
 from app.modules.audit_log_use import record_restored
 from app.modules.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
@@ -57,7 +59,7 @@ def define_session_server(input, output, session, *,
                           notification_log=None,
                           session_processing_issues=None,
                           recipe_raw=None, recipe_plans=None,
-                          orchestrator=None, data_refresh_trigger=None,
+                          orchestrator=None, data_refresh_trigger=None, recipe_run_version=None,
                           home_visits=None):
     """Register session-management UI + import/restore/delete reactive handlers.
 
@@ -204,9 +206,16 @@ def define_session_server(input, output, session, *,
             ),
         )
 
+        growth = session_manager.growth()      # one quiet line above the cards, red above the strong limit; never blocks (D-0722; PROVISIONAL limits and words)
+        growth_box = ui.div(*[ui.tags.small(line, class_="d-block " + ("text-danger" if growth["level"] == "strong" else "text-muted"))
+                              for line in growth["lines"]], class_="mb-1 spv-growth-warning") if growth["lines"] else ui.div()
+        if session_manager.index_write_problem:
+            growth_box = ui.div(growth_box, ui.tags.small(session_manager.index_write_problem, class_="text-muted d-block mb-1"))
+
         if not sessions:
             return ui.div(
                 header,
+                growth_box,
                 ui.p("No saved sessions.", class_="text-muted small"),
             )
 
@@ -256,6 +265,11 @@ def define_session_server(input, output, session, *,
                             if sk in clashing else ui.div(),
                             ui.tags.small(
                                 f"Data: {', '.join(s.get('data_names') or []) or batch_short} · {_size_text(s.get('data_size', 0))}",
+                                class_="text-muted d-block",
+                                style="font-size:0.7em;",
+                            ),
+                            ui.tags.small(
+                                f"{s.get('metadata_version') or 'no metadata'} · session takes {_size_text(s.get('size', 0))} on disk",
                                 class_="text-muted d-block",
                                 style="font-size:0.7em;",
                             ),
@@ -311,6 +325,7 @@ def define_session_server(input, output, session, *,
 
         return ui.div(
             header,
+            growth_box,
             notice_box,
             ui.accordion(*cards, id="session_groups_accordion", multiple=True, open=_groups_open([card._data_value for card in cards])),
             # HOM-54: unlike the per-session Delete, this is confirm-gated (a modal) since
@@ -360,6 +375,14 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
         _notify(f"✅ Session imported: {restored_key}" + (f" ({what})" if what else ""), type="message", duration=6)
+        try:
+            not_carried = session_manager.copies_not_carried(restored_key)
+        except Exception:      # noqa: BLE001 - the import is done; the extra line is only information
+            not_carried = []
+        if not_carried:
+            _notify("⚠️ " + notice("A session zip carries the register and the saves of the audit, not the data files or the copy of the recipe. This app has no copy of: "
+                                   + "; ".join(c["name"] for c in not_carried),
+                                   "to restore this session, upload the same data files in the Data Import panel; the audit steps are in the session"), type="warning", duration=20)
 
     @reactive.Effect
     @reactive.event(input.session_import_upload)
@@ -508,14 +531,20 @@ def define_session_server(input, output, session, *,
     _delete_asked: dict[str, str] = {}
 
     def _copies_block(copies, what: str):
-        """S5 (D-0722): the copies the app kept that the deletion also deletes, named with size and date (PROVISIONAL words); nothing when there are none."""
+        """S5 (D-0722): the copies the app kept that the deletion also deletes, named with size and date (PROVISIONAL words); nothing when there are none. S6: the copies of recipes are
+        named apart from the copies of uploaded data files."""
         if not copies:
             return ui.div()
-        return ui.div(
-            ui.p(f"The app also deletes the copies it kept of these uploaded files, which no other session uses ({what}):", class_="mb-1 mt-2"),
-            ui.tags.ul(*[ui.tags.li(f"{c.original_name}: {_size_text(c.size)}, kept on {c.date}") for c in copies], class_="mb-0"),
-            ui.p("Your own files are not touched.", class_="mb-0"),
-            id="session_delete_copies")
+        data_copies = [c for c in copies if not c.is_recipe]
+        recipe_copies = [c for c in copies if c.is_recipe]
+        blocks = []
+        if data_copies:
+            blocks += [ui.p(f"The app also deletes the copies it kept of these uploaded files, which no other session uses ({what}):", class_="mb-1 mt-2"),
+                       ui.tags.ul(*[ui.tags.li(f"{c.original_name}: {_size_text(c.size)}, kept on {c.date}") for c in data_copies], class_="mb-0")]
+        if recipe_copies:
+            blocks += [ui.p(f"The app also deletes the copies it kept of the recipe this session was open on, which no other session uses ({what}):", class_="mb-1 mt-2"),
+                       ui.tags.ul(*[ui.tags.li(f"{c.original_name}: {_size_text(c.size)}") for c in recipe_copies], class_="mb-0")]
+        return ui.div(*blocks, ui.p("Your own files are not touched.", class_="mb-0"), id="session_delete_copies")
 
     def _forget_deleted_copies(deleted_rels) -> None:
         """S5: a view that read a copy that was just deleted reads the recipe's own data again; said once, and HOME looks at the data again."""
@@ -534,7 +563,7 @@ def define_session_server(input, output, session, *,
 
     def _tell_copies_kept(unreadable) -> None:
         if unreadable:
-            _notify("⚠️ " + notice("The kept data files were not deleted: the record of " + ", ".join(str(u)[:24] for u in unreadable) + " could not be read, so the app does not know "
+            _notify("⚠️ " + notice("The kept files (uploaded data and recipe copies) were not deleted: the record of " + ", ".join(str(u)[:24] for u in unreadable) + " could not be read, so the app does not know "
                                    "which files that session still needs",
                                    "open or delete the session folder(s) named above in the app's sessions folder; the files stay in the app's data folder until then"),
                     type="warning", duration=14)
@@ -582,7 +611,7 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
         n_copies = len(removed.deleted) if removed is not None else 0
-        _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} kept data file(s) deleted with it)" if n_copies else ""), type="message", duration=4)
+        _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} kept file(s) deleted with it)" if n_copies else ""), type="message", duration=4)
         if removed is not None:
             _tell_copies_not_deleted(removed.failed)
             _tell_copies_kept(removed.unreadable)
@@ -675,6 +704,26 @@ def define_session_server(input, output, session, *,
         reported = safe_input(input, "data_analysis_recipe_id", None) if safe_input is not None else None
         return recipe_choice(reported, finder() if finder else None) or ""
 
+    def _copy_run_for(ghost: dict, t3_ghosts: list, session_id: str):
+        """`(run, refusal)` for a Restore (S6b): `run` is the `RecipeRun` on the kept copy when the recipe on disk is not the version the restored save was made on, None when it is (or when
+        the two cannot be compared: the caller tells that); `refusal` is the one plain line when the session needs a copy the app cannot use. The version is the newest save's own hash,
+        else the register's."""
+        if orchestrator is None:
+            return None, None
+        recipe_id = _open_recipe_id()
+        saved = (t3_ghosts[0].get("data_analysis_recipe_sha256") if t3_ghosts else "") or ghost.get("data_analysis_recipe_sha256", "")
+        disk_path = orchestrator.recipe_disk_file(recipe_id) if recipe_id else None
+        disk_sha = recipe_run.disk_hash_of(disk_path)
+        if not saved or not disk_sha or saved == disk_sha:
+            return None, None
+        try:
+            run = recipe_run.open_run(session_manager.store_root, session_manager.recipe_copies_root, ghost, recipe_id, saved, disk_path, session_id)
+        except recipe_snapshot.SnapshotError as exc:
+            return None, notice(
+                f"This session was saved on another version of the recipe than the one on disk now, and it can only run on the version it was saved on: {exc}. Nothing was restored",
+                "put the recipe back as it was when the session was saved (the audit steps were made on that version), or ask the person who changed it; the app does not apply the steps to another recipe")
+        return run, None
+
     def _record_restore(session_id: str, outcome: str, detail: str, **fields) -> None:
         """S4: the event `restore` in the register of the session, whether the Restore went through (`outcome` "restored") or was refused ("refused"); `detail` is one plain sentence.
         A record that cannot be written is told (D-0050), never dropped in silence, and never stops the Restore."""
@@ -708,12 +757,30 @@ def define_session_server(input, output, session, *,
             _notify("❌ " + refusal, type="error", duration=12)
             return
 
+        # The saves of the session, scanned before anything is compared: the save's own hashes decide which recipe version the session was made on (S6b).
+        try:
+            t3_ghosts, skipped_saves = session_manager.scan_t3_ghosts(session_id)
+        except LegacySessionError as exc:
+            _notify(f"❌ {exc}", type="error", duration=12)
+            return
+
+        # S6b (D-0721; Eve 2026-12-02, FOR_EVE item 17): a session runs on the recipe it was saved on. When the recipe on disk is another version, the session runs on the copy the app kept of
+        # that version (`app/modules/recipe_run.py`). The app has no usable copy of it (the session was made before the app kept copies, a session zip did not carry it, or the copy was
+        # deleted or changed outside the app): the Restore is REFUSED with one plain line and nothing is applied (PROVISIONAL, item 19 of FOR_EVE is not answered: a refusal can never run the
+        # steps on a recipe they were not made on).
+        run, run_refusal = _copy_run_for(ghost, t3_ghosts, session_id)
+        if run_refusal:
+            _record_restore(session_id, "refused", "refused: the recipe on disk is not the version this session was saved on and the app has no usable copy of that version (nothing was applied)")
+            _notify("❌ " + run_refusal, type="error", duration=25)
+            return
+
         # S5: the session reads its OWN data: the copies the app kept of its uploads (checked here, at Restore, D-0744: a copy that is gone or changed is refused,
         # named by its file name and date), and its other tables at their usual place. The view is switched to them only when the Restore goes through.
         state = home_state.get()
         recipe_id = _open_recipe_id()
         wanted = None
         current_files = state.get("data_files")
+        run_before = orchestrator.recipe_run(recipe_id) if (orchestrator is not None and recipe_id) else None
         if orchestrator is not None and recipe_id:
             from app.modules.data_store import session_files_of_register, stored_data_problem
             from app.modules.session_manager import files_now
@@ -725,6 +792,7 @@ def define_session_server(input, output, session, *,
             wanted = session_files_of_register(ghost, session_manager.store_root)
             before = orchestrator.session_files(recipe_id)
             orchestrator.set_session_files(recipe_id, wanted)
+            orchestrator.set_recipe_run(recipe_id, run)      # S6b: the tables are the ones of the recipe the session runs on; the view's own run is put back below (`finally`)
             try:
                 current_files = files_now(orchestrator, recipe_id)
             except Exception as exc:      # noqa: BLE001 - told, and the view keeps the data it had
@@ -732,6 +800,7 @@ def define_session_server(input, output, session, *,
                 _notify("⚠️ " + notice("The data of this session could not be read", "check the files named below and restore again", exc), type="warning", duration=12)
             finally:
                 orchestrator.set_session_files(recipe_id, before)      # switched for good only when the Restore goes through (below)
+                orchestrator.set_recipe_run(recipe_id, run_before)
             if wanted == before:
                 wanted = None      # nothing to switch
 
@@ -753,12 +822,22 @@ def define_session_server(input, output, session, *,
             names = ", ".join(f"{t}: '{f.original_name}'" for t, f in sorted(wanted.items())) or "the recipe's own files"
             _notify(f"The data of this session is loaded: {names}.", type="message", duration=8)
 
-        # Load T3 ghosts list for this session
-        try:
-            t3_ghosts, skipped_saves = session_manager.scan_t3_ghosts(session_id)
-        except LegacySessionError as exc:
-            _notify(f"❌ {exc}", type="error", duration=12)
-            return
+        def _switch_recipe_run() -> None:
+            """S6b: the view runs the recipe the session was saved on from now on (called when the Restore goes through): the kept copy, or the recipe on disk again."""
+            if orchestrator is None or not recipe_id:
+                return
+            if (run.sha256 if run else None) == (run_before.sha256 if run_before else None):
+                return
+            orchestrator.set_recipe_run(recipe_id, run)
+            if recipe_run_version is not None:
+                recipe_run_version.set(recipe_run_version.get() + 1)
+            if data_refresh_trigger is not None:
+                data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+            if run is not None:
+                _notify("⚠️ " + recipe_run.run_banner_words(run), type="warning", duration=25)
+            else:
+                _notify("This session was saved on the recipe that is on disk now: the view runs the recipe on disk again.", type="message", duration=8)
+
         # The save's own main data hash against the register's: refused before anything is said or applied (a file moved or edited by hand).
         if t3_ghosts:
             save_refusal = save_data_refusal(ghost, t3_ghosts[0])
@@ -776,21 +855,16 @@ def define_session_server(input, output, session, *,
                 "the data with the new metadata",
                 "check the audited tables; a step that cannot run on the new metadata shows its error where it is used"), type="warning", duration=15)
 
-        # Check data analysis recipe SHA256 vs current
-        current_msig = state.get("data_analysis_recipe_sha256") or ""
-        saved_msig = ghost.get("data_analysis_recipe_sha256", "")
-        if current_msig and saved_msig and current_msig != saved_msig:
-            _notify(
-                "⚠️ Session was saved against a different data analysis recipe version. "
-                "Audit step may not match current columns.",
-                type="warning", duration=8,
-            )
-
-        # A comparison needs both keys. When one is missing it did not happen, and that is said (D-0050): without it the
-        # restored steps look checked when they were not. The DATA keys are not here: a missing data key is refused above.
+        # The recipe (S6b): the version the restored save was made on against the recipe on disk. When they differ the session runs on its kept copy (`run`, opened above); the view is
+        # switched to it when the Restore goes through (`_switch_recipe_run`), and says so on the screen and in the export. A comparison needs both hashes; when one is missing it did not
+        # happen, and that is said (D-0050): without it the restored steps look checked when they were not.
+        saved_msig = (t3_ghosts[0].get("data_analysis_recipe_sha256") if t3_ghosts else "") or ghost.get("data_analysis_recipe_sha256", "")
+        # the recipe the restored save is compared with: the one on disk; a scene with no orchestrator (a test) has none, and compares with the hash the view records
+        disk_msig = recipe_run.disk_hash_of(orchestrator.recipe_disk_file(recipe_id)) if (orchestrator is not None and recipe_id) else (state.get("data_analysis_recipe_sha256") or "")
+        _view_words = "the recipe on disk" if orchestrator is not None else "the open view"
         _not_compared = [f"the {name} key of {where}"
-                         for name, current, saved in (("recipe", current_msig, saved_msig),)
-                         for where, value in (("the open view", current), ("the saved session", saved)) if not value]
+                         for name, current, saved in (("recipe", disk_msig, saved_msig),)
+                         for where, value in ((_view_words, current), ("the saved session", saved)) if not value]
         if _not_compared:
             _notify("⚠️ " + notice(
                 "The saved audit steps could not be compared with the open recipe and data, so nobody checked that they were "
@@ -831,11 +905,16 @@ def define_session_server(input, output, session, *,
             # NA-RULE-63: steps made before the choice `na` existed are carried as "remove", what they always
             # did. After the checksum above, which is over the file as it was written.
             steps = normalise_audit_steps(steps)
+            _switch_recipe_run()      # S6b: the key-drop rule below reads the recipe the steps are applied to (the kept copy, when the session runs on it)
             # D-0297, by place (D-0358): a stored step that drops a column a join still needs is not restored (a file saved before the rule, or written by hand); the rest
             # is, and the user is told which step and why. The recipe is the open one.
             try:
                 steps, refused_key_drops = split_key_drops(steps, recipe_raw() if recipe_raw is not None else None, recipe_plans() if recipe_plans is not None else None)
             except PlanComposerBug:
+                if orchestrator is not None and recipe_id and (run.sha256 if run else None) != (run_before.sha256 if run_before else None):
+                    orchestrator.set_recipe_run(recipe_id, run_before)      # S6b: nothing is restored, so the view keeps the recipe it ran
+                    if recipe_run_version is not None:
+                        recipe_run_version.set(recipe_run_version.get() + 1)
                 return      # the plain notice was shown by `recipe_plans` (an error of the app): nothing is restored
             if refused_key_drops:
                 _kept_ids = {n.get("id") for n in steps}
@@ -854,7 +933,8 @@ def define_session_server(input, output, session, *,
             if saved_log and notification_log is not None:
                 notification_log.set(saved_log)
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
-                            save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}))
+                            save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
+                            recipe=(f"ran on the kept copy of the recipe (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
             log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
             if log_warning:
                 _notify(log_warning, type="warning", duration=10)
@@ -864,8 +944,10 @@ def define_session_server(input, output, session, *,
                 type="message", duration=6,
             )
         else:
+            _switch_recipe_run()
             _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
-            _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0)
+            _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
+                            recipe=(f"ran on the kept copy of the recipe (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
             _notify(
                 "✅ Assembly session found. It has no saved audit steps, so nothing was restored and the audit steps in this "
                 "view are unchanged.",

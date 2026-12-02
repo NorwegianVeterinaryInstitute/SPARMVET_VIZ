@@ -20,12 +20,13 @@ import pytest
 import yaml
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
-from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
+from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks, write_id_log
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, NOT_IN_ORIGINAL, quiet, world
 from utils.id_log import AUTOMATIC, log_path, read_log, record_read
 
 WHEN = "2026-11-24T10:00:00+01:00"
+SID = "s_20261124T100000_abc123"      # the id of a session (S9: the log is kept by the session)
 
 
 @pytest.fixture(autouse=True)
@@ -36,6 +37,7 @@ def _fresh_cache():
 
 
 def demo_run(user_data, loud=False, **kw):
+    kw.setdefault("session_id", SID)
     orchestrator = DataOrchestrator(PIPELINES, ROOT)
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
@@ -46,7 +48,7 @@ def demo_run(user_data, loud=False, **kw):
 def test_the_log_is_written_in_a_folder_of_the_user_folder_with_the_numbers_and_the_unmatched_ids(tmp_path):
     run, keys, _ = demo_run(tmp_path)
     folder = id_log_folder(tmp_path)
-    assert id_log_folder(tmp_path) == folder and run.outcome.written and run.outcome.new and run.outcome.path == log_path(folder, DEMO)
+    assert id_log_folder(tmp_path) == folder and run.outcome.written and run.outcome.new and run.outcome.path == log_path(folder, SID)
     entry = read_log(run.outcome.path)["entries"][0]
     assert entry["who"] == AUTOMATIC and entry["when"] == WHEN and entry["kind"] == "checks"
     assert entry["recipe_sha256"] == keys.data_analysis_recipe_sha256 and entry["data_batch_hash"] == keys.data_batch_hash
@@ -68,7 +70,7 @@ def test_opening_the_same_recipe_on_the_same_data_again_writes_nothing_new(tmp_p
     demo_run(tmp_path)
     again, _, _ = demo_run(tmp_path)
     assert again.outcome.written and not again.outcome.new
-    assert len(read_log(log_path(id_log_folder(tmp_path), DEMO))["entries"]) == 1
+    assert len(read_log(log_path(id_log_folder(tmp_path), SID))["entries"]) == 1
 
 
 def test_a_folder_that_cannot_be_written_does_not_stop_the_opening_and_the_text_is_returned(tmp_path, capsys):
@@ -89,9 +91,9 @@ def test_a_recipe_with_no_table_that_takes_part_has_no_report_and_no_log(tmp_pat
     write_recipe(tmp_path / "w.yaml", recipe)
     orchestrator = DataOrchestrator(tmp_path, tmp_path)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
-    run = run_id_checks(orchestrator, "w", recipe, keys, tmp_path / "user", WHEN)
+    run = run_id_checks(orchestrator, "w", recipe, keys, tmp_path / "user", WHEN, session_id=SID)
     assert run.report is None and run.outcome is None and run.error is None and run.lines == ()
-    assert not (tmp_path / "user").exists() and export_log_text(tmp_path / "user", "w", run, "a", "b") is None
+    assert not (tmp_path / "user").exists() and export_log_text(tmp_path / "user", SID, "w", run, "a", "b") is None
 
 
 def test_a_table_that_cannot_be_read_makes_an_error_text_and_never_raises(tmp_path):
@@ -107,13 +109,13 @@ def test_the_log_of_two_data_batches_has_two_entries_and_the_click_is_kept_betwe
     orchestrator, recipe = world(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     user = tmp_path / "user"
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
-    run_id_checks(orchestrator, "w", recipe, keys, user, WHEN)
-    record_read(id_log_folder(user), "w", keys.data_analysis_recipe_sha256, keys.data_batch_hash, who="EZ", when=WHEN)
+    run_id_checks(orchestrator, "w", recipe, keys, user, WHEN, session_id=SID)
+    record_read(id_log_folder(user), SID, "w", keys.data_analysis_recipe_sha256, keys.data_batch_hash, who="EZ", when=WHEN)
     (tmp_path / "data" / "A.tsv").write_text("sample_id\tv\ns1\t0\ns5\t1\n")
     clear_data_analysis_recipe_cache()
     keys2 = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
-    run_id_checks(orchestrator, "w", recipe, keys2, user, WHEN)
-    kinds = [e["kind"] for e in read_log(log_path(id_log_folder(user), "w"))["entries"]]
+    run_id_checks(orchestrator, "w", recipe, keys2, user, WHEN, session_id=SID)
+    kinds = [e["kind"] for e in read_log(log_path(id_log_folder(user), SID))["entries"]]
     assert kinds == ["checks", "read", "checks"], "a new data batch is a new entry, to be read again"
 
 
@@ -121,8 +123,8 @@ def test_the_log_of_two_data_batches_has_two_entries_and_the_click_is_kept_betwe
 
 def test_the_export_log_holds_the_entry_of_this_export_and_the_entries_of_the_user_folder(tmp_path):
     run, keys, _ = demo_run(tmp_path)
-    record_read(id_log_folder(tmp_path), DEMO, keys.data_analysis_recipe_sha256, keys.data_batch_hash, who="EZ", when=WHEN)
-    text = export_log_text(tmp_path, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
+    record_read(id_log_folder(tmp_path), SID, DEMO, keys.data_analysis_recipe_sha256, keys.data_batch_hash, who="EZ", when=WHEN)
+    text = export_log_text(tmp_path, SID, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
     data = yaml.safe_load(text)
     assert data["format"] == 1 and "must read it" in data["about"]
     assert [e["kind"] for e in data["entries"]] == ["checks", "read"] and "note" not in data
@@ -132,19 +134,56 @@ def test_the_export_log_adds_the_entry_when_the_user_folder_could_not_be_written
     blocker = tmp_path / "not_a_folder"
     blocker.write_text("x")
     run, keys, _ = demo_run(blocker)
-    data = yaml.safe_load(export_log_text(blocker, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN))
+    data = yaml.safe_load(export_log_text(blocker, SID, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN))
     assert [e["kind"] for e in data["entries"]] == ["checks"] and data["entries"][0]["ids"]["tables"]
 
 
 def test_the_export_log_says_so_when_the_log_file_of_the_user_folder_cannot_be_read(tmp_path):
     run, keys, _ = demo_run(tmp_path)
-    log_path(id_log_folder(tmp_path), DEMO).write_text("format: 9\nentries: []\n")
-    data = yaml.safe_load(export_log_text(tmp_path, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN))
+    log_path(id_log_folder(tmp_path), SID).write_text("format: 9\nentries: []\n")
+    data = yaml.safe_load(export_log_text(tmp_path, SID, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN))
     assert "could not be read" in data["note"] and [e["kind"] for e in data["entries"]] == ["checks"]
 
 
 def test_the_export_does_not_write_into_the_user_folder(tmp_path):
-    run, keys, _ = demo_run(tmp_path, write=False)
+    run, keys, _ = demo_run(tmp_path, session_id=None)
     assert run.outcome is None and run.report is not None
-    export_log_text(tmp_path, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
+    export_log_text(tmp_path, SID, DEMO, run, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
     assert not (id_log_folder(tmp_path)).exists()
+
+
+# -- S9: the log is per session ------------------------------------------------------------
+
+def test_the_log_file_is_named_by_the_session_and_holds_the_session_in_every_entry(tmp_path):
+    run, _, _ = demo_run(tmp_path)
+    assert run.outcome.path.name == f"{SID}.id_log.yaml" and run.outcome.path.parent == id_log_folder(tmp_path)
+    assert all(e["session"] == SID for e in read_log(run.outcome.path)["entries"]) and f"session {SID}" in run.log_text
+
+
+def test_two_sessions_of_the_same_recipe_keep_two_logs_and_a_click_in_one_is_not_a_click_in_the_other(tmp_path):
+    other = "s_20261124T110000_def456"
+    run, keys, _ = demo_run(tmp_path)
+    demo_run(tmp_path, session_id=other)
+    record_read(id_log_folder(tmp_path), SID, DEMO, keys.data_analysis_recipe_sha256, keys.data_batch_hash, who="EZ", when=WHEN)
+    assert [e["kind"] for e in read_log(log_path(id_log_folder(tmp_path), SID))["entries"]] == ["checks", "read"]
+    assert [e["kind"] for e in read_log(log_path(id_log_folder(tmp_path), other))["entries"]] == ["checks"]      # MUTATION S9-M2 (file named by the recipe) fails here
+
+
+def test_without_a_session_nothing_is_written_and_a_bad_session_id_is_told_not_raised(tmp_path, capsys):
+    run, _, _ = demo_run(tmp_path, session_id=None)
+    assert run.report is not None and run.outcome is None and not id_log_folder(tmp_path).exists()
+    for bad in ("", "../x", "a/b"):
+        written = write_id_log(run, DEMO, "a", "b", tmp_path, bad)
+        assert not written.outcome.written and "not a session id" in written.log_warning, bad
+    assert not id_log_folder(tmp_path).exists()
+    with pytest.raises(ValueError):
+        log_path(tmp_path, "")
+
+
+def test_the_log_of_an_older_per_recipe_file_is_left_alone(tmp_path):
+    folder = id_log_folder(tmp_path)
+    folder.mkdir(parents=True)
+    old = folder / f"{DEMO}.id_log.yaml"
+    old.write_text("format: 1\nentries: []\n")
+    demo_run(tmp_path)
+    assert old.read_text() == "format: 1\nentries: []\n" and (folder / f"{SID}.id_log.yaml").exists()

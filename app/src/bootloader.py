@@ -1,5 +1,5 @@
 # @deps
-# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
+# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
 # consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), app.modules.cache_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, check_data_analysis_recipe_data, data_paths_of, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
@@ -221,6 +221,7 @@ class Bootloader:
         )
         self._gate_state = {name: self._watch(path) for name, path in self._all_data_analysis_recipes.items()}
         self._recipe_scan_cache: dict[str, tuple] = {}   # recipe name -> (stat key of its files and folders, recipe files, content signature, data files): `_recipe_scan`
+        self._copy_gate_cache: dict[str, tuple] = {}   # path of a kept copy's entry file -> (content signature, structure problems): `copy_gate` (S6b)
         self._data_status_cache: dict[tuple, tuple] = {}   # (recipe name, the per-session mapping asked with) -> (signature of its files and data files, DataStatus): `data_status`
         self.default_data_analysis_recipe_name = self._resolve_default_data_analysis_recipe()
 
@@ -244,6 +245,13 @@ class Bootloader:
                 print(f"[Bootloader] Removed the leftover trial folder of an audit step that was tried: {TRIAL_FOLDER}/{removed}")
         except Exception as error:
             print(f"[Bootloader] The leftover trial folders of tried audit steps could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
+
+        # 5c. The folders of the kept recipe copies a restored session ran on (S6b, `app/modules/recipe_run.py`): derived data, made again from the store when a Restore needs them. Scratch only.
+        try:
+            from app.modules.recipe_run import clean_copies
+            clean_copies(self.get_app_folder("recipe_copies"))
+        except Exception as error:
+            print(f"[Bootloader] The leftover folders of kept recipe copies could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
 
         # 6. Stored tables of another cache version (D-0240): removed here, once, and the user is told in one sentence. A second
         # start finds none (they are gone), and a folder with nothing stored, or only tables of this version, says nothing.
@@ -391,6 +399,17 @@ class Bootloader:
                 who="operator",
                 reference=_BOOT_REF,
             ))
+        try:
+            self.get_session_growth_limits()
+        except ValueError as exc:
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=str(exc),
+                location=f"session_growth in {self.deployment_path}",
+                fix="Write session_growth.folder_notice_gb and folder_strong_gb as numbers of gigabytes above 0, and session_growth.sessions_notice and sessions_strong as whole numbers above 0; each strong limit must be the same as or higher than its notice limit. Remove a key to use its default.",
+                who="operator",
+                reference=_BOOT_REF,
+            ))
         exit_if_errors(errors)
         required = {"raw_data", "data_analysis_recipes", "user_data", "gallery"}
         missing = required - set(self._resolved_locations.keys())
@@ -511,20 +530,41 @@ class Bootloader:
         if found:
             advices[name] = found
 
-    def data_status(self, name: str, session_files: dict | None = None) -> DataStatus:
+    def copy_gate(self, path: str) -> list[str]:
+        """The STRUCTURE check of the HOME load gate on the recipe file of a kept copy (S6b): the plain problems, empty when it passes. The same function as for a recipe on disk
+        (`_gate_one`); kept while the files of the copy keep their size and modification time, because HOME asks on every draw."""
+        _, signature, _ = self._recipe_scan(f"copygate:{path}", path, data=False)
+        held = self._copy_gate_cache.get(path)
+        if held is not None and held[0] == signature:
+            return held[1]
+        problems, _advices, _contact = self._gate_one(path)
+        result = [str(p) for p in problems]
+        self._copy_gate_cache = {**self._copy_gate_cache, path: (signature, result)}
+        return result
+
+    def data_status(self, name: str, session_files: dict | None = None, recipe_path: str | None = None) -> DataStatus:
         """The data check of ONE recipe, made when the user chooses it (D-0768: no periodic check, nothing at start).
 
         The result is kept while the files of the recipe and its data files keep their size and modification time (only `stat` is read to know),
         so HOME can ask on every draw. A recipe that is not listed has no data status (usable, empty): its own reason is shown instead.
         `session_files` (S5): the per-session mapping of the view that asks (`DataOrchestrator.session_files`): the tables of an upload are checked in the copy
         the app kept, as that view reads them, so a recipe whose own file is missing is usable in a view that uploaded it."""
-        path = self._all_data_analysis_recipes.get(name)
-        if path is None or name not in self.available_data_analysis_recipes:
-            return DataStatus()
-        _, recipe_signature, data_files = self._recipe_scan(name, path)
+        if recipe_path is not None:
+            # S6b: the view runs a restored session on the kept copy of the recipe: the check is made on THAT file (its structure first, then its data), whatever the recipe on disk is
+            problems = self.copy_gate(str(recipe_path))
+            if problems:
+                return DataStatus(other=tuple(f"the kept copy of the recipe does not pass its checks: {p}" for p in problems))
+            path = str(recipe_path)
+            scan_name = f"copy:{path}"
+        else:
+            path = self._all_data_analysis_recipes.get(name)
+            if path is None or name not in self.available_data_analysis_recipes:
+                return DataStatus()
+            scan_name = name
+        _, recipe_signature, data_files = self._recipe_scan(scan_name, path)
         mapped = tuple(sorted((table, str(f.path)) for table, f in (session_files or {}).items()))
         signature = (recipe_signature, self._data_stat_signature(data_files + [p for _, p in mapped]), mapped)
-        cache_key = (name, mapped)
+        cache_key = (scan_name, mapped)
         held = self._data_status_cache.get(cache_key)
         if held is not None and held[0] == signature:
             return held[1]
@@ -537,7 +577,7 @@ class Bootloader:
         self._data_status_cache = {**self._data_status_cache, cache_key: (signature, status)}
         return status
 
-    def _recipe_scan(self, name: str, path: str) -> tuple[list[str], tuple, list[str]]:
+    def _recipe_scan(self, name: str, path: str, data: bool = True) -> tuple[list[str], tuple, list[str]]:
         """(recipe files, their content signature, the data files the recipe reads) of one recipe, cheap on repeated calls.
 
         HOME asks `data_status` on every draw, and reading, parsing and hashing every recipe file each time is wasteful. The scan is kept
@@ -548,7 +588,7 @@ class Bootloader:
             return files[1], files[2], files[3]
         recipe_files = self._recipe_files(path)
         recipe_signature = files_signature(recipe_files)
-        data_files = [str(p) for p in data_paths_of(path, self.get_location("raw_data"), self.data_lookup, self.get_imports_dir())]
+        data_files = [str(p) for p in data_paths_of(path, self.get_location("raw_data"), self.data_lookup, self.get_imports_dir())] if data else []
         key = self._stat_key(recipe_files, self._recipe_dirs(path, recipe_files))
         self._recipe_scan_cache = {**self._recipe_scan_cache, name: (key, recipe_files, recipe_signature, data_files)}
         return recipe_files, recipe_signature, data_files
@@ -653,6 +693,11 @@ class Bootloader:
         """The size limits of an imported session zip, from `session_import:` of the deployment file (D-0283)."""
         from app.modules.session_manager import session_import_limits_from
         return session_import_limits_from(self.deployment_config, str(self.deployment_path))
+
+    def get_session_growth_limits(self):
+        """The limits of the growth warning of the stored sessions, from `session_growth:` of the deployment file (PROVISIONAL key; Eve 2026-12-02)."""
+        from app.modules.session_growth import growth_limits_from
+        return growth_limits_from(self.deployment_config, str(self.deployment_path))
 
     def get_contact(self) -> str | None:
         """The deployment's own contact (ADR-094 fallback tier), or None if not configured."""

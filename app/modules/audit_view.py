@@ -66,7 +66,7 @@ class PlaceAudit:
         if self._memo is not None and self._memo[0] == signature:
             return self._memo[1]
         self._memo = None
-        original = load_data_analysis_recipe(self.orch.data_analysis_recipes_dir / f"{recipe_id}.yaml")
+        original = load_data_analysis_recipe(self.orch.recipe_file(recipe_id))
         audit = audit_copy_for(original.raw, listed, plans)
         run = run_audit(self.orch, recipe_id, audit.recipe, self.original_dir, self.audit_dir)
         self._memo = (signature, run)
@@ -95,7 +95,7 @@ class PlaceAudit:
         if not listed:
             return None
         try:
-            graph = build_graph(load_data_analysis_recipe(self.orch.data_analysis_recipes_dir / f"{recipe_id}.yaml").raw)
+            graph = build_graph(load_data_analysis_recipe(self.orch.recipe_file(recipe_id)).raw)
             if all(graph.has_node(n.get("place") or "") for n in listed) and not nodes_reaching_node(graph, listed, f"{tier}:{table}"):
                 return None
         except (RecipeGraphError, KeyError):
@@ -112,7 +112,7 @@ class PlaceAudit:
         """Whether any committed step is written at a place the plot is built from (its own tier 3 or a table above it). A step at a place the recipe does not have counts as
         reaching every plot, so that the error of that step is shown and never silenced. When the recipe's graph cannot be made, the answer is yes (the run then says why)."""
         try:
-            graph = build_graph(load_data_analysis_recipe(self.orch.data_analysis_recipes_dir / f"{recipe_id}.yaml").raw)
+            graph = build_graph(load_data_analysis_recipe(self.orch.recipe_file(recipe_id)).raw)
         except (RecipeGraphError, KeyError):
             return True
         if any(not graph.has_node(n.get("place") or "") for n in nodes):

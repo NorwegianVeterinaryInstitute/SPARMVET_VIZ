@@ -212,6 +212,38 @@ class DataOrchestrator:
         # session's data: two tabs on one recipe with different uploads do not disturb each other. In memory only: a new page reads the recipe's own data until a
         # session is restored.
         self._session_files: dict[str, dict[str, SessionFile]] = {}
+        # THE RUN ON A KEPT COPY OF A RECIPE (S6b, `app/modules/recipe_run.py`; D-0721): {recipe id: RecipeRun}, the recipes this view runs on the copy the app kept for a restored session instead
+        # of on the file on disk. Set by a Restore, ended by the user or by a move to another session. One orchestrator per browser session: two tabs do not disturb each other. In memory only.
+        self._recipe_runs: dict = {}
+
+    def recipe_file(self, data_analysis_recipe_id: str) -> Path:
+        """THE ONE function that says which recipe file this view runs: the entry file of the kept copy when the view runs a restored session on it, else the recipe on disk. Every reader of
+        the recipe (the tables, the keys, the plots, the audit run and trial, the export, the opening, the id check, the data check) asks it; none builds the path itself
+        (`app/tests/test_recipe_file_authority.py` fails when one does)."""
+        run = self._recipe_runs.get(data_analysis_recipe_id or "")
+        if run is not None:
+            return run.ensure()
+        return self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+
+    def recipe_disk_file(self, data_analysis_recipe_id: str) -> Path:
+        """The recipe ON DISK, whatever the view runs: only for the comparison of the copy with the disk and for the register's own note of the recipe on disk."""
+        return self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+
+    def recipe_run(self, data_analysis_recipe_id: str | None):
+        """The `RecipeRun` of this view for a recipe, or None when it runs the recipe on disk."""
+        return self._recipe_runs.get(data_analysis_recipe_id or "")
+
+    def run_path(self, data_analysis_recipe_id: str | None) -> str | None:
+        """The path of the kept copy this view runs for a recipe as a string (what `Bootloader.data_status(recipe_path=)` takes), or None when it runs the recipe on disk."""
+        run = self._recipe_runs.get(data_analysis_recipe_id or "")
+        return str(run.ensure()) if run is not None else None
+
+    def set_recipe_run(self, data_analysis_recipe_id: str, run) -> None:
+        """Run the recipe on the kept copy `run`, or (None) on the recipe on disk again."""
+        if run is None:
+            self._recipe_runs.pop(data_analysis_recipe_id, None)
+        else:
+            self._recipe_runs[data_analysis_recipe_id] = run
 
     def session_files(self, data_analysis_recipe_id: str | None) -> dict[str, SessionFile]:
         """{table: SessionFile} this view reads from the store for a recipe (a copy: changing it changes nothing)."""
@@ -299,7 +331,7 @@ class DataOrchestrator:
         and pass it to materialize_tier1(). `loaded` is the recipe a build reads: the key is then made from that very
         object, not from a second reading of the files.
         """
-        data_analysis_recipe_path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        data_analysis_recipe_path = self.recipe_file(data_analysis_recipe_id)
         if not data_analysis_recipe_path.exists():
             raise FileNotFoundError(f"Data analysis recipe not found: {data_analysis_recipe_path}")
         loaded = loaded or load_data_analysis_recipe(data_analysis_recipe_path)
@@ -314,7 +346,7 @@ class DataOrchestrator:
         reads (`TableKeyParts.datasets`, ADR-101), so a file the table does not read cannot change the key: it is not read. A table whose key is the coarse
         fail-safe form (every file) reads every file. Raises what `compute_data_analysis_recipe_keys` raises (the recipe cannot be read, the file is gone)
         and `KeyError` when the recipe has no such plot."""
-        path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        path = self.recipe_file(data_analysis_recipe_id)
         if not path.exists():
             raise FileNotFoundError(f"Data analysis recipe not found: {path}")
         loaded = load_data_analysis_recipe(path)
@@ -499,7 +531,7 @@ class DataOrchestrator:
         Raises FileNotFoundError for a recipe that has no file (and none handed in), DataAnalysisRecipeError for a table id the recipe does not
         name, and IngestionError ("Source table 'X' could not be read: ...") when the file cannot be read; it is the kind of error the tier-1 build
         gives. IngestionError has no subclass today, so the re-raise loses none; the ingestion's PipelineError is carried over."""
-        path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        path = self.recipe_file(data_analysis_recipe_id)
         if loaded is None and not path.exists():
             raise FileNotFoundError(f"Data analysis recipe not found: {path}")
         loaded = loaded or load_data_analysis_recipe(path)
@@ -651,7 +683,7 @@ class DataOrchestrator:
         what changed while it was built or None). `pinned`: `loaded` was handed in by the caller and is the recipe of the build (see `materialize_tier1`)."""
         import time
         _t_start = time.perf_counter()
-        data_analysis_recipe_path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        data_analysis_recipe_path = self.recipe_file(data_analysis_recipe_id)
         if not data_analysis_recipe_path.exists():
             raise FileNotFoundError(
                 f"Data analysis recipe not found: {data_analysis_recipe_path}")
@@ -809,7 +841,7 @@ class DataOrchestrator:
                            ) -> tuple[pl.LazyFrame, str, InputsChanged | None]:
         """(the table, the key that table carries, what changed while it was built or None). The key is that of the files the table was built
         from, which can differ from `keys` (STALE-KEY-STORE-1): the Tier 3 table of a plot is keyed from it."""
-        data_analysis_recipe_path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        data_analysis_recipe_path = self.recipe_file(data_analysis_recipe_id)
         pinned = loaded is not None
         loaded = loaded or load_data_analysis_recipe(data_analysis_recipe_path)
         refuse_audit_steps_outside_an_audit(loaded, data_analysis_recipe_id)
@@ -905,7 +937,7 @@ class DataOrchestrator:
         when it is not next to its Tier 1 table (see `materialize_tier2`). A recipe that is handed in has its Tier 3 table computed and stored nowhere (PROVISIONAL, see
         the comment below); without them the table is stored.
         """
-        data_analysis_recipe_path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        data_analysis_recipe_path = self.recipe_file(data_analysis_recipe_id)
         handed = loaded
         loaded = loaded or load_data_analysis_recipe(data_analysis_recipe_path)
         refuse_audit_steps_outside_an_audit(loaded, data_analysis_recipe_id)
@@ -982,7 +1014,7 @@ class DataOrchestrator:
 
     def dataset_schemas(self, data_analysis_recipe_id: str) -> dict[str, Any]:
         """{dataset_id: schema} of every dataset a recipe names (data schemas, metadata, additional datasets)."""
-        path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        path = self.recipe_file(data_analysis_recipe_id)
         if not path.exists():
             return {}
         return self._schemas_of(load_data_analysis_recipe(path).raw)

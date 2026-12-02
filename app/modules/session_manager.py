@@ -21,7 +21,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (S5: store_root, stored_files_only_of, delete_session and delete_all_sessions also delete the copies only they used, write_store_index), class:DeletedCopies, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
-# consumes: app/modules/data_store.py (files_only_used_by, remove_unreferenced, write_index: the copies of the uploads, S5), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# consumes: app/modules/recipe_snapshot.py (take, keep: the copy of the recipe a session was open on, S6), app/modules/data_store.py (files_only_used_by, remove_unreferenced, write_index: the copies of the uploads, S5), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from app.modules import data_store
+from app.modules import recipe_snapshot
 from app.modules import timestamps
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
@@ -370,6 +371,14 @@ class SessionsNotWritable(RuntimeError):
     """The sessions folder cannot be written: nothing is saved, exported or imported (D-0581)."""
 
 
+def words_metadata_version(register: dict) -> str:
+    """The metadata of a session on its card: "metadata m2: file.tsv (date)", or "no metadata" (PROVISIONAL words)."""
+    current = sr.current_metadata(register)
+    if not current:
+        return "no metadata"
+    return f"metadata {current.get('id')}: {current.get('original_name') or 'file'} ({current.get('date') or 'no date'})"
+
+
 class SessionManager:
     """Manages the registers of the sessions and the saves of their audit steps.
 
@@ -381,10 +390,14 @@ class SessionManager:
     # are not the ones an earlier session of the recipe was made on (`found_on_disk_notice` words it).
     created_register: bool = False
     found_on_disk: dict | None = None
+    snapshot_problem: str | None = None         # S6: why the app could not keep a copy of the recipe at the last `ensure_register` (None when it could, or had one); HOME tells it once
+    index_write_problem: str | None = None      # S3: why `sessions/index.json` could not be written at the last scan (None when it could)
 
-    def __init__(self, location_4: Path):
+    def __init__(self, location_4: Path, growth_limits=None):
+        self.growth_limits = growth_limits      # `session_growth.GrowthLimits` from the deployment file (Bootloader); None = the defaults
         self.root = app_folder(location_4, "sessions")
         self.store_root = app_folder(location_4, "data_hashed")      # S5: the copies of the uploaded data files (`data_store`)
+        self.recipe_copies_root = app_folder(location_4, "recipe_copies")   # S6b: where a restored session's kept recipe copy is written to be run (`app/modules/recipe_run.py`)
         self.location_4 = Path(location_4)                           # the user's directory: the audit log of a session is in its app folder (`logs/audit_logs`, D-0748)
         self.writable = self._probe_writable()
         self.skipped_registers: list = []
@@ -463,7 +476,8 @@ class SessionManager:
         return d
 
     def ensure_register(self, recipe_id: str, recipe_sha256: str, files: dict, *, prefer: str | None = None, recipe_name: str | None = None,
-                        source: str | None = None, intake: dict | None = None) -> dict | None:
+                        source: str | None = None, intake: dict | None = None,
+                        recipe_path: Path | None = None) -> dict | None:
         """The register of this recipe on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
 
         A session is the recipe on ONE main dataset (M727): the register is looked up by the recipe id and the hash of the main data, never by a content key; other main data is another
@@ -473,8 +487,13 @@ class SessionManager:
         S4: `source` (see `session_register.SOURCES`) and `intake` (what Data Import noted after an Apply that passed the check) say where each recorded file came from. When a NEW register is
         made, the files found are compared with the registers of the same recipe (the open one first): a file at the recipe's place that is not the one an earlier session was made on
         is `self.found_on_disk` (the caller tells the user) and an event `found_on_disk` is written into the NEW register (the earlier session is never touched). `self.created_register` says whether a register was made.
+
+        S6: with `recipe_path` (the recipe file the view runs, whose hash is `recipe_sha256`) the app keeps a copy of the files of this recipe version in the store and the register points to it
+        (`recipe_snapshots`), when the session has none of this version yet: a new session, a recipe edited since, and a session made before the app kept copies (its register gets the field
+        now: only a copy of the recipe whose files still make the hash the register records is ever kept). A copy that cannot be kept never stops the session: `self.snapshot_problem` says why.
         """
         self.created_register, self.found_on_disk = False, None
+        self.snapshot_problem = None
         if not self.writable:
             return None
         data_hash = sr.main_data_hash_of(files)
@@ -499,7 +518,7 @@ class SessionManager:
             if any(rec.get("stored") for rec in ((written.get("main_data") or {}).get("files") or {}).values()) or (sr.current_metadata(written) or {}).get("stored"):
                 self.write_store_index()
             self._look_for_changed_files(written, prefer, source, intake, files)
-            return written
+            return self._keep_recipe_snapshot(written, recipe_path, recipe_sha256)
 
         def change(reg: dict) -> bool:
             recipe_changed = sr.note_recipe(reg, recipe_sha256)
@@ -509,6 +528,32 @@ class SessionManager:
         if change(json.loads(json.dumps(register))):
             register, _ = sr.update_register(self.root / register["session_id"], change)
             self.write_store_index()
+        return self._keep_recipe_snapshot(register, recipe_path, recipe_sha256)
+
+    def _keep_recipe_snapshot(self, register: dict, recipe_path: Path | None, recipe_sha256: str) -> dict:
+        """S6: keep the copy of the recipe version `recipe_sha256` for this session when it has none (see `ensure_register`). Returns the register as it is now; never raises.
+
+        S9 defect fix: a record that exists is not enough. When its copy is missing or damaged (an imported session carries the record and not the file, S10; or the file was deleted outside
+        the app) and the recipe on disk is exactly the version the record names (`take` checks the hash), the copy is kept AGAIN and the register says so in an event. A recipe on disk that is
+        another version never replaces the copy of this one: it has its own record."""
+        if not (recipe_path and recipe_sha256):
+            return register
+        record = sr.snapshot_record(register, recipe_sha256)
+        unusable = recipe_snapshot.verify_record(self.store_root, record) if record is not None else None
+        if record is not None and unusable is None:
+            return register
+        from app.modules.error_notice import notice
+        try:
+            snapshot = recipe_snapshot.take(Path(recipe_path), recipe_sha256)
+            kept = recipe_snapshot.keep(self.store_root, snapshot, register["data_analysis_recipe_id"], sr.now_iso())
+            if record is None:
+                register, _ = sr.update_register(self.root / register["session_id"], lambda reg: sr.note_snapshot(reg, kept))
+            else:
+                register, _ = sr.update_register(self.root / register["session_id"], lambda reg: sr.replace_snapshot(reg, kept, unusable))
+            self.write_store_index()
+        except (recipe_snapshot.SnapshotError, OSError, sr.StaleRegister) as exc:
+            self.snapshot_problem = notice(f"The app could not keep a copy of the recipe {register.get('data_analysis_recipe_id')} for this session ({exc})",
+                                           "the session works as before; the copy is tried again the next time the recipe or the data is chosen. Without it this session cannot say what recipe it was saved on")
         return register
 
     def _look_for_changed_files(self, new_register: dict, prefer: str | None, source: str | None, intake: dict | None, files: dict) -> None:
@@ -676,6 +721,9 @@ class SessionManager:
             return [], []
         sessions = []
         unreadable = []
+        index = sr.refresh_index(self.root)      # S3: never the truth, rebuilt from the registers; the cards read their size from it
+        self.index_write_problem = index.get("index_write_problem")
+        index_entries = index.get("sessions") or {}
         legacy_row = lambda name, why: {"session_id": name, "legacy_problem": why, "data_analysis_recipe_id": "", "data_analysis_recipe_sha256": "",   # noqa: E731
                                         "main_data_hash": "", "assembled_at": "", "latest_t3_saved_at": "", "t3_count": 0}
         for folder in sorted(p for p in self.root.iterdir() if p.is_dir() and not p.name.startswith(".")):
@@ -705,6 +753,8 @@ class SessionManager:
                     "latest_t3_saved_at": latest_t3,
                     "t3_count": len(t3_ghosts),
                     "label": register.get("label", ""),
+                    "metadata_version": words_metadata_version(register),
+                    "size": int((index_entries.get(folder.name) or {}).get("size") or 0),
                 })
             except LegacySessionError as exc:
                 # shown in the session panel with the fix, never skipped silently
@@ -714,6 +764,14 @@ class SessionManager:
                 continue
         sessions.sort(key=lambda s: timestamps.sort_key(s["latest_t3_saved_at"] or s["assembled_at"]), reverse=True)
         return sessions, unreadable
+
+    def growth(self) -> dict:
+        """The warning that the stored sessions and data are growing (`session_growth.growth_report`): `{"level", "lines"}`. Nothing is blocked or deleted by it (D-0722)."""
+        from app.modules import session_growth
+        if not self.writable:
+            return {"level": None, "lines": []}
+        index = sr.refresh_index(self.root)
+        return session_growth.growth_report(index, session_growth.app_folder_bytes(self.root.parent), limits=self.growth_limits or session_growth.LIMITS)
 
     # ------------------------------------------------------------------
     # 22-A-12: Export session as zip
@@ -820,6 +878,12 @@ class SessionManager:
                             "Rename the folder inside the zip.")
             for name in assembly_files:
                 zipped = json.loads(zf.read(name))
+                for copy in sr.copies_of(zipped):
+                    try:
+                        data_store.path_of(self.store_root, copy["store_path"])
+                    except ValueError as exc:
+                        raise SessionImportRefused(
+                            f"The zip was refused and nothing was written: the register {_shown(name)} names a copy ({copy['name']}) at a place outside the app's data folder ({exc}).") from exc
                 same = self._stored_register_equal_to(zipped)
                 if same is not None:
                     raise SessionSameRegister(same, zipped)
@@ -841,8 +905,10 @@ class SessionManager:
                 if on_exists == "keep_both" and target.exists():
                     stored_key = f"{session_id}_imported_{stamp}"
                     _mark_as_imported_copy(staged, stored_key, session_id)
+                    self._note_import(staged, session_id)
                     staged.rename(self.root / stored_key)
                     return stored_key
+                self._note_import(staged, session_id)
                 if target.exists():
                     backup = self.root / f".replaced_{uuid.uuid4().hex}"
                     target.rename(backup)
@@ -857,6 +923,24 @@ class SessionManager:
                 return session_id
             finally:
                 shutil.rmtree(work, ignore_errors=True)
+
+    def _note_import(self, staged: Path, zip_session_id: str) -> None:
+        """S10: write the event `imported` into the register of the unpacked session (before it is moved into place), naming the copies in the app's store that the register points to
+        and that this app does not have. A session zip carries the register and the saves, never the data files or the copies of the recipe, so a Restore of this session can say
+        "imported without its copy" and not "deleted outside the app". The register is otherwise as it was in the zip (events are append only)."""
+        register = json.loads((staged / sr.REGISTER_FILE).read_text())
+        missing = [c for c in sr.copies_of(register) if not data_store.path_of(self.store_root, c["store_path"]).is_file()]
+        sr.add_event(register, sr.EVENT_IMPORTED, from_session_id=zip_session_id, copies_not_carried=missing,
+                     detail="imported from a session zip" + (": the zip carries no data files and no copy of the recipe, so " + "; ".join(c["name"] for c in missing)
+                                                           + " is not in this app" if missing else ""))
+        sr.write_register(staged, register)
+
+    def copies_not_carried(self, session_id: str) -> list[dict]:
+        """The copies that the zip a session was imported from did not carry and that are still not in the store (the event `imported`, S10). Empty for a session that was not imported."""
+        register = self.read_register(session_id)
+        if register is None:
+            return []
+        return [c for c in sr.imported_without(register).values() if not data_store.path_of(self.store_root, c["store_path"]).is_file()]
 
     def _stored_register_equal_to(self, zipped: dict) -> dict | None:
         """D-0743: the stored register with the same recipe and the same main data as the register of an imported zip, or None. A folder that cannot be read is not a match."""

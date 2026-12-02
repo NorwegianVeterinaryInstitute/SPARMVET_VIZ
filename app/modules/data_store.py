@@ -20,7 +20,7 @@ read its data again.
 from __future__ import annotations
 
 # @deps
-# provides: class:SessionFile, function:session_intake, function:put, function:path_of, function:stored_rel, function:references, function:files_only_used_by, function:remove_unreferenced, function:write_index, function:session_files_of_register, function:stored_data_problem, constant:STORE_README_TEXT
+# provides: class:SessionFile, function:session_intake, function:put, function:put_bytes, function:path_of, function:stored_rel, function:references, function:files_only_used_by, function:remove_unreferenced, function:write_index, function:session_files_of_register, function:stored_data_problem, constant:STORE_README_TEXT
 # consumes: app/modules/session_register.py (read_register, REGISTER_FILE, current_metadata, file_words)
 # consumed_by: app/modules/orchestrator.py, app/modules/data_import_check.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/data_import_handlers.py, app/tests/test_data_store.py
 # doc: .claude/design/session_register.md#5, .claude/knowledge/decision_ledger.md (D-0720, D-0722, D-0744, D-0746)
@@ -36,12 +36,14 @@ from pathlib import Path
 from typing import Iterable, Mapping
 
 INDEX_NAME = "INDEX.md"
+RECIPE_SUFFIX = ".recipe.json"      # S6: the file kind of a recipe snapshot (`recipe_snapshot`); the store knows it so that the deletion can name the two kinds apart
 
 # PROVISIONAL wording (the owner reads it). Written by `app_root.build_app_root` at start when it is missing; never overwritten.
 STORE_README_TEXT = (
     "SPARMVET-VIZ: the data files the app keeps\n"
     "==========================================\n\n"
     "When you upload a data file in the Data Import panel, the app keeps a COPY of it here, so that your session can be opened again on the data it was made on.\n"
+    "The app also keeps here a copy of the files of the RECIPE a session was open on (files ending in .recipe.json), so that the session can say what recipe it was saved on.\n"
     "Your own files are never replaced, moved or deleted by the app. Each copy is named by the hash of its content (the same file uploaded twice is kept once);\n"
     "INDEX.md says which original file each copy is and which sessions use it.\n\n"
     "Please do not edit, rename or delete these files by hand: a session whose copy is gone or changed cannot be restored, and the app says which file is missing.\n"
@@ -81,6 +83,21 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _place_once(target: Path, write) -> bool:
+    """Put a file at `target` in one step: `write(temporary_path)` makes it, then it replaces `target`. False when `target` is already there (nothing is written). A write that fails
+    leaves no partial file, and two tabs that keep the same bytes at the same moment both end with the one complete file."""
+    if target.is_file():
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        write(temporary)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return True
+
+
 def put(store_root: Path, source: Path, original_name: str, suffix: str) -> tuple[SessionFile, bool]:
     """Keep a copy of `source` in the store; returns `(the stored file, whether a new copy was made)`.
 
@@ -92,26 +109,33 @@ def put(store_root: Path, source: Path, original_name: str, suffix: str) -> tupl
     rel = stored_rel(sha, suffix)
     target = path_of(root, rel)
     stored = SessionFile(path=target, rel=rel, sha256=sha, original_name=original_name)
-    if target.is_file():
-        return stored, False
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
-    try:
-        shutil.copyfile(source, temporary)
-        os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return stored, True
+    return stored, _place_once(target, lambda temporary: shutil.copyfile(source, temporary))
+
+
+def put_bytes(store_root: Path, data: bytes, suffix: str, name: str) -> tuple[SessionFile, bool]:
+    """Keep `data` (bytes made by the app, such as a recipe snapshot, S6) in the store under the hash of its content; same rules as `put`: one file whatever the number of sessions,
+    written in one step. `suffix` names the kind of file (".recipe.json"), `name` is what the index and the deletion call it. Unlike `put` (a data file can be large) the
+    file already in place is read, so a damaged file of the same name is put right again with the bytes in hand."""
+    sha = hashlib.sha256(data).hexdigest()
+    rel = stored_rel(sha, suffix)
+    target = path_of(Path(store_root), rel)
+    stored = SessionFile(path=target, rel=rel, sha256=sha, original_name=name)
+    if target.is_file() and sha256_of(target) != sha:
+        target.unlink()      # the name IS the hash of the content: a file here with other content was damaged outside the app, and the bytes in hand are the right ones
+    return stored, _place_once(target, lambda temporary: temporary.write_bytes(data))
 
 
 def _stored_records(register: Mapping) -> list[dict]:
-    """Every record of a register that names a stored copy: the main data files and every metadata version (an earlier version stays referenced: the session
-    recorded it, and the owner decides later what an update keeps, S7)."""
+    """Every record of a register that names a stored copy: the main data files, every metadata version (an earlier version stays referenced: the session
+    recorded it, and the owner decides later what an update keeps, S7) and every recipe snapshot (S6)."""
     out = []
     for rec in ((register.get("main_data") or {}).get("files") or {}).values():
         if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
             out.append(dict(rec))
     for rec in register.get("metadata_versions") or []:
+        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
+            out.append(dict(rec))
+    for rec in register.get("recipe_snapshots") or []:
         if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
             out.append(dict(rec))
     return out
@@ -148,6 +172,11 @@ class StoredCopy:
     original_name: str
     size: int
     date: str
+
+    @property
+    def is_recipe(self) -> bool:
+        """True for a recipe snapshot (S6), False for an uploaded data file: the confirmation names the two kinds apart."""
+        return self.rel.endswith(RECIPE_SUFFIX)
 
 
 def _copy_of(store_root: Path, rel: str, name: str) -> StoredCopy:
@@ -223,17 +252,20 @@ def stored_data_problem(register: Mapping, store_root: Path) -> str | None:
     except ValueError as exc:
         return notice(f"Session {register.get('label') or register.get('session_id')} was not restored: its record names a place outside the app's data store ({exc})",
                       "delete the session and start a new one")
-    gone, changed = [], []
+    gone, changed, not_carried = [], [], []
+    imported = sr.imported_without(register)      # S10: copies the session zip did not carry
     for table, stored in sorted(mapping.items()):
         rec = _record_of(register, table)
         if not stored.path.is_file():
-            gone.append(f"{table} ({sr.file_words(rec)})")
+            (not_carried if stored.sha256 in imported else gone).append(f"{table} ({sr.file_words(rec)})")
         elif sha256_of(stored.path) != stored.sha256:
             changed.append(f"{table} ({sr.file_words(rec)})")
-    if not gone and not changed:
+    if not gone and not changed and not not_carried:
         return None
     name = register.get("label") or register.get("session_id")
     parts = []
+    if not_carried:
+        parts.append("this session was imported from a session zip, and a session zip carries no data files: the app has no copy of " + "; ".join(not_carried))
     if gone:
         parts.append("the copy the app kept of " + "; ".join(gone) + " is no longer in the app's data folder (it was deleted outside the app)")
     if changed:

@@ -170,3 +170,16 @@ def test_a_list_that_is_not_a_list_is_refused(tmp_path, monkeypatch):
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
     with pytest.raises(SystemExit):
         Bootloader()
+
+
+def test_a_named_default_that_exists_but_is_not_listed_says_so(tmp_path, monkeypatch, capsys):
+    """D-0872: the stop says the recipe exists and the list leaves it out, and what to do; it does not say "not found"."""
+    copy, _ = _copy_with_temp_places(tmp_path)
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
+    monkeypatch.setenv("SPARMVET_DATA_ANALYSIS_RECIPE", "3_test_no_joins")
+    with pytest.raises(SystemExit):
+        Bootloader()
+    captured = capsys.readouterr()
+    text = captured.out + captured.err
+    assert "does not include it" in text and "listed_data_analysis_recipes" in text
+    assert "was not found" not in text

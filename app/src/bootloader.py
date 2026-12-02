@@ -746,6 +746,16 @@ class Bootloader:
         if name:
             if name in self.available_data_analysis_recipes:
                 return name
+            if name not in self._all_data_analysis_recipes and (self.data_analysis_recipes_dir / (name + ".yaml")).is_file():
+                # D-0872 (words PROVISIONAL): the recipe exists, the deployment's list leaves it out; say that, not "not found".
+                exit_if_errors([DeploymentError(
+                    component="Bootloader",
+                    problem=f"The data analysis recipe '{name}' named by {source} exists, but this deployment's list of recipes does not include it.",
+                    location=f"{source} and listed_data_analysis_recipes in {self.deployment_path}",
+                    fix=(f"Add '{name}' to listed_data_analysis_recipes in the deployment file, or name a listed recipe. "
+                         f"Listed: {sorted(self._all_data_analysis_recipes) or 'none'}."),
+                    who="operator", reference=_BOOT_REF,
+                )])
             if name not in self._all_data_analysis_recipes:
                 exit_if_errors([DeploymentError(
                     component="Bootloader",

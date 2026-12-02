@@ -154,6 +154,15 @@ Each of the three choices (deployment, app features, data analysis recipe) can b
 
 Without a name here and with the selector visible, HOME opens with no recipe chosen and the user chooses. The empty choice stays the first entry of the selector, so the user can always go back to it and choose another recipe. The data of a recipe is checked when the user chooses it, never by itself: a recipe whose data is not there yet is listed too, and when it is chosen HOME names each missing file (provide it, then choose the recipe again); a file that is there and does not fit the recipe is refused as a file, with what is wrong. The recipe is never removed from the list because of its data. A table with no rows is accepted with a warning: an empty table is either empty on purpose or a wrong format that the checks did not catch, so look at the file.
 
+### `listed_data_analysis_recipes`
+
+```yaml
+listed_data_analysis_recipes:                  # PROVISIONAL name (D-0872)
+  - amr_overview                               # file names without .yaml, in the data analysis recipes location
+```
+
+Optional. It narrows the data analysis recipes HOME offers to the ones named, so that recipes made only for tests stay out of the selector. Absent: every recipe of the folder is offered. A name that is not in the folder stops the app with a plain message. A recipe named as the default (`default_data_analysis_recipe` or `SPARMVET_DATA_ANALYSIS_RECIPE`) must be on the list: if it exists but is not listed, the app stops and says so. A recipe you add to the folder later is not offered until you add it here.
+
 ### `app_features_override`
 
 ```yaml

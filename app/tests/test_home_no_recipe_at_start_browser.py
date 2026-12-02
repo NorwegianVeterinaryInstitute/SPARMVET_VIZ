@@ -30,7 +30,7 @@ from app.tests.tiny_recipe import tiny_recipe, write_tiny
 REPO = Path(__file__).resolve().parents[2]
 SERVER_ERRORS = ("Unhandled error", "Traceback", "ReactiveWarning")
 SELECTOR = "#data_analysis_recipe_id"
-PROMPT = "Choose a data analysis recipe"
+PROMPT = "Choose a data analysis template"
 
 
 def _free_port() -> int:
@@ -106,7 +106,7 @@ def test_selector_visible_and_nothing_named_starts_with_no_recipe_and_builds_not
         assert options[0] == ["", PROMPT], options                     # the empty choice with its prompt comes first
         assert page.evaluate(f"() => document.querySelector('{SELECTOR}').value") == ""
         expect(page.locator("#home_no_recipe_chosen")).to_be_visible(timeout=20_000)
-        expect(page.locator("#home_no_recipe_chosen")).to_contain_text("No data analysis recipe is chosen yet")
+        expect(page.locator("#home_no_recipe_chosen")).to_contain_text("No data analysis template is chosen yet")
         assert page.locator(".nav-link:has-text('Quality Control')").count() == 0   # no recipe content
         time.sleep(5)                                                  # long enough for an opening to start if one were going to
         assert _tables_built(user) == [], "nothing may be built or read before the user chooses"

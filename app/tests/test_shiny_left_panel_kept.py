@@ -18,7 +18,7 @@ _OPEN = """() => [...document.querySelectorAll('#nav_accordion .accordion-item')
     .filter(i => i.querySelector('.accordion-collapse.show'))
     .map(i => i.querySelector('.accordion-button').innerText.trim())"""
 _NAV_SENT = "() => window.Shiny && Shiny.shinyapp && Shiny.shinyapp.$inputValues && Shiny.shinyapp.$inputValues['sidebar_nav'] !== undefined"
-CHOICE = "Data analysis recipe Choice"
+CHOICE = "Data analysis templates"
 
 # Holds back the page's first send of `sidebar_nav` until released, which is the moment of the late redraw on the old code. The
 # natural timing differs from run to run; this makes the race the same every time (the user's click comes before the input).

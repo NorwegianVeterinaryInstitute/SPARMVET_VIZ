@@ -1367,7 +1367,7 @@ def define_server(input, output, session, *,
             _rejected = bootloader.rejected_data_analysis_recipes
             _why = (
                 f"{len(_rejected)} data analysis recipe(s) exist but failed validation "
-                "(also listed in Data analysis recipe Choice in the sidebar)."
+                "(also listed in Data analysis templates in the sidebar)."
                 if _rejected else
                 "No data analysis recipe files were found."
             )
@@ -2796,9 +2796,9 @@ def define_server(input, output, session, *,
             """The selector, and a slot for the notes under it (what is unavailable and why, advices). The notes follow the
             load gate (recipe_gate_handlers.py, GATE-GAP-1) without rebuilding the selector the user is using (R4)."""
             return ui.accordion_panel(
-                "Data analysis recipe Choice",
+                "Data analysis templates",
                 ui.div(
-                    ui.input_select("data_analysis_recipe_id", "Data analysis recipe",
+                    ui.input_select("data_analysis_recipe_id", "Data analysis template",
                                     choices=bootloader.recipe_selector_choices(data_analysis_recipe_choices),
                                     selected=_current_data_analysis_recipe),
                     ui.output_ui("recipe_gate_notes_ui"),
@@ -2966,7 +2966,7 @@ def define_server(input, output, session, *,
             return _build_left_sidebar("blueprint", open_panels=[])
 
         _has_data_analysis_recipe = bootloader.get_data_analysis_recipe_selector().get("visible", True)
-        open_panels = ["Data analysis recipe Choice"] if _has_data_analysis_recipe else []
+        open_panels = ["Data analysis templates"] if _has_data_analysis_recipe else []
         return _build_left_sidebar("home", open_panels=open_panels, keep_user_panels=True)
 
     # --- Right Sidebar Context Matrix (ADR-039 / ADR-044) ---

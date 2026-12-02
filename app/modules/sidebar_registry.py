@@ -34,7 +34,7 @@ PANEL_REGISTRY: dict[str, dict] = {
     },
     "data_analysis_recipe_choice": {
         "gate_flag": "data_analysis_recipe_selector_visible",
-        "label": "Data analysis recipe Choice",
+        "label": "Data analysis templates",
     },
     "filters": {
         "gate_flag": "interactivity_enabled",

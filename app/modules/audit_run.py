@@ -460,7 +460,7 @@ def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict
     # Symlinks are followed. A run that does not finish removes what it built in the audit folder (`_rollback`): that folder must never hold the original's tables.
     if audit_real.is_relative_to(original_real) or original_real.is_relative_to(audit_real):
         raise AuditRunError("The audit's stored tables go in a folder of their own: the folder of the audit and the folder of the original's tables must not be one inside the other.")
-    original = load_data_analysis_recipe(orchestrator.data_analysis_recipes_dir / f"{recipe_id}.yaml")
+    original = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id))
     plans = compose_plan_book(orchestrator, recipe_id, original)   # the engine's plan of the original (LBFB step 0b): nothing is built or stored by it
     problems = integrity_errors(audit_recipe, original.raw, plans)
     if problems:

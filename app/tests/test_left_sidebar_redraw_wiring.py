@@ -27,7 +27,7 @@ from app.modules import sidebar_open_panels
 from app.tests.home_harness import Home, ViewWorld
 from app.handlers import home_theater
 
-CHOICE = "Data analysis recipe Choice"
+CHOICE = "Data analysis templates"
 EXPORT = "Export / Import"
 INFO = "Info"
 PANELS = [{"type": "data_analysis_recipe_info"}, {"type": "data_analysis_recipe_choice"}, {"type": "export"}]

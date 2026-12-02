@@ -103,7 +103,7 @@ input types — see §3 for what is currently wired and what remains `#007bc2`.
 ```
 LEFT SIDEBAR (#nav_sidebar)
 │  Nav Pills Strip
-│  ├── Data analysis recipe Choice       (accordion, open at startup)
+│  ├── Data analysis templates       (accordion, open at startup)
 │  ├── Data Import           (accordion, collapsed at startup)
 │  ├── Filters               (accordion, collapsed at startup)
 │  ├── Export (accordion, collapsed at startup)

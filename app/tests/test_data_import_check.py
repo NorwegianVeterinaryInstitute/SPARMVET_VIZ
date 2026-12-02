@@ -479,6 +479,7 @@ MESSY = [
     ("a ragged row after good rows", "T", b"Sample ID\tCountry\tYear\ns1\tNO\t2020\ns2\tSE\t2021\ns3\tDK\t2022\textra\n"),
     ("an unclosed quote after good rows", "W", b'id\nw1\nw2\n"w3\nw4\n'),
     ("a value of the wrong type in a typed column", "T", b"Sample ID\tCountry\tYear\ns1\tNO\t2020\ns2\tSE\tlast year\n"),
+    ("a row shorter than the header after good rows (D-0965)", "T", b"Sample ID\tCountry\tYear\ns1\tNO\t2020\ns2\tSE\ns3\tDK\t2022\n"),
     ("an empty file", "T", b""),
     ("an empty file for a String-only dataset", "W", b""),
     ("a non-UTF-8 byte in a declared column", "T", b"Sample ID\tCountry\tYear\ns1\tN\xffO\t2020\n"),
@@ -667,3 +668,13 @@ def test_the_headers_refusal_tells_the_user_to_correct_the_headers_of_the_file_n
 def test_the_other_refusals_keep_the_ingestions_own_way_out(world):
     out = run(world, world.upload("T.tsv", "Sample ID\tCountry\tYear\ns1\tNO\tabc\n", "T"))
     assert "Suggestion" in out.verdicts[0].error
+
+
+def test_a_row_shorter_than_the_header_is_refused_on_upload_and_names_the_line(tmp_path):
+    w = World(tmp_path / "check")
+    w.w.write_text("id\nold\n")
+    before = w.t.read_bytes()
+    out = run(w, w.upload("T.tsv", b"Sample ID\tCountry\tYear\ns1\tNO\t2020\ns2\tSE\n", "T"))
+    error = out.verdicts[0].error
+    assert not out.ok and out.written == [] and w.t.read_bytes() == before
+    assert "fewer fields" in error and "line 3" in error and "T.tsv" in error and "'T'" in error

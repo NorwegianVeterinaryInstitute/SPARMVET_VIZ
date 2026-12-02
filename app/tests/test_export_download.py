@@ -73,6 +73,8 @@ def test_the_bundle_records_the_keys_and_has_the_data(loaded):
     assert len(run["audit_steps_sha256"]) == 64
     assert run["git_commit"]
     assert "contact" in run and "contact_source" in run
+    # S10: the bundle names the session it was made from (ids and versions of the register)
+    assert run["session"]["session_id"] and "audit_id" in run["session"] and "metadata_version" in run["session"] and isinstance(run["session"]["events"], list)
     assert len([ln for ln in readme.splitlines() if ln.startswith("Contact")]) == 1
     assert "t3_translation_skipped" not in run   # the fork of a join per plot, and its record of skipped plots, are gone: every audit step is written at its place
     # D-0248: the engine of each tier and plot, the theme as applied and the library versions are in the record

@@ -57,7 +57,7 @@ from app.modules.data_analysis_recipe_validator import engine_load_problems
 from app.modules.error_notice import notice
 from app.modules.orchestrator import IMPORT_DATA_FOLDER, DataOrchestrator
 from app.modules.session_manager import SessionManager
-from app.modules.session_register import EVENT_DATA_KEPT, SOURCE_BUNDLE
+from app.modules.session_register import EVENT_BUNDLE_IMPORTED, EVENT_DATA_KEPT, SOURCE_BUNDLE
 
 
 class BundleImportError(ValueError):
@@ -327,6 +327,12 @@ def import_bundle(zip_bytes: bytes, *, bootloader) -> ImportResult:
             # S4: the data of an import is kept by the app, in the folder of this import (it is written there at import); the register says so, and that nothing is in the store (S5)
             sm.add_event(register["session_id"], EVENT_DATA_KEPT, place=f"imports folder: {imported_id}",
                          detail=f"{len(source_files)} data file(s) carried by the bundle are kept in the folder of this import ({imported_id}); the user's own files were not touched")
+            # S10: the bundle says which session it was made from; the new register keeps that as an event (the register itself is new: it is another session, never the exporter's)
+            exported = effective_run.get("session") if isinstance(effective_run, dict) else None
+            if isinstance(exported, dict) and exported.get("session_id"):
+                sm.add_event(register["session_id"], EVENT_BUNDLE_IMPORTED, exported_session_id=exported.get("session_id"), exported_audit_id=exported.get("audit_id"),
+                             exported_metadata_version=exported.get("metadata_version"), exported_events=len(exported.get("events") or []),
+                             detail=f"imported from a bundle made from session {exported.get('session_id')} (audit {exported.get('audit_id') or 'none'}, metadata {exported.get('metadata_version') or 'none'})")
     except BaseException:
         shutil.rmtree(imports_dir / imported_id, ignore_errors=True)
         dest_recipe_path.unlink(missing_ok=True)

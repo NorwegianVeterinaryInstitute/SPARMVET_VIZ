@@ -84,14 +84,19 @@ def has_warning(run: Optional[IdCheckRun]) -> bool:
 def log_place_text(run: Optional[IdCheckRun]) -> str:
     """Where the full list is: the file of the log (when it was written) and that it travels with every export."""
     where = str(run.outcome.path) if run is not None and run.outcome is not None and run.outcome.written and run.outcome.path else None
-    place = f"The full list is in the log of the ids: {where}." if where else "The log of the ids could not be written; its text is shown here and is in the export."
+    if run is not None and run.outcome is None:
+        place = "The log of the ids is written into the log of this session as soon as the session of this recipe and data is open; its text is shown here and is in the export."
+    else:
+        place = f"The full list is in the log of the ids: {where}." if where else "The log of the ids could not be written; its text is shown here and is in the export."
     return f"{place} Every export holds it (id_log.yaml)."
 
 
-def read_status(folder: Path, recipe_id: str, recipe_sha256: str, data_batch_hash: str) -> ReadStatus:
-    """The last click "I have read this" of this recipe on these data, found in the log file. A log that is missing or cannot be read says "not read"."""
+def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, data_batch_hash: str) -> ReadStatus:
+    """The last click "I have read this" of this session on these data, found in the log file of the session. A log that is missing or cannot be read, or no session yet, says "not read"."""
+    if not session_id:
+        return ReadStatus(False)
     try:
-        log = read_log(log_path(folder, recipe_id))
+        log = read_log(log_path(folder, session_id))
     except (OSError, ValueError, yaml.YAMLError):
         return ReadStatus(False)
     mine = [e for e in log["entries"] if isinstance(e, dict) and e.get("kind") == READ
@@ -101,9 +106,9 @@ def read_status(folder: Path, recipe_id: str, recipe_sha256: str, data_batch_has
     return ReadStatus(True, str(mine[-1].get("when")), str(mine[-1].get("who")))
 
 
-def mark_read(folder: Path, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None) -> LogOutcome:
+def mark_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None) -> LogOutcome:
     """The click "I have read this": one entry of kind `read` in the log. It never blocks anything; when the folder cannot be written the outcome says so."""
-    return record_read(folder, recipe_id, recipe_sha256, data_batch_hash, READ_IN_APP, when)
+    return record_read(folder, session_id, recipe_id, recipe_sha256, data_batch_hash, READ_IN_APP, when)
 
 
 def date_of(when: Optional[str]) -> str:

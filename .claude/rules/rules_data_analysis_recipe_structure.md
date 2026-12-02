@@ -326,8 +326,8 @@ building one.
   does not raise: it returns the recipe HOME opens with, or None when none is chosen.
   `bootloader.has_usable_data_analysis_recipe` says whether any recipe passed the structure check.
   `active_cfg()` (`app/src/server.py`) returns an empty stand-in when no recipe is open, and HOME
-  shows a plain line instead of tabs: "No data analysis recipe is chosen yet. Choose one in the
-  list \"Data analysis recipe\" on the left." when recipes exist, and "No data analysis recipes
+  shows a plain line instead of tabs: "No data analysis template is chosen yet. Choose one in the
+  list \"Data analysis template\" on the left." when recipes exist, and "No data analysis recipes
   yet" (pointing at Blueprint/Test Lab, whichever this deployment enables) when none passed.
 - **Pre-release testing is a separate, earlier line of defence**, not replaced by this gate. How
   a recipe is tested before production (edge cases) is a task to study (D-0761).

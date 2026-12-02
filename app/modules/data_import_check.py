@@ -27,6 +27,8 @@ from __future__ import annotations
 # doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746
 # @end_deps
 
+import contextlib
+import io
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,7 +38,9 @@ from app.modules import data_store
 from app.modules.orchestrator import tier1_path_for
 from ingestion.ingestor import file_kind, find_dataset_file, ingest_file
 from utils.errors import SPARMVET_Error
-from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal
+from utils.id_completion import DATA, METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal, read_ids
+from app.modules import metadata_update
+from app.modules.cache_keys import dataset_file_hashes
 
 # The reason and the way out are joined by " — "; the panel shows them on two lines (`import_error_block`).
 SEPARATOR = " — "
@@ -68,6 +72,7 @@ class Verdict:
     target: Path | None
     error: str
     shared: tuple[str, ...] = ()      # the other tables of the recipe that read the same file (each of them reads the candidate too)
+    warnings: tuple[str, ...] = ()    # S7: what the user must know about an accepted file (a metadata update that does not describe every id of the session, D-0714)
 
     @property
     def ok(self) -> bool:
@@ -200,11 +205,62 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
     for c, place in zip(candidates, places):
         if place is not None and c.ds_id:
             by_place.setdefault(place, []).append(c.ds_id)
-    return [_check_one(orchestrator, recipe_id, c, schemas, assigned, by_place, places[i]) for i, c in enumerate(candidates)]
+    update = _metadata_update_context(orchestrator, recipe_id, candidates, schemas, places)
+    return [_check_one(orchestrator, recipe_id, c, schemas, assigned, by_place, places[i], update) for i, c in enumerate(candidates)]
+
+
+@dataclass(frozen=True)
+class _UpdateContext:
+    """What the rule of the ids of a metadata update reads (S7): the metadata participant, the ids of the main tables and of the metadata the view reads now; `problem` when they
+    cannot be read (the file is then refused: the rule cannot be checked, and a decided rule is never skipped in silence)."""
+    participant: Any = None
+    main_ids: frozenset = frozenset()
+    previous_ids: frozenset = frozenset()
+    problem: str = ""
+
+
+def _sha_of_file(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list[Candidate], schemas: dict, places: list) -> _UpdateContext | None:
+    """The context of the rule of the ids when this Apply is a metadata UPDATE of the session the view is on (S7, D-0713, D-0985, D-0986), else None.
+
+    It is an update when a candidate is assigned to the metadata, the view reads a metadata file now, the metadata declares an entity id, and the Apply changes no MAIN table: a
+    main table of another content (assigned, or reading the same file as an uploaded one: the shared tables) is other main data, a new session (S8), whose first metadata is not
+    an update of this one (PROVISIONAL: no decision says how the first metadata of a new session is checked; it is checked as before, without the rule of the ids)."""
+    if not any(c.ds_id == METADATA_ID for c in candidates) or METADATA_ID not in schemas:
+        return None
+    try:
+        now = orchestrator.get_source_files(recipe_id)
+    except SPARMVET_Error:
+        return None
+    if METADATA_ID not in now:
+        return None
+    now_hashes = dataset_file_hashes(now)
+    for c, place in zip(candidates, places):
+        if not c.ds_id or c.ds_id not in schemas:
+            continue
+        tables = {c.ds_id} | {other for other in schemas if place is not None and other != c.ds_id and _target_of(orchestrator, recipe_id, other, schemas) == place}
+        main = [t for t in tables if t != METADATA_ID]
+        if main and any(_sha_of_file(c.tmp_path) != now_hashes.get(t) for t in main):
+            return None
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            parts, read = orchestrator.ids_as_read(recipe_id)
+    except Exception as exc:  # noqa: BLE001 - the plain reason of the read, whatever its type
+        return _UpdateContext(problem=_say(f"The ids of the data this session reads now cannot be read, so the metadata update cannot be checked against them: {exc}",
+                                           "Check the data files of the session, then upload the metadata again."))
+    meta = next((p for p in parts if p.table == METADATA_ID), None)
+    if meta is None or METADATA_ID not in read:
+        return None
+    main_ids = frozenset(i for t in read.values() if t.kind == DATA for i in t.ids)
+    return _UpdateContext(meta, main_ids, frozenset(read[METADATA_ID].ids))
 
 
 def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, assigned: Counter, by_place: dict[Path, list[str]],
-               place: Path | None) -> Verdict:
+               place: Path | None, update: _UpdateContext | None = None) -> Verdict:
     def refused(error: str, target: Path | None = None) -> Verdict:
         return Verdict(c.name, c.ds_id, c.tmp_path, target, error)
 
@@ -236,6 +292,18 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     repeated = _repeated_metadata_ids(c.ds_id, schema, read)
     if repeated:
         return refused(repeated, target)
+    warnings: tuple[str, ...] = ()
+    if c.ds_id == METADATA_ID and update is not None:
+        # S7: a metadata update keeps the set of ids of the session (D-0985, D-0986): a file that would change it is refused as a FILE, the ids named (D-0763); one that leaves
+        # ids of the data undescribed is accepted and told that it is not complete (D-0714)
+        if update.problem:
+            return refused(update.problem, target)
+        check = metadata_update.check_id_set(update.main_ids, update.previous_ids, read_ids(read, update.participant).ids)
+        refusal = metadata_update.id_set_refusal(c.name, update.participant.id_column, check)
+        if refusal:
+            return refused(refusal, target)
+        incomplete = metadata_update.not_complete_words(c.name, check)
+        warnings = (incomplete,) if incomplete else ()
     shared = tuple(other for other in sorted(schemas) if other != c.ds_id and _target_of(orchestrator, recipe_id, other, schemas) == target.resolve())
     for other in shared:
         try:
@@ -246,7 +314,7 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         repeated = _repeated_metadata_ids(other, schemas[other], read)
         if repeated:
             return refused(repeated, target)
-    return Verdict(c.name, c.ds_id, c.tmp_path, target, "", shared)
+    return Verdict(c.name, c.ds_id, c.tmp_path, target, "", shared, warnings)
 
 
 def keep_all(verdicts: Iterable[Verdict], store_root: Path) -> list:

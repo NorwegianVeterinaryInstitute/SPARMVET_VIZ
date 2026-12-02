@@ -32,6 +32,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from blueprint_arch.t3_translator import translate_t3_node
 from utils import display_names, recipe_tiers
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
+from app.modules.metadata_update import SET_ASIDE
 from utils.audit_copy import AuditCopy, AuditCopyError, add_step, start_audit
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph
@@ -94,8 +95,11 @@ def nodes_reaching_node(graph: RecipeGraph, nodes: Iterable[dict], node_id: str)
 
 
 def place_nodes(steps: Iterable[dict]) -> List[dict]:
-    """The committed audit nodes written at a place (the flat list of the audit steps), the ones that are still active, in the order they were committed."""
-    return [n for n in (steps or []) if n.get("place") and n.get("active", True)]
+    """The committed audit nodes written at a place (the flat list of the audit steps) that APPLY: active and not set aside, in the order they were committed.
+
+    S7 (D-0715): a step that cannot run on the metadata the session reads now is set aside (`metadata_update.SET_ASIDE`) and is not applied: this is the one place that leaves
+    it out, so the audit copy, the plots, the tables, the trial and the export never apply it. The full list (the cards, the session save) still holds it."""
+    return [n for n in (steps or []) if n.get("place") and n.get("active", True) and not n.get(SET_ASIDE)]
 
 
 def step_key(node: dict) -> Tuple[Any, ...]:

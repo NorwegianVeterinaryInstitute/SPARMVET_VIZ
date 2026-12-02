@@ -1,0 +1,251 @@
+"""The metadata update of a session (slice S7): the rule of the ids, the steps applied again and re-measured or set aside, the register and the Restore.
+
+Decided (the ledger): the metadata is the only part of a session with versions (D-0713); the set of ids of a session is the ids of its main tables plus the ids of the previous
+metadata (D-0985) and an update does not change it: a file that would change it is refused as a FILE, with the ids named (D-0986, D-0763); an update that leaves entities of
+the session undescribed is allowed, with a warning that it is not complete (D-0714); repeated ids refuse the file (D-0775, D-0828); after an update each audit step is applied
+again and re-measured, a step that cannot run is set aside and not applied (D-0715); there is no "update to the current recipe" (D-0958).
+
+What each test expects is said in its name. Everything runs on small recipes under pytest's `tmp_path`; nothing in `config/` or `assets/` is written.
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_metadata_update.py -q
+"""
+import contextlib
+import hashlib
+import io
+from pathlib import Path
+
+import pytest
+
+from app.modules import metadata_update as mu
+from app.modules import session_register as sr
+from app.modules.audit_places import place_nodes
+from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
+from app.modules.audit_view import PlaceAudit
+from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from app.modules.data_import_check import Candidate, apply_import, check_candidates
+from app.modules.data_store import session_files_of_register
+from app.modules.orchestrator import DataOrchestrator
+from app.modules.session_manager import SessionManager, files_now, make_audit_step
+from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
+
+RECIPE = "w"
+DATA = "sample_id\tvalue\ns1\t1\ns2\t2\ns3\t3\n"
+# the ids of the session: s1, s2, s3 (the data table) and s4 (the metadata alone holds it)
+META = "sample_id\tcountry\tyear\ns1\tNO\t2001\ns2\tSE\t2002\ns3\tNO\t2003\ns4\tDK\t2004\n"
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    clear_data_analysis_recipe_cache()
+    yield
+    clear_data_analysis_recipe_cache()
+
+
+class World:
+    """A recipe `w`: a data table A, a metadata file, a join `AM` (A left-joined on the metadata, the year cast to a whole number) and a plot on it."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.data = root / "data"
+        self.data.mkdir(parents=True)
+        (self.data / "A.tsv").write_text(DATA)
+        self.meta = self.data / "meta.tsv"
+        self.meta.write_text(META)
+        schemas = {"A": minimal_schema(str(self.data / "A.tsv"), {"sample_id": "String", "value": "Float64"}, entity_key="sample_id")}
+        join = minimal_join(["A", "metadata_schema"], [
+            {"action": "polars_join", "right_ingredient": "metadata_schema", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"},
+            {"action": "polars_cast", "columns": ["year"], "dtype": "Int64", "strict": True},
+        ])
+        recipe = minimal_recipe(RECIPE, schemas=schemas, joins={"AM": join}, plots={"p": minimal_plot("AM", {"x": "country"})})
+        recipe["metadata_schema"] = minimal_schema(str(self.meta), {"sample_id": "String", "country": "String", "year": "String"}, entity_key="sample_id",
+                                                   table_id="metadata_schema")
+        self.recipes = root / "recipes"
+        self.recipes.mkdir()
+        write_recipe(self.recipes / f"{RECIPE}.yaml", recipe)
+        (root / "raw").mkdir()
+        self.orch = DataOrchestrator(self.recipes, root / "raw")
+        self.store = root / "user" / "SPARMVET-VIZ_APP" / "data_hashed"
+        self.uploads = root / "uploads"
+        self.uploads.mkdir()
+
+    def upload(self, text: str, ds_id: str = "metadata_schema", name: str = "meta_v2.tsv") -> Candidate:
+        path = self.uploads / f"{len(list(self.uploads.iterdir()))}_{name}"
+        path.write_text(text)
+        return Candidate(name=name, tmp_path=path, ds_id=ds_id)
+
+    def check(self, *candidates):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return check_candidates(self.orch, RECIPE, list(candidates))
+
+    def apply(self, *candidates):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return apply_import(self.orch, RECIPE, list(candidates), self.store)
+
+
+@pytest.fixture
+def world(tmp_path):
+    return World(tmp_path)
+
+
+# -- the rule of the ids (D-0985, D-0986, D-0714) ---------------------------------------------------------------------------------------------------------------------
+
+def test_the_same_file_again_is_accepted_without_a_warning(world):
+    (verdict,) = world.check(world.upload(META))
+    assert verdict.ok and verdict.warnings == ()
+
+
+def test_a_file_that_adds_information_only_is_accepted(world):
+    more = META.replace("s3\tNO\t2003", "s3\tFI\t2003")
+    (verdict,) = world.check(world.upload(more))
+    assert verdict.ok and verdict.warnings == ()
+
+
+def test_a_new_id_refuses_the_file_names_the_id_and_keeps_nothing(world):
+    out = world.apply(world.upload(META + "s9\tNO\t2009\n"))
+    assert not out.ok and out.written == []
+    error = out.verdicts[0].error
+    assert "'s9'" in error and "not ids of this session" in error and "upload it again" in error
+    assert world.orch.session_files(RECIPE) == {}, "the view still reads the earlier metadata"
+
+
+def test_an_id_only_the_earlier_metadata_held_cannot_leave_the_set(world):
+    without_s4 = "".join(line for line in META.splitlines(keepends=True) if not line.startswith("s4"))
+    (verdict,) = world.check(world.upload(without_s4))
+    assert not verdict.ok and "'s4'" in verdict.error and "missing from it" in verdict.error
+
+
+def test_an_id_of_the_data_the_file_does_not_describe_is_allowed_and_told_not_complete(world):
+    without_s3 = "".join(line for line in META.splitlines(keepends=True) if not line.startswith("s3"))
+    (verdict,) = world.check(world.upload(without_s3))
+    assert verdict.ok, verdict.error
+    assert len(verdict.warnings) == 1 and "'s3'" in verdict.warnings[0] and "NOT complete" in verdict.warnings[0]
+
+
+def test_repeated_ids_and_a_wrong_type_still_refuse_the_file(world):
+    (repeated,) = world.check(world.upload(META + "s1\tNO\t2001\n"))
+    assert not repeated.ok and "'s1'" in repeated.error
+    (wrong,) = world.check(world.upload(META, ds_id="A", name="A.tsv"))
+    assert not wrong.ok, "a file without the declared columns is refused by the ingestion's own read"
+    (wrong_type,) = world.check(world.upload("sample_id\tvalue\ns1\tabc\n", ds_id="A", name="A.tsv"))
+    assert not wrong_type.ok
+
+
+def test_new_main_data_in_the_same_apply_is_another_session_and_its_metadata_is_not_checked_against_this_one(world):
+    other_data = "sample_id\tvalue\ns7\t1\ns8\t2\n"
+    other_meta = "sample_id\tcountry\tyear\ns7\tNO\t2001\ns8\tSE\t2002\n"
+    verdicts = world.check(world.upload(other_data, ds_id="A", name="A.tsv"), world.upload(other_meta))
+    assert all(v.ok for v in verdicts), [v.error for v in verdicts]
+
+
+def test_the_rule_can_fail_check_id_set(world):
+    assert mu.check_id_set({"a", "b"}, {"a", "b", "c"}, {"a", "b", "c", "d"}).new == ("d",)
+    assert mu.check_id_set({"a", "b"}, {"a", "b", "c"}, {"a", "b"}).leaving == ("c",)
+    check = mu.check_id_set({"a", "b"}, {"a", "b", "c"}, {"a", "c"})
+    assert not check.refused and check.not_described == ("b",)
+
+
+# -- the steps applied again (D-0715) ---------------------------------------------------------------------------------------------------------------------------
+
+def _step(column: str, value, place: str, dtype: str = "String", op: str = "in"):
+    return make_audit_step("filter_row", {"column": column, "op": op, "value": value, "dtype": dtype, "na": "remove"}, f"keep {value}", place=place)
+
+
+def _trial(world, tmp_path):
+    base = PlaceAudit(world.orch, tmp_path / "tables", tmp_path / TRIAL_FOLDER / "measure_base")
+    return PlaceTrial(world.orch, base, tmp_path / TRIAL_FOLDER)
+
+
+def _reapply(world, tmp_path, nodes, version="m2"):
+    trial = _trial(world, tmp_path)
+    sha = hashlib.sha256(Path(files_now(world.orch, RECIPE)["metadata_schema"]["path"]).read_bytes()).hexdigest()
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return mu.reapply(nodes, mu.trial_try_step(trial, RECIPE), version=version, metadata_sha256=sha, now="2026-12-02T10:00:00+01:00"), sha
+    finally:
+        trial.discard()
+
+
+def test_after_an_update_each_step_is_re_measured_on_the_new_metadata(world, tmp_path):
+    keep_no = _step("country", ["NO"], "T1:AM")
+    first, _ = _reapply(world, tmp_path, [keep_no], version="m1")
+    assert first.outcomes[0].rows == (4, 2), "s1 and s3 are NO; s4 is a line the completion added to A (D-0572)"
+    out = world.apply(world.upload(META.replace("s2\tSE", "s2\tNO")))
+    assert out.ok
+    result, sha = _reapply(world, tmp_path, first.nodes)
+    (outcome,) = result.outcomes
+    assert outcome.state == mu.APPLIED_STATE and outcome.rows == (4, 3) and outcome.previous == (4, 2)
+    (node,) = result.nodes
+    assert node[mu.REMEASURED]["rows_after"] == 3 and node[mu.MEASURED_ON] == sha and mu.SET_ASIDE not in node
+    assert "removes 1 of 4 rows here (before the update it removes 2 of 4 rows)" in mu.card_lines(node)[0]
+
+
+def test_a_step_that_cannot_run_is_set_aside_not_applied_and_comes_back_when_the_metadata_is_fixed(world, tmp_path):
+    step_at_join = _step("country", ["NO"], "T1:AM")
+    step_at_a = _step("sample_id", ["s1", "s2"], "T1:A")
+    # the file is readable (year is declared as text) and the recipe's own cast of the year fails on it: the joined table cannot be built, so a step that needs it cannot run
+    assert world.apply(world.upload(META.replace("2002", "x"))).ok
+    result, _ = _reapply(world, tmp_path, [step_at_a, step_at_join])
+    assert {o.place: o.state for o in result.outcomes} == {"T1:A": mu.SET_ASIDE_STATE, "T1:AM": mu.SET_ASIDE_STATE}, "the plot reads AM, built from A"
+    aside = mu.set_aside_nodes(result.nodes)
+    assert len(aside) == 2 and aside[1][mu.SET_ASIDE]["metadata_version"] == "m2" and "polars_cast" in aside[1][mu.SET_ASIDE]["reason"]
+    assert place_nodes(result.nodes) == [], "a step set aside is never applied (the audit copy, the plots, the export)"
+    assert "SET ASIDE" in mu.card_lines(aside[0])[0] and any("SET ASIDE" in line for line in mu.result_lines(result))
+
+    assert world.apply(world.upload(META, name="meta_v3.tsv")).ok
+    again, _ = _reapply(world, tmp_path, result.nodes, version="m3")
+    assert {o.place: o.state for o in again.outcomes} == {"T1:A": mu.BACK_STATE, "T1:AM": mu.BACK_STATE}
+    assert not mu.set_aside_nodes(again.nodes) and len(place_nodes(again.nodes)) == 2
+
+
+def test_a_step_set_aside_is_not_under_the_steps_after_it():
+    """Pure: the step after a step that cannot run is tried WITHOUT it (it is not applied), and the order of the list is kept."""
+    seen = []
+
+    def try_step(applied, node):
+        seen.append((node["id"], [n["id"] for n in applied]))
+        return "it cannot run" if node["id"] == "b" else (5, 4)
+    nodes = [{"id": i, "place": "T1:A"} for i in "abc"]
+    result = mu.reapply(nodes, try_step, version="m2", metadata_sha256="h", now="t")
+    assert seen == [("a", []), ("b", ["a"]), ("c", ["a"])]
+    assert [n["id"] for n in result.nodes] == ["a", "b", "c"] and [o.state for o in result.outcomes] == ["applied", "set aside", "applied"]
+
+
+def test_needs_reapply_reads_the_hash_each_step_was_measured_on():
+    node = {"place": "T1:A", "id": "x", mu.MEASURED_ON: "abc"}
+    assert not mu.needs_reapply([node], "abc") and mu.needs_reapply([node], "def")
+    assert mu.needs_reapply([{"place": "T1:A", "id": "y"}], "abc"), "a step saved before S7 is applied again once"
+    assert not mu.needs_reapply([node], None), "a recipe with no metadata has nothing to apply again"
+    assert not mu.needs_reapply([], "abc")
+
+
+# -- the register and the Restore ---------------------------------------------------------------------------------------------------------------------------
+
+def _files(meta_sha, meta_path="meta.tsv"):
+    return {"A": {"path": "A.tsv", "sha256": "aaa"}, "metadata_schema": {"path": meta_path, "sha256": meta_sha}}
+
+
+def test_going_back_to_a_metadata_the_session_already_had_reuses_its_version():
+    reg = sr.new_register(RECIPE, "r1", _files("m-one"))
+    assert sr.note_metadata(reg, _files("m-two")) and reg["current_metadata_version"] == "m2"
+    assert sr.note_metadata(reg, _files("m-one")) and reg["current_metadata_version"] == "m1"
+    assert [v["id"] for v in reg["metadata_versions"]] == ["m1", "m2"], "the same bytes are the same version, not a third one"
+    assert reg["events"][-1]["kind"] == "metadata_update" and (reg["events"][-1]["from"], reg["events"][-1]["to"]) == ("m2", "m1")
+    assert not sr.note_metadata(reg, _files("m-one"))
+
+
+def test_a_save_records_the_metadata_it_was_made_on_and_restore_reads_that_version(tmp_path):
+    manager = SessionManager(tmp_path / "user")
+    reg = manager.ensure_register(RECIPE, "r1", _files("m-one"))
+    sid = reg["session_id"]
+    stored = {"original_name": "meta_v2.tsv", "sha256": "m-two", "store_path": "m-/m-two.tsv", "source": sr.SOURCE_UPLOADED}
+    manager.ensure_register(RECIPE, "r1", _files("m-two"), prefer=sid, intake={"metadata_schema": stored})
+    node = _step("country", ["NO"], "T1:A")
+    saved = manager.write_t3_ghost(session_id=sid, audit_steps=[node])
+    import json
+    ghost = json.loads(Path(saved).read_text())
+    assert (ghost["metadata_version"], ghost["metadata_sha256"]) == ("m2", "m-two")
+    # a reload: the view reads the recipe's own metadata again, the register goes back to m1
+    reg = manager.ensure_register(RECIPE, "r1", _files("m-one"), prefer=sid)
+    assert reg["current_metadata_version"] == "m1"
+    mapping = session_files_of_register(reg, manager.store_root, metadata_version=ghost["metadata_version"])
+    assert mapping["metadata_schema"].sha256 == "m-two", "Restore reads the metadata the save was made on"
+    assert "metadata_schema" not in session_files_of_register(reg, manager.store_root), "without a version: the current one (m1, read at the recipe's place)"

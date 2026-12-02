@@ -296,8 +296,8 @@ def current_metadata(register: dict) -> dict | None:
 
 def note_metadata(register: dict, files: Mapping, now: str | None = None, *, source: str | None = None, intake: Mapping | None = None) -> bool:
     """Record a change of the metadata file: when the metadata of `files` differs from the current version a new version and a `metadata_update` event are added (the session, its audits
-    and its steps stay: the metadata is the part that is updated, M723 to M726). Returns True when something was recorded. The rules of the update itself (ids checked again, steps applied again,
-    steps set aside) are slice S6 and are not here."""
+    and its steps stay: the metadata is the part that is updated, M723 to M726). Returns True when something was recorded. A metadata of the same bytes as a version the session already has
+    makes that version current again (S7). The rules of the update itself (the ids checked, the steps applied again, re-measured or set aside) are `app/modules/metadata_update.py` (S7)."""
     now = now or now_iso()
     cur = current_metadata(register)
     if METADATA_ID not in files:
@@ -309,8 +309,16 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None, *, sou
     if cur is not None and cur.get("sha256") == new["sha256"]:
         return False
     versions = register.setdefault("metadata_versions", [])
-    version_id = f"m{len(versions) + 1}"
-    versions.append(_metadata_record(version_id, new, now))
+    # S7: the same bytes are the same version. A view that reads a metadata the session already had (a reload reads the recipe's own file again, a Restore reads the copy of the
+    # version its save was made on) makes that version current again, with an event, instead of a new version of the same file (PROVISIONAL, the builder's).
+    known = next((v for v in versions if new["sha256"] and v.get("sha256") == new["sha256"]), None)
+    if known is not None:
+        if new.get("store_path") and not known.get("store_path"):
+            known["stored"], known["store_path"] = True, new["store_path"]
+        version_id = known["id"]
+    else:
+        version_id = f"m{len(versions) + 1}"
+        versions.append(_metadata_record(version_id, new, now))
     register["current_metadata_version"] = version_id
     add_event(register, "metadata_update", now, **{"from": cur.get("id") if cur else None, "to": version_id,
                                                   "old_sha256": cur.get("sha256") if cur else None, "new_sha256": new["sha256"]})

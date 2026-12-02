@@ -290,14 +290,20 @@ def save_data_refusal(register: dict, save: dict) -> str | None:
                   "delete this save file by hand (or the whole session), or restore from a copy of the session folder")
 
 
-def session_metadata_change(register: dict, current_files: dict | None) -> tuple[str, str] | None:
+def _metadata_record_of(register: dict, version: str | None) -> dict:
+    """The record of the metadata version `version` of a register (S7: the version a save was made on), else of the current version; {} when there is none."""
+    wanted = next((v for v in register.get("metadata_versions") or [] if version and v.get("id") == version), None)
+    return dict(wanted or sr.current_metadata(register) or {})
+
+
+def session_metadata_change(register: dict, current_files: dict | None, version: str | None = None) -> tuple[str, str] | None:
     """`(old, new)` short hashes of the metadata file when it differs between the register's current metadata version and the files now loaded, else None.
 
     `new` is "no metadata file" when the metadata is missing now; `old` likewise when the register has none. Used with `session_data_refusal`: when only the metadata differs the
     Restore goes on and the user is told (the recipe is run again, the audit steps are applied again; a step that cannot run on the new metadata is shown by the audit's own error, never
     dropped; the rules of the metadata update itself are slice S6).
     """
-    old = ((sr.current_metadata(register) or {}).get("sha256") or "")[:8] or "no metadata file"
+    old = (_metadata_record_of(register, version).get("sha256") or "")[:8] or "no metadata file"
     entry = (current_files or {}).get(METADATA_ID) or {}
     new = str(entry.get("sha256") or "")[:8] or "no metadata file"
     return (old, new) if old != new else None
@@ -323,11 +329,11 @@ def found_on_disk_notice(session_record: dict) -> str:
          "or keep working on this data in its own session"])
 
 
-def session_metadata_words(register: dict, current_files: dict | None) -> str | None:
+def session_metadata_words(register: dict, current_files: dict | None, version: str | None = None) -> str | None:
     """The metadata change of `session_metadata_change` in the user's words: the recorded file name and date, and the file now, the short hash after each (D-0724). None when it is the same file."""
-    if session_metadata_change(register, current_files) is None:
+    if session_metadata_change(register, current_files, version) is None:
         return None
-    old = sr.current_metadata(register) or {}
+    old = _metadata_record_of(register, version)
     new = sr.describe_files({METADATA_ID: current_files[METADATA_ID]})[METADATA_ID] if METADATA_ID in (current_files or {}) else None
     return f"file {sr.file_words(old) if old.get('sha256') else 'none recorded'}, now {sr.file_words(new) if new else 'no metadata file'}"
 
@@ -627,6 +633,9 @@ class SessionManager:
             "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
             "data_analysis_recipe_sha256": recipe_sha256 or register.get("data_analysis_recipe_sha256", ""),
             "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
+            # S7: the metadata version the steps of this save were applied and measured on (a Restore reads that version again); optional fields, the format number does not change
+            "metadata_version": register.get("current_metadata_version"),
+            "metadata_sha256": (sr.current_metadata(register) or {}).get("sha256"),
             "saved_at": _now_iso(),
             # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
             "schema_version": SESSION_FORMAT_VERSION,

@@ -476,6 +476,15 @@ class DataOrchestrator:
         own_ids = next(t.ids for t in read if t.table == mine.table)
         return complete_table(lf, mine, union_of(read), own_ids)
 
+    def ids_as_read(self, recipe_id: str) -> tuple[list[Participant], dict[str, TableIds]]:
+        """(the tables that take part in the completion of the ids, {table: its ids as read from the file this view reads now}) of a recipe: the set of ids of the session is read
+        from it (S7, D-0985: the ids of the main tables and of the metadata). ([], {}) when no table takes part. Raises what the read raises (it names the table)."""
+        recipe = load_data_analysis_recipe(self.recipe_file(recipe_id)).raw
+        parts = participants(recipe)
+        if not parts:
+            return [], {}
+        return parts, {t.table: t for t in self._read_ids(recipe_id, recipe, parts)}
+
     def id_report(self, recipe_id: str | None, recipe: dict) -> IdReport | None:
         """The three checks of the ids of a recipe (D-0581, D-0590): the tables as read, then the same tables as the build reads them (after the completion).
         None when no table takes part. Warnings only: nothing here refuses a recipe. Reads every table that takes part, twice."""

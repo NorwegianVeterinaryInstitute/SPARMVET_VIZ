@@ -35,6 +35,10 @@ Coordinator's answer (2026-12-02), from the architect's review of the code (`tmp
 - **Recommendation.** a.
 - **A fact only you know.** Does the app folder sit inside a synced folder (Insync, Google Drive)? That decides how much c could ever matter.
 
+@eve : a - right now yes it sits in a synced folder but the sync is not active. It will not be as such in deployement.
+
+Recorded (2026-12-02): D-0949. Closed. 
+
 ### 13. Does HOME reopen the last session by itself after a reload? (N-2; does not block the demo)
 - **What.** D-0849 (2026-11-30) option a: before the demo the user presses Restore after a reload, if there is time; option b: HOME reopens the last session by itself, after the demo. The session design page says this is not decided. The coordinator follows D-0849 (the later line) and will correct the page.
 - **Options.** a. Yes, as D-0849 says: option b after the demo. b. No: the user always presses Restore.
@@ -50,6 +54,10 @@ Coordinator's answer (2026-12-02):
 - Recommendation: b, with the offer of c. Question back: does she want the offer?
 
 In progress (2026-12-02): the coordinator's answer is above. Waiting for her. 
+
+@eve : b - simpler - and better.
+
+Recorded (2026-12-02): D-0950. Closed. 
 
 ### 14. Format of the tag of a joined table, for example "= A + B + meta" (N-3; does not block the demo)
 - **What.** A short tag shows what a joined table is made of (D-0813, after the demo: "yes would be nice"). Question: is this format fine?
@@ -71,6 +79,10 @@ In progress (2026-12-02): Data scientist and user viewpoints running. Nothing ch
 
 In progress (2026-12-02): decided as D-0946 (trimming spaces at the left and right, nothing more; the Test Lab script to be updated). It may touch D-0593 to D-0596 (HOME does no cleaning; trimming is the recipe's `strip`). Question back: do you mean that the recipe must be able to trim ids, as today with `strip`, or that the app always trims ids itself? Ids that differ by capitals are different ids, and the app says nothing today: please confirm.
 
+@eve: Correct we cannot modify but we can warn - so we verify we can also then verify the capital / vs non capital
+
+Recorded (2026-12-02): D-0951. Closed; task ID-CASE-WARNING-1.
+
 
 
 ### 18. Session format number after the copy of the recipe (not blocking)
@@ -80,7 +92,9 @@ In progress (2026-12-02): decided as D-0946 (trimming spaces at the left and rig
 - **What waits for it.** Nothing; the merge of `task/session-s6` goes on either way.
 - **Ledger checked.** D-0312, D-0721, D-0823 (the format number 8).
 
-@eve:
+@eve: here I think we have to review our app - if we want the old session to work and anyway to be able to work on old recipes that are included in a session, should we just not work directly from the session ? because the recipe is copied - in the active session, then all work in home can be done in that session, including the second copy for audit - Thus all import of sessions remain reusable as long as the app version is identical. So the list of recipes serve actually more as template than actual source of work ? please investigate if this is can be done.
+
+Recorded (2026-12-02): D-0953. A study is started; the answer will come back here.
 
 ### 19. A missing or damaged recipe copy at Restore (not blocking)
 - **What.** When the kept copy of a recipe is missing or damaged, Restore tells the user but does not refuse. Nothing depends on the copy yet, because the session still runs on the disk recipe (item 17).

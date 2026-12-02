@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from typing import Any, List, Optional, Tuple
 
+from app.modules.sidebar_open_panels import open_panels_after_redraw
 from utils import recipe_tiers
 
 TIER_NAMES = {"T1": "Tier 1", "T2": "Tier 2", "T3": "Tier 3 (the plot)"}      # PROVISIONAL
@@ -64,3 +65,16 @@ def recipe_lines(raw: dict, tier: str, table: Optional[str], plot_id: str) -> Li
     if tier == "T3" and plot_id:
         return [_line(s) for s in recipe_tiers.tier3_steps(raw, plot_id)]
     return []
+
+
+def tier_value(tier: str) -> str:
+    """The value of the accordion panel of a tier (its id on the page)."""
+    return f"audit_tier_{tier}"
+
+
+def tiers_open(shown: Tuple[str, ...], previous_existing: Optional[List[str]], user_open: Optional[List[str]]) -> List[str]:
+    """The tier panels to draw OPEN when the right panel is drawn again (D-0502 for the left panel, the same rule): a tier that was there at the last draw keeps what the user did with it (folded stays
+    folded); a tier that is new (another item shown has another set of tiers, or the first draw) opens. `previous_existing` is the panels of the last draw (None at the first), `user_open` the panels the
+    page says are open (None when it has not said yet). PROVISIONAL (D-0779 says one accordion per tier; it does not say which are open)."""
+    existing = [tier_value(t) for t in shown]
+    return open_panels_after_redraw(existing, existing, previous_existing, user_open)

@@ -5,8 +5,7 @@ has another name and which holds one more plot, `copy_only_plot`), and the app k
 the demo recipe as it is.
 
 What the test checks, in the browser: before the Restore the groups carry the names of the recipe on disk; after it the banner says the view runs on the kept copy, the first group has the
-name of the copy, the plot that only the copy has is mounted and draws (its slot was registered without a restart), and the notice says so; the button "Use the recipe on disk" brings the
-names of the disk back and the banner goes. (A session that needs a copy the app does not have is refused: `test_recipe_run_refused_browser.py`, a file of its own because two tests of one file share one app process and the second would find the session list of the first.)
+name of the copy, the plot that only the copy has is mounted and draws (its slot was registered without a restart), and the notice says so; the banner has no button back to the recipe on disk (D-0959). (A session that needs a copy the app does not have is refused: `test_recipe_run_refused_browser.py`, a file of its own because two tests of one file share one app process and the second would find the session list of the first.)
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_recipe_run_browser.py -q
 """
@@ -67,7 +66,7 @@ def _group_tabs(page: Page) -> list[str]:
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")
-def test_a_restored_session_runs_on_its_kept_copy_and_returns_to_the_recipe_on_disk(page: Page, shiny_app: ShinyAppProc, tmp_path):
+def test_a_restored_session_runs_on_its_kept_copy_with_no_way_back(page: Page, shiny_app: ShinyAppProc, tmp_path):
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
     sm = SessionManager(bootloader.get_location("user_data"))
@@ -105,11 +104,8 @@ def test_a_restored_session_runs_on_its_kept_copy_and_returns_to_the_recipe_on_d
         _wait_shiny(page)
         expect(page.locator("#plot_group_copy_only_plot img")).to_be_visible(timeout=60_000)
 
-        # back to the recipe on disk, by the user's own act
-        page.locator("#home_recipe_run_back").click()
-        _free(page, "back to the recipe on disk")
-        expect(page.locator("#home_recipe_run_words")).to_have_count(0, timeout=15_000)
-        page.wait_for_function("(g) => [...document.querySelectorAll('#home_groups_nav .nav-link')].every(e => !e.textContent.includes(g))", arg=COPY_GROUP, timeout=20_000)
-        assert any(DISK_GROUP in t for t in _group_tabs(page)), _group_tabs(page)
+        # no way back to the recipe on disk in this session (D-0959): the banner stays and has no button
+        expect(page.locator("#home_recipe_run_words")).to_be_visible()
+        assert page.locator("#recipe_run_banner_ui button").count() == 0 and page.locator("#home_recipe_run_back").count() == 0
     finally:
         shutil.rmtree(sm.root / key, ignore_errors=True)

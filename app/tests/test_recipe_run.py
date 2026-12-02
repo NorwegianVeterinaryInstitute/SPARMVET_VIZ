@@ -299,7 +299,7 @@ def test_the_export_says_which_recipe_the_figures_ran_on():
     assert "a" * 12 not in words
 
 
-def test_the_banner_button_returns_the_view_to_the_recipe_on_disk(monkeypatch):
+def test_the_banner_has_no_button_back_to_the_recipe_on_disk(monkeypatch):
     from app.handlers import recipe_run_handlers as handlers
     from app.tests.test_session_errors_visible import FakeInput
     functions = {}
@@ -313,13 +313,13 @@ def test_the_banner_button_returns_the_view_to_the_recipe_on_disk(monkeypatch):
     run = SimpleNamespace(sha256="b" * 64, disk_sha256="c" * 64, files=3, taken_at="2026-12-01T10:00:00", differs="changed: x.yaml", session_id="s1", recipe_id=DEMO, path=Path("/x/y.yaml"), ensure=lambda: Path("/x/y.yaml"))
     view.set_recipe_run(DEMO, run)
     version, trigger = reactive.Value(0), reactive.Value(0)
-    inp = FakeInput(recipe_run_back_to_disk=1, data_analysis_recipe_id=DEMO, sidebar_nav="Home")
+    inp = FakeInput(data_analysis_recipe_id=DEMO, sidebar_nav="Home")
     handlers.define_server(inp, lambda fn: fn, SimpleNamespace(), bootloader=SimpleNamespace(get_default_data_analysis_recipe=lambda: DEMO), orchestrator=view,
                            safe_input=lambda i, k, d: DEMO if k == "data_analysis_recipe_id" else ("Home" if k == "sidebar_nav" else d), recipe_run_version=version, data_refresh_trigger=trigger)
     with reactive.isolate():
         banner = str(functions["recipe_run_banner_ui"]())
-        assert "Running on a kept copy of the recipe" in banner and handlers.BACK_TEXT in banner and "changed: x.yaml" in banner
-        functions["_back_to_disk"]()
-        assert view.recipe_run(DEMO) is None and version.get() == 1 and trigger.get() == 1
-        assert "Running on a kept copy" not in str(functions["recipe_run_banner_ui"]())
-    assert notes and "recipe on disk again" in notes[0] and "check the audited tables" in notes[0]
+        assert "Running on a kept copy of the recipe" in banner and "changed: x.yaml" in banner
+        assert "Use the recipe on disk" not in banner and "recipe_run_back_to_disk" not in banner
+        assert not hasattr(handlers, "BACK_BUTTON_ID") and "_back_to_disk" not in functions
+        assert view.recipe_run(DEMO) is not None and version.get() == 0 and trigger.get() == 0
+    assert not notes

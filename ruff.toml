@@ -15,7 +15,3 @@ select = ["F821", "F402", "F403", "B017", "B023", "PLE2515"]
 [lint.per-file-ignores]
 # UNSURE, see register, remove when decided
 "app/tests/test_data_import_check.py" = ["B017"]
-# UNSURE, see register, remove when decided
-"app/tests/test_export_ready_button.py" = ["B017"]
-# UNSURE, see register, remove when decided
-"libs/viz_factory/tests/test_registry_audit_vs_plotnine.py" = ["B017"]

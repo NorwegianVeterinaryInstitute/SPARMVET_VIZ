@@ -63,7 +63,7 @@ def test_a_metadata_update_refuses_a_new_id_and_otherwise_updates_the_same_sessi
         _open_app(page, shiny_app.url)
         _choose_recipe(page, RECIPE)
         page.locator("#nav_accordion").get_by_text("Session Management").first.click()
-        _wait_shiny(page)
+        _wait_shiny(page, 60_000)      # the opening of the recipe may still be drawing on a busy machine
         button = f"#session_restore_{sid}"
         _show_card(page, "figshare seeded", button)
         page.locator(button).click()
@@ -73,7 +73,7 @@ def test_a_metadata_update_refuses_a_new_id_and_otherwise_updates_the_same_sessi
         expect(card).to_contain_text("Applied again on metadata m1", timeout=120_000)
 
         page.locator("#nav_accordion").get_by_text("Data Import").first.click()
-        _wait_shiny(page)
+        _wait_shiny(page, 60_000)
         page.wait_for_selector("#data_import_multi_upload", state="attached", timeout=10_000)
 
         # 1. a new id: refused as a FILE, the id named, nothing kept

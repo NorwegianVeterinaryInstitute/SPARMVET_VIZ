@@ -1115,3 +1115,4 @@ Recorded by the scribe from the review of the old questions (`tmpAI/reports/old-
 - D-0166 (quoting part only: the hook checks the quoted words of each number): lifted by D-0791.
 - D-0172 (multi-resistance: more than one distinct phenotype): replaced by D-0792 (2026-11-29).
 - D-0685 (the logs setting `locations.logs`, required for a shared deployment): replaced by D-0894 (2026-12-01).
+- D-0502 (the left panels start from the fixed list at a change of user space): replaced at a return to HOME by D-0938 (2026-12-02); a first visit of a space still opens the fixed list.

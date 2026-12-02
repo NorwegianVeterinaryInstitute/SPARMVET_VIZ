@@ -17,7 +17,12 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve: Explain pros and cons - if we deploy with an app eg in different countries on different time zones. One possible solution would be a "universal time" and give the user the correspondance eg +2 h -2h depending on its time zone ? 
 
-In progress: the coordinator answers her question on the pros and cons of the two forms (see the ledger, "Asked, not decided"); nothing changes yet, and D-0928 is reopened for discussion.
+Coordinator's answer (2026-12-02):
+- **Local time with offset (today, D-0928).** For: readable at the place where it was written. Against: the files cannot be sorted correctly as plain text when their offsets differ.
+- **Universal time (UTC, written with `Z`) in all files, shown on screen in the browser's own time zone with the offset written.** For: comparing and sorting give the same result in every country, and the time never shifts at daylight saving. Against: a raw file is harder to read by eye; showing the reader's own time needs a small browser script that tells the server the time zone.
+- **Options.** a. Keep D-0928 (local time with offset). b. Universal time in the files, local time on screen. c. Keep D-0928 now, decide b after the demo.
+- **Recommendation.** b. It would replace D-0928 in its form for the files; the screen shows the reader's time with its offset. Nothing changes before her answer.
+- **Ledger checked.** D-0928 (the one form of the app's times).
 
 ### 7. Test expected-error types (housekeeping)
 - **What.** Four tests whose expected error type is unsure: `app/tests/test_data_import_check.py` (one error type, `IngestionError`, recommended); `app/tests/test_export_ready_button.py` (narrow to the Playwright timeout, recommended); `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py`; `libs/viz_factory/src/viz_factory/scales/__init__.py` (import the module, recommended). Agent housekeeping: the build goes on with the recommendation.
@@ -25,7 +30,10 @@ In progress: the coordinator answers her question on the pros and cons of the tw
 
 @eve: yes : recommendations with pro and cons of the different choices, agent architect and data scientist.
 
-In progress: the coordinator runs the panels (architect and data scientist) for the pros and cons. The recommendations are DECIDED (D-0936). 
+Status (2026-12-02): the viewpoints are in `tmpAI/panel/q7_expected_errors/architect.md` and `scientist.md`. Sites 2 and 3 are merged (commit 5bdb1ed1); one site was already done. Site 1, the data-import test, waits for her choice: four of its seven damaged-file cases raise a raw Polars error (ComputeError) when the data is read, not the app's IngestionError with a tip. So "IngestionError only" cannot pass without a change in the engine (ADR-034).
+- **Options for site 1.** a. Wrap the engine's read errors now, then narrow the test. b. Now: each case expects the error type it raises today. After the demo: the engine wrap, then narrow the test.
+- **Recommendation.** b.
+- **Ledger checked.** D-0936 (the recommendations of this item are decided; the choice for the data-import test is not in the ledger). 
 
 ### 9. Which deployments load Blueprint (does not block the demo)
 - **What.** D-0848 (2026-11-30): Blueprint must stay visible and load, but it is not used to make recipes until it is designed. D-0884 (2026-11-30): the demo deployment loads neither Blueprint nor Test Lab. The ledger does not say which other deployments load Blueprint.
@@ -273,6 +281,55 @@ In progress: the coordinator runs the panels (architect and data scientist) for 
 
 @eve:
 
+### 38. Gallery picture fingerprints (blocks the Gallery info branch)
+- **What.** Each Gallery picture stores a fingerprint of its recipe file (`libs/viz_gallery/src/viz_gallery/picture_key.py:62-64`, D-0400). Adding the contact and the source link to the `info` block changes that fingerprint. The app then names all 34 examples "not current", although no picture changes.
+- **Options.** a. Rewrite the fingerprints now; the pixels stay identical. b. Leave `info` out of the fingerprint; the fingerprints are rewritten once. c. Accept the notice.
+- **Recommendation.** b.
+- **What waits for it.** The Gallery info branch `task/gallery-info` waits for this answer.
+- **Ledger checked.** D-0400 (the picture key), D-0937 (the Gallery info fields).
+
+@eve:
+
+### 39. The label "Method source" in the Gallery info (not blocking)
+- **What.** The Gallery info field "link to the source" holds the page each example took its method from. All examples use invented data, so the method page is the only source. The field is labelled "Method source".
+- **Options.** a. Yes, "Method source" is the meaning. b. Another label or meaning (name it).
+- **Recommendation.** a.
+- **Ledger checked.** D-0937 (the field list, option b).
+
+@eve:
+
+### 40. The right panel after a round trip (not blocking)
+- **What.** If she opens or closes the right panel by hand, should it stay that way after GALLERY and back to HOME? Today it follows the mode: closed in Exploration, open in Audit mode.
+- **Options.** a. Keep her choice after a round trip. b. Follow the mode, as built.
+- **Recommendation.** b, reasoned: the mode decides the panel today; a change needs her yes.
+- **Ledger checked.** D-0381, D-0385 (the panel follows the mode), D-0938 (return to HOME).
+
+@eve:
+
+### 41. The "Step to create" switch after she leaves Audit mode (not blocking)
+- **What.** Since the fix of item 37, the switch "Condition on rows" or "Drop columns" is remembered when she leaves Audit mode and comes back.
+- **Options.** a. Keep it remembered. b. Reset it at each entry into Audit mode. c. Keep it only for a round trip to another user space (GALLERY and back).
+- **Recommendation.** c.
+- **Ledger checked.** D-0672 (one kind at a time), D-0938 (return to HOME).
+
+@eve:
+
+### 42. A value typed in the add-row form after a round trip (not blocking)
+- **What.** A value typed in the Filters add-row form, and not yet added, is lost after a round trip to GALLERY. The column and the operator stay.
+- **Options.** a. Keep the typed value too. b. Keep as built (the value is lost).
+- **Recommendation.** a, the same rule as D-0938 (the previous open state comes back).
+- **Ledger checked.** D-0938.
+
+@eve:
+
+### 43. The growth limit "10 G" read as 10 sessions (not blocking)
+- **What.** In her answer to item 2, "10 G" was read as 10 sessions: the strong notice is above 10 sessions. D-0932 marks this reading PROVISIONAL.
+- **Options.** a. Yes, 10 sessions. b. No, another number (name it).
+- **Recommendation.** a.
+- **Ledger checked.** D-0932.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -324,4 +381,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-02, after D-0939: open questions 30 (items 1, 2, 3, 5, 6, 8 and 37 were answered on 2026-12-02 and moved to the answered index; items 4 and 7 are in progress; the other items are as before); before that the count was 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 939 (EVE 921, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-02, after D-0939 and the new items 38 to 43: open questions 36 (items 4, 7, 9 to 36 and 38 to 43; items 1, 2, 3, 5, 6, 8 and 37 were answered on 2026-12-02 and moved to the answered index; items 4 and 7 now carry the coordinator's answer and wait for her); before that the count was 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 939 (EVE 921, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

@@ -43,6 +43,8 @@ history. All current development is Claude Code.
 - **What's still manual:** scope and priority decisions, product direction, and — not yet done —
   a line-by-line human code review before this is treated as audited, production-ready software.
 
+**Want to report a problem, ask a question or contribute?** See [CONTRIBUTING.md](./CONTRIBUTING.md).
+
 ## 🚀 Core Philosophy
 
 1. **Strict Data Contracts (ADR-013)**: Data enters through an ingestion layer where it is immediately validated against a data analysis recipe.

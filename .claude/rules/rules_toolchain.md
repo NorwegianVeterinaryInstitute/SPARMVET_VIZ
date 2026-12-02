@@ -10,7 +10,7 @@ Checked on Fedora 43 on 2026-11-07. Versions are the ones that were used; the mi
 |---|---|---|---|
 | Python 3.14 in `./.venv` | The only interpreter (`rules_runtime_environment.md` section 1); never the system Python | `./.venv/bin/python ...` | everything |
 | `uv` 0.11 | Create the environment and install packages | `uv venv .venv --python 3.14`, then `uv pip install -e ".[test]"` | first setup |
-| `scripts/install_libs.sh` | Install every `libs/*` package as editable (no `sys.path` hacks, ADR-011/016) | `./scripts/install_libs.sh` once after cloning and after adding a lib | first setup |
+| `scripts/install_libs.sh` | Install every `libs/*` package that has a `pyproject.toml` as editable, with `uv` (no `sys.path` hacks, ADR-011/016) | `./scripts/install_libs.sh` once after cloning and after adding a lib | first setup |
 | `pytest` 9 | Headless tests | `PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests --ignore=... -q` (exact commands: `rules_verification_testing.md` section 8) | every change |
 | Playwright 1.5x with Chromium | Browser tests of the Shiny app (`qa` app features) and the retest walkthrough | `./.venv/bin/playwright install chromium` once; then the browser command of `rules_verification_testing.md` | UI changes |
 | `shiny` | Run the app | `PYTHONPATH=. SPARMVET_DEPLOYMENT=... SPARMVET_APP_FEATURES=... ./.venv/bin/shiny run app/src/main.py --port 8000` (variables: `docs/reference/environment_variables.qmd`) | running |

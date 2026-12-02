@@ -165,4 +165,4 @@ def test_old_gallery_bundle_is_renamed_and_then_named_for_the_format_conversion(
     migrate.run(ns)
     assert (b / "data_analysis_recipe.yaml").exists() and (b / "example_meta.md").exists()
     after = GalleryManager(str(tmp_path / "gal")).rebuild_index()
-    assert after["registry"] == {} and "convert_gallery_examples.py" in after["metadata"]["rejected"]["bar"][0]
+    assert after["registry"] == {} and "old gallery form" in after["metadata"]["rejected"]["bar"][0]

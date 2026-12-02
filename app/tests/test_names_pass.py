@@ -341,7 +341,7 @@ ON_PURPOSE = {
     "app/modules/renamed_keys.py", "libs/utils/src/utils/recipe_spec.yaml", "libs/utils/src/utils/engine_keys_migration.py",
     "libs/utils/src/utils/recipe_migration.py", "libs/utils/src/utils/contract_migration.py", "libs/utils/src/utils/strict_form_migration.py",
     "assets/scripts/migrate_display_names.py", "assets/scripts/migrate_recipe_engine_keys.py", "assets/scripts/migrate_recipe_format.py",
-    "assets/scripts/convert_gallery_examples.py", "app/modules/app_features_validator.py",
+    "app/modules/app_features_validator.py",
 }
 
 
@@ -404,7 +404,7 @@ def test_no_code_reads_or_writes_a_removed_name():
     allowed = {"title-case fallback": {"libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py",
                                        "libs/test_lab/src/test_lab/bootstrapper.py", "libs/test_lab/src/test_lab/scaffolder.py",
                                        "assets/scripts/create_data_analysis_recipe.py", "assets/scripts/SF_create_data_analysis_recipe.py",
-                                       "assets/scripts/convert_gallery_examples.py", "libs/utils/src/utils/recipe_factory.py"}}
+                                       "libs/utils/src/utils/recipe_factory.py"}}
     bad = []
     for p in list((REPO / "app").rglob("*.py")) + list((REPO / "libs").rglob("*.py")) + list((REPO / "assets/scripts").glob("*.py")):
         rel = _rel(p)

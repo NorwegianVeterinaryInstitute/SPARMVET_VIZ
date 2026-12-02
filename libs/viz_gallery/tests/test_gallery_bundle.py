@@ -226,12 +226,12 @@ def test_an_example_whose_id_is_not_its_folder_is_rejected(tmp_path):
     assert any("[GP04]" in reason for reason in rejected["renamed"])
 
 
-def test_an_example_in_the_old_form_is_rejected_and_the_message_names_the_conversion(tmp_path):
+def test_an_example_in_the_old_form_is_rejected_and_the_message_says_it_is_not_converted(tmp_path):
     folder = _write_example(tmp_path, "old_one")
     (folder / RECIPE).write_text("info: {name: Old}\ndata_path: example_data.tsv\nplots: {old_one: {mapping: {}, layers: []}}\n")
     rejected = GalleryManager(str(tmp_path)).check_examples().rejected
     assert rejected == {"old_one": [rejected["old_one"][0]]}
-    assert "convert_gallery_examples.py --only old_one --apply" in rejected["old_one"][0]
+    assert "old gallery form" in rejected["old_one"][0] and "no longer converts" in rejected["old_one"][0]
 
 
 def test_a_folder_without_recipe_and_a_folder_with_the_old_file_names_are_rejected_with_a_reason(tmp_path):

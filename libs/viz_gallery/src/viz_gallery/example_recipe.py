@@ -1,21 +1,20 @@
 # engine: python-polars (builds a gallery example recipe and reads its data with Polars)
 """A gallery example written as a standard recipe (format 1): build it, write it as text, generate its data contract.
 
-A gallery example is a standard recipe with one schema, one group and one plot (spec section 9, D1). Two writers need
-the same form: `GalleryManager.submit_example` (a new example) and `assets/scripts/convert_gallery_examples.py` (the
-examples of the old compact form). Both call this module, so there is one form.
+A gallery example is a standard recipe with one schema, one group and one plot (spec section 9, D1). The writer
+`GalleryManager.submit_example` (a new example) calls this module, so there is one form.
 
 The data contract (`data_contract`) is generated from the example's own data file: the columns, the Polars type of
 each, and the texts that often mean "missing" where they really occur. It is a proposal that a person reviews; the
 notes it returns say what to look at.
 
-Consumed by: gallery_manager.py, assets/scripts/convert_gallery_examples.py. No Shiny import.
+Consumed by: gallery_manager.py. No Shiny import.
 If deleted: no gallery example can be written in the standard form.
 
 # @deps
 # provides: function:example_recipe, function:dump_example, function:data_contract, function:data_summary, function:plot_summary, constant:SCHEMA_ID, constant:GROUP_ID, constant:DATA_FILE
 # consumes: libs/utils/src/utils/recipe_check.py (spec), libs/utils/src/utils/recipe_migration.py (SANITISER_TEXTS), libs/utils/src/utils/polars_types.py
-# consumed_by: libs/viz_gallery/src/viz_gallery/gallery_manager.py, assets/scripts/convert_gallery_examples.py
+# consumed_by: libs/viz_gallery/src/viz_gallery/gallery_manager.py
 # doc: .claude/design/recipe_format_spec.md (section 9; D1, D2, D7)
 # @end_deps
 """

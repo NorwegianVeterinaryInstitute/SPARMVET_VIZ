@@ -45,7 +45,7 @@ def _deployment(tmp_path: Path, recipes_dir: str, **extra) -> tuple[Path, Path]:
     body = {
         "deployment_type": "filesystem",
         "default_app_features": "qa",
-        "locations": {"raw_data": "assets/test_data/", "data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
+        "locations": {"raw_data": "testing/data/", "data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
         **extra,
     }
     path = tmp_path / "dep.yaml"
@@ -98,7 +98,7 @@ def _tables_built(user: Path) -> list[Path]:
 
 
 def test_selector_visible_and_nothing_named_starts_with_no_recipe_and_builds_nothing(page: Page, tmp_path):
-    dep, user = _deployment(tmp_path, "config/data_analysis_recipes/pipelines/")
+    dep, user = _deployment(tmp_path, "testing/recipes/")
     with _App(dep, tmp_path) as app:
         page.goto(app.url)
         _open_recipes_panel(page)
@@ -119,7 +119,7 @@ def test_selector_visible_and_nothing_named_starts_with_no_recipe_and_builds_not
 
 
 def test_a_recipe_named_by_the_run_opens_first_and_the_empty_choice_is_still_in_the_selector(page: Page, tmp_path):
-    dep, user = _deployment(tmp_path, "config/data_analysis_recipes/pipelines/")
+    dep, user = _deployment(tmp_path, "testing/recipes/")
     with _App(dep, tmp_path, SPARMVET_DATA_ANALYSIS_RECIPE="1_test_data_ST22_dummy") as app:
         page.goto(app.url)
         _open_recipes_panel(page)
@@ -151,7 +151,7 @@ def test_a_recipe_without_its_data_names_the_missing_file_and_opens_only_when_th
             expect(waiting).to_contain_text("is not there")
             expect(waiting).not_to_contain_text("by itself")
             assert _tables_built(user) == []
-            shutil.copy(REPO / "assets" / "test_data" / "tiny" / "A.tsv", data)            # the data appears: no poll, nothing happens by itself
+            shutil.copy(REPO / "testing" / "data" / "tiny" / "A.tsv", data)            # the data appears: no poll, nothing happens by itself
             time.sleep(6)
             expect(page.locator("#home_recipe_waiting_data")).to_be_visible()
             assert _tables_built(user) == []

@@ -40,10 +40,10 @@ from app.tests.test_shiny_smoke import _navigate_to_phenotype_plot, _wait_shiny
 
 REPO = Path(__file__).resolve().parents[2]
 PID = "phenotype_genome_length_fragmentation"
-RECIPES = REPO / "config/data_analysis_recipes/pipelines"
+RECIPES = REPO / "testing/recipes"
 PLOT_FILE_IN_RECIPES = Path("1_test_data_ST22_dummy/plots/phenotype_genome_length_dotplot.yaml")
 WRITTEN = 'position: "jitter", random_state: 0}'     # the shipped plot writes its seed (item 3 of SEED-HOLDS-1)
-LOCAL = "config/deployment/local/local.yaml"
+LOCAL = "testing/deployments/local.yaml"
 PIPELINE = "testing/deployments/pipeline_test.yaml"
 
 

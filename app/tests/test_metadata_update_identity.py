@@ -30,7 +30,7 @@ from app.tests.test_metadata_update import META, World
 
 ROOT = Path(__file__).resolve().parents[2]
 DEMO = "1_test_data_ST22_dummy"
-DEMO_META = ROOT / "assets" / "test_data" / DEMO / "test_metadata_20260307_105756.tsv"
+DEMO_META = ROOT / "testing" / "data" / DEMO / "test_metadata_20260307_105756.tsv"
 QA_TABLES = ["QA_aggregated_no_key", "QA_year_types"]
 
 
@@ -43,7 +43,7 @@ def _fresh_cache():
 
 @pytest.fixture
 def demo(tmp_path):
-    orch = DataOrchestrator(ROOT / "config" / "data_analysis_recipes" / "pipelines", ROOT / "assets" / "test_data")
+    orch = DataOrchestrator(ROOT / "testing" / "recipes", ROOT / "testing" / "data")
     return orch
 
 

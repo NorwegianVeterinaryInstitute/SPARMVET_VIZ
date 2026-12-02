@@ -268,7 +268,7 @@ def render_report(violations: list[dict], project_root: Path) -> str:
         "- `ADR-053` — No app features name string comparisons in runtime code",
         "- `.claude/rules/rules_runtime_environment.md §1` — venv enforcement",
         "- `.claude/rules/rules_app_features_flags.md §Anti-Pattern` — is_enabled() pattern",
-        "- `config/deployment/local/local.yaml` — reference for allowed location keys",
+        "- `testing/deployments/local.yaml` — reference for allowed location keys",
     ]
 
     return "\n".join(lines)

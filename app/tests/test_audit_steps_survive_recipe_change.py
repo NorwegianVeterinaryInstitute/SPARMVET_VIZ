@@ -39,7 +39,7 @@ REASON = "survive-test: remove one sequence type"
 @pytest.fixture(scope="module")
 def expected(tmp_path_factory):
     from app.modules.orchestrator import DataOrchestrator
-    orch = DataOrchestrator(ROOT / "config" / "data_analysis_recipes" / "pipelines", ROOT / "assets" / "test_data")
+    orch = DataOrchestrator(ROOT / "testing" / "recipes", ROOT / "testing" / "data")
     where = tmp_path_factory.mktemp("survive")
     a = orch.materialize_tier1(A, "MLST", where / "a_MLST.parquet").collect()
     b = orch.materialize_tier1(B, "MLST", where / "b_MLST.parquet").collect()

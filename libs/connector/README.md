@@ -58,13 +58,13 @@ The `Bootloader (app/src/bootloader.py)` calls `get_connector()` automatically �
 
 ## Deployment Integration
 
-The active dev deployment is at `config/deployment/local/local.yaml`. See `docs/workflows/connector.qmd` for the full ADR-048 schema reference.
+The active dev deployment is at `testing/deployments/local.yaml`. See `docs/workflows/connector.qmd` for the full ADR-048 schema reference.
 
 Deployment resolution order (first match wins):
 1. `SPARMVET_DEPLOYMENT` env var
 2. `~/.sparmvet/deployment.yaml`
 3. `/etc/sparmvet/deployment.yaml`
-4. `config/deployment/local/local.yaml` ← dev fallback
+4. `testing/deployments/local.yaml` ← dev fallback
 
 ## IRIDA Token
 

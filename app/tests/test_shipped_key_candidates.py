@@ -8,7 +8,7 @@ from utils import action_names
 from utils.recipe_graph import key_candidate_sources, key_candidates_for
 from utils.recipe_loader import load_recipe
 
-DEMO = Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DEMO = Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 
 
 @pytest.fixture(scope="module")

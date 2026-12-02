@@ -77,7 +77,7 @@ The flagship gallery entry is the **Phase 9 Triple-Source Integration**, which p
 ### Data analysis recipe
 
 ```yaml
-{{< include ../../config/data_analysis_recipes/pipelines/figshare_integration/wrangling/figshare_triple_join_steps.yaml >}}
+{{< include ../../testing/recipes/figshare_integration/wrangling/figshare_triple_join_steps.yaml >}}
 ```
 
 This is the exact `steps` fragment `!include`-d by the join block in `figshare_integration.yaml` —

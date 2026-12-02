@@ -15,7 +15,7 @@ from app.modules.renamed_keys import (REMOVED_DEPLOYMENT_KEYS, RENAMED_BANNER_KE
 from app.src.bootloader import Bootloader
 
 REPO = Path(__file__).resolve().parents[2]
-DEMO = REPO / "config" / "deployment" / "demo" / "202612_demo_deployment.yaml"
+DEMO = REPO / "testing" / "deployments" / "202612_demo_deployment.yaml"
 LOCATIONS = {"raw_data", "data_analysis_recipes", "user_data", "gallery"}
 
 
@@ -32,7 +32,7 @@ def _config(path=DEMO):
 
 def _known_top_level_keys():
     keys = set()
-    for path in (REPO / "config" / "deployment").glob("*/*.yaml"):
+    for path in [*(REPO / "config" / "deployment").glob("*/*.yaml"), *(REPO / "testing" / "deployments").glob("*.yaml")]:
         if path != DEMO:
             keys |= set(yaml.safe_load(path.read_text()) or {})
     keys.add("app_features_override")        # read by the bootloader (the flags a deployment locks); the demo locks Blueprint and Test Lab off
@@ -76,7 +76,7 @@ def test_it_names_no_default_recipe_and_its_app_features_exist():
 def test_its_recipe_folder_is_the_shipped_one():
     folder = REPO / _config()["locations"]["data_analysis_recipes"]
     assert folder.is_dir()
-    assert folder == REPO / "config" / "data_analysis_recipes" / "pipelines"  # every recipe there is checked by test_every_recipe_follows_the_spec.py
+    assert folder == REPO / "testing" / "recipes"  # every recipe there is checked by test_every_recipe_follows_the_spec.py
 
 
 def test_it_starts_with_no_default_recipe_and_opens_none_until_the_user_chooses(tmp_path, monkeypatch):
@@ -95,16 +95,16 @@ def test_a_recipe_without_its_data_is_listed_and_its_missing_files_are_named_wit
     """D-0760, D-0764: the demo deployment holds a recipe whose data is uploaded during the demo; it must be selectable, not unlisted."""
     recipes = tmp_path / "recipes"
     recipes.mkdir()
-    source = REPO / "config" / "data_analysis_recipes" / "pipelines"
+    source = REPO / "testing" / "recipes"
     for item in source.glob("1_test_data_ST22_dummy*"):
         if item.is_dir():
             import shutil
             shutil.copytree(item, recipes / item.name)
         else:
-            (recipes / item.name).write_text(item.read_text().replace("assets/test_data", "NO_SUCH_PLACE/data"))
+            (recipes / item.name).write_text(item.read_text().replace("testing/data", "NO_SUCH_PLACE/data"))
     for item in recipes.rglob("*.yaml"):
-        item.write_text(item.read_text().replace("assets/test_data", "NO_SUCH_PLACE/data"))
-    text = DEMO.read_text().replace('"config/data_analysis_recipes/pipelines/"', f'"{recipes}/"')
+        item.write_text(item.read_text().replace("testing/data", "NO_SUCH_PLACE/data"))
+    text = DEMO.read_text().replace('"testing/recipes/"', f'"{recipes}/"')
     copy, _ = _copy_with_temp_places(tmp_path, text)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
     b = Bootloader()

@@ -266,7 +266,7 @@ def test_an_unset_variable_in_a_path_stops_the_app(tmp_path, monkeypatch, capsys
 
 def test_branding_comes_from_the_deployment(tmp_path, monkeypatch):
     dep, _ = _deployment(tmp_path, **{"default_app_features": "qa",
-                                      "branding": {"theme_css": "assets/demo/web_demo.css",
+                                      "branding": {"theme_css": "testing/branding/web_demo.css",
                                                    "banner": {"ui_label": "Hello"}}})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()

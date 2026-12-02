@@ -2,8 +2,8 @@
 
 The copy is `zz_gate_gap_stage` in a work folder of its own under `tmpAI/gate_stage/<unique name>/` (recipes, data, cache and
 user data, and a deployment file that points at them); the app is started on that deployment. No tracked folder is written, so
-a test that lists `assets/test_data` or `config/` in parallel never sees it. The folder is removed at the end.
-One exception, forced by the app: Blueprint lists its recipes from `config/data_analysis_recipes/pipelines` of the working
+a test that lists `testing/data` or `config/` in parallel never sees it. The folder is removed at the end.
+One exception, forced by the app: Blueprint lists its recipes from `testing/recipes` of the working
 folder and ignores the deployment's recipes location, so a test that drives Blueprint (`blueprint=True`) must put the staged
 RECIPE there; only its recipe files go there (its data, cache and user data stay in the work folder) and they are removed at the end.
 Its `info.ui_label` is unique, so a test can see whether anything of the recipe is still on the page.
@@ -24,8 +24,8 @@ import yaml
 from app.tests.subprocess_env import app_command, app_env
 
 REPO = Path(__file__).resolve().parents[2]
-PIPELINES = REPO / "config" / "data_analysis_recipes" / "pipelines"
-TEST_DATA = REPO / "assets" / "test_data"
+PIPELINES = REPO / "testing" / "recipes"
+TEST_DATA = REPO / "testing" / "data"
 
 
 def shipped_recipe_raw(recipe_id: str = "1_test_data_ST22_dummy") -> dict:
@@ -71,14 +71,14 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
     shutil.copytree(TEST_DATA / SOURCE, data / STAGE)
     rel_data = "./" + os.path.relpath(data, REPO)
     text = (PIPELINES / f"{SOURCE}.yaml").read_text()
-    text = text.replace(f"./assets/test_data/{SOURCE}/", f"{rel_data}/{STAGE}/")
+    text = text.replace(f"./testing/data/{SOURCE}/", f"{rel_data}/{STAGE}/")
     text = text.replace(f"{SOURCE}/", f"{STAGE}/")
     text = text.replace(f"id: {SOURCE}", f"id: {STAGE}", 1).replace(f"ui_label: {LABEL_OF_SOURCE}", f"ui_label: {LABEL}", 1)
     (recipes / f"{STAGE}.yaml").write_text(text)
     if not blueprint:
         # a second, healthy recipe: when the open one is dropped by the gate, HOME shows another (the shipped folder has many)
         shutil.copytree(PIPELINES / SOURCE, recipes / OTHER)
-        other = (PIPELINES / f"{SOURCE}.yaml").read_text().replace(f"./assets/test_data/{SOURCE}/", f"{rel_data}/{STAGE}/")
+        other = (PIPELINES / f"{SOURCE}.yaml").read_text().replace(f"./testing/data/{SOURCE}/", f"{rel_data}/{STAGE}/")
         other = other.replace(f"{SOURCE}/", f"{OTHER}/").replace(f"id: {SOURCE}", f"id: {OTHER}", 1)
         (recipes / f"{OTHER}.yaml").write_text(other)
     FRAGMENT = recipes / STAGE / "wrangling" / "MLST_wrangling.yaml"

@@ -24,10 +24,10 @@ from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.orchestrator import DataOrchestrator
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+PIPELINES = ROOT / "testing" / "recipes"
 RID = "1_test_data_ST22_dummy"
-VF_FILE = ROOT / "assets" / "test_data" / "2_VIGAS-P_ST22_dummy" / "test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
-WHITELIST = ROOT / "assets" / "ref_data" / "Virulence_genes_APEC" / "Virulence_genes_APEC.tsv"
+VF_FILE = ROOT / "testing" / "data" / "1_test_data_ST22_dummy" / "test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
+WHITELIST = ROOT / "testing" / "data" / "1_test_data_ST22_dummy" / "Virulence_genes_APEC" / "Virulence_genes_APEC.tsv"
 RAW = "virulence_finder_virulencegenes_proteinname"
 
 
@@ -55,7 +55,7 @@ def build(recipes_dir: Path, plots=("virulence_bar",), tables=()):
     with contextlib.redirect_stdout(io.StringIO()):
         work = recipes_dir.parent / "built"
         work.mkdir(exist_ok=True)
-        o = DataOrchestrator(recipes_dir, ROOT / "assets" / "test_data")
+        o = DataOrchestrator(recipes_dir, ROOT / "testing" / "data")
         keys = o.compute_data_analysis_recipe_keys(RID)
         for p in plots:
             out[p] = o.materialize_tier3(RID, p, work, keys=keys).collect()
@@ -113,11 +113,11 @@ def edited_copy(tmp_path: Path, edit) -> Path:
     data = tmp_path / "VirulenceFinder_edited.tsv"
     frame.write_csv(data, separator="\t")
     text = (recipes / f"{RID}.yaml").read_text()
-    old = "./assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
+    old = "./testing/data/1_test_data_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
     assert old in text
-    for other in ("./assets/", "./config/"):
+    for other in ("./assets/", "./config/", "./testing/"):
         text = text.replace(f"path: {other}", f"path: {ROOT}/{other[2:]}")
-    text = text.replace(f"path: {ROOT}/assets/test_data/2_VIGAS-P_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv", f"path: {data}")
+    text = text.replace(f"path: {ROOT}/testing/data/1_test_data_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv", f"path: {data}")
     (recipes / f"{RID}.yaml").write_text(text)
     return recipes
 

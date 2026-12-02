@@ -7,7 +7,7 @@ from app.tests.equality.engine_black_box import EngineResult, run_engine
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-SHIPPED_DATA = ROOT / "assets/test_data/1_test_data_ST22_dummy"
+SHIPPED_DATA = ROOT / "testing/data/1_test_data_ST22_dummy"
 FILE_NAMES = {
     "metadata": "test_metadata_20260307_105756.tsv",
     "amr": "test_data_ResFinder_20260307_105756.tsv",
@@ -17,7 +17,7 @@ RECIPE = "1_test_data_ST22_dummy"
 
 # name -> (recipes folder, recipe id, data folder, the recipe's `null_values`)
 SCENARIOS = {
-    "clean": (ROOT / "config/data_analysis_recipes/pipelines", RECIPE, SHIPPED_DATA, []),
+    "clean": (ROOT / "testing/recipes", RECIPE, SHIPPED_DATA, []),
     "dirty": (HERE / "recipes", f"{RECIPE}_dirty", HERE / "data/dirty", [""]),
     "emptied": (HERE / "recipes", f"{RECIPE}_emptied", HERE / "data/emptied", [""]),
     "dirty_no_null_text": (HERE / "recipes", f"{RECIPE}_dirty_no_null_text", HERE / "data/dirty", []),

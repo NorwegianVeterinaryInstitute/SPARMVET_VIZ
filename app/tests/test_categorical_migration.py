@@ -30,19 +30,18 @@ from utils.config_loader import ConfigManager  # noqa: E402
 from viz_factory.viz_factory import VizFactory  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES = ROOT / "config" / "data_analysis_recipes"
-RAW = ROOT / "assets" / "test_data"
+PIPELINES = ROOT / "testing" / "recipes"
+RETEST = PIPELINES / "retest"
+RAW = ROOT / "testing" / "data"
 GOLDEN = ROOT / "app" / "tests" / "golden"
 COUNTS_BEFORE = json.loads((GOLDEN / "categorical_counts_before.json").read_text())
 CONTENT_BEFORE = json.loads((GOLDEN / "categorical_content_before.json").read_text())["recipes"]
-SUBDIR = {"complex_template": "templates", "retest_tier2": "retest", "retest_top_n_other": "retest"}
+SUBDIR = {"retest_tier2": "retest", "retest_top_n_other": "retest"}
 
 # Every `Categorical` that a shipped recipe may still declare: (file name, field), with the reason.
 ALLOWED_CATEGORICAL = {
     ("fg_phenotypes_input_fields.yaml", "breakpoint"): "the documented Categorical example (Eve, 2026-11-15)",
     ("Stress_Source_input_fields.yaml", "collection_date"): "date: waits for Eve's answer (list Q5)",
-    ("e_coli.yaml", "collection_date"): "date: waits for Eve's answer (list Q5)",
-    ("audit.yaml", "submission_date"): "date: waits for Eve's answer (list Q5)",
 }
 
 
@@ -56,8 +55,10 @@ def _load_script():
 gb = _load_script()
 
 
-def _recipes_dir(recipe_id, base=RECIPES):
-    return base / SUBDIR.get(recipe_id, "pipelines")
+def _recipes_dir(recipe_id, base=None):
+    if base is not None:
+        return base / "pipelines"      # a copy made by a test keeps its own folder name
+    return {"retest": RETEST}.get(SUBDIR.get(recipe_id), PIPELINES)
 
 
 # The plots whose recorded counts are those of the table the plot DRAWS, its tier 3 (the Tier 2 of its target plus its own tier-3 steps); the other plots are recorded at their Tier 2, as they were before.
@@ -65,7 +66,7 @@ def _recipes_dir(recipe_id, base=RECIPES):
 PLOTS_RECORDED_AT_TIER_3 = {("1_test_data_ST22_dummy", "virulence_bar")}
 
 
-def _render(recipe_id, plot_id, base=RECIPES):
+def _render(recipe_id, plot_id, base=None):
     """The plotted table and the drawn figure of one plot."""
     clear_data_analysis_recipe_cache()
     rdir = _recipes_dir(recipe_id, base)
@@ -173,7 +174,7 @@ CONTENT_CHANGED_BY_THE_COMPLETION = {
 
 def test_every_table_has_the_content_it_had_before():
     """Rows, column names and the content hash of T1, T2 and every plotted table; the type text is not compared. The tables the completion of the ids changed are listed, no more."""
-    found = gb.build(RECIPES / "pipelines", RAW, sorted(CONTENT_BEFORE), True)["recipes"]
+    found = gb.build(PIPELINES, RAW, sorted(CONTENT_BEFORE), True)["recipes"]
     problems = []
     for recipe_id, kinds in CONTENT_BEFORE.items():
         for kind, tables in kinds.items():
@@ -187,7 +188,7 @@ def test_every_table_has_the_content_it_had_before():
 
 # -- (3) the Enum --------------------------------------------------------------------------
 
-FG = RECIPES / "pipelines" / "figshare_integration" / "input_fields" / "fg_phenotypes_input_fields.yaml"
+FG = PIPELINES / "figshare_integration" / "input_fields" / "fg_phenotypes_input_fields.yaml"
 
 
 def test_the_enum_order_is_written_in_the_recipe():
@@ -206,7 +207,7 @@ def test_the_enum_order_is_the_order_of_the_plot_legend_and_levels():
 def _figshare_copy_with_categories(categories, tmp_path):
     pipelines = tmp_path / "pipelines"
     pipelines.mkdir()
-    src = RECIPES / "pipelines"
+    src = PIPELINES
     shutil.copy(src / "figshare_integration.yaml", pipelines)
     shutil.copytree(src / "figshare_integration", pipelines / "figshare_integration")
     path = pipelines / "figshare_integration" / "input_fields" / FG.name
@@ -248,10 +249,10 @@ def _declared_types(raw):
 
 def _join_pairs():
     pairs = []
-    for sub, rid in [("pipelines", r.stem) for r in sorted((RECIPES / "pipelines").glob("*.yaml"))] + [("retest", r.stem) for r in sorted((RECIPES / "retest").glob("*.yaml"))]:
+    for folder, rid in [(PIPELINES, r.stem) for r in sorted(PIPELINES.glob("*.yaml"))] + [(RETEST, r.stem) for r in sorted(RETEST.glob("*.yaml"))]:
         try:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                raw = ConfigManager(str(RECIPES / sub / f"{rid}.yaml")).raw_config
+                raw = ConfigManager(str(folder / f"{rid}.yaml")).raw_config
         except BaseException:  # noqa: BLE001 - a recipe that is broken on purpose
             continue
         types = _declared_types(raw)
@@ -284,7 +285,7 @@ def test_no_join_key_changes_type_on_one_side_only():
 
 def test_the_stress_value_is_numeric_downstream():
     clear_data_analysis_recipe_cache()
-    rdir = RECIPES / "pipelines"
+    rdir = PIPELINES
     work = Path(tempfile.mkdtemp(prefix="catmig_"))
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -302,7 +303,7 @@ def test_the_stress_value_is_numeric_downstream():
 
 def _declared_categoricals():
     found, lower = [], []
-    roots = [ROOT / "config", ROOT / "assets", ROOT / "app" / "tests" / "equality" / "recipes"]
+    roots = [ROOT / "config", ROOT / "testing", ROOT / "assets", ROOT / "app" / "tests" / "equality" / "recipes"]
     for root in roots:
         for path in root.rglob("*.yaml"):
             for lineno, line in enumerate(path.read_text().splitlines(), 1):

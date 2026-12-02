@@ -9,7 +9,7 @@ What it reads: every `*.yaml` file directly inside each folder (sub-folders hold
 A file that cannot be read as YAML is named and counted as a problem: the check never skips a file silently.
 
 Examples:
-  ./.venv/bin/python assets/scripts/check_recipe_ids.py config/data_analysis_recipes/pipelines config/data_analysis_recipes/retest
+  ./.venv/bin/python assets/scripts/check_recipe_ids.py testing/recipes testing/recipes/retest
   ./.venv/bin/python assets/scripts/check_recipe_ids.py my_recipes/ --quiet
 
 Exit code: 0 when every id is unique, 1 when an id is used by more than one file or a file cannot be read, 2 for a wrong argument.

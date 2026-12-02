@@ -24,7 +24,7 @@ from app.modules.orchestrator import DataOrchestrator
 from utils.recipe_factory import minimal_recipe, minimal_schema, write_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-DEMO = ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DEMO = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 COLUMNS = {"sample_id": "String", "year": "Int64"}
 
 

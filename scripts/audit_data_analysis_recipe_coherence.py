@@ -27,7 +27,7 @@ any Python code from the data analysis recipe or transformer library.
 Usage:
   .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py
   .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --output .claude/logs/audits/audit_data_analysis_recipe_coherence_2026-05-14.md
-  .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --data-analysis-recipe config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml
+  .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --data-analysis-recipe testing/recipes/1_test_data_ST22_dummy.yaml
   .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --skip-tsv       # skip TSV column checks (faster)
   .venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --skip-join      # skip join key symmetry
 """
@@ -564,7 +564,7 @@ def main() -> int:
     print("Scanning registered component names ...", file=sys.stderr)
     registered_components = _extract_registered_names(viz_factory_dir, "register_plot_component")
 
-    data_analysis_recipes_dir = project_root / "config" / "data_analysis_recipes" / "pipelines"
+    data_analysis_recipes_dir = project_root / "testing" / "recipes"
     if args.data_analysis_recipe:
         data_analysis_recipe_paths = [project_root / args.data_analysis_recipe]
     else:

@@ -674,8 +674,8 @@ def test_the_inputs_changed_check_still_sees_a_recipe_edited_while_a_table_is_bu
 # The shipped recipes that have their test data: a copy with no step is the original
 # =====================================================================================================================
 
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
-RAW_DATA = ROOT / "assets" / "test_data"
+PIPELINES = ROOT / "testing" / "recipes"
+RAW_DATA = ROOT / "testing" / "data"
 BASELINE = json.loads((ROOT / "app" / "tests" / "golden" / "baseline.json").read_text())["recipes"]
 
 

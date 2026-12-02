@@ -19,7 +19,7 @@ from app.modules.orchestrator import DataOrchestrator
 from utils.config_loader import ConfigManager
 from viz_factory.viz_factory import VizFactory
 
-RAW_DATA = Path("assets/test_data")
+RAW_DATA = Path("testing/data")
 
 
 @dataclass

@@ -86,9 +86,9 @@ a deliberate configuration, not a typo to ignore).
 1. `SPARMVET_DEPLOYMENT` env var — not set
 2. `~/.sparmvet/deployment.yaml` — not found
 3. `/etc/sparmvet/deployment.yaml` — not found
-4. `config/deployment/local/local.yaml` — not found
+4. `testing/deployments/local.yaml` — not found
 
-**Fix:** Create a deployment at `config/deployment/local/local.yaml`
+**Fix:** Create a deployment at `testing/deployments/local.yaml`
 (copy `local.yaml.example` if available), or set `SPARMVET_DEPLOYMENT` to an
 absolute path to your deployment file.
 
@@ -107,8 +107,8 @@ race condition or a relative-path ambiguity when the app is started from a
 non-repository-root directory.
 
 **Fix:** Ensure the deployment file exists at the resolved path.
-For local dev: copy `config/deployment/local/local.yaml.example` to
-`config/deployment/local/local.yaml` and fill in the `locations:` paths.
+For local dev: copy `testing/deployments/local.yaml.example` to
+`testing/deployments/local.yaml` and fill in the `locations:` paths.
 
 **Source:** `app/src/bootloader.py → _load_deployment_config()`.
 
@@ -141,12 +141,12 @@ The four required keys are: `raw_data`, `data_analysis_recipes`,
 
 **Fix:** Add the missing keys to the `locations:` block in your deployment.
 Paths may be absolute or relative to `project_root` (if set).
-Reference: `config/deployment/local/local.yaml`.
+Reference: `testing/deployments/local.yaml`.
 
 ```yaml
 locations:
   raw_data: data/raw
-  data_analysis_recipes: config/data_analysis_recipes/pipelines
+  data_analysis_recipes: testing/recipes
   user_data: data/sessions
   gallery: assets/gallery_data
 ```
@@ -188,7 +188,7 @@ This wraps any exception raised during `connector.fetch_data()` or
 export SPARMVET_APP_FEATURES=developer
 
 # Option B — deployment
-echo "default_app_features: developer" >> config/deployment/local/local.yaml
+echo "default_app_features: developer" >> testing/deployments/local.yaml
 ```
 
 Valid app features IDs: `pipeline-static`, `pipeline-exploration-simple`,
@@ -511,7 +511,7 @@ irida:
 
 **Fix:** Verify the data analysis recipe path set in the deployment (`default_data_analysis_recipe`
 key) or the data analysis recipe selector dropdown. Data analysis recipes live under
-`config/data_analysis_recipes/pipelines/`.
+`testing/recipes/`.
 
 **Source:** `libs/utils/src/utils/config_loader.py → ConfigManager.__init__()` — ADR-041.
 
@@ -555,7 +555,7 @@ A high-complexity data analysis recipe `main.yaml` must mirror its fragments in 
 directory at the same level:
 
 ```
-config/data_analysis_recipes/pipelines/
+testing/recipes/
   my_data_analysis_recipe.yaml
   my_data_analysis_recipe/
     input_fields/

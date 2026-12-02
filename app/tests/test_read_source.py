@@ -21,8 +21,8 @@ from utils.errors import DataAnalysisRecipeError, IngestionError
 from utils.recipe_graph import RecipeGraphError, build_graph, source_tables_of_plot, source_tables_of_table
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
-RAW = ROOT / "assets" / "test_data"
+RECIPES = ROOT / "testing" / "recipes"
+RAW = ROOT / "testing" / "data"
 
 
 @pytest.fixture(autouse=True)

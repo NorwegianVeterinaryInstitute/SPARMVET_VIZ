@@ -16,7 +16,7 @@ from app.tests.test_data_analysis_recipe_load_gate import _deployment
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
 
 REPO = Path(__file__).resolve().parents[2]
-TINY = REPO / "assets" / "test_data" / "tiny" / "A.tsv"
+TINY = REPO / "testing" / "data" / "tiny" / "A.tsv"
 
 
 @pytest.fixture(autouse=True)

@@ -105,7 +105,7 @@ See `workspace_standard.md §5-B` for the format for YAML and Markdown files.
 
 ### `audit_data_analysis_recipe_integrity.py` — Data analysis recipe Structure Integrity
 
-Runs every pipeline data analysis recipe in `config/data_analysis_recipes/pipelines/` through `debug_assembler.py`. A data analysis recipe passes if the assembler exits `0`. Assembler scratch artifacts are written to `tmpAI/audit_data_analysis_recipe_integrity/` (agent scratch, not for user review).
+Runs every pipeline data analysis recipe in `testing/recipes/` through `debug_assembler.py`. A data analysis recipe passes if the assembler exits `0`. Assembler scratch artifacts are written to `tmpAI/audit_data_analysis_recipe_integrity/` (agent scratch, not for user review).
 
 ```bash
 # Check all data analysis recipes
@@ -113,7 +113,7 @@ Runs every pipeline data analysis recipe in `config/data_analysis_recipes/pipeli
 
 # Check a single data analysis recipe
 .venv/bin/python scripts/audit_data_analysis_recipe_integrity.py \
-    --data-analysis-recipe config/data_analysis_recipes/pipelines/my_data_analysis_recipe.yaml
+    --data-analysis-recipe testing/recipes/my_data_analysis_recipe.yaml
 
 # Write report
 .venv/bin/python scripts/audit_data_analysis_recipe_integrity.py \

@@ -41,6 +41,6 @@ PYTHONPATH=. .venv/bin/python libs/ingestion/tests/ingestion_integrity_suite.py 
 
 ```bash
 PYTHONPATH=. .venv/bin/python libs/ingestion/tests/debug_ingestor.py \
-  --yaml config/data_analysis_recipes/pipelines/<data analysis recipe>.yaml \
+  --yaml testing/recipes/<data analysis recipe>.yaml \
   --data <path to the folder containing the raw TSV files>
 ```

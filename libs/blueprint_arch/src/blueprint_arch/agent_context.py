@@ -197,7 +197,7 @@ _TOOL_CALL_PROTOCOL = textwrap.dedent("""\
     {
       "tool": "propose_data_analysis_recipe_diff",
       "arguments": {
-        "target": "config/data_analysis_recipes/pipelines/my_pipeline.yaml",
+        "target": "testing/recipes/my_pipeline.yaml",
         "operations": [
           {"op": "add", "path": "/data_schemas/amr_results/tier1/steps/-",
            "value": {"action": "modif_filter", "column": "identity", "op": "ge", "value": 90, "na": "remove"}}

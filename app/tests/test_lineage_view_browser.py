@@ -37,7 +37,7 @@ def _lineage_counts():
     """(nodes drawn, independent graphs) of the demo recipe, from the lineage library with no plan book: derived, not written by hand (RECIPES-CONSOLIDATE-ST22)."""
     from utils.lineage_data import lineage_of
     from utils.recipe_loader import load_recipe
-    raw, problems = load_recipe(Path(__file__).resolve().parents[2] / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml")
+    raw, problems = load_recipe(Path(__file__).resolve().parents[2] / "testing/recipes/1_test_data_ST22_dummy.yaml")
     assert raw is not None and not problems, problems
     lineage = lineage_of(raw)
     return len(lineage.nodes) + len(lineage.sources) + sum(n.kind == "T3" for n in lineage.nodes), len(lineage.components)      # the lineage nodes, a source file for each original table but the metadata, a figure for each plot

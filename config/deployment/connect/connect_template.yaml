@@ -11,7 +11,7 @@
 #   1. SPARMVET_DEPLOYMENT env var  ← recommended for Connect
 #   2. ~/.sparmvet/deployment.yaml
 #   3. /etc/sparmvet/deployment.yaml
-#   4. config/deployment/local/local.yaml  (dev fallback only)
+#   4. testing/deployments/local.yaml  (dev fallback only)
 #
 # On Connect set:
 #   SPARMVET_DEPLOYMENT=/connect/content/<app-guid>/connect.yaml

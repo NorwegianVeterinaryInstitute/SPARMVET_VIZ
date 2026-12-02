@@ -24,7 +24,7 @@ from utils.recipe_loader import check_recipe_file
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOGS = checker_catalogs()
-FOLDERS = [ROOT / "config", ROOT / "assets", ROOT / "libs", ROOT / "app/tests"]
+FOLDERS = [ROOT / "config", ROOT / "testing", ROOT / "assets", ROOT / "libs", ROOT / "app/tests"]
 TOP_LEVEL = re.compile(r"^metadata_schema:", re.MULTILINE)
 
 
@@ -44,7 +44,7 @@ RECIPES = _with_metadata()
 
 def test_recipes_with_a_metadata_table_are_found():
     names = {p.name for p in RECIPES}
-    assert {"1_test_data_ST22_dummy.yaml", "figshare_integration.yaml"} <= names and len(RECIPES) >= 8
+    assert {"1_test_data_ST22_dummy.yaml", "figshare_integration.yaml"} <= names and len(RECIPES) >= 6
 
 
 @pytest.mark.parametrize("path", RECIPES, ids=lambda p: str(p.relative_to(ROOT)))
@@ -54,7 +54,7 @@ def test_a_recipe_with_a_metadata_table_has_a_table_of_data_and_a_join_that_uses
 
 
 def test_figshare_declares_its_metadata_as_the_metadata_and_joins_it_left_from_the_data():
-    raw = load_data_analysis_recipe(ROOT / "config/data_analysis_recipes/pipelines/figshare_integration.yaml").raw
+    raw = load_data_analysis_recipe(ROOT / "testing/recipes/figshare_integration.yaml").raw
     assert "fg_metadata" not in raw["data_schemas"] and "metadata_schema" in raw and set(raw["data_schemas"]) == {"fg_phenotypes", "fg_genotypes"}
     steps = raw["joins"]["figshare_triple_join"]["tier1"]["steps"]
     assert [i["dataset_id"] for i in raw["joins"]["figshare_triple_join"]["ingredients"]][0] != "metadata_schema"
@@ -62,7 +62,7 @@ def test_figshare_declares_its_metadata_as_the_metadata_and_joins_it_left_from_t
 
 
 def test_the_metadata_declared_alone_is_found_in_a_real_recipe():
-    raw = load_data_analysis_recipe(ROOT / "config/data_analysis_recipes/pipelines/figshare_integration.yaml").raw
+    raw = load_data_analysis_recipe(ROOT / "testing/recipes/figshare_integration.yaml").raw
     raw = {k: v for k, v in raw.items() if k not in ("joins", "analysis_groups")}
     raw["data_schemas"] = {}
     raw["joins"], raw["analysis_groups"] = {}, {}

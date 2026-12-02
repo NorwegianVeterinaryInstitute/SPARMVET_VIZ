@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def test_mapper():
-    data_analysis_recipe_path = "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
+    data_analysis_recipe_path = "testing/recipes/1_test_data_ST22_dummy.yaml"
     print(f"Testing BlueprintMapper with: {data_analysis_recipe_path}")
 
     if not Path(data_analysis_recipe_path).exists():

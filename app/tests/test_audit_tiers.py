@@ -19,7 +19,7 @@ from app.modules.cache_keys import load_data_analysis_recipe
 
 @pytest.fixture(scope="module")
 def raw():
-    return load_data_analysis_recipe(Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml").raw
+    return load_data_analysis_recipe(Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").raw
 
 
 def test_a_table_shown_at_tier_1_has_its_tier_1_only_and_at_tier_2_the_tiers_1_and_2():

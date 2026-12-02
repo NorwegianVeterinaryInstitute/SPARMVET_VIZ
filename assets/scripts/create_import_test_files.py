@@ -11,7 +11,7 @@ Usage:
     ./.venv/bin/python assets/scripts/create_import_test_files.py
     ./.venv/bin/python assets/scripts/create_import_test_files.py --output-dir tmp/import_tests
 
-Defaults: --source-dir assets/test_data/1_test_data_ST22_dummy, --output-dir assets/test_uploads
+Defaults: --source-dir testing/data/1_test_data_ST22_dummy, --output-dir assets/test_uploads
 (a folder outside the data folder, so the engine's data discovery never picks these files up).
 See assets/test_uploads/README.md for what each file should do in the app.
 """
@@ -68,7 +68,7 @@ def build(source_dir: Path, output_dir: Path) -> list[Path]:
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source-dir", type=Path, default=Path("assets/test_data/1_test_data_ST22_dummy"),
+    parser.add_argument("--source-dir", type=Path, default=Path("testing/data/1_test_data_ST22_dummy"),
                         help="folder with the shipped FastP and Bracken test data (default: %(default)s)")
     parser.add_argument("--output-dir", type=Path, default=Path("assets/test_uploads"),
                         help="folder to write the upload test files to (default: %(default)s)")

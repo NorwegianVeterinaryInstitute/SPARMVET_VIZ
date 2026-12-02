@@ -27,8 +27,8 @@ from pathlib import Path
 
 import polars as pl
 
-DEFAULT_RECIPES_DIR = "config/data_analysis_recipes/pipelines"
-DEFAULT_RAW_DATA = "assets/test_data"
+DEFAULT_RECIPES_DIR = "testing/recipes"
+DEFAULT_RAW_DATA = "testing/data"
 SECTION_KEYS = ("t1", "t2", "plots")
 
 

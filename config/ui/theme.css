@@ -604,7 +604,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
  * markdown content rendered inside it lives here.
  *
  * To customise per-deployment without touching this file, create a CSS file that
- * @imports theme.css and overrides these rules — exactly like assets/demo/demo_vetinst.css
+ * @imports theme.css and overrides these rules — exactly like testing/branding/demo_vetinst.css
  * does for the banner/app features.  Point the app features file's theme_css key at your file.
  *
  * Selectors

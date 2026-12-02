@@ -50,7 +50,7 @@ body:
     id: features
     attributes:
       label: App features and deployment
-      description: For example `qa` and `config/deployment/local/local.yaml`. These are the values of `SPARMVET_APP_FEATURES` and `SPARMVET_DEPLOYMENT` if you set them.
+      description: For example `qa` and `testing/deployments/local.yaml`. These are the values of `SPARMVET_APP_FEATURES` and `SPARMVET_DEPLOYMENT` if you set them.
   - type: input
     id: version
     attributes:

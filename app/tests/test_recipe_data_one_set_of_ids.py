@@ -33,7 +33,7 @@ from utils.config_loader import ConfigManager
 csv.field_size_limit(sys.maxsize)
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPE_DIRS = ["pipelines", "retest", "templates"]
+RECIPE_DIRS = ["", "retest"]
 NO_ID = {"", "-", '""'}
 
 # The table that holds the samples of a recipe, when it is not `metadata_schema`.
@@ -54,7 +54,7 @@ UNIQUE_BY = {
 }
 
 EXPECTED_CHECKED = {
-    "1_test_data_ST22_dummy", "figshare_integration", "complex_template",
+    "1_test_data_ST22_dummy", "figshare_integration",
 }
 
 
@@ -150,7 +150,7 @@ def _load(recipe_file):
 def _shipped_recipes_with_several_id_tables():
     checked = {}
     for sub in RECIPE_DIRS:
-        for recipe_file in sorted((ROOT / "config" / "data_analysis_recipes" / sub).glob("*.yaml")):
+        for recipe_file in sorted((ROOT / "testing" / "recipes" / sub).glob("*.yaml")):
             try:
                 raw = _load(recipe_file)
             except BaseException:  # noqa: BLE001 - a recipe that is broken on purpose is not a sample data set
@@ -178,7 +178,7 @@ def test_every_table_of_a_recipe_uses_ids_of_the_one_common_set(recipe_id):
 
 def test_the_shipped_demo_folder_is_one_consistent_set():
     """The data folder of the demo recipe, read here without the recipe: the ResFinder, PlasmidFinder and MLST files hold only ids of the demo metadata."""
-    demo = ROOT / "assets" / "test_data" / "1_test_data_ST22_dummy"
+    demo = ROOT / "testing" / "data" / "1_test_data_ST22_dummy"
     tables = {
         "metadata_schema": (next(demo.glob("*_metadata_*.tsv")), "sample_id"),
         "MLST": (next(demo.glob("*MLST_results*.tsv")), "sample_id"),
@@ -193,14 +193,14 @@ def test_the_shipped_demo_folder_is_one_consistent_set():
 # --- the checker can fail ---------------------------------------------------------------------------------
 
 def _demo_copy(tmp_path):
-    demo = ROOT / "assets" / "test_data" / "1_test_data_ST22_dummy"
+    demo = ROOT / "testing" / "data" / "1_test_data_ST22_dummy"
     for f in demo.glob("*.tsv"):
         shutil.copy(f, tmp_path / f.name)
     return {f.name: tmp_path / f.name for f in tmp_path.glob("*.tsv")}
 
 
 def _demo_problems(redirect):
-    raw = _load(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml")
+    raw = _load(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml")
     return problems_of("1_test_data_ST22_dummy", tables_of(raw, redirect=redirect), "metadata_schema")
 
 
@@ -248,4 +248,4 @@ def test_an_unreadable_set_table_is_reported_not_skipped():
 
 def test_no_exception_is_declared_since_the_left_join_lesson_was_deleted():
     assert ALLOWED_OUTSIDE == {}
-    assert problems_of("complex_template", CHECKED["complex_template"], "metadata_schema", allowed_outside={}) == []
+    assert problems_of("figshare_integration", CHECKED["figshare_integration"], "metadata_schema", allowed_outside={}) == []

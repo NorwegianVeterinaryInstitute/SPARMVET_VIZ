@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 SHIPPED = sorted(
-    glob.glob(str(ROOT / "config" / "data_analysis_recipes" / "*" / "*.yaml"))
+    glob.glob(str(ROOT / "testing" / "recipes" / "*.yaml")) + glob.glob(str(ROOT / "testing" / "recipes" / "retest" / "*.yaml"))
     + glob.glob(str(ROOT / "assets" / "gallery_data" / "*" / "data_analysis_recipe.yaml"))
     + glob.glob(str(ROOT / "app" / "tests" / "equality" / "recipes" / "*.yaml")))
 

@@ -26,7 +26,7 @@ from pathlib import Path
 import yaml
 
 RECIPE_ID = "1_test_data_ST22_dummy"
-SOURCE_DIR = "assets/test_data/1_test_data_ST22_dummy"
+SOURCE_DIR = "testing/data/1_test_data_ST22_dummy"
 FILES = {
     "metadata": "test_metadata_20260307_105756.tsv",
     "amr": "test_data_ResFinder_20260307_105756.tsv",
@@ -239,7 +239,7 @@ def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_
     The shipped recipe says `null_values: []` (no text is missing). A missing cell in a number column cannot be read without a null text, so most staged recipes say that the
     empty text is a missing value (after the strip). Everything else is the shipped recipe: the `completion` blocks, the steps of every table, join and plot (fragments written in)."""
     from utils.recipe_loader import load_recipe
-    shipped = repo / "config/data_analysis_recipes/pipelines" / f"{RECIPE_ID}.yaml"
+    shipped = repo / "testing/recipes" / f"{RECIPE_ID}.yaml"
     raw, problems = load_recipe(shipped)
     assert raw is not None and not problems, problems
     rel_data = (out_dir / "data" / data_folder).relative_to(repo).as_posix()

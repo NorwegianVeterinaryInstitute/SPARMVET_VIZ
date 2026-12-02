@@ -18,8 +18,8 @@ from transformer.data_wrangler import DataWrangler
 from utils.recipe_factory import minimal_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-RETEST = ROOT / "config" / "data_analysis_recipes" / "retest"
-RAW = ROOT / "assets" / "test_data"
+RETEST = ROOT / "testing" / "recipes" / "retest"
+RAW = ROOT / "testing" / "data"
 
 STEP = {"action": "polars_drop_nulls", "subset": ["value"]}
 

@@ -10,7 +10,7 @@
 #   Level 1: SPARMVET_DEPLOYMENT env var       — Galaxy XML, IRIDA, Docker Compose, systemd
 #   Level 2: ~/.sparmvet/deployment.yaml        — local PC (scientist/admin places once)
 #   Level 3: /etc/sparmvet/deployment.yaml      — institutional server (sysadmin places at deploy)
-#   Level 4: config/deployment/local/local.yaml — developer repo fallback
+#   Level 4: testing/deployments/local.yaml — developer repo fallback
 #
 # Connector lifecycle (ADR-048 §5, Option B):
 #   After deployment load, the appropriate connector is instantiated via get_connector().
@@ -59,7 +59,7 @@ _RESOLUTION_LEVEL_LABELS = {
     1: "SPARMVET_DEPLOYMENT env var",
     2: "~/.sparmvet/deployment.yaml (user-level)",
     3: "/etc/sparmvet/deployment.yaml (system-level)",
-    4: "config/deployment/local/local.yaml (dev fallback)",
+    4: "testing/deployments/local.yaml (dev fallback)",
 }
 
 
@@ -72,7 +72,7 @@ class Bootloader:
         1. SPARMVET_DEPLOYMENT env var  — explicit path; used by Galaxy/IRIDA/Docker
         2. ~/.sparmvet/deployment.yaml  — user-level; local PC without env var
         3. /etc/sparmvet/deployment.yaml — system-level; admin-placed on server
-        4. config/deployment/local/local.yaml — repo dev fallback
+        4. testing/deployments/local.yaml — repo dev fallback
 
     See project_conventions.md §"Deployment Resolution" for full details.
     """
@@ -318,7 +318,7 @@ class Bootloader:
             1. SPARMVET_DEPLOYMENT env var  — Galaxy XML, IRIDA container launch, Docker Compose, systemd
             2. ~/.sparmvet/deployment.yaml  — local PC (scientist or admin places this once at setup)
             3. /etc/sparmvet/deployment.yaml — institutional server (sysadmin places at deploy time)
-            4. config/deployment/local/local.yaml — developer running from repo root
+            4. testing/deployments/local.yaml — developer running from repo root
         """
         # Level 1: explicit env var — fail hard if set but missing (misconfiguration, not "not found")
         env_deployment = os.environ.get("SPARMVET_DEPLOYMENT")
@@ -353,7 +353,7 @@ class Bootloader:
             return system_deployment, 3
 
         # Level 4: dev repo fallback
-        dev_fallback = Path("config/deployment/local/local.yaml")
+        dev_fallback = Path("testing/deployments/local.yaml")
         if dev_fallback.exists():
             return dev_fallback, 4
 
@@ -367,8 +367,8 @@ class Bootloader:
                 f"(4) {dev_fallback} (not found)"
             ),
             fix=(
-                "Create a deployment at config/deployment/local/local.yaml "
-                "(copy from config/deployment/local/local.yaml.example if available), "
+                "Create a deployment at testing/deployments/local.yaml "
+                "(copy from testing/deployments/local.yaml.example if available), "
                 "or set SPARMVET_DEPLOYMENT to an absolute path to your deployment file."
             ),
             who="operator",
@@ -424,7 +424,7 @@ class Bootloader:
                 fix=(
                     f"Add the missing keys to the 'locations:' block in {self.deployment_path}. "
                     f"Required keys: raw_data, data_analysis_recipes, user_data, gallery. "
-                    f"See config/deployment/local/local.yaml for reference values."
+                    f"See testing/deployments/local.yaml for reference values."
                 ),
                 who="operator",
                 reference=_BOOT_REF,
@@ -811,8 +811,8 @@ class Bootloader:
                 location=str(self.deployment_path),
                 fix=(
                     "Ensure the deployment file exists at the resolved path. "
-                    "For local dev: copy config/deployment/local/local.yaml.example "
-                    "to config/deployment/local/local.yaml and fill in the location paths."
+                    "For local dev: copy testing/deployments/local.yaml.example "
+                    "to testing/deployments/local.yaml and fill in the location paths."
                 ),
                 who="operator",
                 reference=_BOOT_REF,

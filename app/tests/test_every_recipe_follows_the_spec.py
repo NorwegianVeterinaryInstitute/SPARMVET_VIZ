@@ -1,4 +1,4 @@
-"""One test walks every recipe that ships (pipelines, retest, templates, the folders the deployments name, the
+"""One test walks every recipe that ships (testing/recipes and its retest folder, the folders the deployments name, the
 Gallery examples) against the checker. The rules are read from the one place the checker uses; this file holds no copy of them.
 
 What it guarantees: a recipe, fragment or Gallery example added to any recipe folder is checked without anyone editing this
@@ -30,12 +30,13 @@ from utils.recipe_check import check_recipe_set
 from utils.recipe_loader import check_recipe_file, load_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES_ROOT = ROOT / "config" / "data_analysis_recipes"
-DEPLOYMENTS = ROOT / "config" / "deployment"
+RECIPES_ROOT = ROOT / "testing" / "recipes"
+# the deployment files that ship: the templates and the Posit Connect one, and the testing ones (local, demo, retest, pipeline_test)
+DEPLOYMENTS = (ROOT / "config" / "deployment", ROOT / "testing" / "deployments")
 GALLERY = ROOT / "assets" / "gallery_data"
 GALLERY_RECIPE = "data_analysis_recipe.yaml"
 # The raw data folder of the development deployment: the folder the data check reads for recipes no deployment names.
-DEFAULT_RAW = ROOT / yaml.safe_load((DEPLOYMENTS / "local" / "local.yaml").read_text())["locations"]["raw_data"]
+DEFAULT_RAW = ROOT / yaml.safe_load((ROOT / "testing" / "deployments" / "local.yaml").read_text())["locations"]["raw_data"]
 
 CHECKS = ("not_empty", "recipe_check", "validate", "data_check")
 
@@ -56,7 +57,7 @@ def rel(path: Path) -> str:
 
 # -- discovery: nothing here names a recipe, a folder or a rule of the checker ---------------------------------------------
 
-def deployment_recipe_folders(deployments: Path = DEPLOYMENTS):
+def deployment_recipe_folders(deployments: tuple = DEPLOYMENTS):
     """(folders that exist, deployment files whose folder is a documented placeholder).
 
     The folder is read the way the connector reads it: `locations.data_analysis_recipes`, under `project_root` when the path is
@@ -64,7 +65,7 @@ def deployment_recipe_folders(deployments: Path = DEPLOYMENTS):
     (it contains PLACEHOLDER or starts with PATH_TO, as the two template deployments write it); any other missing folder is
     returned in `missing` and fails the test."""
     found, placeholders, missing = [], [], []
-    for deployment in sorted(deployments.rglob("*.yaml")):
+    for deployment in sorted(p for folder in deployments for p in folder.rglob("*.yaml")):
         data = yaml.safe_load(deployment.read_text()) or {}
         name = (data.get("locations") or {}).get("data_analysis_recipes")
         if not name:
@@ -82,9 +83,9 @@ def deployment_recipe_folders(deployments: Path = DEPLOYMENTS):
     return found, placeholders, missing
 
 
-def recipe_folders(recipes_root: Path = RECIPES_ROOT, deployments: Path = DEPLOYMENTS):
+def recipe_folders(recipes_root: Path = RECIPES_ROOT, deployments: tuple = DEPLOYMENTS):
     """Every folder that holds recipes: each folder directly in the recipes folder (the folder itself when it holds recipes), and each folder a deployment names."""
-    folders = {d.resolve() for d in recipes_root.iterdir() if d.is_dir()}
+    folders = {d.resolve() for d in recipes_root.iterdir() if d.is_dir() and find_data_analysis_recipes(d)}
     if find_data_analysis_recipes(recipes_root):
         folders.add(recipes_root.resolve())
     folders |= {folder for _, folder in deployment_recipe_folders(deployments)[0]}
@@ -218,7 +219,7 @@ def test_a_plot_id_is_unique_over_the_recipes_of_a_deployment_folder(folder):
 
 def test_a_plot_id_is_unique_over_every_recipe_folder_shipped_together():
     """A recipe copied from one folder into another (a template into a deployment) must not clash: all the folders under the recipes folder are checked as one set."""
-    errors = set_check_problems([p for folder in sorted(d for d in RECIPES_ROOT.iterdir() if d.is_dir()) for p in find_data_analysis_recipes(folder)])
+    errors = set_check_problems([p for folder in sorted(d for d in [RECIPES_ROOT, *RECIPES_ROOT.iterdir()] if d.is_dir()) for p in find_data_analysis_recipes(folder)])
     assert errors == [], "\n".join(errors)
 
 
@@ -298,7 +299,7 @@ def test_beeswarm_sina_is_accepted_and_listed():
 
 def _copy_pipelines(tmp_path: Path) -> Path:
     work = tmp_path / "pipelines"
-    shutil.copytree(ROOT / "config/data_analysis_recipes/pipelines", work)
+    shutil.copytree(ROOT / "testing/recipes", work)
     return work
 
 

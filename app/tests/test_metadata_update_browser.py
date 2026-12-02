@@ -106,7 +106,7 @@ def test_a_metadata_update_refuses_a_new_id_and_otherwise_updates_the_same_sessi
 
 
 DEMO = "1_test_data_ST22_dummy"
-DEMO_META = REPO / "assets" / "test_data" / DEMO / "test_metadata_20260307_105756.tsv"
+DEMO_META = REPO / "testing" / "data" / DEMO / "test_metadata_20260307_105756.tsv"
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="the upload controls only exist for interactive app features files")

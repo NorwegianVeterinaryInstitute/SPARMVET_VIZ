@@ -17,7 +17,7 @@ from utils.config_loader import ConfigManager
 from viz_factory.plot_config_resolver import _VALID_PLOT_DEFAULTS_KEYS, unknown_spec_keys
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+RECIPES_DIR = ROOT / "testing" / "recipes"
 RECIPE_IDS = sorted(p.stem for p in RECIPES_DIR.glob("*.yaml"))
 # A plot entry holds the content of the plot and the app-side keys (ui_label, ui_title, description, comment, taxonomy,
 # plot_engine, tier3), both lists from the recipe specification. Any other key is dropped by the engine without a message.
@@ -57,7 +57,7 @@ def test_every_data_schema_builds(recipe_id):
     """Execute the tier-1 wrangling of every data schema, not only read its column names."""
     clear_data_analysis_recipe_cache()
     raw = _raw(recipe_id)
-    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "assets" / "test_data")
+    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "testing" / "data")
     schemas = []
     for section in ("data_schemas", "additional_datasets_schemas"):
         schemas += list((raw.get(section) or {}).items())

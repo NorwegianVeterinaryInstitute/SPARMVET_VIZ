@@ -25,13 +25,13 @@ from transformer.data_assembler import DataAssembler
 from utils.config_loader import ConfigManager
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = ROOT / "config/data_analysis_recipes/pipelines"
+PIPELINES = ROOT / "testing/recipes"
 DEMO = "1_test_data_ST22_dummy"
 FOLDER = PIPELINES / DEMO
 FRAGMENT = FOLDER / "wrangling/ResFinder_Metadata_wrangling.yaml"
 REFERENCE_FRAGMENT = FOLDER / "wrangling/AMR_phenotype_reference_wrangling.yaml"
 REFERENCE_FILE = ROOT / "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv"
-RAW = ROOT / "assets/test_data/1_test_data_ST22_dummy"
+RAW = ROOT / "testing/data/1_test_data_ST22_dummy"
 
 # the categories used by the made-up tables below, as the reference table spells them (capital letters: the key is made lower case by the recipe)
 CATEGORY_OF = {"Ampicillin": "Beta-lactams", "Gentamicin": "Aminoglycosides", "Kanamycin": "Aminoglycosides", "Streptomycin": "Aminoglycosides",

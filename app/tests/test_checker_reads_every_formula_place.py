@@ -25,7 +25,7 @@ from utils.recipe_check import check_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIONS_DIR = ROOT / "libs/transformer/src/transformer/actions"
-TEMPLATE = ROOT / "config/data_analysis_recipes/templates/simple_template.yaml"
+TEMPLATE = ROOT / "app/tests/fixtures/simple_recipe.yaml"
 CATALOGS = checker_catalogs()
 FORBIDDEN = "__import__('os').system('id')"
 
@@ -102,7 +102,7 @@ def recipe_with(step: dict) -> dict:
 
 
 def check(raw: dict):
-    return check_recipe(raw, "run", file_stem="simple_template", catalogs=CATALOGS)
+    return check_recipe(raw, "run", file_stem="simple_recipe", catalogs=CATALOGS)
 
 
 def test_the_base_recipe_is_clean():

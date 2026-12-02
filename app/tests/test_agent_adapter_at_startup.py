@@ -14,7 +14,7 @@ from pathlib import Path
 from app.tests.subprocess_env import app_env
 
 REPO = Path(__file__).resolve().parents[2]
-LOCAL = "config/deployment/local/local.yaml"
+LOCAL = "testing/deployments/local.yaml"
 
 # runs in a child process: a recording make_adapter stands in for the real one (no `claude` is started)
 CHILD = textwrap.dedent("""

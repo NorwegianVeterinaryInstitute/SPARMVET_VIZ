@@ -1,6 +1,6 @@
 """The one big move, on the shipped recipes (D-0586, D-0610, D-0613): a joined table starts from a data table and the metadata comes in by a left join.
 
-What is checked, on every shipped recipe of `pipelines/` and `templates/` and on the tables the move rewrote:
+What is checked, on every shipped recipe of `testing/recipes/` and on the tables the move rewrote:
 - no joined table has the metadata (`metadata_schema`) as its first ingredient, and no join step with the metadata is an inner join (a look-up list may be);
 - the two QA tables made from the metadata alone are data schemas on the metadata file (same file, own name, own marker), not joins of one ingredient;
 - VirulenceFinder is a data schema with a `completion` block (not an additional dataset) in the two recipes that read it;
@@ -15,7 +15,7 @@ stays: it counts the joined tables by their form for the data-first measurements
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipes_data_first.py -q
 
 # @deps
-# consumes: config/data_analysis_recipes/pipelines/*.yaml, config/data_analysis_recipes/templates/*.yaml, app/modules/orchestrator.py, app/src/bootloader.py
+# consumes: testing/recipes/*.yaml, app/modules/orchestrator.py, app/src/bootloader.py
 # doc: .claude/rules/rules_data_analysis_recipe_structure.md
 # @end_deps
 """
@@ -31,9 +31,8 @@ from app.modules.data_analysis_recipe_validator import check_data_analysis_recip
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, NOT_IN_ORIGINAL, PIPELINES, ROOT, quiet
 
-TEMPLATES = ROOT / "config" / "data_analysis_recipes" / "templates"
 METADATA = "metadata_schema"
-SHIPPED = sorted(PIPELINES.glob("*.yaml")) + sorted(TEMPLATES.glob("*.yaml"))
+SHIPPED = sorted(PIPELINES.glob("*.yaml"))
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +65,7 @@ def inner_joins_with_the_metadata(raw: dict) -> list:
 # -- the rule on every shipped recipe -------------------------------------------------------------------
 
 def test_the_list_of_shipped_recipes_is_not_empty():
-    assert len(SHIPPED) >= 8, "the discovery would test nothing (5 pipeline recipes and 3 templates after the three recipes were dropped, 2026-11-29)"
+    assert len(SHIPPED) >= 4, "the discovery would test nothing (4 recipes of testing/recipes after the four old templates were removed, D-0876)"
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
@@ -200,7 +199,7 @@ def test_virulencefinder_keeps_its_own_marker_and_nothing_is_added_in_the_shippe
 
 # -- every shipped recipe passes the checks and the load gate ----------------------------------------------
 
-@pytest.mark.parametrize("path", sorted(PIPELINES.glob("*.yaml")) + sorted(TEMPLATES.glob("*.yaml")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", sorted(PIPELINES.glob("*.yaml")), ids=lambda p: p.stem)
 def test_every_shipped_recipe_passes_the_recipe_check(path):
     problems = validate_data_analysis_recipe(path)
     assert problems == [], "\n".join(str(p) for p in problems)

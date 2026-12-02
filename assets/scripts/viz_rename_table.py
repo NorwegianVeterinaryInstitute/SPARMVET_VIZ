@@ -102,14 +102,14 @@ def group_of(path: str) -> str:
         return "history: logs, archives (kept as they were)"
     if p.startswith(".claude/"):
         return "records: design, knowledge, tasks, workflows"
-    if re.match(r"config/data_analysis_recipes/.*/plots/.*\.ya?ml$", p):
+    if re.match(r"testing/recipes/.*/plots/.*\.ya?ml$", p):
         return "plot spec files"
-    if p.startswith("config/data_analysis_recipes/pipelines"):
+    if p.startswith("testing/recipes/retest"):
+        return "retest recipes"
+    if p.startswith("testing/recipes"):
         return "pipeline recipes (outside plots/)"
     if p.startswith("config/data_analysis_recipes/templates"):
         return "template recipes"
-    if p.startswith("config/data_analysis_recipes/retest"):
-        return "retest recipes"
     if p.startswith("config/data_analysis_recipes"):
         return "other recipes in config"
     if p.startswith("assets/gallery_data"):

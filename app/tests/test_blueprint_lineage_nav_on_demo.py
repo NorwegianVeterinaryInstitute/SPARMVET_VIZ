@@ -15,7 +15,7 @@ from blueprint_arch.data_analysis_recipe_navigator import (
     get_plot_ids_in_group,
 )
 
-DATA_ANALYSIS_RECIPE = "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
+DATA_ANALYSIS_RECIPE = "testing/recipes/1_test_data_ST22_dummy.yaml"
 
 # Known facts from 1_test_data_ST22_dummy.yaml (stable reference values)
 KNOWN_GROUP = "Quality Control"

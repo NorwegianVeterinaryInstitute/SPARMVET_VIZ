@@ -1,0 +1,25 @@
+# SPARMVET RETEST
+# Description of this deployment, written by the names pass; the app does not read it.
+# Default app features: developer
+# SPARMVET RETEST Deployment: small data analysis recipes for retesting (see .claude/workflows/retest_procedure.md)
+# Launch with: SPARMVET_DEPLOYMENT=testing/deployments/retest.yaml
+# Its stored tables and sessions live in tmp/RETEST/, apart from your normal tmp/UI_TEST/.
+deployment_type: filesystem
+default_app_features: "developer"
+
+locations:
+  # Location 1: Raw ingestion data
+  raw_data: "testing/data/"
+  
+  # Location 2: Pipeline Data Analysis Recipe definitions
+  data_analysis_recipes: "testing/recipes/retest/"
+  
+  # Location 4: User specific artifacts, sessions, and Tier 3 outputs
+  user_data: "tmp/RETEST/user/"
+  
+  # Location 5: Gallery examples
+  gallery: "assets/gallery_data/"
+
+
+runtime:
+  python_interpreter: "./.venv/bin/python"

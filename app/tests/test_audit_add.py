@@ -129,7 +129,7 @@ def test_the_leaving_question_counts_the_pending_places():
 def graph():
     from pathlib import Path
     from app.modules.cache_keys import load_data_analysis_recipe
-    return build_graph(load_data_analysis_recipe(Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml").raw)
+    return build_graph(load_data_analysis_recipe(Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").raw)
 
 
 def test_the_export_records_carry_the_mark_the_places_and_the_counts_only_for_a_step_that_has_them(graph):

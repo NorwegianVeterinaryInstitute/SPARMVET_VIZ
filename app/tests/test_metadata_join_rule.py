@@ -21,7 +21,7 @@ from utils.recipe_loader import check_recipe_file
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOGS = checker_catalogs()
-FOLDERS = [ROOT / "config", ROOT / "assets", ROOT / "app/tests/equality/recipes"]
+FOLDERS = [ROOT / "config", ROOT / "testing", ROOT / "assets", ROOT / "app/tests/equality/recipes"]
 
 
 def _with_metadata_joins():
@@ -55,7 +55,7 @@ def test_the_recipe_joins_the_metadata_left_from_a_data_table(path):
 
 def test_the_scan_can_fail_when_a_shipped_recipe_goes_back_to_an_inner_join(tmp_path):
     import shutil
-    source = ROOT / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
+    source = ROOT / "testing/recipes/1_test_data_ST22_dummy.yaml"
     work = tmp_path / "pipelines"
     work.mkdir()
     shutil.copy(source, work / source.name)
@@ -71,7 +71,7 @@ def test_the_scan_can_fail_when_a_shipped_recipe_goes_back_to_an_inner_join(tmp_
 def test_the_scan_can_fail_when_a_shipped_recipe_lists_the_metadata_and_does_not_join_it(tmp_path):
     """J17 (D-0637): remove the join step of the metadata from a shipped table that lists it and the scan sees it."""
     import shutil
-    source = ROOT / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
+    source = ROOT / "testing/recipes/1_test_data_ST22_dummy.yaml"
     work = tmp_path / "pipelines"
     work.mkdir()
     shutil.copy(source, work / source.name)

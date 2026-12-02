@@ -1,0 +1,36 @@
+# SPARMVET demo, branded and static look (demo-vetinst-figshare)
+# Description of this deployment: the same app as the developer demo, with the demo-vetinst app
+# features (fixed recipe, no selector) and the institute branding, opened on the figshare recipe.
+# The app does not read this comment block (D-0479: a deployment has no name key).
+# Default app features: demo-vetinst
+# Default recipe: figshare_integration
+# Contact: amr-surveillance@vetinst.no
+#
+# Start with:
+#   PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/demo-vetinst-figshare.yaml \
+#     ./.venv/bin/shiny run app/src/main.py --port 8001
+#
+# Screenshot: HOME, plot tab "Plot C Resistance Class".
+deployment_type: filesystem
+default_app_features: "demo-vetinst"
+default_data_analysis_recipe: "figshare_integration"
+
+locations:
+  raw_data: "testing/data/"
+  data_analysis_recipes: "testing/recipes/"
+  user_data: "tmp/DEMO/user/"
+  gallery: "assets/gallery_data/"
+
+branding:
+  # the default stylesheet always loads; this one holds only the differences
+  theme_css: "testing/branding/demo_vetinst.css"
+  banner:
+    logo_url: "testing/branding/logo-no.svg"
+    ui_label: "AMR Surveillance — Resistance Genes and Phenotypes"
+    description: "Norwegian Veterinary Institute"
+  # this deployment hides the data analysis recipe selector: a user here cannot pick another
+  # recipe, so this is the contact shown if the recipe fails the load gate.
+  contact: "amr-surveillance@vetinst.no"
+
+runtime:
+  python_interpreter: "./.venv/bin/python"

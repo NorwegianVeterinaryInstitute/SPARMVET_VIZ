@@ -28,7 +28,7 @@ locations:
   raw_data: "testing/data/by_dataset_id/"
 
   # Standard locations — same as local dev
-  data_analysis_recipes: "config/data_analysis_recipes/pipelines/"
+  data_analysis_recipes: "testing/recipes/"
   user_data: "tmp/pipeline_test/user/"
   gallery: "assets/gallery_data/"
 

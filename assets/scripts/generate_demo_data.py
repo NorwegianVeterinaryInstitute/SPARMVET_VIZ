@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @deps
 # provides: script:generate_demo_data
-# consumes: assets/test_data/1_test_data_ST22_dummy/ (ground truth TSVs: the values are drawn from them)
+# consumes: testing/data/1_test_data_ST22_dummy/ (ground truth TSVs: the values are drawn from them)
 # consumed_by: app/tests/test_demo_data_generator.py
 # doc: .claude/rules/rules_asset_scripts.md
 # @end_deps
@@ -147,12 +147,11 @@ def check_one_set(tables, ids):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--ground-truth-dir", type=Path, default=Path("assets/test_data/1_test_data_ST22_dummy"),
+    parser.add_argument("--ground-truth-dir", type=Path, default=Path("testing/data/1_test_data_ST22_dummy"),
                         help="Folder of the ground-truth TSVs the values are drawn from "
-                             "(default: assets/test_data/1_test_data_ST22_dummy)")
+                             "(default: testing/data/1_test_data_ST22_dummy)")
     parser.add_argument("--out-dir", type=Path, default=Path("tmp/demo_data_generated"),
-                        help="Output folder (default: tmp/demo_data_generated). To replace the shipped demo "
-                             "files give assets/test_data/demo_high_integrity together with --overwrite")
+                        help="Output folder (default: tmp/demo_data_generated)")
     parser.add_argument("--seed", type=int, default=20261117,
                         help="Seed of the random draws; the same seed and arguments give the same files "
                              "(default: 20261117)")

@@ -2,7 +2,7 @@
 example has a random layer without a number written on it.
 
 A random layer is a jitter, a sina or a bootstrapped summary (`utils.random_layers`). The recipes read are the
-pipeline recipes of `config/data_analysis_recipes` (with their `!include`d plot files) and the recipe of every gallery
+recipes of `testing/recipes` (with their `!include`d plot files) and the recipe of every gallery
 example. The number must be written: `random_state: null` and the word random ask for a different arrangement.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_shipped_recipes_write_their_seeds.py -q
@@ -15,7 +15,7 @@ import yaml
 from utils.random_layers import is_random_layer
 
 REPO = Path(__file__).resolve().parents[2]
-SHIPPED = sorted((REPO / "config/data_analysis_recipes").rglob("*.yaml")) + sorted(
+SHIPPED = sorted((REPO / "testing/recipes").rglob("*.yaml")) + sorted(
     (REPO / "assets/gallery_data").glob("*/data_analysis_recipe.yaml"))
 
 

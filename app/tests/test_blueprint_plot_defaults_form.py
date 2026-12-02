@@ -17,7 +17,7 @@ from utils.config_loader import ConfigManager
 from utils.recipe_check import check_recipe, plot_defaults_keys
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPE = ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+RECIPE = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 REMOVED = ["default_font_family", "facet_panel_spacing", "legend_position", "optimisation"]
 BLOCK = {
     "palette": "sparmvet_brand",

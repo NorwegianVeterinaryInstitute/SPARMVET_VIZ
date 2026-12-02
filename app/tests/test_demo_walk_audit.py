@@ -58,7 +58,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def expected(tmp_path_factory):
     """The rows the data preview must show before and after the step, from the engine's own table of the plot (computed here, not typed in)."""
     from app.modules.orchestrator import DataOrchestrator
-    orch = DataOrchestrator(ROOT / "config" / "data_analysis_recipes" / "pipelines", ROOT / "assets" / "test_data")
+    orch = DataOrchestrator(ROOT / "testing" / "recipes", ROOT / "testing" / "data")
     where = tmp_path_factory.mktemp("walk")
     table = orch.materialize_tier3(RECIPE, PLOT, where).collect()
     resfinder_rows = orch.materialize_tier1(RECIPE, "ResFinder", where / "ResFinder.parquet").collect().height

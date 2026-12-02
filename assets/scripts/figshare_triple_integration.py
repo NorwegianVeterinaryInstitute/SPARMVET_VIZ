@@ -2,8 +2,8 @@
 # engine: python-polars (a script that reads and joins downloaded tables with Polars)
 # @deps
 # provides: script:figshare_triple_integration
-# consumes: assets/test_data/figshare.21737288/csv/, libs/transformer/tests/data/ (writes TSVs), tmp/integration/ (writes join output)
-# doc: assets/test_data/figshare.21737288/README.md
+# consumes: testing/data/figshare.21737288/csv/, libs/transformer/tests/data/ (writes TSVs), tmp/integration/ (writes join output)
+# doc: testing/data/figshare.21737288/README.md
 # @end_deps
 """
 figshare_triple_integration.py
@@ -20,7 +20,7 @@ genotypes to prevent column collision with metadata.
 Usage:
     ./.venv/bin/python assets/scripts/figshare_triple_integration.py
     ./.venv/bin/python assets/scripts/figshare_triple_integration.py \\
-        --csv-dir assets/test_data/figshare.21737288/csv \\
+        --csv-dir testing/data/figshare.21737288/csv \\
         --tsv-dir libs/transformer/tests/data \\
         --out-dir tmp/integration
 """
@@ -41,8 +41,8 @@ def parse_args():
     )
     parser.add_argument(
         "--csv-dir",
-        default="assets/test_data/figshare.21737288/csv",
-        help="Directory containing source CSV files (default: assets/test_data/figshare.21737288/csv)",
+        default="testing/data/figshare.21737288/csv",
+        help="Directory containing source CSV files (default: testing/data/figshare.21737288/csv)",
     )
     parser.add_argument(
         "--tsv-dir",

@@ -32,9 +32,9 @@ from utils.config_loader import ConfigManager
 from viz_factory.viz_factory import VizFactory
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+RECIPES_DIR = ROOT / "testing" / "recipes"
 RECIPE_ID = "1_test_data_ST22_dummy"
-RAW_DIR = ROOT / "assets" / "test_data" / RECIPE_ID
+RAW_DIR = ROOT / "testing" / "data" / RECIPE_ID
 QA_GROUP = "QA Canaries"
 
 
@@ -52,7 +52,7 @@ def raw_config():
 def stage(tmp_path_factory, raw_config):
     """build(collection) -> (tier1, tier2) as collected frames, through the real orchestrator."""
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "assets" / "test_data")
+    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "testing" / "data")
     keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
     anchors = tmp_path_factory.mktemp("anchors")
 

@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture(scope="module")
 def source_rows():
     from app.modules.orchestrator import DataOrchestrator
-    orch = DataOrchestrator(ROOT / "config" / "data_analysis_recipes" / "pipelines", ROOT / "assets" / "test_data")
+    orch = DataOrchestrator(ROOT / "testing" / "recipes", ROOT / "testing" / "data")
     return {t: orch.read_source(RECIPE, t).collect().height for t in ("ResFinder", "MLST")}
 
 

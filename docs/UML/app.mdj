@@ -66587,7 +66587,7 @@
 											"top": 372,
 											"width": 480.416015625,
 											"height": 13,
-											"text": "{code=\"config/deployment/local/local.yaml\", adr=\"ADR-091\", status=\"implemented\"}",
+											"text": "{code=\"testing/deployments/local.yaml\", adr=\"ADR-091\", status=\"implemented\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -67747,7 +67747,7 @@
 							"top": 570,
 							"width": 1000,
 							"height": 110,
-							"text": "Launch: PYTHONPATH=. SPARMVET_DEPLOYMENT=<file> SPARMVET_APP_FEATURES=<name> [SPARMVET_DATA_ANALYSIS_RECIPE=<name>] ./.venv/bin/shiny run app/src/main.py --port 8000\nDeployment file found by: SPARMVET_DEPLOYMENT, then ~/.sparmvet/deployment.yaml, then /etc/sparmvet/deployment.yaml, then config/deployment/local/local.yaml."
+							"text": "Launch: PYTHONPATH=. SPARMVET_DEPLOYMENT=<file> SPARMVET_APP_FEATURES=<name> [SPARMVET_DATA_ANALYSIS_RECIPE=<name>] ./.venv/bin/shiny run app/src/main.py --port 8000\nDeployment file found by: SPARMVET_DEPLOYMENT, then ~/.sparmvet/deployment.yaml, then /etc/sparmvet/deployment.yaml, then testing/deployments/local.yaml."
 						},
 						{
 							"_type": "UMLNodeView",
@@ -68115,7 +68115,7 @@
 							},
 							"name": "code",
 							"kind": "string",
-							"value": "config/deployment/local/local.yaml"
+							"value": "testing/deployments/local.yaml"
 						},
 						{
 							"_type": "Tag",
@@ -68225,7 +68225,7 @@
 							},
 							"name": "code",
 							"kind": "string",
-							"value": "assets/test_data"
+							"value": "testing/data"
 						},
 						{
 							"_type": "Tag",
@@ -101854,7 +101854,7 @@
 											"parentStyle": true,
 											"width": 384.11572265625,
 											"height": 13,
-											"text": "{status=\"implemented\", code=\"config/deployment/local/local.yaml\"}",
+											"text": "{status=\"implemented\", code=\"testing/deployments/local.yaml\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -102474,7 +102474,7 @@
 											"parentStyle": true,
 											"width": 598.51416015625,
 											"height": 13,
-											"text": "{status=\"implemented\", code=\"config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml\"}",
+											"text": "{status=\"implemented\", code=\"testing/recipes/1_test_data_ST22_dummy.yaml\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -102766,7 +102766,7 @@
 											"parentStyle": true,
 											"width": 384.11572265625,
 											"height": 13,
-											"text": "{status=\"implemented\", code=\"config/deployment/local/local.yaml\"}",
+											"text": "{status=\"implemented\", code=\"testing/deployments/local.yaml\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -103022,7 +103022,7 @@
 											"parentStyle": true,
 											"width": 423.8583984375,
 											"height": 13,
-											"text": "{status=\"implemented\", code=\"config/deployment/demo/web-demo.yaml\"}",
+											"text": "{status=\"implemented\", code=\"testing/deployments/web-demo.yaml\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -107268,7 +107268,7 @@
 							},
 							"name": "code",
 							"kind": "string",
-							"value": "config/deployment/local/local.yaml"
+							"value": "testing/deployments/local.yaml"
 						}
 					],
 					"attributes": [
@@ -107613,7 +107613,7 @@
 							},
 							"name": "code",
 							"kind": "string",
-							"value": "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml"
+							"value": "testing/recipes/1_test_data_ST22_dummy.yaml"
 						}
 					],
 					"attributes": [
@@ -107730,7 +107730,7 @@
 							},
 							"name": "code",
 							"kind": "string",
-							"value": "config/deployment/local/local.yaml"
+							"value": "testing/deployments/local.yaml"
 						}
 					],
 					"attributes": [
@@ -107799,7 +107799,7 @@
 							},
 							"name": "code",
 							"kind": "string",
-							"value": "config/deployment/demo/web-demo.yaml"
+							"value": "testing/deployments/web-demo.yaml"
 						}
 					],
 					"attributes": [
@@ -108119,7 +108119,7 @@
 											"top": 639,
 											"width": 599.51416015625,
 											"height": 13,
-											"text": "{status=\"implemented\", code=\"config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml\"}",
+											"text": "{status=\"implemented\", code=\"testing/recipes/1_test_data_ST22_dummy.yaml\"}",
 											"horizontalAlignment": 1
 										}
 									],

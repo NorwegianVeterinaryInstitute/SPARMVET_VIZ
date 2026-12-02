@@ -16,9 +16,9 @@ from app.tests.deployment_branding_keys import banner_line, banner_logo, banner_
 REPO = Path(__file__).resolve().parents[2]
 # The demo file starts only where its user directory exists (not in a fresh clone): test_demo_deployment_file.py starts a copy of it.
 TESTED_ELSEWHERE = {"202612_demo_deployment.yaml"}
-SHIPPED = sorted(p for p in (REPO / "config" / "deployment").glob("*/*.yaml")
+SHIPPED = sorted(p for p in [*(REPO / "config" / "deployment").glob("*/*.yaml"), *(REPO / "testing" / "deployments").glob("*.yaml")]
                  if not p.name.endswith("_template.yaml") and p.name not in TESTED_ELSEWHERE)
-CUSTOMIZED = {"demo/demo-vetinst.yaml", "demo/demo-vetinst-figshare.yaml", "demo/web-demo.yaml"}
+CUSTOMIZED = {"deployments/demo-vetinst.yaml", "deployments/demo-vetinst-figshare.yaml", "deployments/web-demo.yaml"}
 DEFAULT_CSS = "config/ui/theme.css"
 
 
@@ -73,24 +73,24 @@ def test_the_other_deployments_have_the_defaults(path, monkeypatch):
 
 
 def test_demo_vetinst_values_as_they_are_today(monkeypatch):
-    b = _boot(REPO / "config/deployment/demo/demo-vetinst.yaml", monkeypatch)
+    b = _boot(REPO / "testing/deployments/demo-vetinst.yaml", monkeypatch)
     assert banner_title(b.get_ui_banner()) == "AMR Surveillance — Overview"
     assert banner_line(b.get_ui_banner()) == "Norwegian Veterinary Institute"
-    assert banner_logo(b.get_ui_banner()) == "assets/demo/logo-no.svg"
-    assert str(b.get_theme_css_path()) == "assets/demo/demo_vetinst.css"
+    assert banner_logo(b.get_ui_banner()) == "testing/branding/logo-no.svg"
+    assert str(b.get_theme_css_path()) == "testing/branding/demo_vetinst.css"
     assert b.get_contact() == "amr-surveillance@vetinst.no"
 
 
 def test_web_demo_values_as_they_are_today(monkeypatch):
-    b = _boot(REPO / "config/deployment/demo/web-demo.yaml", monkeypatch)
+    b = _boot(REPO / "testing/deployments/web-demo.yaml", monkeypatch)
     # the banner holds a logo and empty text
     assert banner_title(b.get_ui_banner()) == "" and banner_line(b.get_ui_banner()) == ""
-    assert banner_logo(b.get_ui_banner()) == "assets/demo/logo-no.svg"
-    assert str(b.get_theme_css_path()) == "assets/demo/web_demo.css"
+    assert banner_logo(b.get_ui_banner()) == "testing/branding/logo-no.svg"
+    assert str(b.get_theme_css_path()) == "testing/branding/web_demo.css"
     assert b.get_contact() is None
 
 
 def test_the_keys_of_the_banner_are_the_new_ones_in_both_customized_files():
     for rel in CUSTOMIZED:
-        banner = yaml.safe_load((REPO / "config/deployment" / rel).read_text())["branding"]["banner"]
+        banner = yaml.safe_load((REPO / "testing" / rel).read_text())["branding"]["banner"]
         assert set(banner) == {"logo_url", "ui_label", "description"}, (rel, banner)

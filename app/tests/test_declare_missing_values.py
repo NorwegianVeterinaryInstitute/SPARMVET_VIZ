@@ -91,5 +91,5 @@ def test_a_text_that_is_a_value_in_another_field_is_not_missing_there(tmp_path):
 
 
 def test_the_shipped_recipes_have_nothing_left_to_declare():
-    files = sorted((ROOT / "config/data_analysis_recipes/pipelines").glob("*.yaml"))
+    files = sorted((ROOT / "testing/recipes").glob("*.yaml"))
     assert dmv.declare(files, ROOT, apply=False) == []

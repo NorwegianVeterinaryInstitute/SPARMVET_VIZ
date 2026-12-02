@@ -15,7 +15,7 @@ default_app_features: "developer"
 default_data_analysis_recipe: "cgmlst_hamming"
 
 locations:
-  raw_data: "assets/test_data/"
+  raw_data: "testing/data/"
   data_analysis_recipes: "assets/demo_recipes/"
   user_data: "USER_DIRECTORY/"
   gallery: "assets/gallery_data/"

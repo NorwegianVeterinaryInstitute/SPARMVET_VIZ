@@ -36,6 +36,7 @@ def _known_top_level_keys():
         if path != DEMO:
             keys |= set(yaml.safe_load(path.read_text()) or {})
     keys.add("app_features_override")        # read by the bootloader (the flags a deployment locks); the demo locks Blueprint and Test Lab off
+    keys.add("listed_data_analysis_recipes")  # the recipes HOME offers (D-0872, PROVISIONAL key)
     return keys
 
 
@@ -132,3 +133,53 @@ def test_its_branding_is_the_default_one(tmp_path, monkeypatch):
     assert "branding" not in _config()
     assert b.get_ui_banner() is None and b.get_contact() is None
     assert b.show_recipe_name() is True
+
+
+def test_it_offers_the_demo_recipe_and_hides_the_recipes_made_only_for_tests(tmp_path, monkeypatch):
+    """D-0872: the list of the deployment hides the test-only recipes; the demo recipe stays offered."""
+    copy, _ = _copy_with_temp_places(tmp_path)
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
+    b = Bootloader()
+    assert list(b.available_data_analysis_recipes) == ["1_test_data_ST22_dummy"]
+    assert not {"3_test_no_joins", "stress_test_master", "figshare_integration"} & set(b.discovered_data_analysis_recipes)
+
+
+def test_without_the_list_every_recipe_of_the_folder_is_offered(tmp_path, monkeypatch):
+    """The test can fail: the same file without the key offers the test-only recipes again."""
+    text = DEMO.read_text().replace("listed_data_analysis_recipes:\n  - 1_test_data_ST22_dummy\n", "")
+    assert "listed_data_analysis_recipes:" not in text
+    copy, _ = _copy_with_temp_places(tmp_path, text)
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
+    b = Bootloader()
+    assert {"3_test_no_joins", "stress_test_master"} <= set(b.available_data_analysis_recipes)
+
+
+def test_a_listed_recipe_that_is_not_in_the_folder_is_refused_in_plain_words(tmp_path, monkeypatch, capsys):
+    text = DEMO.read_text().replace("  - 1_test_data_ST22_dummy\n", "  - 1_test_data_ST22_dummy\n  - no_such_recipe\n")
+    copy, _ = _copy_with_temp_places(tmp_path, text)
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
+    with pytest.raises(SystemExit):
+        Bootloader()
+    captured = capsys.readouterr()
+    assert "no_such_recipe" in captured.out + captured.err
+
+
+def test_a_list_that_is_not_a_list_is_refused(tmp_path, monkeypatch):
+    text = DEMO.read_text().replace("listed_data_analysis_recipes:\n  - 1_test_data_ST22_dummy\n", "listed_data_analysis_recipes: 1_test_data_ST22_dummy\n")
+    copy, _ = _copy_with_temp_places(tmp_path, text)
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
+    with pytest.raises(SystemExit):
+        Bootloader()
+
+
+def test_a_named_default_that_exists_but_is_not_listed_says_so(tmp_path, monkeypatch, capsys):
+    """D-0872: the stop says the recipe exists and the list leaves it out, and what to do; it does not say "not found"."""
+    copy, _ = _copy_with_temp_places(tmp_path)
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
+    monkeypatch.setenv("SPARMVET_DATA_ANALYSIS_RECIPE", "3_test_no_joins")
+    with pytest.raises(SystemExit):
+        Bootloader()
+    captured = capsys.readouterr()
+    text = captured.out + captured.err
+    assert "does not include it" in text and "listed_data_analysis_recipes" in text
+    assert "was not found" not in text

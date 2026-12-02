@@ -499,7 +499,7 @@
 
 ## `app/modules/metadata_update.py`
 - **Role:** `ref`
-- **provides:** `function:check_id_set`, `function:id_set_refusal`, `function:not_complete_words`, `function:reapply`, `function:needs_reapply`, `function:stamp`, `function:card_lines`, `function:result_lines`, `function:set_aside_nodes`, `class:IdSetCheck`, `class:StepOutcome`, `class:ReapplyResult`, `constant:SET_ASIDE`, `constant:REMEASURED`, `constant:MEASURED_ON`
+- **provides:** `function:metadata_change_line`, `function:check_id_set`, `function:id_set_refusal`, `function:not_complete_words`, `function:reapply`, `function:needs_reapply`, `function:stamp`, `function:card_lines`, `function:result_lines`, `function:set_aside_nodes`, `class:IdSetCheck`, `class:StepOutcome`, `class:ReapplyResult`, `constant:SET_ASIDE`, `constant:REMEASURED`, `constant:MEASURED_ON`
 - **consumes:** `-`
 - **consumed_by:** `app/modules/data_import_check.py`, `app/modules/audit_places.py`, `app/handlers/metadata_update_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/data_import_handlers.py`, `app/handlers/export_handlers.py`, `app/tests/test_metadata_update.py`
 - **doc:** `.claude/design/session_register.md (S7)`, `.claude/knowledge/decision_ledger.md (D-0713 to D-0715`, `D-0763`, `D-0775`, `D-0828`, `D-0958`, `D-0985 to D-0987)`
@@ -818,7 +818,7 @@
 
 ## `app/tests/test_demo_without_blueprint.py`
 - **Role:** `info`
-- **consumes:** `config/deployment/demo/202612_demo_deployment.yaml (app_features_override)`, `app/src/server.py (gated registration)`, `app/modules/app_features_validator.py`
+- **consumes:** `testing/deployments/202612_demo_deployment.yaml (app_features_override)`, `app/src/server.py (gated registration)`, `app/modules/app_features_validator.py`
 - **doc:** `.claude/rules/rules_app_features_flags.md`
 
 ## `app/tests/test_dry_run_big_move.py`
@@ -995,7 +995,7 @@
 
 ## `app/tests/test_recipes_data_first.py`
 - **Role:** `info`
-- **consumes:** `config/data_analysis_recipes/pipelines/*.yaml`, `config/data_analysis_recipes/templates/*.yaml`, `app/modules/orchestrator.py`, `app/src/bootloader.py`
+- **consumes:** `testing/recipes/*.yaml`, `app/modules/orchestrator.py`, `app/src/bootloader.py`
 - **doc:** `.claude/rules/rules_data_analysis_recipe_structure.md`
 
 ## `app/tests/test_removed_applied_step_is_saved.py`
@@ -1175,7 +1175,7 @@
 ## `assets/scripts/create_test_deployment.py`
 - **Role:** `info`
 - **provides:** `script:create_test_deployment`
-- **consumes:** `config/deployment/local/ (writes deployment file)`
+- **consumes:** `testing/deployments/ (writes deployment file)`
 - **doc:** `docs/workflows/connector.qmd`, `.claude/knowledge/architecture_decisions.md#ADR-048`
 
 ## `assets/scripts/debug_bootstrap_viz_yamls.py`
@@ -1202,18 +1202,18 @@
 - **Role:** `info`
 - **provides:** `script:figshare_plot_integration`
 - **consumes:** `tmp/integration/figshare_join_check.tsv (written by assets/scripts/figshare_triple_integration.py)`, `tmp/integration/ (writes plots)`
-- **doc:** `assets/test_data/figshare.21737288/README.md`
+- **doc:** `testing/data/figshare.21737288/README.md`
 
 ## `assets/scripts/figshare_triple_integration.py`
 - **Role:** `info`
 - **provides:** `script:figshare_triple_integration`
-- **consumes:** `assets/test_data/figshare.21737288/csv/`, `libs/transformer/tests/data/ (writes TSVs)`, `tmp/integration/ (writes join output)`
-- **doc:** `assets/test_data/figshare.21737288/README.md`
+- **consumes:** `testing/data/figshare.21737288/csv/`, `libs/transformer/tests/data/ (writes TSVs)`, `tmp/integration/ (writes join output)`
+- **doc:** `testing/data/figshare.21737288/README.md`
 
 ## `assets/scripts/generate_demo_data.py`
 - **Role:** `info`
 - **provides:** `script:generate_demo_data`
-- **consumes:** `assets/test_data/1_test_data_ST22_dummy/ (ground truth TSVs: the values are drawn from them)`
+- **consumes:** `testing/data/1_test_data_ST22_dummy/ (ground truth TSVs: the values are drawn from them)`
 - **consumed_by:** `app/tests/test_demo_data_generator.py`
 - **doc:** `.claude/rules/rules_asset_scripts.md`
 
@@ -1425,7 +1425,7 @@
 
 ## `libs/ingestion/src/ingestion/ingestor.py`
 - **Role:** `wrangle`
-- **provides:** `class:DataIngestor`, `method:ingest`, `method:find_file`, `function:find_dataset_file`, `function:read_as_declared`, `function:ingest_file`, `function:file_kind`, `function:validate_read`
+- **provides:** `class:DataIngestor`, `method:ingest`, `method:find_file`, `function:find_dataset_file`, `function:read_as_declared`, `function:ingest_file`, `function:file_kind`, `function:validate_read`, `function:check_row_widths`
 - **consumes:** `libs/ingestion/src/ingestion/declared.py`
 - **consumed_by:** `app/modules/orchestrator.py (find_dataset_file`, `validate_read: the one full read of a source file at read time`, `ADR-034)`, `app/modules/data_import_check.py (ingest_file`, `file_kind: the Data Import check is this read)`, `libs/transformer/tests/debug_assembler.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-013`, `.claude/knowledge/architecture_decisions.md#ADR-094`
@@ -2046,7 +2046,7 @@
 - **Role:** `plot`
 - **provides:** `script:debug_gallery`
 - **consumes:** `libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet)`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/transformer/src/transformer/data_wrangler.py (runs the tier3 steps of a plot)`, `libs/utils/src/utils/recipe_tiers.py (tier3_steps)`
-- **consumed_by:** `config/data_analysis_recipes/pipelines/*/README.md`
+- **consumed_by:** `testing/recipes/*/README.md`
 - **doc:** `.claude/rules/rules_agent_role_bioscientist.md#7`
 
 ## `libs/viz_factory/tests/debug_runner.py`
@@ -2147,14 +2147,14 @@
 - **Role:** `info`
 - **provides:** `function:example_recipe`, `function:dump_example`, `function:data_contract`, `function:data_summary`, `function:plot_summary`, `constant:SCHEMA_ID`, `constant:GROUP_ID`, `constant:DATA_FILE`
 - **consumes:** `libs/utils/src/utils/recipe_check.py (spec)`, `libs/utils/src/utils/recipe_migration.py (SANITISER_TEXTS)`, `libs/utils/src/utils/polars_types.py`
-- **consumed_by:** `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `assets/scripts/convert_gallery_examples.py`
+- **consumed_by:** `libs/viz_gallery/src/viz_gallery/gallery_manager.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 9; D1`, `D2`, `D7)`
 
 ## `libs/viz_gallery/src/viz_gallery/gallery_manager.py`
 - **Role:** `info`
 - **provides:** `class:GalleryManager (check_examples`, `build_index`, `write_index`, `rebuild_index`, `sync_index`, `submit_example (no screen or script calls it; only libs/viz_gallery/tests/test_gallery_bundle.py does`, `and example_recipe.py shares its form with convert_gallery_examples.py)`, `list_submissions)`, `class:Examples`, `constant:RECIPE_FILE`
 - **consumes:** `libs/utils/src/utils/recipe_loader.py (check_recipe_file`, `load_recipe)`, `libs/utils/src/utils/recipe_check.py (check_recipe`, `check_recipe_set)`, `libs/utils/src/utils/legacy_keys.py`, `libs/viz_gallery/src/viz_gallery/taxonomy.py`, `libs/viz_gallery/src/viz_gallery/example_recipe.py`
-- **consumed_by:** `app/modules/gallery_examples.py`, `assets/scripts/gallery_previews.py`, `assets/scripts/convert_gallery_examples.py`, `libs/viz_gallery/tests/test_gallery_bundle.py`
+- **consumed_by:** `app/modules/gallery_examples.py`, `assets/scripts/gallery_previews.py`, `libs/viz_gallery/tests/test_gallery_bundle.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 9)`
 
 ## `libs/viz_gallery/src/viz_gallery/picture_key.py`
@@ -2168,7 +2168,7 @@
 - **Role:** `info`
 - **provides:** `function:display_axes`, `function:first_geom`, `function:the_plot`, `function:example_name`, `function:example_taxonomy`, `function:tag_strip`, `function:with_tag_strip`, `function:filter_panels`
 - **consumes:** `libs/utils/src/utils/recipe_check.py (spec)`, `libs/utils/src/utils/recipe_spec.yaml (gallery)`
-- **consumed_by:** `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `app/modules/gallery_viewer.py`, `app/handlers/gallery_handlers.py`, `assets/scripts/convert_gallery_examples.py`
+- **consumed_by:** `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `app/modules/gallery_viewer.py`, `app/handlers/gallery_handlers.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 9; findings G1`, `G4`, `G7; design D2`, `D3)`
 
 ---

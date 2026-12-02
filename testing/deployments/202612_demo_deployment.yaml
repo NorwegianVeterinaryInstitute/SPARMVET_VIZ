@@ -34,6 +34,12 @@ deployment_type: filesystem
 default_app_features: "developer"
 # no default_data_analysis_recipe
 
+# The recipes HOME offers (D-0872, PROVISIONAL key and list): the recipes made only for tests
+# (3_test_no_joins, stress_test_master, figshare_integration, retest/) are left out. A recipe the
+# owner adds to testing/recipes/ for the demo must be added here too, or HOME does not offer it.
+listed_data_analysis_recipes:
+  - 1_test_data_ST22_dummy
+
 # Blueprint and Test Lab are not loaded at the demo (Eve, 2026-11-30): Blueprint is out of date (the
 # lineage mechanism changed) and is being rebuilt. The four flags go together: the editing flag and
 # the agent flag require blueprint_enabled (fatal cascade, ADR-077). Remove this block to get them back.

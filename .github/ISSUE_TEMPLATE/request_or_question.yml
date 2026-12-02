@@ -1,0 +1,46 @@
+name: Request or question
+description: A new feature, a new Gallery example or recipe, or a question about how to do something.
+title: "<what you can do afterwards, or the question>"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One request or question per issue. Please search the existing issues first.
+        For a new Gallery example or recipe, use this form: we agree on the idea here before any file is sent.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it
+      options: [New feature, Change to an existing feature, New Gallery example, New recipe, Question]
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: Problem or need
+      description: Who needs this and why. What is hard or impossible today. For a question, what you are trying to do.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What it should do, not how to code it. For a Gallery example or recipe, what it shows and for which kind of data.
+  - type: textarea
+    id: data
+    attributes:
+      label: Data and contact (Gallery example or recipe)
+      description: Can the data be public, or is invented data needed? How can we contact you for the Gallery information? Do not paste non-public data.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other options and why not. "None" is fine.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How anyone can tell it is finished. One checkbox per line. Leave empty for a question.
+      value: |
+        - [ ]

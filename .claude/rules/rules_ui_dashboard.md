@@ -57,7 +57,7 @@ The UI dynamically alters component availability based on the templates in `conf
 **`qa` app features:** Mirrors `developer` flags but sets `automation.ghost_save: false` for deterministic Playwright runs (no background ghost writes during smoke tests). It is the recommended `SPARMVET_APP_FEATURES` for CI.
 
 **New flags (Phase 25 / ADR-052):**
-`data_analysis_recipe_selector.visible` — hides Data analysis recipe Choice dropdown for pipeline app features files (when false, the deployment must name the data analysis recipe with `default_data_analysis_recipe`, or `SPARMVET_DATA_ANALYSIS_RECIPE` for one run; otherwise the app stops, ADR-091).
+`data_analysis_recipe_selector.visible` — hides Data analysis templates dropdown for pipeline app features files (when false, the deployment must name the data analysis recipe with `default_data_analysis_recipe`, or `SPARMVET_DATA_ANALYSIS_RECIPE` for one run; otherwise the app stops, ADR-091).
 `testing_mode` — true = pre-fill data selector from data analysis recipe default paths; false = data injected by pipeline or chosen by user.
 
 **Pipeline app features files are always production-mode**: `pipeline-static` and `pipeline-exploration-simple` always have `testing_mode=false` and `data_analysis_recipe_selector.visible=false`. Testing of pipeline integrations uses a more capable app features.

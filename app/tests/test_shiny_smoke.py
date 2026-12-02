@@ -168,7 +168,7 @@ def _no_render_error(page: Page) -> None:
 def _open_filters_panel(page: Page) -> None:
     """Expand the Filters accordion panel in the left sidebar.
 
-    The accordion initialises with only 'Data analysis recipe Choice' open (home_theater.py).
+    The accordion initialises with only 'Data analysis templates' open (home_theater.py).
     The 'Filters' panel only renders when interactivity_enabled=true (developer/qa
     app features) and is collapsed by default — clicking the header expands it so
     #filter_add_row becomes visible.
@@ -516,7 +516,7 @@ class TestPhase25Panels:
         expect(accordion.get_by_text("Filters", exact=True)).not_to_be_visible()
         expect(accordion.get_by_text("Export", exact=True)).not_to_be_visible()
         expect(accordion.get_by_text("Session Management", exact=True)).not_to_be_visible()
-        expect(accordion.get_by_text("Data analysis recipe Choice", exact=True)).not_to_be_visible()
+        expect(accordion.get_by_text("Data analysis templates", exact=True)).not_to_be_visible()
 
     def test_test_lab_right_sidebar_shows_the_tool_descriptions(
         self, page: Page, shiny_app: ShinyAppProc
@@ -627,12 +627,12 @@ class TestPhase25Panels:
 
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in ("pipeline-static", "pipeline-exploration-simple"),
-        reason="Data analysis recipe Choice only absent for pipeline app features files"
+        reason="Data analysis templates only absent for pipeline app features files"
     )
     def test_data_analysis_recipe_choice_hidden_for_pipeline_static(
         self, page: Page, shiny_app: ShinyAppProc
     ):
-        """pipeline-static/simple: Data analysis recipe Choice panel excluded from accordion DOM.
+        """pipeline-static/simple: Data analysis templates panel excluded from accordion DOM.
 
         data_analysis_recipe_selector.visible=false means the panel is never added to the
         accordion panels list — it is structurally absent, not just CSS-hidden.
@@ -641,8 +641,8 @@ class TestPhase25Panels:
         # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
         page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
-        assert accordion.get_by_text("Data analysis recipe Choice").count() == 0, \
-            "Data analysis recipe Choice panel should be absent from accordion for pipeline app features files"
+        assert accordion.get_by_text("Data analysis templates").count() == 0, \
+            "Data analysis templates panel should be absent from accordion for pipeline app features files"
 
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,

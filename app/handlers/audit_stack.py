@@ -412,7 +412,7 @@ def define_server(input, output, session, *,
     # Delete-step handler: removal of an added step at one place (D-0780)
     # ------------------------------------------------------------------
     # We track click counts per-node-id between effect firings; nodes whose
-    # click count increased since last seen are removed entirely. This is
+    # click count increased since last seen are removed at that place (the (id, place) pair, D-0790; the copies at other places stay). This is
     # idempotent — re-clicking a deleted node's ID does nothing because the
     # ID is no longer in state.
 

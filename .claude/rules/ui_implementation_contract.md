@@ -115,9 +115,9 @@ Reactivity in the Active Leaf (Right side) is strictly gated by documentation to
 
 | **UI Event**                 | **Resulting Action**               | **Audit Entry**         |
 | ---------------------------- | ---------------------------------- | ----------------------- |
-| **Brush on Active T3 Plot**     | Filter rows in T3 data.            | Automatic Yellow Node   |
-| **Col Drop in Active T3 Table** | `df.drop_columns()` in T3.         | Automatic Yellow Node   |
-| **(Advanced Filter) in active T3 Table**        | Filter cols in T3 data. | Automatic Yellow Node   |
+| **Brush on Active T3 Plot**     | No brush exists (removed; `home_theater.py:22`). | none |
+| **Col Drop in Active T3 Table** | Staged in the column chooser, tried with the step bar "Try" (`df.drop_columns()` only when added). | **Yellow node only after "Confirm and add" with a reason** (never automatic, D-0782) |
+| **(Advanced Filter) in active T3 Table**        | Condition staged in the Filters panel, tried with "Try". | **Yellow node only after "Confirm and add" with a reason** (never automatic, D-0782) |
 | **Filters panel "Apply"** (Exploration) — commits to `applied_filters` | Changes only the data table viewed (Source, T1, T2 or T3), never a plot (D-0327). Never written to Parquet, never saved, never exported. Removed when the viewed table changes (D-0311). | **NONE** (Transient) |
 | **Step bar "Try"** (`step_try`) — Audit mode, kind "Condition on rows" with a row staged in the Filters panel | Computes the effect of the step at the place shown and the places chosen; nothing applied (section 2). | **NONE** (the trial is never saved) |
 | **Step bar "Try"** — kind "Drop columns", a table shown (T1 or T2) or the Result data (T3) of a plot shown, columns deselected in the column chooser (built 2026-11-30, D-0878, PROVISIONAL) | Same, for the columns not selected; a drop of a join key that a later join still uses is refused by place, one sentence, "Nothing was tried." (D-0861, D-0358); the metadata table is not a place (D-0632). | **NONE** |
@@ -166,7 +166,7 @@ The theater layout is controlled by the mode (Exploration or Audit, which decide
 |**Zone**|**ID**|**Reactive Behavior**|
 |---|---|---|
 |**Table Ref**|`table_ref`|**Visual Only**: Filtering here updates the table view but creates NO audit nodes and does NOT trigger the Apply button.|
-|**Table Active**|`table_active`|**Audit trail Driver**: "Brush" events or column de-selections automatically generate a new **Yellow Node** in the Audit Stack.|
+|**Table Active**|`table_active`|**Audit trail driver**: a step is never automatic. A condition or a column drop is tried, then added with a reason ("Confirm and add", D-0782); the added step is a **Yellow Node** in the Audit Stack. No brush exists (`home_theater.py:22`).|
 |**Audit Stack**|`audit_stack`|**Order Matters**: the steps are kept and run in the order they were added (tier 1, then tier 2, then tier 3; inside a tier in the order added); a step is taken out with the bin of its card.|
 
 ## 7. Session Management vs. Global Export
@@ -217,7 +217,7 @@ Not saved: exploration filters (`applied_filters`; they are never saved or expor
 **UI Controls:**
 - `export_bundle_label` (text, sanitized — label is "Bundle label / name", not "Your name"). Sanitized: `re.sub(r"[^A-Za-z0-9_-]", "_", raw)[:40]`.
 - `plot_format` selector: **PNG** / **SVG** / **PDF**.
-- **No scope toggle (as built).** The export has no `export_scope` control and no choice of group or plot: every export holds all plots of the recipe (`export_handlers.py:744`, `:1091`; `app/tests/test_export_all_plots_and_defaults.py:80,110` asserts that no scope control exists). The earlier 3-way toggle (global / group / plot) is not built; its proposal is not a decision.
+- **No scope toggle (as built).** The export has no `export_scope` control and no choice of group or plot: every export holds all plots of the recipe (`export_handlers.py:744`, `:1091`; `app/tests/test_export_all_plots_and_defaults.py:80,110` asserts that no scope control exists). The earlier 3-way toggle (global / group / plot) was removed by D-0292 (2026-11-18); D-0295 keeps the two export modes and removes only the scope choice.
 - Filter warning shown when `applied_filters` non-empty.
 - Download button: `📦 Export Bundle`.
 
@@ -286,7 +286,7 @@ plot_seeds:                     # the seed pins of the plots (Reshuffle): not a 
 
 **No separate Export Audit Report button.** The audit trail is auto-included in `report.qmd` inside the bundle. The `audit_report_enabled` app features flag has been **REMOVED (LEGACY-AUDIT-FLAG-1, Phase 34, 2026-05-22)** — deleted from all templates, `AppFeaturesValidator`, and `Bootloader`. Tombstone expires Phase 36.
 
-**Single Graph Export accordion removed.** Superseded by the "Active plot" scope option in the 3-way toggle (see §7.3).
+**Single Graph Export accordion removed.** Superseded by the export of all plots (D-0292; the scope choice of the 3-way toggle is removed too, see §7.3).
 
 **Metadata provenance in bundle:** If a custom metadata file was uploaded (§9), its original filename is recorded in `README.txt` and in the `report.qmd` front-matter.
 
@@ -759,7 +759,7 @@ home_state = reactive.Value({
     "_pending_filters": [],            # list of {column, op, value} — staged, not yet applied
     "applied_filters": [],             # list of {column, op, value, ...} — exploration rows applied on filter_apply, for the view they were built on
 
-    # audit steps (wrangling nodes — filter, exclusion, drop_column, developer_raw_yaml)
+    # audit steps (wrangling nodes — filter, exclusion, drop_column; developer_raw_yaml is removed)
     "audit_pipeline": [],                   # the committed audit steps of every tier, ONE flat list in the order added, each with its place (FLOW-3 stage B; PROVISIONAL name; §12g.1)
     "audit_saves_count": 0,            # how many times the audit steps were saved in this session (the session panel counts the saves; it was `t3_apply_count`)
     "primary_keys": [],                # list of column names — union of all assembly join keys (§12g.2)

@@ -132,7 +132,7 @@ def define_filter_audit_server(input, output, session, *,
                                 _resolve_active_spec, _resolve_active_lf,
                                 _spec_discrete_axes, _table_identity,
                                 notification_log=None,
-                                audit_write_ok=None, trial_alive=None, recipe_missing_words=None):
+                                audit_write_ok=None, trial_alive=None, recipe_missing_words=None, home_visits=None):
     """Register the filter UI (the condition builder, Exploration's Apply, the button Try of Audit mode).
 
     Reactive deps (kwargs) — all shared with home_theater.define_server:
@@ -400,6 +400,8 @@ def define_filter_audit_server(input, output, session, *,
         column, operator and value the user has just chosen are not put back to the first column while the server has not yet
         received them.
         """
+        if home_visits is not None:
+            home_visits()             # drawn again when HOME returns from another user space, with the column the user had chosen (HOME-RETURN-STATE)
         _dialog_schema_signal.get()   # the dependency: the form is mounted again when its columns or types change, not when the table is rebuilt
         _form_reset.get()             # and when the filters are cleared by a change of view (HOME-WALK C)
         _lf, types, _disc = _dialog_table_now()
@@ -438,6 +440,8 @@ def define_filter_audit_server(input, output, session, *,
         """The operators of the chosen column; reads fb_col and the schema signal. The operator kept is read isolated."""
         _dialog_schema_signal.get()
         _form_reset.get()
+        if home_visits is not None:
+            home_visits()             # see filter_form_ui
         _lf, types, disc = _dialog_table_now()
         col = _selected_column(types)
         choices = _op_choices(types.get(col), col in disc)

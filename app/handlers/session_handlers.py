@@ -25,6 +25,7 @@ from app.modules import audit_log
 from app.modules.audit_log_use import record_restored
 from app.modules.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
+from app.modules.orchestrator_helpers import accordion_values
 from app.modules.session_manager import (
     SessionDeleteError,
     key_drop_notice,
@@ -56,7 +57,8 @@ def define_session_server(input, output, session, *,
                           notification_log=None,
                           session_processing_issues=None,
                           recipe_raw=None, recipe_plans=None,
-                          orchestrator=None, data_refresh_trigger=None):
+                          orchestrator=None, data_refresh_trigger=None,
+                          home_visits=None):
     """Register session-management UI + import/restore/delete reactive handlers.
 
     Parameters
@@ -136,6 +138,16 @@ def define_session_server(input, output, session, *,
             if _panel_inputs.get() != (key, applies):
                 _panel_inputs.set((key, applies))
 
+    def _groups_open(existing: list):
+        """The groups of the session list that are open when the panel is drawn: the ones the user has open (the accordion's own answer, read isolated: a click on a group must not draw the panel
+        again, section 14 R4), so that a redraw of the panel (the session id arrives, HOME returns from another user space) does not close what she opened (D-0502 for this panel). `None` until
+        the page has told the app (the accordion's own default then applies); a group that no longer exists is not opened."""
+        with reactive.isolate():
+            wanted = accordion_values(input, "session_groups_accordion")
+        if wanted is None:
+            return None
+        return [v for v in existing if v in wanted]
+
     # ── 22-D: Session Management Panel ────────────────────────────────────────
 
     @output
@@ -165,6 +177,8 @@ def define_session_server(input, output, session, *,
                 remedy = "restore the file from a copy, or delete the session folder by hand and record the steps again"
             _report_issue(*issue_entry("SessionManager", f"{item['session_id']}/{item['name']}", what, remedy, item["reason"]), "error")
 
+        if home_visits is not None:
+            home_visits()      # drawn again when HOME returns from another user space: the browser would give back the groups as this output last drew them (HOME-RETURN-STATE)
         active_key, _applies = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
 
         export_active_btn = (
@@ -291,13 +305,14 @@ def define_session_server(input, output, session, *,
                 ui.accordion_panel(
                     f"📁 {data_analysis_recipe_id}",
                     *group_panels,
+                    value=f"📁 {data_analysis_recipe_id}",
                 )
             )
 
         return ui.div(
             header,
             notice_box,
-            ui.accordion(*cards, id="session_groups_accordion", multiple=True),
+            ui.accordion(*cards, id="session_groups_accordion", multiple=True, open=_groups_open([card._data_value for card in cards])),
             # HOM-54: unlike the per-session Delete, this is confirm-gated (a modal) since
             # it removes every session at once — matches the ui.modal/modal_button pattern
             # already used elsewhere (e.g. the propagation modal in

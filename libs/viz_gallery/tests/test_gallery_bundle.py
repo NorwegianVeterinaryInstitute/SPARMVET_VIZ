@@ -25,6 +25,8 @@ TAXONOMY = {"family": "Ranking", "pattern": "1 Numeric, 1 Categorical", "difficu
 SPEC = {"mapping": {"x": "species", "y": "value"}, "layers": [{"name": "labs", "params": {"title": "T"}}, {"name": "geom_col", "params": {}}]}
 META = "## My Plot\n\n> an old strip\n\n### Suitability\nUse it to compare.\n"
 PNG = b"\x89PNG\r\n\x1a\n"
+# the info fields the gallery profile requires (GP08), neutral test values; the Gallery shows them
+INFO = {"contact": "tester@example.org", "source_url": "https://example.org/source", "submission_date": "2026-01-01"}
 CATALOGS = {"actions": {}, "components": {"geom_col", "labs"}, "component_arguments": {"geom_col": None, "labs": None}}
 
 
@@ -32,7 +34,7 @@ def _recipe(name="my_plot", gallery="assets/gallery_data", **changes):
     arguments = dict(example_id=name, label="My Plot", description="Use it to compare.",
                      data_path=f"./{gallery}/{name}/example_data.tsv",
                      fields={"species": {"type": "String"}, "value": {"type": "Float64"}}, taxonomy=TAXONOMY,
-                     plot_id=name, plot_spec=SPEC)
+                     plot_id=name, plot_spec=SPEC, **INFO)
     arguments.update(changes)
     return example_recipe(**arguments)
 
@@ -264,7 +266,8 @@ def _submit(manager, tmp_path, **changes):
     preview.write_bytes(PNG)
     arguments = dict(name="My Plot", data=pl.DataFrame({"species": ["E. coli", "S. aureus"], "value": [1.5, 2.0]}),
                      meta_markdown=META, taxonomy=TAXONOMY, plot_spec=SPEC, preview_path=str(preview),
-                     description="Use it to compare.", catalogs=CATALOGS)
+                     description="Use it to compare.", catalogs=CATALOGS,
+                     contact=INFO["contact"], source_url=INFO["source_url"])
     arguments.update(changes)
     return Path(manager.submit_example(**arguments))
 
@@ -460,3 +463,11 @@ def test_examples_with_their_own_name_and_plot_id_are_all_kept_and_the_reason_re
     index = manager.rebuild_index(CATALOGS)
     assert set(index["registry"]) == {"a_first", "b_second", "c_third"}
     assert "d_fourth" in index["metadata"]["rejected"]
+
+
+def test_a_submission_without_contact_is_refused_and_leaves_no_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    manager = GalleryManager("assets/gallery_data")
+    with pytest.raises(ValueError, match="GP08"):
+        _submit(manager, tmp_path, contact="")
+    assert not [p for p in Path("assets/gallery_data").iterdir()]

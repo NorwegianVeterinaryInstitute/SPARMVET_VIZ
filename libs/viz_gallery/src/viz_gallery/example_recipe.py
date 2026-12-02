@@ -93,6 +93,7 @@ def plot_summary(plot_spec: dict) -> str:
 def example_recipe(*, example_id: str, label: str, data_path: str, fields: Dict[str, dict], taxonomy: Dict[str, str],
                    plot_id: str, plot_spec: dict, description: str = "", data_description: str = "",
                    plot_description: str = "", submission_date: Optional[str] = None,
+                   contact: str = "", source_url: str = "",
                    tier1: Optional[list] = None, tier2: Optional[list] = None, tier3: Optional[list] = None) -> dict:
     """The standard recipe of one gallery example (spec section 9): one schema, one group, one plot.
 
@@ -103,8 +104,12 @@ def example_recipe(*, example_id: str, label: str, data_path: str, fields: Dict[
     info: Dict[str, Any] = {"ui_label": label}
     if description:
         info["description"] = description
+    if contact:
+        info["contact"] = contact
     if submission_date:
         info["submission_date"] = str(submission_date)
+    if source_url:
+        info["source_url"] = source_url
     schema: Dict[str, Any] = {"ui_label": "Example data"}
     if data_description:
         schema["description"] = data_description

@@ -247,7 +247,7 @@
         line.appendChild(chip);
         line.appendChild(el("span", "spv-lin-swatch " + n.cls + " " + n.shape));
         line.appendChild(el("span", "spv-lin-line-text", n.line));
-        if (n.made_of) { var mo = el("span", "spv-lin-madeof", n.made_of); mo.title = "What this joined table is made of."; line.appendChild(mo); }
+        if (n.made_of) { var mo = el("span", "spv-lin-madeof", n.made_of); mo.title = "What this joined table is made of, in join order: " + n.made_of; line.appendChild(mo); }
         if (n.no_plot) { var tag = el("span", "spv-lin-tag", "no plot"); tag.title = "No plot reads this table."; line.appendChild(tag); }
         if (n.tag) {
           // the meaning is said once, in the legend: here the words are only for a screen reader (visually hidden) and the hover text
@@ -514,7 +514,7 @@
         r.dot.setAttribute("class", "spv-lin-dot " + n.cls + cls);
         r.dot.setAttribute("aria-pressed", chosenSet[n.id] ? "true" : "false");
         r.shownmark.style.display = on && lastShown === n.id ? "" : "none";
-        r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (lastShown === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (built[n.id] ? ", built from the chosen place" : "") + (lastMarks[n.id] ? ", holds audit step(s)" : "") + ", graph " + n.gnum);
+        r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (lastShown === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (n.made_of ? ", made of " + n.made_of.replace(/^= /, "") : "") + (built[n.id] ? ", built from the chosen place" : "") + (lastMarks[n.id] ? ", holds audit step(s)" : "") + ", graph " + n.gnum);
         if (on) {
           var p = s.pos[n.id];
           if (n.shape === "square") { r.dot.setAttribute("x", p[0] - 5.5); r.dot.setAttribute("y", p[1] - 5.5); }

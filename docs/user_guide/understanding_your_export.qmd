@@ -81,9 +81,9 @@ This is the fingerprint of your **raw source data files** — the TSV files that
 
 ### 3. audit_steps_sha256 — "Which audit decisions were applied?"
 
-This is the fingerprint of your full T3 audit trail — every filter, exclusion, column drop and plot-style override you sent to audit, with its reason, exactly as it appears in `audit_steps.yaml` and the report's Methods section.
+This is the fingerprint of your full T3 audit trail — every filter, exclusion and column drop you added to the audit, with its reason, exactly as it appears in `audit_steps.yaml` and the report's Methods section.
 
-**What it guarantees:** If this hash matches between two exports, the exact same set of audited decisions was applied, in the same order, with the same reasons. A single word changed in a reason text, or one more filter sent to audit, changes this fingerprint.
+**What it guarantees:** If this hash matches between two exports, the exact same set of audited decisions was applied, in the same order, with the same reasons. A single word changed in a reason text, or one more filter added to the audit, changes this fingerprint.
 
 **When to use it:** To confirm that a plot you are looking at now reflects the same editorial decisions (what was filtered out, and why) as one you exported earlier.
 
@@ -260,7 +260,7 @@ If you rerun an export and the fingerprints differ from a previous one, it means
 |---|---|
 | `data_analysis_recipe_sha256` | The data analysis recipe YAML file was edited |
 | `data_batch_hash` | A source data file was updated (pipeline rerun) |
-| `audit_steps_sha256` | A filter, exclusion, column drop or its reason text was sent to audit, changed, or removed |
+| `audit_steps_sha256` | A filter, exclusion, column drop or its reason text was added to the audit, changed, or removed |
 | Tier 1 key / Tier 2 key | The processing changed: a wrangling step (Tier 1 changes both keys, a Tier 2 step only the Tier 2 key), the data, or the engine version |
 | `engine_fingerprint` / `git_commit`, everything else unchanged | The software itself was updated between the two runs — worth checking release notes or recent fixes before assuming your analysis logic changed |
 

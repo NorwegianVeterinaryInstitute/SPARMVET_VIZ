@@ -415,7 +415,7 @@ def test_legend_joined_tag_and_the_viewable_nodes(ready: Page):
     assert tag.count() >= 1 and tag.first.inner_text().startswith("= "), "a joined table says what it is made of"
     anchor_tag = _line(page, "T1:ST22_Anchor").locator(".spv-lin-madeof").inner_text()      # the real join order, the row-removing join marked (2026-12-02)
     parts = anchor_tag[2:].split(" + ")
-    assert parts[0] == "FastP" and parts[1] == "meta" and parts[-1].endswith("(inner)") and anchor_tag.count("(") == 1, anchor_tag
+    assert parts[0] == "FastP" and parts[1] == "meta" and anchor_tag.count("(") == 0, anchor_tag
     assert "made of" in (_dot(page, "T1:ST22_Anchor").get_attribute("aria-label") or ""), "the dot says what the table is made of"
     _line(page, "T1:ST22_Anchor").hover()
     text_area = page.locator("#lineage_root .spv-lin-text").inner_text()

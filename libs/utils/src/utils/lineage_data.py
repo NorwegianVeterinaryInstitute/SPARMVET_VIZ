@@ -187,7 +187,6 @@ def _unfollowed_join(steps: Sequence[Any]) -> str:
 
 
 ASOF, CONDITIONS = "asof", "conditions"
-KEEPS_EVERY_ROW = ("left", ASOF)      # the kinds that keep every row of the table so far; any other kind can remove rows of it (or add or multiply them)
 
 
 def _joins_of(steps: Sequence[Any], shown_right: Any) -> Tuple[JoinStep, ...]:

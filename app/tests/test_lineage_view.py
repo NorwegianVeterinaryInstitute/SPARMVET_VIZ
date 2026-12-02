@@ -339,15 +339,14 @@ def test_a_joined_table_has_a_made_of_tag_and_no_other_node_has_one(world):
     assert by["T1:ResFinder"]["made_of"] == "" and by["T3:amr_heatmap"]["made_of"] == ""
 
 
-def test_the_tag_follows_the_real_join_order_and_marks_the_inner_join(world):
+def test_the_tag_follows_the_real_join_order_and_has_no_mark_for_the_followed_inner_join(world):
     """ST22_Anchor joins the metadata SECOND and APEC LAST as an inner join (the defect of 2026-12-02: the tag put meta last and hid the inner join)."""
     lin, data = world
     by = {n["id"]: n for n in data["nodes"]}
     tag = by["T1:ST22_Anchor"]["made_of"]
     parts = tag[2:].split(" + ")
-    assert parts[0] == "FastP" and parts[1] == "meta" and parts[-1].endswith(" (inner)") and "APEC" in parts[-1]
-    assert [p for p in parts if "(" in p] == [parts[-1]], "only the inner join is marked: the left joins carry no mark"
-    assert tag.count("(") == 1
+    assert parts[0] == "FastP" and parts[1] == "meta" and "APEC" in parts[-1]
+    assert tag.count("(") == 0, "left and inner joins are followed: no mark (D-0998)"
     detail = by["T1:ST22_Anchor"]["detail"]
     steps = [ln for ln in detail if ln[:2] in {f"{k}." for k in range(1, 10)}]
     assert steps[0].startswith("1. FastP (base table)") and steps[1].startswith("2. left join with the metadata on sample_id")
@@ -365,17 +364,29 @@ def _node(**kw):
     return LineageNode(**base)
 
 
-def test_made_of_tag_marks_every_kind_that_can_change_rows_and_no_left_join():
+def test_made_of_tag_marks_only_the_joins_the_app_does_not_follow():
     from app.modules.lineage_view import made_of_tag
     from utils.lineage_data import JoinStep
     def tag(*hows):
         return made_of_tag(_node(join_base="A", joins=tuple(JoinStep(k + 1, h, "B%d" % k, False, (("id",), ("id",))) for k, h in enumerate(hows))))
-    assert tag("left", "left", "left") == "= A + B0 + B1 + B2", "a left-only chain has no mark"
-    assert tag("left", "asof") == "= A + B0 + B1", "an as-of join keeps every row: no mark"
-    for how in ("inner", "semi", "anti", "right", "full", "cross", "conditions"):
+    assert tag("left", "left", "left") == "= A + B0 + B1 + B2"
+    assert tag("left", "inner", "semi") == "= A + B0 + B1 + B2", "followed kinds carry no mark (D-0998)"
+    for how in ("asof", "anti", "right", "full", "cross", "conditions"):
         assert tag("left", how) == f"= A + B0 + B1 ({how})", how
     assert tag("full", "left") == "= A + B0 (full) + B1"
-    assert "\n" not in tag("inner", "full")
+    # a self-join (the right table is the base or already joined) is marked whatever its kind
+    node = _node(join_base="A", joins=(JoinStep(1, "left", "A", False, (("id",), ("id",))), JoinStep(2, "inner", "B", False, ()), JoinStep(3, "inner", "B", False, ())))
+    assert made_of_tag(node) == "= A + A (self-join) + B + B (self-join)"
+
+
+def test_the_mark_follows_followed_joins_without_other_edits(monkeypatch):
+    from app.modules import lineage_view
+    from utils import step_effects
+    from utils.lineage_data import JoinStep
+    node = _node(join_base="A", joins=(JoinStep(1, "full", "B", False, ()),))
+    assert lineage_view.made_of_tag(node) == "= A + B (full)"
+    monkeypatch.setattr(step_effects, "FOLLOWED_JOINS", step_effects.FOLLOWED_JOINS + ("full",))
+    assert lineage_view.made_of_tag(node) == "= A + B"
 
 
 def test_a_joined_table_with_no_readable_join_step_shows_the_set_and_says_so():

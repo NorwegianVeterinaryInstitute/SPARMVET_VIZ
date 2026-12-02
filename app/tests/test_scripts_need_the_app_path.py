@@ -3,7 +3,7 @@
 They read the actions and plot components from the app layer, which Python finds only from the project root with
 `PYTHONPATH=.`. Without it a raw `ModuleNotFoundError: No module named 'app'` was shown, even for `--help`. Now `--help`
 works without it, and a run without it says what is missing and the command to type ("what happens, then Suggestion:").
-Each script is run as a real subprocess. The hint that the gallery check prints names a command that works.
+Each script is run as a real subprocess.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_scripts_need_the_app_path.py -q
 """
@@ -15,11 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from viz_gallery.gallery_manager import CONVERT_HINT
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = {
-    "convert_gallery_examples": ["--gallery", "{gallery}", "--root", "{root}"],
     "create_data_analysis_recipe": ["--data_files", "{data}", "--primary_key_data", "sample_id", "--out_file", "{out}"],
 }
 
@@ -71,13 +69,4 @@ def test_a_run_with_the_path_works(project):
     result = run("create_data_analysis_recipe", arguments_for("create_data_analysis_recipe", project), with_path=True)
     assert result.returncode == 0, result.stdout + result.stderr
     assert (project / "r" / "scaffold.yaml").is_file()
-    result = run("convert_gallery_examples", arguments_for("convert_gallery_examples", project), with_path=True)
-    assert result.returncode == 0, result.stdout + result.stderr
 
-
-def test_the_hint_of_the_gallery_check_is_the_command_that_works():
-    hint = CONVERT_HINT.format(name="old_one")
-    # the command is the end of the line, so that pasting it into a shell works: the words about the folder come before it
-    assert hint == "From the project root run: PYTHONPATH=. ./.venv/bin/python assets/scripts/convert_gallery_examples.py --only old_one --apply"
-    assert hint.endswith("--apply") and "(" not in hint
-    assert (ROOT / "assets" / "scripts" / "convert_gallery_examples.py").is_file()

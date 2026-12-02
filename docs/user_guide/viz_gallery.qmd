@@ -25,6 +25,8 @@ Before you submit, your bundle must contain specific metadata to ensure you are 
 2. **A documented transformation chain:** `example_meta.md` should explain *why* the data analysis recipe's wrangling steps do what they do (e.g. "Filtered out calves because they skewed the baseline"). This teaches others how to think about their data. (This is a Gallery authoring convention, separate from HOME's mandatory per-node `reason` field in the Tier 3 audit trail — see [The Audit Pipeline](audit_pipeline.qmd) for that mechanism.)
 3. **Data Agnostic Aim:** Try to label your plots in a way that others can understand, even if they aren't studying the exact same pathogen or economic model.
 
+4. **The `info` of the recipe:** the recipe of an example needs `ui_label` (the name), `description`, `contact`, `submission_date` and `source_url` (the page the method came from). The check refuses an example that lacks one and names it. The Gallery shows them in the Info panel on the left, with the contact as a link to the repository's issues; `CONTRIBUTING.md` in the repository says how to contribute and report a problem.
+
 ### Submission Process
 
 Every gallery entry is a directory under `assets/gallery_data/` containing the **Scientific

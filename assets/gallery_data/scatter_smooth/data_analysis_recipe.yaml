@@ -8,6 +8,8 @@ info:
     Adds a straight least-squares line with its 95% confidence band to a scatter plot. Shows the direction of the
     trend and the uncertainty of the line for each group.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/50-51-52-scatter-plot-with-ggplot2.html
 data_schemas:
   example:
     ui_label: Example data

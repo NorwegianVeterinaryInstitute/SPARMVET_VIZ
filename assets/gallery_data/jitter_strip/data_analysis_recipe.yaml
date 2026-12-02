@@ -8,6 +8,8 @@ info:
     Show individual data points across categories. Ideal for small to medium datasets, where you want to reveal the
     raw values rather than a summary. Pairs well with a boxplot overlay (see boxplot_simple).
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/89-box-and-scatter-plot-with-ggplot2.html
 data_schemas:
   example:
     ui_label: Example data

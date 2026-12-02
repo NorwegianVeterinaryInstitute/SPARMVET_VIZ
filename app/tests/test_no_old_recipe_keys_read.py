@@ -18,7 +18,6 @@ OLD_KEYS = {"wrangling", "output_fields", "final_contract", "pre_plot_wrangling"
 BY_DESIGN = {
     "libs/utils/src/utils/recipe_check.py": "the checker refuses the old keys with the rewrite tool's name",
     "libs/utils/src/utils/engine_keys_migration.py": "the rewrite tool of the amendment of 2026-11-17 reads the old shape",
-    "assets/scripts/convert_gallery_examples.py": "reads the OLD COMPACT GALLERY FORM (info, data_path, plots, wrangling) that it converts",
     "assets/scripts/migrate_plot_specs.py": "migrates old plot specs: its input is the old shape",
     "app/modules/data_analysis_recipe_validator.py": "names the old `wrangling` key of an uploaded fragment to tell the user it is not read",
 }

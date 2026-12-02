@@ -368,6 +368,7 @@ Columns: R required, o optional, a advice (never blocks).
 | `description` | a | what the recipe answers, for which population, from which data (section 13) |
 | `subtitle` | o | a free key like the others of `info`: the Info panel shows it, the HOME banner does not read it (D-0482) |
 | `contact` | a | who to call when the recipe fails; the load gate shows it (ADR-094) |
+| `source_url` | (gallery: R) | PROVISIONAL (D-0937): the page the method of a Gallery example came from (the link of its "Inspiration & Resources"); the Gallery shows it as "Method source". Eve confirms the reading. Free key elsewhere |
 | `version` | o | text; the author's own version |
 | `comment` | o | the author's note (6.2) |
 | any other key | o | free-form, displayed in the Info panel, never executed. This is the only free-form block of the format |
@@ -579,7 +580,7 @@ Two forms exist for the same thing (`facet_by` at the top of the entry and insid
 - **The entry of a gallery example is the whole plot entry** (D-0252, 2026-11-18): a plot in its own file holds `ui_label`, `description`, `taxonomy`, the plot content and the optional engine line. No new engine is added now; the gallery is planned so that adding one later is not blocked (the plot engine of an example is the entry's `plot_engine`, else the top of the file; `gallery_examples.py` draws through the engine dispatcher of `app/modules/engine_registry.py`, not through a direct import of the plot library).
 - **D4 to D7** `[DECIDED as recommended]`: the same `check_recipe` at index rebuild, at app start (left out of the list with the reason shown, as HOME's gate) and in the tests; previews by the app's path in a Tier-3 script under `assets/scripts/`; the teaching text of `example_meta.md` is kept and the tag strip built from `taxonomy`; a data contract generated from the file and reviewed.
 
-**The gallery profile checks:** exactly one group and one plot (GP01); `taxonomy` present with the five axes, each term in the vocabulary (GP02, GP03); `id` equals the folder name (GP04); the companion files exist (GP05); `source.path` is the bundle's own `example_data.tsv` (a plain file in the bundle: no `/` beyond the bundle folder, no `..`; GP06); `spec_version` present like everywhere.
+**The gallery profile checks:** exactly one group and one plot (GP01); `taxonomy` present with the five axes, each term in the vocabulary (GP02, GP03); `id` equals the folder name (GP04); `info` holds `ui_label`, `description`, `contact`, `submission_date` and `source_url`, each required (GP08, D-0937); the companion files exist (GP05); `source.path` is the bundle's own `example_data.tsv` (a plain file in the bundle: no `/` beyond the bundle folder, no `..`; GP06); `spec_version` present like everywhere.
 
 **An example looks like this** (`bar_simple`; `geom` is not typed; the old `data_path`, `name` and `wrangling.tier3` disappear: the path is in `source`, the name is `ui_label` of the plot entry, the example's own steps are the plot's `tier3`):
 
@@ -746,6 +747,7 @@ Severity: **E** error (HOME refuses; Blueprint reports and does not block buildi
 | CM01 | E | `comment` is not text | |
 | GP01-GP06 | E | gallery profile rules (section 9) | |
 | GP07 | E | a Gallery example carries `info.audit_of` (PROVISIONAL words) | remove it |
+| GP08 | E | a Gallery example lacks one of `info.ui_label`, `description`, `contact`, `submission_date`, `source_url` (one message per key; PROVISIONAL words; D-0937) | write it |
 
 The data check (a dataset that cannot be built, an `input_fields` entry with no column in the file) is **not** in this table: it needs the data and stays separate (`validate_data_analysis_recipe_data`).
 

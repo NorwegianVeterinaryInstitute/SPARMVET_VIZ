@@ -8,6 +8,8 @@ info:
     Use it when one number is measured over time and you want to show the trend. Ideal for yearly resistance rates
     and other values already summarised to one number for each time point.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/line-plot.html
 data_schemas:
   example:
     ui_label: Example data

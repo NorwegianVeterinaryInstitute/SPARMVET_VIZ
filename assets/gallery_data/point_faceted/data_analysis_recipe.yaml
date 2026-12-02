@@ -7,6 +7,8 @@ info:
   description: >-
     Shows individual measurements over time with one panel for each species.
   submission_date: '2026-04-10'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/scatterplot.html
 data_schemas:
   example:
     ui_label: Example data

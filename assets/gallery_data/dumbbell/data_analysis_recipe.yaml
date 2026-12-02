@@ -8,6 +8,8 @@ info:
     Shows change between two states (e.g. two time points) for multiple categories. The dumbbell shape (line + two
     dots) emphasises the direction and magnitude of change per group. More compact than two grouped bars.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/lollipop-plot.html
 data_schemas:
   example:
     ui_label: Example data

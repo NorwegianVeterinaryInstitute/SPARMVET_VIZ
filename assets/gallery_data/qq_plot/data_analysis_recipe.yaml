@@ -8,6 +8,8 @@ info:
     A visual check of how close a distribution is to a normal distribution. Points near the reference line mean the
     values look roughly normal. It is a picture to look at, not a test.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/qqplot-with-r-and-ggplot2.html
 data_schemas:
   example:
     ui_label: Example data

@@ -8,6 +8,8 @@ info:
     Compare resistance trends across multiple organisms or drug classes simultaneously. Reveals diverging or converging
     trajectories that species-level aggregation would obscure.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/line-plot.html
 data_schemas:
   example:
     ui_label: Example data

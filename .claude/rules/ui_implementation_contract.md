@@ -465,6 +465,7 @@ Shared sidebar configs live in `config/ui/sidebars/` and are referenced via `!in
 | `export` | `export_enabled` | home | Export bundle, all plots of the recipe (§7.2; no scope toggle as built) |
 | `session_management` | `session_management_enabled` | home | Session save/restore/import (§7.1) |
 | `audit_stack` | `t3_sandbox_enabled` | home right | T3 audit trail panel + apply tools (one `ui.TagList` block — card and tools button sit as direct siblings, not nested in an extra wrapper) |
+| `gallery_info` | `gallery_enabled` | gallery left | The Info panel of the example shown (D-0902, D-0917, D-0937; built, words PROVISIONAL): the same place (the left sidebar accordion "Info") and the same renderer as HOME's `data_analysis_recipe_info` (`app/modules/info_view.py`); shows the `info` of the example's recipe (name, description, contact, submission date, "Method source"), the contact and the source as links, and a help line with the link to `CONTRIBUTING.md`. Content: output `gallery_info_ui` of `gallery_handlers.py` |
 | `gallery_main` | `gallery_enabled` | gallery left | **Freestanding** — Gallery's taxonomy/search accordion (`gallery_viewer.build_sidebar_ui()`), one cohesive bespoke unit |
 | `gallery_right_info` | `gallery_enabled` | gallery right | Static "Gallery Explorer" card |
 | `blueprint_main` | `blueprint_enabled` | blueprint left | **Freestanding** — Blueprint's recipe-editor accordion (`WrangleStudio.build_sidebar_ui()`), one cohesive bespoke unit |

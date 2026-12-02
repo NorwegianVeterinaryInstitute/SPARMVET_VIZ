@@ -8,6 +8,8 @@ info:
     Encode three numeric variables at once: position (x, y) and size of the bubble. Use it for a few groups; with so
     few points no correlation can be claimed.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/bubble-chart.html
 data_schemas:
   example:
     ui_label: Example data

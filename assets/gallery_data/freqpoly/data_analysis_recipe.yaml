@@ -8,6 +8,8 @@ info:
     A line-based alternative to histogram. Connects bin midpoints with lines instead of bars — ideal for overlaying
     multiple groups without the visual clutter of stacked/overlapping bars.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/frequency-polygon.html
 data_schemas:
   example:
     ui_label: Example data

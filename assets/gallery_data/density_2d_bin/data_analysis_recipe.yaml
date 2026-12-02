@@ -8,6 +8,8 @@ info:
     Counts the isolates in each rectangle of a grid laid over two numeric variables; the colour is the count. Most
     useful with hundreds of points or more.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/2d-density-chart.html
 data_schemas:
   example:
     ui_label: Example data

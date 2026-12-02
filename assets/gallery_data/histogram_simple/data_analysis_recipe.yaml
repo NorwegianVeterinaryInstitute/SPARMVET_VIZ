@@ -7,6 +7,8 @@ info:
   description: >-
     Shows how often the values of one numeric variable fall in each range (bin).
   submission_date: '2026-04-10'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/histogram.html
 data_schemas:
   example:
     ui_label: Example data

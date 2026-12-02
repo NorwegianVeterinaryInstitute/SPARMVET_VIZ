@@ -442,16 +442,19 @@ class TestBlueprintRoundTrip:
 # ---------------------------------------------------------------------------
 
 def _tap_first_node_of_role(page: Page, role: str) -> str:
-    """Fire the cytoscape `tap` (what the user's click fires) on the first TubeMap node of a role; returns its id."""
-    # wait for a node of THIS role: a map left by an earlier test (another recipe) already has nodes, so "any node" is satisfied too early
-    page.wait_for_function(
-        "(role) => window._cyInstance && window._cyInstance.nodes().filter(function(x) { return x.data('role') === role; }).length > 0",
+    """Fire the cytoscape `tap` (what the user's click fires) on the first TubeMap node of a role; returns its id.
+
+    The wait, the choice of the node and the `tap` are ONE call in the page. They were three calls (wait, read the id, emit) and a click on a
+    node, or the first draw of the map, replaces `window._cyInstance` between them: the id was read from one map and the tap sent to another
+    (flaky in the full runs; the same hazard as in `_tap_node`). Waiting for a node of THIS role matters too: a map left by an earlier test
+    (another recipe) already has nodes."""
+    handle = page.wait_for_function(
+        "(role) => { var cy = window._cyInstance; if (!cy || !document.body.contains(cy.container())) return false;"
+        " var n = cy.nodes().filter(function(x) { return x.data('role') === role; });"
+        " if (!n.length) return false; var id = n[0].id(); n[0].emit('tap'); return id; }",
         arg=role, timeout=60_000)
-    node_id = page.evaluate(
-        "(role) => { var n = window._cyInstance.nodes().filter(function(x) { return x.data('role') === role; });"
-        " return n.length ? n[0].id() : null; }", role)
+    node_id = handle.json_value()
     assert node_id, f"the TubeMap has no node of role {role!r} to click"
-    page.evaluate("(id) => window._cyInstance.getElementById(id).emit('tap')", node_id)
     return node_id
 
 

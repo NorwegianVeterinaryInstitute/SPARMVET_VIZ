@@ -1,6 +1,6 @@
 """Browser: the range line and the empty-text sentence of the filter dialog say only what the data says (D-0915, D-0865).
 
-Columns: `w` mixed decimal, `k` constant whole, `z` all missing decimal, `t` text with whitespace-only cells (strip makes them empty text, not missing); `u` the same with its own missing word 'NA'.
+Columns: `w` decimal with fractions only (one missing), `m` decimal that MIXES whole numbers and fractions (1, 2.5, 4, 10.5), `k` constant whole, `z` all missing decimal, `t` text with whitespace-only cells (strip makes them empty text, not missing); `u` the same with its own missing word 'NA'.
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_filter_range_and_empty.py -q
 """
 import socket
@@ -30,10 +30,10 @@ def _free_port() -> int:
 @pytest.fixture(scope="module")
 def range_app():
     WORK.mkdir(parents=True, exist_ok=True)
-    rows = [("s1", "1.5", "2024", "", "a", "NA"), ("s2", "5.5", "2024", "", "  ", "  "), ("s3", "3.5", "2024", "", " ", " "), ("s4", "", "2024", "", "b", "x")]
-    (WORK / "t.tsv").write_text("sample_id\tw\tk\tz\tt\tu\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
+    rows = [("s1", "1.5", "2024", "", "a", "NA", "1"), ("s2", "5.5", "2024", "", "  ", "  ", "2.5"), ("s3", "3.5", "2024", "", " ", " ", "4"), ("s4", "", "2024", "", "b", "x", "10.5")]
+    (WORK / "t.tsv").write_text("sample_id\tw\tk\tz\tt\tu\tm\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
     schema = minimal_schema("./tmpAI/browser_range_empty/t.tsv",
-                            {"sample_id": "String", "w": "Float64", "k": "Int64", "z": "Float64", "t": "String", "u": "String"}, entity_key="sample_id", strip=True)
+                            {"sample_id": "String", "w": "Float64", "k": "Int64", "z": "Float64", "t": "String", "u": "String", "m": "Float64"}, entity_key="sample_id", strip=True)
     schema["description"] = "One row per sample."
     # `u` declares its own missing word; the table's words stay empty (the ingestion reads the field's own list first)
     schema["input_fields"]["u"]["null_values"] = ["NA"]
@@ -97,6 +97,19 @@ def test_range_line_says_only_the_data(page: Page, range_app, column, text):
     expect(page.locator("#filter_value_ui")).to_contain_text(text, timeout=8_000)
     for false in ("0.0 to 1.0", "2024 to 2025"):
         assert false not in page.locator("#filter_value_ui").inner_text()
+
+
+def test_range_line_of_a_column_that_mixes_whole_numbers_and_fractions_is_built_from_the_data(page: Page, range_app):
+    """HOME-RANGE-LINE-EDGE-CASES (3): the line of a mixed decimal column is the one the rule gives for the data: the ends are written as Python writes them
+    (1.0, not 1), because not every value is whole (D-0812, D-0915), and no missing value is claimed."""
+    import polars as pl
+    from app.modules.t3_audit_engine import range_line_text
+    expected = range_line_text(pl.LazyFrame({"m": [1.0, 2.5, 4.0, 10.5]}), "m")
+    assert expected == "The column runs from 1.0 to 10.5."      # the rule, stated plainly: min and max of the data
+    _between(page, range_app, "m")
+    expect(page.locator("#filter_value_ui")).to_contain_text(expected, timeout=8_000)
+    shown = page.locator("#filter_value_ui").inner_text()
+    assert "missing" not in shown and "from 1 to" not in shown
 
 
 def test_empty_text_sentence_is_shown_and_not_counted_as_missing(page: Page, range_app):

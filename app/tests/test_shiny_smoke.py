@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_plot, preview_rows, set_mode, set_view, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import give_a_value, open_plot, preview_rows, set_mode, set_view, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -948,6 +948,7 @@ class TestPreviewFiltersOnReferenceViews:
         _wait_shiny(page)
         page.locator("#fb_op").select_option("ne")
         _wait_shiny(page)
+        give_a_value(page)
         page.locator("#filter_add_row").click()
         _wait_shiny(page)
         page.locator("#filter_apply").click()
@@ -975,6 +976,7 @@ class TestPreviewFiltersOnReferenceViews:
         _wait_shiny(page)
         page.locator("#fb_op").select_option("ne")
         _wait_shiny(page)
+        give_a_value(page)
         page.locator("#filter_add_row").click()
         expect(page.locator("#filter_remove_0")).to_be_visible(timeout=5_000)
         page.locator("#filter_apply").click()
@@ -1005,6 +1007,7 @@ class TestPreviewFiltersOnReferenceViews:
         _wait_shiny(page)
         page.locator("#fb_op").select_option("ne")
         _wait_shiny(page)
+        give_a_value(page)
         page.locator("#filter_add_row").click()
         expect(page.locator("#filter_remove_0")).to_be_visible(timeout=5_000)
         page.locator("#filter_apply").click()

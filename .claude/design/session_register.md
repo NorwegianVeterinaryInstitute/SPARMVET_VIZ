@@ -42,7 +42,7 @@ One file per session, `<user data>/SPARMVET-VIZ_APP/sessions/<session id>/sessio
 
 ```json
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "session_id": "s_20261128T064836_8f5406",       // STABLE: made once from the time and 6 random hex, never from content; also the folder name
   "revision": 3,                                    // +1 at every write; a write on a stale revision is refused (two tabs)
   "created_at": "2026-11-28T06:48:36",

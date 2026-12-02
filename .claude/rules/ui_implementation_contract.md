@@ -21,7 +21,7 @@ Tier 3 is the plot's own stage: T1 feeds T2 feeds T3 feeds the plot (D-0179). T3
 
 The UI implements a high-density **3-column nested shell** to maximize screen real estate. The right column (Pipeline Audit) is **flag-gated** and suppressed entirely for lower app features files (see ADR-044):
 
-- **Left Sidebar**: Accordion of named panels: Data analysis recipe Choice, Data Import, Filters, Export (gated — scope toggle), Session Management (gated). Panels are context-reactive — filter widgets are scoped to the active plot sub-tab's `plot_spec` aesthetics. Uses a Dark Grey (#c0c0c0) background.
+- **Left Sidebar**: Accordion of named panels: Data analysis recipe Choice, Data Import, Filters, Export (gated; no scope toggle: every export holds all plots of the recipe, `export_handlers.py:744`, `:1091`), Session Management (gated). Panels are context-reactive — filter widgets are scoped to the active plot sub-tab's `plot_spec` aesthetics. Uses a Dark Grey (#c0c0c0) background.
 - **Home Theater (Center)**: The primary workspace. Structure (post-ADR-043):
   - Top-level tabs are **exclusively** driven by data analysis recipe `analysis_groups` — no hardcoded tabs (Inspector removed). Exploration only: Audit mode has no tabs, one plot area shows one item at a time (slice 3b, D-0657; see below).
   - Each group tab contains `navset_underline` sub-tabs (one per declared plot), wrapped in a **collapsible accordion panel**.
@@ -217,7 +217,7 @@ Not saved: exploration filters (`applied_filters`; they are never saved or expor
 **UI Controls:**
 - `export_bundle_label` (text, sanitized — label is "Bundle label / name", not "Your name"). Sanitized: `re.sub(r"[^A-Za-z0-9_-]", "_", raw)[:40]`.
 - `plot_format` selector: **PNG** / **SVG** / **PDF**.
-- **3-way scope toggle** `export_scope`: `global` (all plots of the data analysis recipe) / `group` (all plots in active group tab) / `plot` (active plot sub-tab only). "Active group" and "Active plot" options are shown with reduced opacity when no plot tab is active.
+- **No scope toggle (as built).** The export has no `export_scope` control and no choice of group or plot: every export holds all plots of the recipe (`export_handlers.py:744`, `:1091`; `app/tests/test_export_all_plots_and_defaults.py:80,110` asserts that no scope control exists). The earlier 3-way toggle (global / group / plot) is not built; its proposal is not a decision.
 - Filter warning shown when `applied_filters` non-empty.
 - Download button: `📦 Export Bundle`.
 
@@ -241,7 +241,7 @@ Not saved: exploration filters (`applied_filters`; they are never saved or expor
 
 11. **The audit log and the coverage of each decision (AUDIT-LOG-DESIGN-AND-BUILD, AUDIT-ENTRY-REDESIGN, built 2026-12-01; PROVISIONAL words and names; D-0679, D-0681, D-0682 to D-0689, D-0748, D-0782 point 5).** EVERY bundle holds, at its top level, `audit_log.jsonl` (the history of the session: one record per line, a chain of hashes) and `audit_log.md` (its human view, made from the file at each export and never edited: a summary, the steps with their state, the events in order; with no step it opens with "NO AUDIT STEP WAS APPLIED in this session ..."); the export is itself an event of the log (`export_made`); the hash of the last record is written in the README, in the view and in `effective_run.yaml` (a block `audit_log` of its own). An applied step with no record (made before the log existed, or the log could not be written) is said in the view and in the README. For each DECISION (the nodes that share an id) `audit_steps.yaml` has `decisions` (the places the decision was tried at, written, not written, `partial`, the rows before and after at each written place), and README.txt and report.qmd say it in a sentence ("Step ...: written at 2 of 3 places: ... NOT written at: ... PARTIAL DECISION ..."): a decision applied at only some places is flagged, because the figures would disagree on the number of samples without a word. Code: `app/modules/audit_log.py` (the file, the records, the view, the size warning), `audit_log_use.py` (where the file is, the writes, never stopping a step), `audit_add.py` (`decisions`, `coverage_sentences`). Tests: `test_audit_log.py`, `test_export_audit_coverage.py`.
 
-**Scope detection at download time:** reads `safe_input(input, "export_scope", "global")` and `active_home_subtab.get()` to filter which plots are included. Scope label recorded in `audit_steps.yaml` and `README.txt`.
+**Scope (as built):** there is no scope detection at download time: every export holds all plots of the recipe, whatever tab is open (`export_handlers.py:744`, `:1091`). Not built: the scope choice of the earlier design.
 
 **Filename:** `YYYYMMDD_HHMMSS_<label>_results.zip`.
 
@@ -302,7 +302,7 @@ plot_seeds:                     # the seed pins of the plots (Reshuffle): not a 
 
 **Status:** The `Single Graph Export` accordion panel was **removed** in the 2026-05-04 export redesign.
 
-The "Active plot" scope option in the 3-way scope toggle (§7.2) replaces this panel. Selecting `[Active plot]` in the scope toggle and clicking `📦 Export Bundle` produces a single-plot bundle containing only the active plot's data, audit trail, and audit trail. The `export_enabled` flag now gates the full Export panel (both the bundle and the scope toggle) rather than a separate accordion.
+The earlier "Active plot" scope option (§7.2) is not built: there is no scope toggle, and every export holds all plots of the recipe (`export_handlers.py:744`). The `export_enabled` flag gates the Export panel as a whole.
 
 ## 8. Filter builder (Phase 21-F — Left Sidebar, 2026-04-23; ADR-085, 2026-08-10)
 
@@ -462,7 +462,7 @@ Shared sidebar configs live in `config/ui/sidebars/` and are referenced via `!in
 | `data_analysis_recipe_choice` | `data_analysis_recipe_selector.visible` | home | Data analysis recipe selector dropdown. Its first entry is always the empty choice "Choose a data analysis recipe" (D-0765). Beneath it: the recipes with a bug (failed structure check), each with its reason and contact; the warnings of the data of the chosen recipe. The data is checked when a recipe is chosen; a missing or refused data FILE is told in the centre and never removes the recipe from the list (ADR-107; `rules_data_analysis_recipe_structure.md` section 11a) |
 | `filters` | `interactivity_enabled` | home | Row filter builder (§8) |
 | `data_import` | `metadata_ingestion_enabled` | home | Metadata upload + optional multi-file (§9/§10) |
-| `export` | `export_enabled` | home | Export bundle with 3-way scope toggle (§7.2) |
+| `export` | `export_enabled` | home | Export bundle, all plots of the recipe (§7.2; no scope toggle as built) |
 | `session_management` | `session_management_enabled` | home | Session save/restore/import (§7.1) |
 | `audit_stack` | `t3_sandbox_enabled` | home right | T3 audit trail panel + apply tools (one `ui.TagList` block — card and tools button sit as direct siblings, not nested in an extra wrapper) |
 | `gallery_main` | `gallery_enabled` | gallery left | **Freestanding** — Gallery's taxonomy/search accordion (`gallery_viewer.build_sidebar_ui()`), one cohesive bespoke unit |
@@ -552,7 +552,7 @@ There is **no separate FILTERS.txt** for T3. The T3 YAML audit trail is the comp
 
 The seed pin of a plot (Reshuffle) is stored **separately** from the audit steps as `t3_plot_overrides` (a dict keyed by plot sub-tab ID) in the session state object (§13); the Plot Style panel that authored the other `aesthetic_override` nodes is removed (D-0665). The pin is included in the export report (a row of *Audit steps*, `plot_seeds` of `audit_steps.yaml`).
 
-### 12d. The session: a register with a stable id, and the saves of its audit (S1, built 2026-11-28; channel blocks M721 to M727; design: `.claude/design/session_register.md`; the names, the format number 7 and every sentence are PROVISIONAL)
+### 12d. The session: a register with a stable id, and the saves of its audit (S1, built 2026-11-28; channel blocks M721 to M727; design: `.claude/design/session_register.md`; the names, the format number 8 (since 2026-12-01, D-0823; it was 7 at S1) and every sentence are PROVISIONAL)
 
 #### Session identity
 
@@ -645,7 +645,7 @@ FLOW-3 (D-0662, D-0665, D-0672) removed the idea that this section was built on:
 Every committed audit step is a node in ONE flat list (`audit_pipeline`, in the order committed); each node carries its `place` (`T1:<table>`, `T2:<table>` or `T3:<plot>`; the three tiers are one mechanism):
 
 ```python
-"audit_pipeline": [node_a_at_T1_ResFinder, node_b_at_T3_amr_heatmap, node_b_at_T3_mlst_bar, ...]   # one list for every tier (FLOW-3 stage B, session format number 6; PROVISIONAL name)
+"audit_pipeline": [node_a_at_T1_ResFinder, node_b_at_T3_amr_heatmap, node_b_at_T3_mlst_bar, ...]   # one list for every tier (FLOW-3 stage B; the session format number is 8 now, see 12d; PROVISIONAL name)
 ```
 
 A decision written at several places is one node per place, all with **the same `id`**: removal by that id removes every copy. There is no pending list: a step is in the list only once it was added with its reason (section 2, "The one way to create an audit step").
@@ -725,7 +725,7 @@ The Plot Style panel, its colour/shape/fill pop-up and the AUTHORING of `aesthet
 
 #### 12g.10. Undo & re-include
 
-There is no "re-include" node type. The user undoes by removing the step (the bin of its card); the data reappears because the audit trail no longer removes it. A step is removed from every place it was written at (the copies share the id); to have it at fewer places the user removes it and adds it again at the places wanted.
+There is no "re-include" node type. The user undoes by removing the step (the bin of its card); the data reappears because the audit trail no longer removes it. A step is removed one place at a time: the bin of a card removes the step at that place only (the other places of the decision keep it until the user removes it there; `audit_stack.py:445-446`, D-0780, D-0790). The copies share the id, so the other places are found by that id.
 
 #### 12g.11. Export report — primary-key warning persistence
 

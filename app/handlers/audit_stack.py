@@ -409,7 +409,7 @@ def define_server(input, output, session, *,
         return ui.div(adj_header, _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, cards_by_tier, _open_tiers), class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
-    # Delete-step handler: removal of an added step, from every place it was written at
+    # Delete-step handler: removal of an added step at one place (D-0780)
     # ------------------------------------------------------------------
     # We track click counts per-node-id between effect firings; nodes whose
     # click count increased since last seen are removed entirely. This is

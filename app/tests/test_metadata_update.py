@@ -14,7 +14,9 @@ import io
 from pathlib import Path
 
 import pytest
+import yaml
 
+from app.modules import audit_log_use
 from app.modules import metadata_update as mu
 from app.modules import session_register as sr
 from app.modules.audit_places import place_nodes
@@ -88,9 +90,9 @@ def world(tmp_path):
 
 # -- the rule of the ids (D-0985, D-0986, D-0714) ---------------------------------------------------------------------------------------------------------------------
 
-def test_the_same_file_again_is_accepted_without_a_warning(world):
+def test_the_same_file_again_is_refused_as_identical(world):
     (verdict,) = world.check(world.upload(META))
-    assert verdict.ok and verdict.warnings == ()
+    assert not verdict.ok
 
 
 def test_a_file_that_adds_information_only_is_accepted(world):
@@ -268,3 +270,64 @@ def test_the_export_names_a_step_set_aside_and_the_decision_is_partial():
     assert "SET ASIDE (written, not applied" in sentence and "PARTIAL DECISION" in sentence and "NOT written" not in sentence
     (line,) = _set_aside_lines([aside])
     assert "Table AM (tier 1)" in line and "set aside on metadata m2: the join cannot be built" in line and "NOT applied" in _SET_ASIDE_HEADING
+
+
+# -- D-1020, D-1021: an upload identical to the metadata in use is refused; equal to an earlier version it is a change back --------------------------------------------
+
+def _tree(root: Path) -> dict:
+    return {str(f): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()} if root.exists() else {}
+
+
+def test_an_upload_identical_to_the_metadata_in_use_is_refused_and_writes_nothing(world):
+    before = sorted(world.store.rglob("*")) if world.store.exists() else []
+    tree_before = _tree(world.root / "user")
+    (verdict,) = world.check(world.upload(META))
+    assert not verdict.ok and "already uploaded and in use" in verdict.error
+    out = world.apply(world.upload(META))
+    assert not out.ok and out.kept == [] and out.tables_written == []
+    assert (sorted(world.store.rglob("*")) if world.store.exists() else []) == before, "nothing is written"
+    assert _tree(world.root / "user") == tree_before, "no session register, no audit log, no store file is written"
+
+
+def test_a_table_that_reads_the_metadata_file_is_refused_when_its_upload_is_the_metadata_in_use(tmp_path):
+    # D-1018 / D-1020 (PROVISIONAL reading): table B reads the same file as the metadata
+    w = World(tmp_path)
+    raw = yaml.safe_load((w.recipes / f"{RECIPE}.yaml").read_text())
+    raw["data_schemas"]["B"] = minimal_schema(str(w.meta), {"sample_id": "String", "country": "String", "year": "String"}, entity_key="sample_id", table_id="B")
+    write_recipe(w.recipes / f"{RECIPE}.yaml", raw)
+    clear_data_analysis_recipe_cache()
+    (same,) = w.check(w.upload(META, ds_id="B"))
+    assert not same.ok and "already uploaded and in use" in same.error
+    (other,) = w.check(w.upload(META.replace("2004", "2005"), ds_id="B"))
+    assert "already uploaded and in use" not in other.error
+
+
+def test_same_ids_but_any_other_byte_changed_is_not_identical(world):
+    (verdict,) = world.check(world.upload(META.replace("2004", "2005")))
+    assert verdict.ok, "the ids are the same, the bytes are not: the normal check"
+    (verdict,) = world.check(world.upload(META.rstrip("\n")))
+    assert verdict.ok, "a missing final newline is another file"
+
+
+def test_m1_then_m2_then_m1_again_is_a_change_back_rebuilt_remeasured_and_recorded(world, tmp_path):
+    manager = SessionManager(tmp_path / "user")
+    keep_no = _step("country", ["NO"], "T1:AM")
+    first, _ = _reapply(world, tmp_path, [keep_no], version="m1")
+    reg = manager.ensure_register(RECIPE, "r", files_now(world.orch, RECIPE))
+    assert world.apply(world.upload(META.replace("s2\tSE", "s2\tNO"))).ok
+    manager.ensure_register(RECIPE, "r", files_now(world.orch, RECIPE), prefer=reg["session_id"])
+    assert manager.metadata_change["to"] == "m2"
+    # m1 again: the bytes of the file the session read at first, and no longer the metadata in use
+    assert not world.check(world.upload(META.replace("s2\tSE", "s2\tNO")))[0].ok, "m2 is in use: refused"
+    out = world.apply(world.upload(META))
+    assert out.ok, "equal to an earlier version, not the current one: accepted"
+    back = manager.ensure_register(RECIPE, "r", files_now(world.orch, RECIPE), prefer=reg["session_id"])
+    change = manager.metadata_change
+    assert (change["from"], change["to"], change["same_bytes_as"]) == ("m2", "m1", "m1") and "metadata_schema" in change["tables_rebuilt"]
+    assert back["events"][-1]["kind"] == "metadata_update" and back["current_metadata_version"] == "m1"
+    result, _ = _reapply(world, tmp_path, first.nodes, version="m1")
+    (outcome,) = result.outcomes
+    assert outcome.state == mu.APPLIED_STATE and outcome.rows == (4, 2), "re-applied and re-measured on the metadata of m1 again"
+    state = {"session_id": reg["session_id"], "data_analysis_recipe_sha256": "r", "data_batch_hash": "d"}
+    assert audit_log_use.record_metadata_change(tmp_path, state, RECIPE, change) is None
+    assert "metadata_changed" in [r["event"] for r in audit_log_use.log_of(tmp_path, state, RECIPE).read()]

@@ -10,62 +10,22 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 ## Open questions
 
-### 1. Deleting a session and the stored files of other recipes
-- **What.** Stored tables are shared by recipes and sessions. Opening one recipe can delete a stored file another recipe needs, so it is built again. Nothing is mixed up, but the file is lost. Her note of 2026-12-01 asks whether a session should delete only its own files.
-- **Options.** a. A session deletes only the stored files that no other session or recipe uses (her proposal). b. Delete as today, with a warning only.
-- **Recommendation.** a.
-- **Ledger checked.** D-0914 (the note on deletion is OPEN), D-0771, D-0923.
-
-@eve:
-
-### 2. Names and numbers of the session register (PROVISIONAL)
-- **What.** Builder's choices, nothing waits for them: logs folder `SPARMVET-VIZ_APP/logs/id_logs/`; stored data folder `data_hashed/`; session id `s_<date>T<time>_<6 hex>`; default label at most 120 characters; growth notices (app folder above 1 GB, strong above 5 GB; sessions above 30, strong above 100; a sentence for sessions unused for 6 months when they use more than 100 MB); a stale disk does not refuse an add; concurrent writes retry 3 times.
-- **Recommendation.** Keep as built.
-- **Ledger checked.** D-0748 (logs place), D-0823, D-0824.
-
-@eve:
-
-### 3. Gallery after HOME (D-0580)
-- **What.** The Gallery text review runs before the demo, in parallel with HOME. Each changed text is shown to you first (D-0895).
-- **Question.** Is that fine?
-- **Ledger checked.** D-0580, D-0895.
-
-@eve:
-
 ### 4. Times written by the app
 - **What.** Every time the app writes (session, export, audit log) is now local time with its offset, for example 2026-12-01T21:05:00+01:00. No decision named the form. Built on the branch task/audit-followups.
 - **Question.** Is this form fine?
 - **Ledger checked.** none found.
 
-@eve:
+@eve: Explain pros and cons - if we deploy with an app eg in different countries on different time zones. One possible solution would be a "universal time" and give the user the correspondance eg +2 h -2h depending on its time zone ? 
 
-### 5. Small things only you can authorize
-- **What.** `CLAUDE.md`: add the page `.claude/design/home_audit_what_is_true_now.md` to its table (recommended: add). `.aiignore`: one sentence on reading the archive manifest (recommended: add). The 406 dated audit reports under `.claude/logs/` (recommended: leave). UML names, components in both models, the HOME matrix redraws, the merge of two HOME wireframes (recommended: after the demo). Gallery picture changes: one by one, with your yes per example (D-0401, D-0732).
-- **Ledger checked.** D-0401, D-0732.
-
-@eve:
-
-### 6. Limits of the test machine
-- **What.** `.claude/workflows/eve-test-env.md` (2026-11-29): three weights of task; at most one heavy task at a time; start a heavy task only when the load is below 6 and memory is free; the headless suite threshold "load below 10" becomes 6.
-- **Options.** a. Confirm. b. Change the numbers. c. Tighten the headless threshold to 6.
-- **Recommendation.** a and c. The coordinator follows the page until you answer (PROVISIONAL).
-- **Ledger checked.** none found.
-
-@eve:
+In progress: the coordinator answers her question on the pros and cons of the two forms (see the ledger, "Asked, not decided"); nothing changes yet, and D-0928 is reopened for discussion.
 
 ### 7. Test expected-error types (housekeeping)
 - **What.** Four tests whose expected error type is unsure: `app/tests/test_data_import_check.py` (one error type, `IngestionError`, recommended); `app/tests/test_export_ready_button.py` (narrow to the Playwright timeout, recommended); `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py`; `libs/viz_factory/src/viz_factory/scales/__init__.py` (import the module, recommended). Agent housekeeping: the build goes on with the recommendation.
 - **Ledger checked.** none found.
 
-@eve:
+@eve: yes : recommendations with pro and cons of the different choices, agent architect and data scientist.
 
-### 8. Gallery info view: which fields (BLOCKING for GALLERY-INFO-LIKE-HOME-1 and GALLERY-INFO-VIEW-1)
-- **What.** A Gallery example should show its info in the same place and the same way as a HOME recipe does, so that a user with a problem can contact the people named (D-0917, D-0902; decided). Not decided: which fields the Gallery info shows.
-- **Options.** a. The fields that the HOME info block shows (the recipe's `info` block: its name and its `contact` when the recipe names one). Consequence: nothing new to write in the examples; the contact is optional, so an example may show no one to contact. b. A fixed list for the Gallery: name, short description, contact, submission date, link to the source (the coordinator's proposal). Consequence: every example needs these fields, and a check refuses one that lacks them. c. Another list: please name the fields.
-- **Recommendation.** b, with contact required, so that every example names someone to ask. The list itself is yours. Until you answer, the build waits; nothing is built on a guess.
-- **Ledger checked.** D-0902, D-0917 (place and way decided; fields not decided), D-0410, D-0470 (the HOME info block).
-
-@eve:
+In progress: the coordinator runs the panels (architect and data scientist) for the pros and cons. The recommendations are DECIDED (D-0936). 
 
 ### 9. Which deployments load Blueprint (does not block the demo)
 - **What.** D-0848 (2026-11-30): Blueprint must stay visible and load, but it is not used to make recipes until it is designed. D-0884 (2026-11-30): the demo deployment loads neither Blueprint nor Test Lab. The ledger does not say which other deployments load Blueprint.
@@ -313,15 +273,6 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
-### 37. Does "Table to view" survive a visit to another user space? (not blocking the demo)
-- **What you see.** (1) After going from HOME to GALLERY and back, the choice "Table to view" is back on T3. (2) Possibly also, very rarely, a click on "Table to view" just after a recipe opens jumps back; seen once in a test, not reproduced. (3) The session panel closes a group once, if you open it in the first seconds after loading.
-- **Options.** (a) Build the fix now: the strip gets its own place on the page, like the mode switch, and the session panel remembers which groups are open. The choice would then also survive the round trip. (b) Leave it until after the demo.
-- **Recommendation.** (b), after the demo, per your rule "no new things before the demo" (D-0800). The fix is small, but it touches HOME's main screen.
-- **The question for you.** Should the choice "Table to view" survive a visit to another user space?
-- **Tasks.** HOME-DATA-STRIP-OWN-OUTPUT (strip) and HOME-SESSION-PANEL-OPEN-GROUP (session panel). Evidence: full check of `dev` on 2026-12-02, `tmpAI/reports/dev_fullcheck_2026-12-02.md`.
-
-@eve:
-
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -355,6 +306,13 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-02, item 1 (deleting a session's stored files): A, consistent with D-0722; D-0931.
+- 2026-12-02, item 2 (growth notices, limits set in the deployment file; reading "10 G" as 10 sessions PROVISIONAL): D-0932.
+- 2026-12-02, item 3 (Gallery texts shown after the demo, from Tuesday 2026-12-08): D-0933.
+- 2026-12-02, item 5 (recommendations for CLAUDE.md, .aiignore, reports, Gallery pictures; superseded decisions are not current context): D-0934; the UML order of the same day: D-0939.
+- 2026-12-02, item 6 (limits of the test machine, page eve-test-env.md confirmed; headless threshold stays load below 10): D-0935.
+- 2026-12-02, item 8 (Gallery info fields: option b, contact required; brings forward the guide and the issue templates of D-0913): D-0937.
+- 2026-12-02, item 37 (HOME returns to its previous open state after a visit to Gallery; fix now): D-0938.
 - 2026-12-01, the D5 points of the session review (not questions; source: `tmpAI/reports/session-d5_builder.md`): D5 (b), carrying steps to other data, refused by her on 2026-11-28 (ledger D-0712: option C refused); D5 (c), where a session's data lives, answered by S5 (D-0720: the app keeps a copy of each upload); D5 (d), a running session follows a change of data or recipe, built by S1 (test `app/tests/test_steps_cannot_mix_live.py`); D5 (e), the metadata update, is slice S7: items 26 to 29.
 - 2026-12-01, lost questions recovered (the cleanup of commit e84bfcc6 had removed them; texts from git 9b6083ba^ and 538f9053): Q-050 d, map colours: D-0898 (refined by D-0916, D-0925, D-0926). Q-050 f, range line: the principle is D-0915 (it must never say something false); the cause and the fix are open as task RANGE-LINE-CAUSE-1 (merged 28df5dd1). N-1, a table with plot data: D-0877 (D-0808 is the earlier line; the part that shows a table's own plot stays not built). N-6, Gallery after HOME: timing D-0895 (the big HOME and GALLERY changes before the demo); each changed picture is shown to her first, D-0892.
 
@@ -366,4 +324,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-02, after D-0930: open questions 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-02, after D-0939: open questions 30 (items 1, 2, 3, 5, 6, 8 and 37 were answered on 2026-12-02 and moved to the answered index; items 4 and 7 are in progress; the other items are as before); before that the count was 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 939 (EVE 921, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

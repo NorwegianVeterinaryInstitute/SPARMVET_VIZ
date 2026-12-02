@@ -14,14 +14,16 @@ Pure of Shiny. The design page is `.claude/design/studies/scratch_records_2026-1
 - The human view (`render_view`) is made from the file at each export, never edited; it opens with what it was made from and the last hash, and says what the log can and cannot show.
 - The log goes with its session: deleting a session deletes its log, and the confirmation says so (`delete_notice`, D-0683).
 
-PROVISIONAL (the builder's words and choices; the owner reads them): every sentence of the view, the event names, the field names, the limits, that the time is the local time with its zone, that the file
+The time is the local time with its UTC offset (D-0928); `export_made` is written after the bundle is complete (D-0929).
+
+PROVISIONAL (the builder's words and choices; the owner reads them): every sentence of the view, the event names, the field names, the limits, that the file
 sits in `logs/audit_logs` (the design said "in the session folder"; D-0748 puts the logs in the app's logs folder, D-0683 says it goes with the session, which `delete_for_session` does).
 
 # @deps
 # provides: class:AuditLog, class:AuditLogError, function:step_added_record, function:step_removed_record, function:render_view, function:log_path, function:delete_for_session, function:size_level, function:size_line, function:delete_notice, constant:EVENTS, constant:LIMITS
 # consumes: app/modules/app_root.py (app_folder: the folder of the audit logs)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py, app/tests/test_audit_log.py
-# doc: .claude/knowledge/decision_ledger.md (D-0673, D-0677 to D-0679, D-0681, D-0683, D-0684, D-0688, D-0689, D-0748, D-0817)
+# doc: .claude/knowledge/decision_ledger.md (D-0673, D-0677 to D-0679, D-0681, D-0683, D-0684, D-0688, D-0689, D-0748, D-0817, D-0928, D-0929)
 # @end_deps
 """
 from __future__ import annotations

@@ -486,7 +486,7 @@ def test_applied_at_is_the_moment_of_applying_and_the_export_reads_it_with_a_fal
     later = [step("T1:MLST", value=world.ids[1])]
     trial.try_step(RECIPE_ID, [], later, world.plans)
     live = trial.apply_trial(RECIPE_ID, [], later, "r", world.plans)[0]      # no `when`: the time of the call
-    assert live["applied_at"] >= live["created_at"] and live["applied_at"][:10] == datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    assert live["applied_at"] >= live["created_at"] and live["applied_at"][:10] == datetime.now().astimezone().strftime("%Y-%m-%d")
 
 
 # ---------------------------------------------------------------------------------------------------------------------

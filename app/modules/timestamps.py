@@ -5,7 +5,7 @@ log in local time with an offset (`...T09:57:10+01:00`), so one decision could s
 the audit log already said; the offset makes it exact, a person can read it as it is, and the first 16 characters (`2026-12-01T09:57`) are still the wall clock the user saw. A file written before
 this form (no offset) is read as it is (`parse` gives None for text it does not know, and the sort puts it first): format 8 of the session is new, so no older file is in use.
 
-PROVISIONAL: the choice of local time over UTC (no ledger line decides it; the audit log used local with an offset); the name of this module.
+Decided: local time with the UTC offset, not UTC (D-0928). PROVISIONAL: the name of this module.
 
 # @deps
 # provides: function:now_iso, function:parse, function:sort_key

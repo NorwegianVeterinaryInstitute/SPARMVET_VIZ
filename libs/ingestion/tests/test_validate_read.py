@@ -38,3 +38,52 @@ def test_a_missing_file_is_an_ingestion_error_naming_table_and_file(tmp_path):
     with pytest.raises(IngestionError) as raised:
         validate_read(lf, "T", "gone.tsv")
     assert "'T'" in raised.value.message and "gone.tsv" in raised.value.message and raised.value.tip
+
+
+# -- a row with FEWER fields than the header is refused as a damaged file, like a row with too many (D-0965) ------------
+
+def _check(tmp_path, content: bytes, name="t.tsv"):
+    path = tmp_path / name
+    path.write_bytes(content)
+    lf = pl.scan_csv(path, separator="\t", infer_schema=False)
+    validate_read(lf, "T", name, path=path)
+
+
+def test_a_short_row_is_refused_with_table_file_and_line(tmp_path):
+    with pytest.raises(IngestionError) as raised:
+        _check(tmp_path, b"a\tb\tc\n1\t2\t3\n4\t5\n6\t7\t8\n")
+    message = raised.value.message
+    assert "'T'" in message and "t.tsv" in message and "line 3" in message and "fewer" in message
+    assert raised.value.tip
+
+
+def test_a_short_row_with_windows_line_ends_is_refused_on_its_line(tmp_path):
+    with pytest.raises(IngestionError) as raised:
+        _check(tmp_path, b"a\tb\tc\r\n1\t2\t3\r\n4\t5\t6\r\n7\t8\r\n")
+    assert "line 4" in raised.value.message
+
+
+def test_a_short_row_after_a_quoted_field_with_a_newline_names_the_line_it_starts_on(tmp_path):
+    with pytest.raises(IngestionError) as raised:
+        _check(tmp_path, b'a\tb\n"x\ny"\t2\nonly\n')
+    assert "line 4" in raised.value.message
+
+
+@pytest.mark.parametrize("content", [
+    b"a\tb\tc\n1\t2\t3\n",                        # plain
+    b"a\tb\tc\n1\t2\t3\n\n",                      # trailing empty line
+    b"a\tb\tc\n1\t2\t3",                          # no final newline
+    b"a\tb\tc\r\n1\t2\t3\r\n",                    # Windows line ends
+    b"a\tb\tc\n1\t\t\n\t\t\n",                    # empty last columns, tabs kept: same number of fields
+    b'a\tb\n"x\ty"\t2\n',                         # a quoted field holds the separator
+    b'a\tb\n"x\ny"\t2\n',                         # a quoted field holds a newline
+    b'a\tb\n"x ""q"" y"\t2\n',                    # doubled quotes
+], ids=["plain", "trailing blank line", "no final newline", "crlf", "empty last columns", "quoted tab", "quoted newline", "doubled quotes"])
+def test_a_file_with_every_row_complete_is_accepted(tmp_path, content):
+    _check(tmp_path, content)
+
+
+def test_a_parquet_file_has_no_rows_to_check(tmp_path):
+    path = tmp_path / "t.parquet"
+    pl.DataFrame({"a": ["1"], "b": [None]}).write_parquet(path)
+    validate_read(pl.scan_parquet(path), "T", "t.parquet", path=path)

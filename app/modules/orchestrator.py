@@ -378,7 +378,7 @@ class DataOrchestrator:
             key = None      # nothing to key on: the file is read in full every time
         if key is not None and key in self._read_ok:
             return
-        validate_read(lf, ds_id, Path(file).name)
+        validate_read(lf, ds_id, Path(file).name, path=Path(file))
         if key is not None:
             self._read_ok.add(key)
 

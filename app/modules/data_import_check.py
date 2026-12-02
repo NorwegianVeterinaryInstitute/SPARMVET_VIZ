@@ -225,6 +225,21 @@ def _sha_of_file(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def identical_metadata_refusal(orchestrator: Any, recipe_id: str, c: Candidate) -> str:
+    """The refusal of an upload whose WHOLE file (SHA-256 of every byte, never a comparison of ids) equals the metadata the view reads NOW (D-1020), or "".
+    An upload equal to an EARLIER version is not refused: it is a change back (D-1021). PROVISIONAL words."""
+    if c.ds_id != METADATA_ID:
+        return ""
+    try:
+        now = dataset_file_hashes(orchestrator.get_source_files(recipe_id))
+    except SPARMVET_Error:
+        return ""
+    if now.get(METADATA_ID) and now[METADATA_ID] == _sha_of_file(c.tmp_path):
+        return _say(f"This identical metadata is already uploaded and in use: '{c.name}' has exactly the same content as the metadata the session reads now.",
+                    "Nothing was changed. Upload a metadata file whose content differs to update it.")
+    return ""
+
+
 def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list[Candidate], schemas: dict, places: list) -> _UpdateContext | None:
     """The context of the rule of the ids when this Apply is a metadata UPDATE of the session the view is on (S7, D-0713, D-0985, D-0986), else None.
 
@@ -274,6 +289,9 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     if assigned[c.ds_id] > 1:
         return refused(_say(f"More than one of the files is assigned to the dataset '{c.ds_id}'.", "Assign each dataset one file."))
     schema = schemas[c.ds_id]
+    identical = identical_metadata_refusal(orchestrator, recipe_id, c)
+    if identical:
+        return refused(identical)
     try:
         target = _usual_place(orchestrator, recipe_id, c.ds_id, schema)
     except SPARMVET_Error as exc:

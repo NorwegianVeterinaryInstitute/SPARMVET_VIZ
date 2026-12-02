@@ -270,6 +270,9 @@ def define_data_import_server(input, output, session, *,
         report = update_report.get() if update_report is not None else None
         if not report:
             return ui.div()
+        # the result belongs to the recipe it was made for: another recipe open in this view shows none (its own session has its own updates)
+        if report.get("recipe") and report["recipe"] != recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()):
+            return ui.div()
         title = f"Last metadata update: '{report['file']}'" if report.get("file") else "Last metadata change of this session"
         if report.get("version"):
             title += f" (metadata {report['version']})"
@@ -382,7 +385,8 @@ def define_data_import_server(input, output, session, *,
         # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file
         meta = next(((v, kept) for v, kept in zip(verdicts, outcome.kept) if v.ds_id == METADATA_ID), None)
         if update_report is not None and meta is not None:
-            update_report.set({"sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "steps": None, "version": None})
+            update_report.set({"recipe": data_analysis_recipe_id, "session_id": (home_state.get().get("session_id") if home_state is not None else "") or "",
+                               "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "steps": None, "version": None})
 
     @reactive.Effect
     @reactive.event(input.data_import_apply)

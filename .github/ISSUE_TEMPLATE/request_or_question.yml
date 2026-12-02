@@ -1,6 +1,6 @@
 name: Request or question
 description: A new feature, a new Gallery example or recipe, or a question about how to do something.
-title: "<what you can do afterwards, or the question>"
+title: "Request: "
 labels: ["enhancement"]
 body:
   - type: markdown

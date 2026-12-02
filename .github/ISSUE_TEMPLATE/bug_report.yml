@@ -1,6 +1,6 @@
 name: Bug report
 description: Something does not work, or a result looks wrong.
-title: "<what is wrong, where>"
+title: "Bug: "
 labels: ["bug"]
 body:
   - type: markdown

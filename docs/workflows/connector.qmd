@@ -182,7 +182,7 @@ This mirrors production connector behaviour: in Galaxy and IRIDA, pipeline outpu
 
 | Deployment | Set? | Reason |
 |---|---|---|
-| `config/deployment/pipeline_test/pipeline_test.yaml` | Yes | Simulates production connector delivery for pipeline app features testing |
+| `testing/deployments/pipeline_test.yaml` | Yes | Simulates production connector delivery for pipeline app features testing |
 | Galaxy / IRIDA production deployments | Yes | Pipeline delivers data to `raw_data_dir` |
 | `config/deployment/local/local.yaml` (dev fallback) | No | Developers use `source.path` to point at arbitrary test data locations |
 

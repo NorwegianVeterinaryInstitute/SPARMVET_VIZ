@@ -1,6 +1,6 @@
 Purpose
 -------
-This directory is a duplicate of 1_test_data_ST22_dummy, used exclusively to test
+This directory is a stored set of tables (named by table id), used exclusively to test
 the production connector path (data_lookup: by_dataset_id).
 
 In production, a pipeline (Galaxy, IRIDA) writes output files to a known location
@@ -20,7 +20,6 @@ ingestor.find_file(schema_id) finds them by the exact name `<schema id>.tsv`:
   Summary.tsv              ← schema: Summary
   Summary_quality.tsv      ← schema: Summary_quality (copy of Summary.tsv)
   Quality_metrics.tsv      ← schema: Quality_metrics
-  Detailed_summary.tsv     ← schema: Detailed_summary  (note lowercase s)
   FastP.tsv                ← schema: FastP
   Quast.tsv                ← schema: Quast
   Bracken.tsv              ← schema: Bracken
@@ -41,16 +40,16 @@ Launch commands (see EVE_WORK/notes/cheatsheat.md)
 Used with pipeline_test.yaml (data_lookup: by_dataset_id, raw_data → this dir):
 
   pipeline-static app features:
-    SPARMVET_DEPLOYMENT=$ROOT/config/deployment/pipeline_test/pipeline_test.yaml \
+    SPARMVET_DEPLOYMENT=$ROOT/testing/deployments/pipeline_test.yaml \
     SPARMVET_APP_FEATURES=$ROOT/config/app_features/pipeline-static.yaml \
       $ROOT/.venv/bin/python -m shiny run $ROOT/app/src/main.py --port 8001
 
   pipeline-exploration-simple app features:
-    SPARMVET_DEPLOYMENT=$ROOT/config/deployment/pipeline_test/pipeline_test.yaml \
+    SPARMVET_DEPLOYMENT=$ROOT/testing/deployments/pipeline_test.yaml \
     SPARMVET_APP_FEATURES=$ROOT/config/app_features/pipeline-exploration-simple.yaml \
       $ROOT/.venv/bin/python -m shiny run $ROOT/app/src/main.py --port 8001
 
 Origin
 ------
-Duplicated from 1_test_data_ST22_dummy (same data, different filenames).
+Made from 1_test_data_ST22_dummy (same data, files named by table id).
 Original generation scripts are documented in 1_test_data_ST22_dummy/README.txt.

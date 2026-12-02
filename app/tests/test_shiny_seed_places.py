@@ -44,7 +44,7 @@ RECIPES = REPO / "config/data_analysis_recipes/pipelines"
 PLOT_FILE_IN_RECIPES = Path("1_test_data_ST22_dummy/plots/phenotype_genome_length_dotplot.yaml")
 WRITTEN = 'position: "jitter", random_state: 0}'     # the shipped plot writes its seed (item 3 of SEED-HOLDS-1)
 LOCAL = "config/deployment/local/local.yaml"
-PIPELINE = "config/deployment/pipeline_test/pipeline_test.yaml"
+PIPELINE = "testing/deployments/pipeline_test.yaml"
 
 
 def staged_deployment(deployment: str, layer_params: str, tmp_path: Path, recipe_seed: int | None = None) -> str:

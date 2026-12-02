@@ -18,7 +18,7 @@ from playwright.sync_api import Page, expect
 
 REPO = Path(__file__).resolve().parents[2]
 LOCAL = "config/deployment/local/local.yaml"
-PIPELINE = "config/deployment/pipeline_test/pipeline_test.yaml"
+PIPELINE = "testing/deployments/pipeline_test.yaml"
 CASES = [
     ("developer", LOCAL),
     ("qa", LOCAL),

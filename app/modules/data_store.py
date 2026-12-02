@@ -20,7 +20,7 @@ read its data again.
 from __future__ import annotations
 
 # @deps
-# provides: class:SessionFile, function:session_intake, function:put, function:put_bytes, function:path_of, function:stored_rel, function:references, function:files_only_used_by, function:remove_unreferenced, function:write_index, function:session_files_of_register, function:stored_data_problem, constant:STORE_README_TEXT
+# provides: function:session_files_of_register (S7: the metadata version a Restore reads), class:SessionFile, function:session_intake, function:put, function:put_bytes, function:path_of, function:stored_rel, function:references, function:files_only_used_by, function:remove_unreferenced, function:write_index, function:session_files_of_register, function:stored_data_problem, constant:STORE_README_TEXT
 # consumes: app/modules/session_register.py (read_register, REGISTER_FILE, current_metadata, file_words)
 # consumed_by: app/modules/orchestrator.py, app/modules/data_import_check.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/data_import_handlers.py, app/tests/test_data_store.py
 # doc: .claude/design/session_register.md#5, .claude/knowledge/decision_ledger.md (D-0720, D-0722, D-0744, D-0746)

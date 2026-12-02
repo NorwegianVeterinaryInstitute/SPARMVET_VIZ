@@ -22,7 +22,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file, file_kind, find_dataset_file), app/modules/orchestrator.py (dataset_schemas, file_place, import_data_dir, session_files, set_session_files), app/modules/data_store.py (put, SessionFile)
+# consumes: app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), libs/ingestion/src/ingestion/ingestor.py (ingest_file, file_kind, find_dataset_file), app/modules/orchestrator.py (dataset_schemas, file_place, import_data_dir, session_files, set_session_files), app/modules/data_store.py (put, SessionFile)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_data_store.py
 # doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746
 # @end_deps

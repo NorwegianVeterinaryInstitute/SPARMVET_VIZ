@@ -2,6 +2,7 @@
 
 ## OPEN STATE 2026-12-01 night — PARKED for Eve's updates (scribe; read this block first)
 
+**2026-12-02 update (scribe):** `task/audit-followups` is MERGED into `dev` as 9f1e0475 (branch tip a448f374). Running now: `task/tests-batch` in review; `task/source-try-refusal` being built.
 **Where things stand.** Eve stops all sessions for updates. `dev` head e84bfcc6 (the scribe's record commit is MADE: e84bfcc6). Fall-back tag `demo-1-minimum` (7d8c361f, local, not pushed). Demo: Tuesday 2026-12-08. HOME and GALLERY only; BLUEPRINT and TEST_LAB are on hold (D-0896, D-0848).
 
 **Read next:** the coordinator note `tmpAI/coordinator/progress_2026-12-01.md` (not in git) and `FOR_EVE/QUESTIONS.md` (cleaned: 7 open questions, none blocking; deferred list; answered index).

@@ -884,10 +884,10 @@ Defined in deployment file. Resolution chain:
 1. `SPARMVET_DEPLOYMENT` env var → path to deployment
 2. `~/.sparmvet/deployment.yaml`
 3. `/etc/sparmvet/deployment.yaml`
-4. `config/deployment/local/local.yaml` (dev fallback)
+4. `testing/deployments/local.yaml` (dev fallback)
 
 Deployment declares `default_data_analysis_recipe`, `default_app_features`, `project_root`, and the five `locations` keys.
-See `config/deployment/local/local.yaml` for the dev template.
+See `testing/deployments/local.yaml` for the dev template.
 
 **Path resolution (2026-05-02, ADR-048 §11):** `bootloader.get_location(key)` returns paths from `connector.resolve_paths()` output (`self._resolved_locations`), not from the raw deployment dict. UI code must always call `bootloader.get_location(key)` — never read `locations` from the deployment file directly.
 

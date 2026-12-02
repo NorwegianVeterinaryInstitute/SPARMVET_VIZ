@@ -30,7 +30,7 @@ There is no `output_fields/` folder: `output_fields` and `final_contract` are re
 
 ## 3. Structural Authority Reference
 
-The file `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml` serves as the official structural standard.
+The file `testing/recipes/1_test_data_ST22_dummy.yaml` serves as the official structural standard.
 
 - Any adaptations made to the `1_test_data_ST22_dummy.yaml` template logic or subdirectory groupings MUST be immediately reflected back into this rulebook to remain the authoritative requirement for the entire system.
 

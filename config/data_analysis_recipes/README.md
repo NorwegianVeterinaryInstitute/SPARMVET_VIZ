@@ -1,6 +1,6 @@
 # SPARMVET Data Analysis Recipe Standards & Configuration
 
-This directory contains the declarative "Blueprints" for the SPARMVET_VIZ analytical pipeline.
+This directory describes the declarative "Blueprints" for the SPARMVET_VIZ analytical pipeline. The recipes that ship with the repository (the demo, the retest recipes and the test fixtures) are in `testing/recipes/`, with their data in `testing/data/` (D-0801); a deployment names the folder of its recipes in `locations.data_analysis_recipes`.
 
 ## 🏗️ Architectural Standard (ADR-041)
 

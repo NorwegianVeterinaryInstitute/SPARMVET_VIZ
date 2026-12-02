@@ -261,6 +261,46 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
+### 31. CLAUDE.md file lists: add three knowledge files? (not blocking)
+- **What.** Section 3 of `CLAUDE.md` does not name `.claude/knowledge/decision_ledger.md`, `.claude/knowledge/test_quality_register.md` or `.claude/knowledge/demo_deliberate_oddities.md`. All three files exist (checked 2026-12-02). Agents may not change `CLAUDE.md` without your yes.
+- **Options.** a. Add the three to section 3.4. b. Leave as is.
+- **Recommendation.** a. The ledger is read by every agent through `decision_compliance.md`.
+- **Ledger checked.** The survey report `tmpAI/reports/doc_review_survey*.md` (the section 3 gap is its finding; `CLAUDE.md` itself was not re-read for this item).
+
+@eve:
+
+### 32. Which phase is the project in? Tombstone expiry (not blocking)
+- **What.** `implementation_plan_master.md` does not say the current phase. Tombstones say "expires Phase 36" in some files and "Phase 40" in others (`ui_implementation_contract.md`, `rules_css_style_spec.md`, the plan around line 36). Without a current phase no agent can tell which tombstones to delete.
+- **Options.** a. Eve names the current phase in the plan. b. Tombstones get a date instead of a phase.
+- **Recommendation.** b. Phases are no longer used for planning, so a date is easier to check (reasoned, not decided).
+- **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`. No ledger line on the current phase found in this pass.
+
+@eve:
+
+### 33. UML model still has old words (not blocking)
+- **What.** `docs/UML/app.mdj` still uses old words in 36 places (for example "My view", "Send to Audit", "Apply"). Updating it needs StarUML running with the project open.
+- **Options.** a. Update before the demo. b. Update after the demo.
+- **Recommendation.** b. The demo shows the app, not the model.
+- **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`.
+
+@eve:
+
+### 34. Two numberings of the app features flag groups (not blocking)
+- **What.** `docs/workflows/ui_app_features.qmd` line 161 uses letters A to E (C = right sidebar, D = ingestion, E = developer). `.claude/rules/rules_app_features_flags.md` uses C = ingestion, D = developer.
+- **Options.** a. The user page follows the rule file (one numbering). b. Drop the letters in the user page.
+- **Recommendation.** a.
+- **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`.
+
+@eve:
+
+### 35. HOME layout in the style guide shows old ids (not blocking)
+- **What.** `docs/reference/ui_style_guide.qmd`, VIEW 1 (HOME layout), still names old ids: `#filter_try`, `#col_drop_try` and the Pending badge. These no longer exist after FLOW-3.
+- **Options.** a. Rewrite VIEW 1 from `ui_implementation_contract.md` section 2 (a builder, after the demo). b. Replace VIEW 1 with a pointer to the contract now.
+- **Recommendation.** b now (a small change), and a after the demo.
+- **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`; contract section 2 and section 16 (step bar, D-0672).
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -305,4 +345,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-02, after D-0930: open questions 30 (items 1 to 30 above; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-02, after D-0930: open questions 35 (items 1 to 35 above; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

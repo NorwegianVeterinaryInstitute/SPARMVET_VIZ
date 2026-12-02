@@ -77,18 +77,21 @@ def import_impact(current_files: Mapping | None, verdicts: Iterable, upload_hash
     verdicts = [v for v in verdicts if v.ok]
     uploaded = {table: (v.tmp_path, v.name) for v in verdicts for table in v.tables}
     metadata_too = sr.METADATA_ID in uploaded
+    meta_tmp = uploaded[sr.METADATA_ID][0] if metadata_too else None
     if current_files is None:
-        main = tuple(sorted((t, uploaded[t][1]) for t in uploaded if t != sr.METADATA_ID))
+        # D-1018: a table that gets the same file as the metadata reads the metadata file: it is metadata for the identity of the session
+        main = tuple(sorted((t, uploaded[t][1]) for t in uploaded if t != sr.METADATA_ID and uploaded[t][0] != meta_tmp))
         return ImportImpact(new_session=bool(main), changed=main, metadata_too=metadata_too, earlier_label=earlier_label, unknown_now=True)
     if not sr.main_tables(current_files):
         return ImportImpact(new_session=False, metadata_too=metadata_too)
     after = {table: {"sha256": str((current_files.get(table) or {}).get("sha256") or "")} for table in current_files}
-    changed = []
-    for table, (tmp, name) in uploaded.items():
-        sha = upload_hashes[tmp]
-        if table != sr.METADATA_ID and sha != after.get(table, {}).get("sha256"):
-            changed.append((table, name))
-        after[table] = {"sha256": sha}
+    before = {table: dict(rec) for table, rec in after.items()}
+    for table, (tmp, _name) in uploaded.items():
+        after[table] = {"sha256": upload_hashes[tmp]}
+    # D-1018: the main data are the tables that are main AFTER the Apply (a table that reads the metadata file is metadata for the identity, `session_register.main_tables`)
+    main_after = set(sr.main_tables(after))
+    changed = [(table, name) for table, (tmp, name) in uploaded.items()
+               if table in main_after and upload_hashes[tmp] != before.get(table, {}).get("sha256")]
     if not changed:
         return ImportImpact(new_session=False, metadata_too=metadata_too)
     new_hash = sr.main_data_hash_of(after)

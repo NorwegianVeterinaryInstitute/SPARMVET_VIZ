@@ -103,3 +103,45 @@ def test_a_metadata_update_refuses_a_new_id_and_otherwise_updates_the_same_sessi
         # the session save is not checked here: the qa app features file has `ghost_save` off (no save is written, as for an Add); the save of the metadata version is a headless test
     finally:
         manager.delete_all_sessions()
+
+
+DEMO = "1_test_data_ST22_dummy"
+DEMO_META = REPO / "assets" / "test_data" / DEMO / "test_metadata_20260307_105756.tsv"
+
+
+@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="the upload controls only exist for interactive app features files")
+def test_a_metadata_upload_of_the_demo_recipe_is_an_update_of_the_same_session(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    """D-1018: the demo's QA tables read the metadata file, so they count as metadata for the identity: no dialog of a new session, the same register gets m2, the change is told
+    and recorded in the register and the audit log (D-1017)."""
+    from app.modules import audit_log as L
+    from app.modules.app_root import app_folder
+    from app.modules.session_manager import SessionManager
+    from app.modules.session_register import registers_of_recipe
+    from app.src.bootloader import bootloader
+    from app.tests.test_shiny_smoke import _load_data_analysis_recipe
+
+    manager = SessionManager(bootloader.get_location("user_data"))
+    manager.delete_all_sessions()
+    lines = DEMO_META.read_text().splitlines(keepends=True)
+    update = tmp_path / "demo_metadata_v2.tsv"
+    update.write_text(lines[0] + lines[1].replace("Broiler", "Layer") + "".join(lines[2:]))
+    try:
+        _load_data_analysis_recipe(page, shiny_app.url)
+        (before,) = [r["session_id"] for r in registers_of_recipe(manager.root, DEMO)]
+        page.locator("#nav_accordion").get_by_text("Data Import").first.click()
+        _wait_shiny(page, 60_000)
+        page.wait_for_selector("#data_import_multi_upload", state="attached", timeout=10_000)
+        _upload(page, update)
+        result = page.locator("#data_import_result")
+        expect(result).to_contain_text("demo_metadata_v2.tsv", timeout=120_000)
+        expect(page.locator(".modal-content")).to_have_count(0)
+        page.wait_for_function("() => [...document.querySelectorAll('.shiny-notification')].some(n => n.textContent.includes('Metadata of this session: m1 -> m2'))",
+                               timeout=60_000)
+        assert [r["session_id"] for r in registers_of_recipe(manager.root, DEMO)] == [before], "the same session (D-1018)"
+        register = manager.read_register(before)
+        change = [e for e in register["events"] if e["kind"] == "metadata_update"][-1]
+        assert register["current_metadata_version"] == "m2" and {"QA_year_types", "QA_aggregated_no_key"} <= set(change["tables_rebuilt"])
+        log = L.AuditLog(L.log_path(app_folder(bootloader.get_location("user_data"), "audit_logs"), before))
+        assert any(r["event"] == L.EVENT_METADATA and r["to"] == "m2" for r in log.read())
+    finally:
+        manager.delete_all_sessions()

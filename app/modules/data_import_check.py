@@ -40,6 +40,7 @@ from ingestion.ingestor import file_kind, find_dataset_file, ingest_file
 from utils.errors import SPARMVET_Error
 from utils.id_completion import DATA, METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal, read_ids
 from app.modules import metadata_update
+from app.modules import session_register
 from app.modules.cache_keys import dataset_file_hashes
 
 # The reason and the way out are joined by " — "; the panel shows them on two lines (`import_error_block`).
@@ -236,27 +237,29 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
         now = orchestrator.get_source_files(recipe_id)
     except SPARMVET_Error:
         return None
-    if METADATA_ID not in now:
-        return None
     now_hashes = dataset_file_hashes(now)
+    # D-1018: a table that reads the metadata file is metadata for the identity of the session (identity by file, D-0969): its file has the bytes of the metadata's file
+    metadata_like = set(session_register.metadata_tables({t: {"sha256": h} for t, h in now_hashes.items()}))
+    meta_candidate = next(c for c in candidates if c.ds_id == METADATA_ID)
     for c, place in zip(candidates, places):
         if not c.ds_id or c.ds_id not in schemas:
             continue
         tables = {c.ds_id} | {other for other in schemas if place is not None and other != c.ds_id and _target_of(orchestrator, recipe_id, other, schemas) == place}
-        main = [t for t in tables if t != METADATA_ID]
+        main = [t for t in tables if t != METADATA_ID and t not in metadata_like and not (c is meta_candidate and METADATA_ID not in now)]
         if main and any(_sha_of_file(c.tmp_path) != now_hashes.get(t) for t in main):
             return None
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            parts, read = orchestrator.ids_as_read(recipe_id)
+            # D-1019: the first metadata of a session that had none is checked by the same rule (the earlier metadata ids are then none)
+            parts, read = orchestrator.ids_as_read(recipe_id, skip=(METADATA_ID,) if METADATA_ID not in now else ())
     except Exception as exc:  # noqa: BLE001 - the plain reason of the read, whatever its type
         return _UpdateContext(problem=_say(f"The ids of the data this session reads now cannot be read, so the metadata update cannot be checked against them: {exc}",
                                            "Check the data files of the session, then upload the metadata again."))
     meta = next((p for p in parts if p.table == METADATA_ID), None)
-    if meta is None or METADATA_ID not in read:
+    if meta is None:
         return None
-    main_ids = frozenset(i for t in read.values() if t.kind == DATA for i in t.ids)
-    return _UpdateContext(meta, main_ids, frozenset(read[METADATA_ID].ids))
+    main_ids = frozenset(i for t in read.values() if t.kind == DATA and t.table not in metadata_like for i in t.ids)
+    return _UpdateContext(meta, main_ids, frozenset(read[METADATA_ID].ids) if METADATA_ID in read else frozenset())
 
 
 def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, assigned: Counter, by_place: dict[Path, list[str]],

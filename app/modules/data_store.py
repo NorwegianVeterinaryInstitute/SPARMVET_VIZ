@@ -240,8 +240,11 @@ def session_files_of_register(register: Mapping, store_root: Path, metadata_vers
     wanted = next((v for v in register.get("metadata_versions") or [] if metadata_version and v.get("id") == metadata_version), None)
     meta = wanted if wanted is not None else sr.current_metadata(dict(register))
     if meta and meta.get("stored") and meta.get("store_path"):
-        out[METADATA_ID] = SessionFile(path=path_of(store_root, meta["store_path"]), rel=meta["store_path"], sha256=str(meta.get("sha256") or ""),
-                                       original_name=meta.get("original_name") or "")
+        copy = SessionFile(path=path_of(store_root, meta["store_path"]), rel=meta["store_path"], sha256=str(meta.get("sha256") or ""),
+                           original_name=meta.get("original_name") or "")
+        out[METADATA_ID] = copy
+        for table in meta.get("tables") or []:      # D-1018: the tables that read the metadata file read the same copy (the demo's QA tables)
+            out.setdefault(table, copy)
     return out
 
 
@@ -283,9 +286,10 @@ def stored_data_problem(register: Mapping, store_root: Path, metadata_version: s
 def _record_of(register: Mapping, table: str, metadata_version: str | None = None) -> dict:
     from app.modules import session_register as sr
     from utils.id_completion import METADATA_ID
-    if table == METADATA_ID:
-        wanted = next((v for v in register.get("metadata_versions") or [] if metadata_version and v.get("id") == metadata_version), None)
-        return dict(wanted or sr.current_metadata(dict(register)) or {})
+    wanted = next((v for v in register.get("metadata_versions") or [] if metadata_version and v.get("id") == metadata_version), None)
+    meta = dict(wanted or sr.current_metadata(dict(register)) or {})
+    if table == METADATA_ID or table in (meta.get("tables") or []):
+        return meta
     return dict(((register.get("main_data") or {}).get("files") or {}).get(table) or {})
 
 

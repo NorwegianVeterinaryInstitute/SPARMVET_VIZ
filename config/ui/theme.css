@@ -1300,7 +1300,7 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 .spv-lin-tag, .spv-lin-mark { font-size: 0.65rem; color: #6c757d; border: 1px solid #dee2e6; border-radius: 3px; padding: 0 4px; }
 /* "no plot": the result colour (the teal tint, #0b6358 on #e6f7f5: contrast 6.46 to 1) */
 .spv-lin-tag { color: #0b6358; background: #e6f7f5; border-color: #10a395; margin-left: auto; white-space: nowrap; }
-.spv-lin-madeof { font-size: 0.65rem; color: #6c757d; margin-left: 6px; white-space: nowrap; }
+.spv-lin-madeof { font-size: 0.65rem; color: #6c757d; margin-left: 6px; white-space: nowrap; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 /* the number of an independent graph, the same N in the list (heading and every line) and on the map (at the first dot of the graph) */
 .spv-lin-gnum { font-size: 0.65rem; font-weight: 700; color: #6c757d; border: 1px solid #dee2e6; border-radius: 3px; padding: 0 4px; min-width: 16px; text-align: center; flex: 0 0 auto; background: #ffffff; }
 .spv-lin-gnum-svg { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }

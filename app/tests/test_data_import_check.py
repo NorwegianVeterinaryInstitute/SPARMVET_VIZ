@@ -395,6 +395,8 @@ def test_the_usual_place_is_the_recipes_and_the_view_reads_the_copy_after_an_upl
 
 # -- Data Import and the ingestor together, on every shipped recipe ---------------------------------------------------
 
+EXPECTED_SKIPS = ([], ["retest_broken_header/Genes"])    # the one shipped recipe made to fail (a broken header): the engine cannot read it, so there is nothing to compare
+
 def _shipped_datasets():
     found = []
     for recipe in sorted(RECIPES_ROOT.rglob("*.yaml")):
@@ -406,12 +408,14 @@ def _shipped_datasets():
 
 def test_the_recipes_own_data_file_is_accepted_for_every_shipped_recipe_whose_data_exists(tmp_path):
     checked = 0
+    skipped_recipes, skipped_tables = [], []
     for recipe in _shipped_datasets():
         orch = DataOrchestrator(recipe.parent, ROOT / "assets" / "test_data")
         with contextlib.redirect_stdout(io.StringIO()):
             try:
                 schemas = orch.dataset_schemas(recipe.stem)
             except Exception:
+                skipped_recipes.append(recipe.stem)
                 continue          # a retest or experimental recipe that does not load is not the subject here
             for ds_id, schema in schemas.items():
                 located = orch.locate_dataset_file(recipe.stem, ds_id, schema)
@@ -420,7 +424,8 @@ def test_the_recipes_own_data_file_is_accepted_for_every_shipped_recipe_whose_da
                 try:
                     with contextlib.redirect_stdout(io.StringIO()):
                         orch.read_source(recipe.stem, ds_id).collect()
-                except Exception:
+                except IngestionError:
+                    skipped_tables.append(f"{recipe.stem}/{ds_id}")
                     continue      # the engine itself cannot read it (a recipe made to fail): nothing to compare with
                 copy = tmp_path / f"{recipe.stem}__{ds_id}{located.suffix}"
                 shutil.copyfile(located, copy)
@@ -429,6 +434,9 @@ def test_the_recipes_own_data_file_is_accepted_for_every_shipped_recipe_whose_da
                 assert verdict.target == located
                 checked += 1
     assert checked >= 20, f"only {checked} dataset files were compared: the shipped data moved?"
+    # the skips are counted, not hidden: a new recipe or table that stops loading changes the list and fails here until it is looked at
+    assert (sorted(skipped_recipes), sorted(skipped_tables)) == EXPECTED_SKIPS, \
+        f"skipped recipes {sorted(skipped_recipes)}, skipped tables {sorted(skipped_tables)}"
 
 
 # -- the whole file is read: what the engine fails on at the next build is refused here (D-0050) ----------------------
@@ -458,8 +466,55 @@ def test_a_file_the_engine_cannot_read_in_full_is_refused_and_the_old_file_is_un
     # the same bytes at the place of the data file: the engine fails too, so the refusal is not stricter than the build
     e = World(tmp_path / "engine")
     {"T": e.t, "W": e.w}[ds_id].write_bytes(content)
-    with pytest.raises(Exception):
+    with pytest.raises(IngestionError) as raised:
         e.read(ds_id)
+    # the engine's refusal names the table and the file, and carries a tip (ADR-034); the polars error is kept as the cause
+    assert f"'{ds_id}'" in raised.value.message and f"{ds_id}.tsv" in raised.value.message and raised.value.tip
+    assert raised.value.__cause__ is not None
+
+
+# -- messy input through the real read path: read_source, the build of a table and the data check of the chosen recipe (D-0763: the FILE is refused) ----------
+
+MESSY = [
+    ("a ragged row after good rows", "T", b"Sample ID\tCountry\tYear\ns1\tNO\t2020\ns2\tSE\t2021\ns3\tDK\t2022\textra\n"),
+    ("an unclosed quote after good rows", "W", b'id\nw1\nw2\n"w3\nw4\n'),
+    ("a value of the wrong type in a typed column", "T", b"Sample ID\tCountry\tYear\ns1\tNO\t2020\ns2\tSE\tlast year\n"),
+    ("an empty file", "T", b""),
+    ("an empty file for a String-only dataset", "W", b""),
+    ("a non-UTF-8 byte in a declared column", "T", b"Sample ID\tCountry\tYear\ns1\tN\xffO\t2020\n"),
+]
+
+
+@pytest.mark.parametrize("label,ds_id,content", MESSY, ids=[d[0] for d in MESSY])
+def test_a_damaged_file_is_an_ingestion_error_with_a_tip_on_every_read_and_a_refused_file_in_the_data_check(tmp_path, label, ds_id, content):
+    from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data
+    w = World(tmp_path)
+    w.w.write_text("id\nw1\n")          # the other tables are good: only the damaged file is refused
+    {"T": w.t, "W": w.w}[ds_id].write_bytes(content)
+    # the Source view and the build of the table read the same file: both give the plain error, naming the table and the file
+    for read in (lambda: w.read(ds_id), lambda: w.orch.prepare_ingredient(ds_id, w.orch.dataset_schemas("tiny")[ds_id], recipe_id="tiny").collect()):
+        with contextlib.redirect_stdout(io.StringIO()), pytest.raises(IngestionError) as raised:
+            read()
+        assert f"'{ds_id}'" in raised.value.message and f"{ds_id}.tsv" in raised.value.message, raised.value.message
+        assert raised.value.tip
+        assert not isinstance(raised.value, pl.exceptions.PolarsError)
+    with contextlib.redirect_stdout(io.StringIO()):
+        check = check_data_analysis_recipe_data(w.recipes / "tiny.yaml", w.raw, imports_dir=w.imports, with_ids=False)
+    mine = [p for p in check.problems if p.table == ds_id]
+    # the FILE is refused, never the recipe (rules_data_analysis_recipe_structure.md 11a)
+    assert mine and all(p.kind == "wrong_file" and p.file == str({"T": w.t, "W": w.w}[ds_id]) for p in mine), check.problems
+    assert all(p.kind == "wrong_file" for p in check.problems), check.problems      # a table that takes part in the ids may also report that it could not read the damaged one: still a FILE problem
+
+
+def test_a_damaged_file_is_not_remembered_as_good(tmp_path):
+    w = World(tmp_path)
+    w.w.write_text("id\nw1\n")
+    assert w.read("W").height == 1
+    w.w.write_bytes(b'id\n"w1\n')
+    with pytest.raises(IngestionError):
+        w.read("W")
+    w.w.write_text("id\nw1\n")
+    assert w.read("W").height == 1
 
 
 READABLE = [
@@ -468,6 +523,7 @@ READABLE = [
     ("blank trailing lines", "T", b"Sample ID\tCountry\tYear\ns1\tNO\t2020\n\n\n"),
     ("a header and no rows", "T", b"Sample ID\tCountry\tYear\n"),
     ("a byte order mark on a String-only dataset", "W", b"\xef\xbb\xbfid\nw1\n"),
+    ("a byte order mark in front of the first header of a typed dataset (read correctly: the reader drops it)", "T", b"\xef\xbb\xbfSample ID\tCountry\tYear\ns1\tNO\t2020\n"),
     ("an undeclared column that holds anything readable", "T", b"Sample ID\tCountry\tYear\tnotes\ns1\tNO\t2020\t\xc3\xa9\n"),
 ]
 

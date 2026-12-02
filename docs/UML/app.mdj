@@ -13274,7 +13274,7 @@
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Original box text:\nExport / Import: Import a reproducibility bundle, verify per leg (shown first); Export label, scope, format, Export Bundle",
+							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -13735,7 +13735,7 @@
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Original box text:\nExport / Import: Import a reproducibility bundle, verify per leg (shown first); Export label, scope, format, Export Bundle"
+							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292)."
 						},
 						{
 							"_type": "WFText",
@@ -16084,7 +16084,7 @@
 									}
 								}
 							],
-							"documentation": "PLANNED (D-0298, 2026-11-18): the mode is chosen with two ticks, Publication and Reproducibility, and ONE Export button; one or both on, at least one; both on = one zip with both parts. AS BUILT: there is no such control. The Publication content (plots, report, data, effective_run.yaml) is always written, and ONE tick, 'Also include a reproducibility/reimport bundle' (export_include_reproducibility, export_handlers.py:707), adds the reproducibility part. Task EXPORT-MODE-TWO-TICKS-1 is open. Original box text: \"Mode selected?\"."
+							"documentation": "PLANNED (D-0298, 2026-11-18): the mode is chosen with two ticks, Publication and Reproducibility, and ONE Export button; one or both on, at least one; both on = one zip with both parts. AS BUILT: there is no such control. The Publication content (plots, report, data, effective_run.yaml) is always written, and ONE tick, 'Also include a reproducibility/reimport bundle' (export_include_reproducibility, export_handlers.py), adds the reproducibility part. Task EXPORT-MODE-TWO-TICKS-1 is open. Original box text: \"Mode selected?\"."
 						},
 						{
 							"_type": "FCProcess",
@@ -16212,7 +16212,7 @@
 									}
 								}
 							],
-							"documentation": "The paper-facing facet. BUILT: always written, with or without the tick (ADR-097 decision 1; export_handlers.py:1085-1091). Original box text: \"Mode 1: Publication / the paper-facing facet\"."
+							"documentation": "The paper-facing facet. BUILT: always written, with or without the tick (ADR-097 decision 1; export_handlers.py). Original box text: \"Mode 1: Publication / the paper-facing facet\"."
 						},
 						{
 							"_type": "FCProcess",
@@ -16299,7 +16299,7 @@
 									}
 								}
 							],
-							"documentation": "The dig-in-and-rerun facet. BUILT as an add-on to Mode 1 (tick on): the frozen recipe and the data files are added, the Publication content stays (export_handlers.py:1085-1091). PLANNED (D-0298): Reproducibility alone, without the Publication part; the code comment at export_handlers.py:1085-1090 says this stricter split is an open question and it is not built. Original box text: \"Mode 2: Reproducibility / the dig-in-and-rerun facet\"."
+							"documentation": "The dig-in-and-rerun facet. BUILT as an add-on to Mode 1 (tick on): the frozen recipe and the data files are added, the Publication content stays (export_handlers.py). PLANNED (D-0298): Reproducibility alone, without the Publication part; the code comment at export_handlers.pysays this stricter split is an open question and it is not built. Original box text: \"Mode 2: Reproducibility / the dig-in-and-rerun facet\"."
 						},
 						{
 							"_type": "FCDocument",
@@ -16324,7 +16324,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT: written in every export, the same content either way (export_handlers.py:1733-1783). Holds: E = engine_fingerprint with git_commit, container image reference and uv_lock_sha256; D = data_batch_hash; R = data_analysis_recipe_sha256; A = t3_audit_steps_sha256; data_source_paths; software versions; engines; per-plot seeds (seeds_per_plot, seed_source_per_plot, seeds_per_layer, seeds_added_to_recipe); plot warnings; contact. PLANNED, not built as far as read: AR = audit recipe hash (D-0333 says the hash is also written in the run file), Rec = record hash, series key of every node (original and audit), one sha256 per data and recipe file, hashes of the exported files and the attrition table (all shown in DM-KEYS-HOME-AUDIT; D-0333 covers only the audit recipe hash; no ledger number found for the others: the owner to say). REMOVED: the 'skipped list' (t3_translation_skipped) is no longer written: audit steps are baked into the recipe and a step that cannot be written stops the reproducibility part with an ERROR.txt (ui_implementation_contract.md section 7.2 rule 8). Detail: DM-KEYS-HOME-AUDIT. Original box text: \"effective_run.yaml / E, D, R (+ file lists), AR, A, Rec, node keys (original and audit), file hashes + git_commit / + per-plot seeds + skipped list / ALWAYS written, identical content either way. Detail: DM-KEYS-HOME-AUDIT\"."
+							"documentation": "BUILT: written in every export, the same content either way (export_handlers.py). Holds: E = engine_fingerprint with git_commit, container image reference and uv_lock_sha256; D = data_batch_hash; R = data_analysis_recipe_sha256; A = audit_steps_sha256; data_source_paths; software versions; engines; per-plot seeds (seeds_per_plot, seed_source_per_plot, seeds_per_layer, seeds_added_to_recipe); plot warnings; contact. PLANNED, not built as far as read: AR = audit recipe hash (D-0333 says the hash is also written in the run file), Rec = record hash, series key of every node (original and audit), one sha256 per data and recipe file, hashes of the exported files and the attrition table (all shown in DM-KEYS-HOME-AUDIT; D-0333 covers only the audit recipe hash; no ledger number found for the others: the owner to say). REMOVED: the 'skipped list' (t3_translation_skipped) is no longer written: audit steps are baked into the recipe and a step that cannot be written stops the reproducibility part with an ERROR.txt (ui_implementation_contract.md section 7.2 rule 8). Detail: DM-KEYS-HOME-AUDIT. Original box text: \"effective_run.yaml / E, D, R (+ file lists), AR, A, Rec, node keys (original and audit), file hashes + git_commit / + per-plot seeds + skipped list / ALWAYS written, identical content either way. Detail: DM-KEYS-HOME-AUDIT\"."
 						},
 						{
 							"_type": "FCDocument",
@@ -16349,7 +16349,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT: the Quarto source with the figures, the Methods prose (the why of the audit steps) and a pointer to effective_run.yaml (export_handlers.py:2004-2011, 2273); a rendered report.<ext> is written beside it when it renders (line 2307). Original box text: \"report.qmd / plots + Methods prose (T3 why) / points to effective_run.yaml\"."
+							"documentation": "BUILT: the Quarto source with the figures, the Methods prose (the why of the audit steps) and a pointer to effective_run.yaml (export_handlers.py); a rendered report.<ext> is written beside it when it renders. Original box text: \"report.qmd / plots + Methods prose (T3 why) / points to effective_run.yaml\"."
 						},
 						{
 							"_type": "FCData",
@@ -16358,7 +16358,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "<table>/plots/",
-							"documentation": "BUILT: one picture per plot in the folder of the table the plot reads, <table>/plots/<plot>.<format> (export_handlers.py:1419); every plot of the recipe is exported (D-0292). Original box text: \"plots/\"."
+							"documentation": "BUILT: one picture per plot in the folder of the table the plot reads, <table>/plots/<plot>.<format> (export_handlers.py); every plot of the recipe is exported (D-0292). Original box text: \"plots/\"."
 						},
 						{
 							"_type": "FCDocument",
@@ -16367,7 +16367,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "README.txt: points to the run file",
-							"documentation": "BUILT: README.txt (export_handlers.py:2495) says what the bundle holds, the keys, the mode on screen and where effective_run.yaml is. Original box text: \"README.txt / points to effective_run.yaml\"."
+							"documentation": "BUILT: README.txt (export_handlers.py) says what the bundle holds, the keys, the mode on screen and where effective_run.yaml is. Original box text: \"README.txt / points to effective_run.yaml\"."
 						},
 						{
 							"_type": "FCDocument",
@@ -16391,7 +16391,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT, only when the tick is on: the frozen recipe, with every audit step baked in as a real step at its own place (tier 1 or tier 2 of a table, tier 3 of a plot; audit_places.bake_place_steps) and the plot seeds written in (export_handlers.py:1675-1680). The old words 'T3 baked in' are replaced: steps are baked at their own place since 2026-11-24. Original box text: \"data_analysis_recipes_reproducibility/ / frozen recipe, T3 baked in as real steps\"."
+							"documentation": "BUILT, only when the tick is on: the frozen recipe, with every audit step baked in as a real step at its own place (tier 1 or tier 2 of a table, tier 3 of a plot; audit_places.bake_place_steps) and the plot seeds written in (export_handlers.py). The old words 'T3 baked in' are replaced: steps are baked at their own place since 2026-11-24. Original box text: \"data_analysis_recipes_reproducibility/ / frozen recipe, T3 baked in as real steps\"."
 						},
 						{
 							"_type": "FCData",
@@ -16415,7 +16415,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT, only when the tick is on: the actual data files the recipe reads, copied (export_handlers.py:1683-1696); a file that cannot be copied gives <name>_ERROR.txt. Original box text: \"data_reproducibility/ / actual data files, copied\"."
+							"documentation": "BUILT, only when the tick is on: the actual data files the recipe reads, copied (export_handlers.py); a file that cannot be copied gives <name>_ERROR.txt. Original box text: \"data_reproducibility/ / actual data files, copied\"."
 						},
 						{
 							"_type": "FCProcess",
@@ -16424,7 +16424,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "Compare two exports by hand",
-							"documentation": "A use of the bundles, by hand, not a function of the app: two separately exported bundles are compared field by field in effective_run.yaml; when recipe, data and audit steps match and only engine_fingerprint or git_commit differ, a software change explains the difference, not the analysis. The app itself compares a bundle with THIS machine (the import check, #48; bundle_importer.py:120), not two bundles. Original box text: \"two SEPARATE exports: diff effective_run.yaml field by field (#48 per-leg verify) / recipe/data/T3 match, engine_fingerprint or git_commit differ / = a software change explains the difference, not the analysis\"."
+							"documentation": "A use of the bundles, by hand, not a function of the app: two separately exported bundles are compared field by field in effective_run.yaml; when recipe, data and audit steps match and only engine_fingerprint or git_commit differ, a software change explains the difference, not the analysis. The app itself compares a bundle with THIS machine (the import check, #48; bundle_importer.py), not two bundles. Original box text: \"two SEPARATE exports: diff effective_run.yaml field by field (#48 per-leg verify) / recipe/data/T3 match, engine_fingerprint or git_commit differ / = a software change explains the difference, not the analysis\"."
 						},
 						{
 							"_type": "FCProcess",
@@ -16479,7 +16479,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "Verify legs: match/mismatch/not_checked",
-							"documentation": "BUILT, four legs, each reported match, mismatch or not_checked, never blocking (bundle_importer.py:120-196): engine (this machine against the bundle), data (hash of the files of the bundle), recipe (checkable only when the original recipe is still here by id), t3_steps (always not_checked on import; kept for a field-by-field comparison of two bundles). PLANNED (DM-KEYS-HOME-AUDIT): the legs audit recipe, record, node keys part by part, files and attrition; no ledger number found for these (D-0333 covers the audit recipe hash only). Original box text: \"legs: engine, data, recipe, audit recipe, steps, record, and each part of every node key | match / mismatch / not_checked - never blocks. Detail: DM-KEYS-HOME-AUDIT\"."
+							"documentation": "BUILT, four legs, each reported match, mismatch or not_checked, never blocking (bundle_importer.py): engine (this machine against the bundle), data (hash of the files of the bundle), recipe (checkable only when the original recipe is still here by id), t3_steps (always not_checked on import; kept for a field-by-field comparison of two bundles). PLANNED (DM-KEYS-HOME-AUDIT): the legs audit recipe, record, node keys part by part, files and attrition; no ledger number found for these (D-0333 covers the audit recipe hash only). Original box text: \"legs: engine, data, recipe, audit recipe, steps, record, and each part of every node key | match / mismatch / not_checked - never blocks. Detail: DM-KEYS-HOME-AUDIT\"."
 						},
 						{
 							"_type": "FCDocument",
@@ -16488,7 +16488,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "audit_steps.yaml (steps_by_place)",
-							"documentation": "BUILT, in every export that has audit steps: the human-readable record of the audit steps with their reasons; steps written at a table are listed under steps_by_place (id, where written, the action, the reason, the plots built from there) (export_handlers.py:1605-1636; ui_implementation_contract.md section 7.2 rule 8; D-0535)."
+							"documentation": "BUILT, in every export that has audit steps: the human-readable record of the audit steps with their reasons; steps written at a table are listed under steps_by_place (id, where written, the action, the reason, the plots built from there) (export_handlers.py; ui_implementation_contract.md section 7.2 rule 8; D-0535)."
 						},
 						{
 							"_type": "FCDocument",
@@ -16497,7 +16497,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "id_log.yaml (log of the ids)",
-							"documentation": "BUILT: the log of the ids (ids that tables lack, the lines added for them, the three checks), written in every export of a recipe where a table takes part in the completion of the ids; id_log_ERROR.txt when it cannot be made (export_handlers.py:1900-1910; D-0575, D-0582). It never blocks the export."
+							"documentation": "BUILT: the log of the ids (ids that tables lack, the lines added for them, the three checks), written in every export of a recipe where a table takes part in the completion of the ids; id_log_ERROR.txt when it cannot be made (export_handlers.py; D-0575, D-0582). It never blocks the export."
 						},
 						{
 							"_type": "FCDocument",
@@ -16534,7 +16534,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT, in an export made in Audit mode with committed audit steps, no tick: the recipe with every audit step written as a plain step at the end of the tier of its place, one file, a recipe the app opens and runs on its own (export_handlers.py:1638-1654; ui_implementation_contract.md section 7.2 rule 10; D-0622, D-0535). audit_recipe/ERROR.txt when it cannot be written. The form is PROVISIONAL."
+							"documentation": "BUILT, in an export made in Audit mode with committed audit steps, no tick: the recipe with every audit step written as a plain step at the end of the tier of its place, one file, a recipe the app opens and runs on its own (export_handlers.py; ui_implementation_contract.md section 7.2 rule 10; D-0622, D-0535). audit_recipe/ERROR.txt when it cannot be written. The form is PROVISIONAL."
 						},
 						{
 							"_type": "FCData",
@@ -16543,7 +16543,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "<table>/T1, T2, T3 data files (.tsv)",
-							"documentation": "BUILT: <table>/T1_data.tsv always, also for a table no plot reads (D-0457); T2_data.tsv only when the table has tier 2 steps; T3_data_<plot>.tsv for a plot with audit steps; in Audit mode also T1_data_audited.tsv and T2_data_audited.tsv beside the originals for a table an audit step changes (export_handlers.py:1494-1581, 1354; ui_implementation_contract.md section 7.2 rule 9)."
+							"documentation": "BUILT: <table>/T1_data.tsv always, also for a table no plot reads (D-0457); T2_data.tsv only when the table has tier 2 steps; T3_data_<plot>.tsv for a plot with audit steps; in Audit mode also T1_data_audited.tsv and T2_data_audited.tsv beside the originals for a table an audit step changes (export_handlers.py; ui_implementation_contract.md section 7.2 rule 9)."
 						},
 						{
 							"_type": "FCDocument",
@@ -16592,7 +16592,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "lineage/lineage_graph.json (shared-node DAG)",
-							"documentation": "BUILT: the lineage graph of the export, one file for the whole bundle: nodes (data source, wrangling, join, plot spec) shared between plots appear once, edges run upstream to downstream (ADR-074). Written in every export (export_handlers.py:1788, written at :1884). When it cannot be made, lineage/lineage_graph_ERROR.txt is written instead and the export goes on (:1891)."
+							"documentation": "BUILT: the lineage graph of the export, one file for the whole bundle: nodes (data source, wrangling, join, plot spec) shared between plots appear once, edges run upstream to downstream (ADR-074). Written in every export (export_handlers.pywritten at :1884). When it cannot be made, lineage/lineage_graph_ERROR.txt is written instead and the export goes on."
 						},
 						{
 							"_type": "FCDocument",
@@ -16601,7 +16601,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "report.<ext>: the rendered report",
-							"documentation": "BUILT: the rendered report, rendered from report.qmd by Quarto (export_handlers.py:2278-2307). The extension follows the report format chosen in the Export panel: html, pdf or docx (export_report_format, :1031; the extension is set at :2277). Written only when Quarto renders it; when Quarto is missing or fails, the bundle holds report.qmd only, a notice says so and README.txt says it (:2309-2318)."
+							"documentation": "BUILT: the rendered report, rendered from report.qmd by Quarto (export_handlers.py). The extension follows the report format chosen in the Export panel: html, pdf or docx (export_report_format, :1031; the extension is set at :2277). Written only when Quarto renders it; when Quarto is missing or fails, the bundle holds report.qmd only, a notice says so and README.txt says it."
 						},
 						{
 							"_type": "FCDocument",
@@ -16610,7 +16610,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "EXPORT_NOT_CREATED.txt, instead of the zip",
-							"documentation": "BUILT: written INSTEAD of the bundle, as the only file of the zip, when the export is refused (export_handlers.py:320 blocked_export_zip): (1) the key check fails: the recipe or the data changed since the view was opened (:1064-1069), or changed while a table of the export was being built (:2498); (2) the audit steps cannot run in their recorded order (:1212, blocked_audit_notice). The text says what changed. An error notice is shown."
+							"documentation": "BUILT: written INSTEAD of the bundle, as the only file of the zip, when the export is refused (export_handlers.pyblocked_export_zip): (1) the key check fails: the recipe or the data changed since the view was opened, or changed while a table of the export was being built; (2) the audit steps cannot run in their recorded order (:1212, blocked_audit_notice). The text says what changed. An error notice is shown."
 						}
 					]
 				},
@@ -23115,11 +23115,11 @@
 											"wordWrap": true
 										}
 									],
-									"fillColor": "$grey3",
+									"fillColor": "$orange3",
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 2560,
-									"top": 190,
+									"left": 2060,
+									"top": 460,
 									"width": 420,
 									"height": 46,
 									"nameLabel": {
@@ -23153,11 +23153,11 @@
 											"wordWrap": true
 										}
 									],
-									"fillColor": "$grey3",
+									"fillColor": "$orange3",
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 2560,
-									"top": 280,
+									"left": 2060,
+									"top": 550,
 									"width": 420,
 									"height": 46,
 									"nameLabel": {
@@ -23621,7 +23621,7 @@
 									}
 								}
 							],
-							"documentation": "PLANNED, decided and not built. The target flow of the owner (D-0662, D-0655, D-0656, D-0657, D-0652). [2026-11-26]",
+							"documentation": "BUILT: Audit mode, one entry. Toggle in the title banner, places chosen in Path of the data, Show, stage, Try, Confirm and add (D-0662, D-0655, D-0656, D-0657, D-0652, D-0782).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -23858,7 +23858,7 @@
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
 							"name": "Reason once, Confirm and add per place",
-							"documentation": "The reason is typed, then \"Add to audit pipeline\"; the tried result is reused, no second calculation (D-0656). The confirmation names where the step is written and what it reaches; a place at which it cannot be written is named and cannot be confirmed (D-0648). [2026-11-26]",
+							"documentation": "The reason is typed once for the decision, then Confirm and add at each place; the tried result is reused, no second calculation (D-0656). A place at which the step cannot be written is named and cannot be confirmed (D-0648, D-0782).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -23953,7 +23953,7 @@
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
 							"name": "NOT DECIDED: do not build on a guess",
-							"documentation": "Open points of the owner, not decided, not built, not drawn as built. Review session list of 2026-11-26 (channel block M703). A decision of hers is needed for each. [2026-11-26]"
+							"documentation": "Open points of the owner, not decided, not built, not drawn as built. A decision of hers is needed for each."
 						},
 						{
 							"_type": "FCProcess",
@@ -23962,7 +23962,7 @@
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
 							"name": "Is User verified required? (not decided)",
-							"documentation": "What an unverified place means at \"Add to audit pipeline\": written anyway with a line, or left out. NOT decided (D-0662). [2026-11-26]"
+							"documentation": "Whether the User verified mark becomes required before Confirm and add. Today it is advice and is recorded at each place. NOT decided."
 						},
 						{
 							"_type": "FCProcess",
@@ -23970,8 +23970,30 @@
 							"_parent": {
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
-							"name": "Audit log size warning: limits (D-0689)",
-							"documentation": "The word for the mark on a place. NOT decided; \"verified\" is only a working word (D-0662). [2026-11-26]"
+							"name": "BUILT: audit log size warning (limits PROV.)",
+							"documentation": "The audit log warns when the file or one record passes a limit; nothing is cut or blocked (audit_log.py LIMITS, size_level). Only the numbers and the words are PROVISIONAL (D-0689).",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNbNJpQNCd2I=",
+									"_parent": {
+										"$ref": "AAAAAAGiFv3Dp3GZVDE="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNbNJpwNFH7E=",
+									"_parent": {
+										"$ref": "AAAAAAGiFv3Dp3GZVDE="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/modules/audit_log.py:size_level"
+								}
+							]
 						},
 						{
 							"_type": "FCProcess",
@@ -23979,8 +24001,30 @@
 							"_parent": {
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
-							"name": "Stored names renamed once (D-0665)",
-							"documentation": "What Compare shows beside a trial: the state before this step, or the original. NOT decided. [2026-11-26]"
+							"name": "BUILT: stored names renamed once (FLOW-3)",
+							"documentation": "The steps are one flat list audit_pipeline, no plot_scope, checksum audit_steps_sha256; session format number changed once (now 8). Names PROVISIONAL (D-0665).",
+							"tags": [
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNbNJqANM+S0=",
+									"_parent": {
+										"$ref": "AAAAAAGiFv3Dq3Gw++w="
+									},
+									"name": "status",
+									"kind": "string",
+									"value": "implemented"
+								},
+								{
+									"_type": "Tag",
+									"_id": "AAAAAAGiNbNJqQNPJ9U=",
+									"_parent": {
+										"$ref": "AAAAAAGiFv3Dq3Gw++w="
+									},
+									"name": "code",
+									"kind": "string",
+									"value": "app/modules/session_register.py:SESSION_FORMAT_VERSION"
+								}
+							]
 						},
 						{
 							"_type": "FCProcess",
@@ -23989,7 +24033,7 @@
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
 							"name": "Recipe switch, original or audit (D-0690)",
-							"documentation": "Whether the mark is kept in the audit log. NOT decided (see also D-0478, the log content). [2026-11-26]"
+							"documentation": "A switch of the recipe HOME reads: the original or the audit recipe. Her direction, parked until after the demo (D-0690)."
 						}
 					]
 				},
@@ -25609,7 +25653,7 @@
 								"$ref": "AAAAAAGhysAab03u+aQ="
 							},
 							"name": "Two plots on one table: table or plot step",
-							"documentation": "Original box text:\nTwo plots sharing one table: a step at the table (T1 or T2 place) changes both, a step at T3 only the plot it is written at. A step has exactly one place; the same decision at several places is several nodes with one id, and removing by that id removes them all"
+							"documentation": "Two plots sharing one table: a step at the table (T1 or T2 place) changes both, a step at T3 only the plot it is written at. A step has exactly one place; the same decision at several places is several nodes with one id, and each is removed at its own place only (D-0780)."
 						},
 						{
 							"_type": "FCProcess",
@@ -28086,7 +28130,7 @@
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Original box text:\nExport / Import: Import a reproducibility bundle, verify per leg (shown first); Export label, scope, format, Export Bundle",
+							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -28127,7 +28171,7 @@
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Original box text:\nExport / Import: Import a reproducibility bundle, verify per leg (shown first); Export label, scope, format, Export Bundle"
+							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292)."
 						},
 						{
 							"_type": "WFPanel",
@@ -30316,7 +30360,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Original box text:\nExport / Import: Import a reproducibility bundle, verify per leg (shown first); Export label, scope, format, Export Bundle",
+							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292); the audit log is in every bundle.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30357,7 +30401,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Original box text:\nExport / Import: Import a reproducibility bundle, verify per leg (shown first); Export label, scope, format, Export Bundle"
+							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292); the audit log is in every bundle."
 						},
 						{
 							"_type": "WFPanel",
@@ -30474,7 +30518,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Title banner: recipe name, mode control",
-							"documentation": "Original box text:\nTitle banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name",
+							"documentation": "Title banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name; the mode control sits at its right.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30515,7 +30559,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Title banner: recipe name, mode control",
-							"documentation": "Original box text:\nTitle banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name"
+							"documentation": "Title banner: info.ui_label (the file name when absent), hidden by branding.show_recipe_name; the mode control sits at its right."
 						},
 						{
 							"_type": "WFPanel",
@@ -30524,7 +30568,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Compare with the original: one switch",
-							"documentation": "Original box text:\nExploration strip: minimised (exclusive with audit mode)",
+							"documentation": "One switch Compare with the original, above the plots, in Audit mode only (flag comparison_mode_enabled); the panes are labelled Original and Audited.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30565,7 +30609,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Compare with the original: one switch",
-							"documentation": "Original box text:\nExploration strip: minimised (exclusive with audit mode)"
+							"documentation": "One switch Compare with the original, above the plots, in Audit mode only (flag comparison_mode_enabled); the panes are labelled Original and Audited."
 						},
 						{
 							"_type": "WFPanel",
@@ -30674,7 +30718,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Data preview: the item shown (Show)",
-							"documentation": "Original box text:\nAudit data table: audit T3 of the plot (first 100 rows), column chooser: an unselected column is only a candidate for an audit drop",
+							"documentation": "The data preview follows the item shown in Path of the data (a table, or the Result data (T3) of a plot), original, audited or trial; first 100 rows; the column chooser: an unselected column is only a candidate for an audit drop.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30705,7 +30749,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Data preview: the item shown (Show)",
-							"documentation": "Original box text:\nAudit data table: audit T3 of the plot (first 100 rows), column chooser: an unselected column is only a candidate for an audit drop"
+							"documentation": "The data preview follows the item shown in Path of the data (a table, or the Result data (T3) of a plot), original, audited or trial; first 100 rows; the column chooser: an unselected column is only a candidate for an audit drop."
 						},
 						{
 							"_type": "WFPanel",
@@ -30782,7 +30826,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Remove at one place: own bin, no reason",
-							"documentation": "Original box text:\nRemove step: the user picks any step and removes it (no 'remove last', no 'remove all', D-0314)",
+							"documentation": "Each card is one step at one place with its own bin; no reason is asked; the other places of the decision keep the step until removed there (D-0780, D-0817).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30803,7 +30847,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Remove at one place: own bin, no reason",
-							"documentation": "Original box text:\nRemove step: the user picks any step and removes it (no 'remove last', no 'remove all', D-0314)"
+							"documentation": "Each card is one step at one place with its own bin; no reason is asked; the other places of the decision keep the step until removed there (D-0780, D-0817)."
 						},
 						{
 							"_type": "WFPanel",
@@ -30920,7 +30964,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Mode: Exploration | Audit (Audit open)",
-							"documentation": "Original box text:\nMode switch: Exploration | Audit mode (active)",
+							"documentation": "Mode control at the right of the title banner: Exploration | Audit (Audit is open here).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30961,7 +31005,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Mode: Exploration | Audit (Audit open)",
-							"documentation": "Original box text:\nMode switch: Exploration | Audit mode (active)"
+							"documentation": "Mode control at the right of the title banner: Exploration | Audit (Audit is open here)."
 						},
 						{
 							"_type": "WFPanel",
@@ -30970,7 +31014,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Path of the data: list and map, Audit mode",
-							"documentation": "Original box text:\nPath of the data (collapsed panel, Audit mode only): list and map of the tables and plots; the user chooses the place of an audit step; button 'Create an audit step here...'",
+							"documentation": "Path of the data (open when Audit mode is entered, Audit mode only): list and map of the tables and plots; the user chooses places and presses Show; the places chosen are where Try writes the step.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -31011,7 +31055,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Path of the data: list and map, Audit mode",
-							"documentation": "Original box text:\nPath of the data (collapsed panel, Audit mode only): list and map of the tables and plots; the user chooses the place of an audit step; button 'Create an audit step here...'"
+							"documentation": "Path of the data (open when Audit mode is entered, Audit mode only): list and map of the tables and plots; the user chooses places and presses Show; the places chosen are where Try writes the step."
 						}
 					]
 				},
@@ -32019,7 +32063,7 @@
 								"$ref": "AAAAAAGhzDO1Z2taHDA="
 							},
 							"name": "INFO checks I1, I2, I3",
-							"documentation": "Original box text:\nI1 rows and entities before/after, entities losing all rows, NA rows | I2 plots and tables that change | I3 sample census"
+							"documentation": "PARTLY BUILT: I1 rows before and after at each place is shown in the trial panel and recorded in the audit log; I2 what the places reach is shown (table changed, no row changed). NOT BUILT: entities losing all rows, NA rows, I3 sample census."
 						},
 						{
 							"_type": "FCProcess",
@@ -32053,7 +32097,7 @@
 								"$ref": "AAAAAAGhzDO1Z2taHDA="
 							},
 							"name": "WARNING checks W1 to W5",
-							"documentation": "Original box text:\nW1 large attrition | W2 a plot loses a whole group | W3 group left with fewer than 3 entities | W4 drop of a used column | W5 no effect, zero rows"
+							"documentation": "NOT BUILT as warnings: W1 large attrition, W2 a plot loses a whole group, W3 group with fewer than 3 entities. BUILT in another form: W4 (a drop of a used column is refused at Try) and W5 (the panel says removes no row)."
 						},
 						{
 							"_type": "FCProcess",
@@ -32088,7 +32132,7 @@
 								"$ref": "AAAAAAGhzDO1Z2taHDA="
 							},
 							"name": "CONFIRM checks C1, C2, C3",
-							"documentation": "Original box text:\nC1 samples removed after population statistics (z-score, percentile, rank, top-N, pivot, summaries) | C2 filter on the variable the plot shows (outlier by value) | C3 incomplete exclusion (variants still present)"
+							"documentation": "NOT BUILT: C1 removal after population statistics, C2 filter on the variable the plot shows, C3 incomplete exclusion."
 						},
 						{
 							"_type": "FCProcess",
@@ -32122,7 +32166,7 @@
 								"$ref": "AAAAAAGhzDO1Z2taHDA="
 							},
 							"name": "BLOCK check B1: column or key missing",
-							"documentation": "Original box text:\nB1 a column or key no longer exists | a key renamed in tier-1 | a step the forked recipe cannot represent | the recomputation failed"
+							"documentation": "BUILT in part: a place where the column is absent or of another type is named and nothing is tried; a step that cannot run gives one plain error naming the step and its place."
 						},
 						{
 							"_type": "FCDocument",
@@ -47789,7 +47833,8 @@
 					"_parent": {
 						"$ref": "AAAAAAGht+RueKvnUGY="
 					},
-					"name": "Undo the last change",
+					"name": "Undo the last change (not built)",
+					"documentation": "Not built: the undo stack exists in the code and is saved in the draft, but nothing in the screen triggers it (_undo, blueprint_handlers.py, is called nowhere). Marked planned, not removed.",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -47799,7 +47844,7 @@
 							},
 							"name": "status",
 							"kind": "string",
-							"value": "partial"
+							"value": "planned"
 						}
 					]
 				},
@@ -93814,8 +93859,8 @@
 									"_parent": {
 										"$ref": "AAAAAAGht1wIN2twOS8="
 									},
-									"name": "keep the trial in session state, not saved",
-									"documentation": "The trial is never saved nor exported (D-0302, D-0327).",
+									"name": "trial kept in session state, not saved",
+									"documentation": "Held in the reactive value trial_state from Try until it ends; never written to a file (D-0302, D-0327).",
 									"source": {
 										"$ref": "AAAAAAGht1wJQ2ufihY="
 									},
@@ -93905,8 +93950,8 @@
 									"_parent": {
 										"$ref": "AAAAAAGht1wIN2twOS8="
 									},
-									"name": "audited plot and tables show the steps",
-									"documentation": "Original box text:\nthe audited plot and the audited tables show the steps",
+									"name": "pending places recomputed; plot updates",
+									"documentation": "After each add the trial of the places still pending is recomputed on the new state, and the audited plot and tables show the step (trial_handlers._add_at).",
 									"source": {
 										"$ref": "AAAAAAGht1wKRmve7RI="
 									},
@@ -124260,6 +124305,19 @@
 											"target": {
 												"$ref": "AAAAAAGht1V8C9mD+xc="
 											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnaAQLOLQ=",
+											"_parent": {
+												"$ref": "AAAAAAGht0v7StOSMzc="
+											},
+											"source": {
+												"$ref": "AAAAAAGht0v7StOSMzc="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnVQOMdLg="
+											}
 										}
 									],
 									"tags": [
@@ -124372,7 +124430,8 @@
 											},
 											"target": {
 												"$ref": "AAAAAAGht0v9QdQokNc="
-											}
+											},
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -128522,81 +128581,6 @@
 										},
 										{
 											"_type": "C4RelationshipView",
-											"_id": "AAAAAAGiFjoxg1CREbw=",
-											"_parent": {
-												"$ref": "AAAAAAGht1V699lBFc0="
-											},
-											"model": {
-												"$ref": "AAAAAAGht1WFQ9tl24I="
-											},
-											"subViews": [
-												{
-													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGiFjoxg1CSKVY=",
-													"_parent": {
-														"$ref": "AAAAAAGiFjoxg1CREbw="
-													},
-													"model": {
-														"$ref": "AAAAAAGht1WFQ9tl24I="
-													},
-													"visible": false,
-													"font": "Arial;13;0",
-													"parentStyle": false,
-													"left": 2343,
-													"top": 417,
-													"alpha": 1.5707963267948966,
-													"distance": 15,
-													"hostEdge": {
-														"$ref": "AAAAAAGiFjoxg1CREbw="
-													},
-													"edgePosition": 1,
-													"wordWrap": true
-												},
-												{
-													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGiFjoxg1CTjzs=",
-													"_parent": {
-														"$ref": "AAAAAAGiFjoxg1CREbw="
-													},
-													"model": {
-														"$ref": "AAAAAAGht1WFQ9tl24I="
-													},
-													"visible": false,
-													"font": "Arial;13;0",
-													"parentStyle": false,
-													"left": 2317,
-													"top": 430,
-													"width": 7.2236328125,
-													"height": 13,
-													"alpha": -1.5707963267948966,
-													"distance": 15,
-													"hostEdge": {
-														"$ref": "AAAAAAGiFjoxg1CREbw="
-													},
-													"edgePosition": 1,
-													"text": "[]",
-													"wordWrap": true
-												}
-											],
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"head": {
-												"$ref": "AAAAAAGht1WAQtp9DGA="
-											},
-											"tail": {
-												"$ref": "AAAAAAGht1V8ANl4iGM="
-											},
-											"lineStyle": 1,
-											"points": "2243:310;2423:549",
-											"descriptionLabel": {
-												"$ref": "AAAAAAGiFjoxg1CSKVY="
-											},
-											"technologyLabel": {
-												"$ref": "AAAAAAGiFjoxg1CTjzs="
-											}
-										},
-										{
-											"_type": "C4RelationshipView",
 											"_id": "AAAAAAGiFjoxhFCYqeY=",
 											"_parent": {
 												"$ref": "AAAAAAGht1V699lBFc0="
@@ -129436,82 +129420,6 @@
 											},
 											"technologyLabel": {
 												"$ref": "AAAAAAGiFjoxjFDnOuU="
-											}
-										},
-										{
-											"_type": "C4RelationshipView",
-											"_id": "AAAAAAGiFjoxjVDzfjU=",
-											"_parent": {
-												"$ref": "AAAAAAGht1V699lBFc0="
-											},
-											"model": {
-												"$ref": "AAAAAAGiEzpPOBnrgrk="
-											},
-											"subViews": [
-												{
-													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGiFjoxjVD0Vnk=",
-													"_parent": {
-														"$ref": "AAAAAAGiFjoxjVDzfjU="
-													},
-													"model": {
-														"$ref": "AAAAAAGiEzpPOBnrgrk="
-													},
-													"visible": false,
-													"font": "Arial;13;0",
-													"parentStyle": false,
-													"left": 1163,
-													"top": 618,
-													"width": 38.30810546875,
-													"alpha": 1.5707963267948966,
-													"distance": 15,
-													"hostEdge": {
-														"$ref": "AAAAAAGiFjoxjVDzfjU="
-													},
-													"edgePosition": 1,
-													"wordWrap": true
-												},
-												{
-													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGiFjoxjVD1f/E=",
-													"_parent": {
-														"$ref": "AAAAAAGiFjoxjVDzfjU="
-													},
-													"model": {
-														"$ref": "AAAAAAGiEzpPOBnrgrk="
-													},
-													"visible": false,
-													"font": "Arial;13;0",
-													"parentStyle": false,
-													"left": 1160,
-													"top": 589,
-													"width": 7.2236328125,
-													"height": 13,
-													"alpha": -1.5707963267948966,
-													"distance": 15,
-													"hostEdge": {
-														"$ref": "AAAAAAGiFjoxjVDzfjU="
-													},
-													"edgePosition": 1,
-													"text": "[]",
-													"wordWrap": true
-												}
-											],
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"head": {
-												"$ref": "AAAAAAGiEzo2VxlGZl0="
-											},
-											"tail": {
-												"$ref": "AAAAAAGht1V8r9mlcQ0="
-											},
-											"lineStyle": 1,
-											"points": "1326:486;1020:729",
-											"descriptionLabel": {
-												"$ref": "AAAAAAGiFjoxjVD0Vnk="
-											},
-											"technologyLabel": {
-												"$ref": "AAAAAAGiFjoxjVD1f/E="
 											}
 										},
 										{
@@ -132392,6 +132300,1766 @@
 											"technologyLabel": {
 												"$ref": "AAAAAAGiNaG9Af77mXk="
 											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbPnVQOO13I=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnVQOMdLg="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnVQOPIzU=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnVQOO13I="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnVQOQjgs=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnVQOO13I="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnVQORTYA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnVQOO13I="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 1540,
+											"top": 1270,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbPnVQOPIzU="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnVQOQjgs="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnVQORTYA="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbPnWQOkVN8=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnWQOiiUs="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnWQOl7/I=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnWQOkVN8="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnWQOm+yo=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnWQOkVN8="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnWQOnNcU=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnWQOkVN8="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 1810,
+											"top": 1270,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbPnWQOl7/I="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnWQOm+yo="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnWQOnNcU="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbPnWwO06qM=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnWwO1vZ4=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnWwO06qM="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnWwO2OuQ=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnWwO06qM="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnWwO3Eiw=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnWwO06qM="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 2080,
+											"top": 1270,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbPnWwO1vZ4="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnWwO2OuQ="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnWwO3Eiw="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbPnXQPHzc0=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnXQPFwWs="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnXQPIuQE=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnXQPHzc0="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnXQPJgNw=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnXQPHzc0="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnXQPK7KY=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnXQPHzc0="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 2350,
+											"top": 1270,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbPnXQPIuQE="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnXQPJgNw="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnXQPK7KY="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbPnXwPaxcY=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnXwPY4SQ="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnXwPbNjY=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnXwPaxcY="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnXwPc8xI=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnXwPaxcY="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnXwPdnqA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnXwPaxcY="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 2620,
+											"top": 1270,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbPnXwPbNjY="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnXwPc8xI="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnXwPdnqA="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbPnYQPt3ag=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnYQPrHPA="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnYQPukyw=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnYQPt3ag="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnYQPv7KI=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnYQPt3ag="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnYQPwsEM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnYQPt3ag="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 2350,
+											"top": 1090,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbPnYQPukyw="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnYQPv7KI="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnYQPwsEM="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbPnYgP9kpA=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnYgP7YHU="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnYgP+7Gc=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnYgP9kpA="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnYgP/YZI=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnYgP9kpA="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbPnYgQAjiA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnYgP9kpA="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 2620,
+											"top": 1090,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbPnYgP+7Gc="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnYgP/YZI="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnYgQAjiA="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnaAQNIrk=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnaAQLOLQ="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnaAQO8Do=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnaAQNIrk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnaAQNIrk="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnaAQPmYk=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnaAQNIrk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnaAQNIrk="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnVQOO13I="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V7IdlF9XE="
+											},
+											"lineStyle": 1,
+											"points": "1911.1686746987953:155;1669.3614457831325:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnaAQO8Do="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnaAQPmYk="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnawQVVvU=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnawQTNik="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnawQWmdw=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnawQVVvU="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnawQVVvU="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnawQXRQ0=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnawQVVvU="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnawQVVvU="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnWQOkVN8="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V7fNldWLk="
+											},
+											"lineStyle": 1,
+											"points": "1671.5:305;1912.75:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnawQWmdw="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnawQXRQ0="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnbgQdRkI=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnbgQbV2w="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnbgQec3k=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnbgQdRkI="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnbgQdRkI="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnbgQfudE=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnbgQdRkI="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnbgQdRkI="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnWQOkVN8="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V8ANl4iGM="
+											},
+											"lineStyle": 1,
+											"points": "2181.9721706864566:309;1941.2764378478664:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnbgQec3k="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnbgQfudE="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPncQQlrJQ=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPncAQjeGE="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPncQQmnwM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPncQQlrJQ="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPncQQlrJQ="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPncQQncxE=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPncQQlrJQ="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPncQQlrJQ="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnWwO06qM="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V7fNldWLk="
+											},
+											"lineStyle": 1,
+											"points": "1686:305;2168.5:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPncQQmnwM="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPncQQncxE="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPncwQtyiA=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPncwQrKLY="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPncwQuqqA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPncwQtyiA="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPncwQtyiA="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPncwQvZ78=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPncwQtyiA="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPncwQtyiA="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnWwO06qM="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V8ANl4iGM="
+											},
+											"lineStyle": 1,
+											"points": "2197:309;2197:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPncwQuqqA="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPncwQvZ78="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPneAQ1b2Q=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPneAQzEMI="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPneAQ2zTk=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPneAQ1b2Q="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPneAQ1b2Q="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPneAQ3jko=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPneAQ1b2Q="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPneAQ1b2Q="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnWwO06qM="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiNaGk2f2uCL0="
+											},
+											"lineStyle": 1,
+											"points": "1956:845;2168.5:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPneAQ2zTk="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPneAQ3jko="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnewQ9xPc=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnewQ70fM="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnewQ+f4k=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnewQ9xPc="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnewQ9xPc="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnewQ/2DM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnewQ9xPc="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnewQ9xPc="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnWwO06qM="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiEzo2SBjtPKQ="
+											},
+											"lineStyle": 1,
+											"points": "489.3968253968254:125;2116.0238095238096:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnewQ+f4k="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnewQ/2DM="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnfwRF0xA=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnfwRDxPI="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnfwRGmOQ=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnfwRF0xA="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnfwRF0xA="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnfwRHgQA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnfwRF0xA="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnfwRF0xA="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnWwO06qM="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiNaGk2/3Bb9A="
+											},
+											"lineStyle": 1,
+											"points": "2197:845;2197:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnfwRGmOQ="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnfwRHgQA="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnggRNp0s=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnggRLvVo="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnggROtX8=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnggRNp0s="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnggRNp0s="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnggRPlCs=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnggRNp0s="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnggRNp0s="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnXQPHzc0="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiEzo2WBlVOdg="
+											},
+											"lineStyle": 1,
+											"points": "1028.6296296296296:305;2386.777777777778:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnggROtX8="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnggRPlCs="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnhwRVebw=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnhwRTxR4="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnhwRWk3Y=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnhwRVebw="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnhwRVebw="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnhwRXz6Y=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnhwRVebw="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnhwRVebw="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnXwPaxcY="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V8ANl4iGM="
+											},
+											"lineStyle": 1,
+											"points": "2227.0556586270873:309;2708.447124304267:1270",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnhwRWk3Y="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnhwRXz6Y="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnigRd+fo=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnigRb8E4="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnigReDog=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnigRd+fo="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnigRd+fo="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnigRfYWY=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnigRd+fo="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnigRd+fo="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnYQPt3ag="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V7fNldWLk="
+											},
+											"lineStyle": 1,
+											"points": "1709.2:305;2415.7:1090",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnigReDog="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnigRfYWY="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnjgRlxeg=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnjgRjRtA="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnjgRmCqQ=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnjgRlxeg="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnjgRlxeg="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnjgRnbzU=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnjgRlxeg="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnjgRlxeg="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnYQPt3ag="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiNbPnWwO06qM="
+											},
+											"lineStyle": 1,
+											"points": "2282.5:1270;2380:1205",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnjgRmCqQ="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnjgRnbzU="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnkQRtzbk=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnkQRrPpQ="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnkQRu0hk=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnkQRtzbk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnkQRtzbk="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnkQRvZ3M=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnkQRtzbk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnkQRtzbk="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnYgP9kpA="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V8ANl4iGM="
+											},
+											"lineStyle": 1,
+											"points": "2233.0801781737196:309;2702.7238307349667:1090",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnkQRu0hk="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnkQRvZ3M="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnlQR1MLY=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnlQRzDno="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnlQR23TA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnlQR1MLY="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnlQR1MLY="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnlQR32Zk=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnlQR1MLY="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnlQR1MLY="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnYgP9kpA="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiNaGk2f2uCL0="
+											},
+											"lineStyle": 1,
+											"points": "2045:839.4444444444445;2620:1095",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnlQR23TA="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnlQR32Zk="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnnAR9VAU=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnnAR7Nl8="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnnAR+J/Y=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnnAR9VAU="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnnAR9VAU="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnnAR/Aok=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnnAR9VAU="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnnAR9VAU="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbPnYgP9kpA="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V9xdnYk+I="
+											},
+											"lineStyle": 1,
+											"points": "1992.25:485;2672.875:1090",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnnAR+J/Y="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnnAR/Aok="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnoASFIc0=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnoASDbqs="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnoASGGo8=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnoASFIc0="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnoASFIc0="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnoASHyPg=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnoASFIc0="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnoASFIc0="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiEzo2VxlGZl0="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V7fNldWLk="
+											},
+											"lineStyle": 1,
+											"points": "1580.7407407407406:305;1021.9444444444445:730",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnoASGGo8="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnoASHyPg="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnowSN1Tg=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnowSLZmE="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnowSOh9s=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnowSN1Tg="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnowSN1Tg="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnowSPvq4=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnowSN1Tg="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnowSN1Tg="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiEzo2VxlGZl0="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V8ANl4iGM="
+											},
+											"lineStyle": 1,
+											"points": "2080:299.3568;1065:736.2128",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnowSOh9s="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnowSPvq4="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnqQSVG4c=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnqQSTWqw="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnqQSWbbo=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnqQSVG4c="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnqQSVG4c="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnqQSXuDc=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnqQSVG4c="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnqQSVG4c="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiEzo2VxlGZl0="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiNaGk2f2uCL0="
+											},
+											"lineStyle": 1,
+											"points": "1810:787;1065:787",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnqQSWbbo="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnqQSXuDc="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnrASdotc=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnrASb/Q8="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnrASe0UE=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnrASdotc="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnrASdotc="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnrASfN1g=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnrASdotc="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnrASdotc="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiEzo2VxlGZl0="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht1V9xdnYk+I="
+											},
+											"lineStyle": 1,
+											"points": "1810:469.9795918367347;1065:743.6530612244898",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnrASe0UE="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnrASfN1g="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbPnrwSljsU=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbPnrwSjPow="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnrwSmZZE=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnrwSljsU="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnrwSljsU="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbPnrwSnKCw=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbPnrwSljsU="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbPnrwSljsU="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiEzo2VxlGZl0="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiNaGk2/3Bb9A="
+											},
+											"lineStyle": 1,
+											"points": "2080:787;1065:787",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbPnrwSmZZE="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbPnrwSnKCw="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbe0VgXn7jk=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbe0VgXoMTE=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0VgXn7jk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbe0VgXpJbU=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0VgXn7jk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbe0VgXq/JA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0VgXn7jk="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 830,
+											"top": 1090,
+											"width": 235,
+											"height": 115,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbe0VgXoMTE="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbe0VgXpJbU="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbe0VgXq/JA="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbe0WQX3isw=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbe0WQX177w="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbe0WQX4QFM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0WQX3isw="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbe0WQX3isw="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbe0WQX5/J0=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0WQX3isw="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbe0WQX3isw="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbe0VgXn7jk="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiEzo2VxlGZl0="
+											},
+											"lineStyle": 1,
+											"points": "947:845;947:1090",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbe0WQX4QFM="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbe0WQX5/J0="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbe0WgX/ZBE=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V699lBFc0="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbe0WgX9eSs="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbe0WgYAmWM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0WgX/ZBE="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbe0WgX/ZBE="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbe0WgYB960=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbe0WgX/ZBE="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbe0WgX/ZBE="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbe0VgXn7jk="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiEzo2WBlVOdg="
+											},
+											"lineStyle": 1,
+											"points": "947:305;947:1090",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbe0WgYAmWM="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbe0WgYB960="
+											}
 										}
 									]
 								},
@@ -132510,7 +134178,7 @@
 											"target": {
 												"$ref": "AAAAAAGht0v879QT+60="
 											},
-											"description": "T1, T2"
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -132524,7 +134192,7 @@
 											"target": {
 												"$ref": "AAAAAAGht0v98dRh1yk="
 											},
-											"description": "render"
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -132552,7 +134220,7 @@
 												"$ref": "AAAAAAGht92yI55vPHI="
 											},
 											"technology": "calls",
-											"description": "build_sidebar_ui(), render_explorer_ui()"
+											"description": "receives (injected): build_sidebar_ui(), render_explorer_ui()"
 										},
 										{
 											"_type": "C4Relationship",
@@ -132647,6 +134315,58 @@
 											"target": {
 												"$ref": "AAAAAAGiNaGk4f4Ljbs="
 											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnawQTNik=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7LNlQDvY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7LNlQDvY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnWQOiiUs="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPncAQjeGE=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7LNlQDvY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7LNlQDvY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnigRb8E4=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7LNlQDvY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7LNlQDvY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnYQPrHPA="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnoASDbqs=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7LNlQDvY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7LNlQDvY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
+											}
 										}
 									],
 									"tags": [
@@ -132703,20 +134423,8 @@
 											},
 											"target": {
 												"$ref": "AAAAAAGht0v9QdQokNc="
-											}
-										},
-										{
-											"_type": "C4Relationship",
-											"_id": "AAAAAAGht1WFQ9tl24I=",
-											"_parent": {
-												"$ref": "AAAAAAGht1V7g9lotGY="
 											},
-											"source": {
-												"$ref": "AAAAAAGht1V7g9lotGY="
-											},
-											"target": {
-												"$ref": "AAAAAAGht1V/1tpwgas="
-											}
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -132729,6 +134437,71 @@
 											},
 											"target": {
 												"$ref": "AAAAAAGiNaGk3v3lrEI="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnbgQbV2w=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnWQOiiUs="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPncwQrKLY=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnhwRTxR4=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnXwPY4SQ="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnkQRrPpQ=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnYgP7YHU="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnowSLZmE=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V7g9lotGY="
+											},
+											"target": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
 											}
 										}
 									],
@@ -132851,20 +134624,8 @@
 											},
 											"target": {
 												"$ref": "AAAAAAGht0v9QdQokNc="
-											}
-										},
-										{
-											"_type": "C4Relationship",
-											"_id": "AAAAAAGiEzpPOBnrgrk=",
-											"_parent": {
-												"$ref": "AAAAAAGht1V8VdmYrRk="
 											},
-											"source": {
-												"$ref": "AAAAAAGht1V8VdmYrRk="
-											},
-											"target": {
-												"$ref": "AAAAAAGiEzo2VxlEgl0="
-											}
+											"description": "receives (injected)"
 										}
 									],
 									"tags": [
@@ -133005,7 +134766,7 @@
 											"target": {
 												"$ref": "AAAAAAGht0v879QT+60="
 											},
-											"description": "T1, T2"
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -133019,7 +134780,7 @@
 											"target": {
 												"$ref": "AAAAAAGht0v98dRh1yk="
 											},
-											"description": "render"
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -133073,6 +134834,32 @@
 											},
 											"target": {
 												"$ref": "AAAAAAGiNaGk4P34tvk="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnnAR7Nl8=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V9QtnIt0A="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V9QtnIt0A="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnYgP7YHU="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnrASb/Q8=",
+											"_parent": {
+												"$ref": "AAAAAAGht1V9QtnIt0A="
+											},
+											"source": {
+												"$ref": "AAAAAAGht1V9QtnIt0A="
+											},
+											"target": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
 											}
 										}
 									],
@@ -135790,7 +137577,8 @@
 											"target": {
 												"$ref": "AAAAAAGht94X758LzZo="
 											},
-											"technology": "uses"
+											"technology": "uses",
+											"description": "receives (injected)"
 										},
 										{
 											"_type": "C4Relationship",
@@ -135864,7 +137652,7 @@
 										},
 										{
 											"_type": "C4Relationship",
-											"_id": "AAAAAAGht94eoqAKe14=",
+											"_id": "AAAAAAGiNbRJXwUrIcg=",
 											"_parent": {
 												"$ref": "AAAAAAGht94Xn58ED7I="
 											},
@@ -135872,9 +137660,73 @@
 												"$ref": "AAAAAAGht94Xn58ED7I="
 											},
 											"target": {
-												"$ref": "AAAAAAGht94Zsp87efs="
+												"$ref": "AAAAAAGiNbRJSAS7di0="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbRJYgUz8Hs=",
+											"_parent": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
 											},
-											"technology": "calls"
+											"source": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbRJSwTLfT4="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbRJZAU73Kg=",
+											"_parent": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"source": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbRJUgTr7qE="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbRJZwVDNj4=",
+											"_parent": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"source": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbRJVQT7va0="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbRJagVLoTE=",
+											"_parent": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"source": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbRJWAULO/8="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbRJbAVTQUs=",
+											"_parent": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"source": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"target": {
+												"$ref": "AAAAAAGht94Z/Z9EPSo="
+											}
 										}
 									],
 									"tags": [
@@ -135907,6 +137759,21 @@
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
 									},
 									"name": "wrangle_studio",
+									"ownedElements": [
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbRJbwVbO6Y=",
+											"_parent": {
+												"$ref": "AAAAAAGht94X758LzZo="
+											},
+											"source": {
+												"$ref": "AAAAAAGht94X758LzZo="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbRJSwTLfT4="
+											}
+										}
+									],
 									"tags": [
 										{
 											"_type": "Tag",
@@ -136117,22 +137984,6 @@
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
 									},
 									"name": "agent_adapter",
-									"ownedElements": [
-										{
-											"_type": "C4Relationship",
-											"_id": "AAAAAAGht94e+qAX9Wo=",
-											"_parent": {
-												"$ref": "AAAAAAGht94Zsp87efs="
-											},
-											"source": {
-												"$ref": "AAAAAAGht94Zsp87efs="
-											},
-											"target": {
-												"$ref": "AAAAAAGht94Z/Z9EPSo="
-											},
-											"technology": "uses"
-										}
-									],
 									"tags": [
 										{
 											"_type": "Tag",
@@ -136899,17 +138750,19 @@
 													"model": {
 														"$ref": "AAAAAAGht94cVJ+8pDA="
 													},
-													"visible": false,
 													"font": "Arial;13;0",
 													"parentStyle": false,
-													"left": 61,
-													"top": 228,
+													"left": 35,
+													"top": 215,
+													"width": 53.46630859375,
+													"height": 26,
 													"alpha": 1.5707963267948966,
 													"distance": 15,
 													"hostEdge": {
 														"$ref": "AAAAAAGht94cVJ++FjA="
 													},
 													"edgePosition": 1,
+													"text": "receives (injected)",
 													"wordWrap": true
 												},
 												{
@@ -137325,133 +139178,967 @@
 											}
 										},
 										{
-											"_type": "C4RelationshipView",
-											"_id": "AAAAAAGht94eoqAM3o0=",
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbRJSAS98mk=",
 											"_parent": {
 												"$ref": "AAAAAAGht94aSZ9N2eg="
 											},
 											"model": {
-												"$ref": "AAAAAAGht94eoqAKe14="
+												"$ref": "AAAAAAGiNbRJSAS7di0="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJSAS+PSI=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJSAS98mk="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;1",
+													"parentStyle": true,
+													"left": 28,
+													"top": 308,
+													"width": 134,
+													"height": 13,
+													"text": "new_recipe",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJSAS/ya4=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJSAS98mk="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 28,
+													"top": 323,
+													"width": 134,
+													"height": 13,
+													"text": "[Component]",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJSATAqmA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJSAS98mk="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 28,
+													"top": 346,
+													"width": 134,
+													"height": 26,
+													"text": "A new recipe draft from scratch.",
+													"wordWrap": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 20,
+											"top": 300,
+											"width": 150,
+											"height": 132,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbRJSAS+PSI="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJSAS/ya4="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJSATAqmA="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbRJTATNVyk=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJSwTLfT4="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJTATOnng=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJTATNVyk="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;1",
+													"parentStyle": true,
+													"left": 208,
+													"top": 308,
+													"width": 134,
+													"height": 13,
+													"text": "widget_text",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJTATP4D0=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJTATNVyk="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 208,
+													"top": 323,
+													"width": 134,
+													"height": 13,
+													"text": "[Component]",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJTATQzVU=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJTATNVyk="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 208,
+													"top": 346,
+													"width": 134,
+													"height": 26,
+													"text": "Text of a form value and back.",
+													"wordWrap": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 200,
+											"top": 300,
+											"width": 150,
+											"height": 145,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbRJTATOnng="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJTATP4D0="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJTATQzVU="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbRJTwTdLNw=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJTwTbpno="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJTwTeJEQ=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJTwTdLNw="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;1",
+													"parentStyle": true,
+													"left": 388,
+													"top": 308,
+													"width": 134,
+													"height": 13,
+													"text": "t3_translator",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJTwTf66c=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJTwTdLNw="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 388,
+													"top": 323,
+													"width": 134,
+													"height": 13,
+													"text": "[Component]",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJTwTgUc4=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJTwTdLNw="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 388,
+													"top": 346,
+													"width": 134,
+													"height": 91,
+													"text": "Writes an audit node as a recipe step; used by HOME's audit (audit_view, audit_places), not by BLUEPRINT's screens.",
+													"wordWrap": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 380,
+											"top": 300,
+											"width": 150,
+											"height": 288,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbRJTwTeJEQ="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJTwTf66c="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJTwTgUc4="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbRJUgTtIJA=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJUgTr7qE="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJUgTubQY=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJUgTtIJA="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;1",
+													"parentStyle": true,
+													"left": 568,
+													"top": 308,
+													"width": 134,
+													"height": 13,
+													"text": "blueprint_plot_view",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJUgTvfXo=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJUgTtIJA="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 568,
+													"top": 323,
+													"width": 134,
+													"height": 13,
+													"text": "[Component]",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJUgTw734=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJUgTtIJA="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 568,
+													"top": 346,
+													"width": 134,
+													"height": 26,
+													"text": "The mapping and layers of a plot node.",
+													"wordWrap": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 560,
+											"top": 300,
+											"width": 150,
+											"height": 158,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbRJUgTubQY="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJUgTvfXo="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJUgTw734="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbRJVQT9uqs=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJVQT7va0="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJVQT+EXc=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJVQT9uqs="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;1",
+													"parentStyle": true,
+													"left": 748,
+													"top": 308,
+													"width": 134,
+													"height": 13,
+													"text": "blueprint_tier_refusal",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJVQT/f0A=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJVQT9uqs="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 748,
+													"top": 323,
+													"width": 134,
+													"height": 13,
+													"text": "[Component]",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJVQUAgpI=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJVQT9uqs="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 748,
+													"top": 346,
+													"width": 134,
+													"height": 52,
+													"text": "The text of the Save refusal for a step of another tier (PROVISIONAL).",
+													"wordWrap": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 740,
+											"top": 300,
+											"width": 150,
+											"height": 223,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbRJVQT+EXc="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJVQT/f0A="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJVQUAgpI="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbRJWAUNVmg=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJWAULO/8="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJWAUO0KY=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJWAUNVmg="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;1",
+													"parentStyle": true,
+													"left": 928,
+													"top": 308,
+													"width": 134,
+													"height": 13,
+													"text": "plot_defaults_form",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJWAUP5AA=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJWAUNVmg="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 928,
+													"top": 323,
+													"width": 134,
+													"height": 13,
+													"text": "[Component]",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJWAUQU5M=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJWAUNVmg="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 928,
+													"top": 346,
+													"width": 134,
+													"height": 26,
+													"text": "The plot_defaults form values and merge.",
+													"wordWrap": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 920,
+											"top": 300,
+											"width": 150,
+											"height": 132,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbRJWAUO0KY="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJWAUP5AA="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJWAUQU5M="
+											}
+										},
+										{
+											"_type": "C4ComponentView",
+											"_id": "AAAAAAGiNbRJWwUdrjE=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJWwUbQ6g="
+											},
+											"subViews": [
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJWwUeQJw=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJWwUdrjE="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;1",
+													"parentStyle": true,
+													"left": 1158,
+													"top": 262,
+													"width": 134,
+													"height": 13,
+													"text": "Bootloader",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJWwUfsMY=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJWwUdrjE="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 1158,
+													"top": 277,
+													"width": 134,
+													"height": 13,
+													"text": "[Component]",
+													"wordWrap": true
+												},
+												{
+													"_type": "LabelView",
+													"_id": "AAAAAAGiNbRJWwUgn8Y=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJWwUdrjE="
+													},
+													"fillColor": "$blue4",
+													"font": "Arial;13;0",
+													"parentStyle": true,
+													"left": 1158,
+													"top": 300,
+													"width": 134,
+													"height": 65,
+													"text": "Creates and caches the agent adapter (get_agent_adapter) and hands it to the handler.",
+													"wordWrap": true
+												}
+											],
+											"fillColor": "$blue4",
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 1150,
+											"top": 254,
+											"width": 150,
+											"height": 223,
+											"nameLabel": {
+												"$ref": "AAAAAAGiNbRJWwUeQJw="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJWwUfsMY="
+											},
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJWwUgn8Y="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbRJXwUtIe0=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJXwUrIcg="
 											},
 											"subViews": [
 												{
 													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGht94eoqANiHQ=",
+													"_id": "AAAAAAGiNbRJXwUuLhk=",
 													"_parent": {
-														"$ref": "AAAAAAGht94eoqAM3o0="
+														"$ref": "AAAAAAGiNbRJXwUtIe0="
 													},
 													"model": {
-														"$ref": "AAAAAAGht94eoqAKe14="
+														"$ref": "AAAAAAGiNbRJXwUrIcg="
 													},
 													"visible": false,
 													"font": "Arial;13;0",
 													"parentStyle": false,
-													"left": 1052,
-													"top": 228,
+													"left": 362,
+													"top": 337,
 													"alpha": 1.5707963267948966,
 													"distance": 15,
 													"hostEdge": {
-														"$ref": "AAAAAAGht94eoqAM3o0="
+														"$ref": "AAAAAAGiNbRJXwUtIe0="
 													},
 													"edgePosition": 1,
 													"wordWrap": true
 												},
 												{
 													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGht94eoqAOWhI=",
+													"_id": "AAAAAAGiNbRJXwUvApg=",
 													"_parent": {
-														"$ref": "AAAAAAGht94eoqAM3o0="
+														"$ref": "AAAAAAGiNbRJXwUtIe0="
 													},
 													"model": {
-														"$ref": "AAAAAAGht94eoqAKe14="
+														"$ref": "AAAAAAGiNbRJXwUrIcg="
 													},
+													"visible": false,
 													"font": "Arial;13;0",
 													"parentStyle": false,
-													"left": 1065,
-													"top": 223,
-													"width": 33.22998046875,
+													"left": 354,
+													"top": 302,
+													"width": 7.2236328125,
 													"height": 13,
 													"alpha": -1.5707963267948966,
 													"distance": 15,
 													"hostEdge": {
-														"$ref": "AAAAAAGht94eoqAM3o0="
+														"$ref": "AAAAAAGiNbRJXwUtIe0="
 													},
 													"edgePosition": 1,
-													"text": "[calls]",
+													"text": "[]",
 													"wordWrap": true
 												}
 											],
 											"font": "Arial;13;0",
 											"parentStyle": false,
 											"head": {
-												"$ref": "AAAAAAGht94b8p+lSeg="
+												"$ref": "AAAAAAGiNbRJSAS98mk="
 											},
 											"tail": {
 												"$ref": "AAAAAAGht94ap59R1hU="
 											},
-											"lineStyle": 3,
-											"points": "684:273;1067:229;1067:205",
+											"lineStyle": 1,
+											"points": "549:292;171:354",
 											"descriptionLabel": {
-												"$ref": "AAAAAAGht94eoqANiHQ="
+												"$ref": "AAAAAAGiNbRJXwUuLhk="
 											},
 											"technologyLabel": {
-												"$ref": "AAAAAAGht94eoqAOWhI="
+												"$ref": "AAAAAAGiNbRJXwUvApg="
 											}
 										},
 										{
 											"_type": "C4RelationshipView",
-											"_id": "AAAAAAGht94e+qAZaAg=",
+											"_id": "AAAAAAGiNbRJYgU1RL8=",
 											"_parent": {
 												"$ref": "AAAAAAGht94aSZ9N2eg="
 											},
 											"model": {
-												"$ref": "AAAAAAGht94e+qAX9Wo="
+												"$ref": "AAAAAAGiNbRJYgUz8Hs="
 											},
 											"subViews": [
 												{
 													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGht94e+qAaaGc=",
+													"_id": "AAAAAAGiNbRJYgU2T0c=",
 													"_parent": {
-														"$ref": "AAAAAAGht94e+qAZaAg="
+														"$ref": "AAAAAAGiNbRJYgU1RL8="
 													},
 													"model": {
-														"$ref": "AAAAAAGht94e+qAX9Wo="
+														"$ref": "AAAAAAGiNbRJYgUz8Hs="
 													},
 													"visible": false,
 													"font": "Arial;13;0",
 													"parentStyle": false,
-													"left": 1052,
-													"top": 124,
+													"left": 453,
+													"top": 339,
 													"alpha": 1.5707963267948966,
 													"distance": 15,
 													"hostEdge": {
-														"$ref": "AAAAAAGht94e+qAZaAg="
+														"$ref": "AAAAAAGiNbRJYgU1RL8="
 													},
 													"edgePosition": 1,
 													"wordWrap": true
 												},
 												{
 													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGht94e+qAbAE4=",
+													"_id": "AAAAAAGiNbRJYgU3bdY=",
 													"_parent": {
-														"$ref": "AAAAAAGht94e+qAZaAg="
+														"$ref": "AAAAAAGiNbRJYgU1RL8="
 													},
 													"model": {
-														"$ref": "AAAAAAGht94e+qAX9Wo="
+														"$ref": "AAAAAAGiNbRJYgUz8Hs="
 													},
+													"visible": false,
 													"font": "Arial;13;0",
 													"parentStyle": false,
-													"left": 1064,
-													"top": 119,
-													"width": 34.68359375,
+													"left": 443,
+													"top": 304,
+													"width": 7.2236328125,
 													"height": 13,
 													"alpha": -1.5707963267948966,
 													"distance": 15,
 													"hostEdge": {
-														"$ref": "AAAAAAGht94e+qAZaAg="
+														"$ref": "AAAAAAGiNbRJYgU1RL8="
 													},
 													"edgePosition": 1,
-													"text": "[uses]",
+													"text": "[]",
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbRJTATNVyk="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht94ap59R1hU="
+											},
+											"lineStyle": 1,
+											"points": "549:299;351:352",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJYgU2T0c="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJYgU3bdY="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbRJZQU9S7I=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJZAU73Kg="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJZQU+QXs=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJZQU9S7I="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJZAU73Kg="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 642,
+													"top": 341,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJZQU9S7I="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJZQU/M/4=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJZQU9S7I="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJZAU73Kg="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 610,
+													"top": 340,
+													"width": 7.2236328125,
+													"height": 13,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJZQU9S7I="
+													},
+													"edgePosition": 1,
+													"text": "[]",
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbRJUgTtIJA="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht94ap59R1hU="
+											},
+											"lineStyle": 1,
+											"points": "621:309;635:379",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJZQU+QXs="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJZQU/M/4="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbRJZwVFZOQ=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJZwVDNj4="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJZwVGlLc=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJZwVFZOQ="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJZwVDNj4="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 707,
+													"top": 322,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJZwVFZOQ="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJZwVHAAg=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJZwVFZOQ="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJZwVDNj4="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 687,
+													"top": 341,
+													"width": 7.2236328125,
+													"height": 13,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJZwVFZOQ="
+													},
+													"edgePosition": 1,
+													"text": "[]",
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbRJVQT9uqs="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht94ap59R1hU="
+											},
+											"lineStyle": 1,
+											"points": "659:309;739:361",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJZwVGlLc="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJZwVHAAg="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbRJagVNgOs=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJagVLoTE="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJagVOYiE=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJagVNgOs="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJagVLoTE="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 804,
+													"top": 307,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJagVNgOs="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJagVPG2w=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJagVNgOs="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJagVLoTE="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 794,
+													"top": 330,
+													"width": 7.2236328125,
+													"height": 13,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJagVNgOs="
+													},
+													"edgePosition": 1,
+													"text": "[]",
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbRJWAUNVmg="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht94ap59R1hU="
+											},
+											"lineStyle": 1,
+											"points": "684:296;919:349",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJagVOYiE="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJagVPG2w="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbRJbAVVN4Y=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJbAVTQUs="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJbAVWXVM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJbAVVN4Y="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJbAVTQUs="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 830,
+													"top": 158,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJbAVVN4Y="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJbAVXO44=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJbAVVN4Y="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJbAVTQUs="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 840,
+													"top": 179,
+													"width": 7.2236328125,
+													"height": 13,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJbAVVN4Y="
+													},
+													"edgePosition": 1,
+													"text": "[]",
 													"wordWrap": true
 												}
 											],
@@ -137461,15 +140148,244 @@
 												"$ref": "AAAAAAGht94cI5+x+AM="
 											},
 											"tail": {
-												"$ref": "AAAAAAGht94b8p+lSeg="
+												"$ref": "AAAAAAGht94ap59R1hU="
 											},
-											"lineStyle": 3,
-											"points": "1067:149;1067:125;1067:101",
+											"lineStyle": 1,
+											"points": "673:253;1002:92",
 											"descriptionLabel": {
-												"$ref": "AAAAAAGht94e+qAaaGc="
+												"$ref": "AAAAAAGiNbRJbAVWXVM="
 											},
 											"technologyLabel": {
-												"$ref": "AAAAAAGht94e+qAbAE4="
+												"$ref": "AAAAAAGiNbRJbAVXO44="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbRJbwVd1Xw=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJbwVbO6Y="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJbwVey9E=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJbwVd1Xw="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJbwVbO6Y="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 162,
+													"top": 241,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJbwVd1Xw="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJbwVfL50=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJbwVd1Xw="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJbwVbO6Y="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 138,
+													"top": 256,
+													"width": 7.2236328125,
+													"height": 13,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJbwVd1Xw="
+													},
+													"edgePosition": 1,
+													"text": "[]",
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGiNbRJTATNVyk="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht94a1p9dYJU="
+											},
+											"lineStyle": 1,
+											"points": "104:205;200:299",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJbwVey9E="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJbwVfL50="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbRJcgVl7gM=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJcgVjJE0="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJcgVm/+o=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJcgVl7gM="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJcgVjJE0="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 889,
+													"top": 317,
+													"width": 48.4072265625,
+													"height": 39,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJcgVl7gM="
+													},
+													"edgePosition": 1,
+													"text": "receives the adapter",
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJcgVnCzg=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJcgVl7gM="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJcgVjJE0="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 915,
+													"top": 301,
+													"width": 7.2236328125,
+													"height": 13,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJcgVl7gM="
+													},
+													"edgePosition": 1,
+													"text": "[]",
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGht94ap59R1hU="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiNbRJWwUdrjE="
+											},
+											"lineStyle": 1,
+											"points": "1149:355;684:290",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJcgVm/+o="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJcgVnCzg="
+											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbRJdQVtukQ=",
+											"_parent": {
+												"$ref": "AAAAAAGht94aSZ9N2eg="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbRJdQVrW0s="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJdQVuCP0=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJdQVtukQ="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJdQVrW0s="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 1050,
+													"top": 236,
+													"width": 117.8125,
+													"height": 26,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJdQVtukQ="
+													},
+													"edgePosition": 1,
+													"text": "creates (get_agent_adapter)",
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbRJdQVvWjM=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbRJdQVtukQ="
+													},
+													"model": {
+														"$ref": "AAAAAAGiNbRJdQVrW0s="
+													},
+													"visible": false,
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"left": 1128,
+													"top": 224,
+													"width": 7.2236328125,
+													"height": 13,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbRJdQVtukQ="
+													},
+													"edgePosition": 1,
+													"text": "[]",
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGht94b8p+lSeg="
+											},
+											"tail": {
+												"$ref": "AAAAAAGiNbRJWwUdrjE="
+											},
+											"lineStyle": 1,
+											"points": "1149:275;1091:205",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbRJdQVuCP0="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbRJdQVvWjM="
 											}
 										}
 									]
@@ -137555,6 +140471,22 @@
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
 									},
 									"name": "test_lab_studio",
+									"ownedElements": [
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbR6UwWfhoc=",
+											"_parent": {
+												"$ref": "AAAAAAGht95SA6B67+w="
+											},
+											"source": {
+												"$ref": "AAAAAAGht95SA6B67+w="
+											},
+											"target": {
+												"$ref": "AAAAAAGht95SnaCKP94="
+											},
+											"description": "recipe_steps"
+										}
+									],
 									"tags": [
 										{
 											"_type": "Tag",
@@ -137584,8 +140516,8 @@
 									"_parent": {
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
 									},
-									"name": "test_lab (the six TEST_LAB tools)",
-									"documentation": "Original box text:\ntest_lab (Bootstrapper, AquaSynthesizer, Anonymiser, Reformatter, Scaffolder, XlsxExtractor)",
+									"name": "test_lab (the five TEST_LAB tools)",
+									"documentation": "The five tools the app uses: Reformat, Reconcile (id_reconciliation), Anonymise, Synthesise, Scaffold. XlsxExtractor exists in the library but no code of the app or another library uses it (only its own test).",
 									"tags": [
 										{
 											"_type": "Tag",
@@ -138184,6 +141116,80 @@
 											"technologyLabel": {
 												"$ref": "AAAAAAGht95UqaDk3vk="
 											}
+										},
+										{
+											"_type": "C4RelationshipView",
+											"_id": "AAAAAAGiNbR6VAWhSiY=",
+											"_parent": {
+												"$ref": "AAAAAAGht95S6aCT04E="
+											},
+											"model": {
+												"$ref": "AAAAAAGiNbR6UwWfhoc="
+											},
+											"subViews": [
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbR6VAWihFs=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbR6VAWhSiY="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": 1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbR6VAWhSiY="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												},
+												{
+													"_type": "EdgeLabelView",
+													"_id": "AAAAAAGiNbR6VAWjK7A=",
+													"_parent": {
+														"$ref": "AAAAAAGiNbR6VAWhSiY="
+													},
+													"font": "Arial;13;0",
+													"parentStyle": false,
+													"alpha": -1.5707963267948966,
+													"distance": 15,
+													"hostEdge": {
+														"$ref": "AAAAAAGiNbR6VAWhSiY="
+													},
+													"edgePosition": 1,
+													"wordWrap": true
+												}
+											],
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"head": {
+												"$ref": "AAAAAAGht95T1KC7Zcs="
+											},
+											"tail": {
+												"$ref": "AAAAAAGht95Td6CjtPA="
+											},
+											"lineStyle": 1,
+											"points": "82:74;82:266",
+											"descriptionLabel": {
+												"$ref": "AAAAAAGiNbR6VAWihFs="
+											},
+											"technologyLabel": {
+												"$ref": "AAAAAAGiNbR6VAWjK7A="
+											}
+										},
+										{
+											"_type": "UMLNoteView",
+											"_id": "AAAAAAGiNbe0ZAYFDVU=",
+											"_parent": {
+												"$ref": "AAAAAAGht95S6aCT04E="
+											},
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 20,
+											"top": 420,
+											"width": 400,
+											"height": 80,
+											"text": "XlsxExtractor (libs/test_lab) is used nowhere in the app; only its own test uses it."
 										}
 									]
 								},
@@ -138650,6 +141656,19 @@
 												"$ref": "AAAAAAGiEzo2VRk27no="
 											},
 											"description": "engine plan book"
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnewQ70fM=",
+											"_parent": {
+												"$ref": "AAAAAAGiEzo2SBjrjW0="
+											},
+											"source": {
+												"$ref": "AAAAAAGiEzo2SBjrjW0="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											}
 										}
 									],
 									"documentation": "Panel 'Path of the data' of HOME in Audit mode (open when entered): list and map of the tables and plots, the choice of places, Show, the marks of audit steps. Draws once per recipe (R4). PROVISIONAL words, D-0629, D-0634, D-0655.",
@@ -138896,6 +141915,19 @@
 												"$ref": "AAAAAAGiEzo2WhlibNo="
 											},
 											"description": "nodes become audit steps"
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbe0WQX177w=",
+											"_parent": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
+											},
+											"source": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											}
 										}
 									],
 									"documentation": "Audit places: an audit step is written at T1:<table>, T2:<table> or T3:<plot>, one mechanism for the three tiers: the rule of places (at most one place on a path), nodes written at a place. The metadata table is not a place (D-0632). PROVISIONAL first form (D-0535, D-0553).",
@@ -138964,6 +141996,32 @@
 												"$ref": "AAAAAAGiEzo2WhlibNo="
 											},
 											"description": "runs the copy"
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnggRLvVo=",
+											"_parent": {
+												"$ref": "AAAAAAGiEzo2WBlTm+U="
+											},
+											"source": {
+												"$ref": "AAAAAAGiEzo2WBlTm+U="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnXQPFwWs="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbe0WgX9eSs=",
+											"_parent": {
+												"$ref": "AAAAAAGiEzo2WBlTm+U="
+											},
+											"source": {
+												"$ref": "AAAAAAGiEzo2WBlTm+U="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											}
 										}
 									],
 									"documentation": "PlaceAudit: runs the audit copy and gives the audited table of every place and plot to HOME and the export (one reader). T1 and T2 views show the audited table in Audit mode (D-0622).",
@@ -139195,7 +142253,7 @@
 											"target": {
 												"$ref": "AAAAAAGiEzo2XxmNrF4="
 											},
-											"description": "reads the result"
+											"description": "reads id_run_state (no import)"
 										}
 									],
 									"documentation": "The red id warning of HOME: what the checks found, the log, the button 'I have read this' (blocks nothing; the click is written in the log). PROVISIONAL words and place (D-0582, D-0585, D-0613).",
@@ -139348,6 +142406,45 @@
 											"target": {
 												"$ref": "AAAAAAGiNaGk2/2/nck="
 											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPneAQzEMI=",
+											"_parent": {
+												"$ref": "AAAAAAGiNaGk2f2sMBI="
+											},
+											"source": {
+												"$ref": "AAAAAAGiNaGk2f2sMBI="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnlQRzDno=",
+											"_parent": {
+												"$ref": "AAAAAAGiNaGk2f2sMBI="
+											},
+											"source": {
+												"$ref": "AAAAAAGiNaGk2f2sMBI="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnYgP7YHU="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnqQSTWqw=",
+											"_parent": {
+												"$ref": "AAAAAAGiNaGk2f2sMBI="
+											},
+											"source": {
+												"$ref": "AAAAAAGiNaGk2f2sMBI="
+											},
+											"target": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
+											}
 										}
 									],
 									"tags": [
@@ -139403,6 +142500,32 @@
 											},
 											"target": {
 												"$ref": "AAAAAAGiNaGk4f4Ljbs="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnfwRDxPI=",
+											"_parent": {
+												"$ref": "AAAAAAGiNaGk2/2/nck="
+											},
+											"source": {
+												"$ref": "AAAAAAGiNaGk2/2/nck="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											}
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnrwSjPow=",
+											"_parent": {
+												"$ref": "AAAAAAGiNaGk2/2/nck="
+											},
+											"source": {
+												"$ref": "AAAAAAGiNaGk2/2/nck="
+											},
+											"target": {
+												"$ref": "AAAAAAGiEzo2VxlEgl0="
 											}
 										}
 									],
@@ -139807,6 +142930,566 @@
 										}
 									],
 									"description": "The opening: builds and stores every table, draws every plot once, warns on very many rows (ADR-107)."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbPnVQOMdLg=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "recipe_gate_handlers",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnVgOWDZg=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnVQOMdLg="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnVwOZyyA=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnVQOMdLg="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/handlers/recipe_gate_handlers.py:follow_gate"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnWAOcNIU=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnVQOMdLg="
+											},
+											"name": "test",
+											"kind": "string",
+											"value": "app/tests/test_recipe_gate_handlers.py"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnWQOfr/0=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnVQOMdLg="
+											},
+											"name": "adr",
+											"kind": "string",
+											"value": "ADR-107"
+										}
+									],
+									"description": "The recipe selector follows the gate: the empty choice, the recipes with a bug beneath the selector."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbPnWQOiiUs=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "audit_session_save",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnWwOsKCg=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnWQOiiUs="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnWwOvK6U=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnWQOiiUs="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/audit_session_save.py:save_audit_session"
+										}
+									],
+									"description": "Writes the session save of the audit steps after an add and after a removal."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbPnWwOy0yM=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "audit_shown",
+									"ownedElements": [
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbPnjgRjRtA=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											},
+											"source": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											},
+											"target": {
+												"$ref": "AAAAAAGiNbPnYQPrHPA="
+											}
+										}
+									],
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnXAO8/eY=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnXAO/zWs=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/audit_shown.py:request_to_show"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnXQPC7fs=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnWwOy0yM="
+											},
+											"name": "test",
+											"kind": "string",
+											"value": "app/tests/test_audit_shown.py"
+										}
+									],
+									"description": "The item shown in Audit mode: what Show does, the band, the plot area words."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbPnXQPFwWs=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "audit_run",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnXgPPNOc=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnXQPFwWs="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnXgPSeNs=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnXQPFwWs="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/audit_run.py:AuditRunError"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnXwPVtX8=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnXQPFwWs="
+											},
+											"name": "test",
+											"kind": "string",
+											"value": "app/tests/test_audit_run.py"
+										}
+									],
+									"description": "Runs the audit copy of the recipe into its own tables and plots; one plain error for a step that cannot run."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbPnXwPY4SQ=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "audit_tiers",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnYAPitKc=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnXwPY4SQ="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnYAPlMdo=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnXwPY4SQ="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/audit_tiers.py:tiers_of"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnYAPorWo=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnXwPY4SQ="
+											},
+											"name": "test",
+											"kind": "string",
+											"value": "app/tests/test_audit_tiers.py"
+										}
+									],
+									"description": "Which tiers the item shown has, for the accordions of the right panel."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbPnYQPrHPA=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "source_view",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnYQP1FQs=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnYQPrHPA="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnYgP4Aqk=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnYQPrHPA="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/source_view.py"
+										}
+									],
+									"description": "The Source view: a source file as read, read-only."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbPnYgP7YHU=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "audit_log_use",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnYwQFh8o=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnYgP7YHU="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbPnYwQIjBQ=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbPnYgP7YHU="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/audit_log_use.py:record_added"
+										}
+									],
+									"description": "Where the audit log is and the writes the add, the removal, the restore and the export make; never stops a step."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbRJSAS7di0=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "new_recipe",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJSgTF3EM=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJSAS7di0="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJSwTIs7I=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJSAS7di0="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "libs/blueprint_arch/src/blueprint_arch/new_recipe.py:new_recipe_draft"
+										}
+									],
+									"description": "A new recipe draft from scratch."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbRJSwTLfT4=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "widget_text",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJTQTVXLw=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJSwTLfT4="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJTgTY6Mg=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJSwTLfT4="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "libs/blueprint_arch/src/blueprint_arch/widget_text.py:value_to_text"
+										}
+									],
+									"description": "Text of a form value and back."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbRJTwTbpno=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "t3_translator",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJUATlnos=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJTwTbpno="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJUQToqes=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJTwTbpno="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "libs/blueprint_arch/src/blueprint_arch/t3_translator.py:translate_t3_node"
+										}
+									],
+									"description": "Writes an audit node as a recipe step; used by HOME's audit (audit_view, audit_places), not by BLUEPRINT's screens."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbRJUgTr7qE=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "blueprint_plot_view",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJUwT1oCA=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJUgTr7qE="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJVAT41hw=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJUgTr7qE="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/blueprint_plot_view.py:plot_view"
+										}
+									],
+									"description": "The mapping and layers of a plot node."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbRJVQT7va0=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "blueprint_tier_refusal",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJVgUFoBU=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJVQT7va0="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJVwUI3aI=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJVQT7va0="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/blueprint_tier_refusal.py:other_tier_refusal"
+										}
+									],
+									"description": "The text of the Save refusal for a step of another tier (PROVISIONAL)."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbRJWAULO/8=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "plot_defaults_form",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJWQUVdXc=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJWAULO/8="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJWgUY2mI=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJWAULO/8="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/modules/plot_defaults_form.py:form_values"
+										}
+									],
+									"description": "The plot_defaults form values and merge."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbRJWwUbQ6g=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "Bootloader",
+									"ownedElements": [
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbRJcgVjJE0=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJWwUbQ6g="
+											},
+											"source": {
+												"$ref": "AAAAAAGiNbRJWwUbQ6g="
+											},
+											"target": {
+												"$ref": "AAAAAAGht94Xn58ED7I="
+											},
+											"description": "receives the adapter"
+										},
+										{
+											"_type": "C4Relationship",
+											"_id": "AAAAAAGiNbRJdQVrW0s=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJWwUbQ6g="
+											},
+											"source": {
+												"$ref": "AAAAAAGiNbRJWwUbQ6g="
+											},
+											"target": {
+												"$ref": "AAAAAAGht94Zsp87efs="
+											},
+											"description": "creates (get_agent_adapter)"
+										}
+									],
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJXAUlsDY=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJWwUbQ6g="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbRJXQUo4qA=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbRJWwUbQ6g="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "app/src/bootloader.py:Bootloader"
+										}
+									],
+									"description": "Creates and caches the agent adapter (get_agent_adapter) and hands it to the handler."
+								},
+								{
+									"_type": "C4Component",
+									"_id": "AAAAAAGiNbe0VgXldv0=",
+									"_parent": {
+										"$ref": "AAAAAAGhty/3u8EeQ5w="
+									},
+									"name": "t3_translator",
+									"tags": [
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbe0VwXv41o=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											},
+											"name": "status",
+											"kind": "string",
+											"value": "implemented"
+										},
+										{
+											"_type": "Tag",
+											"_id": "AAAAAAGiNbe0WAXypTU=",
+											"_parent": {
+												"$ref": "AAAAAAGiNbe0VgXldv0="
+											},
+											"name": "code",
+											"kind": "string",
+											"value": "libs/blueprint_arch/src/blueprint_arch/t3_translator.py:translate_t3_node"
+										}
+									],
+									"description": "blueprint_arch: writes an audit node as a recipe step; used by HOME's audit."
 								}
 							],
 							"tags": [

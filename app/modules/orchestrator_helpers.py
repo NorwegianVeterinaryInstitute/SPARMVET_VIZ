@@ -1,5 +1,5 @@
 # @deps
-# provides: safe_input, blueprint_is_open, DEFAULT_HOME_STATE
+# provides: safe_input, accordion_values, accordion_open, blueprint_is_open, DEFAULT_HOME_STATE
 # consumes: app/modules/frame_widths.py (HOME, BLUEPRINT: the nav values)
 # consumed_by: app.src.server, app/modules/wrangle_studio.py (blueprint_is_open), app/handlers/blueprint_handlers.py (blueprint_is_open)
 # doc: ADR-045 (Two-Category Law §5 — shared utility functions)
@@ -19,6 +19,30 @@ def safe_input(input_obj, key, default):
         return val if val is not None else default
     except Exception:
         return default
+
+
+def accordion_values(input_obj, key: str):
+    """The panels of the accordion `key` that the page last said are open, or None while the page has not told the app yet (HOME-RETURN-STATE).
+
+    A closed accordion is an answer ([]): its value is empty (None or an empty tuple), which `safe_input` would take for "no answer", so this reads the input itself. Call it isolated:
+    reading it must not draw the output again (R4).
+    """
+    from shiny.types import SilentException
+    try:
+        value = getattr(input_obj, key)()
+    except SilentException:
+        return None
+    except Exception:
+        return None
+    if value is None:
+        return []
+    return [value] if isinstance(value, str) else list(value)
+
+
+def accordion_open(input_obj, key: str, panel: str, default: bool = True) -> bool:
+    """Whether the panel `panel` of the accordion `key` is open, as the page last said; `default` while the page has not told the app yet."""
+    values = accordion_values(input_obj, key)
+    return default if values is None else panel in values
 
 
 def blueprint_is_open(input_obj, read=safe_input) -> bool:

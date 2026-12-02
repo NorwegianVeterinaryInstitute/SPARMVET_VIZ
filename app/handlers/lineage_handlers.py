@@ -32,6 +32,7 @@ from shiny import reactive, render, ui
 from app.modules.audit_shown import request_to_show
 from app.modules.lineage_view import view_data
 from app.modules.notification_utils import make_notifier
+from app.modules.orchestrator_helpers import accordion_open
 from app.modules.plan_composer import PlanComposerBug
 from utils.lineage_data import Lineage, lineage_of
 from utils.recipe_graph import RecipeGraphError
@@ -47,7 +48,8 @@ def _safe_json(data: Any) -> str:
 def define_server(input, output, session, *,
                   active_cfg, in_audit, recipe_plans, home_state, safe_input,
                   notification_log=None, data_refresh_trigger=None,
-                  lineage_calc=None, shown_item=None, restored_steps=None, effective_shown_place=None, open_graph=None):
+                  lineage_calc=None, shown_item=None, restored_steps=None, effective_shown_place=None, open_graph=None,
+                  home_visits=None):
     """Register the lineage panel and its marks.
 
     Parameters (kwargs):
@@ -88,6 +90,10 @@ def define_server(input, output, session, *,
         """The container of the panel, in Audit mode only. Reads the mode and the recipe, nothing the panel itself writes (R4); the data goes to the browser as JSON."""
         if not in_audit():
             return ui.div()
+        if home_visits is not None:
+            home_visits()       # drawn again when HOME returns from another user space, with the panel's own state (open or folded) as the user left it (HOME-RETURN-STATE)
+        with reactive.isolate():
+            panel_open = accordion_open(input, "acc_lineage", "lineage_panel", True)
         found, problem = _lineage()
         if found is None:
             body = ui.div(problem, class_="text-muted spv-lin-error")
@@ -98,7 +104,7 @@ def define_server(input, output, session, *,
         return ui.div(
             ui.accordion(
                 ui.accordion_panel(PANEL_TITLE, body, value="lineage_panel"),
-                id="acc_lineage", open=True,
+                id="acc_lineage", open=True if panel_open else [],
             ),
             class_="spv-panel overflow-visible spv-lin-panel",
         )
@@ -135,6 +141,13 @@ def define_server(input, output, session, *,
             shown_item.set(outcome.place)
         if restored_steps is not None and restored_steps.get():
             restored_steps.set(0)
+
+    @reactive.Effect
+    async def _forget_the_choice():
+        """The browser keeps the places chosen in the panel while HOME is away from this user space, so that they are chosen again when the panel is drawn again (HOME-RETURN-STATE). It must
+        not keep them across a leave of Audit mode: this tells the page to forget them then (the panel is not on the page, so nothing else can)."""
+        if not in_audit():
+            await session.send_custom_message("lineage_forget", {})
 
     @reactive.Effect
     async def _send_shown():

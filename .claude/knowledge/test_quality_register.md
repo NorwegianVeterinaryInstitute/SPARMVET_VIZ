@@ -39,7 +39,22 @@ Written 2026-11-28 by task `cline-ruff-gate` (builder Cline), on branch `task/cl
 | `libs/viz_factory/src/viz_factory/scales/__init__.py:1` (was a star import with `# noqa: F403`; row moved from the noqa section, decision D1 of Eve, 2026-11-28) | star import of `core`, as a noqa row | `from viz_factory.scales import core`, the form of `geoms`, `themes`, `facets`; no noqa. `core.py` still runs, 191 components registered before and after (script `tmpAI/cline/scales_names.py`); the 136 names that left the namespace are read by no file | `edf082b2` |
 | `app/tests/test_ui_scenarios.py:33` `test_negative_scenarios_adr034` (row moved from 5c, decision D2 of Eve, 2026-11-28) | asserted only that a typo column is absent from a DataFrame built in the test | calls `VizFactory().render` with `y` mapped to the typo `growt` and asserts the exact `VisualizationError` message, the tip `write 'growth' (the closest column)`, the no-close-match tip, and that the right name draws (ADR-034, `rules_verification_testing.md` section 7). Break tests: no close-match search and no column check each made it fail | `33277330` |
 
+
+Decision D-0936 (Eve, q7-expected-errors, branch `task/q7-expected-errors`; commit hash added at merge):
+
+| Where | What was wrong | What the test checks now | Commit |
+|---|---|---|---|
+| `app/tests/test_export_ready_button.py:222,249` | `pytest.raises(Exception)` around `expect_download` that must not download | `playwright.sync_api.TimeoutError` | this branch |
+| `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py:499,504` | strict-xfail pin and `guide_label` check with `Exception` | `VisualizationError` through `VizFactory().render` (the factory turns `CannotAct` into it); `guide_label` keeps its match | this branch |
+
 Also in stage 1 (not test faults): `libs/utils/src/utils/recipe_check.py:1091` loop variable renamed, F402 (`d79656ce`); `app/tests/test_export_report_texts.py:194` zero-width space written as `\u200b`, PLE2515 (`b4f9237a`).
+
+### 2a. Fixed 2026-12-02 (branch `task/engine-read-wrap`)
+
+| Where (before) | What was wrong | What the test checks now | Commit |
+|---|---|---|---|
+| `app/tests/test_data_import_check.py:461` (`pytest.raises(Exception)`, 7 damaged files) and its `ruff.toml` per-file B017 entry | 4 of 7 damaged files raised a raw polars `ComputeError` at `.collect()`; the engine did not keep the promise of `read_source` (ADR-034: a SPARMVET error with a tip). Test and engine were both too wide | the engine reads a source file in full once at read time (`ingestion.ingestor.validate_read`, called by `DataOrchestrator._read_plain`) and raises `IngestionError` naming table and file, with a tip; the test expects `IngestionError` for all 7 and checks the message; the ruff entry is gone | branch `task/engine-read-wrap` |
+| same file, `except Exception: continue` in the shipped-recipes test | a recipe or table that stopped loading was skipped without a word | the skips are collected and compared with a fixed list (`EXPECTED_SKIPS`) | same |
 
 ## 3. False positives (the `noqa` lines; the reason is also on the line)
 
@@ -57,15 +72,7 @@ Count: the 24 judged in stage 1 are 15 B023 hits (11 lines) and 9 F821 hits (7 l
 
 ## 4. UNSURE (per-file entries in `ruff.toml`; remove when decided)
 
-| File:line | Rule | What was seen | Question for Eve |
-|---|---|---|---|
-| `app/tests/test_data_import_check.py:436` | B017 | run with a recording plugin in stage 1: the engine raised polars `ComputeError` for some parametrized inputs and `IngestionError` for others | Which exception does the test promise: both, or must the engine give one type? |
-| `app/tests/test_export_ready_button.py:222` | B017 | Playwright test, no download expected within 700 ms; the raised type was not run (no browser tests in these tasks) | May a builder with browser access narrow it (probably Playwright `TimeoutError`)? |
-| `app/tests/test_export_ready_button.py:249` | B017 | same, middle-click, 3000 ms | same |
-| `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py:499` | B017 | `xfail(strict=True)` pin of a known defect: the code does not raise today, so the type is unknown | Which exception should the future fix raise? |
-
-`ruff.toml` has 3 per-file entries for these 4 sites (`test_export_ready_button.py` has two).
-
+No entry is open. The last one, `app/tests/test_data_import_check.py` (B017, `pytest.raises(Exception)` around `read_source(...).collect()`), was decided by Eve on 2026-12-02 (FOR_EVE item 7: "please to the engine wrap now and narrow the tests - no need for half done solutions here") and is in section 2a.
 
 ## 5. Candidates found by the new scan (2026-11-28)
 
@@ -126,9 +133,6 @@ Notes on the matches:
 | File:line | Question for Eve |
 |---|---|
 | `app/tests/test_data_import_check.py:436` | The same bytes raise a polars `ComputeError` for some parametrized inputs and an `IngestionError` for others, with different messages (read: "Source table 'T' could not be read ..." versus "invalid utf-8 sequence", "found more fields than defined"). A `match=` would pin one of the two families. Does the test promise one engine error type, or both? |
-| `app/tests/test_export_ready_button.py:222` | Playwright (browser): no download within 700 ms. Message not run. See 6c. |
-| `app/tests/test_export_ready_button.py:249` | same, 3000 ms. |
-| `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py:499` | `xfail(strict=True)` pin of a known defect: the code does not raise today, so there is no message. What message should the future fix give? |
 
 ### 6b. Weak messages (the code was not changed; the test matches the stable part only)
 

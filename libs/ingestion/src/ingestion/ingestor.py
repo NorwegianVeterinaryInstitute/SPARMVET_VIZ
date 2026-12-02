@@ -1,9 +1,9 @@
 # engine: python-polars (reads data files into Polars tables with the declared types)
 # @deps
-# provides: class:DataIngestor, method:ingest, method:find_file, function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind
+# provides: class:DataIngestor, method:ingest, method:find_file, function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind, function:validate_read
 # consumes: libs/ingestion/src/ingestion/declared.py
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-INGESTION-1)
-# consumed_by: app/modules/orchestrator.py (find_dataset_file), app/modules/data_import_check.py (ingest_file, file_kind: the Data Import check is this read), libs/transformer/tests/debug_assembler.py
+# consumed_by: app/modules/orchestrator.py (find_dataset_file, validate_read: the one full read of a source file at read time, ADR-034), app/modules/data_import_check.py (ingest_file, file_kind: the Data Import check is this read), libs/transformer/tests/debug_assembler.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-013, .claude/knowledge/architecture_decisions.md#ADR-094
 # @end_deps
 import polars as pl
@@ -97,9 +97,9 @@ def read_as_declared(lf: pl.LazyFrame, dataset_name: str, dataset_schema: Dict[s
         return apply_declared(lf, dataset_name, dataset_schema, fields)
     except IngestionError:
         raise
-    except Exception as exc:  # noqa: BLE001
-        raise IngestionError(f"Failed to read '{file_name}': {type(exc).__name__}: {str(exc)[:200]}",
-                             tip="Check that the file is a valid tab-separated file and that the declared fields match it") from exc
+    except CONTENT_ERRORS as exc:
+        # only the reader's own errors are the file's problem; any other error type is a bug and passes through
+        raise _unreadable(file_name, exc, dataset_name) from exc
 
 
 def file_kind(path: Path) -> str:
@@ -108,14 +108,21 @@ def file_kind(path: Path) -> str:
     return "parquet" if Path(path).suffix == ".parquet" else "tsv"
 
 
-def _unreadable(shown: str, exc: BaseException) -> IngestionError:
+# The Polars errors that say "the CONTENT of this file cannot be read with the declared schema" (a row too long, a quote never closed, a byte that is
+# not UTF-8, a value that does not fit its type, no header line) or that the file cannot be opened (missing, no right to read: an OSError). Any other
+# error is a bug and is never turned into a file problem.
+CONTENT_ERRORS = (pl.exceptions.ComputeError, pl.exceptions.SchemaError, pl.exceptions.NoDataError, OSError)
+
+
+def _unreadable(shown: str, exc: BaseException, table: Optional[str] = None) -> IngestionError:
     """The plain reason a file cannot be read at all (no header line, a row with more fields than the header, a quote never closed, a byte
     that is not UTF-8): the words of the reader without its class name, and what to check. For the Data Import panel (PROVISIONAL wording)."""
+    of = f" (table '{table}')" if table else ""
     if type(exc).__name__ == "NoDataError":
-        return IngestionError(f"The file '{shown}' is empty: it has no header line and no rows.",
+        return IngestionError(f"The file '{shown}'{of} is empty: it has no header line and no rows.",
                               tip="Upload a tab-separated file with a header line and the data rows.")
     text = " ".join(str(exc).split("\n\n")[0].split())[:200]
-    return IngestionError(f"The file '{shown}' cannot be read in full: {text}.",
+    return IngestionError(f"The file '{shown}'{of} cannot be read in full: {text}.",
                           tip="Check that every row has as many tab-separated fields as the header line, that every quote is closed, "
                               "and that the file is saved as UTF-8 text.")
 
@@ -150,11 +157,22 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
         if err.__cause__ is not None:
             raise _unreadable(shown, err.__cause__) from err.__cause__
         raise
-    try:
-        lf.collect()
-    except Exception as exc:  # noqa: BLE001
-        raise _unreadable(shown, exc) from exc
+    validate_read(lf, dataset_name, shown)
     return lf
+
+
+def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str) -> None:
+    """Read the whole table `lf` once, so that a file whose content cannot be read with the declared schema fails HERE, as an IngestionError that names the
+    table and the file and carries a tip (ADR-034), and not later as a raw Polars error at whatever `.collect()` meets it first.
+
+    `DataIngestor.ingest` returns a lazy frame: a row with more fields than the header, a quote never closed, a byte that is not UTF-8 or a value that does not
+    fit its declared type fail only when the rows are read. Only the Polars errors of `CONTENT_ERRORS` are turned into the file problem and the Polars error
+    is the `__cause__`; any other error (a bug) passes through unchanged. The table is read and dropped (one count of the missing values per column, which
+    evaluates every column, streaming)."""
+    try:
+        lf.null_count().collect(engine="streaming")
+    except CONTENT_ERRORS as exc:
+        raise _unreadable(file_name, exc, dataset_name) from exc
 
 
 class DataIngestor:

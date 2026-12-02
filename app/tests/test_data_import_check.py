@@ -430,11 +430,14 @@ def test_the_recipes_own_data_file_is_accepted_for_every_shipped_recipe_whose_da
                 copy = tmp_path / f"{recipe.stem}__{ds_id}{located.suffix}"
                 shutil.copyfile(located, copy)
                 verdict = check_candidates(orch, recipe.stem, [Candidate(located.name, copy, ds_id)])[0]
-                if ds_id == "metadata_schema":
-                    # D-1020: the recipe's own metadata file is the metadata in use, so uploading it again is refused as identical
+                if not verdict.ok and "identical metadata" in verdict.error:
+                    # D-1020 (and D-1018 for a table that reads the metadata file): the recipe's own metadata file is the metadata in use, so uploading it again is refused as identical
                     assert not verdict.ok and "identical metadata" in verdict.error, f"{recipe.stem}/{ds_id}: {verdict.error}"
-                    checked += 1
-                    continue
+                    changed = tmp_path / f"{recipe.stem}__{ds_id}__changed{located.suffix}"
+                    raw = located.read_bytes()
+                    changed.write_bytes(raw[:-1] if raw.endswith(b"\n") else raw + b"\n")
+                    verdict = check_candidates(orch, recipe.stem, [Candidate(located.name, changed, ds_id)])[0]
+                    copy = changed
                 assert verdict.ok, f"{recipe.stem}/{ds_id}: the engine reads {located}, Data Import refused it: {verdict.error}"
                 assert verdict.target == located
                 checked += 1

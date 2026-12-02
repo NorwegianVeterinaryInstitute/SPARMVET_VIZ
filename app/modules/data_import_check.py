@@ -227,12 +227,13 @@ def _sha_of_file(path: Path) -> str:
 
 def identical_metadata_refusal(orchestrator: Any, recipe_id: str, c: Candidate) -> str:
     """The refusal of an upload whose WHOLE file (SHA-256 of every byte, never a comparison of ids) equals the metadata the view reads NOW (D-1020), or "".
-    An upload equal to an EARLIER version is not refused: it is a change back (D-1021). PROVISIONAL words."""
-    if c.ds_id != METADATA_ID:
-        return ""
+    An upload equal to an EARLIER version is not refused: it is a change back (D-1021). A table that reads the metadata's own file (D-1018) is judged the same way: its bytes ARE the
+    metadata in use (PROVISIONAL reading of D-1020, the builder's). PROVISIONAL words."""
     try:
         now = dataset_file_hashes(orchestrator.get_source_files(recipe_id))
     except SPARMVET_Error:
+        return ""
+    if c.ds_id != METADATA_ID and c.ds_id not in session_register.metadata_tables({t: {"sha256": h} for t, h in now.items()}):
         return ""
     if now.get(METADATA_ID) and now[METADATA_ID] == _sha_of_file(c.tmp_path):
         return _say(f"This identical metadata is already uploaded and in use: '{c.name}' has exactly the same content as the metadata the session reads now.",

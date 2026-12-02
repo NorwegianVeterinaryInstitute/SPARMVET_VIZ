@@ -14,6 +14,7 @@ import io
 from pathlib import Path
 
 import pytest
+import yaml
 
 from app.modules import audit_log_use
 from app.modules import metadata_update as mu
@@ -273,13 +274,32 @@ def test_the_export_names_a_step_set_aside_and_the_decision_is_partial():
 
 # -- D-1020, D-1021: an upload identical to the metadata in use is refused; equal to an earlier version it is a change back --------------------------------------------
 
+def _tree(root: Path) -> dict:
+    return {str(f): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()} if root.exists() else {}
+
+
 def test_an_upload_identical_to_the_metadata_in_use_is_refused_and_writes_nothing(world):
     before = sorted(world.store.rglob("*")) if world.store.exists() else []
+    tree_before = _tree(world.root / "user")
     (verdict,) = world.check(world.upload(META))
     assert not verdict.ok and "already uploaded and in use" in verdict.error
     out = world.apply(world.upload(META))
     assert not out.ok and out.kept == [] and out.tables_written == []
     assert (sorted(world.store.rglob("*")) if world.store.exists() else []) == before, "nothing is written"
+    assert _tree(world.root / "user") == tree_before, "no session register, no audit log, no store file is written"
+
+
+def test_a_table_that_reads_the_metadata_file_is_refused_when_its_upload_is_the_metadata_in_use(tmp_path):
+    # D-1018 / D-1020 (PROVISIONAL reading): table B reads the same file as the metadata
+    w = World(tmp_path)
+    raw = yaml.safe_load((w.recipes / f"{RECIPE}.yaml").read_text())
+    raw["data_schemas"]["B"] = minimal_schema(str(w.meta), {"sample_id": "String", "country": "String", "year": "String"}, entity_key="sample_id", table_id="B")
+    write_recipe(w.recipes / f"{RECIPE}.yaml", raw)
+    clear_data_analysis_recipe_cache()
+    (same,) = w.check(w.upload(META, ds_id="B"))
+    assert not same.ok and "already uploaded and in use" in same.error
+    (other,) = w.check(w.upload(META.replace("2004", "2005"), ds_id="B"))
+    assert "already uploaded and in use" not in other.error
 
 
 def test_same_ids_but_any_other_byte_changed_is_not_identical(world):

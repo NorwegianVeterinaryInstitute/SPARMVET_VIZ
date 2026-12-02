@@ -2,7 +2,7 @@
 
 ## OPEN STATE 2026-12-01 night — PARKED for Eve's updates (scribe; read this block first)
 
-**2026-12-02 update (scribe):** `task/audit-followups` is MERGED into `dev` as 9f1e0475 (branch tip a448f374). Running now: `task/tests-batch` in review; `task/source-try-refusal` being built.
+**2026-12-02 update (scribe, current state):** `dev` at 25410a01, with everything merged tonight: `task/audit-followups` (9f1e0475), the lineage legend (0beda68b), `task/tests-batch` (eb6ea30d: flaky tests, the value before "+ Add", D-0915), `task/gallery-small` (cc32e493), `task/data-checks` (a220bdfa: `check_recipe_ids.py`, D-0923), `task/filter-dialog-words` (c21757d9), and the documentation review D-0930 (98112d63, 5c3ceae4, 25410a01). The full check of `dev` is running (report `tmpAI/reports/dev_fullcheck_2026-12-02.md`). The session chain S3 to S6 to S10 to S9 to D5 (tip `task/session-d5` 5e0092a7) waits for Eve's question 17; EXPORT-BASELINE-AND-HASH waits for the session chain; S7 waits for questions 17 and 26 to 29. Open questions 1 to 36 are in `FOR_EVE/QUESTIONS.md`.
 **Where things stand.** Eve stops all sessions for updates. `dev` head e84bfcc6 (the scribe's record commit is MADE: e84bfcc6). Fall-back tag `demo-1-minimum` (7d8c361f, local, not pushed). Demo: Tuesday 2026-12-08. HOME and GALLERY only; BLUEPRINT and TEST_LAB are on hold (D-0896, D-0848).
 
 **Read next:** the coordinator note `tmpAI/coordinator/progress_2026-12-01.md` (not in git) and `FOR_EVE/QUESTIONS.md` (cleaned: 7 open questions, none blocking; deferred list; answered index).

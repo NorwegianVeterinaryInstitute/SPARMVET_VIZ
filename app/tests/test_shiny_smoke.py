@@ -508,7 +508,7 @@ class TestPhase25Panels:
         if _LAUNCH_APP_FEATURES not in {"developer", "qa"}:
             pytest.skip("Test Lab is only enabled for developer and qa app features")
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=15_000)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
         page.wait_for_selector("#nav_accordion", timeout=15_000)
         accordion = page.locator("#nav_accordion")
@@ -716,7 +716,7 @@ class TestSessionListRefresh:
         key = self._seed_session(sm, tmp_path, "hom53_single")
         try:
             page.goto(shiny_app.url)
-            page.wait_for_selector("#nav_accordion", timeout=15_000)
+            page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
             self._home_loaded(page)
             page.locator("#nav_accordion").get_by_text("Session Management").first.click()
             _wait_shiny(page)
@@ -741,7 +741,7 @@ class TestSessionListRefresh:
         key_b = self._seed_session(sm, tmp_path, "hom54_b")
         try:
             page.goto(shiny_app.url)
-            page.wait_for_selector("#nav_accordion", timeout=15_000)
+            page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
             self._home_loaded(page)
             page.locator("#nav_accordion").get_by_text("Session Management").first.click()
             _wait_shiny(page)
@@ -779,7 +779,7 @@ class TestSessionListRefresh:
             assert default_label.startswith("hom50_label: hom50_label.tsv"), f"the default label is not the decided one: {default_label!r}"
 
             page.goto(shiny_app.url)
-            page.wait_for_selector("#nav_accordion", timeout=15_000)
+            page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
             self._home_loaded(page)
             page.locator("#nav_accordion").get_by_text("Session Management").first.click()
             _wait_shiny(page)

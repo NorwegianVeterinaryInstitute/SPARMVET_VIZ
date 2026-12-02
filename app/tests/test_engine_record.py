@@ -34,6 +34,8 @@ OLD_KEYS = {
     "seeds_added_to_recipe", "plot_warnings", "plot_warnings_unreadable",   # the last two: D-0269, dev
     "data_files",      # S5: the data files read, by original name, date and hash (test_data_store.py)
     "audit_log",       # D-0681: the hash of the last record of the audit log, a block of its own
+    "session",         # S10: what the bundle says about the session it was made from
+    "recipe_run",      # S6b: the recipe the figures ran on (a kept copy or the recipe on disk)
 }
 
 

@@ -264,3 +264,20 @@ def test_leaving_audit_mode_forgets_the_places_chosen(home: Page):
     set_mode(page, "audit")
     _open_panel(page)
     assert snapshot(page)["chosen_places"] == []
+
+
+def test_the_column_and_operator_of_an_unfinished_filter_row_stay(home: Page):
+    """The add-row form of the Filters panel: the column and the operator the user chose, not yet added, are as she left them (D-0938)."""
+    from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
+    from app.tests.test_shiny_smoke import _choose_fb_op
+    page = home
+    _choose_column_firmly(page, "identity")
+    _choose_fb_op(page, "lt")
+    wait_shiny(page)
+    before = page.evaluate("() => [document.getElementById('fb_col').value, document.getElementById('fb_op').value]")
+    assert before[0] == "identity" and before[1] == "lt", before
+    _round_trip(page, "Gallery")
+    page.wait_for_function("() => document.getElementById('fb_col') && document.getElementById('fb_op')", timeout=30_000)
+    wait_shiny(page)
+    after = page.evaluate("() => [document.getElementById('fb_col').value, document.getElementById('fb_op').value]")
+    assert after == before, (before, after)

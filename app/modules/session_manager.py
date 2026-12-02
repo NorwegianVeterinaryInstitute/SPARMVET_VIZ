@@ -290,14 +290,20 @@ def save_data_refusal(register: dict, save: dict) -> str | None:
                   "delete this save file by hand (or the whole session), or restore from a copy of the session folder")
 
 
-def session_metadata_change(register: dict, current_files: dict | None) -> tuple[str, str] | None:
+def _metadata_record_of(register: dict, version: str | None) -> dict:
+    """The record of the metadata version `version` of a register (S7: the version a save was made on), else of the current version; {} when there is none."""
+    wanted = next((v for v in register.get("metadata_versions") or [] if version and v.get("id") == version), None)
+    return dict(wanted or sr.current_metadata(register) or {})
+
+
+def session_metadata_change(register: dict, current_files: dict | None, version: str | None = None) -> tuple[str, str] | None:
     """`(old, new)` short hashes of the metadata file when it differs between the register's current metadata version and the files now loaded, else None.
 
     `new` is "no metadata file" when the metadata is missing now; `old` likewise when the register has none. Used with `session_data_refusal`: when only the metadata differs the
     Restore goes on and the user is told (the recipe is run again, the audit steps are applied again; a step that cannot run on the new metadata is shown by the audit's own error, never
     dropped; the rules of the metadata update itself are slice S6).
     """
-    old = ((sr.current_metadata(register) or {}).get("sha256") or "")[:8] or "no metadata file"
+    old = (_metadata_record_of(register, version).get("sha256") or "")[:8] or "no metadata file"
     entry = (current_files or {}).get(METADATA_ID) or {}
     new = str(entry.get("sha256") or "")[:8] or "no metadata file"
     return (old, new) if old != new else None
@@ -323,11 +329,11 @@ def found_on_disk_notice(session_record: dict) -> str:
          "or keep working on this data in its own session"])
 
 
-def session_metadata_words(register: dict, current_files: dict | None) -> str | None:
+def session_metadata_words(register: dict, current_files: dict | None, version: str | None = None) -> str | None:
     """The metadata change of `session_metadata_change` in the user's words: the recorded file name and date, and the file now, the short hash after each (D-0724). None when it is the same file."""
-    if session_metadata_change(register, current_files) is None:
+    if session_metadata_change(register, current_files, version) is None:
         return None
-    old = sr.current_metadata(register) or {}
+    old = _metadata_record_of(register, version)
     new = sr.describe_files({METADATA_ID: current_files[METADATA_ID]})[METADATA_ID] if METADATA_ID in (current_files or {}) else None
     return f"file {sr.file_words(old) if old.get('sha256') else 'none recorded'}, now {sr.file_words(new) if new else 'no metadata file'}"
 
@@ -390,6 +396,7 @@ class SessionManager:
     # are not the ones an earlier session of the recipe was made on (`found_on_disk_notice` words it).
     created_register: bool = False
     found_on_disk: dict | None = None
+    metadata_change: dict | None = None         # S7, D-1017: the `metadata_update` event the last `ensure_register` wrote (None when the metadata read did not change); HOME tells it
     snapshot_problem: str | None = None         # S6: why the app could not keep a copy of the recipe at the last `ensure_register` (None when it could, or had one); HOME tells it once
     index_write_problem: str | None = None      # S3: why `sessions/index.json` could not be written at the last scan (None when it could)
 
@@ -494,6 +501,7 @@ class SessionManager:
         """
         self.created_register, self.found_on_disk = False, None
         self.snapshot_problem = None
+        self.metadata_change = None
         if not self.writable:
             return None
         data_hash = sr.main_data_hash_of(files)
@@ -525,10 +533,24 @@ class SessionManager:
             metadata_changed = sr.note_metadata(reg, files, source=source, intake=intake)      # both are evaluated: a change of each is recorded
             kept = bool(sr.note_stored(reg, intake))      # S5: the same bytes uploaded again: from now on the session reads the copy the app keeps
             return recipe_changed or metadata_changed or kept
+        version_before = register.get("current_metadata_version")
+        events_before = len(register.get("events") or [])
         if change(json.loads(json.dumps(register))):
             register, _ = sr.update_register(self.root / register["session_id"], change)
             self.write_store_index()
+            # D-1017: the change of the metadata is told and written to the audit log by the caller, never silent
+            new_events = (register.get("events") or [])[events_before:]
+            self.metadata_change = next((e for e in reversed(new_events) if e.get("kind") == "metadata_update"), None) \
+                if register.get("current_metadata_version") != version_before or any(e.get("kind") == "metadata_update" for e in new_events) else None
         return self._keep_recipe_snapshot(register, recipe_path, recipe_sha256)
+
+    def note_steps_reapplied(self, session_id: str, metadata_version: str | None, steps: list[dict]) -> dict | None:
+        """S7: write the event `steps_reapplied` (the metadata version, each step with its state and its rows now and before) into the register of the session. None when the
+        sessions folder cannot be written or the session has no register; raises what the write raises."""
+        if not (self.writable and sr.valid_session_id(session_id)) or sr.read_register(self.root / session_id) is None:
+            return None
+        register, _ = sr.update_register(self.root / session_id, lambda reg: sr.add_event(reg, sr.EVENT_STEPS_REAPPLIED, metadata_version=metadata_version, steps=steps))
+        return register
 
     def _keep_recipe_snapshot(self, register: dict, recipe_path: Path | None, recipe_sha256: str) -> dict:
         """S6: keep the copy of the recipe version `recipe_sha256` for this session when it has none (see `ensure_register`). Returns the register as it is now; never raises.
@@ -627,6 +649,9 @@ class SessionManager:
             "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
             "data_analysis_recipe_sha256": recipe_sha256 or register.get("data_analysis_recipe_sha256", ""),
             "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
+            # S7: the metadata version the steps of this save were applied and measured on (a Restore reads that version again); optional fields, the format number does not change
+            "metadata_version": register.get("current_metadata_version"),
+            "metadata_sha256": (sr.current_metadata(register) or {}).get("sha256"),
             "saved_at": _now_iso(),
             # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
             "schema_version": SESSION_FORMAT_VERSION,
@@ -693,6 +718,8 @@ class SessionManager:
                 "saved_at": data.get("saved_at", ""),
                 "data_analysis_recipe_sha256": data.get("data_analysis_recipe_sha256", ""),
                 "main_data_hash": data.get("main_data_hash", ""),
+                "metadata_version": data.get("metadata_version"),      # S7: the metadata the steps of the save were measured on (None in a save made before S7)
+                "metadata_sha256": data.get("metadata_sha256"),
                 "schema_version": data.get("schema_version"),
                 "audit_pipeline": data.get("audit_pipeline") or [],
                 "t3_plot_overrides": data.get("t3_plot_overrides", {}),

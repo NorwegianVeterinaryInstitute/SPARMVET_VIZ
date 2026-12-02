@@ -46,7 +46,9 @@ EVENT_ADDED = "step_added"
 EVENT_REMOVED = "step_removed"
 EVENT_RESTORED = "session_restored"
 EVENT_EXPORT = "export_made"
-EVENTS = (EVENT_OPENED, EVENT_ADDED, EVENT_REMOVED, EVENT_RESTORED, EVENT_EXPORT)   # the closed list: nothing else is ever written (D-0679)
+EVENT_METADATA = "metadata_changed"         # S7, D-1017: the metadata the session reads changed: which version, why, the tables built again
+EVENT_REAPPLIED = "steps_reapplied"         # S7, D-1019: after a metadata change the steps were applied again: re-measured, set aside or back
+EVENTS = (EVENT_OPENED, EVENT_ADDED, EVENT_REMOVED, EVENT_RESTORED, EVENT_EXPORT, EVENT_METADATA, EVENT_REAPPLIED)   # the closed list: nothing else is ever written (D-0679; widened by D-1017, D-1019)
 
 LOG_SUFFIX = ".audit_log.jsonl"
 NOT_RECORDED = "not recorded"
@@ -331,6 +333,16 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
                       f"      Place:  {r.get('place_words')}", f"      Still written at: {', '.join(r.get('still_written_at') or []) or 'no other place'}"]
         elif r["event"] == EVENT_RESTORED:
             lines.append(f"{stamp}  SESSION RESTORED  {r.get('steps_in_force')} steps in force")
+        elif r["event"] == EVENT_METADATA:
+            lines += [f"{stamp}  METADATA CHANGED  {r.get('from') or 'none'} -> {r.get('to')}  sha256 {r.get('new_sha256')}",
+                      f"      Why:    {r.get('why')}", f"      Tables built again: {', '.join(r.get('tables_rebuilt') or []) or 'none'}"]
+        elif r["event"] == EVENT_REAPPLIED:
+            lines.append(f"{stamp}  STEPS APPLIED AGAIN  on metadata {r.get('metadata_version')}")
+            for x in r.get("step_results") or []:
+                state = {"set aside": "SET ASIDE (not applied)", "back": "BACK (runs again)"}.get(x.get("state"), "applied")
+                rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else "no rows"
+                before = f" (before: {x.get('previous_rows_before')} -> {x.get('previous_rows_after')})" if x.get("previous_rows_before") is not None else ""
+                lines.append(f"      {str(x.get('id'))[:8]} at {x.get('place')}: {state}, {rows}{before}" + (f"; why: {x.get('reason')}" if x.get("reason") else ""))
         elif r["event"] == EVENT_EXPORT:
             ended = f"  the bundle's copy of this log ends on hash {r.get('bundle_log_last_hash')}" if r.get("bundle_log_last_hash") else ""
             lines.append(f"{stamp}  EXPORT MADE  steps in force: {', '.join(str(s)[:8] for s in (r.get('steps_in_force') or [])) or 'none'}  recipe sha256 {r.get('recipe_sha256')}{ended}")

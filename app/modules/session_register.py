@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
 
 # @deps
-# provides: function:snapshot_record, function:note_snapshot, function:replace_snapshot, constant:EVENT_RECIPE_SNAPSHOT (S6: the kept copies of the recipe), function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: constant:EVENT_STEPS_REAPPLIED (S7), function:snapshot_record, function:note_snapshot, function:replace_snapshot, constant:EVENT_RECIPE_SNAPSHOT (S6: the kept copies of the recipe), function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
@@ -47,6 +47,7 @@ _SOURCE_WORDS = {SOURCE_RECIPE_PATH: "found at the place the recipe reads", SOUR
 EVENT_RESTORE, EVENT_EXPORT, EVENT_DATA_KEPT, EVENT_FOUND_ON_DISK = "restore", "export", "data_kept", "found_on_disk"
 EVENT_BUNDLE_IMPORTED = "bundle_imported"      # S10: the session was made by importing an export bundle; the event names the session the bundle was made from
 EVENT_IMPORTED = "imported"      # S10: the session came in with a session zip; the event names the copies the zip did not carry
+EVENT_STEPS_REAPPLIED = "steps_reapplied"      # S7: after a metadata update the audit steps were applied again, re-measured, set aside or back (D-0715)
 EVENT_RECIPE_SNAPSHOT = "recipe_snapshot"      # S6: the app kept a copy of the files of a recipe version the session was open on
 WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on an audit while the app has no input for initials (small point 3)
 
@@ -98,9 +99,19 @@ def valid_session_id(session_id) -> bool:
 # What the data files are
 # ----------------------------------------------------------------------------------------------------------------------
 
+def metadata_tables(files: Mapping) -> list[str]:
+    """The tables other than `METADATA_ID` that read the metadata FILE (D-1018): their file has the bytes of the metadata's file (identity by file, not by path, D-0969). In the demo recipe
+    `QA_year_types` and `QA_aggregated_no_key`. They count as metadata for the identity of a session, so a metadata upload is an update of the same session. Sorted; empty when the
+    metadata has no file."""
+    meta = _sha_of(files[METADATA_ID]) if METADATA_ID in files else ""
+    return sorted(t for t in files if t != METADATA_ID and meta and _sha_of(files[t]) == meta)
+
+
 def main_tables(files: Mapping) -> list[str]:
-    """The main data of a session: every table except the metadata (`METADATA_ID`), sorted. One definition, used by the register and by the guards."""
-    return sorted(t for t in files if t != METADATA_ID)
+    """The main data of a session: every table except the metadata (`METADATA_ID`) and the tables that read the metadata file (`metadata_tables`, D-1018), sorted. One definition, used by the
+    register and by the guards."""
+    meta = set(metadata_tables(files))
+    return sorted(t for t in files if t != METADATA_ID and t not in meta)
 
 
 def main_data_hash_of(files: Mapping) -> str:
@@ -197,8 +208,9 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
     return event
 
 
-def _metadata_record(version_id: str, record: dict, now: str) -> dict:
-    out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256", "source")}, "stored": bool(record.get("store_path"))}
+def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None) -> dict:
+    out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256", "source")}, "stored": bool(record.get("store_path")),
+           "tables": list(tables or [])}      # D-1018: the other tables that read this metadata file (a Restore reads them from the same copy)
     if record.get("store_path"):
         out["store_path"] = record["store_path"]      # S5: the place of the copy the app kept of this version (`data_store`)
     return out
@@ -249,7 +261,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "events": [],
     }
     if METADATA_ID in described:
-        register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now))
+        register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now, metadata_tables(files)))
         register["current_metadata_version"] = "m1"
     register["label"] = default_label(recipe_name or recipe_id, main) if label is None else label
     add_event(register, "created", now, metadata_version=register["current_metadata_version"])
@@ -296,10 +308,11 @@ def current_metadata(register: dict) -> dict | None:
 
 def note_metadata(register: dict, files: Mapping, now: str | None = None, *, source: str | None = None, intake: Mapping | None = None) -> bool:
     """Record a change of the metadata file: when the metadata of `files` differs from the current version a new version and a `metadata_update` event are added (the session, its audits
-    and its steps stay: the metadata is the part that is updated, M723 to M726). Returns True when something was recorded. The rules of the update itself (ids checked again, steps applied again,
-    steps set aside) are slice S6 and are not here."""
+    and its steps stay: the metadata is the part that is updated, M723 to M726). Returns True when something was recorded. A metadata of the same bytes as a version the session already has
+    makes that version current again (S7). The rules of the update itself (the ids checked, the steps applied again, re-measured or set aside) are `app/modules/metadata_update.py` (S7)."""
     now = now or now_iso()
     cur = current_metadata(register)
+    sharing = metadata_tables(files)
     if METADATA_ID not in files:
         if cur is None or cur.get("sha256") is None:
             return False
@@ -309,11 +322,27 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None, *, sou
     if cur is not None and cur.get("sha256") == new["sha256"]:
         return False
     versions = register.setdefault("metadata_versions", [])
-    version_id = f"m{len(versions) + 1}"
-    versions.append(_metadata_record(version_id, new, now))
+    # S7: the same bytes are the same version. A view that reads a metadata the session already had (a reload reads the recipe's own file again, a Restore reads the copy of the
+    # version its save was made on) makes that version current again, with an event, instead of a new version of the same file (PROVISIONAL, the builder's).
+    known = next((v for v in versions if new["sha256"] and v.get("sha256") == new["sha256"]), None)
+    if known is not None:
+        if new.get("store_path") and not known.get("store_path"):
+            known["stored"], known["store_path"] = True, new["store_path"]
+        known["tables"] = sharing
+        version_id = known["id"]
+    else:
+        version_id = f"m{len(versions) + 1}"
+        versions.append(_metadata_record(version_id, new, now, sharing))
     register["current_metadata_version"] = version_id
+    # D-1017: never silent: which version, why, and what it changes (the tables that read the metadata are built again; the steps are applied again by HOME, event `steps_reapplied`)
+    where = source_words(new.get("source")) if new["sha256"] else "the metadata file is gone"
+    file_now = f"{new.get('original_name') or 'no file'} ({new.get('date') or 'no date'})"
+    why = (f"the metadata read now has the same bytes as version {version_id} ({file_now}), so {version_id} is the metadata of the session again; it was {where}"
+           if known is not None else f"a new metadata file, {file_now}, {where}")
     add_event(register, "metadata_update", now, **{"from": cur.get("id") if cur else None, "to": version_id,
-                                                  "old_sha256": cur.get("sha256") if cur else None, "new_sha256": new["sha256"]})
+                                                  "old_sha256": cur.get("sha256") if cur else None, "new_sha256": new["sha256"],
+                                                  "same_bytes_as": version_id if known is not None else None, "why": why,
+                                                  "tables_rebuilt": [METADATA_ID] + sharing})
     return True
 
 

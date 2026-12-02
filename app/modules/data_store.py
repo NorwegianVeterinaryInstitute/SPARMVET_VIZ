@@ -20,7 +20,7 @@ read its data again.
 from __future__ import annotations
 
 # @deps
-# provides: class:SessionFile, function:session_intake, function:put, function:put_bytes, function:path_of, function:stored_rel, function:references, function:files_only_used_by, function:remove_unreferenced, function:write_index, function:session_files_of_register, function:stored_data_problem, constant:STORE_README_TEXT
+# provides: function:session_files_of_register (S7: the metadata version a Restore reads), class:SessionFile, function:session_intake, function:put, function:put_bytes, function:path_of, function:stored_rel, function:references, function:files_only_used_by, function:remove_unreferenced, function:write_index, function:session_files_of_register, function:stored_data_problem, constant:STORE_README_TEXT
 # consumes: app/modules/session_register.py (read_register, REGISTER_FILE, current_metadata, file_words)
 # consumed_by: app/modules/orchestrator.py, app/modules/data_import_check.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/data_import_handlers.py, app/tests/test_data_store.py
 # doc: .claude/design/session_register.md#5, .claude/knowledge/decision_ledger.md (D-0720, D-0722, D-0744, D-0746)
@@ -224,9 +224,12 @@ def remove_unreferenced(sessions_root: Path, store_root: Path, candidates: Itera
     return deleted, failed, []
 
 
-def session_files_of_register(register: Mapping, store_root: Path) -> dict[str, SessionFile]:
-    """The per-session mapping of a register: `{table: SessionFile}` for every main table and the CURRENT metadata version that the session read from the store.
-    A table the session read from its usual place (the recipe's path, the pipeline's folder, a bundle) is not in it: it is read there again."""
+def session_files_of_register(register: Mapping, store_root: Path, metadata_version: str | None = None) -> dict[str, SessionFile]:
+    """The per-session mapping of a register: `{table: SessionFile}` for every main table and the metadata version that the session read from the store.
+    A table the session read from its usual place (the recipe's path, the pipeline's folder, a bundle) is not in it: it is read there again.
+
+    `metadata_version` (S7): the version a Restore reads, the one its save was made on (`write_t3_ghost` records it); None, or a version the register does not have: the CURRENT
+    version."""
     from app.modules import session_register as sr
     from utils.id_completion import METADATA_ID
     out: dict[str, SessionFile] = {}
@@ -234,28 +237,33 @@ def session_files_of_register(register: Mapping, store_root: Path) -> dict[str, 
         if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
             out[table] = SessionFile(path=path_of(store_root, rec["store_path"]), rel=rec["store_path"], sha256=str(rec.get("sha256") or ""),
                                      original_name=rec.get("original_name") or "")
-    meta = sr.current_metadata(dict(register))
+    wanted = next((v for v in register.get("metadata_versions") or [] if metadata_version and v.get("id") == metadata_version), None)
+    meta = wanted if wanted is not None else sr.current_metadata(dict(register))
     if meta and meta.get("stored") and meta.get("store_path"):
-        out[METADATA_ID] = SessionFile(path=path_of(store_root, meta["store_path"]), rel=meta["store_path"], sha256=str(meta.get("sha256") or ""),
-                                       original_name=meta.get("original_name") or "")
+        copy = SessionFile(path=path_of(store_root, meta["store_path"]), rel=meta["store_path"], sha256=str(meta.get("sha256") or ""),
+                           original_name=meta.get("original_name") or "")
+        out[METADATA_ID] = copy
+        for table in meta.get("tables") or []:      # D-1018: the tables that read the metadata file read the same copy (the demo's QA tables)
+            out.setdefault(table, copy)
     return out
 
 
-def stored_data_problem(register: Mapping, store_root: Path) -> str | None:
+def stored_data_problem(register: Mapping, store_root: Path, metadata_version: str | None = None) -> str | None:
     """The plain refusal of a Restore whose kept copies are not usable, or None. The check is made here, at Restore (D-0744 allows a check at the choice of a
     session, at upload and at Restore; never at every read): a copy that is gone (deleted by hand) or whose content is no longer the hash recorded at upload.
-    The file is named by its original name and date first, the short hash after (D-0724). PROVISIONAL wording."""
+    The file is named by its original name and date first, the short hash after (D-0724). PROVISIONAL wording. `metadata_version`: the metadata version the Restore reads
+    (S7, `session_files_of_register`)."""
     from app.modules import session_register as sr
     from app.modules.error_notice import notice
     try:
-        mapping = session_files_of_register(register, store_root)
+        mapping = session_files_of_register(register, store_root, metadata_version)
     except ValueError as exc:
         return notice(f"Session {register.get('label') or register.get('session_id')} was not restored: its record names a place outside the app's data store ({exc})",
                       "delete the session and start a new one")
     gone, changed, not_carried = [], [], []
     imported = sr.imported_without(register)      # S10: copies the session zip did not carry
     for table, stored in sorted(mapping.items()):
-        rec = _record_of(register, table)
+        rec = _record_of(register, table, metadata_version)
         if not stored.path.is_file():
             (not_carried if stored.sha256 in imported else gone).append(f"{table} ({sr.file_words(rec)})")
         elif sha256_of(stored.path) != stored.sha256:
@@ -275,11 +283,13 @@ def stored_data_problem(register: Mapping, store_root: Path) -> str | None:
                    "or delete this session in the Session Management panel"])
 
 
-def _record_of(register: Mapping, table: str) -> dict:
+def _record_of(register: Mapping, table: str, metadata_version: str | None = None) -> dict:
     from app.modules import session_register as sr
     from utils.id_completion import METADATA_ID
-    if table == METADATA_ID:
-        return dict(sr.current_metadata(dict(register)) or {})
+    wanted = next((v for v in register.get("metadata_versions") or [] if metadata_version and v.get("id") == metadata_version), None)
+    meta = dict(wanted or sr.current_metadata(dict(register)) or {})
+    if table == METADATA_ID or table in (meta.get("tables") or []):
+        return meta
     return dict(((register.get("main_data") or {}).get("files") or {}).get(table) or {})
 
 

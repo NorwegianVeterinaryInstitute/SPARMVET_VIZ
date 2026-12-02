@@ -12,7 +12,7 @@ from __future__ import annotations
 
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
-# consumes: libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), app/modules/cache_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4)
+# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), app/modules/cache_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4)
 # consumes: app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
@@ -51,6 +51,7 @@ from app.modules import audit_log as _audit_log_mod
 from app.modules.audit_add import coverage_sentences, decision_ids, decisions
 from app.modules.audit_log import BUNDLE_NOTE as AUDIT_LOG_BUNDLE_NOTE
 from app.modules.audit_log_use import log_of as _audit_log_of, record_export as _record_audit_export
+from app.modules.metadata_update import set_aside_nodes
 from app.modules.audit_places import steps_by_place_yaml, audit_recipe_of, audit_recipe_sentence, bake_place_steps, t3_file_sentence, place_step_records, place_words, plots_below, steps_changing_table, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
 from utils.engines import plot_engine_slot
@@ -66,6 +67,16 @@ from app.modules.plot_seeds import (
 # ---------------------------------------------------------------------------
 # Module-level provenance helpers (headless-safe — no Shiny imports)
 # ---------------------------------------------------------------------------
+
+
+# S7 (D-0715): the steps written in the session and SET ASIDE after a metadata update are named in README.txt and report.qmd, never applied (PROVISIONAL words)
+_SET_ASIDE_HEADING = ("Audit steps SET ASIDE after a metadata update (written in the session, NOT applied to any table, plot or file of this export, because they cannot run on the "
+                      "metadata the session reads now; see audit_steps.yaml, steps_set_aside):")
+
+
+def _set_aside_lines(records: list) -> list[str]:
+    return [f"{r['place_words']}: {r['action']} {', '.join(f'{k}={v}' for k, v in r['params'].items())} -- reason: {r['reason']} -- set aside on metadata "
+            f"{(r.get('set_aside') or {}).get('metadata_version') or '?'}: {(r.get('set_aside') or {}).get('reason') or ''}" for r in records]
 
 def exported_tiers(*, has_t2: bool, has_t3: bool) -> list:
     """The tiers whose tables are in the bundle, for the README and the report (HOME-WALK F): T1 always, T2 when a dataset of the plots has tier-2 steps
@@ -1158,12 +1169,17 @@ def define_export_server(input, output, session, *,
         _place_nodes_all: list[dict] = []
         _place_records: list[dict] = []
         _place_plot_ids: set[str] = set()
+        _set_aside_records: list[dict] = []      # S7: steps written and SET ASIDE after a metadata update (not applied): listed, never applied (D-0715)
         if home_state is not None and bootloader.is_enabled("t3_sandbox_enabled"):
-            _place_nodes_all = _committed_place_nodes_of(home_state.get().get("audit_pipeline", []) or [])
-            if _place_nodes_all:
+            _all_steps = home_state.get().get("audit_pipeline", []) or []
+            _place_nodes_all = _committed_place_nodes_of(_all_steps)
+            _set_aside_nodes = set_aside_nodes(_all_steps)
+            if _place_nodes_all or _set_aside_nodes:
                 _graph = build_graph(cfg.raw_config)
                 _place_records = place_step_records(_graph, _place_nodes_all)
+                _set_aside_records = place_step_records(_graph, _set_aside_nodes)
                 _place_plot_ids = {p for rec in _place_records for p in rec["plots"]}
+        _set_aside_pairs = [(str(r["id"]), str(r["place"])) for r in _set_aside_records]
 
         def _read_plot_table(p_id: str):
             """The table a plot reads, lazy: the audited one when an audit step is written at a table upstream of it, else its own table (`materialize_tier3`). The ONE read of the
@@ -1633,7 +1649,7 @@ def define_export_server(input, output, session, *,
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
-                if _plot_seed_steps or _t3_aesthetic_overrides or _place_records:
+                if _plot_seed_steps or _t3_aesthetic_overrides or _place_records or _set_aside_records:
                     try:
                         import yaml as _yaml
                         t3_steps_data = {
@@ -1657,8 +1673,11 @@ def define_export_server(input, output, session, *,
                         if _place_records:
                             t3_steps_data["steps_by_place"] = steps_by_place_yaml(_place_records)
                             # D-0782 point 5: for each decision the places written and not written, with the rows before and after at each place written; `partial` flags a decision applied at only some places
-                            t3_steps_data["decisions"] = [{k: d[k] for k in ("id", "title", "reason", "intended", "written", "not_written", "partial")} | {"rows_before_after": {p: list(v) for p, v in d["rows"].items()}}
-                                                          for d in decisions(_place_records)]
+                            t3_steps_data["decisions"] = [{k: d[k] for k in ("id", "title", "reason", "intended", "written", "not_written", "set_aside", "partial")} | {"rows_before_after": {p: list(v) for p, v in d["rows"].items()}}
+                                                          for d in decisions(_place_records + _set_aside_records, set_aside=_set_aside_pairs)]
+                        # S7 (D-0715): the steps written and set aside after a metadata update: listed apart, never applied to a table, a plot or this export
+                        if _set_aside_records:
+                            t3_steps_data["steps_set_aside"] = steps_by_place_yaml(_set_aside_records)
                         # Aesthetic overrides are stored separately from audit step (§12c)
                         # the seed is listed as a step above, not a second time here
                         _overrides_listed = {
@@ -2236,8 +2255,10 @@ def define_export_server(input, output, session, *,
                     _details = _qp("; ".join(f"{k}={v}" for k, v in _params.items())) if _params else "—"
                     qmd_lines.append(f"| {_i} | Plot {_plot_name} | {_qc(_n.get('node_type', '?'), True)} | {_details} | {_qp(_n.get('reason') or '—')} | {_plot_name} |")
                 qmd_lines.append("")
+            if _set_aside_records:
+                qmd_lines += [_qp(_SET_ASIDE_HEADING), ""] + [f"- {_qp(_line)}" for _line in _set_aside_lines(_set_aside_records)] + [""]
             if _place_records:
-                for _sentence in coverage_sentences(_place_records, place_words):   # D-0782 point 5: for each decision the places written and not written, the rows before and after, and a flag when it is partial
+                for _sentence in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs):   # D-0782 point 5: for each decision the places written and not written, the rows before and after, and a flag when it is partial
                     qmd_lines.append(_qp(_sentence))
                     qmd_lines.append("")
                 # which table file is which (PROVISIONAL words): in an export made in Audit mode the audited table is written beside its original
@@ -2520,7 +2541,7 @@ def define_export_server(input, output, session, *,
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
                    *[f"  {_r['place_words']}: {_r['action']} {', '.join(f'{k}={v}' for k, v in _r['params'].items())} -- reason: {_r['reason']} -- plots built from it: "
                      f"{', '.join(_r['plots']) or 'none'}" for _r in _place_records],
-                   *[f"  {_v}" for _v in coverage_sentences(_place_records, place_words)],
+                   *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs)],
                    "  The T3 file of every plot built from a place holds the audited table, and the figures are drawn from it. (see audit_steps.yaml, steps_by_place, and the report)",
                    *(["  This export was made in Audit mode: the audited table of every table a step changes is written BESIDE its original (a table no step changes has only its original):",
                       *[f"    {_l}" for _l in _audited_file_sentences(_audited_written, exported_t2)]]
@@ -2530,6 +2551,7 @@ def define_export_server(input, output, session, *,
                          if not _audit_now else "no audit step changes a table here (steps at a plot change only the T3 files and the plot).")]),
                    *([f"  {audit_recipe_sentence(audit_recipe_file, data_analysis_recipe_id)}"] if audit_recipe_file else
                      (["  The audit recipe could not be written: see audit_recipe/ERROR.txt."] if audit_recipe_failed else []))] if _place_records else []),
+                *(["", _SET_ASIDE_HEADING, *[f"  {_line}" for _line in _set_aside_lines(_set_aside_records)]] if _set_aside_records else []),
                 "",
                 "Contents:",
                 "  <dataset>/plots/  — rendered figures, grouped by source dataset",

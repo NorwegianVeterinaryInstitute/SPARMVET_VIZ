@@ -17,7 +17,7 @@ Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/hand
 
 # @deps
 # provides: function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:own_plot_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:bake_place_steps, function:audit_recipe_of, function:audit_recipe_sentence, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
-# consumes: libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry), libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
+# consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry), libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/rules/ui_implementation_contract.md#12g, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
 # @end_deps
@@ -32,6 +32,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from blueprint_arch.t3_translator import translate_t3_node
 from utils import display_names, recipe_tiers
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
+from app.modules.metadata_update import SET_ASIDE
 from utils.audit_copy import AuditCopy, AuditCopyError, add_step, start_audit
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph
@@ -94,8 +95,11 @@ def nodes_reaching_node(graph: RecipeGraph, nodes: Iterable[dict], node_id: str)
 
 
 def place_nodes(steps: Iterable[dict]) -> List[dict]:
-    """The committed audit nodes written at a place (the flat list of the audit steps), the ones that are still active, in the order they were committed."""
-    return [n for n in (steps or []) if n.get("place") and n.get("active", True)]
+    """The committed audit nodes written at a place (the flat list of the audit steps) that APPLY: active and not set aside, in the order they were committed.
+
+    S7 (D-0715): a step that cannot run on the metadata the session reads now is set aside (`metadata_update.SET_ASIDE`) and is not applied: this is the one place that leaves
+    it out, so the audit copy, the plots, the tables, the trial and the export never apply it. The full list (the cards, the session save) still holds it."""
+    return [n for n in (steps or []) if n.get("place") and n.get("active", True) and not n.get(SET_ASIDE)]
 
 
 def step_key(node: dict) -> Tuple[Any, ...]:
@@ -185,7 +189,7 @@ def place_step_records(graph: RecipeGraph, nodes: Iterable[dict]) -> List[Dict[s
                 records[-1]["verified_at"] = node["verified_at"]
             if "verified_by" in node:
                 records[-1]["verified_by"] = node["verified_by"]
-        for extra in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note"):   # what the decision was tried at and what the user saw at this place (D-0782 point 5)
+        for extra in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note", "remeasured", "set_aside"):   # what the decision was tried at and what the user saw at this place (D-0782 point 5); S7: measured again after a metadata update, or set aside
             if extra in node:
                 records[-1][extra] = list(node[extra]) if extra == "decision_places" else node[extra]
     return records
@@ -199,7 +203,7 @@ def steps_by_place_yaml(records: Iterable[dict]) -> List[Dict[str, Any]]:
          "plots_built_from_it": r["plots"],
          **({"user_verified": r["user_verified"], **({"verified_at": r["verified_at"]} if r.get("verified_at") else {}), **({"verified_by": r["verified_by"]} if "verified_by" in r else {})}
             if "user_verified" in r else {}),
-         **{k: r[k] for k in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note") if k in r}}
+         **{k: r[k] for k in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note", "remeasured", "set_aside") if k in r}}
         for r in records
     ]
 

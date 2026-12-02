@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key and the apply count), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/modules/data_store.py (session_files_of_register, stored_data_problem: the session's own data at Restore, S5), app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/data_store.py (session_files_of_register, stored_data_problem: the session's own data at Restore, S5), app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -784,12 +784,14 @@ def define_session_server(input, output, session, *,
         if orchestrator is not None and recipe_id:
             from app.modules.data_store import session_files_of_register, stored_data_problem
             from app.modules.session_manager import files_now
-            store_problem = stored_data_problem(ghost, session_manager.store_root)
+            # S7: the metadata the newest save was made on is the one read again (a reload made the recipe's own metadata current in the register)
+            saved_metadata = (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None
+            store_problem = stored_data_problem(ghost, session_manager.store_root, saved_metadata)
             if store_problem:
                 _record_restore(session_id, "refused", "refused: a copy the app kept of the session's data is gone or changed (nothing was applied)")
                 _notify("❌ " + store_problem, type="error", duration=20)
                 return
-            wanted = session_files_of_register(ghost, session_manager.store_root)
+            wanted = session_files_of_register(ghost, session_manager.store_root, saved_metadata)
             before = orchestrator.session_files(recipe_id)
             orchestrator.set_session_files(recipe_id, wanted)
             orchestrator.set_recipe_run(recipe_id, run)      # S6b: the tables are the ones of the recipe the session runs on; the view's own run is put back below (`finally`)
@@ -848,12 +850,13 @@ def define_session_server(input, output, session, *,
 
         # The metadata is updatable (Eve 2026-11-28): when only it differs the session is restored and the user is told; the recipe is run again with the new
         # metadata and the audit steps are applied again (a step that cannot run is shown by the audit's own error, never dropped).
-        metadata_change = session_metadata_change(ghost, current_files)
+        _saved_version = (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None
+        metadata_change = session_metadata_change(ghost, current_files, _saved_version)
         if metadata_change:
             _notify("⚠️ " + notice(
-                f"This session was saved with other metadata ({session_metadata_words(ghost, current_files)}). Its audit steps were restored and are applied again on "
-                "the data with the new metadata",
-                "check the audited tables; a step that cannot run on the new metadata shows its error where it is used"), type="warning", duration=15)
+                f"This session was saved with other metadata ({session_metadata_words(ghost, current_files, _saved_version)}). Its audit steps were restored and are applied again on "
+                "the data with the new metadata and re-measured (S7)",
+                "check the cards in the audit panel: a step that cannot run on the new metadata is set aside in red and not applied"), type="warning", duration=15)
 
         # The recipe (S6b): the version the restored save was made on against the recipe on disk. When they differ the session runs on its kept copy (`run`, opened above); the view is
         # switched to it when the Restore goes through (`_switch_recipe_run`), and says so on the screen and in the export. A comparison needs both hashes; when one is missing it did not

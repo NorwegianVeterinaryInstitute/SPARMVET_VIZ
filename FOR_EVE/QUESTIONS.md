@@ -313,6 +313,15 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 
 @eve:
 
+### 37. Does "Table to view" survive a visit to another user space? (not blocking the demo)
+- **What you see.** (1) After going from HOME to GALLERY and back, the choice "Table to view" is back on T3. (2) Possibly also, very rarely, a click on "Table to view" just after a recipe opens jumps back; seen once in a test, not reproduced. (3) The session panel closes a group once, if you open it in the first seconds after loading.
+- **Options.** (a) Build the fix now: the strip gets its own place on the page, like the mode switch, and the session panel remembers which groups are open. The choice would then also survive the round trip. (b) Leave it until after the demo.
+- **Recommendation.** (b), after the demo, per your rule "no new things before the demo" (D-0800). The fix is small, but it touches HOME's main screen.
+- **The question for you.** Should the choice "Table to view" survive a visit to another user space?
+- **Tasks.** HOME-DATA-STRIP-OWN-OUTPUT (strip) and HOME-SESSION-PANEL-OPEN-GROUP (session panel). Evidence: full check of `dev` on 2026-12-02, `tmpAI/reports/dev_fullcheck_2026-12-02.md`.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -357,4 +366,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-02, after D-0930: open questions 36 (items 1 to 36 above; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-02, after D-0930: open questions 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

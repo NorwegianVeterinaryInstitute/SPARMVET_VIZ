@@ -1356,6 +1356,13 @@ class _Check:
             self.add("GP01", "analysis_groups", "a gallery example has exactly one group and one plot", "keep one group with one plot")
         if isinstance(raw.get("info"), dict) and "audit_of" in raw["info"]:
             self.add("GP07", "info.audit_of", "a gallery example is never an audit recipe, so it may not carry info.audit_of (PROVISIONAL words)", "remove info.audit_of")
+        info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
+        for key in gallery["required_info"]:
+            value = info.get(key)
+            # a date written without quotes is read by YAML as a date, not as text: it counts
+            if not (value.strip() if isinstance(value, str) else value):
+                self.add("GP08", f"info.{key}", f"a gallery example needs info.{key} (PROVISIONAL words): the Gallery shows it so that a user can find who to contact",
+                         f"write info.{key}")
         if self.file_stem is not None and raw.get("id") != self.file_stem:
             self.add("GP04", "id", f"the id must equal the example's folder name {self.file_stem!r}", f"write id: {self.file_stem}")
         for plot in plots:

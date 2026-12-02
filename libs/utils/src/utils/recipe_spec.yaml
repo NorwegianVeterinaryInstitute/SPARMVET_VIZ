@@ -233,3 +233,6 @@ gallery:
     - {axis: show, label: What it Shows, icon: "🎯"}
     - {axis: sample_size, label: Sample Size, icon: "📏"}
   companion_files: [example_data.tsv, example_meta.md, preview_plot.png]
+  # the info of an example, shown in the Gallery like the info of a recipe in HOME (D-0902, D-0917, D-0937); each key is required in
+  # the gallery profile (GP08). `source_url` is PROVISIONAL: the page the method of the example came from (Eve confirms the reading).
+  required_info: [ui_label, description, contact, submission_date, source_url]

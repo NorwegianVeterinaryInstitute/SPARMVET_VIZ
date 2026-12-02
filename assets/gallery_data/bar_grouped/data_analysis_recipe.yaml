@@ -8,6 +8,8 @@ info:
     Compares a numeric value across combinations of two categorical variables. Best when you want to compare both
     between categories on the x-axis AND between sub-groups (fill) within each category.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/48-grouped-barplot-with-ggplot2.html
 data_schemas:
   example:
     ui_label: Example data

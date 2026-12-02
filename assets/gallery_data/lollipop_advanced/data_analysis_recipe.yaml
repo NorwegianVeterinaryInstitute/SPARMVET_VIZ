@@ -8,6 +8,8 @@ info:
     A cleaner alternative to Bar Charts, especially for many categories. Emphasizes the data points rather than
     the bars.
   submission_date: '2026-04-10'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/lollipop-plot.html
 data_schemas:
   example:
     ui_label: Example data

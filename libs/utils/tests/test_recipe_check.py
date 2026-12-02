@@ -545,6 +545,25 @@ def test_the_gallery_profile_refuses_audit_of():
     assert found and found[0].path == "info.audit_of" and found[0].fix
 
 
+@pytest.mark.parametrize("key", ["ui_label", "description", "contact", "submission_date", "source_url"])
+@pytest.mark.parametrize("how", ["missing", "blank"])
+def test_gallery_info_field_is_required_one_message_each(key, how):
+    raw = gallery_recipe()
+    assert "GP08" not in [p.code for p in check(raw, profile="gallery").problems]
+    if how == "missing":
+        raw["info"].pop(key)
+    else:
+        raw["info"][key] = "   "
+    found = [p.path for p in check(raw, profile="gallery").problems if p.code == "GP08"]
+    assert found == [f"info.{key}"]
+
+
+def test_info_fields_are_not_required_outside_the_gallery_profile():
+    raw = gallery_recipe()
+    raw["info"].pop("source_url")
+    assert "GP08" not in [p.code for p in check(raw, profile="run").problems]
+
+
 def gallery_recipe():
     raw = valid()
     raw["id"] = "bar_simple"
@@ -552,6 +571,8 @@ def gallery_recipe():
     del raw["data_schemas"]["B"]
     raw["data_schemas"]["A"]["source"]["path"] = "./assets/gallery_data/bar_simple/example_data.tsv"
     raw["analysis_groups"]["g"]["plots"]["p"]["target_dataset"] = "A"
+    raw["info"].update(ui_label="Bar", description="A bar chart.", contact="https://github.com/evezeyl/SPARMVET_VIZ/issues",
+                       submission_date="2026-04-10", source_url="https://r-graph-gallery.com/barplot.html")
     raw["analysis_groups"]["g"]["plots"]["p"]["taxonomy"] = {
         "family": "Ranking", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Simple", "show": "ranking", "sample_size": "any"}
     return raw

@@ -8,6 +8,8 @@ info:
     Shows a running total over time. A filled area fits a count that is added up year after year (here the resistant
     isolates recorded since 2018). A percentage is better drawn as a line.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/area-chart.html
 data_schemas:
   example:
     ui_label: Example data

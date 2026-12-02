@@ -5,6 +5,8 @@ draft: true
 ---
 <!-- ARCHIVED: Superseded by user_guide/audit_pipeline.qmd and ui_implementation_contract §5 (Comparison Mode). Preserved for historical reference. -->
 
+> **History, not the current flow.** This page describes the earlier "Tier 3 / Active Pane / Comparison Theater" design. The current text is [The Audit Pipeline](../user_guide/audit_pipeline.qmd) (Exploration and Audit mode, the places, "Confirm and add").
+
 ## 1. The Philosophy: Why Not Just One Dataset?
 
 Exploring large scientific datasets is often a trade-off between **safety** (not breaking the data) and **speed** (getting plots instantly). SPARMVET uses a **3-Tiered Data Lifecycle** to give you both.

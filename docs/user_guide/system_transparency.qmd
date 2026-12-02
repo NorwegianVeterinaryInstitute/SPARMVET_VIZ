@@ -65,7 +65,7 @@ Two small choices above the plot area say what you look at. The first (the mode,
 | Mode | What you see |
 |---|---|
 | **Exploration** | One plot per plot tab, the **Result**, drawn from the plot's own table. Your filters change the table you view and never the plot. Nothing here is saved or exported. |
-| **Audit** | The **audited plot**: the Result plus the steps you sent to audit. The switch **Compare with the original**, above the plots, shows the original plot and the audited plot side by side. |
+| **Audit** | The **audited plot**: the Result plus the audit steps you added. The switch **Compare with the original**, above the plots, shows the original plot and the audited plot side by side. |
 
 **Table to view** (the table below the plots; in Exploration. In Audit mode the choice is not drawn: the table below the plots is the one you show from "Path of the data", and a band above it says which):
 
@@ -92,7 +92,7 @@ Both the **plot area** and the **data preview table** are independently collapsi
 
 ### Row Filters (left sidebar — Filters panel)
 
-The **Filters** accordion in the left sidebar lets you narrow down what is previewed (Exploration) or build audit steps (Audit mode). In Exploration this is a **preview**: it changes the **table you view only** (to help you understand the data) and never a plot. It is never written to the data and never exported. A filter belongs to the table it was built on: when you change the table to view, the source table, the plot tab, the mode or the recipe, the filters are removed and a notice says so. Only steps you send to audit (with a reason) become permanent.
+The **Filters** accordion in the left sidebar lets you narrow down what is previewed (Exploration) or build audit steps (Audit mode). In Exploration this is a **preview**: it changes the **table you view only** (to help you understand the data) and never a plot. It is never written to the data and never exported. A filter belongs to the table it was built on: when you change the table to view, the source table, the plot tab, the mode or the recipe, the filters are removed and a notice says so. Only steps you add to the audit (with a reason, at each place) become permanent.
 
 **How it works:**
 
@@ -106,19 +106,19 @@ The **Filters** accordion in the left sidebar lets you narrow down what is previ
 
 The column selector for the data preview (above the table) lets you show or hide columns in the preview only — this does not affect the plot.
 
-> **Note:** In **Audit** mode a staged row has a **Try** button (on any table you show): it computes what the step would do, and **Add to audit pipeline** (with a reason) makes it a reason-gated audit step (not a "wrangling step": the audit only adds filters and column drops). See [The Audit Pipeline](audit_pipeline.qmd) for the full workflow.
+> **Note:** In **Audit** mode a staged row is tried with the **Try** button of the bar above the table (on any table you show): it computes what the step would do, and **Confirm and add** at each place (with a reason) makes it a reason-gated audit step (not a "wrangling step": the audit only adds filters and column drops). See [The Audit Pipeline](audit_pipeline.qmd) for the full workflow.
 
 ### Exporting your results (Export panel)
 
-The **Export** accordion in the left sidebar contains an **Export Bundle** button. This produces a self-contained `.zip` file with everything you need to reproduce and share your results. The export is the Result plus the steps you sent to audit: Steps you sent to audit (with a reason, for example to remove poor quality data) are always applied to the exported plot and its data. Filters you only tried while exploring are never exported. If the data analysis recipe or the data changed after you opened the view, the export is refused and explains why (see [Understanding your export](understanding_your_export.qmd)).
+The **Export** accordion in the left sidebar contains an **Export Bundle** button. This produces a self-contained `.zip` file with everything you need to reproduce and share your results. The export is the Result plus the audit steps: steps you added to the audit (with a reason, for example to remove poor quality data) are always applied to the exported plot and its data. Filters you only tried while exploring are never exported. If the data analysis recipe or the data changed after you opened the view, the export is refused and explains why (see [Understanding your export](understanding_your_export.qmd)).
 
 | Contents | What it contains |
 |----------|-----------------|
 | `plots/` | All plots as SVG (web) or PNG ≥600 DPI (publication) |
-| `data/` | T1 as TSV; T2 when the dataset has Tier 2 steps; `T3_data_<plot>.tsv` for each plot when you export your own view |
+| `data/` | T1 as TSV; T2 when the dataset has Tier 2 steps; `T3_data_<plot>.tsv` for each plot that has audit steps (its audited table) |
 | `data_analysis_recipes/` | The YAML wrangling/assembly files for your data analysis recipe |
 | `report.qmd` | A Quarto source file — run `quarto render report.qmd` to produce an HTML or PDF report |
-| `T3_data_<plot>.tsv` | The data of a plot with the steps you sent to audit (only for plots that have such steps) |
+| `T3_data_<plot>.tsv` | The data of a plot with the audit steps you added (only for plots that have such steps) |
 | `README.txt` | Summary of what is in the bundle |
 
 **To export:**

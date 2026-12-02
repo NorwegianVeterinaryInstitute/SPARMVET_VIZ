@@ -52,6 +52,21 @@ analysis_groups:
 ### §2d — 📏 Sample Size
 `any` · `individual points` · `medium+` · `large`
 
+### §2-info — the `info` block of an example (D-0902, D-0917, D-0937; PROVISIONAL words)
+
+Every example carries, in the `info` of its recipe, five required keys; the `gallery` profile refuses an example that lacks one, with one message (code GP08) per key:
+
+| Key | Meaning |
+|---|---|
+| `ui_label` | the name |
+| `description` | a short description |
+| `contact` | who to contact when something is wrong; for now the repository's issues, `https://github.com/evezeyl/SPARMVET_VIZ/issues` (how to contribute: `CONTRIBUTING.md`) |
+| `submission_date` | the day the example was submitted |
+| `source_url` | PROVISIONAL (Eve confirms the reading): the page the METHOD of the example came from, the link of its "Inspiration & Resources". The data are invented (see "About the data" of `example_meta.md`), so this is not a data source. The Gallery shows it as "Method source" |
+
+The Gallery shows them in the Info panel of its left sidebar, the same place and the same renderer as HOME's recipe info. `assets/scripts/gallery_add_info.py` added `contact` and `source_url` to the 34 bundles (text edit, comments kept).
+An edit of `info` changes the bytes of the recipe and so the key of the picture (section 6): that stays open until Eve decides how the key treats `info`.
+
 ### §2e — ⚙️ Primary Geom
 The exact plotnine function name (lowercase, underscore). Must be the first `geom_*` or `stat_*` layer in the example. See `TAXONOMY_CHEATSHEET.md` for the full allowed list.
 

@@ -39,6 +39,9 @@ from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES,
 from viz_gallery.taxonomy import display_axes
 
 
+CONTRIBUTING_URL = "https://github.com/evezeyl/SPARMVET_VIZ/blob/dev/CONTRIBUTING.md"
+
+
 def define_server(input, output, session, *,
                   bootloader, safe_input, gallery_state):
     """Register all Gallery reactive handlers.
@@ -152,6 +155,29 @@ def define_server(input, output, session, *,
         if not rid:
             return None
         return _listing().registry.get(rid)
+
+    @output
+    @render.ui
+    def gallery_info_ui():
+        """The info of the example shown, drawn by the renderer HOME uses for a recipe (D-0902, D-0917, D-0937).
+
+        The contact is a link to the issues of the repository, which says how to get help; the words are PROVISIONAL."""
+        import yaml
+        from app.modules.info_view import info_view_ui
+        rid = _current_rid()
+        info = None
+        if rid:
+            try:
+                info = (yaml.safe_load((_example_dir() / "data_analysis_recipe.yaml").read_text(encoding="utf-8")) or {}).get("info")
+            except Exception:
+                info = None
+        footer = ui.div(
+            ui.tags.small("Need help with this example? Open an issue (the contact above); how to contribute and report is in ",
+                          ui.tags.a("CONTRIBUTING.md", href=CONTRIBUTING_URL, target="_blank", rel="noopener noreferrer"), ".",
+                          class_="text-muted"),
+            class_="mt-2", id="gallery_info_help")
+        return info_view_ui(info, empty_text="No info for this example.", link_keys=("contact", "source_url"),
+                            labels={"contact": "Contact", "source_url": "Method source"}, footer=footer)
 
     @output
     @render.ui

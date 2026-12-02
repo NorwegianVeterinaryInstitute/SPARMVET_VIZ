@@ -60,6 +60,10 @@ PANEL_REGISTRY: dict[str, dict] = {
         "gate_flag": "blueprint_agent_enabled",
         "label": "Blueprint Agent",
     },
+    "gallery_info": {
+        "gate_flag": "gallery_enabled",
+        "label": "Info",
+    },
     "gallery_main": {
         "gate_flag": "gallery_enabled",
         "label": "Gallery Explorer",

@@ -2481,25 +2481,12 @@ def define_server(input, output, session, *,
     def data_analysis_recipe_info_ui():
         """Info of the open data analysis recipe: its info: block as written, nested keys indented.
         Reads active_cfg only, so a switch of data analysis recipe refreshes this slot and not the sidebar."""
-        from app.modules.data_analysis_recipe_info import info_lines
+        from app.modules.info_view import info_view_ui
         try:
-            lines = info_lines((active_cfg().raw_config or {}).get("info"))
+            info = (active_cfg().raw_config or {}).get("info")
         except Exception:
-            lines = []
-        if not lines:
-            return ui.div(ui.tags.small("No info in this data analysis recipe.", class_="text-muted"), class_="p-1")
-        return ui.div(
-            *[
-                ui.div(
-                    ui.tags.small(label, class_="text-muted"),
-                    *([ui.tags.small(": " + value)] if value is not None else []),
-                    style=f"margin-left:{depth * 12}px;",
-                    class_="data-analysis-recipe-info-line",
-                )
-                for depth, label, value in lines
-            ],
-            class_="p-1",
-        )
+            info = None
+        return info_view_ui(info, empty_text="No info in this data analysis recipe.")
 
     @render.ui
     def sidebar_nav_ui():
@@ -2667,6 +2654,15 @@ def define_server(input, output, session, *,
                 icon=ui.tags.i(class_="bi bi-info-circle-fill")
             )
 
+        def _render_gallery_info():
+            """Gallery Info panel shell (D-0902, D-0917, D-0937): same place and same look as HOME's Info panel; the content is the
+            output `gallery_info_ui` of gallery_handlers, so a pick of another example refreshes the slot and not the sidebar."""
+            return ui.accordion_panel(
+                "Info",
+                ui.output_ui("gallery_info_ui"),
+                icon=ui.tags.i(class_="bi bi-info-circle-fill")
+            )
+
         def _render_test_lab_info():
             """Test Lab's own Info panel — Eve, 2026-11-08: deliberately distinct from
             data_analysis_recipe_info. Test Lab tools don't operate on an open data
@@ -2760,6 +2756,7 @@ def define_server(input, output, session, *,
 
         _left_panel_renderers = {
             "data_analysis_recipe_info":       _render_data_analysis_recipe_info,
+            "gallery_info":       _render_gallery_info,
             "test_lab_info":      _render_test_lab_info,
             "deployment_info":    _render_deployment_info,
             "data_analysis_recipe_choice":    _render_data_analysis_recipe_choice,

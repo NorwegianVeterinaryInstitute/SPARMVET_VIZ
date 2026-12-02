@@ -1,6 +1,7 @@
 visible: true
 panels:
   - type: notification_log
+  - type: gallery_info
   - type: gallery_main
 # Eve/issue #42, 2026-11-08: gallery_main is a freestanding panel (sidebar_registry.py
 # PANEL_REGISTRY, _build_left_sidebar in home_theater.py) -- its renderer calls

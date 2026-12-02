@@ -77,6 +77,7 @@ from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, p
 from app.modules.lineage_view import line_text
 from app.handlers.id_warning_handlers import define_server as define_id_warning_server
 from app.handlers.opening_handlers import define_server as define_opening_server, opening_cover_text, opening_waits
+from utils.missing_values import column_missing_words
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
 from viz_factory.viz_factory import show_draw_errors
@@ -3302,6 +3303,7 @@ def define_server(input, output, session, *,
         in_audit=_in_audit,
         data_view=_view_for_handlers,
         audit_write_ok=_audit_write_ok,
+        recipe_missing_words=lambda column: column_missing_words(active_cfg().raw_config, column),
         view_source_table=_view_source_table,
         current_view_key=_current_view_key,
         active_home_subtab=active_home_subtab,

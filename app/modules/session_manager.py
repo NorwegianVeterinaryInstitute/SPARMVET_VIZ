@@ -392,7 +392,8 @@ class SessionManager:
     snapshot_problem: str | None = None         # S6: why the app could not keep a copy of the recipe at the last `ensure_register` (None when it could, or had one); HOME tells it once
     index_write_problem: str | None = None      # S3: why `sessions/index.json` could not be written at the last scan (None when it could)
 
-    def __init__(self, location_4: Path):
+    def __init__(self, location_4: Path, growth_limits=None):
+        self.growth_limits = growth_limits      # `session_growth.GrowthLimits` from the deployment file (Bootloader); None = the defaults
         self.root = app_folder(location_4, "sessions")
         self.store_root = app_folder(location_4, "data_hashed")      # S5: the copies of the uploaded data files (`data_store`)
         self.location_4 = Path(location_4)                           # the user's directory: the audit log of a session is in its app folder (`logs/audit_logs`, D-0748)
@@ -768,7 +769,7 @@ class SessionManager:
         if not self.writable:
             return {"level": None, "lines": []}
         index = sr.refresh_index(self.root)
-        return session_growth.growth_report(index, session_growth.app_folder_bytes(self.root.parent), limits=session_growth.LIMITS)
+        return session_growth.growth_report(index, session_growth.app_folder_bytes(self.root.parent), limits=self.growth_limits or session_growth.LIMITS)
 
     # ------------------------------------------------------------------
     # 22-A-12: Export session as zip

@@ -1,5 +1,5 @@
 # @deps
-# provides: function:growth_report, function:app_folder_bytes, constant:LIMITS, class:GrowthLimits
+# provides: function:growth_limits_from, function:growth_report, function:app_folder_bytes, constant:LIMITS, class:GrowthLimits
 # consumes: app/modules/session_register.py (the index of the sessions)
 # consumed_by: app/handlers/session_handlers.py, app/tests/test_session_growth.py
 # doc: .claude/design/session_register.md#5d, .claude/knowledge/decision_ledger.md (D-0722)
@@ -22,15 +22,56 @@ GB = 1024 * MB
 
 @dataclass(frozen=True)
 class GrowthLimits:
-    folder_notice: int = 1 * GB       # size of the app folder: notice
-    folder_strong: int = 5 * GB       # size of the app folder: strong warning
-    sessions_notice: int = 30         # number of sessions
-    sessions_strong: int = 100
+    folder_notice: int = 1 * GB       # size of the app folder: notice (Eve 2026-12-02, FOR_EVE/QUESTIONS.md item 2)
+    folder_strong: int = 3 * GB       # size of the app folder: strong warning
+    sessions_notice: int = 5          # number of sessions
+    # PROVISIONAL reading: her words were "sessions above 5, strong above 10 G"; "10 G" is read as 10 sessions.
+    sessions_strong: int = 10
     idle_days: int = 183              # "not used for 6 months"
     idle_bytes: int = 100 * MB        # shown when the idle sessions take more than this
 
 
 LIMITS = GrowthLimits()
+
+# `session_growth:` block of the deployment file (Eve 2026-12-02: the limits can be set there to fit the system the app runs on).
+# The key names are PROVISIONAL. A key that is absent takes the default of `LIMITS`.
+_GROWTH_KEYS = ("folder_notice_gb", "folder_strong_gb", "sessions_notice", "sessions_strong")
+
+
+def growth_limits_from(deployment_config: dict, deployment_path: str = "") -> GrowthLimits:
+    """Read the four limits of `session_growth:` in the deployment file; raises ValueError naming the key for a wrong value.
+
+    Not a number above 0, a number of sessions that is not a whole number, an unknown key, or a strong limit below its notice limit is
+    refused (never corrected silently). The idle-session limits are not settable.
+    """
+    where = f"the deployment file {deployment_path}" if deployment_path else "the deployment file"
+    block = (deployment_config or {}).get("session_growth")
+    if block is None:
+        block = {}
+    if not isinstance(block, dict):
+        raise ValueError(f"session_growth in {where} must be a block with {', '.join(_GROWTH_KEYS)}.")
+    unknown = sorted(set(block) - set(_GROWTH_KEYS))
+    if unknown:
+        raise ValueError(f"session_growth.{unknown[0]} in {where} is not a known key; the keys are "
+                         f"{', '.join('session_growth.' + k for k in _GROWTH_KEYS)}.")
+    out = {}
+    for key, default, unit in (("folder_notice_gb", LIMITS.folder_notice, "GB"), ("folder_strong_gb", LIMITS.folder_strong, "GB"),
+                               ("sessions_notice", LIMITS.sessions_notice, ""), ("sessions_strong", LIMITS.sessions_strong, "")):
+        if key not in block:
+            out[key] = default
+            continue
+        value = block[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+            what = "a number of gigabytes above 0" if unit else "a whole number of sessions above 0"
+            raise ValueError(f"session_growth.{key} in {where} must be {what}, not {value!r}.")
+        if not unit and int(value) != value:
+            raise ValueError(f"session_growth.{key} in {where} must be a whole number of sessions above 0, not {value!r}.")
+        out[key] = int(value * GB) if unit else int(value)
+    for notice, strong in (("folder_notice_gb", "folder_strong_gb"), ("sessions_notice", "sessions_strong")):
+        if out[strong] < out[notice]:
+            raise ValueError(f"session_growth.{strong} in {where} is below session_growth.{notice}; the strong limit must be the same or higher.")
+    return GrowthLimits(folder_notice=out["folder_notice_gb"], folder_strong=out["folder_strong_gb"],
+                        sessions_notice=out["sessions_notice"], sessions_strong=out["sessions_strong"])
 
 
 def app_folder_bytes(app_root: Path) -> int:

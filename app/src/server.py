@@ -146,7 +146,7 @@ def server(input, output, session):
     source_table = reactive.Value(None)
 
     # Session manager — Location 4 from connector
-    session_manager = SessionManager(bootloader.get_location("user_data"))
+    session_manager = SessionManager(bootloader.get_location("user_data"), growth_limits=bootloader.get_session_growth_limits())
     _start_warning = session_manager.start_warning()
     if _start_warning:
         # D-0581: a warning, not a stop. One plain line, shown once (an Effect with no reactive reads: the notifier

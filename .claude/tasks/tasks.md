@@ -1127,6 +1127,9 @@ New task entries (2026-11-20):
   - W5 = every data file a session uses is copied into the store and referred to by the session (recipe data and test data too): the session is the unit of work (D-0966); design in .claude/design/session_workspace.md.
   - W5 includes RECIPE-NO-DATA-PATH (D-0967 to D-0970): recipes hold no data path (spec, checker S05, migration of the 31 paths of 12 recipes by script, the 5 writers: bootstrapper, example_recipe, recipe_factory, scaffolder, convert_gallery_examples); an example-data file paired by recipe id, imported into the session; no hidden fallback; table identity without paths; every table has a file.
   - ZIP-LIMIT-RAISE (D-0971): raise the zip import limits; value to propose. Setting in the deployment file, start 500 MB zip (D-0972); unpacked limit to confirm.
+  - ZIP-LIMIT-RAISE also: unpacked limit 2 GB, deployment setting (D-0973).
+  - PIPELINE-DATA-HANDOFF (D-0974): a pipeline (e.g. Galaxy) passes data to the app without user interaction; imported like any import; mechanism to study.
+  - RECIPE-FLAT-COPY (D-0975): the session's recipe copy is one flat file made by the export's one-file writer.
 - [ ] **SESSION-UPDATE-TO-TEMPLATE** `[sonnet/high]` — DEFERRED, reconsider later (D-0958): an "update to the current recipe" act for a session. Not built, not in W3; S7 has no update part (FOR_EVE item 29 closed).
 - [ ] **SESSION-REGISTER-S10** `[sonnet/medium]` Moved before the demo by D-0883, lane S. export, import and bundle with the register ids and versions; the session zip (register and saves, no data bytes). Size 2. Waits for: S1.
 - [ ] **SESSION-REGISTER-S11** `[sonnet/medium]` LATER: the maintenance panel (sortable list, suggestion, multi-select delete). Size 2. Waits for: S3, S5. Named by D-0944 (2026-12-02, FOR_EVE item 11): this is the deferred maintenance panel; Restore and Delete stay per session until then.

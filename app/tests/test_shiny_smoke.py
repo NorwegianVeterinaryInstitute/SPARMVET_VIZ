@@ -470,7 +470,8 @@ class TestPhase25Panels:
     def test_accordion_renders(self, page: Page, shiny_app: ShinyAppProc):
         """#nav_accordion is present after startup (Phase 25-E accordion structure)."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#nav_accordion", timeout=15_000)
+        # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
+        page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         expect(page.locator("#nav_accordion")).to_be_visible()
 
     def test_data_import_panel_visible_for_exploration_app_features(
@@ -485,7 +486,8 @@ class TestPhase25Panels:
         if _LAUNCH_APP_FEATURES in _PIPELINE_APP_FEATURES:
             pytest.skip("Data Import upload controls absent for pipeline app features files")
         page.goto(shiny_app.url)
-        page.wait_for_selector("#nav_accordion", timeout=15_000)
+        # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
+        page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
         expect(accordion.get_by_text("Data Import")).to_be_visible()
 
@@ -592,7 +594,8 @@ class TestPhase25Panels:
         """Export/Import accordion panel is always present (renamed from 'Global Export' in
         export redesign 2026-05-04; renamed again 'Export' -> 'Export / Import' issue #54)."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#nav_accordion", timeout=15_000)
+        # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
+        page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
         expect(accordion.get_by_text("Export / Import")).to_be_visible()
 
@@ -606,7 +609,8 @@ class TestPhase25Panels:
         seen, strictly above "Bundle label / name" (the first field of the Export form) in
         vertical position -- not just present somewhere in the accordion panel."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#nav_accordion", timeout=15_000)
+        # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
+        page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
         accordion.get_by_text("Export / Import", exact=True).click()
         import_heading = page.get_by_text("Import a bundle", exact=False)
@@ -634,7 +638,8 @@ class TestPhase25Panels:
         accordion panels list — it is structurally absent, not just CSS-hidden.
         """
         page.goto(shiny_app.url)
-        page.wait_for_selector("#nav_accordion", timeout=15_000)
+        # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
+        page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
         assert accordion.get_by_text("Data analysis recipe Choice").count() == 0, \
             "Data analysis recipe Choice panel should be absent from accordion for pipeline app features files"
@@ -646,7 +651,8 @@ class TestPhase25Panels:
     def test_session_management_panel_visible(self, page: Page, shiny_app: ShinyAppProc):
         """Session Management accordion panel present for interactive app features files (Phase 25-G)."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#nav_accordion", timeout=15_000)
+        # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
+        page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
         expect(accordion.get_by_text("Session Management")).to_be_visible()
 

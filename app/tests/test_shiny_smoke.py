@@ -193,7 +193,7 @@ class TestStartup:
     def test_no_startup_errors(self, page: Page, shiny_app: ShinyAppProc):
         """No Python traceback or render errors at startup."""
         page.goto(shiny_app.url)
-        page.wait_for_load_state("networkidle", timeout=15_000)
+        page.wait_for_load_state("networkidle", timeout=OPENING_WAIT_MS)
         _no_render_error(page)
 
     def test_data_analysis_recipe_load(self, page: Page, shiny_app: ShinyAppProc):
@@ -212,7 +212,7 @@ class TestAppFeaturesMasking:
     def test_sidebar_nav_renders(self, page: Page, shiny_app: ShinyAppProc):
         """sidebar_nav_ui renders and shows the Home tab for any app features."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=15_000)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         expect(page.locator("#sidebar_nav")).to_be_visible()
 
     @pytest.mark.skipif(
@@ -222,7 +222,7 @@ class TestAppFeaturesMasking:
     def test_developer_sees_gallery(self, page: Page, shiny_app: ShinyAppProc):
         """developer/qa app features: Gallery tab is visible in sidebar nav."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=15_000)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         expect(page.locator("#sidebar_nav").get_by_role("tab", name="Gallery", exact=True)).to_be_visible()
 
     @pytest.mark.skipif(
@@ -232,7 +232,7 @@ class TestAppFeaturesMasking:
     def test_static_hides_right_sidebar(self, page: Page, shiny_app: ShinyAppProc):
         """pipeline-static app features: right sidebar container excluded from DOM (ADR-052-§1)."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=15_000)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         # Container must be absent — not just empty. A present container still occupies 340px.
         assert page.locator("#audit_sidebar").count() == 0, \
             "Right sidebar container (#audit_sidebar) should be absent from DOM for pipeline-static"
@@ -244,7 +244,7 @@ class TestAppFeaturesMasking:
     def test_simple_hides_gallery_and_devstudio(self, page: Page, shiny_app: ShinyAppProc):
         """pipeline-exploration-simple: no Gallery, no Test Lab."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=15_000)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         expect(page.get_by_text("Gallery")).not_to_be_visible()
         expect(page.get_by_text("Test Lab")).not_to_be_visible()
 
@@ -530,7 +530,7 @@ class TestPhase25Panels:
         if _LAUNCH_APP_FEATURES not in {"developer", "qa"}:
             pytest.skip("Test Lab is only enabled for developer and qa app features")
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=15_000)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
         page.wait_for_selector("#audit_sidebar", timeout=15_000)
         right = page.locator("#audit_sidebar")
@@ -566,7 +566,7 @@ class TestPhase25Panels:
         Gallery's right sidebar is mostly empty/reserved for future modules, and alerts must
         stay reachable there regardless (same reasoning as Home's earlier fix)."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=15_000)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Gallery", exact=True).first.click()
         page.wait_for_selector("#gallery_sidebar_accordion", timeout=15_000)
         expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible()
@@ -583,7 +583,7 @@ class TestPhase25Panels:
         their own specificity... I do not see what is the problem") — only the alerts placement
         changed, matching Home/Gallery/Test Lab."""
         page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=15_000)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
         page.wait_for_selector("#wrangle_sidebar_accordion", timeout=20_000)
         expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible()

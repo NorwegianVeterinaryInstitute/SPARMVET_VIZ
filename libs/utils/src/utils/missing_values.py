@@ -14,7 +14,7 @@ app/handlers/filter_and_audit_handlers.py.
 If deleted: HOME and the plot cannot apply the choice `na`, and the dialog shows no counts.
 """
 # @deps
-# provides: function:count_missing, function:missing_sentences, function:keep_missing, function:dialog_missing_lines, function:dialog_lines, function:count_empty_text, function:empty_text_sentence, function:recipe_missing_words, constant:COUNTS_FAILED, function:na_choice_texts
+# provides: function:count_missing, function:missing_sentences, function:keep_missing, function:dialog_missing_lines, function:dialog_lines, function:count_empty_text, function:empty_text_sentence, function:column_missing_words, constant:COUNTS_FAILED, function:na_choice_texts
 # consumes: polars, libs/utils/src/utils/na_choice.py
 # consumed_by: libs/utils/tests/test_missing_values.py, app/modules/t3_audit_engine.py, libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/tasks/tasks.md#NA-RULE-63
@@ -128,25 +128,36 @@ class DialogText:
     warning: Optional[str]
 
 
-def recipe_missing_words(raw_config) -> list[str]:
-    """The missing-value words the recipe declares (`null_values` of every table, in the order written, each once).
+def column_missing_words(raw_config, column: str) -> Optional[list[str]]:
+    """The missing-value words that apply to `column`, resolved as the ingestion does (D-0865).
 
-    The recipe is read as written: nothing is added. A recipe that declares none gives an empty list.
+    The ingestion reads `field.null_values` when the field declares it, else the `null_values` of its schema
+    (`ingestion.declared.apply_declared`). The column is looked up as a declared input field (by slug) in the tables of the recipe.
+    Returns the list (possibly empty) when every table that declares the column agrees on it; None when no single answer can be
+    named (a computed column no table declares, the tables disagree, or a schema without a valid list). PROVISIONAL: a column
+    renamed or computed by a step that reuses a declared slug is read as that declared column.
     """
-    words: list[str] = []
     if not isinstance(raw_config, dict):
-        return words
+        return None
+    schemas = []
     for block in ("data_schemas", "additional_datasets_schemas"):
-        schemas = raw_config.get(block)
-        for schema in (schemas.values() if isinstance(schemas, dict) else []):
-            for w in (schema.get("null_values") if isinstance(schema, dict) else None) or []:
-                if isinstance(w, str) and w not in words:
-                    words.append(w)
-    meta = raw_config.get("metadata_schema")
-    for w in (meta.get("null_values") if isinstance(meta, dict) else None) or []:
-        if isinstance(w, str) and w not in words:
-            words.append(w)
-    return words
+        b = raw_config.get(block)
+        schemas += [s for s in (b.values() if isinstance(b, dict) else []) if isinstance(s, dict)]
+    if isinstance(raw_config.get("metadata_schema"), dict):
+        schemas.append(raw_config["metadata_schema"])
+    found: list[list[str]] = []
+    for schema in schemas:
+        fields = schema.get("input_fields")
+        if not isinstance(fields, dict) or column not in fields:
+            continue
+        field = fields[column] if isinstance(fields[column], dict) else {}
+        words = field["null_values"] if "null_values" in field else schema.get("null_values")
+        if not isinstance(words, list) or not all(isinstance(w, str) for w in words):
+            return None
+        found.append(words)
+    if not found or any(w != found[0] for w in found[1:]):
+        return None
+    return list(found[0])
 
 
 def count_empty_text(frame: Union[pl.DataFrame, pl.LazyFrame], column: str) -> int:
@@ -158,7 +169,7 @@ def count_empty_text(frame: Union[pl.DataFrame, pl.LazyFrame], column: str) -> i
     return int(lf.select((pl.col(column).cast(pl.String) == "").fill_null(False).sum()).collect().item())
 
 
-def empty_text_sentence(column: str, n: int, words: list[str]) -> Optional[str]:
+def empty_text_sentence(column: str, n: int, words: Optional[list[str]]) -> Optional[str]:
     """D-0865 (words PROVISIONAL): the rows that hold an empty text are NOT counted as missing; say so and say what they are.
 
     With no missing-value words in the recipe they are text. With words, only those words are missing and the empty text is still text.
@@ -167,6 +178,9 @@ def empty_text_sentence(column: str, n: int, words: list[str]) -> Optional[str]:
     if not n:
         return None
     head = f"Empty {column}: {n} row{'' if n == 1 else 's'}, not counted as missing."
+    if words is None:
+        # PROVISIONAL: no single source table can be named for this column, so no words are claimed.
+        return head
     if not words:
         return f"{head} Treated as text in this recipe."
     listed = ", ".join(f"'{w}'" for w in words)
@@ -174,7 +188,7 @@ def empty_text_sentence(column: str, n: int, words: list[str]) -> Optional[str]:
 
 
 def dialog_lines(frame: Union[pl.DataFrame, pl.LazyFrame, None], column: str, op: str, na: str,
-                 missing_words: Optional[list[str]] = None) -> DialogText:
+                 missing_words: Optional[list[str]] = None, words_unknown: bool = False) -> DialogText:
     """The lines of the dialog for the table `frame`; when the counts cannot be computed, say so and log the error.
 
     Nothing is swallowed: a missing table or column gives the line `COUNTS_FAILED` and an error in the log.
@@ -187,9 +201,9 @@ def dialog_lines(frame: Union[pl.DataFrame, pl.LazyFrame, None], column: str, op
         _log.exception("filter dialog: the counts of column %r could not be computed", column)
         return DialogText([COUNTS_FAILED], None)
     lines = dialog_missing_lines(column, op, na, counts)
-    if missing_words is not None:
+    if missing_words is not None or words_unknown:
         try:
-            empty = empty_text_sentence(column, count_empty_text(frame, column), missing_words)
+            empty = empty_text_sentence(column, count_empty_text(frame, column), None if words_unknown else missing_words)
         except Exception:
             _log.exception("filter dialog: the empty texts of column %r could not be counted", column)
             empty = None

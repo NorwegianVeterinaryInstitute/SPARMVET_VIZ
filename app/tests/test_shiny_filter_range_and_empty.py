@@ -1,6 +1,6 @@
 """Browser: the range line and the empty-text sentence of the filter dialog say only what the data says (D-0915, D-0865).
 
-Columns: `w` mixed decimal, `k` constant whole, `z` all missing decimal, `t` text with whitespace-only cells (strip makes them empty text, not missing).
+Columns: `w` mixed decimal, `k` constant whole, `z` all missing decimal, `t` text with whitespace-only cells (strip makes them empty text, not missing); `u` the same with its own missing word 'NA'.
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_filter_range_and_empty.py -q
 """
 import socket
@@ -30,11 +30,13 @@ def _free_port() -> int:
 @pytest.fixture(scope="module")
 def range_app():
     WORK.mkdir(parents=True, exist_ok=True)
-    rows = [("s1", "1.5", "2024", "", "a"), ("s2", "5.5", "2024", "", "  "), ("s3", "3.5", "2024", "", " "), ("s4", "", "2024", "", "b")]
-    (WORK / "t.tsv").write_text("sample_id\tw\tk\tz\tt\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
+    rows = [("s1", "1.5", "2024", "", "a", "NA"), ("s2", "5.5", "2024", "", "  ", "  "), ("s3", "3.5", "2024", "", " ", " "), ("s4", "", "2024", "", "b", "x")]
+    (WORK / "t.tsv").write_text("sample_id\tw\tk\tz\tt\tu\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
     schema = minimal_schema("./tmpAI/browser_range_empty/t.tsv",
-                            {"sample_id": "String", "w": "Float64", "k": "Int64", "z": "Float64", "t": "String"}, entity_key="sample_id", strip=True)
+                            {"sample_id": "String", "w": "Float64", "k": "Int64", "z": "Float64", "t": "String", "u": "String"}, entity_key="sample_id", strip=True)
     schema["description"] = "One row per sample."
+    # `u` declares its own missing word; the table's words stay empty (the ingestion reads the field's own list first)
+    schema["input_fields"]["u"]["null_values"] = ["NA"]
     plot = minimal_plot("t", {"x": "sample_id"}, [{"name": "geom_bar", "params": {}}], label="Samples")
     plot["description"] = "Samples."
     recipe = minimal_recipe("rng", label="Rng", schemas={"t": schema}, plots={"rng_plot": plot})
@@ -101,3 +103,8 @@ def test_empty_text_sentence_is_shown_and_not_counted_as_missing(page: Page, ran
     _open_form(page, range_app, "t")
     expect(page.locator("#filter_na_text_ui")).to_contain_text("Empty t: 2 rows, not counted as missing. Treated as text in this recipe.", timeout=8_000)
     assert "no value in t" not in page.locator("#filter_na_text_ui").inner_text()
+
+
+def test_empty_text_sentence_names_the_words_of_the_columns_own_declaration(page: Page, range_app):
+    _open_form(page, range_app, "u")
+    expect(page.locator("#filter_na_text_ui")).to_contain_text("Empty u: 2 rows, not counted as missing. Treated as text in this recipe; only 'NA' count as missing.", timeout=8_000)

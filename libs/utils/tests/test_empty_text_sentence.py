@@ -1,15 +1,40 @@
 """D-0865 (words PROVISIONAL): an empty text is not counted as missing, and the dialog says so with the recipe's words."""
 import polars as pl
 
-from utils.missing_values import count_empty_text, dialog_lines, empty_text_sentence, recipe_missing_words
+from utils.missing_values import count_empty_text, dialog_lines, empty_text_sentence, column_missing_words
 
 
-def test_recipe_words_are_collected_once_in_order():
-    raw = {"data_schemas": {"a": {"null_values": ["NA", "-"]}, "b": {"null_values": ["-", "n/a"]}},
-           "metadata_schema": {"null_values": ["NA", "?"]}}
-    assert recipe_missing_words(raw) == ["NA", "-", "n/a", "?"]
-    assert recipe_missing_words({"data_schemas": {"a": {"null_values": []}}}) == []
-    assert recipe_missing_words(None) == []
+RAW = {
+    "data_schemas": {
+        "A": {"null_values": ["NA", "-"], "input_fields": {"x": {}, "o": {"null_values": ["?"]}}},
+        "B": {"null_values": ["n/a"], "input_fields": {"y": {}}},
+        "C": {"null_values": [], "input_fields": {"z": {}}},
+    },
+    "metadata_schema": {"null_values": ["NA"], "input_fields": {"x": {}}},
+}
+
+
+def test_words_are_those_of_the_table_the_column_comes_from():
+    assert column_missing_words(RAW, "y") == ["n/a"]
+    assert column_missing_words(RAW, "z") == []
+    assert column_missing_words(RAW, "o") == ["?"]  # the field's own words win, as in the ingestion
+
+
+def test_unknown_when_no_single_answer():
+    assert column_missing_words(RAW, "x") is None  # two tables declare x with different words
+    assert column_missing_words(RAW, "computed") is None
+    assert column_missing_words(None, "y") is None
+    assert column_missing_words({"data_schemas": {"A": {"input_fields": {"x": {}}}}}, "x") is None
+
+
+def test_dialog_names_only_the_words_of_the_columns_table():
+    df = pl.DataFrame({"y": ["a", ""], "z": ["a", ""]})
+    ly = dialog_lines(df, "y", "eq", "remove", column_missing_words(RAW, "y")).lines
+    assert any("only 'n/a' count" in x and "'NA'" not in x for x in ly)
+    lz = dialog_lines(df, "z", "eq", "remove", column_missing_words(RAW, "z")).lines
+    assert any("Treated as text" in x and "only" not in x for x in lz)
+    lu = dialog_lines(df, "z", "eq", "remove", None, words_unknown=True).lines
+    assert any(x.endswith("not counted as missing.") for x in lu)
 
 
 def test_count_empty_text_only_for_text_and_not_null():

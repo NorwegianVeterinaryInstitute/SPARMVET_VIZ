@@ -145,7 +145,7 @@ def define_filter_audit_server(input, output, session, *,
       active_home_subtab    reactive.Value[str]    — current home plot subtab id
     Helpers (kwargs):
       safe_input(input, key, default) → value
-      recipe_missing_words()     → list[str] — the missing-value words of the open recipe (D-0865); None: the dialog says nothing about empty texts
+      recipe_missing_words(column) → list[str] | None — the missing-value words of the table the column comes from (D-0865); None: no single table can be named, the dialog names no words
 
     Closures from home_theater.define_server (kwargs):
       _resolve_active_spec(p_id) → spec dict | None
@@ -667,7 +667,11 @@ def define_filter_audit_server(input, output, session, *,
             # column for one round; the box is rebuilt from the new table and this output runs again with the right column.
             # Asking the counts now logged a KeyError and showed "The counts could not be computed." for that moment.
             return ui.div()
-        text = dialog_lines(frame, col, op, na, recipe_missing_words() if recipe_missing_words else None)
+        if recipe_missing_words:
+            words = recipe_missing_words(col)
+            text = dialog_lines(frame, col, op, na, words, words_unknown=words is None)
+        else:
+            text = dialog_lines(frame, col, op, na)
         return ui.div(
             *[ui.tags.small(line, class_="d-block spv-text-meta " + ("text-warning" if line == text.warning else "text-muted"))
               for line in text.lines],

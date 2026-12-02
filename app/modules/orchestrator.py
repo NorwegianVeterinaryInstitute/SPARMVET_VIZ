@@ -2,7 +2,7 @@
 # @deps
 # provides: method:_ids_of (the ids of a table as read, kept by the bytes of its file and its declarations), constant:IDS_MEMO_LIMIT, method:id_report (the three checks of the ids, D-0581, D-0590), method:_completed (the completion of the ids at the read, D-0613), function:tier2_parts, function:tier3_parts, function:tier3_frames, class:JoinParts, method:ingredient_parts, method:join_parts (the engine, the steps and the assembler of a tier: read by the build and by the plan of every place), pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (stores the table of a plot with tier-3 steps by its key, D-0343), function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:stored_stem, constant:STORED_SEPARATOR (the one naming of every stored table, `<recipe id>@<table>`, D-0771), constant:TIER3_KEY_META, function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies, exception:StoredFileMissing, method:file_place (the usual place of a dataset file, without the mapping: Data Import reads its format and the tables that share it), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
 # mirrors: libs/transformer/tests/debug_assembler.py
-# consumes: app/modules/data_store.py (SessionFile: a table of the per-session mapping), libs/utils/src/utils/id_completion.py (participants, complete_table, read_ids, build_report, plan_material), app/modules/cache_keys.py (canonical_hash: the key of the ids memo), app/modules/build_failure.py (the plain error of a build that failed: table, tier, step), libs/ingestion/src/ingestion/ingestor.py, libs/utils/src/utils/recipe_tiers.py (collection_body, audit_step_places), app/modules/engine_registry.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, app/modules/cache_keys.py (collection_tier2_key: the one place that makes the tier-2 key; ENGINE_CACHE_VERSION: the mark written into each stored table; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
+# consumes: app/modules/data_store.py (SessionFile: a table of the per-session mapping), libs/utils/src/utils/id_completion.py (participants, complete_table, read_ids, build_report, plan_material), app/modules/cache_keys.py (canonical_hash: the key of the ids memo), app/modules/build_failure.py (the plain error of a build that failed: table, tier, step), libs/ingestion/src/ingestion/ingestor.py (validate_read: the read in full of a source file, ADR-034), libs/utils/src/utils/recipe_tiers.py (collection_body, audit_step_places), app/modules/engine_registry.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, app/modules/cache_keys.py (collection_tier2_key: the one place that makes the tier-2 key; ENGINE_CACHE_VERSION: the mark written into each stored table; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
 # consumed_by: app/modules/plan_composer.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
 # doc: .claude/knowledge/dependency_index.md
 # @end_deps
@@ -17,7 +17,7 @@ from typing import Any, Callable
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError, SPARMVET_Error, TransformationError
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, complete_table, declared_id_columns, duplicate_ids, participant_of, participants,
                                  plan_material, read_ids, union_of)
-from ingestion.ingestor import DataIngestor, find_dataset_file
+from ingestion.ingestor import DataIngestor, find_dataset_file, validate_read
 from transformer.anchor import read_anchor_if_key, write_anchor
 from app.modules.engine_registry import data_entry
 from app.modules.data_store import SessionFile
@@ -205,6 +205,7 @@ class DataOrchestrator:
         self.ingestor = DataIngestor(data_dir=str(raw_data_dir))
         # The ids of a table as read, kept by what decides them (the bytes of its file and its declarations of the ids): see `_ids_of`. In memory only.
         self._ids_memo: dict[tuple, TableIds] = {}
+        self._read_ok: set[tuple] = set()      # the files (by content and declarations) that were read in full without a content error
         # THE PER-SESSION MAPPING (S5, `.claude/design/session_register.md` section 5; D-0720): {recipe id: {table: SessionFile}}, the tables this view reads from the
         # app's store (`app/modules/data_store.py`) instead of their usual place. Set by an upload (Data Import, after its check) and by a Restore (from the register of
         # the session); a table that is not in it is read as before. One orchestrator is made per browser session (`app/src/server.py`), so each view reads its own
@@ -386,8 +387,32 @@ class DataOrchestrator:
             ds_schema = {k: v for k, v in ds_schema.items() if k != "source"}
         # The declared types, `strip` and `null_values` are applied by the ingestion itself; a value that does not
         # fit its declared type fails there and names the column and the values.
-        lf, _ = self.ingestor.ingest(ds_id, ds_schema)
+        try:
+            lf, resolved = self.ingestor.ingest(ds_id, ds_schema)
+        except IngestionError as error:
+            # a rule of the recipe (a header, a type) names the table; the file it was read from is added so that the person knows which file to correct
+            named = Path(str((ds_schema.get("source") or {}).get("path") or "")).name
+            if not named or named in error.message:
+                raise
+            raise IngestionError(f"{error.message} (file: {named})", tip=error.tip, pipeline_error=error.pipeline_error) from error
+        self._validate_content(lf, ds_id, ds_schema, resolved)
         return lf, ds_schema
+
+    def _validate_content(self, lf: pl.LazyFrame, ds_id: str, ds_schema: dict, file: Path) -> None:
+        """Read the file once in full, so that a damaged file raises IngestionError (naming the table and the file, with a tip) HERE, at the read, and not as a raw
+        Polars error at the first `.collect()` of the lazy frame (ADR-034). The result is kept for the same bytes and the same declarations, so a file is read in full
+        once, not once per reader. A file that changes after this check and before a later collect is outside what this can promise; the later collect then fails
+        with the engine's own error, which the build turns into a plain one (`_explain_table_failure`)."""
+        try:
+            key = (str(file), hashlib.sha256(Path(file).read_bytes()).hexdigest(),
+                   canonical_hash({k: v for k, v in ds_schema.items() if k not in ("tier1", "tier2", "tier3", "completion")}))
+        except (OSError, TypeError, ValueError):
+            key = None      # nothing to key on: the file is read in full every time
+        if key is not None and key in self._read_ok:
+            return
+        validate_read(lf, ds_id, Path(file).name)
+        if key is not None:
+            self._read_ok.add(key)
 
     def duplicate_ids_of(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> list:
         """The entity ids that appear on more than one line of a table as it is read from its file (`utils.id_completion.duplicate_ids`: strip, missing-value
@@ -496,8 +521,8 @@ class DataOrchestrator:
         D-0310). The same file read as the tier-1 build (`_read_plain`), WITHOUT the completion of the ids: the Source view shows the file as read, and the
         lines the completion adds are seen from tier 1 on (PROVISIONAL: her words D-0602 and D-0603 do not say what the Source view shows).
 
-        What is true: the CALL reads the file once to validate it, as the tier-1 build does (a missing file, an empty file, a missing declared
-        column or a value that does not fit its type raise here, not at `.collect()`); the returned frame is a lazy scan of the file, so the
+        What is true: the CALL reads the file in full once (kept for the same bytes and declarations, `_validate_content`), as the tier-1 build does (a missing file, an empty file, a
+        missing declared column, a row too long, a quote never closed, a byte that is not UTF-8 or a value that does not fit its type raise here as IngestionError, not as a raw Polars error at `.collect()`); the returned frame is a lazy scan of the file, so the
         rows are read again when it is collected. Nothing is written to disk and no key is touched. It is not free: it costs one read of the file.
         `loaded` is a pinned recipe (an audit copy), as in `materialize_tier1`: the table is then the one of the pinned text, and the recipe
         file need not exist. It goes through the same guard as the builds (`refuse_audit_steps_outside_an_audit`): an audit copy that is not the original

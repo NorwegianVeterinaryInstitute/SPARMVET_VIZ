@@ -39,7 +39,7 @@ python of the shared `.venv`, here the one of the main folder):
 
   PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --check DIR
 
-Why `PYTHONHASHSEED=0` (a known defect, found 2026-11-18): the plot `complex_template::Overview::gene_presence_by_country`
+Why `PYTHONHASHSEED=0` (a known defect, found 2026-11-18): the plot `Overview::gene_presence_by_country` of the former recipe `complex_template` (removed, D-0876)
 (a stacked bar with a missing-value group) is drawn with the missing-value group at the bottom of a stack or at the top
 depending on Python's hash seed (the table and the data frame given to the plot are identical; verified: seed 4 differs, seeds
 0, 1, 2, 3, 5 are the same). It is in the drawing step, not in this tool. Until it is decided what to do, the documented command

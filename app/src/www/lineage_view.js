@@ -33,6 +33,9 @@
   var lastMarks = {};
   var lastShown = null;
   var panels = [];
+  // The choice of the panel that was built last (the places chosen, their order, the last one, the switch), kept in the page while the panel is off it. HOME is drawn again when the user returns from
+  // another user space, and the panel is built again from the server's data: the choice must come back with it (HOME-RETURN-STATE). The server says "lineage_forget" when Audit mode is left.
+  var memory = null;
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -116,6 +119,14 @@
     var byId = {};
     data.nodes.forEach(function (n) { byId[n.id] = n; });
     var st = { chosen: {}, order: [], mode: "whole", hot: null, last: null, layoutKey: null, reveal: null, stagedKey: null };
+    var memoryKey = data.nodes.map(function (n) { return n.id; }).join("|");
+    function remember() {
+      memory = { key: memoryKey, chosen: JSON.parse(JSON.stringify(st.chosen)), order: st.order.slice(), last: st.last, mode: st.mode };
+    }
+    if (memory && memory.key === memoryKey) {
+      st.chosen = JSON.parse(JSON.stringify(memory.chosen)); st.order = memory.order.slice(); st.last = memory.last; st.mode = memory.mode;
+      root.setAttribute("data-chosen", JSON.stringify(st.order.reduce(function (acc, g) { return acc.concat(st.chosen[g] || []); }, [])));
+    }
     var view = { k: 1, tx: 0, ty: 0 };
     var prefs = readPrefs();
     var refs = {};
@@ -343,6 +354,7 @@
       if (ids.length) { st.chosen[group] = ids; st.order.push(group); } else delete st.chosen[group];
       if (ids.length) { st.last = ids[0]; st.reveal = ids[0]; }
       root.setAttribute("data-chosen", JSON.stringify(flat()));
+      remember();
       send("lineage_chosen", flat());
       paint();
     }
@@ -565,16 +577,17 @@
       around.setAttribute("aria-checked", st.mode === "around" ? "true" : "false");
     }
 
-    whole.addEventListener("click", function () { st.mode = "whole"; paint(); });
+    whole.addEventListener("click", function () { st.mode = "whole"; remember(); paint(); });
     around.addEventListener("click", function () {
-      st.mode = "around";
+      st.mode = "around"; remember();
       if (!flat().length) text.textContent = "Choose a place first: this view shows what that place is built from and what is built from it.";
       paint();
     });
 
     panels.push({ paint: paint });
     paint();
-    send("lineage_chosen", []);
+    remember();
+    send("lineage_chosen", flat());
     send("lineage_ready", Date.now());
   }
 
@@ -590,6 +603,7 @@
         lastMarks = marks || {};
         panels.forEach(function (p) { try { p.paint(); } catch (e) { /* the panel left the page */ } });
       });
+      Shiny.addCustomMessageHandler("lineage_forget", function (msg) { memory = null; });
       Shiny.addCustomMessageHandler("lineage_shown", function (msg) {
         lastShown = (msg && msg.place) || null;
         panels.forEach(function (p) { try { p.paint(); } catch (e) { /* the panel left the page */ } });

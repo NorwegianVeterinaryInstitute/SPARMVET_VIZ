@@ -12,6 +12,7 @@ Compares the distribution of a measurement between species, with one panel for e
 - None. `facet_wrap` splits the table by antibiotic class; each panel draws one violin for each species.
 
 ### Interpretations
+- The tails are trimmed: each violin ends at the lowest and the highest real value of its group (`trim: true`), so the outline is never drawn past the data.
 - The violin width is a smoothed density; with 20 values the outline is still a rough guide. A violin on 2 to 5 values, as in the earlier file, is an artefact of the smoothing, so check the number of values in each panel before you facet.
 - The colour repeats the x axis, so its legend is hidden.
 - The y axis is a log2 scale: each step of the ticks is a doubling of the MIC, so equal distances mean equal fold changes. On a plain axis the large values would squash the shapes of the small ones.

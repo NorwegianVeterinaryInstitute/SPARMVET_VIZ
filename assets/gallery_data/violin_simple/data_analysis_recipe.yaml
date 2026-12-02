@@ -37,7 +37,7 @@ analysis_groups:
         target_dataset: example
         mapping: {fill: amr_class, x: amr_class, y: mic_value}
         layers:
-          - {name: geom_violin, params: {}}
+          - {name: geom_violin, params: {trim: true}}
           - {name: guide_none, params: {mapping: fill}}
           - {name: scale_y_continuous, params: {trans: log2, breaks: [2, 4, 8, 16, 32, 64, 128], labels: ['2', '4', '8', '16', '32', '64', '128']}}
           - name: labs

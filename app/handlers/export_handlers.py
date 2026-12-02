@@ -38,6 +38,7 @@ from app.modules.export_fields_store import (
 from app.modules.plot_issue_reporter import plot_warning_text
 from viz_factory.checked_plot import plot_warnings
 from app.modules.export_refusal import export_refusal
+from app.modules.recipe_run import recipe_run_words
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import export_sentences, read_status
 from utils.id_completion import added_line_words
@@ -198,12 +199,16 @@ def build_export_provenance(
     data_analysis_recipe_path_str = "n/a"
     data_analysis_recipe_name = "n/a"
     try:
-        _mp = bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
+        # S6b: the recipe the view RAN (the kept copy of a restored session, else the recipe on disk): `orchestrator.recipe_file`
+        _mp = orchestrator.recipe_file(data_analysis_recipe_id) if orchestrator is not None else bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
         if _mp:
             data_analysis_recipe_path_str = str(_mp)
             data_analysis_recipe_name = Path(str(_mp)).stem
     except Exception:
         pass
+    # which recipe the figures came from, in words a reader can check (S6b): written in every bundle, so a run on the recipe on disk is told as plainly as a run on a kept copy
+    from app.modules.recipe_run import run_record
+    recipe_run_info = run_record(orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None, data_analysis_recipe_id, data_analysis_recipe_sha)
 
     # Data source paths (EXPORT-AUDIT-COMPLETE-1)
     data_source_paths: dict[str, str] = {}
@@ -274,6 +279,7 @@ def build_export_provenance(
         "data_analysis_recipe_id": data_analysis_recipe_id,
         "data_analysis_recipe_name": data_analysis_recipe_name,
         "data_analysis_recipe_path": data_analysis_recipe_path_str,
+        "recipe_run": recipe_run_info,
         "app_features": app_features,
         "screen_view": screen_view,
         "bundle_label": safe_name,
@@ -1077,7 +1083,8 @@ def define_export_server(input, output, session, *,
         except (ValueError, FileNotFoundError) as _error:  # GATE-GAP-1: the recipe cannot be read any more
             _unreadable = _error
         with reactive.isolate():
-            _refusal = export_refusal(bootloader, data_analysis_recipe_id, _unreadable, _notify)
+            # S6b: a view that runs on the kept copy of its recipe exports from that copy; the recipe on disk failing its checks is not what this export is made from
+            _refusal = None if (_unreadable is None and orchestrator.recipe_run(data_analysis_recipe_id) is not None) else export_refusal(bootloader, data_analysis_recipe_id, _unreadable, _notify)
         if _refusal is not None:
             yield _refusal
             return
@@ -1675,7 +1682,7 @@ def define_export_server(input, output, session, *,
                 """The engine's plan book of the ORIGINAL recipe, for the rule of a key drop that the export re-checks (the same check as Add): built when a step needs it, nothing stored."""
                 from app.modules.cache_keys import load_data_analysis_recipe as _load_recipe
                 from app.modules.plan_composer import compose_plan_book as _compose
-                return _compose(orchestrator, data_analysis_recipe_id, _load_recipe(orchestrator.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"))
+                return _compose(orchestrator, data_analysis_recipe_id, _load_recipe(orchestrator.recipe_file(data_analysis_recipe_id)))
 
             audit_recipe_file = ""
             audit_recipe_failed = False
@@ -1817,6 +1824,8 @@ def define_export_server(input, output, session, *,
                 ),
                 "generated": now.isoformat(),
                 "data_analysis_recipe_sha256": prov["data_analysis_recipe_sha256"],
+                # S6b: the recipe the view ran: the kept copy of a restored session or the recipe on disk, with the hash of each and the files that differ
+                "recipe_run": prov["recipe_run"],
                 "data_batch_hash": prov["data_batch_hash"],
                 "audit_steps_sha256": prov["audit_steps_sha256"],
                 "engine_fingerprint": prov["engine_fingerprint"],
@@ -1865,7 +1874,7 @@ def define_export_server(input, output, session, *,
                     build_plot_lineage as _bpl,
                     recipe_structure_of_file as _rsf,
                 )
-                _mnf_path_obj = bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
+                _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # S6b: the recipe the view ran
                 if _mnf_path_obj:
                     _mnf_str = str(_mnf_path_obj)
                     _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
@@ -2082,6 +2091,7 @@ def define_export_server(input, output, session, *,
                 f"**Release:** {_qc(prov['release_version'])}  ",
                 f"**Software:** {_sw_qmd_str}  ",
                 f"**Data analysis recipe:** {_qc(prov['data_analysis_recipe_name'])} — {_qc(prov['data_analysis_recipe_path'])}  ",
+                f"**Recipe the figures ran on:** {_qc(recipe_run_words(prov['recipe_run']))}  ",
                 "",
                 "> The full verification record — recipe/data/T3-steps/engine hashes, per-plot",
                 "> seeds, environment — is in **`effective_run.yaml`**, included in this bundle.",
@@ -2446,6 +2456,7 @@ def define_export_server(input, output, session, *,
                 f"Data analysis recipe: {prov['data_analysis_recipe_id']}",
                 f"Data analysis recipe name    : {prov['data_analysis_recipe_name']}",
                 f"Data analysis recipe path    : {prov['data_analysis_recipe_path']}",
+                f"Recipe the figures ran on    : {recipe_run_words(prov['recipe_run'])}",
                 f"User             : {prov['bundle_label']}",
                 f"App features     : {prov['app_features']}",
                 f"Preset           : {prov['preset']} (DPI={prov['dpi']}, {prov['plot_width']}×{prov['plot_height']} in)",

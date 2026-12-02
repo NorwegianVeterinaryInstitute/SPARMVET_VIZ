@@ -129,17 +129,27 @@ def gate_notes(rejected, advices, switched, warnings=None):
     return ui.div(*blocks)
 
 
-def usable_config(bootloader, recipe_id, load, session_files=None):
+def usable_config(bootloader, recipe_id, load, session_files=None, run=None):
     """The parsed recipe for HOME's readers (`active_cfg`), or an empty stand-in when the recipe is not usable.
 
     Not usable: it failed the load gate (structure), its data is not usable (missing or refused file, told by HOME for the chosen recipe), or it is broken on disk since the last check. Nothing is
-    computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state."""
+    computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state.
+
+    `run` (S6b): the `RecipeRun` of the view when it runs a restored session on the app's kept copy of the recipe. The checks (the structure, then the data) are then made on the COPY, and the
+    copy is what is loaded: the recipe on disk may have been edited, or may not pass its checks any more, and the session does not run on it."""
+    if run is not None and recipe_id:
+        if bootloader.copy_gate(str(run.path)) or not bootloader.data_status(recipe_id, session_files, str(run.path)).usable:
+            return SimpleNamespace(raw_config={})
+        try:
+            return load(run.ensure()).config
+        except ValueError:
+            return SimpleNamespace(raw_config={})
     if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
         return SimpleNamespace(raw_config={})
     if not bootloader.data_status(recipe_id, session_files).usable:      # S5: as this view reads it (its per-session mapping)
         return SimpleNamespace(raw_config={})   # listed, but its data is not usable: nothing is read or built from it; HOME says what is missing or wrong
     try:
-        return load(bootloader.get_location("data_analysis_recipes") / f"{recipe_id}.yaml").config
+        return load(bootloader.get_location("data_analysis_recipes") / f"{recipe_id}.yaml").config      # the recipe on disk: no run (S6b: `run` above)
     except ValueError:
         return SimpleNamespace(raw_config={})
 
@@ -156,7 +166,7 @@ def tell_tables_rebuilt(bootloader, notify) -> bool:
     return bool(text)
 
 
-def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, session_files_of=None):
+def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, session_files_of=None, run_path_of=None):
     """Registers the check of the gate (on a choice, never periodic), the selector follower and the notes output. `recipe_gate_version` is a reactive.Value
     created by server.py (shared state read by `active_cfg`); `notification_log` is the Alerts log. `shown_recipe` is the
     `reactive.Value` that holds the recipe HOME shows in this session (server.py): the selector writes it here, and the opening
@@ -233,7 +243,7 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         shown = _remembered.get()
         warnings = {}
         if shown and shown in bootloader.available_data_analysis_recipes:
-            texts = list(bootloader.data_status(shown, session_files_of(shown) if session_files_of is not None else None).warnings)
+            texts = list(bootloader.data_status(shown, session_files_of(shown) if session_files_of is not None else None, run_path_of(shown) if run_path_of is not None else None).warnings)
             if texts:
                 warnings = {shown: texts}
         return gate_notes(bootloader.rejected_data_analysis_recipes,

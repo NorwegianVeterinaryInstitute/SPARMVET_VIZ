@@ -396,6 +396,7 @@ class SessionManager:
         self.growth_limits = growth_limits      # `session_growth.GrowthLimits` from the deployment file (Bootloader); None = the defaults
         self.root = app_folder(location_4, "sessions")
         self.store_root = app_folder(location_4, "data_hashed")      # S5: the copies of the uploaded data files (`data_store`)
+        self.recipe_copies_root = app_folder(location_4, "recipe_copies")   # S6b: where a restored session's kept recipe copy is written to be run (`app/modules/recipe_run.py`)
         self.location_4 = Path(location_4)                           # the user's directory: the audit log of a session is in its app folder (`logs/audit_logs`, D-0748)
         self.writable = self._probe_writable()
         self.skipped_registers: list = []

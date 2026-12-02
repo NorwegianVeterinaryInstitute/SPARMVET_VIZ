@@ -7,7 +7,7 @@ What the design expects:
 - a session made before the app kept copies gets its copy the next time it is found, when the recipe on disk is still the one it records;
 - a copy that cannot be kept never stops the session and is told once; a copy that is gone or changed outside the app is told at Restore, never used;
 - deleting a session deletes only the copies no other session uses and the confirmation names the recipe copies apart from the data files;
-- at Restore the user is told, in plain words, when the version the save was made on is not the recipe now open and which files differ; the Restore is neither refused nor changed.
+- at Restore, when the version the save was made on is not the recipe on disk, the session runs on the kept copy (S6b, `test_recipe_run.py`).
 
 Mutation index (each was made once and the named test failed):
   M1 `take` does not compare the hash with the one the session records     -> test_a_recipe_edited_while_it_is_kept_is_not_kept
@@ -15,8 +15,7 @@ Mutation index (each was made once and the named test failed):
   M3 `ensure_register` keeps no copy for a register found                    -> test_a_session_made_before_the_app_kept_copies_gets_its_copy_when_it_is_found
   M4 `references` leaves the recipe copies out                               -> test_deleting_a_session_keeps_the_recipe_copy_another_session_uses
   M5 `read_kept` does not compare the content hash                           -> test_a_kept_copy_changed_outside_the_app_is_not_used
-  M6 Restore says nothing about a recipe that changed                        -> test_restore_names_the_files_that_changed_since_the_session_was_saved
-  M7 `recipe_notice` talks when the hashes are equal                         -> test_restore_on_the_same_recipe_says_nothing
+  (M6 and M7 belonged to the Restore sentence of S6; Restore on a changed recipe is tested in test_recipe_run.py since S6b)
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_snapshot.py -q
 """
@@ -311,7 +310,7 @@ def test_the_confirmation_of_a_delete_names_recipe_copies_apart_from_data_files(
     assert "copies it kept of the recipe this session was open on" in text and f"recipe {DEMO}" in text and "uploaded files" not in text
 
 
-# -- Restore: told in plain words, never refused, the view not changed ---------------------------------------------------
+# -- the scene of a Restore on a changed recipe (used by `test_recipe_run.py`) ---------------------------------------------------
 
 def _restore_screen(tmp_path, monkeypatch, *, edit_after: bool, saved_on_snapshot: bool = True):
     """A session of the demo recipe whose save was made on version 1; the view runs version 1 or, with `edit_after`, version 2 (one included file edited)."""
@@ -335,68 +334,7 @@ def _restore_screen(tmp_path, monkeypatch, *, edit_after: bool, saved_on_snapsho
     return screen, path, first, second, changed
 
 
-def test_restore_names_the_files_that_changed_since_the_session_was_saved(tmp_path, monkeypatch):
-    screen, path, first, second, changed = _restore_screen(tmp_path, monkeypatch, edit_after=True)
-    screen.run("_handle_session_actions")                                              # MUTATION M6 fails here
-    [text] = [m for m in screen.texts("warning") if "another version of the recipe" in m]
-    assert str(changed.relative_to(path.parent)) in text and "changed:" in text and "kept the earlier version" in text and "Suggestion:" in text
-    assert not screen.texts("error"), screen.notes
-    with reactive.isolate():
-        state = screen.home_state.get()
-    assert state["audit_pipeline"] and state["data_analysis_recipe_sha256"] == second, "restored, and the view still runs the recipe on disk: nothing was changed silently"
-
-
-def test_restore_on_the_same_recipe_says_nothing_about_the_recipe(tmp_path, monkeypatch):
-    screen, *_ = _restore_screen(tmp_path, monkeypatch, edit_after=False)
-    screen.run("_handle_session_actions")                                              # MUTATION M7 fails here
-    assert not [m for m in screen.texts() if "version of the recipe" in m], screen.notes
-    assert screen.texts("error") == []
-
-
-def test_restore_of_a_session_with_no_kept_copy_says_so_and_still_restores(tmp_path, monkeypatch):
-    screen, path, first, second, changed = _restore_screen(tmp_path, monkeypatch, edit_after=True, saved_on_snapshot=False)
-    screen.run("_handle_session_actions")
-    [text] = [m for m in screen.texts("warning") if "another version of the recipe" in m]
-    assert "no kept copy of that earlier version" in text and "cannot say what differs" in text
-    with reactive.isolate():
-        assert screen.home_state.get()["audit_pipeline"]
-
-
-def test_restore_with_the_kept_copy_deleted_by_hand_says_why_it_cannot_say_what_differs(tmp_path, monkeypatch):
-    screen, path, first, second, changed = _restore_screen(tmp_path, monkeypatch, edit_after=True)
-    [stored] = _store_files(screen.manager)
-    stored.unlink()
-    screen.run("_handle_session_actions")
-    [text] = [m for m in screen.texts("warning") if "another version of the recipe" in m]
-    assert "kept copy of that earlier version cannot be used" in text and "deleted outside the app" in text
-    with reactive.isolate():
-        assert screen.home_state.get()["audit_pipeline"], "the Restore itself is not refused for it"
-
-
-def test_restore_compares_the_recipe_of_the_save_not_the_one_the_register_records_last(tmp_path, monkeypatch):
-    """The register's own hash follows the recipe on disk (`note_recipe`); the version a save was made on is the save's hash. A register that already moved to version 2 must still say
-    that the restored save was made on version 1."""
-    screen, path, first, second, changed = _restore_screen(tmp_path, monkeypatch, edit_after=True)
-    sr.update_register(screen.manager.root / KEY, lambda reg: sr.note_recipe(reg, second))
-    assert sr.read_register(screen.manager.root / KEY)["data_analysis_recipe_sha256"] == second
-    screen.run("_handle_session_actions")
-    assert [m for m in screen.texts("warning") if "another version of the recipe" in m and str(changed.relative_to(path.parent)) in m]
-
-
-def test_a_recipe_that_cannot_be_compared_is_said_not_guessed(tmp_path):
-    register = {"recipe_snapshots": []}
-    text = rs.recipe_notice(register, "a" * 64, "b" * 64, None, tmp_path)
-    assert "no kept copy" in text
-    path = _recipe(tmp_path / "recipes")
-    manager = _manager(tmp_path)
-    sha = _hash(path)
-    record = rs.keep(manager.store_root, rs.take(path, sha), DEMO, "2026-12-01T10:00:00")
-    text = rs.recipe_notice({"recipe_snapshots": [record]}, sha, "b" * 64, None, manager.store_root)
-    assert "could not be compared here" in text
-    text = rs.recipe_notice({"recipe_snapshots": [record]}, sha, "b" * 64, tmp_path / "nothing.yaml", manager.store_root)
-    assert "cannot be compared" in text
-    assert rs.recipe_notice({"recipe_snapshots": [record]}, sha, sha, path, manager.store_root) is None
-    assert rs.recipe_notice({"recipe_snapshots": [record]}, "", "b" * 64, path, manager.store_root) is None, "a missing key is told by the handler's own 'not compared' sentence"
+# The tests of Restore on a changed recipe (the session runs on its kept copy, or the Restore is refused) are in `app/tests/test_recipe_run.py` (S6b).
 
 
 # -- S9 defect fix: a record whose copy is gone is kept again when the recipe on disk is that exact version ----------------

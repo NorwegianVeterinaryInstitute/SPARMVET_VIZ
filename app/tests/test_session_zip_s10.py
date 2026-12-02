@@ -31,6 +31,7 @@ import yaml
 from shiny import reactive
 
 from app.modules import data_store
+from app.modules import recipe_run
 from app.modules import recipe_snapshot as rs
 from app.modules import session_register as sr
 from app.modules.bundle_importer import import_bundle
@@ -220,20 +221,23 @@ def test_a_copy_deleted_by_hand_in_a_session_that_was_not_imported_is_still_told
     assert "deleted outside the app" in text and "imported from a session zip" not in text
 
 
-def test_the_recipe_notice_of_an_imported_session_says_the_zip_carries_no_copy(tmp_path):
+def test_the_recipe_run_of_an_imported_session_says_the_zip_carries_no_copy(tmp_path):
     sm, _ = _source(tmp_path)
     other = SessionManager(tmp_path / "dst" / "user")
     other.import_session_zip(sm.export_session_zip(KEY), limits=BIG)
-    text = rs.recipe_notice(other.read_register(KEY), "b" * 64, "c" * 64, None, other.store_root)
+    with pytest.raises(rs.SnapshotError) as stop:
+        recipe_run.open_run(other.store_root, tmp_path / "dst" / "copies", other.read_register(KEY), "tiny", "b" * 64, None, KEY)
+    text = str(stop.value)
     assert "does not carry the copy of the recipe" in text and "deleted outside the app" not in text      # MUTATION M3 fails here
 
 
-def test_the_recipe_notice_of_a_session_whose_copy_was_deleted_by_hand_still_says_so(tmp_path):
+def test_the_recipe_run_of_a_session_whose_copy_was_deleted_by_hand_still_says_so(tmp_path):
     sm, _ = _source(tmp_path)
     for f in sm.store_root.rglob("*.recipe.json"):
         f.unlink()
-    text = rs.recipe_notice(sm.read_register(KEY), "b" * 64, "c" * 64, None, sm.store_root)
-    assert "deleted outside the app" in text
+    with pytest.raises(rs.SnapshotError) as stop:
+        recipe_run.open_run(sm.store_root, tmp_path / "copies", sm.read_register(KEY), "tiny", "b" * 64, None, KEY)
+    assert "deleted outside the app" in str(stop.value)
 
 
 def test_the_import_handler_tells_what_the_zip_did_not_carry(tmp_path, monkeypatch):

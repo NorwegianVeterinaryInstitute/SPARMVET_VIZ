@@ -101,11 +101,11 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
             return
-        if not bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id)).usable:      # S5: as this view reads it
+        if not bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id), orchestrator.run_path(recipe_id)).usable:      # S5: as this view reads it
             return   # a file is missing or refused (D-0760): HOME says which, nothing is built or read; the data is checked again when the user chooses the recipe again (D-0768)
         try:
             keys = view_keys()
-            loaded = load_data_analysis_recipe(orchestrator.data_analysis_recipes_dir / f"{recipe_id}.yaml")
+            loaded = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id))
         except Exception:
             return   # the theater shows the error of reading the recipe or its data; nothing is opened from it
         signature = opening_signature(recipe_id, keys)

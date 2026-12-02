@@ -86,6 +86,9 @@ def server(input, output, session):
 
     # GATE-GAP-1: the gate version, published by recipe_gate_handlers (it checks the load gate when the user chooses a recipe or enters a user space, ADR-094, D-0768: no periodic check); active_cfg depends on it
     recipe_gate_version = reactive.Value(0)
+    # S6b: raised whenever this view starts or ends running a restored session on the app's kept copy of the recipe (`DataOrchestrator.set_recipe_run`): `active_cfg` and every reader of the
+    # recipe look again. The orchestrator holds the run; this value only says "it changed".
+    recipe_run_version = reactive.Value(0)
     # The recipe HOME is showing (or opening) in this session: written by the opening and by the selector, read by the gate follower so that a recipe
     # refused on the very first screen (the selector value has not reached the server yet) is still named in the "no longer passes its checks" notice.
     shown_recipe = reactive.Value(None)
@@ -94,12 +97,14 @@ def server(input, output, session):
     @reactive.Calc
     def active_cfg():
         recipe_gate_version()
+        recipe_run_version()
         # When the selector is hidden the deployment (or SPARMVET_DATA_ANALYSIS_RECIPE) names the data analysis recipe;
         # fall back to the data_analysis_recipe_id widget only when the selector is visible.
         data_analysis_recipe_id = recipe_choice(_safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         # issue #38 and GATE-GAP-1: none, or a recipe that is not usable (it failed the load gate): an empty stand-in; every
         # caller only reads `.raw_config` and renders its own "nothing to show" state (recipe_gate_handlers.usable_config)
-        return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, session_files=orchestrator.session_files(data_analysis_recipe_id))
+        return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, session_files=orchestrator.session_files(data_analysis_recipe_id),
+                             run=orchestrator.recipe_run(data_analysis_recipe_id))
 
     orchestrator = DataOrchestrator(
         data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
@@ -208,7 +213,12 @@ def server(input, output, session):
     # HOME follows the load gate: the check on a choice, the recipe selector and its notes (GATE-GAP-1)
     _define_recipe_gate_server(input, output, session, bootloader=bootloader, safe_input=_safe_input,
                                recipe_gate_version=recipe_gate_version, notification_log=notification_log, shown_recipe=shown_recipe,
-                               session_files_of=orchestrator.session_files)
+                               session_files_of=orchestrator.session_files, run_path_of=orchestrator.run_path)
+
+    # S6b: the banner that says the view runs on a session's kept copy of the recipe, and its button back to the recipe on disk
+    from app.handlers.recipe_run_handlers import define_server as _define_recipe_run_server
+    _define_recipe_run_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input,
+                              recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
 
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
     from app.handlers.home_theater import define_server as _define_home_theater_server
@@ -239,6 +249,7 @@ def server(input, output, session):
         recipe_gate_version=recipe_gate_version,
         shown_recipe=shown_recipe,
         audit_initials=audit_initials,
+        recipe_run_version=recipe_run_version,
     )
 
     # Pipeline Audit: the recipe's tier 2 steps and the audit steps that were added (requires t3_sandbox_enabled)

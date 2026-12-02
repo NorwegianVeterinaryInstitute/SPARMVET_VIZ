@@ -10,20 +10,19 @@ snapshot is only ever kept when the files read are exactly the files that hash n
 
 The same recipe version kept by two sessions is ONE file in the store (the content is the same, nothing session specific is inside it), deleted only when no session refers to it (D-0722).
 
-NOT here (not decided, S6 report): running a session on its snapshot. The recipe a view runs is still the file on disk; the plot slots of HOME are registered at start from the recipes on disk.
-The explicit act "update to the current recipe" is slice S7.
+Running a session on its snapshot is `app/modules/recipe_run.py` (S6b). The explicit act "update to the current recipe" is slice S7.
 
 PROVISIONAL (the builder's, the owner has not seen them): the file form (a JSON file `<hash>.recipe.json`), the field names of the record, every sentence.
 
-Pure: no Shiny. Consumed by: app/modules/session_manager.py (keeping a snapshot when a register notes a recipe), app/handlers/session_handlers.py (Restore).
+Pure: no Shiny. Consumed by: app/modules/session_manager.py (keeping a snapshot when a register notes a recipe), app/modules/recipe_run.py (reading it back to run a session on it).
 If deleted: a session cannot say what recipe it was saved on beyond a hash.
 """
 from __future__ import annotations
 
 # @deps
-# provides: class:RecipeSnapshot, class:SnapshotError, class:Difference, function:take, function:serialize, function:parse, function:keep, function:read_kept, function:verify_record, function:difference, function:difference_words, function:recipe_notice, constant:SNAPSHOT_SUFFIX
-# consumes: app/modules/cache_keys.py (load_data_analysis_recipe, fileset_hash_of), app/modules/data_store.py (put_bytes, path_of, sha256_of), app/modules/error_notice.py (notice)
-# consumed_by: app/modules/session_manager.py, app/handlers/session_handlers.py, app/tests/test_recipe_snapshot.py
+# provides: class:RecipeSnapshot, class:SnapshotError, class:Difference, function:take, function:serialize, function:parse, function:keep, function:read_kept, function:verify_record, function:difference, function:difference_words, constant:SNAPSHOT_SUFFIX
+# consumes: app/modules/cache_keys.py (load_data_analysis_recipe, fileset_hash_of), app/modules/data_store.py (put_bytes, path_of, sha256_of)
+# consumed_by: app/modules/session_manager.py, app/modules/recipe_run.py, app/tests/test_recipe_snapshot.py
 # doc: .claude/design/session_register.md#5c, .claude/knowledge/decision_ledger.md (D-0721, D-0722, D-0744)
 # @end_deps
 
@@ -36,7 +35,6 @@ from typing import Mapping
 
 from app.modules import data_store
 from app.modules.cache_keys import fileset_hash_of, load_data_analysis_recipe
-from app.modules.error_notice import notice
 
 SNAPSHOT_SUFFIX = data_store.RECIPE_SUFFIX
 FORMAT = 1
@@ -177,44 +175,3 @@ def difference_words(diff: Difference) -> str:
     if diff.removed:
         parts.append(f"removed: {_list(diff.removed)}")
     return "; ".join(parts)
-
-
-def _copy_present(store_root: Path, record: Mapping) -> bool:
-    try:
-        return data_store.path_of(store_root, record.get("store_path")).is_file()
-    except ValueError:
-        return False
-
-
-def recipe_notice(register: Mapping, saved_sha256: str, open_sha256: str, recipe_path: Path | None, store_root: Path) -> str | None:
-    """The one plain notice of a Restore about the recipe, or None when there is nothing to tell (`saved_sha256`, the recipe hash the restored save was made on, equals `open_sha256`, the
-    hash of the recipe the view runs: the recipe IS the one used, proved by the hash). Never refuses and never changes the view: the user decides with what is said.
-
-    With a kept copy that checks out, the files that differ are named; without one (the session was made before the app kept copies, or the copy is gone or changed) that is said instead,
-    with the reason. PROVISIONAL wording (D-0050: the sentence tells, it does not choose)."""
-    if not saved_sha256 or not open_sha256 or saved_sha256 == open_sha256:
-        return None
-    from app.modules import session_register as sr
-    record = next((r for r in register.get("recipe_snapshots") or [] if isinstance(r, Mapping) and r.get("sha256") == saved_sha256), None)
-    head = "This session was saved on another version of the recipe than the one open now, so its audit steps were made on a recipe that is not the one they are applied to now"
-    if record is None:
-        return notice(head + ". The app has no kept copy of that earlier version (the session was made before the app kept copies of recipes), so it cannot say what differs",
-                      "check the restored audit steps and the plots before you trust them, or ask the person who changed the recipe what was changed")
-    try:
-        if record.get("content_sha256") in sr.imported_without(register) and not _copy_present(store_root, record):
-            # S10: the session came in with a session zip, which carries the register but not the copy of the recipe
-            return notice(head + ". This session was imported from a session zip, and a session zip does not carry the copy of the recipe: the app has no copy of that earlier version, so it cannot say what differs",
-                          "check the restored audit steps and the plots before you trust them, or ask the person who made the session what the recipe was")
-        snapshot = read_kept(store_root, record)
-    except SnapshotError as exc:
-        return notice(head + f". The app's kept copy of that earlier version cannot be used: {exc}, so it cannot say what differs",
-                      "check the restored audit steps and the plots before you trust them, or ask the person who changed the recipe what was changed")
-    if recipe_path is None:
-        words = "the recipe on disk could not be compared here"
-    else:
-        try:
-            words = difference_words(difference(snapshot, recipe_path)) or "no file of the recipe differs in text, yet the two versions do not have the same hash"
-        except SnapshotError as exc:
-            words = f"the recipe on disk cannot be compared ({exc})"
-    return notice(head + f". The app kept the earlier version ({record.get('files')} file(s), kept {str(record.get('taken_at') or '')[:10]}); compared with the recipe on disk now, {words}",
-                  "check the restored audit steps and the plots before you trust them. Running the session on the earlier version is not available yet")

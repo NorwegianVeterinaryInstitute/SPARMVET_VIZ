@@ -215,7 +215,7 @@ def server(input, output, session):
                                recipe_gate_version=recipe_gate_version, notification_log=notification_log, shown_recipe=shown_recipe,
                                session_files_of=orchestrator.session_files, run_path_of=orchestrator.run_path)
 
-    # S6b: the banner that says the view runs on a session's kept copy of the recipe, and its button back to the recipe on disk
+    # S6b: the banner that says the view runs on a session's kept copy of the recipe
     from app.handlers.recipe_run_handlers import define_server as _define_recipe_run_server
     _define_recipe_run_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input,
                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)

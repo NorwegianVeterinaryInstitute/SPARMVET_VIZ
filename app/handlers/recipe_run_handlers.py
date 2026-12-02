@@ -7,7 +7,7 @@ consumed_by: app/src/server.py
 doc: .claude/design/session_register.md#9i, .claude/knowledge/decision_ledger.md (D-0721, D-0848)
 @end_deps
 
-While a restored session runs on its kept copy, HOME says so in plain words at the top: which recipe, how it differs from the recipe on disk (files and hashes), . There is NO button back to the recipe on disk (Eve 2026-12-02, D-0959): a restored session
+While a restored session runs on its kept copy, HOME says so in plain words at the top: which recipe, how it differs from the recipe on disk (files and hashes). There is NO button back to the recipe on disk (Eve 2026-12-02, D-0959): a restored session
 runs on its kept copy; an update act is deferred (D-0958). The banner mounts no control, so it is not on the list of `home_return.py`. It only reads (R1) and is an output of its own (R4). PROVISIONAL: every sentence; the style reuses the amber alert.
 """
 from __future__ import annotations

@@ -149,7 +149,7 @@ def run_banner_words(run: RecipeRun) -> str:
     return notice(
         f"This view runs on the app's kept copy of the recipe '{run.recipe_id}', not on the recipe on disk: the copy is the version this session was saved on "
         f"({run.files} file(s), kept {run.taken_at[:10] or 'on an unknown day'}, hash {run.sha256[:12]}). Compared with the recipe on disk now ({run.disk_sha256[:12] or 'not readable'}): {run.differs}",
-        "the figures and the tables follow the copy; an export from here names it. To run the recipe on disk instead, use the button here (the audit steps then run on that recipe, which they were not made on)")
+        "the figures and the tables follow the copy; an export from here names it")
 
 
 def run_record(run: RecipeRun | None, recipe_id: str, view_sha256: str) -> dict:

@@ -321,5 +321,7 @@ def test_the_banner_has_no_button_back_to_the_recipe_on_disk(monkeypatch):
         assert "Running on a kept copy of the recipe" in banner and "changed: x.yaml" in banner
         assert "Use the recipe on disk" not in banner and "recipe_run_back_to_disk" not in banner
         assert not hasattr(handlers, "BACK_BUTTON_ID") and "_back_to_disk" not in functions
+        for words in (banner, recipe_run.run_banner_words(run)):
+            assert "button" not in words.lower() and "recipe on disk instead" not in words.lower()
         assert view.recipe_run(DEMO) is not None and version.get() == 0 and trigger.get() == 0
     assert not notes

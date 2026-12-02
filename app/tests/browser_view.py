@@ -201,10 +201,15 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
     while True:
         button = page.locator("button[id^='place_add_']").first
         expect(button).to_be_enabled(timeout=15_000)
+        clicked_id = button.get_attribute("id")
         button.click()
         written += 1
         wait_shiny(page, 60_000)
         expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
+        # the notice is sent before the panel is drawn again: the button just pressed can still be on the page, and counting the buttons then takes it
+        # for a pending place (a second click, "written at 2 places" for a one-place step; the app ignores that second click, so the fault is the helper's).
+        # Wait until THAT button (its id holds the number of the Try and the place) is gone; what remains are the places still pending.
+        page.wait_for_function("(id) => !document.getElementById(id)", arg=clicked_id, timeout=30_000)
         if page.locator("button[id^='place_add_']").count() == 0:
             break
     if expected_places is not None:

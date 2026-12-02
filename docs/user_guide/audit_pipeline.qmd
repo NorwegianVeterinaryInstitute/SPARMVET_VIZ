@@ -98,6 +98,7 @@ In Audit mode, below the strip at the top of HOME, the panel **Path of the data*
 
 The map and the list show the same items. Each meaning is said once, in the legend above the list (the wording on screen may change):
 
+- **The grey tag after a joined table** (for example `= FastP + meta + ResFinder + ... + APEC (inner)`) lists the tables it is made of, in the order the recipe joins them. A kind in brackets, such as `(inner)`, marks a join that can remove rows of the table built so far; a left join has no mark because it keeps every row (a key that appears more than once on the right can still add rows, and the app does not count that). Hover or choose the table to read the numbered steps, with the kind and the keys of each join. If the app cannot read the join steps of a table, it shows only the set of tables and says that the order and the kinds are not shown.
 - **Square**: a table (a source file, T1, T2 or the Result data T3). **Circle**: a figure (the picture of a plot).
 - **Grey**: can be viewed, cannot be edited (a source file, a figure, a tier 2 that no plot reads).
 - **Teal**: an editable place. You can choose it, and the lineage can be followed from it.

@@ -330,23 +330,94 @@ def test_a_joined_table_has_a_made_of_tag_and_no_other_node_has_one(world):
     by = {n["id"]: n for n in data["nodes"]}
     anchor = lin.node("T1:ST22_Anchor")
     tag = by["T1:ST22_Anchor"]["made_of"]
-    assert tag.startswith("= ") and tag.endswith(" + meta") and len(anchor.made_of) >= 1
+    assert tag.startswith("= ") and len(anchor.made_of) >= 1
     assert all(name in tag for name in anchor.made_of)
-    assert any(line == f"Made of: {tag[2:]}." for line in by["T1:ST22_Anchor"]["detail"])
+    assert "Made of, in order:" in by["T1:ST22_Anchor"]["detail"]
     for n in data["nodes"]:
         if n["table_kind"] != "joined":
             assert n["made_of"] == "", "only a joined table says what it is made of"
     assert by["T1:ResFinder"]["made_of"] == "" and by["T3:amr_heatmap"]["made_of"] == ""
 
 
-def test_made_of_tag_edge_cases():
+def test_the_tag_follows_the_real_join_order_and_marks_the_inner_join(world):
+    """ST22_Anchor joins the metadata SECOND and APEC LAST as an inner join (the defect of 2026-12-02: the tag put meta last and hid the inner join)."""
+    lin, data = world
+    by = {n["id"]: n for n in data["nodes"]}
+    tag = by["T1:ST22_Anchor"]["made_of"]
+    parts = tag[2:].split(" + ")
+    assert parts[0] == "FastP" and parts[1] == "meta" and parts[-1].endswith(" (inner)") and "APEC" in parts[-1]
+    assert [p for p in parts if "(" in p] == [parts[-1]], "only the inner join is marked: the left joins carry no mark"
+    assert tag.count("(") == 1
+    detail = by["T1:ST22_Anchor"]["detail"]
+    steps = [ln for ln in detail if ln[:2] in {f"{k}." for k in range(1, 10)}]
+    assert steps[0].startswith("1. FastP (base table)") and steps[1].startswith("2. left join with the metadata on sample_id")
+    assert steps[-1].startswith("6. inner join with") and "VF_gene" in steps[-1] and "keeps only the rows found in both" in steps[-1]
+    assert any("appears more than once on the right adds rows" in ln for ln in detail)
+    anchor = lin.node("T1:ST22_Anchor")
+    assert [j.number for j in anchor.joins] == sorted(j.number for j in anchor.joins) and [j.how for j in anchor.joins] == ["left"] * 4 + ["inner"]
+
+
+def _node(**kw):
     from utils.lineage_data import LineageNode
+    base = dict(id="x", kind="T1", tier=1, name="x", table_kind="joined", what="", ui_label="", description="", choosable=True, not_choosable_reason="", brings_metadata=False,
+                n_steps=0, columns=None, columns_note="", shown="X")
+    base.update(kw)
+    return LineageNode(**base)
+
+
+def test_made_of_tag_marks_every_kind_that_can_change_rows_and_no_left_join():
     from app.modules.lineage_view import made_of_tag
-    base = dict(id="x", kind="T1", tier=1, name="x", table_kind="joined", what="", ui_label="", description="", choosable=True, not_choosable_reason="", n_steps=0, columns=None, columns_note="", shown="X")
-    assert made_of_tag(LineageNode(brings_metadata=False, made_of=("A", "B"), **base)) == "= A + B"
-    assert made_of_tag(LineageNode(brings_metadata=True, made_of=("A",), **base)) == "= A + meta"
-    assert made_of_tag(LineageNode(brings_metadata=True, made_of=(), **base)) == "= meta"
-    assert made_of_tag(LineageNode(brings_metadata=False, made_of=(), **base)) == ""
+    from utils.lineage_data import JoinStep
+    def tag(*hows):
+        return made_of_tag(_node(join_base="A", joins=tuple(JoinStep(k + 1, h, "B%d" % k, False, (("id",), ("id",))) for k, h in enumerate(hows))))
+    assert tag("left", "left", "left") == "= A + B0 + B1 + B2", "a left-only chain has no mark"
+    assert tag("left", "asof") == "= A + B0 + B1", "an as-of join keeps every row: no mark"
+    for how in ("inner", "semi", "anti", "right", "full", "cross", "conditions"):
+        assert tag("left", how) == f"= A + B0 + B1 ({how})", how
+    assert tag("full", "left") == "= A + B0 (full) + B1"
+    assert "\n" not in tag("inner", "full")
+
+
+def test_a_joined_table_with_no_readable_join_step_shows_the_set_and_says_so():
+    from app.modules.lineage_view import made_of_lines, made_of_tag
+    node = _node(made_of=("A", "B"), brings_metadata=True)
+    assert made_of_tag(node) == "= A + B + meta"
+    lines = made_of_lines(node)
+    assert lines[0] == "Made of: A + B + meta." and "order and the kind of the joins are not shown" in lines[1]
+    assert made_of_tag(_node(brings_metadata=True)) == "= meta" and made_of_tag(_node()) == "" and made_of_lines(_node()) == []
+
+
+def test_the_join_steps_are_read_from_the_recipe_and_an_unreadable_one_gives_only_the_set():
+    import copy
+    from utils.lineage_data import _joins_of
+    steps = [{"action": "polars_join", "right_ingredient": "B", "on": ["id"]}, {"action": "polars_filter"}, {"action": "polars_join", "right_ingredient": "C", "how": "inner", "left_on": "a", "right_on": "b"}]
+    got = _joins_of(steps, lambda t: t.upper() + "!")
+    assert [(j.number, j.how, j.right, j.keys) for j in got] == [(1, "left", "B!", (("id",), ("id",))), (3, "inner", "C!", (("a",), ("b",)))]
+    bad = copy.deepcopy(steps)
+    del bad[2]["right_ingredient"]
+    assert _joins_of(bad, str) == () and _joins_of([{"action": "polars_filter"}], str) == ()
+
+
+def test_equal_display_names_keep_their_id_in_brackets_in_the_tag():
+    import copy
+    from utils.lineage_data import lineage_of as lof
+    from utils import recipe_tiers
+    raw = copy.deepcopy(load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml").raw)
+    for name in ("ResFinder", "MLST"):
+        recipe_tiers.collection_body(raw, name)["ui_label"] = "Same name"
+    tag = made_of_tag_of(lof(raw, None).node("T1:ST22_Anchor"))
+    assert "Same name (ResFinder)" in tag and "Same name (MLST)" in tag, tag
+
+
+def made_of_tag_of(node):
+    from app.modules.lineage_view import made_of_tag
+    return made_of_tag(node)
+
+
+def test_the_tag_in_the_list_line_dot_and_text_area_is_one_text(world):
+    _lin, data = world
+    n = {x["id"]: x for x in data["nodes"]}["T1:ST22_Anchor"]
+    assert n["made_of"] and n["detail"].count("Made of, in order:") == 1 and n["line"] == "ST22 Anchor: Table, T1 [+ meta]"
 
 
 # ---------------------------------------------------------------- the source files and the figures: viewable, never a place (Eve, 2026-12-01; wording PROVISIONAL)

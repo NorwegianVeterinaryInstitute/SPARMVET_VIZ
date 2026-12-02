@@ -35,7 +35,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from utils import display_names
-from utils.lineage_data import Lineage, LineageNode
+from utils.lineage_data import ASOF, CONDITIONS, KEEPS_EVERY_ROW, Lineage, LineageNode
 
 DX = 78          # pixels between two levels
 DY = 17          # pixels between two dots of one level
@@ -55,10 +55,54 @@ def line_text(node: LineageNode) -> str:
 
 
 def made_of_tag(node: LineageNode) -> str:
-    """The short tag of what a joined table is made of: "= A + B + meta" ("" for any other node). The names are the shown names of the tables it joins, in the order of its arrows;
-    "meta" when it takes the metadata in. A joined table that joins nothing but the metadata is "= meta". PROVISIONAL words (D-0813, "would be nice")."""
+    """The short tag of what a joined table is made of ("" for any other node), one line.
+
+    With the join steps of its tier 1 read (`node.joins`): "= <base> + <next> + ...", the tables in the order the steps join them, the base being the table the first join starts from; a join
+    that can remove rows of the table so far carries its kind in brackets ("+ APEC (inner)"). A left join (and an as-of join, which keeps every left row) carries no mark: it never removes a
+    row of the table so far, and the text area says so; it can still ADD rows when a key repeats on its right, which the tag does not say (the text area does). Without readable join
+    steps: the set of the ingredients as written, "= A + B + meta", which says nothing about order or kind (the text area says so). A joined table that joins nothing but the metadata is "= meta".
+    PROVISIONAL words (D-0813; Eve, 2026-12-02, "c+d")."""
+    if node.joins:
+        return "= " + " + ".join([node.join_base] + [j.right + (f" ({j.how})" if j.how not in KEEPS_EVERY_ROW else "") for j in node.joins])
     parts = list(node.made_of) + (["meta"] if node.brings_metadata else [])
     return "= " + " + ".join(parts) if parts else ""
+
+
+_HOW_WORDS = {      # what a join of this kind does to the rows of the table so far (plain words, PROVISIONAL)
+    "left": "keeps every row of the table so far",
+    "inner": "keeps only the rows found in both",
+    "semi": "keeps only the rows that have a match, and adds no column",
+    "anti": "keeps only the rows that have no match",
+    "right": "keeps every row of {right}; rows of the table so far with no match are removed",
+    "full": "keeps every row of both; the rows with no match get empty values",
+    "cross": "pairs every row with every row of {right}",
+    ASOF: "matches each row with the nearest row of {right}; keeps every row of the table so far",
+    CONDITIONS: "keeps only the pairs of rows that meet the condition",
+}
+
+
+def _keys_words(keys: Tuple[Tuple[str, ...], Tuple[str, ...]]) -> str:
+    left, right = keys
+    if not left and not right:
+        return ""
+    return f" on {', '.join(left)}" if left == right else f" on {', '.join(left)} (table so far) = {', '.join(right)} (right)"
+
+
+def made_of_lines(node: LineageNode) -> List[str]:
+    """The lines of "Made of" in the text area of a joined table ([] for any other node): numbered steps in join order with the kind and the keys of each, and one line on repeated keys;
+    or, when the join steps could not be read, the set and a sentence saying that no order or kind is shown. The view counts nothing: it never says that rows were removed or added. PROVISIONAL words."""
+    if not made_of_tag(node):
+        return []
+    if not node.joins:
+        return [f"Made of: {made_of_tag(node)[2:]}.",
+                "The order and the kind of the joins are not shown: the tier 1 of this table has no join step the app can read, so only the set of tables is known."]
+    lines = ["Made of, in order:", f"1. {node.join_base} (base table)."]
+    for k, j in enumerate(node.joins, start=2):
+        right = "the metadata" if j.right_is_meta else j.right
+        how = _HOW_WORDS.get(j.how, "")
+        lines.append(f"{k}. {j.how} join with {right}{_keys_words(j.keys)}" + (f": {how.format(right=right)}." if how else "."))
+    lines.append("A left join never removes a row of the table so far, so the tag does not mark it; a key that appears more than once on the right adds rows. The view does not count either.")
+    return lines
 
 
 SOURCE_TAG = "source file, read-only"
@@ -246,8 +290,7 @@ def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> Li
         """A node in a path: the shown name, with "(T2)" for a tier 2 (the table's tier 1 and tier 2 have the same name)."""
         n = names[i]
         return f"{n.shown} (T2)" if n.kind == "T2" else n.shown
-    if made_of_tag(node):
-        lines.append(f"Made of: {made_of_tag(node)[2:]}.")
+    lines.extend(made_of_lines(node))
     lines.append(f"Id in the recipe: {node.name}")
     if node.columns is not None:
         lines.append(f"{len(node.columns)} columns at this place (the engine's plan).")

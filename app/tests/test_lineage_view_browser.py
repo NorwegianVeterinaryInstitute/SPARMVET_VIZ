@@ -250,7 +250,7 @@ def test_a_step_at_a_result_table_no_plot_reads(ready: Page):
     add_to_pipeline(page, "check the table of the quality metrics", expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("No plot is built from there", timeout=10_000)
     expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at Quality metrics: Table, T1")
-    expect(_line(page, "T1:Quality_metrics").locator(".spv-lin-mark")).to_contain_text("audit step", timeout=10_000)
+    expect(_line(page, "T1:Quality_metrics").locator(".spv-lin-mark")).to_have_text("*", timeout=10_000)
     assert "*" in (_dot(page, "T1:Quality_metrics").evaluate("e => e.nextSibling.textContent"))
     # the step shows in the audit panel of another plot too, and its bin removes it and its mark
     show_plot(page, "qc_reads_horizontal_barplot")
@@ -335,15 +335,52 @@ def test_the_line_chosen_is_bold_teal_on_the_amber_tint_and_what_is_built_has_ne
     swatch = _style(_line(page, "T1:ResFinder").locator(".spv-lin-swatch"), ["borderTopWidth", "borderTopColor"])
     assert swatch["borderTopWidth"] == "4px" and swatch["borderTopColor"] == "rgb(26, 26, 26)", "the dot beside the chosen line is dark and bold too"
     built_line = _line(page, "T3:amr_heatmap").locator(".spv-lin-swatch")
-    assert _style(built_line, ["borderTopWidth", "borderTopColor"]) == {"borderTopWidth": "3px", "borderTopColor": "rgb(52, 91, 235)"}
+    assert _style(built_line, ["borderTopWidth", "borderTopColor"]) == {"borderTopWidth": "3px", "borderTopColor": "rgb(255, 193, 7)"}
     chosen = _style(_dot(page, "T1:ResFinder"), ["strokeWidth", "stroke"])
     built_dots = page.locator("#lineage_root .spv-lin-dot.built")
     assert built_dots.count() >= 5
     for d in built_dots.all():
         s = _style(d, ["strokeWidth", "stroke"])
         assert chosen["strokeWidth"] == "5px" and s["strokeWidth"] == "4px", "what is built from the place is nearly as thick as the place"
-        assert s["stroke"] == "rgb(52, 91, 235)" and s["stroke"] != chosen["stroke"], "and stays apart from it by its colour"
+        assert s["stroke"] == "rgb(255, 193, 7)" and s["stroke"] != chosen["stroke"], "and stays apart from it by its colour (the amber of the palette)"
     _clear_choice(page)
+
+
+@NEEDS_AUDIT
+def test_hover_gets_the_focus_outline(ready: Page):
+    page = ready
+    _open_panel(page)
+    _clear_choice(page)
+    line, dot = _line(page, "T1:ResFinder"), _dot(page, "T1:ResFinder")
+    assert _style(dot, ["outlineStyle"])["outlineStyle"] == "none" and _style(line, ["outlineStyle"])["outlineStyle"] == "none"
+    dot.hover()
+    d = _style(dot, ["outlineStyle", "outlineWidth", "outlineColor", "fill", "strokeWidth"])
+    assert (d["outlineStyle"], d["outlineWidth"], d["outlineColor"]) == ("solid", "2px", "rgb(52, 91, 235)"), "hover on a dot shows the blue outline"
+    line.hover()
+    ln = _style(line, ["outlineStyle", "outlineWidth", "outlineColor"])
+    assert (ln["outlineStyle"], ln["outlineWidth"], ln["outlineColor"]) == ("solid", "2px", "rgb(52, 91, 235)"), "hover on a list line shows it too"
+    page.mouse.move(0, 0)
+    assert _style(line, ["outlineStyle"])["outlineStyle"] == "none", "and it goes when the mouse leaves"
+
+
+@NEEDS_AUDIT
+def test_hover_changes_no_colour_and_what_is_built_is_yellow(ready: Page):
+    page = ready
+    _open_panel(page)
+    _clear_choice(page)
+    line, dot = _line(page, "T1:ResFinder"), _dot(page, "T1:ResFinder")
+    before = (_style(line, ["backgroundColor", "borderTopColor"]), _style(dot, ["stroke", "strokeWidth"]))
+    line.hover()
+    dot.dispatch_event("mouseenter")
+    assert (_style(line, ["backgroundColor", "borderTopColor"]), _style(dot, ["stroke", "strokeWidth"])) == before, "a hover changes no colour"
+    assert page.locator("#lineage_root .spv-lin-dot.hot, #lineage_root .spv-lin-line.hot, #lineage_root .spv-lin-dot.built-hint").count() == 0
+    line.click()
+    _wait_shiny(page)
+    built = _line(page, "T3:amr_heatmap")
+    assert _style(built, ["backgroundColor"])["backgroundColor"] == "rgb(255, 243, 205)", "built from the selection: the amber tint on the list line"
+    _clear_choice(page)
+    dot.dispatch_event("mouseleave")
+    page.mouse.move(0, 0)
 
 
 @NEEDS_AUDIT
@@ -372,7 +409,7 @@ def test_legend_joined_tag_and_the_viewable_nodes(ready: Page):
     _open_panel(page)
     _clear_choice(page)
     legend = page.locator("#lineage_root .spv-lin-legend").inner_text()
-    for word in ("square: a table", "circle: a plot", "grey:", "green:", "black:", "red:"):
+    for word in ("square: a table", "circle: a figure", "grey:", "teal:", "red:", "black:", "yellow:", "*: holds an audit step"):
         assert word in legend, (word, legend)
     tag = page.locator("#lineage_root .spv-lin-madeof")
     assert tag.count() >= 1 and tag.first.inner_text().startswith("= "), "a joined table says what it is made of"
@@ -381,8 +418,10 @@ def test_legend_joined_tag_and_the_viewable_nodes(ready: Page):
     assert _style(src, ["fill"])["fill"] == "rgb(108, 117, 125)" and _style(fig, ["fill"])["fill"] == "rgb(108, 117, 125)"
     assert _style(_dot(page, "T1:ResFinder"), ["fill"])["fill"] == "rgb(16, 163, 149)", "a place is green (the teal of the palette)"
     assert src.evaluate("e => e.tagName") == "rect" and fig.evaluate("e => e.tagName") == "circle" and _dot(page, "T3:amr_heatmap").evaluate("e => e.tagName") == "rect"
-    expect(_line(page, "DS:ResFinder")).to_contain_text("source file, read-only")
-    expect(_line(page, "FIG:amr_heatmap")).to_contain_text("figure, read-only")
+    for node in ("DS:ResFinder", "FIG:amr_heatmap"):                    # the meaning is in the legend once: the line holds the words for a screen reader only
+        sr = _line(page, node).locator(".spv-lin-sr")
+        assert sr.count() == 1 and sr.evaluate("e => e.getBoundingClientRect().width") <= 1, "visually hidden"
+        assert page.locator("#lineage_root .spv-lin-tag.viewonly").count() == 0
     for node in ("DS:ResFinder", "FIG:amr_heatmap"):
         _dot(page, node).dispatch_event("click")                         # the dot may lie beyond the visible part of the map (the map is moved by dragging)
         _line(page, node).click()
@@ -497,6 +536,7 @@ def test_the_parts_can_be_resized_the_choice_is_kept_and_a_double_click_resets(r
         page.keyboard.press("ArrowDown")
     t1 = page.locator("#lineage_root .spv-lin-text").bounding_box()["height"]
     assert t1 > t0 + 40, (t0, t1)
+    ht.scroll_into_view_if_needed()          # the text area grew: its handle moved down (the legend is longer), a drag needs it inside the window
     tb = ht.bounding_box()
     page.mouse.move(tb["x"] + tb["width"] / 2, tb["y"] + tb["height"] / 2)
     page.mouse.down(); page.mouse.move(tb["x"] + tb["width"] / 2, tb["y"] + tb["height"] / 2 - 40, steps=6); page.mouse.up()

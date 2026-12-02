@@ -162,6 +162,26 @@ def wait_preview_rows_below(page: Page, n: int, timeout: int = 20_000) -> None:
                     const m = t.match(/(?:of )?(\d+) rows?\b/); return !!m && +m[1] < n; }""", arg=n, timeout=timeout)
 
 
+def give_a_value(page: Page) -> None:
+    """Give the value box of the add-row form a value (D-0915: the number boxes start empty, so "+ Add" adds nothing without one). A list of the column values: its first value is picked; a number box: the first value of the column in the preview."""
+    page.wait_for_function("() => document.getElementById('fb_value') !== null", timeout=15_000)
+    if page.evaluate("() => !!document.getElementById('fb_value').selectize"):
+        page.wait_for_function("() => Object.keys(document.getElementById('fb_value').selectize.options).length > 0", timeout=15_000)
+        page.evaluate("() => { const s = document.getElementById('fb_value').selectize; s.addItem(Object.keys(s.options)[0]); }")
+    else:
+        # a number that exists in the column (the first cell under its header in the preview), so that "not equal" removes rows
+        cell = page.evaluate("""() => {
+            const col = document.getElementById('fb_col').value;
+            const ths = Array.from(document.querySelectorAll('#home_data_preview thead th'));
+            const i = ths.findIndex(t => t.innerText.trim() === col);
+            const td = document.querySelector('#home_data_preview tbody tr') && document.querySelector('#home_data_preview tbody tr').children[i];
+            return i >= 0 && td ? td.innerText.trim() : '1';
+        }""")
+        page.locator("#fb_value").fill(cell)
+        page.wait_for_timeout(200)
+    wait_shiny(page)
+
+
 # -- the one way to create an audit step (FLOW-3): stage a condition or a drop, Try, (mark), reason, Add to audit pipeline ----------------------------------
 ADD_NOTICE = "Step added to the audit pipeline at"
 
@@ -201,10 +221,15 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
     while True:
         button = page.locator("button[id^='place_add_']").first
         expect(button).to_be_enabled(timeout=15_000)
+        clicked_id = button.get_attribute("id")
         button.click()
         written += 1
         wait_shiny(page, 60_000)
         expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
+        # the notice is sent before the panel is drawn again: the button just pressed can still be on the page, and counting the buttons then takes it
+        # for a pending place (a second click, "written at 2 places" for a one-place step; the app ignores that second click, so the fault is the helper's).
+        # Wait until THAT button (its id holds the number of the Try and the place) is gone; what remains are the places still pending.
+        page.wait_for_function("(id) => !document.getElementById(id)", arg=clicked_id, timeout=30_000)
         if page.locator("button[id^='place_add_']").count() == 0:
             break
     if expected_places is not None:

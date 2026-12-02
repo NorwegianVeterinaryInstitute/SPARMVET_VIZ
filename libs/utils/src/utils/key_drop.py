@@ -46,11 +46,14 @@ from typing import Any, List, Optional, Sequence, Tuple
 from utils import recipe_tiers
 from utils.declared_plans import declared_plan_book
 from utils.lineage_records import (
-    CLASH_NO_LONGER, Consequence, DropFacts, JOIN_NOT_YET_FOLLOWED, KeyNeed, PLAN_FAILED, PLOT_USES_COLUMN, STEP_NOT_READ, STEP_NAMES_COLUMN)
+    BUILD_FAILS, CLASH_NO_LONGER, Consequence, DropFacts, JOIN_NOT_YET_FOLLOWED, KeyNeed, PLAN_FAILED, PLOT_USES_COLUMN, STEP_NOT_READ, STEP_NAMES_COLUMN)
 from utils.lineage_sentences import join_phrase
 from utils.lineage_walk import LineageIndex
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
+
+
+LATER_USE_CODES = (STEP_NAMES_COLUMN, PLOT_USES_COLUMN, BUILD_FAILS)     # what the walk reads downstream of a drop that makes it a refusal at Try (D-0782 point b)
 
 
 class DropGate:
@@ -98,6 +101,27 @@ class DropGate:
             return key_drop_sentence(found)
         unsure = [(f, self._index.drop_consequences(place, f.column) if self._index is not None else [], self.ways_out(place, f.column)) for f in every if f.uncertain]
         return key_drop_unfollowed_sentence(unsure) if unsure else None
+
+    def later_use_problem(self, place: str, columns: Any) -> Optional[str]:
+        """D-0782 point b (built for NEW audit steps, at Try): None, or the plain sentence that says why the drop is refused because a LATER step or a plot reads the column: a step the walk reads
+        that names it (a rename, a drop, a select, a cast, a group column) or a plot that draws it. The join that needs it as a key and the column the app cannot follow have their own sentences
+        (`problem`, asked first); a column that is followed to the end and that nothing later reads is not refused here (the app then shows a warning, never a silence: `audit_try.DROP_WARNING`).
+        Only what the walk READS counts: a formula that uses the column inside a step is never read (D-0356), so the app cannot know it; that is what the warning says. PROVISIONAL wording.
+        This is NOT part of `problem`: a step already written (a restored session, a recipe's own steps, D-0371) is never judged again by it."""
+        if self._index is None or not isinstance(columns, list):
+            return None
+        said: List[str] = []
+        for column in (c for c in columns if isinstance(c, str)):
+            facts = self.facts(place, column)
+            if facts is None or facts.refused or facts.uncertain:
+                continue
+            read = [c for c in self._index.drop_consequences(place, column) if c.code in LATER_USE_CODES]
+            if read:
+                said.append(f"the column {column!r} at {place}: " + "; ".join(dict.fromkeys(_consequence_sentence(c) for c in read)))
+        if not said:
+            return None
+        return ("Cannot drop " + " and ".join(said) + ". A column that a later step or a plot reads cannot be dropped through the audit: the step or the plot would fail or draw something else. "
+                "Choose another place, after the step and the plot that read it, or drop it in the recipe itself.")
 
     def ways_out(self, place: str, column: str) -> Tuple[Tuple[str, str], ...]:
         """The ONLY places the app can show that a drop works (D-0460, D-0450; PROVISIONAL): the own tables of plots built from `place`, `(place, the name of the column there)`. Nothing is

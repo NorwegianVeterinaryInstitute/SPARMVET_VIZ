@@ -25,15 +25,17 @@ from __future__ import annotations
 # @end_deps
 
 from shiny import reactive, render, ui
+from shiny.types import SilentException
 
 from utils.fix_text import fix_label
 from utils.recipe_graph import RecipeGraphError, build_graph
 from utils import display_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
-from app.modules.audit_add import decisions, removal_notice, verified_card_line
+from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
 from app.modules.audit_log_use import record_removed
-from app.modules.audit_tiers import recipe_lines, tier_title, tiers_of
+from app.modules.timestamps import sort_key
+from app.modules.audit_tiers import recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from app.modules.audit_places import nodes_reaching_node, place_line, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
@@ -144,9 +146,9 @@ def plot_target_dataset(raw_config: dict, p_id: str) -> str | None:
     return top_plot.get("target_dataset") if top_plot else None
 
 
-def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict):
+def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict, open_tiers=None):
     """The right panel of Audit mode per tier (D-0779; HOME-PLACE-ACCORDION-1): one accordion panel for each tier of the item shown, holding the recipe's own steps of that tier (violet) and, after them, the
-    audit steps written at that tier (the yellow cards, each with its place and its bin). With no item shown (no tier) the cards are listed as they were. Every tier is open when the panel is drawn."""
+    audit steps written at that tier (the yellow cards, each with its place and its bin). With no item shown (no tier) the cards are listed as they were. A tier is open when it is new in this draw; one the user folded stays folded (`open_tiers(shown)`: the panels to draw open, `audit_tiers.tiers_open`; None = all open)."""
     shown = tuple(tiers) if tiers else tuple(t for t in ("T1", "T2", "T3") if cards_by_tier.get(t))
     if not shown:
         return ui.span()
@@ -158,8 +160,9 @@ def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict):
         if not lines:
             body.append(ui.div("The recipe writes no steps of its own here." if tier != "T2" else "The recipe writes no tier 2 steps: this table is the same as its tier 1.", class_="text-muted spv-text-sm"))
         body.extend(cards)
-        panels.append(ui.accordion_panel(tier_title(tier, len(lines), len(cards)), *body, value=f"audit_tier_{tier}"))
-    return ui.accordion(*panels, id="audit_tier_accordion", open=[f"audit_tier_{t}" for t in shown], multiple=True, class_="spv-audit-tiers")
+        panels.append(ui.accordion_panel(tier_title(tier, len(lines), len(cards)), *body, value=tier_value(tier)))
+    opened = open_tiers(shown) if open_tiers is not None else [tier_value(t) for t in shown]
+    return ui.accordion(*panels, id="audit_tier_accordion", open=opened, multiple=True, class_="spv-audit-tiers")
 
 
 def define_server(input, output, session, *,
@@ -177,6 +180,25 @@ def define_server(input, output, session, *,
     )
 
     _graph_memo: dict = {}
+    _tiers_drawn: dict = {"existing": None}     # the tier panels of the last draw (plain memory of the render, nothing reads it reactively)
+
+    def _user_open_tiers():
+        """The tier panels the page says are open, or None when it has not said yet. Read isolated: the answer is only kept, so a click on a tier must not draw the panel again (R4). An empty
+        selection is an answer (the user folded every tier)."""
+        with reactive.isolate():
+            try:
+                value = input.audit_tier_accordion()
+            except SilentException:
+                return None
+        if value is None:
+            return []
+        return [value] if isinstance(value, str) else list(value)
+
+    def _open_tiers(shown):
+        """The tier panels to draw open now: what the user did to a tier stays (D-0502, as for the left panel); a new tier opens."""
+        opened = tiers_open(tuple(shown), _tiers_drawn["existing"], _user_open_tiers())
+        _tiers_drawn["existing"] = [tier_value(t) for t in shown]
+        return opened
 
     def _graph_of_open_recipe():
         """The recipe graph of the open recipe, kept while the recipe is the same object; None when it cannot be drawn (the card then says nothing of the place's reach)."""
@@ -281,7 +303,7 @@ def define_server(input, output, session, *,
         else:
             committed_here = []
 
-        all_nodes = sorted(committed_here, key=lambda n: n.get("created_at", ""))
+        all_nodes = sorted(committed_here, key=lambda n: sort_key(n.get("created_at", "")))
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
@@ -298,7 +320,7 @@ def define_server(input, output, session, *,
             return ui.div(
                 ui.h6(f"My Adjustments — {plot_name}"),
                 ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;"),
-                _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, {}),
+                _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, {}, _open_tiers),
                 class_="spv-audit-mine",
             )
 
@@ -337,12 +359,18 @@ def define_server(input, output, session, *,
             verified_text = verified_card_line(node)
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
             reason_line = ui.div(f"Reason: {reason}", class_="spv-audit-reason") if reason else ui.span()
+            note_text = note_line(node)
+            note_div = ui.div(note_text, class_="spv-audit-reason") if note_text else ui.span()
 
             id_suffix = _delete_suffix(node)
             decision = coverage.get(str(nid))
             partial_line = ui.div(f"Written at {len(decision['written'])} of {len(decision['intended'])} places of this decision; not at: "
                                   f"{', '.join(place_line(p, active_cfg().raw_config) for p in decision['not_written'])}.", class_="spv-audit-partial", role="status") \
                 if decision and decision["partial"] else ui.span()
+
+            several = several_places_line(decision["written"], lambda p: place_line(p, active_cfg().raw_config)) if decision else None
+            several_div = ui.div(several, class_="spv-audit-partial", role="status") if several else ui.span()
+            bin_title = (several or "Remove this audit step at this place only (the other places of the decision keep it until you remove it there)")
 
             tier_of_card = (node.get("place") or "T1:")[:2]
             cards_by_tier.setdefault(tier_of_card if tier_of_card in cards_by_tier else "T1", []).append(
@@ -352,7 +380,7 @@ def define_server(input, output, session, *,
                         ui.input_action_button(
                             f"t3_delete_{id_suffix}", "🗑",
                             class_="btn btn-sm btn-link p-0 ms-auto text-danger",
-                            title="Remove this audit step at this place only (the other places of the decision keep it until you remove it there)",
+                            title=bin_title,
                         ),
                         class_="spv-audit-header-row",
                     ),
@@ -360,6 +388,7 @@ def define_server(input, output, session, *,
                     place_banner,
                     verified_line,
                     partial_line,
+                    several_div,
                     ui.div(
                         summary,
                         class_="spv-text-sm mt-1",
@@ -371,12 +400,13 @@ def define_server(input, output, session, *,
                         ),
                     ),
                     reason_line,
+                    note_div,
                     class_="audit-node-tier3",
                     style=base_style,
                 )
             )
 
-        return ui.div(adj_header, _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, cards_by_tier), class_="spv-audit-mine")
+        return ui.div(adj_header, _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, cards_by_tier, _open_tiers), class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
     # Delete-step handler: removal of an added step, from every place it was written at

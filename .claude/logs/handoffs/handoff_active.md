@@ -2,6 +2,7 @@
 
 ## OPEN STATE 2026-12-01 night — PARKED for Eve's updates (scribe; read this block first)
 
+**2026-12-02 update (scribe):** `task/audit-followups` is MERGED into `dev` as 9f1e0475 (branch tip a448f374). Running now: `task/tests-batch` in review; `task/source-try-refusal` being built.
 **Where things stand.** Eve stops all sessions for updates. `dev` head e84bfcc6 (the scribe's record commit is MADE: e84bfcc6). Fall-back tag `demo-1-minimum` (7d8c361f, local, not pushed). Demo: Tuesday 2026-12-08. HOME and GALLERY only; BLUEPRINT and TEST_LAB are on hold (D-0896, D-0848).
 
 **Read next:** the coordinator note `tmpAI/coordinator/progress_2026-12-01.md` (not in git) and `FOR_EVE/QUESTIONS.md` (cleaned: 7 open questions, none blocking; deferred list; answered index).
@@ -49,6 +50,7 @@ Note: a builder's stray background test script may have been left (`/tmp/claude-
 - LOST QUESTIONS, RECOVERED (the cleanup of commit e84bfcc6 had removed them; texts from git): Q-050 d = map colours, ANSWERED D-0898 (refined D-0916, D-0925, D-0926); Q-050 f = range line, principle D-0915, the cause and fix OPEN as task RANGE-LINE-CAUSE-1 (merged 28df5dd1); N-1 = D-0877 (answered); N-6 = D-0895 and D-0892 (answered); N-2 to N-5 = questions 13 to 16 in `FOR_EVE/QUESTIONS.md` (open, non-blocking). Listed in the answered index of that file.
 - SESSION S3 (branch `task/session-s3`, cdd9543b, not merged): open questions 10 (growth warning limits and words), 11 (Restore and Delete per audit), 12 (lookup through the index), in `FOR_EVE/QUESTIONS.md`; none blocks the demo.
 - WAITS FOR EVE, sessions S9, S10 and D5 (branches `task/session-s9` 066eebf4, `task/session-s10` 5378ce2c, `task/session-d5` 5e0092a7, none merged): questions 22 to 25 (zip contents, id log at deletion, finding old id logs, old id log names) do not block the demo; questions 26 to 29 (the metadata update) BLOCK SLICE S7 and the S7 part of D5 (e). D5 (b) refused by D-0712; D5 (c) answered by S5 (D-0720); D5 (d) built by S1 (answered index of `FOR_EVE/QUESTIONS.md`).
+- WAITS FOR EVE, 2026-12-02: question 30 in `FOR_EVE/QUESTIONS.md` (wording of an empty text in the Filters dialog, HOME-MISSING-WORDS-1, D-0865; branch `task/filter-dialog-words` 1832a6f5, not merged; does not block the demo).
 - OPEN, NOT A QUESTION: the docstring of `compute_optimisation_layer` (`libs/viz_factory/src/viz_factory/plot_config_resolver.py:445-446`) still says "same logic as the legacy _auto_adjust_axis_labels()", though the builder reported it fixed. A code fix for a builder.
 - RECORDS UPDATED today by the scribe: `.claude/design/plot_config_cascade.md`, `.claude/rules/rules_viz_factory.md` (section 4 axis rule, default titles marked not merged), `.claude/design/current_limits.md` (title line, not merged), `.claude/tasks/tasks.md` (Lanes R, G, H).
 

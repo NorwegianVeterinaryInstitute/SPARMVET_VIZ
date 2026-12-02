@@ -14,11 +14,15 @@ MUTATION (seen failing, then restored): `step_bar_ui` reads the staged rows (the
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from shiny import reactive, render
 
 import app.handlers.step_bar_handlers as step_bar_handlers
 from app.modules.audit_try import KIND_DROP, KIND_FILTER
 from app.modules.step_bar import (CONDITION_HINT, NEEDS_CONDITION, NEEDS_DESELECTED, NEEDS_PLACE_FOR_DROP, STEP_BAR_LABEL, drop_words, kind_of_input, try_state)
+from app.modules.audit_place_view import NOT_A_STEP_PLACE
+from app.modules.source_view import TRY_REFUSAL
 from app.tests.test_session_clicks_once import LiveInput
 
 ROW = {"column": "identity", "op": "lt", "value": 99.0, "dtype": "Float64", "na": "remove"}
@@ -38,11 +42,18 @@ def test_a_condition_can_be_tried_with_at_least_one_staged_row_and_says_why_not_
     assert try_state(KIND_FILTER, 2, "T1:t", COLUMNS, None) == (True, "", ()), "a condition is tried at a table shown too"
 
 
+@pytest.mark.parametrize("kind", [KIND_FILTER, KIND_DROP])
+def test_a_source_file_shown_is_refused_for_both_kinds_before_anything_else(kind):
+    """D-0842: the sentence of `source_view` comes FIRST, even with a staged row and a deselected column. MUTATION S1 (the guard removed from try_state) fails here."""
+    assert try_state(kind, 3, "DS:ResFinder", COLUMNS, ["gene"]) == (False, TRY_REFUSAL, ())
+
+
 def test_a_drop_needs_an_item_shown_a_table_at_t1_or_t2_or_the_result_data_of_a_plot_and_a_deselected_column():
     """D-0878: a drop is offered at a table place (T1, T2) as well as at the Result data (T3) of a plot; never with nothing shown. MUTATION D1 fails here (the prefixes go back to T3 only)."""
     assert try_state(KIND_DROP, 0, None, COLUMNS, ["gene"]) == (False, NEEDS_PLACE_FOR_DROP, ())
     assert try_state(KIND_DROP, 0, "", COLUMNS, ["gene"]) == (False, NEEDS_PLACE_FOR_DROP, ())
-    assert try_state(KIND_DROP, 0, "DS:metadata_schema", COLUMNS, ["gene"]) == (False, NEEDS_PLACE_FOR_DROP, ()), "the metadata is not a place (D-0632); a source is not an audit place"
+    assert try_state(KIND_DROP, 0, "DS:metadata_schema", COLUMNS, ["gene"]) == (False, TRY_REFUSAL, ()), "a source file is not an audit place (D-0842): its own sentence"
+    assert try_state(KIND_DROP, 0, "M:metadata_schema", COLUMNS, ["gene"]) == (False, NOT_A_STEP_PLACE, ()), "an id that is not a place (D-0632): the general sentence"
     for place in ("T1:t", "T2:t", "T3:p"):
         assert try_state(KIND_DROP, 0, place, COLUMNS, COLUMNS) == (False, NEEDS_DESELECTED, ()), f"{place}: every column selected, nothing to drop"
         assert try_state(KIND_DROP, 0, place, COLUMNS, None) == (False, NEEDS_DESELECTED, ()), f"{place}: no chooser on the page, nothing is deselected"

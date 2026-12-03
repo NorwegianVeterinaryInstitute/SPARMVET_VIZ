@@ -172,6 +172,8 @@ a team arrives. Two different limits need to be drawn (both belong to R):
 - This limit is also an architecture line: what is extension through configuration (stable format, versioned, validated)
   and what is extension through code (libraries, engines). It decides the boundary between the app and the libraries, and
   what a deployer may change without asking a developer.
+- **Agreed 2026-12-03 (Eve): a new feature is development.** It needs a release and tests. A new recipe is not a feature: it
+  is configuration.
 
 ## 4. Investigation workstreams
 

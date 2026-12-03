@@ -22,7 +22,7 @@ do it** (the methods of 3d, 4d to 4h and appendix A).
 role; 3d what the process needs (P); 3e developer versus user; 3f the digital pilot; 3g and 3h words, configuration and
 deployment; 4 the workstreams P to M; 4d component dossier; 4e placement rules; 4f decoupling of logic and UI; 4g reusability by
 recombination; 4h missed cases and how to write modular chunks; 4b and 4c modularisation sketch and warnings; 5 register of
-questions to answer; 6 draft plan in phases; 6b how to run the planning sessions; 7 parking lot; appendix A measuring commands.
+questions to answer; 6 draft plan in phases; 6b how to run the planning sessions; 6c weaknesses of the agent and countermeasures; 6d the planner agent; 6e the workbench repository; 7 parking lot; appendix A measuring commands.
 
 ## 1. What Eve wants (her points, grouped)
 
@@ -640,6 +640,9 @@ answer; "Status" is `open`, `leaning` (Eve has said which way she tends) or `ans
 | Q21 | What is the first deployment target and its date after the demo? | D, plan | Eve | open |
 | Q22 | Do the feature profiles (`app_features`) belong to the product or to each instance? | 3h, R | Eve | open |
 | Q23 | Which words in section 3h, C must get one meaning first (session, module, workspace, template)? | 3h | Eve | open (decided during the refactoring) |
+| Q24 | Create the workbench repository (name; private on GitHub or local only at first) and when do the notes move there: now or after the demo? Siblings and not nested? | 6e | Eve | open |
+| Q25 | The planner agent: a new agent in the workbench (6d), or the existing coordinator? Which model for the interviews? | 6d | Eve | open |
+| Q26 | Which of the proposed countermeasures (6c) should be written into the rules of every session? | 6c | Eve | open |
 
 ## 6. Draft plan in phases (to refine; NOT decided, nothing started)
 
@@ -713,6 +716,91 @@ cut into that folder: a one-page index, `STATE.md`, the questions, the methods, 
 level 0: what is in and out of the scope, ranked; (c) three scenes of "done in six months"; (d) the hours Eve really has (Q7)
 and the first deployment target (Q21); (e) agree the rhythm and the files; (f) the agent writes `SCOPE.md` and `STATE.md`
 and says what it will do between sessions (scouts for the measurements, P research in the background). Then P and R rounds.
+
+## 6c. Known weaknesses of the agent, and the standing countermeasures (Eve, 2026-12-03: "exactly true")
+
+Eve confirmed the list of weaknesses given in 6b. They become standing rules for every planning session and every agent of this
+effort. Eve can check each one without reading code.
+
+| Weakness | Countermeasure (rule) | How Eve checks |
+|---|---|---|
+| Sounds sure while guessing | every fact carries its evidence (file and line, command, source) and a label: verified / read but not run / from memory / guess; "I do not know" is allowed | ask "where is that, and did you run it?" |
+| Produces more documents than a person can read | one page per zoom level; a one-screen `STATE.md`; no new file when an existing one can hold it; a long file is cut, not extended | the page count, and the state file fits one screen |
+| Drifts toward the solution before the problem is clear | ask about the situation and the problem first; sort each statement into need, feature, solution, constraint, quality requirement | every round shows the sorted list |
+| Agrees too easily | when it sees a missing consequence it must argue why and how, then Eve decides; it states the best objection to its own recommendation | ask "what is the strongest argument against this?" |
+| A plan written and reviewed by the same model shares its blind spots | an independent review by a NEW session, a different model and a persona, before every gate | the review file exists and its objections are answered |
+| Forgets in a long conversation | the lasting state lives in files; each round starts by reading `STATE.md` and ends by updating it | `STATE.md` is current |
+| Plans bigger than Eve's real hours | every proposal states its effort in hours of Eve's time; a rule for what is dropped when hours are short (Q7) | the effort column exists |
+| Builds ahead (scope creep) | nothing is built or moved before the gate; new ideas go to the parking lot (section 7) | no repository change before "go" |
+| Hides a decision inside a recommendation | open choices are shown as options with pro and con, flagged when they reopen a decision or change a result silently; Eve decides | the options table exists before every decision |
+
+## 6d. The planner agent (Eve, 2026-12-03: she expects to need one at the start; proposal, NOT decided)
+
+**What it is for:** the thinking phases (0 to 4 of section 6). It runs the planning rounds of 6b, keeps `STATE.md` and the
+level files, writes the briefs for scouts and for the decision panel, runs the gates and the independent reviews, and keeps
+the parking lot. It is not the coordinator: the `coordinator` of the product repository plans and merges *code* changes through
+worktrees, runs on Fable, has no Write tool on purpose and is tied to the demo's hooks; the planner is a facilitator and a writer
+of plans. When phase 5 (doing the moves) starts, a coordinator takes over the code work.
+
+**Proposed definition** (to write in phase 0, in the workbench repository of 6e, not in the product repository):
+- model `opus`, effort `high` (`max` only on request for the structure and the HOME model); the model and effort stay the choice of Eve;
+- tools: read and search; write and edit **inside the workbench only**; git in the workbench; read-only commands against the
+  baseline; web search; may start `scout`, `scribe` and the `panel-*` viewpoints (read-only, at most 5 at once, Sonnet or Haiku);
+- rules: the countermeasures of 6c; one question at a time; say back and ask "is that right?"; ask about the problem first;
+  verify and cite; never decide an open choice; never edit the product repository; stop at every gate for Eve.
+- first act of every session: read `STATE.md`; last act: update it.
+
+## 6e. A separate repository for this work: the workbench (Eve, 2026-12-03; proposal, NOT decided)
+
+Eve: organise all this work in a different repository (and what else will be needed), so that the current repository is not
+contaminated by things that will become waste in the long term.
+
+**Why:** the notes, the measurements, the research and the throw-away analysis scripts belong to the effort, not to the
+product. They would age in the product repository, add to its 3,952 commits and 3,709 files, and have to be cleaned out again.
+A separate repository can be archived when the effort ends, and what must last is moved on purpose.
+
+**Proposal:** a private repository, a sibling in `OBSWORK/20_GITS/` like `my-mentoring` and `SPARMVET_VIZ` (the folder
+convention is already there, and OBSWORK registers such repositories as submodules in `.gitmodules`). Candidate names:
+`SPARMVET_WORKBENCH` or `SPARMVET_RENEWAL` (Eve chooses). Draft layout:
+
+```
+SPARMVET_WORKBENCH/
+  README.md            what this is, how to start a session, the scope rule
+  STATE.md             one screen: the zoom level, what is decided, what is open, the next round
+  SCOPE.md CONTEXT.md  the level files of 6b
+  PLAN.md              the phases of section 6, refined
+  QUESTIONS.md         the register of section 5
+  METHODS/             the dossier template, the scenario matrix, the review checklist, the pre-mortem
+  STUDIES/             one folder for each workstream (P, R, A to M) with its written result
+  DOSSIERS/            one file for each functionality (4d); PLACEMENT.md
+  TOOLS/               the throw-away analysis scripts: measurements, import graph, co-change, the placement table
+  baseline/            a read-only checkout of the demo tag of the product repository (a git worktree, not a copy)
+  .claude/agents/      the planner agent (6d) and the personas for reviews
+  PARKING_LOT.md       ideas that arrive during the demo work
+  ARCHIVE/             old text of these notes, superseded drafts
+```
+
+**The measurement tools live in the workbench and run on `baseline/`,** so no analysis script is added to the product repository.
+
+**Sub-repositories.** Nested repositories inside one another are hard to manage; the proposal is **siblings, not nesting**.
+The workbench holds the plans and the extraction scripts; the repositories it will create are siblings in `20_GITS/`, made in
+phase 5 from a clean snapshot of the baseline: the clean product repository, and one for each independent library that was
+decided (for example the recipe core, the data engine, the plot engine). A workspace file ties the siblings together in the editor.
+
+**Where each kind of thing goes (one rule for all):**
+
+| It is... | It goes to | Example |
+|---|---|---|
+| needed to run, test or deploy the product | the product repository | code, tests, user and operator documents, the ADRs still in force |
+| needed to build the plan, then waste | the workbench | measurements, research notes, dossiers, scripts, this file |
+| a record that must last about how the product was decided | the product repository, as ADRs in the new format, written once from the workbench results | the choice of structure and packaging |
+| Eve's own learning and notes | `my-mentoring` or the place chosen in K | glossary, resources |
+
+**What happens to what is already committed here.** This file and its pointer in `FOR_EVE/INDEX.md` are in the product
+repository today (14 `docs(for-eve)` commits on `dev`). When the workbench exists they move there, the pointer stays as one line
+until the cleanup replaces it, and the commits stay in the history of the demo repository (history is not rewritten). At the end
+of the effort the workbench is archived. Two stray folders next to the product repository (`SPARMVET_VIZ_wt_bp_dup`,
+`SPARMVET_VIZ_wt_id_across`, apparently git worktrees) are part of the repository content review (F).
 
 ## 7. Parking lot: cleanup ideas that turn up during the demo work (one line each, date and where it came up)
 

@@ -140,6 +140,39 @@ unknowns" of the field). The rest is caught by four habits built into the proces
 - **Scope creep and the demo effect:** new requests arriving during the examination; a rule for what is parked and how it
   is reviewed.
 
+## 3e. Limits: software development vs the user (Eve, 2026-12-03: "I am both")
+
+Eve is at the same time the developer, the owner of the requirements, a scientist who uses the app, a recipe author, the
+deployer and the reviewer of her own audits. Mixing these roles is normal in a one-person project and becomes a problem when
+a team arrives. Two different limits need to be drawn (both belong to R):
+
+**1. The limit between people's roles ("hats"), in the process.**
+- Name the hats: user (does an analysis), recipe author, auditor or reviewer, deployer or operator, developer, product
+  owner (decides what is built and in which order).
+- **One hat at a time.** Each session, request and decision says which hat it is for. The same sentence means different
+  things in different hats: "this is too slow" (user) is not "this module is too slow" (developer).
+- **Risks of the mix (to check in P and R):** requirements shaped by the developer's convenience or by the last problem met
+  at the screen; a user test that proves nothing because the tester knows how the app works (the knowledge of the builder
+  hides the confusion of a new user); decisions taken as the developer that should be the user's, and the other way round;
+  the product owner and the reviewer being the same person who built it.
+- **A real separation that costs little:** when Eve works as a *user* on real analyses, she uses a **released version in a
+  stable environment** (production), not the `dev` branch where she builds. Development, testing and production are three
+  places (environment separation). Today there is probably one.
+- The ledger records decisions as Eve's; it could also say in which hat. People other than Eve (colleagues, deployers) are
+  the ones who can test the user hat honestly.
+
+**2. The limit inside the product: what a user may do without a developer.**
+- Three kinds of change, to separate on purpose: **use** (analysis, audit, export), **configure** (recipes, app features
+  files, deployment files, palettes, which is data and configuration and needs no release), and **develop** (new engine,
+  new action or plot component, changed code, which needs a release and tests).
+- A recipe is written in YAML and holds steps and formulas: recipe authoring is a kind of programming by users. Where does
+  the app stop being "use" and start being "develop"? BLUEPRINT and TEST_LAB are developer-near tools, and the `developer` and
+  `qa` app features files exist for this. R decides which hat each user space serves, and which features belong to which
+  role.
+- This limit is also an architecture line: what is extension through configuration (stable format, versioned, validated)
+  and what is extension through code (libraries, engines). It decides the boundary between the app and the libraries, and
+  what a deployer may change without asking a developer.
+
 ## 4. Investigation workstreams
 
 Each ends in one written result in `.claude/design/studies/professionalisation_2026-12/` (proposed place). Open choices go
@@ -148,7 +181,7 @@ to the decision panel; the panel recommends, Eve decides.
 | # | Question | Tag |
 |---|---|---|
 | P | **What the process needs to succeed (comes before R; repeated at the end of every phase; see 3d).** Research of the field with checkable sources (research software practice, FAIR for research software, quality model ISO/IEC 25010, evolutionary architecture, safe rewrites and splits, case studies of failures, the guidelines of Posit Connect and Galaxy/IRIDA); a pre-mortem; an independent review of the plan from several views; a standing "not thought of" log and a gate at each phase end. Output: a checklist of success conditions and failure modes, safeguards built into the plan, and the questions they add to R. | `[sonnet/high]` + web research; review by `[opus]` panel |
-| R | **Needs, vision and users (comes FIRST after P, before A, B, L and M; see 3b).** Who the users are (roles: scientist who explores, recipe author, auditor or reviewer, deployer, developer) and what each is trying to do; the needs behind the requests ("I need X": what is the situation, what happens today, what goes wrong?); a one-page vision (for whom, which problem, what the app is NOT); the features per role, prioritised; the quality requirements (reproducibility, auditability, scale, security and data handling, deployability, maintainability, team size). Output: vision, user roles, a numbered needs list, quality scenarios, and a short list of **architecture drivers** that A, B, L and M must satisfy. | `[opus/high]`, Eve decides; interview style, one question at a time |
+| R | **Needs, vision and users (comes FIRST after P, before A, B, L and M; see 3b).** Who the users are (roles: scientist who explores, recipe author, auditor or reviewer, deployer, developer) and what each is trying to do, and the limits between the roles and between use, configuration and development (see 3e; Eve is several of them); the needs behind the requests ("I need X": what is the situation, what happens today, what goes wrong?); a one-page vision (for whom, which problem, what the app is NOT); the features per role, prioritised; the quality requirements (reproducibility, auditability, scale, security and data handling, deployability, maintainability, team size). Output: vision, user roles, a numbered needs list, quality scenarios, and a short list of **architecture drivers** that A, B, L and M must satisfy. | `[opus/high]`, Eve decides; interview style, one question at a time |
 | A | **Target architecture.** What is an independent library and what stays in the app? Criteria first, then a verdict for each of the 9 libs, including how to split `utils`. | `[opus/high]`, scout first |
 | B | **Engine abstraction.** The contract between the app and a transformation or plot engine; naming by engine; the places to move (builds on stage 0). | `[opus/high]` |
 | C | **Packaging and consumption.** Separate repos are the plan. How does the app consume them: **git submodule**, versioned dependency (git tag or private index), or a uv workspace? Compare for a team, for CI and for Posit Connect. Eve's current expectation is submodules; the comparison decides, and Eve decides. Semantic versioning; how a lib fix reaches the app fast. | `[sonnet/high]` + research |

@@ -25,6 +25,8 @@ from app.tests.subprocess_env import app_command, app_env
 
 REPO = Path(__file__).resolve().parents[2]
 PIPELINES = REPO / "testing" / "recipes"
+# where a Blueprint stage is written and looked for: the shipped folder (Blueprint reads only that one); the test of the staging logic points it at a tmp folder so that no file of it is visible to a test that globs the shipped folder
+STAGE_DIR = PIPELINES
 TEST_DATA = REPO / "testing" / "data"
 
 
@@ -64,7 +66,7 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
     global WORK, FRAGMENT, STAGE
     STAGE = f"{STAGE_PREFIX}_p{os.getpid()}_{uuid.uuid4().hex[:8]}"
     WORK = WORK_ROOT / uuid.uuid4().hex[:12]
-    recipes, data = (PIPELINES if blueprint else WORK / "recipes"), WORK / "data"
+    recipes, data = (STAGE_DIR if blueprint else WORK / "recipes"), WORK / "data"
     WORK.mkdir(parents=True)
     recipes.mkdir(exist_ok=True)
     shutil.copytree(PIPELINES / SOURCE, recipes / STAGE)
@@ -104,7 +106,7 @@ def remove_path(path: Path) -> None:
 
 def _staged(owner_filter) -> list[Path]:
     found = []
-    for path in sorted(PIPELINES.glob(f"{STAGE_PREFIX}_p*")):
+    for path in sorted(STAGE_DIR.glob(f"{STAGE_PREFIX}_p*")):
         match = _OWNED.match(path.name)
         if match and owner_filter(int(match.group(1))):
             found.append(path)
@@ -136,8 +138,8 @@ def remove_dead_leftovers() -> list[Path]:
 
 def unstage_recipes():
     """Remove this process's staged recipe from the shipped recipe folder (only the Blueprint mode puts one there)."""
-    shutil.rmtree(PIPELINES / STAGE, ignore_errors=True)
-    (PIPELINES / f"{STAGE}.yaml").unlink(missing_ok=True)
+    shutil.rmtree(STAGE_DIR / STAGE, ignore_errors=True)
+    (STAGE_DIR / f"{STAGE}.yaml").unlink(missing_ok=True)
 
 
 def unstage():

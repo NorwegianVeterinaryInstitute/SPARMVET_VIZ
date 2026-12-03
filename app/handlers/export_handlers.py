@@ -105,7 +105,7 @@ def tables_no_plot_reads(raw: dict) -> list[str]:
 def data_file_records(orchestrator, recipe_id: str, paths: dict) -> dict:
     """{table: the file the export read for it, in words a reader can check}: the original file name, its date, the sha256 of its content, where it was read
     from, and the path as a detail (S5). A table this view reads from the session's copy of an upload (W4a: in the session folder) (`orchestrator.session_files`) is named by the name it was
-    uploaded under and its date is the day the app kept the copy; any other table by its file name and the day the file was last modified. A file that cannot be
+    uploaded under and its date is the day the app kept the copy; a copy of the template's example data is told apart (`read_from` "app_copy_of_example_data", with its `original_path`, W4b); any other table by its file name and the day the file was last modified. A file that cannot be
     read gives no date and no hash (said as such, never invented)."""
     import hashlib
     from datetime import datetime as _dt, timezone as _tz
@@ -120,8 +120,17 @@ def data_file_records(orchestrator, recipe_id: str, paths: dict) -> dict:
             sha = hashlib.sha256(path.read_bytes()).hexdigest()
         except OSError:
             date, sha = None, None
+        # W4b (D-0967): a copy of the template's example data is NOT the user's upload; it says so, with the path it was copied from
+        if stored is None:
+            read_from = "usual_place"
+        elif getattr(stored, "origin", "uploaded") == "example":
+            read_from = "app_copy_of_example_data"
+        else:
+            read_from = "app_copy_of_upload"
         out[table] = {"original_name": (stored.original_name if stored is not None else None) or path.name, "date": date, "sha256": sha,
-                      "read_from": "app_copy_of_upload" if stored is not None else "usual_place", "path": str(path)}
+                      "read_from": read_from, "path": str(path)}
+        if read_from == "app_copy_of_example_data":
+            out[table]["original_path"] = getattr(stored, "original_path", "") or ""
     return out
 
 
@@ -133,6 +142,12 @@ def data_file_lines(records: dict) -> list[str]:
         if rec.get("read_from") == "app_copy_of_upload":
             lines.append(f"{table}: the uploaded file '{rec.get('original_name')}', kept by the app on {rec.get('date') or 'an unknown day'}, sha256 {sha}; "
                          f"read from the session's copy ({rec.get('path')})")
+        elif rec.get("read_from") == "app_copy_of_example_data":
+            origin = rec.get("original_path")
+            lines.append(f"{table}: the example data of the template, file '{rec.get('original_name')}'"
+                         + (f" (copied from {origin})" if origin else "")
+                         + f", copied into the session on {rec.get('date') or 'an unknown day'}, sha256 {sha}; "
+                         f"read from the session's copy ({rec.get('path')}); this is not a file you uploaded")
         else:
             lines.append(f"{table}: '{rec.get('original_name')}', last modified {rec.get('date') or 'unknown (the file is not there)'}, sha256 {sha}; "
                          f"read from {rec.get('path')}")

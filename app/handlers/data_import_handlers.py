@@ -26,7 +26,7 @@ switch).
 from __future__ import annotations
 
 # @deps
-# provides: function:define_data_import_server, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui, output:data_import_result_ui
+# provides: function:define_data_import_server, function:kept_file_words, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui, output:data_import_result_ui
 # consumes: app/modules/orchestrator.py (session_files: the copies this view reads), app/modules/data_import_check.py (the check, and the copy kept in the view's intake folder, W4a), app/modules/data_import_session.py (S8: what an Apply of other main data does to the session, told before Apply), app/modules/session_manager.py (files_now), app/src/bootloader.py (get_app_folder("tables")), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-052
@@ -55,6 +55,14 @@ def import_error_block(error: str):
     if hint:
         parts.append(ui.div(hint, class_="spv-import-error-hint"))
     return ui.div(*parts, class_="spv-import-error", role="alert")
+
+def kept_file_words(kept) -> str:
+    """The line of the Data Import file list for a table read from a copy the app keeps (PROVISIONAL words): an upload says "your upload", the example data of a template
+    (W4b, D-0967) says it is the template's example data and not the user's own file."""
+    if getattr(kept, "origin", "uploaded") == "example":
+        return f"example data of the template '{kept.original_name}', kept by the app (not your own file)"
+    return f"your upload '{kept.original_name}', kept by the app"
+
 
 def define_data_import_server(input, output, session, *,
                               orchestrator, active_cfg, safe_input,
@@ -126,7 +134,7 @@ def define_data_import_server(input, output, session, *,
                             f"{ds_id}: ",
                             class_="text-muted fw-semibold spv-text-meta",
                         ),
-                        (ui.tags.span(f"your upload '{kept[ds_id].original_name}', kept by the app", class_="spv-text-meta spv-word-break")
+                        (ui.tags.span(kept_file_words(kept[ds_id]), class_="spv-text-meta spv-word-break")
                          if ds_id in kept else
                          ui.tags.code(
                             str(path),

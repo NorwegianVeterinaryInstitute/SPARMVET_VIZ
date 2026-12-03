@@ -124,7 +124,7 @@ Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`o
 - `app/handlers/home_theater.py:2766`, `app/modules/recipe_start.py:19-20`, `app/modules/sidebar_registry.py:37`, the tests that assert these words, `ui_implementation_contract.md` section 11d.
 
 **W4 (data into the session; the example-data file)**
-- `app/modules/data_store.py:101` `put`, `:227` `session_files_of_register`, `:244` `stored_data_problem`, `:314` `session_intake`; `app/modules/session_register.py:121-142` `describe_files` (records `original_name`, `date`, `size`, `sha256`, `source`, `stored`, `store_path`; NOT the origin kind "example / own / pipeline" and NOT the original path); `:270` `note_stored`.
+- (W4a: the module is now `app/modules/session_data.py`; the lines below were read before W4a) `app/modules/data_store.py:101` `put`, `:227` `session_files_of_register`, `:244` `stored_data_problem`, `:314` `session_intake`; `app/modules/session_register.py:121-142` `describe_files` (records `original_name`, `date`, `size`, `sha256`, `source`, `stored`, `store_path`; NOT the origin kind "example / own / pipeline" and NOT the original path); `:270` `note_stored`.
 - `app/modules/orchestrator.py:262` `set_session_files`, `:276-300` `locate_dataset_file`; `app/modules/session_manager.py:335-340` `files_now`.
 - `app/src/bootloader.py:545` `data_status` and `app/modules/data_analysis_recipe_validator.py:510` `data_paths_of`, `:568` `check_data_analysis_recipe_data` (`dev`): the data check of a choice reads the imported files.
 - New: the reader of the example-data file and the screen "Replace it or continue".

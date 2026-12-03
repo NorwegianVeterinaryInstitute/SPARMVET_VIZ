@@ -42,4 +42,4 @@ All links are relative: click them in VS Code. Last updated 2026-11-28. When a s
 - [The Gallery verification table (the 18 examples)](../tmpAI/panel/gallery_verify/TABLE_FOR_THE_OWNER.md)
 
 ## 7. After the demo (kept apart from the demo work)
-- [Cleanup and professionalisation: the plan, the questions and how to do it (nothing decided, nothing started)](AFTER_DEMO_PROFESSIONALISATION.md)
+- [Cleanup and professionalisation: the plan, the questions and how to do it (its own repository, nothing started)](AFTER_DEMO_PROFESSIONALISATION.md)

@@ -32,6 +32,8 @@ from typing import Dict, List, Tuple
 import polars as pl
 import yaml
 
+from utils.example_data import is_example_data_file
+
 SECTIONS = ("data_schemas", "additional_datasets_schemas")
 Edit = Tuple[int, int, str]
 
@@ -167,7 +169,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     files: List[Path] = []
     for p in map(Path, args.paths):
-        files += sorted(p.glob("*.yaml")) if p.is_dir() else [p]
+        files += sorted(q for q in p.glob("*.yaml") if not is_example_data_file(q)) if p.is_dir() else [p]      # `<id>.data.yaml` is no recipe (D-1022)
     for line in declare(files, Path(args.root), apply=args.apply):
         print(line)
     return 0

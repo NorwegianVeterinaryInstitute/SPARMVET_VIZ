@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 from utils.contract_migration import migrate_contracts
+from utils.example_data import is_example_data_file
 from utils.recipe_migration import migrate_recipe_file
 from utils.strict_form_migration import migrate_strict_form
 
@@ -65,7 +66,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     files = []
     for item in map(Path, args.paths):
-        files += sorted(item.rglob("*.yaml")) if item.is_dir() else [item]
+        files += sorted(q for q in item.rglob("*.yaml") if not is_example_data_file(q)) if item.is_dir() else [item]      # `<id>.data.yaml` is no recipe (D-1022)
     changed = 0
     for path in files:
         if not path.read_text(encoding="utf-8").lstrip().startswith(("id:", "#")) and "\nid:" not in path.read_text(encoding="utf-8"):

@@ -22,6 +22,8 @@ import json
 import re
 from pathlib import Path
 
+from utils.example_data import is_example_data_file
+
 SESSION_KEYS = {
     "manifest_id": "data_analysis_recipe_id",
     "manifest_sha256": "data_analysis_recipe_sha256",
@@ -57,7 +59,7 @@ def run(args) -> int:
     changed = 0
     verb = "converted" if args.apply else "would convert"
     if args.recipes:
-        for f in sorted(Path(args.recipes).rglob("*.yaml")):
+        for f in sorted(q for q in Path(args.recipes).rglob("*.yaml") if not is_example_data_file(q)):      # `<id>.data.yaml` is no recipe (D-1022)
             text = f.read_text(encoding="utf-8")
             new = convert_recipe_text(text)
             if new != text:

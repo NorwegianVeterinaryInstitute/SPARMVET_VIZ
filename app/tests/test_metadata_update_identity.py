@@ -148,11 +148,11 @@ def test_the_audit_log_records_the_metadata_change_and_the_steps_applied_again(t
 def test_the_session_manager_hands_the_change_to_home_to_tell_and_log(tmp_path):
     from app.modules.session_manager import SessionManager
     manager = SessionManager(tmp_path / "user")
-    reg = manager.ensure_register("w", "r", _files("one"))
+    reg = manager.ensure_register("w", _files("one"))
     assert manager.metadata_change is None, "a new session is not a change"
-    manager.ensure_register("w", "r", _files("two"), prefer=reg["session_id"])
+    manager.ensure_register("w", _files("two"), prefer=reg["session_id"])
     assert manager.metadata_change["to"] == "m2" and manager.metadata_change["tables_rebuilt"] == ["metadata_schema", "QA"]
-    manager.ensure_register("w", "r", _files("two"), prefer=reg["session_id"])
+    manager.ensure_register("w", _files("two"), prefer=reg["session_id"])
     assert manager.metadata_change is None, "the same metadata: nothing to tell"
-    manager.ensure_register("w", "r", _files("one"), prefer=reg["session_id"])
+    manager.ensure_register("w", _files("one"), prefer=reg["session_id"])
     assert manager.metadata_change["same_bytes_as"] == "m1"

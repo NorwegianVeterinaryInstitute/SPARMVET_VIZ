@@ -163,7 +163,7 @@ def test_the_bundle_has_no_audited_content_when_no_step_was_audited(loaded):
     t3_files = sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n)
     own = [f"T3_data_{plot}.tsv" for plot in gate_stage.shipped_plots_with_own_tier3()]
     assert "T3_data_amr_heatmap.tsv" in own and t3_files == sorted(own), (t3_files, own)
-    assert not any("_audited" in n for n in names)
+    assert not any("_audited" in n or "audit_recipe/" in n for n in names)
     assert not any(n.endswith("FILTERS.txt") for n in names)
     readme = archive.read(next(n for n in names if n.endswith("/README.txt"))).decode()
     sentence = next(l for l in readme.splitlines() if "T3_data_amr_heatmap.tsv:" in l)

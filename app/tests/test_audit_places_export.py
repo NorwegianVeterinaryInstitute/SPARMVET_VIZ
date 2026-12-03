@@ -105,7 +105,7 @@ def test_a_defective_step_is_refused_by_both_written_recipes_with_its_id_and_pla
 def test_a_valid_list_is_still_written(world):
     nodes = [node()]
     assert bake_place_steps(world["loaded"].raw, nodes, world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["column"] == "identity"
-    assert audit_recipe_of(world["loaded"].raw, nodes, RECIPE_ID, "2026-11-29", world["plans"])["id"] == f"{RECIPE_ID}_audited"
+    assert audit_recipe_of(world["loaded"].raw, nodes, RECIPE_ID, "2026-11-29", world["plans"])["id"] == f"{RECIPE_ID}_audit"
 
 
 def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_audit_copy(world, tmp_path):
@@ -127,7 +127,7 @@ def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_aud
 # ------------------------------------------------------------------ the session keeps a step written at a table
 def test_a_saved_and_restored_session_keeps_the_step_with_its_place_and_the_format_number_is_the_current_one(tmp_path):
     from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionManager, split_key_drops
-    assert SESSION_FORMAT_VERSION == 8, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3): an older file is refused, never converted"
+    assert SESSION_FORMAT_VERSION == 9, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3): an older file is refused, never converted"
     sm = SessionManager(tmp_path)
     from app.tests.register_seed import data_files, write_register
     key = "s_20261128T100215_aaaaaa"
@@ -179,7 +179,7 @@ def test_the_plan_book_reaches_the_key_drop_rule_of_both_written_recipes(world):
     """MUTATION P1 (seen failing): `audit_recipe_of` does not hand `plans` on. With the engine's plan book this drop of a key is followed and accepted; without it (names only) the rule refuses it."""
     drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
     raw = world["loaded"].raw
-    assert audit_recipe_of(raw, [drop], RECIPE_ID, "2026-11-29", world["plans"])["id"] == f"{RECIPE_ID}_audited"
+    assert audit_recipe_of(raw, [drop], RECIPE_ID, "2026-11-29", world["plans"])["id"] == f"{RECIPE_ID}_audit"
     assert bake_place_steps(raw, [drop], world["plans"])
     with pytest.raises(AuditCopyError):
         bake_place_steps(raw, [drop], declared_plan_book(world["graph"]))

@@ -236,10 +236,10 @@ def test_going_back_to_a_metadata_the_session_already_had_reuses_its_version():
 
 def test_a_save_records_the_metadata_it_was_made_on_and_restore_reads_that_version(tmp_path):
     manager = SessionManager(tmp_path / "user")
-    reg = manager.ensure_register(RECIPE, "r1", _files("m-one"))
+    reg = manager.ensure_register(RECIPE, _files("m-one"))
     sid = reg["session_id"]
     stored = {"original_name": "meta_v2.tsv", "sha256": "m-two", "store_path": "m-/m-two.tsv", "source": sr.SOURCE_UPLOADED}
-    manager.ensure_register(RECIPE, "r1", _files("m-two"), prefer=sid, intake={"metadata_schema": stored})
+    manager.ensure_register(RECIPE, _files("m-two"), prefer=sid, intake={"metadata_schema": stored})
     node = _step("country", ["NO"], "T1:A")
     saved = manager.write_t3_ghost(session_id=sid, audit_steps=[node])
     import json
@@ -247,7 +247,7 @@ def test_a_save_records_the_metadata_it_was_made_on_and_restore_reads_that_versi
     assert (ghost["metadata_version"], ghost["metadata_sha256"]) == ("m2", "m-two")
     assert manager.list_t3_ghosts(sid)[0]["metadata_version"] == "m2", "the Restore reads it from the scanned save"
     # a reload: the view reads the recipe's own metadata again, the register goes back to m1
-    reg = manager.ensure_register(RECIPE, "r1", _files("m-one"), prefer=sid)
+    reg = manager.ensure_register(RECIPE, _files("m-one"), prefer=sid)
     assert reg["current_metadata_version"] == "m1"
     mapping = session_files_of_register(reg, manager.store_root, metadata_version=ghost["metadata_version"])
     assert mapping["metadata_schema"].sha256 == "m-two", "Restore reads the metadata the save was made on"
@@ -313,15 +313,15 @@ def test_m1_then_m2_then_m1_again_is_a_change_back_rebuilt_remeasured_and_record
     manager = SessionManager(tmp_path / "user")
     keep_no = _step("country", ["NO"], "T1:AM")
     first, _ = _reapply(world, tmp_path, [keep_no], version="m1")
-    reg = manager.ensure_register(RECIPE, "r", files_now(world.orch, RECIPE))
+    reg = manager.ensure_register(RECIPE, files_now(world.orch, RECIPE))
     assert world.apply(world.upload(META.replace("s2\tSE", "s2\tNO"))).ok
-    manager.ensure_register(RECIPE, "r", files_now(world.orch, RECIPE), prefer=reg["session_id"])
+    manager.ensure_register(RECIPE, files_now(world.orch, RECIPE), prefer=reg["session_id"])
     assert manager.metadata_change["to"] == "m2"
     # m1 again: the bytes of the file the session read at first, and no longer the metadata in use
     assert not world.check(world.upload(META.replace("s2\tSE", "s2\tNO")))[0].ok, "m2 is in use: refused"
     out = world.apply(world.upload(META))
     assert out.ok, "equal to an earlier version, not the current one: accepted"
-    back = manager.ensure_register(RECIPE, "r", files_now(world.orch, RECIPE), prefer=reg["session_id"])
+    back = manager.ensure_register(RECIPE, files_now(world.orch, RECIPE), prefer=reg["session_id"])
     change = manager.metadata_change
     assert (change["from"], change["to"], change["same_bytes_as"]) == ("m2", "m1", "m1") and "metadata_schema" in change["tables_rebuilt"]
     assert back["events"][-1]["kind"] == "metadata_update" and back["current_metadata_version"] == "m1"

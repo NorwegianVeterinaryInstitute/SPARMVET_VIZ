@@ -51,7 +51,7 @@ def test_a_new_register_records_name_date_size_hash_source_and_the_moment(tmp_pa
     files = data_files(tmp_path / "d")
     old = time.time() - 5 * 86400
     os.utime(files["amr"]["path"], (old, old))
-    reg = sm.ensure_register("r", "a" * 64, files, source=sr.SOURCE_RECIPE_PATH)
+    reg = sm.ensure_register("r", files, source=sr.SOURCE_RECIPE_PATH)
     rec = reg["main_data"]["files"]["amr"]
     assert rec["original_name"] == "amr.tsv"
     assert rec["sha256"] == files["amr"]["sha256"] and rec["size"] == Path(files["amr"]["path"]).stat().st_size
@@ -78,14 +78,14 @@ def test_the_source_is_read_from_how_the_orchestrator_finds_the_data():
 
 def test_an_s1_register_without_the_new_fields_still_opens_and_is_not_rewritten(tmp_path, sm):
     files = data_files(tmp_path / "d")
-    reg = sm.ensure_register("r", "a" * 64, files, source="recipe_path")
+    reg = sm.ensure_register("r", files, source="recipe_path")
     folder = sm.root / reg["session_id"]
     data = json.loads((folder / "session.json").read_text())
     for rec in data["main_data"]["files"].values():
         del rec["source"], rec["recorded_at"]
     del data["metadata_versions"][0]["source"]
     (folder / "session.json").write_text(json.dumps(data))
-    again = sm.ensure_register("r", "a" * 64, files, source="recipe_path")
+    again = sm.ensure_register("r", files, source="recipe_path")
     assert again["session_id"] == reg["session_id"] and again["revision"] == data["revision"]      # found, nothing written
     assert sr.source_words(again["main_data"]["files"]["amr"].get("source")) == "source not recorded"
     assert not sm.created_register and sm.found_on_disk is None
@@ -106,17 +106,17 @@ def test_intake_names_the_upload_and_is_used_only_while_the_hash_matches(tmp_pat
 
 def test_a_metadata_upload_is_a_new_version_of_the_same_session_with_the_name_it_was_uploaded_under(tmp_path, sm):
     files = data_files(tmp_path / "d")
-    reg = sm.ensure_register("r", "a" * 64, files, source="recipe_path")
+    reg = sm.ensure_register("r", files, source="recipe_path")
     new_meta = _put(tmp_path / "d", "metadata_schema", "sample_id\tspecies\nS1\tdog\n")
     files2 = {**files, "metadata_schema": new_meta}
     intake = {"metadata_schema": {"sha256": new_meta["sha256"], "original_name": "metadata_v2.tsv", "source": "uploaded"}}
-    after = sm.ensure_register("r", "a" * 64, files2, prefer=reg["session_id"], source="recipe_path", intake=intake)
+    after = sm.ensure_register("r", files2, prefer=reg["session_id"], source="recipe_path", intake=intake)
     assert after["session_id"] == reg["session_id"] and not sm.created_register
     assert [v["id"] for v in after["metadata_versions"]] == ["m1", "m2"] and after["current_metadata_version"] == "m2"
     m2 = after["metadata_versions"][1]
     assert (m2["original_name"], m2["source"], m2["sha256"]) == ("metadata_v2.tsv", "uploaded", new_meta["sha256"])
     assert after["events"][-1]["kind"] == "metadata_update"
-    again = sm.ensure_register("r", "a" * 64, files2, prefer=reg["session_id"], source="recipe_path", intake=intake)
+    again = sm.ensure_register("r", files2, prefer=reg["session_id"], source="recipe_path", intake=intake)
     assert len(again["metadata_versions"]) == 2      # the same upload seen again adds nothing
 
 
@@ -134,12 +134,12 @@ def test_the_record_of_an_upload_is_the_per_session_mapping_of_its_recipe(tmp_pa
 def test_a_file_changed_by_hand_is_named_plainly_the_event_is_written_and_the_earlier_session_is_not_touched(tmp_path, sm):
     folder = tmp_path / "d"
     files = data_files(folder, main="sample_id\tgene\nS1\tblaZ\n")
-    first = sm.ensure_register("r", "a" * 64, files, source="recipe_path")
+    first = sm.ensure_register("r", files, source="recipe_path")
     before = sm.read_register(first["session_id"])
     changed = {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS1\tmecA\nS2\tmecA\n")}
     old = time.time() - 3 * 86400
     os.utime(changed["amr"]["path"], (old, old))
-    second = sm.ensure_register("r", "a" * 64, changed, source="recipe_path")      # a new page: no `prefer`
+    second = sm.ensure_register("r", changed, source="recipe_path")      # a new page: no `prefer`
     assert sm.created_register and second["session_id"] != first["session_id"]
     info = sm.found_on_disk
     assert info and info["session_id"] == first["session_id"] and [i["table"] for i in info["items"]] == ["amr"]
@@ -152,7 +152,7 @@ def test_a_file_changed_by_hand_is_named_plainly_the_event_is_written_and_the_ea
     assert text.index("amr.tsv") < text.index(changed["amr"]["sha256"][:8])      # the name and the date first, the short hash after
     assert "not applied to this data" in text
     # opened again on the same data: the session is found, nothing is said and nothing is written
-    third = sm.ensure_register("r", "a" * 64, changed, source="recipe_path")
+    third = sm.ensure_register("r", changed, source="recipe_path")
     assert third["session_id"] == second["session_id"] and sm.found_on_disk is None and not sm.created_register
     assert [e["kind"] for e in third["events"]].count("found_on_disk") == 1
 
@@ -160,22 +160,22 @@ def test_a_file_changed_by_hand_is_named_plainly_the_event_is_written_and_the_ea
 def test_the_open_session_is_the_one_compared_when_several_sessions_exist(tmp_path, sm):
     folder = tmp_path / "d"
     files = data_files(folder)
-    a = sm.ensure_register("r", "a" * 64, files, source="recipe_path")
+    a = sm.ensure_register("r", files, source="recipe_path")
     time.sleep(1.1)
     other = {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS7\tx\n")}
-    b = sm.ensure_register("r", "a" * 64, other, prefer=a["session_id"], source="recipe_path")      # data changed on disk while a was open
+    b = sm.ensure_register("r", other, prefer=a["session_id"], source="recipe_path")      # data changed on disk while a was open
     assert sm.found_on_disk["session_id"] == a["session_id"]
-    c = sm.ensure_register("r", "a" * 64, {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS8\ty\n")}, prefer=b["session_id"], source="recipe_path")
+    c = sm.ensure_register("r", {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS8\ty\n")}, prefer=b["session_id"], source="recipe_path")
     assert sm.found_on_disk["session_id"] == b["session_id"] and c["session_id"] not in (a["session_id"], b["session_id"])
 
 
 def test_an_upload_is_not_reported_as_a_file_changed_by_hand(tmp_path, sm):
     folder = tmp_path / "d"
     files = data_files(folder)
-    sm.ensure_register("r", "a" * 64, files, source="recipe_path")
+    sm.ensure_register("r", files, source="recipe_path")
     new = _put(folder, "amr", "sample_id\tgene\nS1\tnew\n")
     intake = {"amr": {"sha256": new["sha256"], "original_name": "uploaded.tsv", "source": "uploaded"}}
-    second = sm.ensure_register("r", "a" * 64, {**files, "amr": new}, source="recipe_path", intake=intake)
+    second = sm.ensure_register("r", {**files, "amr": new}, source="recipe_path", intake=intake)
     assert sm.created_register and sm.found_on_disk is None
     assert second["main_data"]["files"]["amr"]["original_name"] == "uploaded.tsv"
 
@@ -183,35 +183,35 @@ def test_an_upload_is_not_reported_as_a_file_changed_by_hand(tmp_path, sm):
 def test_another_recipe_or_a_metadata_only_change_is_not_found_on_disk(tmp_path, sm):
     folder = tmp_path / "d"
     files = data_files(folder)
-    sm.ensure_register("r", "a" * 64, files, source="recipe_path")
-    sm.ensure_register("other", "a" * 64, {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS5\tz\n")}, source="recipe_path")
+    sm.ensure_register("r", files, source="recipe_path")
+    sm.ensure_register("other", {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS5\tz\n")}, source="recipe_path")
     assert sm.found_on_disk is None
-    reg = sm.ensure_register("r", "a" * 64, {**files, "metadata_schema": _put(folder, "metadata_schema", "sample_id\tspecies\nS1\tdog\n")}, source="recipe_path")
+    reg = sm.ensure_register("r", {**files, "metadata_schema": _put(folder, "metadata_schema", "sample_id\tspecies\nS1\tdog\n")}, source="recipe_path")
     assert sm.found_on_disk is None and not sm.created_register and len(reg["metadata_versions"]) == 2
 
 
 def test_a_register_of_s1_without_a_source_is_still_compared(tmp_path, sm):
     folder = tmp_path / "d"
     files = data_files(folder)
-    reg = sm.ensure_register("r", "a" * 64, files)      # no source: the S1 form
+    reg = sm.ensure_register("r", files)      # no source: the S1 form
     changed = {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS1\tq\n")}
-    sm.ensure_register("r", "a" * 64, changed, source="recipe_path")
+    sm.ensure_register("r", changed, source="recipe_path")
     assert sm.found_on_disk and sm.found_on_disk["session_id"] == reg["session_id"]
 
 
 def test_the_detector_never_stops_a_session_from_opening(tmp_path, sm, monkeypatch):
     folder = tmp_path / "d"
     files = data_files(folder)
-    sm.ensure_register("r", "a" * 64, files, source="recipe_path")
+    sm.ensure_register("r", files, source="recipe_path")
     monkeypatch.setattr(sr, "found_on_disk", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
-    new = sm.ensure_register("r", "a" * 64, {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS1\tz\n")}, source="recipe_path")
+    new = sm.ensure_register("r", {**files, "amr": _put(folder, "amr", "sample_id\tgene\nS1\tz\n")}, source="recipe_path")
     assert new["session_id"] and sm.found_on_disk is None
 
 
 # --- events ------------------------------------------------------------------------------------------------------------------------------
 
 def test_events_are_appended_in_order_with_who_reserved(tmp_path, sm):
-    reg = sm.ensure_register("r", "a" * 64, data_files(tmp_path / "d"), source="recipe_path")
+    reg = sm.ensure_register("r", data_files(tmp_path / "d"), source="recipe_path")
     e1 = sm.add_event(reg["session_id"], "restore", outcome="restored", detail="restored the save", steps=2)
     e2 = sm.add_event(reg["session_id"], "export", bundle="b_results", detail="exported the bundle b_results")
     stored = sm.read_register(reg["session_id"])
@@ -230,7 +230,7 @@ def test_an_event_in_a_missing_session_raises_it_is_not_swallowed(tmp_path, sm):
 def test_the_metadata_change_is_told_by_name_and_date_before_the_hash(tmp_path, sm):
     folder = tmp_path / "d"
     files = data_files(folder)
-    reg = sm.ensure_register("r", "a" * 64, files, source="recipe_path")
+    reg = sm.ensure_register("r", files, source="recipe_path")
     new_meta = _put(folder, "metadata_schema", "sample_id\tspecies\nS1\tdog\n")
     words = session_metadata_words(reg, {**files, "metadata_schema": new_meta})
     assert words.startswith("file metadata_schema.tsv, ") and ", now metadata_schema.tsv, " in words

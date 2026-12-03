@@ -33,12 +33,20 @@ def real_files(recipe_id: str) -> dict:
     return {t: {"path": str(p), "sha256": hashes[t]} for t, p in files.items()}
 
 
-def seed_register(sm, recipe_id: str, recipe_sha: str, files: dict, label: str = "", steps: list | None = None) -> str:
+def seed_register(sm, recipe_id: str, files: dict, label: str = "", steps: list | None = None, template: Path | None = None) -> str:
     """Write a register (and, with `steps`, one save) into the sessions folder of `sm`; returns its id. Two registers of one recipe on one main data are an error state of the app:
-    a test seeds at most one on the real data of the open recipe."""
+    a test seeds at most one on the real data of the open recipe.
+
+    W2: the register points to its flat copy of the template, kept in the store as the app keeps it (`recipe_copy`): the template of the test app (`template` None) or the one given (a test
+    of a session made on another version of the template). The save records the copy's hash."""
+    from app.modules import recipe_copy as rc
     from app.modules import session_register as sr
-    register = sr.new_register(recipe_id, recipe_sha, files, label=label)
+    from app.src.bootloader import bootloader
+    path = Path(template) if template is not None else Path(bootloader.get_location("data_analysis_recipes")) / f"{recipe_id}.yaml"
+    copy = rc.import_template(path, recipe_id) if path.is_file() else rc.FlatCopy(recipe_id=recipe_id, text=f"id: {recipe_id}\n")      # a recipe id with no template: a one-line copy
+    record = rc.keep(sm.store_root, copy, sr.now_iso(), recipe_id)
+    register = sr.new_register(recipe_id, copy.sha256, files, label=label, recipe_copy=record)
     sr.write_register(sm.root / register["session_id"], register)
     if steps:
-        sm.write_t3_ghost(register["session_id"], steps, {})
+        sm.write_t3_ghost(register["session_id"], steps, {}, recipe_sha256=copy.sha256)
     return register["session_id"]

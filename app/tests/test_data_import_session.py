@@ -132,7 +132,7 @@ class World:
     def open_session(self, prefer: str | None = None) -> dict:
         """What HOME's sync does: the register of the recipe on the data the view reads now (found or made)."""
         with contextlib.redirect_stdout(io.StringIO()):
-            return self.manager.ensure_register("tiny", "a" * 64, self.files(), prefer=prefer, recipe_name="Tiny",
+            return self.manager.ensure_register("tiny", self.files(), prefer=prefer, recipe_name="Tiny",
                                                 intake=session_intake(self.orch.session_files("tiny")) or None)
 
     def impact(self, *candidates: Candidate, current="now"):

@@ -133,5 +133,5 @@ def test_the_note_of_a_place_is_in_the_steps_file_and_the_comment_of_the_audit_r
     members, _ = export(tmp_path, monkeypatch, [noted, other], in_audit=True)
     steps = {s["id"]: s for s in yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]}
     assert steps[noted["id"]]["place_note"] == "second plate, check" and "place_note" not in steps[other["id"]]
-    recipe = members["audit_recipe/tiny_audited.yaml"].decode()
+    recipe = members["audit_recipe/tiny_audit.yaml"].decode()
     assert recipe.count("Note at this place: second plate, check") == 1

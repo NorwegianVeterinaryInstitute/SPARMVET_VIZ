@@ -145,15 +145,15 @@ def test_the_notices_of_a_restore_are_told_once_per_click(tmp_path, monkeypatch)
     newest = _save(screen.manager, "newest")
     newest.write_text("{ not json")
     with reactive.isolate():
-        screen.home_state.set({"data_files": screen.files})        # no recipe key: "could not be compared" too (a missing DATA key is refused before, G1)
+        screen.home_state.set({"data_files": screen.files})        # W2: no recipe key to compare: the session runs its own copy of its template, nothing is compared with the template
     screen.run("_handle_session_actions")
     screen.run("_handle_session_actions")
     warnings = screen.texts("warning")
-    assert len([m for m in warnings if "skipped" in m]) == 1 and len([m for m in warnings if "compared" in m]) == 1, screen.notes
+    assert len([m for m in warnings if "skipped" in m]) == 1 and not [m for m in warnings if "compared" in m], screen.notes
     screen.input.values[RESTORE] = 2
     screen.run("_handle_session_actions")
     warnings = screen.texts("warning")
-    assert len([m for m in warnings if "skipped" in m]) == 2 and len([m for m in warnings if "compared" in m]) == 2, screen.notes
+    assert len([m for m in warnings if "skipped" in m]) == 2 and not [m for m in warnings if "compared" in m], screen.notes
 
 
 def test_a_restore_with_nothing_damaged_says_nothing_extra(tmp_path, monkeypatch):
@@ -217,7 +217,7 @@ def test_a_damaged_record_of_the_open_session_is_not_replaced_in_silence(tmp_pat
     write_register(manager, KEY, files, label="run one")
     (manager.root / KEY / "session.json").write_text("{ broken")
     with pytest.raises(ValueError):
-        manager.ensure_register("tiny", "a" * 64, files, prefer=KEY)
+        manager.ensure_register("tiny", files, prefer=KEY)
     assert (manager.root / KEY / "session.json").read_text() == "{ broken"
 
 
@@ -226,5 +226,5 @@ def test_a_label_that_can_be_read_is_kept(tmp_path):
     manager = SessionManager(tmp_path / "user")
     files = data_files(tmp_path / "data")
     write_register(manager, KEY, files, label="run one")
-    again = manager.ensure_register("tiny", "a" * 64, files, prefer=KEY)
+    again = manager.ensure_register("tiny", files, prefer=KEY)
     assert again["session_id"] == KEY and manager.get_session_label(KEY) == "run one"

@@ -94,6 +94,52 @@ not have to be redesigned or refactored again afterwards.
   Session form: short rounds (one theme each: one user role, one quality requirement, one deployment), each ending with
   what is now clear, what is still open, and what to ask the colleagues.
 
+## 3d. Catching what we did not think of (Eve, 2026-12-03)
+
+Eve: find out first what this whole process needs in order to succeed, build that into the process, and work with her on it.
+This is workstream P. It runs FIRST (before R), is short, and is repeated at the end of every phase.
+
+**Honest limit:** research alone cannot find what nobody has met. It finds what other projects already hit (the "known
+unknowns" of the field). The rest is caught by four habits built into the process:
+
+1. **Research of the field (read-only, with sources a reader can check).** How research and scientific software
+   projects succeed or fail when they professionalise: research software engineering practice (RSE community,
+   "best practices" and "good enough practices" for scientific computing, FAIR for research software, software maturity
+   models); requirements work for research software; evolutionary architecture and how a rewrite or a split is done safely;
+   quality models (ISO/IEC 25010 as the checklist of quality requirements); the guidelines of the target platforms (Posit
+   Connect administration, Galaxy and IRIDA tool development); case studies of failed rewrites and of failed multi-repo
+   splits. Output: a checklist of success conditions and of failure modes, each with its source.
+2. **A pre-mortem.** Imagine it is twelve months from now and the project has failed. List why, before it happens (Eve, the
+   agent, and colleagues separately, then merge). Each plausible reason becomes either a safeguard in the process or a
+   question in R.
+3. **An independent review of the plan** by agents and people that did not write it, each with a different view (an
+   architect, a scientist, a user, a security person, someone who will have to deploy it); the plan is changed or the
+   disagreement is recorded for Eve to decide. People outside this project (colleagues, an RSE community or a deployer of a
+   similar tool) are asked where possible.
+4. **A standing "not thought of" log and a check at every phase end.** One short file; at the end of each phase one question:
+   what happened that we did not plan for, and what does it change in the next phase? A gate at the end of each phase says
+   "done" only when the safeguards from 1 and 2 hold.
+
+**Seeds for the pre-mortem (from this project's own facts; to confirm or drop in P, not conclusions):**
+- **Time and capacity.** Eve works on this with no dedicated study time. A plan sized for a team that does not exist yet
+  fails quietly. The process must fit the real hours, and say what it drops when hours are short.
+- **Understanding the code (bus factor).** Much of the code was written by agents. A team-ready app needs people who
+  understand it: the review rule "could I have written this, or only recognise it?" belongs in the process, and so do
+  onboarding documents tested on a new reader.
+- **Scientific validity across versions.** After a refactor, do the same data and recipe still give the same figures and
+  tables? A set of "golden" results, kept and compared at every change, is probably the strongest safeguard against a silent
+  change of results.
+- **Data and policy.** Whose data it is, where it may be hosted, who approves a deployment (the institution's IT and data
+  protection), and who administers Posit Connect. These can block a deployment months after the code is ready.
+- **Ownership and support.** Who fixes a bug in a library used by three deployments, who answers the users, and what happens
+  when the person who built a part is away.
+- **Licences, security and secrets** of dependencies and deployments; **citation and versions** so that a published figure can
+  name the version that made it (research software needs this).
+- **Regulated or accredited use,** if results are used that way: what must be validated and documented. (Not known; to ask.)
+- **The cost of the process itself:** the quota used by agents, and the risk of the plan growing larger than the work.
+- **Scope creep and the demo effect:** new requests arriving during the examination; a rule for what is parked and how it
+  is reviewed.
+
 ## 4. Investigation workstreams
 
 Each ends in one written result in `.claude/design/studies/professionalisation_2026-12/` (proposed place). Open choices go
@@ -101,7 +147,8 @@ to the decision panel; the panel recommends, Eve decides.
 
 | # | Question | Tag |
 |---|---|---|
-| R | **Needs, vision and users (comes FIRST, before A, B, L and M; see 3b).** Who the users are (roles: scientist who explores, recipe author, auditor or reviewer, deployer, developer) and what each is trying to do; the needs behind the requests ("I need X": what is the situation, what happens today, what goes wrong?); a one-page vision (for whom, which problem, what the app is NOT); the features per role, prioritised; the quality requirements (reproducibility, auditability, scale, security and data handling, deployability, maintainability, team size). Output: vision, user roles, a numbered needs list, quality scenarios, and a short list of **architecture drivers** that A, B, L and M must satisfy. | `[opus/high]`, Eve decides; interview style, one question at a time |
+| P | **What the process needs to succeed (comes before R; repeated at the end of every phase; see 3d).** Research of the field with checkable sources (research software practice, FAIR for research software, quality model ISO/IEC 25010, evolutionary architecture, safe rewrites and splits, case studies of failures, the guidelines of Posit Connect and Galaxy/IRIDA); a pre-mortem; an independent review of the plan from several views; a standing "not thought of" log and a gate at each phase end. Output: a checklist of success conditions and failure modes, safeguards built into the plan, and the questions they add to R. | `[sonnet/high]` + web research; review by `[opus]` panel |
+| R | **Needs, vision and users (comes FIRST after P, before A, B, L and M; see 3b).** Who the users are (roles: scientist who explores, recipe author, auditor or reviewer, deployer, developer) and what each is trying to do; the needs behind the requests ("I need X": what is the situation, what happens today, what goes wrong?); a one-page vision (for whom, which problem, what the app is NOT); the features per role, prioritised; the quality requirements (reproducibility, auditability, scale, security and data handling, deployability, maintainability, team size). Output: vision, user roles, a numbered needs list, quality scenarios, and a short list of **architecture drivers** that A, B, L and M must satisfy. | `[opus/high]`, Eve decides; interview style, one question at a time |
 | A | **Target architecture.** What is an independent library and what stays in the app? Criteria first, then a verdict for each of the 9 libs, including how to split `utils`. | `[opus/high]`, scout first |
 | B | **Engine abstraction.** The contract between the app and a transformation or plot engine; naming by engine; the places to move (builds on stage 0). | `[opus/high]` |
 | C | **Packaging and consumption.** Separate repos are the plan. How does the app consume them: **git submodule**, versioned dependency (git tag or private index), or a uv workspace? Compare for a team, for CI and for Posit Connect. Eve's current expectation is submodules; the comparison decides, and Eve decides. Semantic versioning; how a lib fix reaches the app fast. | `[sonnet/high]` + research |
@@ -124,7 +171,7 @@ features flag (user spaces are already independent, ADR-071), then switch and de
 ship with the current HOME, so the redesign never holds up "fix bugs fast, deploy fast". Refactoring the current HOME
 handlers before M is decided would probably be wasted work.
 
-Order: **R comes first**: what the users need decides what the architecture must support. Then A and B decide most of the
+Order: **P comes first** (short), then **R**: what the users need decides what the architecture must support. Then A and B decide most of the
 rest, and **L and M come with them**: what is simplified or removed changes what is worth moving. C and D can run in parallel. E, F, I, J and K are independent. G comes after A and L. H runs once at the start and
 once at the end.
 
@@ -180,7 +227,7 @@ The warnings that go with this sketch are in section 4c.
 
 ## 5. Open questions for Eve (answer after the demo)
 
-1. Which of R and A to M are a must before the first deployment by a second person, and which can wait?
+1. Which of P, R and A to M are a must before the first deployment by a second person, and which can wait?
 2. Who are the other deployers, and does the Posit Connect deployment have to exist at the first release or later?
 3. Is the plan to keep one private development repository and publish a clean product repository, or to clean this one?
 4. Names of the libraries: `transformer_python_polars` / `viz_factory_python_plotnine`, or `engine_python_polars` /
@@ -190,6 +237,6 @@ The warnings that go with this sketch are in section 4c.
 
 ## 6. Next step
 
-After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for R first, then A, B, C, D, L and M (read-only), then
+After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for P and R first, then A, B, C, D, L and M (read-only), then
 E to K. The examination is deep and comes first; the plan for the organisation and the work that follows comes from its
 results, not before.

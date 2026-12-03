@@ -64,7 +64,17 @@ to the decision panel; the panel recommends, Eve decides.
 
 | L | **Simplification: is the app too convoluted?** Eve's worry (2026-12-03): the app may be too complex and some code may need to be rewritten. Method, read-only: (1) a **feature inventory** per user space (what a user can do; which flags gate it; what is used in the demo and in a real deployment), to find what is not needed for a first deployable product; (2) **measures of complexity** (module size, functions that are long or deeply branched, import graph, circular imports, number of reactive values and states, number of ways to do the same thing) so that the worst places are named from numbers and not from feeling; (3) **concept count**: tiers, places, sessions, registers, audits, trials, flags, app features files, deployments: which concepts a new developer must learn, and which could be merged or removed; (4) **a verdict per module: keep, refactor, or rewrite**, with the reason, the tests that protect it and the effort. The question "what is the smallest app that does the job well?" comes before "how do we split it?", because splitting a convoluted design only spreads the convolution over several repositories. | `[opus/high]`, scout and metrics first |
 
-Order: A and B decide most of the rest, and **L comes with them**: what is simplified or removed changes what is worth
+| M | **The HOME model of working (Eve, 2026-12-03: she is considering changing the Exploration / Audit separation, or building a new independent panel).** A decision to take on paper, before any refactoring of HOME. Questions: what exactly is the pain (the interaction, or what an audit step means and what is exported)? A replacement of HOME or a second way of working beside it? Which recorded decisions it reopens (D-0016, D-0019, D-0310, D-0327 and the audit entries of the ledger; reopening is allowed, on purpose and recorded)? Which parts of the audit domain change in meaning (audit copy, trial, log, export) and which only in presentation? Evidence to use: what the demo shows (where people hesitate, what they ask for, what they never use). | `[opus/max]` panel (new user-space design) |
+
+Sequencing of the HOME change (proposed, not decided): (1) decide the model on paper in M, early, because it sets what L
+keeps and what it rewrites; (2) after the demo, freeze the structure of HOME (bug fixes only) until M is decided; (3) refactor
+the lower layers first, bottom-up (recipe core, engines, headless services), after separating changes of meaning from
+changes of presentation; (4) build the new HOME or panel on the cleaned services, next to the old one, gated by an app
+features flag (user spaces are already independent, ADR-071), then switch and delete the old one. The first deployment can
+ship with the current HOME, so the redesign never holds up "fix bugs fast, deploy fast". Refactoring the current HOME
+handlers before M is decided would probably be wasted work.
+
+Order: A and B decide most of the rest, and **L and M come with them**: what is simplified or removed changes what is worth
 moving. C and D can run in parallel. E, F, I, J and K are independent. G comes after A and L. H runs once at the start and
 once at the end.
 
@@ -120,7 +130,7 @@ The warnings that go with this sketch are in section 4c.
 
 ## 5. Open questions for Eve (answer after the demo)
 
-1. Which of A to L are a must before the first deployment by a second person, and which can wait?
+1. Which of A to M are a must before the first deployment by a second person, and which can wait?
 2. Who are the other deployers, and does the Posit Connect deployment have to exist at the first release or later?
 3. Is the plan to keep one private development repository and publish a clean product repository, or to clean this one?
 4. Names of the libraries: `transformer_python_polars` / `viz_factory_python_plotnine`, or `engine_python_polars` /
@@ -130,6 +140,6 @@ The warnings that go with this sketch are in section 4c.
 
 ## 6. Next step
 
-After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for A, B, C, D and L (read-only), then
+After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for A, B, C, D, L and M (read-only), then
 E to K. The examination is deep and comes first; the plan for the organisation and the work that follows comes from its
 results, not before.

@@ -16,6 +16,7 @@ import yaml
 from playwright.sync_api import Page, expect
 
 from app.tests.deployment_branding_keys import banner_line, banner_title
+from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _wait_shiny
 
@@ -44,7 +45,7 @@ def test_customized_deployment_shows_what_its_file_sets(page: Page, tmp_path, na
     app_features = file_data["default_app_features"]
     log = tmp_path / "server.log"
     port = _free_port()
-    env = app_env(SPARMVET_DEPLOYMENT=deployment, SPARMVET_APP_FEATURES=app_features)
+    env = app_env(SPARMVET_DEPLOYMENT=with_fresh_user_data(deployment, tmp_path), SPARMVET_APP_FEATURES=app_features)
     with open(log, "w") as out:
         proc = subprocess.Popen(app_command(port), cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)
         try:

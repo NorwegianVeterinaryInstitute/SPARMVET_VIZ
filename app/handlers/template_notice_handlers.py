@@ -2,7 +2,7 @@
 
 @deps
 provides: function:define_server, output:template_notice_ui
-consumes: app/modules/template_notice.py (check, notice_lines, keep_my_copy), app/modules/orchestrator.py (recipe_run); the template path through template_notice.template_file, app/modules/recipe_start.py (recipe_choice), app/modules/session_manager.py (read_register, add_event), app/src/bootloader.py (copy_gate); recipe_run_version (reactive value of server.py) is handed in
+consumes: app/modules/template_notice.py (check, notice_lines, keep_my_copy), app/modules/orchestrator.py (recipe_run); the template path through recipe_copy.template_file, app/modules/recipe_start.py (recipe_choice), app/modules/session_manager.py (read_register, add_event), app/src/bootloader.py (copy_gate); recipe_run_version (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
 doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999, D-1028)
 @end_deps
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from shiny import reactive, render, ui
 
+from app.modules import recipe_copy
 from app.modules import template_notice as tn
 from app.modules.notification_utils import make_notifier
 from app.modules.recipe_start import recipe_choice
@@ -50,7 +51,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
             if run is None or not run.session_id:
                 return None
             register = session_manager.read_register(run.session_id)
-            return tn.check(run, tn.template_file(orchestrator, recipe_id), register, bootloader.copy_gate)
+            return tn.check(run, recipe_copy.template_file(orchestrator, recipe_id), register, bootloader.copy_gate)
         except Exception:      # noqa: BLE001 - `CopyError` and an unreadable register: HOME's theater says why; this notice only adds information
             return None
 

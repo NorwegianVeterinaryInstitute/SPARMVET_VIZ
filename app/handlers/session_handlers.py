@@ -662,15 +662,17 @@ def define_session_server(input, output, session, *,
                 return
             sk = run.session_id
             _new_session_asked.update(sk=sk, recipe=recipe_id)
-            question = template_notice.new_session_question(session_manager, sk)
+            mapping = orchestrator.session_files(recipe_id)
+            question = template_notice.new_session_question(session_manager, sk, mapping)
             try:
-                copies = session_manager.stored_files_only_of([sk])
+                copies = session_manager.stored_files_only_of([sk], keep=[f.rel for f in mapping.values()])
             except Exception:      # noqa: BLE001 - the list is information; the deletion reads the references again
                 copies = []
             lines = template_notice.question_lines(question)
             ui.modal_show(ui.modal(
                 ui.p(lines[0], id="template_new_session_question"),
                 ui.p(lines[1]),
+                ui.p(lines[2], id="template_new_session_data"),
                 ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),
                 _copies_block(copies, "only this session used them"),
                 title="Start a new session on the new template?",
@@ -689,7 +691,7 @@ def define_session_server(input, output, session, *,
         if session_manager is None or orchestrator is None or home_state is None or sk is None or not recipe_id:
             return
         try:
-            started = template_notice.start_new_session(session_manager, orchestrator, sk, recipe_id, template_notice.template_file(orchestrator, recipe_id), bootloader.copy_gate)
+            started = template_notice.start_new_session(session_manager, orchestrator, sk, recipe_id, recipe_copy.template_file(orchestrator, recipe_id), bootloader.copy_gate)
         except template_notice.NewSessionRefused as exc:
             _notify(f"No new session was started and nothing was deleted: {exc}.", type="warning", duration=12)
             return

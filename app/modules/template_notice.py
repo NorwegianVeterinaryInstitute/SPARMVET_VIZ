@@ -23,7 +23,7 @@ Pure: no Shiny. Consumed by: app/handlers/template_notice_handlers.py (the notic
 If deleted: a session cannot be told that its template changed.
 
 # @deps
-# provides: class:TemplateNotice, class:NewSessionQuestion, class:NewSession, exception:NewSessionRefused, function:check, function:template_file, function:differing_parts, function:changed_on, function:kept_key, function:keep_my_copy, function:new_session_question, function:start_new_session, function:notice_lines, function:question_lines
+# provides: class:TemplateNotice, class:NewSessionQuestion, class:NewSession, exception:NewSessionRefused, function:check, function:differing_parts, function:changed_on, function:kept_key, function:keep_my_copy, function:new_session_question, function:start_new_session, function:notice_lines, function:question_lines
 # consumes: app/modules/recipe_copy.py (import_template, template_files, FlatCopy, CopyError), app/modules/session_register.py (EVENT_TEMPLATE_KEPT, add_event via the session manager), app/modules/audit_places.py (place_words), app/modules/timestamps.py
 # consumed_by: app/handlers/template_notice_handlers.py, app/handlers/session_handlers.py, app/tests/test_template_notice.py
 # doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999, D-1028, D-1029)
@@ -80,11 +80,6 @@ class TemplateNotice:
     def can_start_new(self) -> bool:
         """A new session can start only on a template that passes its gate (ADR-107); otherwise only "Keep my copy" is offered."""
         return not self.problems
-
-
-def template_file(orchestrator, recipe_id: str) -> Path:
-    """The template on disk that the notice compares with the session's copy: the ONE place besides the opener of the copy that asks for it (`test_recipe_file_authority.py`)."""
-    return orchestrator.recipe_disk_file(recipe_id)
 
 
 def differing_parts(copy_raw: Mapping, template_raw: Mapping) -> list[tuple[str, str]]:
@@ -192,15 +187,17 @@ def keep_my_copy(session_manager, notice: TemplateNotice) -> dict | None:
 
 @dataclass(frozen=True)
 class NewSessionQuestion:
-    """What the question before "Start a new session" names: the session to delete and its audit steps (D-1028)."""
+    """What the question before "Start a new session" names: the session to delete and its audit steps (D-1028), and the uploaded files the new session goes on reading (they are not deleted)."""
     session_id: str
     label: str
     steps: int
     where: tuple                     # (words of a place, number of steps there), in the order of first appearance
+    kept_uploads: tuple = ()         # the original names of the uploaded files this view reads; the new session reads the same copies
 
 
-def new_session_question(session_manager, session_id: str) -> NewSessionQuestion:
-    """What the old session holds, read from its newest save (every Add and every removal of a step writes a save, so it is the steps the session has). READ ONLY: nothing changes."""
+def new_session_question(session_manager, session_id: str, session_files: Mapping | None = None) -> NewSessionQuestion:
+    """What the old session holds, read from its newest save (every Add and every removal of a step writes a save, so it is the steps the session has). READ ONLY: nothing changes.
+    `session_files`: the view's per-session mapping (`orchestrator.session_files`), the uploaded files the new session keeps reading (named in the question)."""
     label = ""
     try:
         label = (session_manager.get_session_label(session_id) or "").strip()
@@ -216,18 +213,24 @@ def new_session_question(session_manager, session_id: str) -> NewSessionQuestion
     for step in steps:
         words = place_words(str(step.get("place") or "")) if step.get("place") else "an unknown place"
         where[words] = where.get(words, 0) + 1
-    return NewSessionQuestion(session_id=session_id, label=label or session_id, steps=len(steps), where=tuple(where.items()))
+    names = sorted({str(f.original_name or Path(f.rel).name) for f in (session_files or {}).values()})
+    return NewSessionQuestion(session_id=session_id, label=label or session_id, steps=len(steps), where=tuple(where.items()), kept_uploads=tuple(names))
 
 
 def question_lines(question: NewSessionQuestion) -> list[str]:
-    """The sentences of the question (PROVISIONAL words): the session, its audit steps and where they are written, and what happens."""
+    """The sentences of the question (PROVISIONAL words; the reading that the data stays the same is the coordinator's reading of D-1028, to be confirmed by Eve): the session and its audit
+    steps and where they are written, what happens, and that the data stays the same."""
     if question.steps:
         placed = "; ".join(f"{n} at {words}" for words, n in question.where)
         steps = f"It holds {question.steps} audit step{'s' if question.steps != 1 else ''}: {placed}."
     else:
         steps = "It holds no audit step."
+    data = "The data stays the same: the new session reads the same main data and the same metadata as this one"
+    if question.kept_uploads:
+        data += f", including the files you uploaded ({', '.join(question.kept_uploads)}); the app keeps their copies"
     return [f"The app first deletes this session: {question.label}. It cannot be undone. {steps}",
-            "Then it starts a new session on the template as it is now, with no audit steps."]
+            "Then it starts a new session on the template as it is now, with no audit steps.",
+            data + "."]
 
 
 @dataclass(frozen=True)
@@ -244,7 +247,11 @@ def start_new_session(session_manager, orchestrator, session_id: str, recipe_id:
 
     Order: (1) the checks; (2) the deletion of the session (its folder, its audit log, the copies only it used); (3) the view forgets the run on the deleted copy and the copies that went with it;
     (4) the next read opens the template as it is now (`orchestrator.recipe_run`: no session of it on these data exists any more, so the opener imports it fresh). The audit steps of the old
-    session are not in the new one: they are gone with the old session."""
+    session are not in the new one: they are gone with the old session.
+
+    The DATA does not change (PROVISIONAL, a coordinator reading of D-1028: "only the template changes"): the view's per-session mapping (the uploaded main data and the current metadata it reads) is
+    left as it is and the copies it names are not deleted (`delete_session(keep=)`), so HOME's sync makes the new session on the same files, with the same copies. The old session's other
+    copies (its copy of the old template, earlier metadata versions) are deleted with it."""
     if not getattr(session_manager, "writable", False):
         raise NewSessionRefused(session_manager.not_writable_text())
     run = orchestrator.recipe_run(recipe_id)
@@ -253,7 +260,8 @@ def start_new_session(session_manager, orchestrator, session_id: str, recipe_id:
     problems = list(gate(str(template_path)))
     if problems:
         raise NewSessionRefused(f"the changed template no longer passes its checks ({problems[0]}), so nothing was deleted; only 'Keep my copy' is possible")
-    removed = session_manager.delete_session(session_id)
+    # the new session is on the SAME data (a coordinator reading of D-1028, PROVISIONAL): the copies of uploaded files this view reads stay, although only the old session used them
+    removed = session_manager.delete_session(session_id, keep=[f.rel for f in orchestrator.session_files(recipe_id).values()])
     orchestrator.forget_runs_of({session_id})
     changed = orchestrator.forget_copies(removed.deleted) if removed is not None else []
     return NewSession(removed=removed, data_changed=tuple(changed), run=orchestrator.recipe_run(recipe_id))

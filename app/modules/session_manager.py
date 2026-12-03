@@ -1021,11 +1021,13 @@ class SessionManager:
     # 22-A-14: Delete session
     # ------------------------------------------------------------------
 
-    def stored_files_only_of(self, session_ids) -> list:
-        """The copies in the app's store that ONLY these sessions use (`data_store.StoredCopy`: original name, size, date): what their deletion also deletes (D-0722)."""
+    def stored_files_only_of(self, session_ids, keep=()) -> list:
+        """The copies in the app's store that ONLY these sessions use (`data_store.StoredCopy`: original name, size, date): what their deletion also deletes (D-0722).
+        `keep` (W7): places in the store that the deletion must NOT delete (the copies a new session on the same data goes on reading); they are not listed."""
         if not self.writable:
             return []
-        return data_store.files_only_used_by(self.root, self.store_root, list(session_ids))
+        kept = set(keep)
+        return [c for c in data_store.files_only_used_by(self.root, self.store_root, list(session_ids)) if c.rel not in kept]
 
     def write_store_index(self) -> str | None:
         """Write the index of the store again (`data_store.write_index`; never the truth). Returns the plain reason when it cannot be written (the index is for a
@@ -1038,10 +1040,10 @@ class SessionManager:
             print(f"[SessionManager] {reason}")
             return reason
 
-    def _delete_with_copies(self, session_ids: list[str], delete_folders) -> DeletedCopies:
+    def _delete_with_copies(self, session_ids: list[str], delete_folders, keep=()) -> DeletedCopies:
         """Delete the sessions (`delete_folders()`), then the copies only they used, read again AFTER the deletion: a copy another session started to use in between
-        (another tab) stays."""
-        candidates = [c.rel for c in self.stored_files_only_of(session_ids)]
+        (another tab) stays. `keep`: places in the store that are never deleted here (W7)."""
+        candidates = [c.rel for c in self.stored_files_only_of(session_ids, keep)]
         delete_folders()
         deleted, failed, unreadable = data_store.remove_unreferenced(self.root, self.store_root, candidates)
         self.write_store_index()
@@ -1053,8 +1055,9 @@ class SessionManager:
             return []
         return data_store.references(self.root)[2]
 
-    def delete_session(self, session_id: str) -> DeletedCopies | None:
-        """Remove the entire session directory and the copies in the app's store that only this session used (S5, D-0722). Returns what was done to the store."""
+    def delete_session(self, session_id: str, keep=()) -> DeletedCopies | None:
+        """Remove the entire session directory and the copies in the app's store that only this session used (S5, D-0722). Returns what was done to the store.
+        `keep` (W7, "Start a new session on the new template"): places in the store that stay although only this session used them, because the new session on the same data reads them."""
         if not self.writable:
             return None
         d = self.root / session_id
@@ -1064,7 +1067,7 @@ class SessionManager:
                 shutil.rmtree(d)
             from app.modules.audit_log import delete_for_session      # D-0683: the audit log goes with its session
             delete_for_session(app_folder(self.location_4, "audit_logs"), session_id)
-        return self._delete_with_copies([session_id], _remove)
+        return self._delete_with_copies([session_id], _remove, keep)
 
     def delete_all_sessions(self) -> int:
         """Delete every session — HOM-54 (Eve, 2026-11-08): faster test cleanup than

@@ -399,7 +399,7 @@ EXPECTED_SKIPS = ([], ["retest_broken_header/Genes"])    # the one shipped recip
 
 def _shipped_datasets():
     found = []
-    for recipe in sorted(RECIPES_ROOT.rglob("*.yaml")):
+    for recipe in sorted(p for p in RECIPES_ROOT.rglob("*.yaml") if not p.name.endswith(".data.yaml")):      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
         if recipe.parent != RECIPES_ROOT and recipe.parent.name != "retest":
             continue
         found.append(recipe)

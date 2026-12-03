@@ -72,10 +72,12 @@ class DataAnalysisRecipeProblem:
     problem: str
     tip: Optional[str] = None
     # Set by the DATA check only (D-0763, D-0764): "missing_file" (the file is not there) or "wrong_file" (it is there and does not fit the recipe),
-    # with the table and the file it is about; None for every problem of the recipe itself.
+    # with the table and the file it is about; None for every problem of the recipe itself. W4b: "missing_file" with no file and `in_session` True: the table has no file in a
+    # session that holds its data only in itself (a template with an example-data file, D-0966, D-0968).
     kind: Optional[str] = None
     table: Optional[str] = None
     file: Optional[str] = None
+    in_session: bool = False
 
     def __str__(self) -> str:
         return with_fix(f"{self.data_analysis_recipe}: {self.location}: {self.problem}", self.tip or "", label="Tip")
@@ -88,9 +90,11 @@ class DataAnalysisRecipeProblem:
 def find_data_analysis_recipes(directory: Union[str, Path]) -> list[Path]:
     """Return the data analysis recipe files (*.yaml) directly inside directory, sorted by name.
 
-    Sub-folders hold the included fragments of a data analysis recipe, not data analysis recipes of their own.
+    Sub-folders hold the included fragments of a data analysis recipe, not data analysis recipes of their own. The example-data file of a template
+    (`<id>.data.yaml`, D-1022) lies next to it and is not a recipe: it is left out.
     """
-    return sorted(Path(directory).glob("*.yaml"))
+    from utils.example_data import is_example_data_file
+    return sorted(p for p in Path(directory).glob("*.yaml") if not is_example_data_file(p))
 
 
 def _tiered_bodies(raw: dict) -> Iterator[tuple[str, object]]:
@@ -548,6 +552,8 @@ def _file_problem_kind(orchestrator, recipe_id: str, ds_id: str, spec: dict) -> 
     stored = orchestrator.session_files(recipe_id).get(ds_id)
     if stored is not None:
         return "wrong_file", str(stored.path)
+    if orchestrator.reads_only_session(recipe_id):
+        return "missing_file", None      # W4b: the table has no file in the session; the recipe's own path is not where it is expected (D-0968)
     try:
         place = orchestrator.file_place(recipe_id, ds_id, spec)
     except Exception:
@@ -567,11 +573,13 @@ def validate_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Uni
 
 def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[str, Path],
                            data_lookup: str = "data_analysis_recipe_paths",
-                           imports_dir: Union[str, Path, None] = None, with_ids: bool = True, session_files: Optional[dict] = None) -> DataCheck:
+                           imports_dir: Union[str, Path, None] = None, with_ids: bool = True, session_files: Optional[dict] = None,
+                           session_only: bool = False) -> DataCheck:
     """Read every dataset of the data analysis recipe and check its declared fields against the real columns, then make the three checks of the ids.
 
     `session_files` (S5): the per-session mapping of a view (`{table: session_data.SessionFile}`): the tables of an upload are checked in the copy the app kept,
-    exactly as that view reads them; without it every table is read at its usual place.
+    exactly as that view reads them; without it every table is read at its usual place. `session_only` (W4b): the view reads this recipe ONLY from the session
+    (`DataOrchestrator.reads_only_session`): a table not in `session_files` has no file and is named as such (D-0968, D-0970), never read at the recipe's path.
 
     Unlike validate_data_analysis_recipe this reads the data files (issue #18). For each data schema it
     builds the dataset the way the app does (input contract, tier-1 wrangling) and reports:
@@ -595,6 +603,8 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
     orchestrator = DataOrchestrator(path.parent, Path(raw_data_dir), data_lookup=data_lookup, imports_dir=imports_dir)
     if session_files:
         orchestrator.set_session_files(path.stem, session_files)
+    if session_only:
+        orchestrator.session_only.add(path.stem)
     schemas: list[tuple[str, str, dict]] = []
     for section in _SCHEMA_SECTIONS:
         entries = raw.get(section)
@@ -612,7 +622,8 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
         except Exception as exc:
             kind, file = _file_problem_kind(orchestrator, path.stem, ds_id, spec)
             problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {exc}", getattr(exc, "tip", None),
-                                                      kind=kind, table=ds_id, file=file))
+                                                      kind=kind, table=ds_id, file=file,
+                                                      in_session=kind == "missing_file" and file is None and orchestrator.reads_only_session(path.stem)))
             continue
         if ds_id == METADATA_ID:
             # D-0775, D-0828: a metadata file must not repeat an entity id (a left join onto a data table would multiply its rows); the FILE is refused,
@@ -738,8 +749,13 @@ class DataStatus:
         return not (self.missing or self.wrong or self.other)
 
 
+NO_SESSION_FILE_WORDS = "has no data file in this session yet"      # W4b (PROVISIONAL words)
+
+
 def missing_file_text(problem: "DataAnalysisRecipeProblem") -> str:
     """The sentence for a file the recipe needs and that is not there (PROVISIONAL words)."""
+    if problem.in_session:
+        return f"The table '{problem.table}' {NO_SESSION_FILE_WORDS}."
     where = f"'{problem.file}'" if problem.file else "its place (the recipe does not say where)"
     return f"The file {where} is needed for the table '{problem.table}' and is not there."
 
@@ -775,7 +791,12 @@ def data_status_text(name: str, status: DataStatus, contact: Optional[str] = Non
     It never says the recipe is refused or not available: the recipe is fine, the data is what is missing or wrong (D-0760, D-0763)."""
     parts = []
     if status.missing:
-        parts.append("Missing: " + " ".join(status.missing) + " Provide the file (upload it in Data Import, or put it where the recipe expects it), then choose the recipe again.")
+        if all(NO_SESSION_FILE_WORDS in text for text in status.missing):
+            # W4b (PROVISIONAL words): a template with example data names no place to put a file: the data of the session is only what it holds (D-0966, D-0968)
+            parts.append("Missing: " + " ".join(status.missing) + " Upload a file for each in the Data Import panel; or choose the empty choice, then this template again, "
+                         "and continue on its example data.")
+        else:
+            parts.append("Missing: " + " ".join(status.missing) + " Provide the file (upload it in Data Import, or put it where the recipe expects it), then choose the recipe again.")
     if status.wrong:
         parts.append("Refused: " + " ".join(status.wrong))
     if status.other:

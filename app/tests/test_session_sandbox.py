@@ -24,6 +24,7 @@ Mutation index (each was made once and the named test failed; see the report of 
   M8 `keep` writes the template copy under the content hash (`<sha>.recipe.yaml`)         -> test_the_template_copy_is_one_file_named_by_the_template_id_and_runs
   M9 `hand_over_to_intake` is skipped (the old folder is deleted with the data)           -> test_a_new_session_on_the_new_template_holds_copies_of_the_old_data
   M10 `data_copies` counts each hash once (the old store's way)                            -> test_the_growth_warning_counts_the_session_folders
+  H1 (W4b) `path_in` accepts any non-empty place (no check of `..`, `\\`, absolute)       -> test_a_zip_whose_register_names_a_copy_outside_its_folder_is_refused_with_nothing_written
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_sandbox.py -q
 """
@@ -250,6 +251,32 @@ def test_a_zip_without_a_copy_or_with_a_changed_copy_is_refused(world, tmp_path)
         assert not empty.root.exists() or not [p for p in empty.root.iterdir() if p.is_dir()], "nothing was written"
     with pytest.raises(SessionImportRefused, match="limit"):
         empty.import_session_zip(data, limits=SessionImportLimits(max_zip_bytes=100, max_unpacked_bytes=10_000_000, where="the test"))
+
+
+@pytest.mark.parametrize("hostile", ["../outside.tsv", "data/../../outside.tsv", "/etc/passwd", "data\\..\\x.tsv"])
+def test_a_zip_whose_register_names_a_copy_outside_its_folder_is_refused_with_nothing_written(world, tmp_path, hostile):
+    """A register edited by hand (or a hostile zip) that names a copy outside the session's own folder is refused before anything is written (follow-up of the W4a review)."""
+    view = _view(world)
+    _upload(view, (TABLE, _small(world, TABLE, 10)))
+    register = _sync(view, world.manager)
+    sid = register["session_id"]
+    data = world.manager.export_session_zip(sid)
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            body = src.read(info.filename)
+            if info.filename == f"{sid}/{sr.REGISTER_FILE}":
+                reg = json.loads(body)
+                reg["main_data"]["files"][TABLE]["copy_path"] = hostile
+                body = json.dumps(reg).encode("utf-8")
+            dst.writestr(info.filename, body)
+    target = tmp_path / "other" / "user"
+    empty = SessionManager(target)
+    with pytest.raises(SessionImportRefused) as refused:
+        empty.import_session_zip(out.getvalue())
+    assert "nothing was written" in str(refused.value) and "outside the session folder" in str(refused.value)      # the place is refused, not only the missing member
+    assert not empty.root.exists() or not [p for p in empty.root.iterdir() if p.is_dir()], "no session folder was written"
+    assert not (target / "SPARMVET-VIZ_APP" / "outside.tsv").exists() and not (tmp_path / "other" / "outside.tsv").exists()
 
 
 def test_a_zip_of_another_app_version_is_still_refused(world, tmp_path, monkeypatch):

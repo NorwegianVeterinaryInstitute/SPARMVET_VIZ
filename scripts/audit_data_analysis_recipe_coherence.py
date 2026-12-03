@@ -570,7 +570,7 @@ def main() -> int:
     else:
         data_analysis_recipe_paths = sorted(
             p for p in data_analysis_recipes_dir.glob("*.yaml")
-            if not p.name.startswith("_")
+            if not p.name.startswith("_") and not p.name.endswith(".data.yaml")      # an example-data file (D-1022) is not a recipe
         )
 
     results = []

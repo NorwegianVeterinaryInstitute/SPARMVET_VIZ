@@ -47,7 +47,8 @@ def error_record(exc: BaseException) -> dict:
 
 
 def recipe_ids(recipes_dir: Path) -> list[str]:
-    return sorted(p.stem for p in recipes_dir.glob("*.yaml"))
+    from utils.example_data import is_example_data_file
+    return sorted(p.stem for p in recipes_dir.glob("*.yaml") if not is_example_data_file(p))      # an example-data file (D-1022) is not a recipe
 
 
 def collections_of(raw: dict) -> list[str]:

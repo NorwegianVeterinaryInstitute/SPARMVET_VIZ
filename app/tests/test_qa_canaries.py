@@ -224,7 +224,7 @@ def test_every_canary_plot_states_what_to_expect(raw_config):
 
 def test_plot_ids_are_unique_across_all_recipes():
     seen = {}
-    for path in sorted(RECIPES_DIR.glob("*.yaml")):
+    for path in sorted(p for p in RECIPES_DIR.glob("*.yaml") if not p.name.endswith(".data.yaml")):      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
         raw = ConfigManager(str(path)).raw_config
         for group in (raw.get("analysis_groups") or {}).values():
             for plot_id in (group.get("plots") or {}):

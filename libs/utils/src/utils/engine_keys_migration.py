@@ -43,6 +43,7 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 
 import yaml
 
+from utils.example_data import is_example_data_file
 from utils.recipe_check import spec as recipe_spec
 from utils.recipe_migration import _content_end
 
@@ -904,7 +905,7 @@ def migrate(paths: List[Path], partial_theme: Callable[[str], bool] = lambda nam
     explicit: Set[Path] = set()
     for item in map(Path, paths):
         if item.is_dir():
-            files += sorted(p for p in item.rglob("*.yaml"))
+            files += sorted(p for p in item.rglob("*.yaml") if not is_example_data_file(p))      # `<id>.data.yaml` is no recipe (D-1022)
         else:
             files.append(item)
             explicit.add(Path(os.path.realpath(item)))

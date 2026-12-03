@@ -38,6 +38,8 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
         recipe_id = _recipe_id()
         if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
             return ui.div()
+        if orchestrator.example_offer(recipe_id):
+            return ui.div()      # W4b: no session yet; the question about the example data stands there (example_data_handlers)
         try:
             run = orchestrator.recipe_run(recipe_id)
         except Exception:      # noqa: BLE001 - `recipe_copy.CopyError`: the theater says why (`view_data_status`)

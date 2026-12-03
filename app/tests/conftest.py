@@ -128,8 +128,13 @@ def browser():
 
 
 @pytest.fixture(scope="module")
-def page(browser):
+def page(browser, request):
+    """A page of the module. W4b: it answers "Continue" to the question asked before the first run on a template's example data (`example_data_page`), unless the module
+    tests that question itself (`ANSWERS_THE_EXAMPLE_DATA_QUESTION = True`)."""
+    from app.tests.example_data_page import MODULE_FLAG, auto_continue
     page = browser.new_page()
+    if not getattr(request.module, MODULE_FLAG, False):
+        auto_continue(page)
     yield page
     page.close()
 

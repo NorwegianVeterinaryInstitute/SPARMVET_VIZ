@@ -93,7 +93,7 @@ def world(tmp_path):
 
 # -- (b) the flat copy is the resolved template -----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("path", sorted(RECIPES.glob("*.yaml")) + sorted((RECIPES / "retest").glob("retest_*.yaml")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", sorted(p for p in RECIPES.glob("*.yaml") if not p.name.endswith(".data.yaml")) + sorted(p for p in (RECIPES / "retest").glob("retest_*.yaml") if not p.name.endswith(".data.yaml")), ids=lambda p: p.stem)
 def test_the_flat_copy_loaded_is_the_resolved_template_and_holds_no_include(path, tmp_path):
     copy = rc.import_template(path)
     assert "!include" not in copy.text

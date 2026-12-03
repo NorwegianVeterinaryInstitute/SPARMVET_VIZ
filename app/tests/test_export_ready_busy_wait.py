@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 
 import pytest
+from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
@@ -63,6 +64,7 @@ _WATCH = """async ({recipe, ms}) => {
 @pytest.fixture(scope="module")
 def slow_page(browser, slow_app):
     page = browser.new_page()
+    auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
     _open_app(page, slow_app.url)
     yield page
     page.close()

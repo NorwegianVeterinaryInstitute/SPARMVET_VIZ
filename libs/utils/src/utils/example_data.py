@@ -1,0 +1,157 @@
+"""The example-data file of a data analysis template (D-1022, D-0967, D-0976): its name, its format, its reading. Pure: no app, no engine.
+
+What a HOME user needs: a template is method only; the data a template can be tried on is named in a separate file next to it, `<template id>.data.yaml`, paired with
+the template by the id it holds (`recipe_id`), never by the file name alone (D-0967). It lists, for each table of the template, the data file (a path relative to the
+project root, as a recipe's `source.path` is) and an optional comment that says where the file came from. A pipeline writes the same kind of file (D-0976, slice W6).
+When a session is made on this example data, every listed file is COPIED into the session's own folder and the session reads only its copies (D-0966, D-1034).
+
+The file:
+
+    recipe_id: 1_test_data_ST22_dummy
+    tables:
+      Summary:
+        path: ./testing/data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv
+        comment: optional, where the file came from
+
+The path checks of a recipe's development path (PA01: no absolute path, no parent folder, no home folder, no URL; PA02 containment when the caller gives roots) apply to
+every path listed here (D-1022: they move to this file; the recipe's `source.path` itself is removed in slice W5).
+
+PROVISIONAL (the builder's, the owner has not seen them): the key `tables`, the per-table keys `path` and `comment`, every sentence below. A listed table the template does
+not have, a path that fails its check, or a file that is not there is named and nothing is imported for that table (D-0764); the rest of the file is used.
+
+# @deps
+# provides: constant:EXAMPLE_DATA_SUFFIX, function:example_data_file_of, function:is_example_data_file, class:ExampleEntry, class:ExampleData, function:read_example_data, function:example_data_text
+# consumes: libs/utils/src/utils/recipe_paths.py (shape_problems, containment_problems)
+# consumed_by: app/modules/orchestrator.py, app/modules/example_data_use.py, app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes), app/src/bootloader.py, assets/scripts/make_example_data_files.py, assets/scripts/check_recipe_ids.py
+# doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0967, D-0966)
+# @end_deps
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable, Optional, Union
+
+import yaml
+
+from utils.recipe_paths import containment_problems, shape_problems
+
+EXAMPLE_DATA_SUFFIX = ".data.yaml"      # D-1022: `<template id>.data.yaml`, next to the template
+
+
+def example_data_file_of(template: Union[str, Path]) -> Path:
+    """The example-data file paired with the template file `template` (`<folder>/<id>.yaml` -> `<folder>/<id>.data.yaml`)."""
+    template = Path(template)
+    return template.with_name(f"{template.stem}{EXAMPLE_DATA_SUFFIX}")
+
+
+def is_example_data_file(path: Union[str, Path]) -> bool:
+    """True for an example-data file (`*.data.yaml`): it lives in the folder of the templates and is NOT a recipe (every discovery of recipes leaves it out)."""
+    return Path(path).name.endswith(EXAMPLE_DATA_SUFFIX)
+
+
+@dataclass(frozen=True)
+class ExampleEntry:
+    """One table of an example-data file: the path as written (`text`), the file it names (`path`, resolved against the project root), the optional comment, and why it
+    cannot be used (`problem`, None when it can: the path passes its check and the file is there)."""
+    table: str
+    text: str
+    path: Optional[Path]
+    comment: str = ""
+    problem: Optional[str] = None
+
+    @property
+    def usable(self) -> bool:
+        return self.problem is None
+
+
+@dataclass(frozen=True)
+class ExampleData:
+    """What an example-data file says for its template: the entries per table (in the order of the template's tables when given), the tables of the template it names no
+    file for, and the problems of the file as a whole (it is not there, not YAML, another template). `found` is False when the template has no example-data file."""
+    recipe_id: str
+    file: Path
+    found: bool
+    entries: dict = field(default_factory=dict)
+    unlisted: tuple = ()
+    problems: tuple = ()
+
+    @property
+    def usable_entries(self) -> dict:
+        return {t: e for t, e in self.entries.items() if e.usable}
+
+
+def _plain(value) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[Iterable[str]] = None, *, base: Union[str, Path] = ".",
+                      roots: Optional[Iterable[Union[str, Path]]] = None) -> ExampleData:
+    """Read the example-data file `file` of the template `recipe_id`. `tables`: the tables of the template (data, metadata, additional), so that a listed table the template
+    does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder the paths are relative to (the project root, as for a
+    recipe's `source.path`). `roots`: PA02, the folders the deployment allows (None: no containment asked). Never raises for the content of the file: every problem is a
+    plain sentence (PROVISIONAL words)."""
+    file = Path(file)
+    wanted = list(tables) if tables is not None else None
+    if not file.is_file():
+        return ExampleData(recipe_id, file, False, unlisted=tuple(wanted or ()))
+    name = file.name
+    try:
+        raw = yaml.safe_load(file.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
+                           problems=(f"The example-data file {name} cannot be read ({type(exc).__name__}: {exc}); no example data is offered.",))
+    if not isinstance(raw, dict):
+        return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
+                           problems=(f"The example-data file {name} does not hold a mapping with recipe_id and tables; no example data is offered.",))
+    named = _plain(raw.get("recipe_id"))
+    if named != recipe_id:
+        # D-0967: paired by the id, never by the file name alone
+        return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
+                           problems=(f"The example-data file {name} is for the template '{named or 'not named'}', not '{recipe_id}' (its recipe_id); no example data is offered.",))
+    listed = raw.get("tables")
+    if not isinstance(listed, dict):
+        return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
+                           problems=(f"The example-data file {name} has no 'tables' mapping (table: path); no example data is offered.",))
+    problems: list[str] = []
+    entries: dict[str, ExampleEntry] = {}
+    order = (wanted or []) + [t for t in listed if wanted is None or t not in wanted]
+    for table in order:
+        if table not in listed:
+            continue
+        spec = listed[table]
+        text = _plain(spec.get("path")) if isinstance(spec, dict) else _plain(spec)
+        comment = _plain(spec.get("comment")) if isinstance(spec, dict) else ""
+        if wanted is not None and table not in wanted:
+            problems.append(f"The example-data file {name} names the table '{table}', which the template does not have; it is not used.")
+            continue
+        shape = shape_problems(text)
+        if shape:
+            entries[table] = ExampleEntry(table, text, None, comment, f"its path is refused: {shape[0]}")
+            continue
+        inside = containment_problems(text, roots, base=base)
+        if inside:
+            entries[table] = ExampleEntry(table, text, None, comment, f"its path is refused: {inside[0]}")
+            continue
+        path = Path(base) / text
+        if not path.is_file():
+            entries[table] = ExampleEntry(table, text, path, comment, f"the file '{text}' is not there")
+            continue
+        entries[table] = ExampleEntry(table, text, path, comment)
+    unlisted = tuple(t for t in (wanted or []) if t not in entries)
+    return ExampleData(recipe_id, file, True, entries=entries, unlisted=unlisted, problems=tuple(problems))
+
+
+def example_data_text(recipe_id: str, entries: dict, comments: Optional[dict] = None) -> str:
+    """The text of an example-data file for `recipe_id` with `entries` {table: path as written} (the writer of `assets/scripts/make_example_data_files.py`; a pipeline writes
+    the same form, W6). The tables keep the order given."""
+    comments = comments or {}
+    lines = [f"# Example data of the data analysis template {recipe_id} (D-1022). Not a recipe: HOME copies each file listed here into a session when the user",
+             "# chooses to continue on the example data. Paths are relative to the project root.",
+             yaml.safe_dump({"recipe_id": recipe_id}, sort_keys=False).rstrip(), "tables:"]
+    for table, text in entries.items():
+        lines.append(f"  {table}:")
+        lines.append("    " + yaml.safe_dump({"path": str(text)}, sort_keys=False, width=10_000).rstrip())
+        if comments.get(table):
+            lines.append("    " + yaml.safe_dump({"comment": str(comments[table])}, sort_keys=False, width=10_000).rstrip())
+    return "\n".join(lines) + "\n"

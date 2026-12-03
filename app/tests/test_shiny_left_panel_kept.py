@@ -8,6 +8,7 @@ idle) and then wait until the page has sent that input and the recipe is open.
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_left_panel_kept.py -v
 """
 import pytest
+from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Page
 from shiny.run import ShinyAppProc
 
@@ -40,6 +41,7 @@ _HOLD_NAV = """(() => { const iv = setInterval(() => {
 @pytest.fixture()
 def fresh(browser, shiny_app: ShinyAppProc):  # noqa: F811
     page = browser.new_page()
+    auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
     yield page, shiny_app.url
     page.close()
 

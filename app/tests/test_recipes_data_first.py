@@ -32,7 +32,7 @@ from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, NOT_IN_ORIGINAL, PIPELINES, ROOT, quiet
 
 METADATA = "metadata_schema"
-SHIPPED = sorted(PIPELINES.glob("*.yaml"))
+SHIPPED = sorted(p for p in PIPELINES.glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 
 
 @pytest.fixture(autouse=True)
@@ -199,13 +199,13 @@ def test_virulencefinder_keeps_its_own_marker_and_nothing_is_added_in_the_shippe
 
 # -- every shipped recipe passes the checks and the load gate ----------------------------------------------
 
-@pytest.mark.parametrize("path", sorted(PIPELINES.glob("*.yaml")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
 def test_every_shipped_recipe_passes_the_recipe_check(path):
     problems = validate_data_analysis_recipe(path)
     assert problems == [], "\n".join(str(p) for p in problems)
 
 
-@pytest.mark.parametrize("path", sorted(PIPELINES.glob("*.yaml")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
 def test_every_shipped_pipeline_recipe_passes_the_data_check(path):
     check = quiet(check_data_analysis_recipe_data, path, ROOT, "data_analysis_recipe_paths", None)
     assert check.problems == [] and check.ids_error is None
@@ -221,7 +221,7 @@ def test_the_load_gate_keeps_every_shipped_pipeline_recipe():
             if v is not None:
                 os.environ[k] = v
     assert gate.rejected_data_analysis_recipes == {}
-    assert {p.stem for p in PIPELINES.glob("*.yaml")} <= set(gate.available_data_analysis_recipes)
+    assert {p.stem for p in SHIPPED} <= set(gate.available_data_analysis_recipes)
 
 
 # -- the dry run of the big move lists nothing of the move on the shipped files ----------------------------

@@ -19,6 +19,9 @@ class Orch:
     def session_files(self, recipe_id):
         return {}
 
+    def example_offer(self, recipe_id):      # W4b: no example data in these tests
+        return False
+
 
 BOOT = SimpleNamespace(available_data_analysis_recipes={"r": object()})
 

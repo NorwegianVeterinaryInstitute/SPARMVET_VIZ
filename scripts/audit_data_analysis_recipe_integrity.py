@@ -40,7 +40,8 @@ def list_data_analysis_recipes(project_root: Path, single: str | None) -> list[P
             p = project_root / p
         return [p] if p.exists() else []
     data_analysis_recipes_dir = project_root / "testing/recipes"
-    return sorted(data_analysis_recipes_dir.glob("*.yaml")) if data_analysis_recipes_dir.exists() else []
+    from utils.example_data import is_example_data_file      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
+    return sorted(p for p in data_analysis_recipes_dir.glob("*.yaml") if not is_example_data_file(p)) if data_analysis_recipes_dir.exists() else []
 
 
 def run_assembler(

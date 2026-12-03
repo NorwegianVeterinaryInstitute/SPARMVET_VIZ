@@ -94,8 +94,9 @@ def recipe_folders(recipes_root: Path = RECIPES_ROOT, deployments: tuple = DEPLO
 
 def fragment_files(folder: Path):
     """The YAML files below a recipe folder's own level (the included fragments); the recipes are the ones directly in it."""
+    from utils.example_data import is_example_data_file
     top = set(find_data_analysis_recipes(folder))
-    return sorted(p for p in Path(folder).rglob("*.yaml") if p not in top)
+    return sorted(p for p in Path(folder).rglob("*.yaml") if p not in top and not is_example_data_file(p))      # an example-data file (D-1022) is neither
 
 
 def discovery_problems(folder: Path):

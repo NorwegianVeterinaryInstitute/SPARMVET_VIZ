@@ -1056,13 +1056,23 @@ class SessionManager:
         the folder held. The user's own files are never touched."""
         if not self.writable:
             return None
-        d = self.root / session_id
+        d = self._folder_to_delete(session_id)
         contents = self.session_contents([session_id])
         if d.exists():
             shutil.rmtree(d)
         from app.modules.audit_log import delete_for_session      # D-0683: the audit log goes with its session
         delete_for_session(app_folder(self.location_4, "audit_logs"), session_id)
         return DeletedSession(session_id, contents)
+
+    def _folder_to_delete(self, session_id: str) -> Path:
+        """The folder a deletion removes: THE folder of a session (`folder_of`), or a folder of an older version the panel lists as refused (D-0312: an `assembly.json` folder,
+        whose old name is not a session id; one that is already gone is nothing to delete). Raises ValueError for a name that could leave the sessions folder (empty, `.`, `..`, a
+        separator): a deletion never leaves the sessions folder (follow-up of the W4a review)."""
+        if sr.valid_session_id(session_id):
+            return self.folder_of(session_id)
+        if not isinstance(session_id, str) or not session_id or session_id in (".", "..") or any(c in session_id for c in "/\\\x00"):
+            raise ValueError(f"'{session_id}' is not a session of this sessions folder; nothing was deleted.")
+        return self.root / session_id
 
     def follow_session_data(self, orchestrator, recipe_id: str, register: dict | None) -> bool:
         """W4a (D-1034): after HOME's sync found or made the register of the data this view reads, the view reads the SESSION'S OWN copies (its folder) instead of the intake copies of an
@@ -1101,7 +1111,7 @@ class SessionManager:
         handed = {}
         for table, held in current.items():
             if held.path not in made:
-                made[held.path], _ = session_data.put(intake, held.path, held.original_name, held.path.suffix)
+                made[held.path], _ = session_data.put(intake, held.path, held.original_name, held.path.suffix, origin=held.origin, original_path=held.original_path)
             handed[table] = made[held.path]
         if any(h.sha256 != current[t].sha256 for t, h in handed.items()):
             raise OSError("a copy this view reads is no longer the file it recorded, so it cannot be kept for the new session")

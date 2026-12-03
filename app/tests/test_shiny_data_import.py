@@ -37,8 +37,11 @@ def _open_data_import(page: Page, url: str) -> None:
 
 def _assign_and_apply(page: Page, upload: Path) -> None:
     page.set_input_files("#data_import_multi_upload", str(upload))
-    page.wait_for_selector("#data_import_assign_0", timeout=15_000)
+    # wait for the list of THIS upload, not for any select: the select of the earlier upload is still in the page until the server has the new file, and a choice made on it
+    # is lost when the list is drawn again (the cause of the failure of 2026-12-03; shown by delaying the upload request)
+    expect(page.locator("#data_import_assignment_ui")).to_contain_text(upload.name, timeout=15_000)
     page.select_option("#data_import_assign_0", "metadata_schema")
+    page.wait_for_function("() => Shiny.shinyapp.$inputValues['data_import_assign_0'] === 'metadata_schema'", timeout=15_000)
     _wait_shiny(page)
     page.locator("#data_import_apply").click()
 

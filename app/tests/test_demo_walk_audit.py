@@ -12,7 +12,7 @@ The recipe is `1_test_data_ST22_dummy`, the one the lineage tests call the demo 
 `app/tests/test_id_completion_in_the_app.py` names DEMO: it is the shipped recipe with the most tables (ResFinder, MLST, the quality tables) and plots built from them.
 
 The walk (each stage is a small function, so that a later slice changes one stage only):
-  1 open          the recipe opens in Exploration, with the mode row and no Compare
+  1 open          the template is chosen; HOME asks about its example data (W4b): Continue; the recipe opens in Exploration, with the mode row and no Compare
   2 audit mode    switch to Audit: the Compare switch appears, the lineage panel can be opened; no group tabs and no plot tabs (slice 3b): one plot area, "Plot shown: AMR Heatmap"
   2a try          (FLOW-1) a condition on the plot shown is tried: the rows the step removes, the trial shown in words, Discard (nothing is applied)
   3 lineage       open "Path of the data" (it is open on entering Audit mode); choose the place: the first table, tier 1 (ResFinder): nothing changes on screen; Show it and see its table (slice 3a);
@@ -43,7 +43,10 @@ from app.tests.browser_view import open_plot, add_to_pipeline, preview_rows, set
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_lineage_view_browser import _clear_choice, _line, _open_panel
-from app.tests.test_shiny_smoke import _choose_fb_op, _load_data_analysis_recipe, _open_filters_panel, _wait_shiny
+from app.tests.test_shiny_smoke import _choose_fb_op, _choose_recipe, _load_data_analysis_recipe, _open_app, _open_filters_panel, _wait_shiny
+from app.tests.example_data_page import answer
+
+ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the walk answers the example-data question by hand, as the demo does (example_data_page.py)
 
 RECIPE = "1_test_data_ST22_dummy"
 PLOT = "amr_heatmap"
@@ -77,6 +80,13 @@ def expected(tmp_path_factory):
 # -- the stages ---------------------------------------------------------------------------------------------------
 
 def stage_open(page: Page, url: str) -> None:
+    """1 open: the app opens the demo template; before its first run HOME asks about the example data (W4b, D-0967): nothing is built until the answer, and the walk
+    continues on the example data, as the demo does. The session is then made on the copies of the example files (D-0966)."""
+    _open_app(page, url)
+    _choose_recipe(page, RECIPE)
+    expect(page.locator("#home_example_data_question")).to_contain_text("It is not your own data", timeout=60_000)
+    assert page.locator(".nav-link:has-text('Quality Control')").count() == 0, "nothing is shown before the answer"
+    answer(page, "continue")
     _load_data_analysis_recipe(page, url, RECIPE)
     _open_filters_panel(page)
     open_plot(page, "amr_heatmap")

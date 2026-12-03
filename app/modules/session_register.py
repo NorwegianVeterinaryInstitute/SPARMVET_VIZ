@@ -45,9 +45,11 @@ SOURCE_RECIPE_PATH = "recipe_path"      # S4: the file was found at the place th
 SOURCE_UPLOADED = "uploaded"            # S4: the file was written by Data Import (Apply, after the check)
 SOURCE_PIPELINE = "pipeline"            # S4: the file is delivered by a pipeline (a deployment that finds data by table name)
 SOURCE_BUNDLE = "bundle"                # S4: the file was carried by an imported bundle
-SOURCES = (SOURCE_RECIPE_PATH, SOURCE_UPLOADED, SOURCE_PIPELINE, SOURCE_BUNDLE)
+SOURCE_EXAMPLE = "example"              # W4b: the file is the example data of the template (its example-data file `<id>.data.yaml`, D-1022), copied into the session at "Continue"
+SOURCES = (SOURCE_RECIPE_PATH, SOURCE_UPLOADED, SOURCE_PIPELINE, SOURCE_BUNDLE, SOURCE_EXAMPLE)
 _SOURCE_WORDS = {SOURCE_RECIPE_PATH: "found at the place the recipe reads", SOURCE_UPLOADED: "uploaded in Data Import",
-                 SOURCE_PIPELINE: "delivered by the pipeline", SOURCE_BUNDLE: "carried by an imported bundle"}
+                 SOURCE_PIPELINE: "delivered by the pipeline", SOURCE_BUNDLE: "carried by an imported bundle",
+                 SOURCE_EXAMPLE: "example data of the template"}
 EVENT_RESTORE, EVENT_EXPORT, EVENT_DATA_KEPT, EVENT_FOUND_ON_DISK = "restore", "export", "data_kept", "found_on_disk"
 EVENT_BUNDLE_IMPORTED = "bundle_imported"      # S10: the session was made by importing an export bundle; the event names the session the bundle was made from
 EVENT_IMPORTED = "imported"      # S10: the session came in with a session zip (W4a: the zip is the folder and carries every copy, D-1034)
@@ -138,8 +140,9 @@ def source_words(source: str | None) -> str:
 def describe_files(files: Mapping, *, source: str | None = None, intake: Mapping | None = None, now: str | None = None) -> dict:
     """`{table: {"path"?, "sha256"}}` (what HOME keeps) to the register's record of each file.
 
-    Recorded per file: `original_name` (the name of the file on disk, or the name the user uploaded when `intake` says so), `date` (the day the file was LAST MODIFIED on disk, as found:
-    for an uploaded file it is the day the app wrote it), `size`, `sha256`, `source` (see `SOURCES`; None when not known) and `recorded_at` (the MOMENT this record was made, UTC: not the file's date).
+    Recorded per file: `original_name` (the name of the file on disk, or the name the user uploaded when `intake` says so), `original_path` (W4b: the path of the file it came from, as
+    named: the path the app read, or the path the example-data file lists; None for an upload, whose path the browser does not give), `date` (the day the file was LAST MODIFIED on disk,
+    as found: for an uploaded file it is the day the app wrote it), `size`, `sha256`, `source` (see `SOURCES`; None when not known) and `recorded_at` (the MOMENT this record was made, UTC: not the file's date).
 
     `intake` is what this view reads from a copy the app holds (the per-session mapping after `session_data.take_into_session`: `{table: {"sha256", "original_name", "source",
     "copy_path"}}`). It is used for a table only when the file read still has that sha256 (a copy changed by hand is not labelled as an upload); then the record also carries `copy_path`, the
@@ -152,8 +155,9 @@ def describe_files(files: Mapping, *, source: str | None = None, intake: Mapping
         sha = _sha_of(entry)
         noted = (intake or {}).get(table) or {}
         taken = bool(noted) and bool(sha) and noted.get("sha256") == sha
-        rec: dict = {"original_name": (noted.get("original_name") if taken else None) or Path(str(entry.get("path") or "")).name, "date": None, "size": None, "sha256": sha,
-                     "source": (noted.get("source") if taken else None) or source, "recorded_at": now}
+        rec: dict = {"original_name": (noted.get("original_name") if taken else None) or Path(str(entry.get("path") or "")).name,
+                     "original_path": (noted.get("original_path") if taken else (str(entry.get("path")) if entry.get("path") else None)),
+                     "date": None, "size": None, "sha256": sha, "source": (noted.get("source") if taken else None) or source, "recorded_at": now}
         if taken and noted.get("copy_path"):
             rec["copy_path"] = noted["copy_path"]
         path = entry.get("path")
@@ -185,7 +189,7 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
 
 
 def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None) -> dict:
-    out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256", "source")}, "stored": bool(record.get("copy_path")),
+    out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "original_path", "date", "size", "sha256", "source")}, "stored": bool(record.get("copy_path")),
            "tables": list(tables or [])}      # D-1018: the other tables that read this metadata file (a Restore reads them from the same copy)
     if record.get("copy_path"):
         out["copy_path"] = record["copy_path"]      # W4a: the copy the session holds of this version, relative to its folder (`session_data`, D-1036 points 1 and 2)

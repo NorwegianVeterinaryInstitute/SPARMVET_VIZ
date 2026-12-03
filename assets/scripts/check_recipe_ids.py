@@ -31,7 +31,8 @@ _Loader.add_multi_constructor("!", lambda loader, suffix, node: loader.construct
 
 def recipe_files(folder: Path) -> List[Path]:
     """The recipe files of a folder: `*.yaml` directly inside it, sorted."""
-    return sorted(folder.glob("*.yaml"))
+    from utils.example_data import is_example_data_file
+    return sorted(p for p in folder.glob("*.yaml") if not is_example_data_file(p))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 
 
 def id_of(path: Path) -> str:

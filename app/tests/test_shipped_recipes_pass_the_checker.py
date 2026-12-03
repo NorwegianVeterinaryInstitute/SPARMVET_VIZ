@@ -15,7 +15,7 @@ from app.modules.data_analysis_recipe_validator import checker_catalogs
 from utils.recipe_loader import check_recipe_file
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES = sorted(p for folder in ("", "retest") for p in (ROOT / "testing/recipes" / folder).glob("*.yaml"))
+RECIPES = sorted(p for folder in ("", "retest") for p in (ROOT / "testing/recipes" / folder).glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 CATALOGS = checker_catalogs()
 
 
@@ -49,7 +49,7 @@ def test_the_checker_can_fail_on_a_shipped_recipe(tmp_path):
 
 # -- no shipped pipeline step is without a description (advice S04 schema, J03 join, G02 group, P02 plot)
 
-PIPELINES = sorted((ROOT / "testing/recipes").glob("*.yaml"))
+PIPELINES = sorted(p for p in (ROOT / "testing/recipes").glob("*.yaml") if not p.name.endswith(".data.yaml"))
 DESCRIPTION_ADVICE = {"S04", "J03", "G02", "P02"}
 
 

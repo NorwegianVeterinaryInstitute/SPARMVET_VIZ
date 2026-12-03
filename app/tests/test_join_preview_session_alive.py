@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 import pytest
+from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
@@ -26,6 +27,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPARMVET_APP_FEATURES", "develop
 def fresh_page(browser):
     """One new browser page per test: each test talks to its own app, and `_navigate_to_blueprint` reuses an open page."""
     page = browser.new_page()
+    auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
     yield page
     page.close()
 

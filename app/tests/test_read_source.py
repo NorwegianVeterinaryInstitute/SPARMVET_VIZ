@@ -49,7 +49,7 @@ def _shipped():
 # -- the shipped recipes -----------------------------------------------------------------------
 
 def test_the_pinned_shipped_recipes_are_exactly_the_recipes_of_the_folder_that_load_and_draw():
-    on_disk = sorted(p.stem for p in RECIPES.glob("*.yaml"))
+    on_disk = sorted(p.stem for p in RECIPES.glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
     assert sorted(SHIPPED + list(EXPECTED_NOT_TO_DRAW)) == on_disk, "a recipe was added or removed: update SHIPPED"
     for recipe_id in SHIPPED:
         with contextlib.redirect_stdout(io.StringIO()):

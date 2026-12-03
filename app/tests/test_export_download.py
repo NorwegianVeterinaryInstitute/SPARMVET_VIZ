@@ -395,8 +395,29 @@ def test_the_export_records_the_seed_the_recipe_writes_and_writes_it_into_the_re
             if (l.get("params") or {}).get("position") == "jitter"} == {0}
 
 
-def test_a_data_change_after_the_view_is_opened_blocks_the_export(loaded):
+def _session_copies() -> list[Path]:
+    """The data files the view reads: the copies its session holds in its own folder (W4b: the template's example data is copied in, D-0966, D-1034)."""
+    from app.src.bootloader import bootloader
+    return sorted(p for p in bootloader.get_app_folder("sessions").glob("s_*/data/*") if p.is_file())
+
+
+def test_an_edit_of_the_template_data_after_the_session_was_made_does_not_block_the_export(loaded):
+    """W4b (D-0966): the session reads its own copies of the example data, so an edit of the template's data files changes nothing of the session: the export is made."""
     files = {f: f.read_bytes() for f in DATA_DIR.rglob("*.tsv")}
+    assert files and _session_copies(), "the session holds its copies of the example data"
+    try:
+        for f, original in files.items():
+            f.write_bytes(original + b"\n")
+        z = _download(loaded)
+        assert "EXPORT_NOT_CREATED.txt" not in z.namelist()
+    finally:
+        for f, original in files.items():
+            f.write_bytes(original)
+
+
+def test_a_data_change_after_the_view_is_opened_blocks_the_export(loaded):
+    """A file the view reads (a copy the session holds) changed after the view was opened: the export is refused (the key check, issue #10)."""
+    files = {f: f.read_bytes() for f in _session_copies()}
     assert files, "no data file found to change"
     try:
         for f, original in files.items():

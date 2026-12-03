@@ -175,6 +175,35 @@ a team arrives. Two different limits need to be drawn (both belong to R):
 - **Agreed 2026-12-03 (Eve): a new feature is development.** It needs a release and tests. A new recipe is not a feature: it
   is configuration.
 
+## 3f. The digital pilot: a second use case and the evidence source for R (found 2026-12-03)
+
+Eve has a project that asks the same questions as R, from the user side: how the app could become usable for more users,
+what it would need, and a roadmap. Files (all under `OBSWORK/10_ACTIVE_PROJECTS/INCUBATOR/`):
+`01_Issues/Digital_pilot_sparmvet_viz_NVI.md` (issue INC-22, state "To Define" when read, due date 2026-05-15 already past),
+and in `06_Docs/digital_pilots/`: `draft_sparmvet_viz_digital_pilot.md`, `SPARMVET_VIZ_difference_PowerBI.md`,
+`DIGITAL_PILOT_PROJECT_mandat.md` (the call: up to 10 months, typically 25,000 to 75,000 NOK, short report at the end) and the
+application drafts in `søknad/`. Not known to the notes: whether the application was sent or granted.
+
+What it already says (from the draft and the issue):
+- **Goal:** find the needs of different users, where the app helps them, its limits of usability, and which feature roadmap
+  to prioritise (a need and market analysis plus a cost/benefit analysis of possible features). Outputs wanted: a general
+  presentation of the system and a "best feature" roadmap.
+- **Method:** work in depth with two pilot partners from other sections whose daily work is not known beforehand (both work
+  with tabular data), have them try the app on their own or invented data of the same shape, and talk to more people about
+  repeated tasks they wish they could visualise or explore.
+- **Raw needs already noted** (to sort in R as need / feature / solution): monthly samples and counts of positives; tabular
+  data produced daily by technicians and investigators with entry that is not validated; a question whether the app could
+  serve as data entry; the limits of the LIMS and of Excel; template locations; whether non-bioinformaticians can use it.
+- **A related idea:** a second pilot on validating AI models (inspecting the probability distributions of classes of objects,
+  rules and audit to decide when a model can be trusted); the dashboard might help inspect those. A possible use case, a
+  separate project.
+- **The positioning against Power BI:** auditable, reproducible research analysis versus dashboards; useful as part of the
+  vision in R.
+
+How it fits: the pilot is the field part of R (users, needs, limits, priorities) and the first real second use case for A
+(what to extract first, what must be stable). The demo with potential users is its first data point. Capacity: the pilot has
+its own deadlines and reporting, so P must count it in Eve's hours.
+
 ## 4. Investigation workstreams
 
 Each ends in one written result in `.claude/design/studies/professionalisation_2026-12/` (proposed place). Open choices go

@@ -43,6 +43,32 @@ done, then a plan for how to do it. This file keeps the questions so that nothin
   archive. Conventional Commits from then on.
 - **The investigation comes before any move.** Read-only, one written result per workstream.
 
+## 3b. Principle: needs and vision before architecture (Eve, 2026-12-03)
+
+Eve: part of the preparation is to clarify what she really wants: the needs, the vision for the app, the features for
+different kinds of users. Sometimes what one asks for is not what one needs. The aim is a professional software that does
+not have to be redesigned or refactored again afterwards.
+
+- **Order of work:** users and needs (R) -> vision and priorities -> quality requirements -> architecture drivers ->
+  architecture (A, B, L, M) -> plan. Today the app was built feature by feature, from requests; the examination reverses
+  this once, so that the architecture follows from the needs.
+- **Ask about the problem, not the solution.** For every "I need X": what are you trying to do, what happens today, what
+  goes wrong, how often, for whom? Sort each statement as a need, a feature or a solution. A solution that arrives first
+  (for example "a second panel") is kept, but it is checked against the need behind it.
+- **Evidence beyond Eve's own view:** the demo (what people do, hesitate on, never use), colleagues who will deploy or use
+  it, the existing records (the demo requirements in `FOR_EVE/`, the requirement diagram in `docs/UML/diagrams/`, and the
+  ~1,000 decisions of the ledger, which hold many stated needs mixed with solutions), and small prototypes where a need is
+  unclear.
+- **Different users, different features.** The app already has 8 app features files, so the need for different feature sets
+  was seen once; R makes it explicit (which role needs which features, and why).
+- **What "no more redesign" can honestly mean.** Nobody gets the design right once: needs change. The achievable aim is to make
+  change cheap: put the boundaries where change is likely (a list of what is likely to change, from R), keep contracts
+  stable (the recipe format, the engine ports), keep decisions with their reasons, keep tests. Designing everything in
+  advance fails too; a thin first slice (a walking skeleton, the guiding principle of this project) tests the assumptions early,
+  for example one minimal deployment given to a colleague.
+- **Learning link (Eve's goals):** DES-02 to DES-04 (modelling with requirements in StarUML, requirement IDs carried into
+  diagrams, code and test names). This is real work to practise them on.
+
 ## 4. Investigation workstreams
 
 Each ends in one written result in `.claude/design/studies/professionalisation_2026-12/` (proposed place). Open choices go
@@ -50,6 +76,7 @@ to the decision panel; the panel recommends, Eve decides.
 
 | # | Question | Tag |
 |---|---|---|
+| R | **Needs, vision and users (comes FIRST, before A, B, L and M; see 3b).** Who the users are (roles: scientist who explores, recipe author, auditor or reviewer, deployer, developer) and what each is trying to do; the needs behind the requests ("I need X": what is the situation, what happens today, what goes wrong?); a one-page vision (for whom, which problem, what the app is NOT); the features per role, prioritised; the quality requirements (reproducibility, auditability, scale, security and data handling, deployability, maintainability, team size). Output: vision, user roles, a numbered needs list, quality scenarios, and a short list of **architecture drivers** that A, B, L and M must satisfy. | `[opus/high]`, Eve decides; interview style, one question at a time |
 | A | **Target architecture.** What is an independent library and what stays in the app? Criteria first, then a verdict for each of the 9 libs, including how to split `utils`. | `[opus/high]`, scout first |
 | B | **Engine abstraction.** The contract between the app and a transformation or plot engine; naming by engine; the places to move (builds on stage 0). | `[opus/high]` |
 | C | **Packaging and consumption.** Separate repos are the plan. How does the app consume them: **git submodule**, versioned dependency (git tag or private index), or a uv workspace? Compare for a team, for CI and for Posit Connect. Eve's current expectation is submodules; the comparison decides, and Eve decides. Semantic versioning; how a lib fix reaches the app fast. | `[sonnet/high]` + research |
@@ -61,10 +88,8 @@ to the decision panel; the panel recommends, Eve decides.
 | I | **Decisions and design organisation.** Today three sources: the ADR log (516 KB), the decision ledger (1.09 MB) and the design files (967 files). Questions: which decisions are still in force; one format and one place for ADRs (one file each, a status field, superseded ones archived); a short "what is true now" view per user space; what the ledger is for after cleaning (an audit trail of Eve's words, kept in the record, not in the product). | `[opus/high]` |
 | J | **Rules for Claude development.** About 500 KB of rules are loaded in every session, mixing three things: (1) rules every contributor needs (code standards, boundaries, tests): they belong in the product repo as human documents (CONTRIBUTING, ARCHITECTURE); (2) rules for how agents work (coordinator, panels, channel, Eve's vocabulary): the development record; (3) the history of decisions inside the rule files. Questions: what an agent needs for each kind of task (load by task, not everything); a short `CLAUDE.md`; a test that rules do not contradict each other. | `[opus/high]` |
 | K | **Where Eve's own notes live.** Candidates: a private dev-notes repository; `my-mentoring` (learning notes); a git-ignored folder. Until this is decided, `FOR_EVE/` stays where it is. | `[sonnet/low]` |
-
 | L | **Simplification: is the app too convoluted?** Eve's worry (2026-12-03): the app may be too complex and some code may need to be rewritten. Method, read-only: (1) a **feature inventory** per user space (what a user can do; which flags gate it; what is used in the demo and in a real deployment), to find what is not needed for a first deployable product; (2) **measures of complexity** (module size, functions that are long or deeply branched, import graph, circular imports, number of reactive values and states, number of ways to do the same thing) so that the worst places are named from numbers and not from feeling; (3) **concept count**: tiers, places, sessions, registers, audits, trials, flags, app features files, deployments: which concepts a new developer must learn, and which could be merged or removed; (4) **a verdict per module: keep, refactor, or rewrite**, with the reason, the tests that protect it and the effort. The question "what is the smallest app that does the job well?" comes before "how do we split it?", because splitting a convoluted design only spreads the convolution over several repositories. | `[opus/high]`, scout and metrics first |
-
-| M | **The HOME model of working (Eve, 2026-12-03: she is considering changing the Exploration / Audit separation, or building a new independent panel).** A decision to take on paper, before any refactoring of HOME. Questions: what exactly is the pain (the interaction, or what an audit step means and what is exported)? A replacement of HOME or a second way of working beside it? Which recorded decisions it reopens (D-0016, D-0019, D-0310, D-0327 and the audit entries of the ledger; reopening is allowed, on purpose and recorded)? Which parts of the audit domain change in meaning (audit copy, trial, log, export) and which only in presentation? Evidence to use: what the demo shows (where people hesitate, what they ask for, what they never use). | `[opus/max]` panel (new user-space design) |
+| M | **The HOME model of working (Eve, 2026-12-03: she is considering changing the Exploration / Audit separation, or building a new independent panel).** A decision to take on paper, before any refactoring of HOME. Questions: what exactly is the pain (the interaction, or what an audit step means and what is exported)? A replacement of HOME or a second way of working beside it (Eve's leaning, 2026-12-03: probably a second way of working)? Which recorded decisions it reopens (D-0016, D-0019, D-0310, D-0327 and the audit entries of the ledger; reopening is allowed, on purpose and recorded)? Which parts of the audit domain change in meaning (audit copy, trial, log, export) and which only in presentation? Evidence to use: what the demo shows (where people hesitate, what they ask for, what they never use). | `[opus/max]` panel (new user-space design) |
 
 Sequencing of the HOME change (proposed, not decided): (1) decide the model on paper in M, early, because it sets what L
 keeps and what it rewrites; (2) after the demo, freeze the structure of HOME (bug fixes only) until M is decided; (3) refactor
@@ -74,8 +99,8 @@ features flag (user spaces are already independent, ADR-071), then switch and de
 ship with the current HOME, so the redesign never holds up "fix bugs fast, deploy fast". Refactoring the current HOME
 handlers before M is decided would probably be wasted work.
 
-Order: A and B decide most of the rest, and **L and M come with them**: what is simplified or removed changes what is worth
-moving. C and D can run in parallel. E, F, I, J and K are independent. G comes after A and L. H runs once at the start and
+Order: **R comes first**: what the users need decides what the architecture must support. Then A and B decide most of the
+rest, and **L and M come with them**: what is simplified or removed changes what is worth moving. C and D can run in parallel. E, F, I, J and K are independent. G comes after A and L. H runs once at the start and
 once at the end.
 
 ## 4b. Modularisation: first sketch for workstream A (added 2026-12-03; a starting point to test, NOT a design)
@@ -130,7 +155,7 @@ The warnings that go with this sketch are in section 4c.
 
 ## 5. Open questions for Eve (answer after the demo)
 
-1. Which of A to M are a must before the first deployment by a second person, and which can wait?
+1. Which of R and A to M are a must before the first deployment by a second person, and which can wait?
 2. Who are the other deployers, and does the Posit Connect deployment have to exist at the first release or later?
 3. Is the plan to keep one private development repository and publish a clean product repository, or to clean this one?
 4. Names of the libraries: `transformer_python_polars` / `viz_factory_python_plotnine`, or `engine_python_polars` /
@@ -140,6 +165,6 @@ The warnings that go with this sketch are in section 4c.
 
 ## 6. Next step
 
-After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for A, B, C, D, L and M (read-only), then
+After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for R first, then A, B, C, D, L and M (read-only), then
 E to K. The examination is deep and comes first; the plan for the organisation and the work that follows comes from its
 results, not before.

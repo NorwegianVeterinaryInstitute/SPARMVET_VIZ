@@ -221,7 +221,7 @@ class Bootloader:
         )
         self._gate_state = {name: self._watch(path) for name, path in self._all_data_analysis_recipes.items()}
         self._recipe_scan_cache: dict[str, tuple] = {}   # recipe name -> (stat key of its files and folders, recipe files, content signature, data files): `_recipe_scan`
-        self._copy_gate_cache: dict[str, tuple] = {}   # path of a kept copy's entry file -> (content signature, structure problems): `copy_gate` (S6b)
+        self._copy_gate_cache: dict[str, tuple] = {}   # path of the run file of a session's copy of its template (W2) -> (content signature, structure problems): `copy_gate`
         self._data_status_cache: dict[tuple, tuple] = {}   # (recipe name, the per-session mapping asked with) -> (signature of its files and data files, DataStatus): `data_status`
         self.default_data_analysis_recipe_name = self._resolve_default_data_analysis_recipe()
 
@@ -554,7 +554,7 @@ class Bootloader:
             advices[name] = found
 
     def copy_gate(self, path: str) -> list[str]:
-        """The STRUCTURE check of the HOME load gate on the recipe file of a kept copy (S6b): the plain problems, empty when it passes. The same function as for a recipe on disk
+        """The STRUCTURE check of the HOME load gate on the run file of a session's flat copy of its template (W2, D-1002): the plain problems, empty when it passes. The same function as for a recipe on disk
         (`_gate_one`); kept while the files of the copy keep their size and modification time, because HOME asks on every draw."""
         _, signature, _ = self._recipe_scan(f"copygate:{path}", path, data=False)
         held = self._copy_gate_cache.get(path)
@@ -573,7 +573,7 @@ class Bootloader:
         `session_files` (S5): the per-session mapping of the view that asks (`DataOrchestrator.session_files`): the tables of an upload are checked in the copy
         the app kept, as that view reads them, so a recipe whose own file is missing is usable in a view that uploaded it."""
         if recipe_path is not None:
-            # S6b: the view runs a restored session on the kept copy of the recipe: the check is made on THAT file (its structure first, then its data), whatever the recipe on disk is
+            # W2: the view runs the session's flat copy of its template: the check is made on THAT file (its structure first, then its data), whatever the recipe on disk is
             problems = self.copy_gate(str(recipe_path))
             if problems:
                 return DataStatus(other=tuple(f"the kept copy of the recipe does not pass its checks: {p}" for p in problems))

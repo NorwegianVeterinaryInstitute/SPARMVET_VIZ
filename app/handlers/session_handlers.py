@@ -768,7 +768,7 @@ def define_session_server(input, output, session, *,
             _notify("❌ " + refusal, type="error", duration=12)
             return
 
-        # The saves of the session, scanned before anything is compared: the save's own hashes decide which recipe version the session was made on (S6b).
+        # The saves of the session, scanned before anything is compared: the newest save's own hashes are compared with the session's copy of its template (W2).
         try:
             t3_ghosts, skipped_saves = session_manager.scan_t3_ghosts(session_id)
         except LegacySessionError as exc:

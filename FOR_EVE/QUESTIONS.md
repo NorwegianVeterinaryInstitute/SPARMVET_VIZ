@@ -1,6 +1,6 @@
 # Questions for Eve
 
-2026-12-03 (second round): answers to 61, 65, 67, 69 recorded (D-1028 onward); new items 70 (blocking W4) and 71 (cgMLST in the demo); section 7 checked.
+2026-12-03 (third round): 70 a and 71 a recorded (D-1034, D-1035); the readings that follow are D-1036 (PROVISIONAL).
 
 Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections Eve asked for (1. Blocking, 2. Recipe for the demo, 3. HOME, not blocking, 4. GALLERY, not blocking, 5. BLUEPRINT, 6. TEST_LAB, 7. Other). Earlier refreshes are in git.
 
@@ -14,21 +14,7 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-### 70. The session as a sandbox that holds everything (blocking W4 and the zip step; from your answer to 69 (4))
-- **Your answer.** A session is an isolated sandbox that holds all it needs. The files are copied into the session when it is made, and all the work is done from there.
-- **What the session redesign already says, and where it differs from your answer.** The redesign (D-0966, steps W1 to W8) already makes the session the unit of work: every file a session uses is copied in. But D-0966 and the plan put those copies in ONE shared store of the app (`data_hashed/`), each named by its content, with the session pointing to them. The same file used by two sessions is then kept only once (D-0720, D-0931). W2 (built) already keeps the template copy there, and W4 plans the data there. No step of the plan puts the copies inside the session's own folder. The extra "run file", cleared at each start, exists only because the store names files by content while the app finds a template by its id in the file name (ADR-092).
-- **What your answer changes (to confirm).**
-  1. Each session folder holds its own template copy as ONE file named by the template id. That file is both the record and the file that runs, so the extra run file and its clearing go away. This also answers 69 (4).
-  2. Each session folder holds its own copy of every data file, uploads and example data alike. The shared store goes away.
-  3. Deleting a session deletes its folder, and nothing else is checked. The session zip is simply the folder, so it carries the template copy and the data (D-0981, D-1023) with no extra code.
-  4. **Cost:** the same file used in three sessions is stored three times. For the test data (4.3 MB) this does not matter. For large pipeline results it doubles disk use per session; the growth warning tells you (10 GB, 20 sessions).
-  5. The stored tables (the Parquet files the app builds from the data) stay outside the session. They are a cache: keyed by content, rebuilt when missing, never a record. Alternative: inside the session too. That is simpler to reason about, but tables are rebuilt for each session.
-- **Options.** a. Points 1 to 5 as written. b. As a, but the stored tables also go inside the session. c. Keep the shared store (as built).
-- **Recommendation.** a. It does what you asked and keeps the one rebuildable cache shared. It reverses "the same bytes are kept once" (D-0720, D-0931). No old session needs converting: W4 raises the format to 10, and older sessions are deleted (D-1024).
-- **What it changes in the plan.** W2 (built) moves its template copy into the session folder. W4 copies the data into the session folder instead of the store. The zip step (62) becomes "zip the folder". W5, W6 and W7 are unchanged.
-- **What waits for it.** W4 and the zip step (62). W7 (the notice for a changed template) does not wait and can be built next.
-
-@eve: 
+No blocking item today.
 
 
 
@@ -39,13 +25,7 @@ Items that block a branch, a slice, or work planned now. Each item says what it 
 
 About the demo recipe or the demo data.
 
-### 71. Your cgMLST template in the demo (not blocking yet; needed before 2026-12-08 if you want to show it)
-- **What.** Your cgMLST template is `assets/demo_recipes/cgmlst_hamming.yaml`. The demo reads templates from `testing/recipes/`, so it cannot offer cgMLST from where it is now.
-- **Options.** a. You move it into `testing/recipes/` when it is ready; then an agent checks that the demo offers it. b. An agent moves it now, as it is.
-- **Recommendation.** a, since it is your work in progress.
-- **What waits for it.** Showing cgMLST in the demo.
-
-@eve:
+No open item today.
 
 ## 3. HOME, not blocking
 
@@ -183,7 +163,7 @@ One line each: what, the ledger number, the task or the place.
 - Q-021, chart type words: D-0831 (GALLERY-CHART-TYPE-1).
 - Q-024, the index file for a read-only folder and its test: D-0834 (GALLERY-INDEX-FILE-TEST-1).
 - Q-034, the tag on an earlier session whose data was changed by hand: D-0826 (HOME-TAG-EARLIER-SESSION-1).
-- Every session restorable, a session on the recipe's own data: D-0836 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY).
+- Every session restorable, a session on the recipe's own data: D-0836 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY). Status 2026-12-03: its premise (a session on the recipe's own data, not copied) changes under D-1034, where every session holds its own copy of its data; to be re-read before it is built.
 - Q-044, HOME reopens the last session by itself after a reload: D-0849 (after the demo).
 - Source table read-only from the lineage: D-0842 (after the demo; built earlier if the work finishes earlier, D-0860).
 - Plots as a place that is not selectable yet: D-0853.
@@ -202,6 +182,8 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-03, item 70 (the session as a sandbox: its own folder holds its template copy and its data; the shared store goes; option a): Recorded (2026-12-03): D-1034; readings D-1036 (PROVISIONAL).
+- 2026-12-03, item 71 (the cgMLST template: Eve moves it into `testing/recipes/`, then an agent checks the demo, option a): Recorded (2026-12-03): D-1035.
 - 2026-12-03, item 61 (a changed template: question 1 a, the old session is deleted first; question 2 V3, after the demo): Recorded (2026-12-03): D-1028, D-1029.
 - 2026-12-03, item 65 (where BLUEPRINT keeps its work): Deferred to the BLUEPRINT redesign (2026-12-03): D-1030.
 - 2026-12-03, item 67 (which templates each installation offers; the launch command decides what runs; study after the demo; question 1 read as "not now" by an agent, to confirm; question 2 is item 71): Recorded (2026-12-03): D-1031.
@@ -274,7 +256,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-03, after the answers: items 60, 62, 63, 66 and 68 answered and moved (D-1022 to D-1027); open items 61, 64, 65, 67 and 69 are being reworded by the coordinator.
+Today (2026-12-03, checked against the file): sections 1 to 6 have no open item; section 7 Other has 9 open items (20, 21, 31, 32, 33, 34, 35, 36, 47); item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64 and 66 to 71 are answered.
 
 2026-12-03: new items 60 to 69 added (section 1 Blocking: 60, 61; section 3 HOME: 62 to 69). Open questions 19: section 1 Blocking 2; section 2 0; section 3 HOME 8; section 4 0; section 5 0; section 6 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47).
 

@@ -185,7 +185,7 @@
 
 ## `app/handlers/recipe_gate_handlers.py`
 - **Role:** `ref`
-- **provides:** `function:define_server (HOME's load gate follower`, `GATE-GAP-1)`, `function:tell_tables_rebuilt`, `function:follow_gate`, `function:gate_notes`
+- **provides:** `function:define_server (HOME's load gate follower`, `GATE-GAP-1)`, `function:usable_config`, `function:view_data_status (W2: the checks of the session's copy)`, `function:tell_tables_rebuilt`, `function:follow_gate`, `function:gate_notes`
 - **consumes:** `the shared reactive.Value shown_recipe (made by server.py`, `also written by app/handlers/opening_handlers.py)`, `app/src/bootloader.py (take_stored_tables_notice: the one-time notice of the cache version`, `recheck_changed_data_analysis_recipes`, `data_analysis_recipe_gate_version`, `data_status`, `available/rejected recipes)`, `app/modules/data_analysis_recipe_validator.py (home_advice_entries)`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/rules/rules_data_analysis_recipe_structure.md#11`, `.claude/knowledge/architecture_decisions.md#ADR-094`, `.claude/rules/ui_implementation_contract.md#14`
@@ -193,9 +193,9 @@
 ## `app/handlers/recipe_run_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server`, `output:recipe_run_banner_ui`
-- **consumes:** `app/modules/recipe_run.py (run_banner_words)`, `app/modules/orchestrator.py (recipe_run`, `set_recipe_run)`, `app/modules/recipe_start.py (recipe_choice); recipe_run_version and data_refresh_trigger (reactive values of server.py) are handed in`
+- **consumes:** `app/modules/recipe_copy.py (run_banner_words)`, `app/modules/orchestrator.py (recipe_run)`, `app/modules/recipe_start.py (recipe_choice); recipe_run_version (reactive value of server.py) is handed in`
 - **consumed_by:** `app/src/server.py`
-- **doc:** `.claude/design/session_register.md#9i`, `.claude/knowledge/decision_ledger.md (D-0721`, `D-0848)`
+- **doc:** `.claude/design/session_workspace.md (W2)`, `.claude/knowledge/decision_ledger.md (D-0954`, `D-0975`, `D-0958)`
 
 ## `app/handlers/session_handlers.py`
 - **Role:** `ref`
@@ -232,6 +232,13 @@
 - **consumed_by:** `app/src/bootloader.py`, `app/modules/session_manager.py`, `app/modules/id_check_run.py`, `app/modules/audit_trial.py`, `app/tests/test_app_root.py`
 - **doc:** `.claude/design/session_register.md#5b`, `.claude/knowledge/decision_ledger.md (D-0720`, `D-0731`, `D-0739)`
 
+## `app/modules/app_versions.py`
+- **Role:** `ref`
+- **provides:** `function:current_versions`, `function:app_version`, `function:git_commit`, `function:versions_problem`, `function:versions_words`, `constant:COMPARED`, `constant:UNKNOWN`
+- **consumes:** `pyproject.toml (the app version)`, `stdlib (tomllib`, `importlib.metadata`, `subprocess)`
+- **consumed_by:** `app/modules/session_register.py`, `app/modules/session_manager.py`, `app/modules/audit_log_use.py`, `app/modules/bundle_importer.py`, `app/handlers/export_handlers.py`, `app/handlers/session_handlers.py`
+- **doc:** `.claude/design/session_register.md`, `.claude/rules/ui_implementation_contract.md#12d`, `.claude/knowledge/decision_ledger.md (D-0956`, `D-0961`, `D-0962`, `D-0963)`
+
 ## `app/modules/audit_add.py`
 - **Role:** `ref`
 - **provides:** `function:decisions (S7: places set aside`, `rows measured again)`, `constant:ADD_LABEL`, `constant:REASON_LABEL`, `function:can_add`, `function:stamp_added`, `function:added_notice`, `function:verified_card_line`, `function:coverage_sentences`, `function:decisions`, `function:counter_line`, `function:written_places`, `function:pending_places`, `function:leave_question`, `function:several_places_line`, `function:note_line`, `constant:NOTE_LABEL`, `function:removal_notice`, `function:decision_ids`
@@ -263,7 +270,7 @@
 ## `app/modules/audit_places.py`
 - **Role:** `ref`
 - **provides:** `function:steps_by_place_yaml`, `function:place_line`, `function:plots_below`, `function:nodes_reaching_plot`, `function:steps_changing_table`, `function:own_plot_place`, `function:place_nodes`, `function:audit_copy_for`, `function:nodes_signature`, `function:place_words`, `function:place_step_records`, `function:bake_place_steps`, `function:audit_recipe_of`, `function:audit_recipe_sentence`, `function:t3_file_sentence`, `function:nodes_reaching_node`, `class:PlaceLine`, `class:PlaceLines`
-- **consumes:** `app/modules/metadata_update.py (SET_ASIDE: S7`, `a step set aside is not applied)`, `libs/utils/src/utils/display_names.py (place_line)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph: places`, `below`, `chosen_places_problem`, `lineage_back)`, `libs/utils/src/utils/plan_book.py (PlanBook`, `Plan)`, `libs/utils/src/utils/audit_copy.py (start_audit`, `add_step)`, `libs/utils/src/utils/recipe_tiers.py (collection_body`, `plot_entry)`, `libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node)`, `app/modules/renamed_keys.py (audit_step_defect`, `FIX_IN_APP)`
+- **consumes:** `app/modules/flat_recipe.py (flat_recipe_of: the one-file writer`, `D-0975)`, `app/modules/metadata_update.py (SET_ASIDE: S7`, `a step set aside is not applied)`, `libs/utils/src/utils/display_names.py (place_line)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph: places`, `below`, `chosen_places_problem`, `lineage_back)`, `libs/utils/src/utils/plan_book.py (PlanBook`, `Plan)`, `libs/utils/src/utils/audit_copy.py (start_audit`, `add_step)`, `libs/utils/src/utils/recipe_tiers.py (collection_body`, `plot_entry)`, `libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node)`, `app/modules/renamed_keys.py (audit_step_defect`, `FIX_IN_APP)`
 - **consumed_by:** `app/handlers/audit_stack.py`, `app/handlers/trial_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/modules/session_manager.py`, `app/modules/audit_view.py`, `app/tests/test_audit_places.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#12g`, `.claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md`
 
@@ -427,6 +434,13 @@
 - **consumed_by:** `app/handlers/export_handlers.py (export_bundle_download)`, `app/tests/test_export_refusal.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#7.2`, `.claude/knowledge/architecture_decisions.md#ADR-094`
 
+## `app/modules/flat_recipe.py`
+- **Role:** `ref`
+- **provides:** `function:flat_recipe_of`, `function:recipe_text`
+- **consumes:** `-`
+- **consumed_by:** `app/modules/recipe_copy.py`, `app/modules/audit_places.py`, `app/handlers/export_handlers.py`, `app/tests/test_session_flat_copy.py`
+- **doc:** `.claude/design/session_workspace.md (W2)`, `.claude/knowledge/decision_ledger.md (D-0975`, `D-0977)`
+
 ## `app/modules/flush_now.py`
 - **Role:** `ref`
 - **provides:** `flush_soon()`, `after_flush_then_flush(session`, `fn)`
@@ -573,19 +587,12 @@
 - **consumed_by:** `app/handlers/home_theater.py`, `app/tests/test_recipe_banner.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0410`, `D-0470`, `D-0474`, `D-0482)`
 
-## `app/modules/recipe_run.py`
+## `app/modules/recipe_copy.py`
 - **Role:** `ref`
-- **provides:** `class:RecipeRun`, `function:open_run`, `function:clean_copies`, `function:run_banner_words`, `function:run_record`, `function:recipe_run_words`, `function:disk_hash_of`, `constant:COPIES_FOLDER_KEY`
-- **consumes:** `app/modules/recipe_snapshot.py (read_kept`, `difference`, `difference_words`, `SnapshotError`, `RecipeSnapshot)`, `app/modules/session_register.py (snapshot_record`, `imported_without)`, `app/modules/data_store.py (path_of)`, `app/modules/cache_keys.py (load_data_analysis_recipe)`, `app/modules/error_notice.py (notice)`
-- **consumed_by:** `app/modules/orchestrator.py`, `app/handlers/session_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/src/bootloader.py`, `app/tests/test_recipe_run.py`
-- **doc:** `.claude/design/session_register.md#9i`, `.claude/knowledge/decision_ledger.md (D-0721`, `D-0716`, `D-0744`, `D-0722`, `D-0848)`
-
-## `app/modules/recipe_snapshot.py`
-- **Role:** `ref`
-- **provides:** `class:RecipeSnapshot`, `class:SnapshotError`, `class:Difference`, `function:take`, `function:serialize`, `function:parse`, `function:keep`, `function:read_kept`, `function:verify_record`, `function:difference`, `function:difference_words`, `constant:SNAPSHOT_SUFFIX`
-- **consumes:** `app/modules/cache_keys.py (load_data_analysis_recipe`, `fileset_hash_of)`, `app/modules/data_store.py (put_bytes`, `path_of`, `sha256_of)`
-- **consumed_by:** `app/modules/session_manager.py`, `app/modules/recipe_run.py`, `app/tests/test_recipe_snapshot.py`
-- **doc:** `.claude/design/session_register.md#5c`, `.claude/knowledge/decision_ledger.md (D-0721`, `D-0722`, `D-0744)`
+- **provides:** `class:FlatCopy`, `class:RecipeRun`, `class:CopyOpener`, `exception:CopyError`, `function:import_template`, `function:keep`, `function:read_kept`, `function:run_on`, `function:clean_copies`, `function:run_banner_words`, `function:run_record`, `function:recipe_run_words`, `function:recipe_sha256_of`, `constant:COPIES_FOLDER_KEY`
+- **consumes:** `app/modules/flat_recipe.py (flat_recipe_of`, `recipe_text: the one-file writer)`, `app/modules/data_store.py (put_bytes`, `path_of`, `sha256_of`, `RECIPE_SUFFIX)`, `app/modules/cache_keys.py (load_data_analysis_recipe`, `fileset_hash_of`, `dataset_file_hashes)`, `app/modules/session_register.py (copy_record`, `imported_without`, `now_iso)`, `app/modules/error_notice.py (notice)`
+- **consumed_by:** `app/modules/orchestrator.py`, `app/src/server.py`, `app/modules/session_manager.py`, `app/handlers/session_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/handlers/recipe_run_handlers.py`, `app/modules/bundle_importer.py`, `app/src/bootloader.py`, `app/tests/test_session_flat_copy.py`
+- **doc:** `.claude/design/session_workspace.md (W2)`, `.claude/design/session_register.md`, `.claude/knowledge/decision_ledger.md (D-0954`, `D-0975`, `D-0977`, `D-0999`, `D-1002`, `D-0960)`
 
 ## `app/modules/recipe_start.py`
 - **Role:** `ref`
@@ -604,13 +611,13 @@
 ## `app/modules/session_manager.py`
 - **Role:** `ref`
 - **provides:** `function:files_now (S5: the files this view reads now)`, `function:found_on_disk_notice`, `function:found_on_disk_detail`, `function:session_metadata_words`, `function:data_source_of`, `function:session_recipe_refusal (D-0317)`, `function:session_data_refusal (G1)`, `function:save_data_refusal`, `function:session_metadata_change`, `class:SessionManager (S5: store_root`, `stored_files_only_of`, `delete_session and delete_all_sessions also delete the copies only they used`, `write_store_index)`, `class:DeletedCopies`, `typedef:AuditStep`, `function:make_audit_step`, `function:normalise_audit_steps`, `function:extract_primary_keys`, `function:split_key_drops`, `function:key_drop_notice`, `class:SessionImportLimits`, `function:session_import_limits_from (D-0283)`, `function:session_input_id_part`, `function:session_input_id_parts (two listed sessions never share a button)`, `exception:SessionImportRefused`, `exception:SessionIdExists (D-0281)`
-- **consumes:** `app/modules/recipe_snapshot.py (take`, `keep: the copy of the recipe a session was open on`, `S6)`, `app/modules/data_store.py (files_only_used_by`, `remove_unreferenced`, `write_index: the copies of the uploads`, `S5)`, `app/modules/app_root.py (app_folder)`, `app/modules/session_register.py (SESSION_FORMAT_VERSION`, `LegacySessionError`, `session_format_problem and the register functions)`, `app/modules/error_notice.py (notice — VERIF-FIX-2`, `lazy)`, `libs/utils/src/utils/na_choice.py`, `stdlib (hashlib`, `json`, `re`, `shutil`, `zipfile`, `pathlib`, `datetime`, `uuid)`, `app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of`, `dataset_file_hashes: the one reading of the data files for the keys`, `ADR-101)`, `libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2`, `read as the engine runs them`, `D-0250: the warning of a filter on a key)`, `libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place`, `D-0358`, `D-0297)`
+- **consumes:** `app/modules/data_store.py (files_only_used_by`, `remove_unreferenced`, `write_index: the copies of the uploads`, `S5)`, `app/modules/app_root.py (app_folder)`, `app/modules/session_register.py (SESSION_FORMAT_VERSION`, `LegacySessionError`, `session_format_problem and the register functions)`, `app/modules/error_notice.py (notice — VERIF-FIX-2`, `lazy)`, `libs/utils/src/utils/na_choice.py`, `stdlib (hashlib`, `json`, `re`, `shutil`, `zipfile`, `pathlib`, `datetime`, `uuid)`, `app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of`, `dataset_file_hashes: the one reading of the data files for the keys`, `ADR-101)`, `libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2`, `read as the engine runs them`, `D-0250: the warning of a filter on a key)`, `libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place`, `D-0358`, `D-0297)`
 - **consumed_by:** `app/src/bootloader.py (limits)`, `app/tests/test_session_import_safety.py`, `app/src/server.py`, `app/handlers/home_theater.py`, `app/handlers/audit_stack.py`, `app/handlers/session_handlers.py`, `app/handlers/filter_and_audit_handlers.py (make_audit_step)`, `app/modules/bundle_importer.py (LegacySessionError)`
 - **doc:** `.claude/rules/ui_implementation_contract.md#12d`, `.claude/knowledge/architecture_decisions.md#ADR-097`
 
 ## `app/modules/session_register.py`
 - **Role:** `ref`
-- **provides:** `constant:EVENT_STEPS_REAPPLIED (S7)`, `function:snapshot_record`, `function:note_snapshot`, `function:replace_snapshot`, `constant:EVENT_RECIPE_SNAPSHOT (S6: the kept copies of the recipe)`, `function:note_stored (S5: the same bytes uploaded again are kept)`, `constant:SOURCES`, `constant:EVENT_RESTORE`, `constant:EVENT_EXPORT`, `constant:EVENT_DATA_KEPT`, `constant:EVENT_FOUND_ON_DISK`, `function:source_words`, `function:file_words`, `function:registers_of_recipe`, `function:found_on_disk`, `constant:SESSION_FORMAT_VERSION`, `constant:REGISTER_FILE`, `exception:LegacySessionError`, `exception:RegisterFolderMismatch`, `exception:StaleRegister`, `function:session_format_problem (D-0312)`, `function:new_session_id`, `function:new_register`, `function:read_register`, `function:write_register`, `function:update_register`, `function:find_registers`, `function:main_data_hash_of`, `function:describe_files`, `function:data_problem`, `function:start_audit`, `function:add_event`
+- **provides:** `constant:EVENT_STEPS_REAPPLIED (S7)`, `function:copy_record`, `constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template)`, `function:note_stored (S5: the same bytes uploaded again are kept)`, `constant:SOURCES`, `constant:EVENT_RESTORE`, `constant:EVENT_EXPORT`, `constant:EVENT_DATA_KEPT`, `constant:EVENT_FOUND_ON_DISK`, `function:source_words`, `function:file_words`, `function:registers_of_recipe`, `function:found_on_disk`, `constant:SESSION_FORMAT_VERSION`, `constant:REGISTER_FILE`, `exception:LegacySessionError`, `exception:RegisterFolderMismatch`, `exception:StaleRegister`, `function:session_format_problem (D-0312)`, `function:new_session_id`, `function:new_register`, `function:read_register`, `function:write_register`, `function:update_register`, `function:find_registers`, `function:main_data_hash_of`, `function:describe_files`, `function:data_problem`, `function:start_audit`, `function:add_event`
 - **consumes:** `app/modules/cache_keys.py (batch_hash_of: the hash of the data files`, `ADR-101)`, `libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)`
 - **consumed_by:** `app/modules/session_manager.py`, `app/modules/audit_session_save.py`, `app/handlers/home_theater.py`, `app/handlers/session_handlers.py`, `app/modules/bundle_importer.py`, `app/tests/test_session_data_records.py`, `app/tests/test_session_register.py`
 - **doc:** `.claude/design/session_register.md`, `.claude/rules/ui_implementation_contract.md#12d`, `.claude/knowledge/decision_ledger.md (D-0312)`
@@ -1066,7 +1073,7 @@
 ## `app/tests/test_session_zip_s10.py`
 - **Role:** `info`
 - **provides:** `test:session_zip_s10`
-- **consumes:** `app/modules/session_manager.py`, `app/modules/session_register.py`, `app/modules/data_store.py`, `app/modules/recipe_snapshot.py`, `app/modules/bundle_importer.py`
+- **consumes:** `app/modules/session_manager.py`, `app/modules/session_register.py`, `app/modules/data_store.py`, `app/modules/recipe_copy.py`, `app/modules/bundle_importer.py`
 - **consumed_by:** `CI`
 - **doc:** `.claude/design/session_register.md#9g`
 
@@ -1136,6 +1143,11 @@
 - **Role:** `info`
 - **consumes:** `app/modules/data_analysis_recipe_validator.py (checker_problems`, `uploaded_recipe_report`, `REQUIRED_COVERAGE)`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_graph.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#adr-099`, `.claude/knowledge/decision_ledger.md (D-0031)`
+
+## `app/tests/test_zip_limits.py`
+- **Role:** `info`
+- **provides:** `test:zip_limits`
+- **consumes:** `app/modules/session_manager.py`, `app/modules/bundle_importer.py`, `app/tests/test_bundle_importer.py`
 
 ## `assets/scripts/SF_create_data_analysis_recipe.py`
 - **Role:** `info`

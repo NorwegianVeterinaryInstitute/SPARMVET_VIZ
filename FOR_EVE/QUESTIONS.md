@@ -45,7 +45,7 @@ Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 an
   6. The notice appears the next time HOME is drawn (choosing a template, opening HOME, reloading the page), not at the moment the file is saved. The app does not watch the file. This is written down as a known limit.
 - Where to see it: once W7 is merged, edit a template in `testing/recipes`, then open HOME on that template.
 
-@eve:
+@eve: if the recipe has changed the user should have the possibility to create a new session without deleting the old one. (defered part follow : later to convert to the new recipe. We will need to have a log of recipe changes, for recipes that will be deployed - we might refactor recipes after demo) . For the demo keep as is - this will not happen - we will just delete old sessions. 
 
     
 
@@ -59,7 +59,7 @@ Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 an
   2. A waiting folder. An upload and the template copy exist a moment before the session's register is written. They wait in a folder per open page (`SPARMVET-VIZ_APP/session_intake/<page>/`). It is emptied when the page closes and when the app starts. Recommendation: keep.
   3. A session zip that lacks one of its copies is refused as a whole, with one plain line; nothing is imported. Recommendation: keep.
 
-@eve:
+@eve: 1a. 2 and 3 keep 
 
 ## 4. GALLERY, not blocking
 

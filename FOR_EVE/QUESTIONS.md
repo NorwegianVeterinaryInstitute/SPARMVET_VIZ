@@ -12,7 +12,21 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-No open question in this section today. Items 26, 27, 28 and 38 are answered (2026-12-02); see the answered index.
+### 60. The example-data file: its name and form (blocking)
+- **What.** Blocks W4 (data into the session), W6 (the pipeline handoff) and W5 (no data path in a recipe). Session design `.claude/design/session_workspace.md` section 6, question 4. Ledger D-0967 says the name and format are NOT decided; D-0976 is open on the pipeline details.
+- **Options.** a. A YAML file `<template id>.data.yaml` next to the template. It holds `recipe_id` and, for each table, the file path, and an optional comment of origin. It is also the file a pipeline writes (D-0976, D-1007); the path checks PA01 and PA02 move to it. b. A two-column TSV (table, file). It does not carry the template's id.
+- **Recommendation.** a.
+- **What waits for it.** W4, W5 and W6.
+
+@eve:
+
+### 61. Starting a new session on a changed template, on the same data (blocking)
+- **What.** Blocks W7, the notice "Keep my copy / Start a new session on the new template" (D-0954, D-0958). Today (W2, merged) two sessions of one template on the same data run nothing until the user deletes one. "Start a new session" on the same data creates exactly that case.
+- **Options.** a. The old session is set aside. It stays listed and can be restored or deleted, but the view opens the new one on that data. b. The app first asks to delete the old session (naming its audit steps), then starts the new one. c. Keep the block: nothing runs until she deletes one.
+- **Recommendation.** a. It keeps the old audit record and still gives one session that runs. It changes the rule "one session per recipe and main data" into "one ACTIVE session per template and main data".
+- **What waits for it.** W7.
+
+@eve:
 
 
 
@@ -27,8 +41,74 @@ About the demo recipe or the demo data. No open question in this section today.
 
 About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
 
-Items 19, 22 to 25, 30 and 40 to 59 are answered (2026-12-02); see the answered index. No item of this section is open.
+Items 19, 22 to 25, 30 and 40 to 59 are answered (2026-12-02); see the answered index.
 
+### 62. Does the session zip carry the template now, or with W4? (not blocking)
+- **What.** Ledger D-0981 decides that the session export carries the template and the TSV data files. Today (after W2) the zip carries no copy, so a session imported from a zip cannot be restored.
+- **Options.** a. Now, as a small slice. b. With W4, together with the data files.
+- **Recommendation.** a.
+- **What waits for it.** An imported session is not usable until then.
+
+@eve:
+
+### 63. Does W4 keep the session format number 9, or raise it to 10? (not blocking)
+- **What.** W4 adds fields to the register: the origin kind and the original path of each data file. Rule D-0312: a file of another format is refused, never converted.
+- **Options.** a. Raise to 10: every session made before W4 is refused and must be deleted. b. Keep 9 and read the new fields as optional.
+- **Recommendation.** a, the rule as decided. Consequence: every session made before W4 must be deleted by hand.
+- **What waits for it.** W4.
+
+@eve:
+
+### 64. Confirm that BLUEPRINT keeps reading the template it edits (not blocking)
+- **What.** BLUEPRINT edits the template, not a session's copy (D-0848).
+- **Options.** a. Yes. b. No.
+- **Recommendation.** a. It is built that way.
+- **What waits for it.** Nothing.
+
+@eve:
+
+### 65. BLUEPRINT builds its tables apart from HOME (not blocking)
+- **What.** Since W2 BLUEPRINT has its own orchestrator (`app/src/server.py:278`). So it does not see the data files uploaded in HOME.
+- **Options.** a. Keep: BLUEPRINT edits templates, HOME holds sessions. b. BLUEPRINT reads HOME's session data.
+- **Recommendation.** a.
+- **What waits for it.** Nothing.
+
+@eve:
+
+### 66. A session made before the versions were recorded (not blocking)
+- **What.** Before W1 a session restores with one warning (as built in W1, kept in W8). The plan proposes refusing it, as D-0961 refuses "a session" of another version.
+- **Options.** a. Keep the warning. b. Refuse it like a session of another version. Every session made before 2026-12-03 must then be deleted.
+- **Recommendation.** b. Consequence: those sessions must be deleted by hand.
+- **What waits for it.** One line of code (`session_version_refusal` in `app/modules/session_manager.py`).
+
+@eve:
+
+### 67. Which templates each deployment lists (task LISTED-RECIPES-OPEN; not blocking)
+- **What.** The optional deployment key `listed_data_analysis_recipes` is built. It is used only by `testing/deployments/202612_demo_deployment.yaml`. `local.yaml` has no list, so about 30 tests open test-only templates through it.
+- **Options.** a. `local.yaml` keeps no list. b. A list of the templates allowed, or a list of those hidden. c. web-demo, demo-vetinst and the other deployments still offer the test-only templates: give them lists?
+- **Recommendation.** a: keep. b: an allowed list (as built). c: yes, give each deployment its list.
+- **Her cgMLST template.** It must be added to the demo deployment's list. I did not search for it in this pass; please give its id.
+- **What waits for it.** Nothing blocks.
+
+@eve:
+
+### 68. Leftovers of the `testing/` move (merged 2026-12-03; not blocking)
+- **What.** Four items were left by the move.
+- **Options.** (1) Keep `testing/data/tiny/`? Five tests read it; D-0874 said delete. (2) Keep the old templates `3_test_no_joins`, `figshare_integration` and `stress_test_master` in `testing/recipes/`? (3) Keep or delete the near-empty `config/data_analysis_recipes/` (only a README)? (4) Keep the test fixture `app/tests/fixtures/simple_recipe.yaml`?
+- **Recommendation.** Keep the folder `tiny` and the fixture, since tests read them. Keep the three templates in `testing/recipes/`. Delete the near-empty folder.
+- **What waits for it.** Nothing.
+
+@eve:
+
+### 69. Choices of the W2 builder that no decision covers (not blocking; words PROVISIONAL)
+- **What.** Four choices made in W2 without a decision line.
+- **Options.** (1) A Restore is refused when the newest save was not made on the session's copy. (2) An info line, always visible in HOME, says the view runs the session's copy. (3) A notice when the view moves to another session's copy. (4) The copy is ONE file in the app's store, and the app runs a second file with the same content under `recipe_copies/`. The app reads a template's id from its file name (ADR-092). D-0975 says "one flat file".
+- **Recommendation.** Keep all four.
+- **What waits for it.** Nothing.
+
+@eve:
+
+## 4. GALLERY, not blocking
 
 
 
@@ -230,6 +310,8 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-11-28 and 2026-11-29: the hand-copied session folder refused (D-0742); "keep both" on an equal session import refused (D-0743); no hash of a stored file at every read (D-0744); a table with zero rows is valid (D-0745); both upload refusals lifted (D-0746); exact duplicate rows removed as a visible step (D-0747); the stored file of a plot belongs to its recipe (D-0771, replaces D-0534); exploration filters cleared when the data choice changes (D-0772); a metadata table no join uses refused in HOME (D-0773); date and time comparisons kept (D-0774); a duplicated id in the metadata refused at the data check (D-0775); samples with no hit get a line (D-0776, D-0777); the no-hit wording and the counts (D-0787 to D-0794, D-0801); the ledger of the export re-runs the checks of Add (D-0784); one ordered list of a table's steps (D-0779); a column drop at every tier with a warning (D-0781); the reason box and Add (D-0778 to D-0780, D-0782, D-0783, D-0790); the audit log and the session names (D-0785, D-0823); the logs in the app folder (D-0748); the parked session (D-0786, D-0825); the three parked branches (D-0749); the rows that look doubled after a join (D-0757, D-0758); the VirulenceFinder step removed (D-0759); the recipe with a bug and the data checked only when chosen (D-0766 to D-0768, D-0769, D-0770); HOME's Audit flow (D-0802 to D-0817); the lineage walk and the trial (D-0818 to D-0822); the layout of the test data (D-0801); the recipe of the names (D-0827 to D-0829).
 
 ## Counts
+
+2026-12-03: new items 60 to 69 added (section 1 Blocking: 60, 61; section 3 HOME: 62 to 69). Open questions 19: section 1 Blocking 2; section 2 0; section 3 HOME 8; section 4 0; section 5 0; section 6 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47).
 
 2026-12-02, fourth round: 12 items answered (44, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59), recorded as D-0998 to D-1009 (D-0998 was already recorded). Open questions 9: section 1 Blocking 0; section 2 Recipe for the demo 0; section 3 HOME 0; section 4 GALLERY 0; section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47). Ledger total 1009 (EVE 990, AGENT 13, NOT STATED 2, REVIEW SESSION 4).
 

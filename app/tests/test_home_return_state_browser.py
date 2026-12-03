@@ -143,6 +143,7 @@ def test_exploration_source_table_and_a_folded_data_panel_come_back(home: Page):
     page = home
     open_plot(page, "multi_resistance_by_country")          # a plot built from several source tables
     set_view(page, "SRC")
+    page.wait_for_function("() => { const e = document.querySelector('#source_table'); return e && e.options.length > 1; }", timeout=30_000)          # the list of source tables is drawn by the server after the choice
     options = page.eval_on_selector("#source_table", "el => Array.from(el.options).map(o => o.value)")
     assert len(options) > 1, options
     page.locator("#source_table").select_option(options[1])

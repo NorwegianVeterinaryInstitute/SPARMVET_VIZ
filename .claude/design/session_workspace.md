@@ -102,7 +102,7 @@ What the user sees: the left panel says "Data analysis templates"; at the choice
 Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`orchestrator.py:218-225`; guarded by `app/tests/test_recipe_file_authority.py`) and most readers of data through `locate_dataset_file` (`orchestrator.py:276-300`; `dev` `:245`). They do not change: `opening_handlers.py:108`, `home_theater.py:391`, `:431`, `audit_view.py:69`, `:98`, `:115`, `audit_trial.py:270`, `:392`, `audit_run.py:463`, `export_handlers.py:1685`, `:1877`.
 
 **Z (zip limits)**
-- `app/modules/session_manager.py:1060-1061` (defaults 1 MB / 10 MB), `:1105-1130` (`SessionImportLimits`, `session_import_limits_from`), `app/src/bootloader.py:392-398`, `:692-694` (`get_session_import_limits`), `config/deployment/templates/deployment_template.yaml:86` (`session_import:`).
+- `app/modules/session_manager.py:1078-1079` (defaults 500 MB / 2048 MB, D-0972, D-0973), `:1127` (`session_import_limits_from`), `:1168` (`check_zip_limits`, shared by the session and the bundle import), `export_size_warning` (D-1004), `app/src/bootloader.py:692` (`get_session_import_limits`), `config/deployment/templates/deployment_template.yaml:88` (`session_import:`).
 - `app/modules/bundle_importer.py`: no size limit at all today (READ: no `limit`, `max_` or `MB` in the file); D-0971 names the bundle zip too.
 
 **W1 (versions recorded)**
@@ -164,7 +164,7 @@ Never in parallel: they share `session_manager.py`, `session_register.py`, `orch
 
 ### Z: zip import limits as deployment settings (D-0971 to D-0973) `[sonnet/low]`
 
-- **What changes.** The defaults of `session_import.max_zip_mb` and `max_unpacked_mb` become 500 and 2048 (D-0972, D-0973); the template documents them. The bundle import (`bundle_importer.py`) gets the same two limits, read from the same deployment keys (PROPOSED: the existing `session_import` block is read for bundle zips too, so no key is renamed).
+- **What changes.** The defaults of `session_import.max_zip_mb` and `max_unpacked_mb` become 500 and 2048 (D-0972, D-0973); the template documents them. The bundle import (`bundle_importer.py`) gets the same two limits, read from the same deployment keys (BUILT: the existing `session_import` block is read for bundle zips too, so no key is renamed; the export warns above the zip limit, D-1004). Built on branch `task/zip-limits`.
 - **Tests that must fail first.** A 2 MB session zip is accepted with the defaults (fails today: 1 MB); a bundle zip over the limit is refused with the plain line naming the deployment key (fails today: no limit); a deployment value overrides the default; the unpacked check still refuses a small zip that unpacks too large.
 - **Risk.** Low. **Must not touch.** The member-name checks (D-0281).
 

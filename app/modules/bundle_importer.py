@@ -56,7 +56,7 @@ from app.modules.cache_keys import dataset_file_hashes, engine_fingerprint
 from app.modules.data_analysis_recipe_validator import engine_load_problems
 from app.modules.error_notice import notice
 from app.modules.orchestrator import IMPORT_DATA_FOLDER, DataOrchestrator
-from app.modules.session_manager import SessionManager
+from app.modules.session_manager import SessionImportLimits, SessionImportRefused, SessionManager, check_zip_limits
 from app.modules.session_register import EVENT_BUNDLE_IMPORTED, EVENT_DATA_KEPT, SOURCE_BUNDLE
 
 
@@ -204,9 +204,22 @@ def _verify(
     return legs
 
 
-def import_bundle(zip_bytes: bytes, *, bootloader) -> ImportResult:
+def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits | None = None) -> ImportResult:
     """Unpack a Mode 2 bundle: write a new recipe + session ghost, verify what can be
-    verified. Never touches live app state (ADR-093)."""
+    verified. Never touches live app state (ADR-093).
+
+    The zip and its unpacked size are checked against `limits` (the deployment's `session_import` limits, D-0972, D-0973) before anything is read or written."""
+    limits = limits or SessionImportLimits.default()
+    try:
+        infos = None
+        if len(zip_bytes) <= limits.max_zip_bytes:
+            with zipfile.ZipFile(io.BytesIO(zip_bytes)) as _probe:
+                infos = _probe.infolist()
+        check_zip_limits(zip_bytes, infos, limits, "bundle")
+    except zipfile.BadZipFile as exc:
+        raise BundleImportError(f"The file is not a readable zip ({exc}).") from exc
+    except SessionImportRefused as exc:
+        raise BundleImportError(str(exc)) from exc
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         names = zf.namelist()
         run_name = _find_in_zip(names, "effective_run.yaml")

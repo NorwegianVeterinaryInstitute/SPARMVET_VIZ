@@ -985,7 +985,7 @@ def define_export_server(input, output, session, *,
         from app.modules.bundle_importer import BundleImportError, import_bundle
         try:
             zip_bytes = Path(file_info[0]["datapath"]).read_bytes()
-            result = import_bundle(zip_bytes, bootloader=bootloader)
+            result = import_bundle(zip_bytes, bootloader=bootloader, limits=bootloader.get_session_import_limits())
         except BundleImportError as e:
             _import_bundle_state.set(("error", str(e)))
             _notify(f"❌ Import failed: {e}", type="error", duration=10)
@@ -2630,6 +2630,11 @@ def define_export_server(input, output, session, *,
         # slice S10. A record that cannot be written is told, and the bundle is still given.
         _record_audit_export_made(_audit_export_args, _audit_last_hash)
         _record_export(bundle_dir, export_keys)
+        from app.modules.session_manager import export_size_warning
+        _size_line = export_size_warning(buf.getbuffer().nbytes, bootloader.get_session_import_limits())
+        if _size_line:
+            with reactive.isolate():
+                _notify("⚠️ " + _size_line, type="warning", duration=None)
         buf.seek(0)
         yield buf.read()
 

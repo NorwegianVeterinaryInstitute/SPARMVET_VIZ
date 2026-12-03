@@ -78,6 +78,10 @@ class _FakeBootloader:
         self._user_data_dir = user_data_dir
         self.available_data_analysis_recipes = available or {}
 
+    def get_session_import_limits(self):
+        from app.modules.session_manager import SessionImportLimits
+        return SessionImportLimits.default()
+
     def get_location(self, key: str) -> Path:
         return {"raw_data": self._raw_data_dir, "user_data": self._user_data_dir}[key]
 

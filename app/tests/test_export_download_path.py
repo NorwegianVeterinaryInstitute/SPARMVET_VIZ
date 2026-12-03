@@ -38,6 +38,9 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
+from app.modules.session_manager import SessionImportLimits  # noqa: E402
+
+
 class _Bootloader:
     """What the export reads of the Bootloader."""
 
@@ -47,6 +50,10 @@ class _Bootloader:
         self.flags = set(flags)
         self.rejected_data_analysis_recipes = {}
         self.available_data_analysis_recipes = {"tiny": world.data_analysis_recipes_dir / "tiny.yaml"}
+        self.session_import_limits = SessionImportLimits.default()
+
+    def get_session_import_limits(self):
+        return self.session_import_limits
 
     def get_app_folder(self, key):
         return app_folder(self.get_location("user_data"), key)

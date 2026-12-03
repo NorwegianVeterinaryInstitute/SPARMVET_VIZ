@@ -838,10 +838,7 @@ class SessionManager:
         limits = limits or SessionImportLimits.default()
         if on_exists not in (None, "replace", "keep_both"):
             raise ValueError(f"on_exists must be None, 'replace' or 'keep_both', not {on_exists!r}")
-        if len(zip_bytes) > limits.max_zip_bytes:
-            raise SessionImportRefused(
-                f"The file is {_human_bytes(len(zip_bytes))} and the limit for an imported session zip is "
-                f"{_human_bytes(limits.max_zip_bytes)}. The limit is set by {limits.where}.")
+        check_zip_limits(zip_bytes, None, limits, "session")
         try:
             zf = zipfile.ZipFile(io.BytesIO(zip_bytes), "r")
         except zipfile.BadZipFile as exc:
@@ -849,12 +846,7 @@ class SessionManager:
         with zf:
             infos = zf.infolist()
             session_id = _checked_member_names(infos)
-            declared = sum(i.file_size for i in infos)
-            if declared > limits.max_unpacked_bytes:
-                raise SessionImportRefused(
-                    f"The zip is {_human_bytes(len(zip_bytes))} but would unpack to {_human_bytes(declared)} and the "
-                    f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
-                    f"{limits.where}.")
+            check_zip_limits(zip_bytes, infos, limits, "session")
             names = [i.filename for i in infos if not i.is_dir()]
             assembly_files = [n for n in names if n.endswith("/" + sr.REGISTER_FILE)]
             t3_files = [n for n in names if "/audit_" in n and n.endswith(".json")]
@@ -1081,11 +1073,10 @@ def audit_steps_sha256(audit_steps: list[dict]) -> str:
 # Session import: limits, refusals, member-name check (D-0281, D-0283)
 # ---------------------------------------------------------------------------
 
-# PROVISIONAL (Eve fixes the numbers, D-0283): measured on 2026-11-18, a full session of 1_test_data_ST22_dummy with two
-# audited filters is a zip of about 2 KB (about 1 KB more per audit save); 3 times that is about 6 KB, which is below what
-# one real session of ten saves needs, so the defaults are round numbers well above it.
-DEFAULT_SESSION_IMPORT_MAX_ZIP_MB = 1
-DEFAULT_SESSION_IMPORT_MAX_UNPACKED_MB = 10
+# D-0972: the zip limit starts at 500 MB; D-0973: the unpacked limit starts at 2 GB; both are settings of the deployment file
+# (the 1 MB and 10 MB of D-0283 were provisional numbers of the builder). The key names are PROVISIONAL.
+DEFAULT_SESSION_IMPORT_MAX_ZIP_MB = 500
+DEFAULT_SESSION_IMPORT_MAX_UNPACKED_MB = 2048
 _MB = 1024 * 1024
 _SESSION_IMPORT_KEYS = ("max_zip_mb", "max_unpacked_mb")
 
@@ -1162,6 +1153,31 @@ def session_import_limits_from(deployment_config: dict, deployment_path: str) ->
         where = (f"the default, because session_import.max_zip_mb and session_import.max_unpacked_mb are not in "
                  f"{where_file}; set them there to change the limit")
     return SessionImportLimits(values["max_zip_mb"], values["max_unpacked_mb"], where)
+
+
+def export_size_warning(size_bytes: int, limits: SessionImportLimits) -> str | None:
+    """D-1004: the plain line when an export zip is larger than the zip limit of the deployment (the same limit an import accepts), else None.
+
+    The export is never blocked: the line only tells that the bundle may be refused by an app set to the same limit (wording PROVISIONAL)."""
+    if size_bytes <= limits.max_zip_bytes:
+        return None
+    return (f"This export is {_human_bytes(size_bytes)}, more than the zip limit of {_human_bytes(limits.max_zip_bytes)}. It was made and is "
+            f"yours to keep, but an app with the same limit will refuse to import it. The limit is set by {limits.where}.")
+
+
+def check_zip_limits(zip_bytes: bytes, infos, limits: SessionImportLimits, what: str) -> None:
+    """Raise SessionImportRefused when the zip file or its declared unpacked size is over the limits (D-0972, D-0973); `what` names the kind of zip."""
+    if len(zip_bytes) > limits.max_zip_bytes:
+        raise SessionImportRefused(
+            f"The file is {_human_bytes(len(zip_bytes))} and the limit for an imported {what} zip is "
+            f"{_human_bytes(limits.max_zip_bytes)}. The limit is set by {limits.where}.")
+    if infos is not None:
+        declared = sum(i.file_size for i in infos)
+        if declared > limits.max_unpacked_bytes:
+            raise SessionImportRefused(
+                f"The zip is {_human_bytes(len(zip_bytes))} but would unpack to {_human_bytes(declared)} and the "
+                f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
+                f"{limits.where}.")
 
 
 def _human_bytes(n: int) -> str:

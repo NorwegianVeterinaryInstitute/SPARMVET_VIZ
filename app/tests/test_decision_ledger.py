@@ -135,7 +135,12 @@ BASELINE_COMMIT = "77b663f1"
 # 11 fields instead of 10; 0fa9e373 and ec2b5064 have lines D-0898 to D-0920 with a free text in the status field
 # or a missing field (written by scribes without running this test). History is not rewritten.
 # Cause: the ledger was edited without running the format check; the lines are fixed now.
-HISTORY_START = "c96f5d4478003278c469df13fe7c847c387eb4e2"
+# Second move (Eve, D-1042, option a, item 72, 2026-12-03): the walk now starts at 22c8a395, the commit that holds
+# the corrected lines D-1031 to D-1036. Older commits hold malformed lines: 3bd2a289 has D-1031 with a mixed taken-by
+# and status; 8b28aaef (and 6f0758c3, which carries it) has D-1034 to D-1036 with 9 fields. Cause: scribes wrote ledger
+# lines without running this test. Fix of the process: the coordinator commits a ledger change only after this test
+# passes. History is not rewritten.
+HISTORY_START = "22c8a39531ad1f865177c41dd8f86be01aaec9fe"
 BASELINE_LAST = 142
 LEDGER_REL = ".claude/knowledge/decision_ledger.md"
 STATUS_OF = {"EVE": "DECIDED", "AGENT": "PROVISIONAL", "NOT STATED": "NOT-STATED", "REVIEW SESSION": "RELAYED"}

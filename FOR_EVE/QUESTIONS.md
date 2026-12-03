@@ -14,18 +14,7 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-**72. The check of the decision ledger fails again: move its starting point? (blocks a clean test run before the demo)**
-
-- What happened: today the scribes wrote four ledger lines that break the ledger's format. D-1031, D-1033 and D-1036 had a mixed "taken by" or status field, and D-1034 missed its last field. The ledger test then fails on dev. The lines are corrected in the file now.
-- Why it still fails: the test also walks the git history and refuses any change to a line once it is committed. The old, broken versions stay in history, so the test still fails.
-- This happened once before. You chose then (D-0922, option a) to start the history walk after the broken commits, with a note in the test. History is not rewritten.
-- Options:
-  - a. The same as last time: the walk starts at the commit that holds the corrected lines, with a note in the test.
-  - b. Rewrite git history. Not recommended: dev is shared by several worktrees.
-- Recommendation: a.
-- What we change so that it does not happen again (no decision needed, it is our own process): the coordinator commits a ledger change only after the ledger test has passed on it.
-
-@eve:
+No blocking item today. Item 72 is answered (2026-12-03, option a); see the answered index.
 
 
 
@@ -43,6 +32,20 @@ No open item today.
 About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
 
 Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 and 2026-12-03), except 65, which is deferred (see "Deferred after 2 - DEMO"); see the answered index. Items 60 and 61 (section 1) are answered too.
+
+**Item 73. W7, the notice when a template has changed: confirm six choices (not blocking).**
+
+- What it is. When you edit a template after a session was made from it, HOME now shows a notice: the template's name, the day it changed, which parts changed, and two buttons, "Keep my copy" and "Start a new session on the new template". "Start a new session" first asks to delete the old session and names its audit steps (your rule D-1028). A broken template offers only "Keep my copy".
+- The builder made six choices that no decision of yours covers. Each is built with PROVISIONAL words. For each, say "keep" or what you want instead.
+  1. The data stays the same. "Start a new session" keeps exactly the data of the old session, including the files you uploaded and the current metadata version. Only the template changes. Without this, the app could delete the copy of your upload and run the new session on the template's own data. Recommendation: keep.
+  2. "What changed" is the list of the template's top-level parts that differ (for example the tables, the joins, the plots). Recommendation: keep for now.
+  3. "Keep my copy" is remembered. The notice does not come back until the template changes again. Recommendation: keep.
+  4. "The day it changed" is the last time the template's files (the file and its included files) were saved. The app records no other date, so it is the last edit, not the first. Recommendation: keep.
+  5. A broken template counts as "kept" until its file changes again.
+  6. The notice appears the next time HOME is drawn (choosing a template, opening HOME, reloading the page), not at the moment the file is saved. The app does not watch the file. This is written down as a known limit.
+- Where to see it: once W7 is merged, edit a template in `testing/recipes`, then open HOME on that template.
+
+@eve:
 
     
 
@@ -120,6 +123,7 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-03, item 72 (the ledger history check starts at 22c8a395, option a): Recorded (2026-12-03): D-1042.
 - 2026-12-03, item 47 (the UML diagram pictures: no export for now, the model will be refactored): Recorded (2026-12-03): D-1040.
 - 2026-12-03, item 36 (five scratch files: the demo build plan moves to the studies folder, option a; the sorting note is temporary and stays; files 3 to 5 stay in scratch): Recorded (2026-12-03): D-1039.
 - 2026-12-03, item 32 (old notices: a tombstone is deleted one week after its date, option a, with her change: while development is active): Recorded (2026-12-03): D-1038.

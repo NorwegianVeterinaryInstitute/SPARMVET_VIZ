@@ -109,7 +109,7 @@ def test_a_table_plotted_directly_has_its_t2_table_and_a_real_tier2_key(loaded):
     assert re.search(r"Tier 2 key \(ResFinder\) \| `E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}\.s2-[0-9a-f]{32}`", qmd)
 
 
-def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(loaded):
+def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(loaded, tmp_path, monkeypatch):
     """Export with the reproducibility bundle, import it (the re-run) and compare the re-run's tier-2 table of
     ResFinder with the Result table that HOME shows for the original recipe."""
     import shutil
@@ -128,7 +128,11 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
         for name in z.namelist():
             out.writestr(name, z.read(name))
     original_id = "1_test_data_ST22_dummy"
-    recipes_dir = Path(_bl.data_analysis_recipes_dir)
+    # WHY: the import writes the imported recipe into the bootloader's recipes folder; a copy in tmp keeps the tracked testing/recipes free of it
+    # while a parallel run globs that folder (TEST-ISOLATION-SHARED-FOLDERS). The bootloader here is the one of this process; the app of `loaded` is another process.
+    recipes_dir = tmp_path / "recipes"
+    shutil.copytree(Path(_bl.data_analysis_recipes_dir), recipes_dir)
+    monkeypatch.setattr(_bl, "data_analysis_recipes_dir", recipes_dir)
     raw = Path(_bl.get_location("raw_data"))
     result = import_bundle(buf.getvalue(), bootloader=_bl)
     work = Path(__import__("tempfile").mkdtemp(prefix="rerun_t2_"))

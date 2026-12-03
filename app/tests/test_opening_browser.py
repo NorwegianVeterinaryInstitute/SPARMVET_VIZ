@@ -23,6 +23,7 @@ import re
 from pathlib import Path
 
 from playwright.sync_api import Page, expect
+from app.tests.example_data_page import auto_continue
 
 from app.tests import gate_stage as g
 from app.tests.browser_view import set_mode
@@ -99,6 +100,7 @@ def test_a_second_visit_builds_nothing_and_draws_nothing_again(page: Page, brows
         stored, built = store_state(g.WORK), len(built_lines(log))
         assert built > 0, "the first visit built the tables"
         second = browser.new_page()
+        auto_continue(second)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
             second.add_init_script(WATCH_PROGRESS)
             second.goto(url)

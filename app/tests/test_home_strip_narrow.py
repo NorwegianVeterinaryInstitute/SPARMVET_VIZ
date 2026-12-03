@@ -10,6 +10,7 @@ what the two fixed sidebars leave: 316 px of image at 1100 px; asked to the owne
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_home_strip_narrow.py -q
 """
 from playwright.sync_api import Browser
+from app.tests.example_data_page import auto_continue
 
 from app.tests import gate_stage as g
 
@@ -36,6 +37,7 @@ CONTROLS = """() => {
 
 def _measure(browser: Browser, url: str, width: int) -> dict:
     page = browser.new_page(viewport={"width": width, "height": 1000})
+    auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
     try:
         page.goto(url)
         page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=240_000)

@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from shiny.run import ShinyAppProc
@@ -160,6 +161,7 @@ def test_typing_a_label_and_pressing_export_with_the_mouse_gives_the_bundle_with
 def blocked_page(browser, shiny_app: ShinyAppProc):
     """A page whose connection never delivers the server's echo (a test of the lost-confirmation path)."""
     page = browser.new_page()
+    auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
 
     def _route(ws):
         server = ws.connect_to_server()

@@ -94,7 +94,21 @@ About the TEST_LAB user space. No open question in this section today.
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
 
-No open item today.
+**Item 75. Four old branches that were never merged: keep, rebuild later, or delete? (not blocking, after the demo)**
+
+- **Why you.** Deleting a branch loses its work; agents do not delete work without your yes.
+- **What.** Four branches from 18 and 23 November hold finished or trial work that is not in `dev`. Each is a separate piece of work. All four are far behind `dev` now (1100 to 1900 commits), and three of them no longer merge cleanly.
+  1. `task/blueprint-duplicate-id` (23 Nov). A decided fix (D-0534): BLUEPRINT showed the wrong plot when one plot id is written in two groups of a recipe, and said nothing until Validate. Built with tests; its review was stopped on 23 Nov to free the machine and never redone. Conflicts with `dev` in 2 files. Not used in the demo (BLUEPRINT).
+  2. `task/plot-id-across-recipes` (23 Nov). Decided (D-0534): the app refuses a recipe whose plot id another recipe of the same deployment also uses. Built with tests; review also stopped. It was then parked because two decisions disagree: dated copies of one recipe (D-0390, D-0393: `name_date` files) carry the same plot ids, so the second copy would be refused (task DATED-COPIES-VS-UNIQUE-PLOT-IDS, not decided). Conflicts in 8 files.
+  3. `task/one-python` (18 Nov). Decided (D-0263): the app uses the Python that runs it; the unused `python_interpreter` key is removed from the deployment files and a file that still has it is refused. Built and partly reviewed; it waited for the expiry date of its removal notice, which your one-week rule (D-1038) now settles. Conflicts in 3 files. Touches the deployment files the demo uses.
+  4. `trial/formula-d` (18 Nov). A trial only, made never to be merged: building recipe formulas without running the text (D-0267). Its evidence is written up in `tmpAI/panel/formula_d/`. It waits for your answer on the formula page (task FORMULA-BUILD-D-1).
+- **Options.**
+  a. Keep all four until after the demo. Then: rebuild 1 and 3 on the current `dev`, each with a review (an agent uses the old commit as a guide); 2 waits for your decision on dated copies; 4 stays as a reference until FORMULA-BUILD-D-1 is decided, then is deleted.
+  b. Delete 4 now (its evidence is written up); the rest as in a.
+  c. Something else per branch (say which).
+- **Recommendation.** a. Nothing here is needed for the demo, and 3 changes deployment files the demo uses.
+
+@eve:
 
 ## Deferred after 2 - DEMO
 

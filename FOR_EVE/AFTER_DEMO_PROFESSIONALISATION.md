@@ -384,6 +384,52 @@ slot registry); `home_state` and the reactive values (the shape of the state, se
 refactoring is therefore concrete: a small second front end (for example a command-line run of a recipe with an audit
 step, or a minimal second panel) that uses only levels 1 to 3 and imports no handler.
 
+## 4g. Reusability by recombination: scenarios, variation axes and the size of a chunk (Eve, 2026-12-03)
+
+Eve's question: find the right level of "code chunk" so that parts can be reused and recombined, and still work together.
+Examples she gave: a new UI; a different type of deployment; a new or a different engine; "I want this functionality and not
+that one". The method: **let the scenarios decide where the chunks end.** A chunk boundary is right when the scenarios that
+must be possible can be done by changing ONE chunk (or adding one) and touching nothing else.
+
+**1. Change cases (scenarios), a list made in R and kept up to date.** Each is a sentence: "someone wants X; what must they
+touch?". Starting list from Eve: (a) a second UI that works differently; (b) a deployment on another platform (Posit
+Connect, Galaxy/IRIDA) or another kind of instance; (c) a new data engine or plot engine; (d) an install with some
+functionalities and without others; (e) another project that reuses the engines or the recipe model; (f) a command-line or
+batch run with no UI. R and the pilot (3f) will add more, from the users.
+
+**2. The variation axes behind them, and what exists today** (read from the repository on 2026-12-03; behaviour not tested):
+
+| Axis | Mechanism today | Gap |
+|---|---|---|
+| **Engine** | the best of the four. `app/modules/engine_registry.py` is the one place that joins the engine libraries; each engine library has an entry file (`transformer/engine_python_polars.py`, `viz_factory/engine_python_plotnine.py`, which already carry the engine-based names Eve considers) with the interface in `utils.engines`; a recipe names `data_engine` and `plot_engine`; an engine with no library is refused in plain words | the registry lists the two entries in code (`REGISTRY`), so a third engine means editing the app; a plug-in discovery would remove that. The interface lives in `utils`. |
+| **Functionality** | feature flags and the panel slot registry choose what is shown at run time (positive inclusion, ADR-071) | all code is installed and imported either way (`home_theater.py` imports six handler modules at the top). The flags select, they do not make an install smaller. Core code knows optional capabilities: `orchestrator.py` imports `data_store.SessionFile` (the per-session data mapping), so "the engine without sessions" is not possible. |
+| **Deployment** | the deployment file (data locations, branding, defaults), environment variables, the `connector` library, `bundle_connect.sh`; platform = container or Connect | "deployment" is two things (platform and instance, section 3g); the Connect and the Galaxy paths are not yet shown to work end to end (workstream D) |
+| **UI** | no port yet (4f): the computations are headless, the workflows sit in the handlers | the missing application-service layer |
+
+**3. Heuristics for the size of a chunk (to test, not rules yet):**
+- One **capability** (what a user or another chunk can ask it to do), one **reason to change**, its **own data and state**,
+  a **narrow interface**, and **tests that run alone**.
+- Small enough for one person to hold in the head; large enough to be useful alone. Too coarse (today's `utils`, 14k lines,
+  recipe model and migrations and lineage together) means "I want only the recipe check" is impossible. Too fine (a package per
+  function) means many versions to keep in step and dependency problems; the cost of a boundary is paid at every change across it.
+- **Optional capabilities depend on the core, never the other way round** (export, sessions, audit, gallery, BLUEPRINT,
+  TEST_LAB: each can be left out; the core does not import them). Capabilities talk through interfaces and plain data, not by
+  importing each other's internals.
+- **They work together through one wiring place** (a composition root: the one place that picks the engine, the storage,
+  the capabilities and the UI, and passes them to each other). Today `server.py` and `bootloader.py` play that role in part.
+  Wiring in one place is what makes "this and not that" a choice of configuration and not a code change.
+
+**4. How to find the chunks from evidence (read-only; for workstreams A, G and L):**
+1. **Scenario by capability matrix:** rows = capabilities, columns = the change cases; each cell says what must be separable or
+   replaceable. It shows which boundaries are needed and which are not.
+2. **A real import graph** (not text matches) grouped into clusters, to see the natural chunks and the wrong-way imports,
+   such as the core importing an optional capability.
+3. **Co-change analysis of the git history:** which files change together in the same commits (about 4,000 commits are
+   evidence of what really moves together, and which "separate" files are tied in practice). Cheap and objective.
+4. **Walk each scenario on paper against the result:** if a scenario needs changes in many chunks, the cut is wrong.
+5. **Try one in practice:** one small second front end, and one capability moved out (for example sessions), to test the boundary
+   before cutting everything.
+
 ## 4b. Modularisation: first sketch for workstream A (added 2026-12-03; a starting point to test, NOT a design)
 
 What was measured (file counts, lines and Shiny imports only; coupling between modules was NOT measured yet):

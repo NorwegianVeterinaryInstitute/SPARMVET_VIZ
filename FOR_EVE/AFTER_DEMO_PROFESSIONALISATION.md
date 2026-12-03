@@ -182,7 +182,8 @@ what it would need, and a roadmap. Files (all under `OBSWORK/10_ACTIVE_PROJECTS/
 `01_Issues/Digital_pilot_sparmvet_viz_NVI.md` (issue INC-22, state "To Define" when read, due date 2026-05-15 already past),
 and in `06_Docs/digital_pilots/`: `draft_sparmvet_viz_digital_pilot.md`, `SPARMVET_VIZ_difference_PowerBI.md`,
 `DIGITAL_PILOT_PROJECT_mandat.md` (the call: up to 10 months, typically 25,000 to 75,000 NOK, short report at the end) and the
-application drafts in `søknad/`. Not known to the notes: whether the application was sent or granted.
+application drafts in `søknad/`. **Status (Eve, 2026-12-03): the first pilot (SPARMVET_VIZ, positioned against Power BI) was ACCEPTED**, so the field work with
+the pilot partners is funded and the demo is part of it. The second pilot (AI validation) was not sent.
 
 What it already says (from the draft and the issue):
 - **Goal:** find the needs of different users, where the app helps them, its limits of usability, and which feature roadmap
@@ -194,9 +195,9 @@ What it already says (from the draft and the issue):
 - **Raw needs already noted** (to sort in R as need / feature / solution): monthly samples and counts of positives; tabular
   data produced daily by technicians and investigators with entry that is not validated; a question whether the app could
   serve as data entry; the limits of the LIMS and of Excel; template locations; whether non-bioinformaticians can use it.
-- **A related idea:** a second pilot on validating AI models (inspecting the probability distributions of classes of objects,
-  rules and audit to decide when a model can be trusted); the dashboard might help inspect those. A possible use case, a
-  separate project.
+- **The second pilot (not sent):** validating AI models (rules and audit to decide when a model can be trusted). Eve
+  (2026-12-03): it will be **independent of the app**; similar work will come this year, so the text may be reused later.
+  It is NOT a use case for the app and is not a source of requirements for R.
 - **The positioning against Power BI:** auditable, reproducible research analysis versus dashboards; useful as part of the
   vision in R.
 
@@ -216,6 +217,9 @@ new documents are written (the repository already keeps one vocabulary table, `C
 | **deployment** | (1) the **act**: putting a release on a platform ("push a new deployment fast"); (2) the **place**: container, Posit Connect, Galaxy/IRIDA ("different deployments"); (3) the **file** `config/deployment/*.yaml` (data locations, branding and contact, default recipe, default app features, `app_features_override`); also "deployment context" in the docs and `SPARMVET_DEPLOYMENT` |
 | **environment** | development, test, production (section 3e); but also the Python environment `.venv` and the environment variables |
 | **configuration** | the deployment file; the app features file (`config/app_features/`, which features users see); the recipe (`config/data_analysis_recipes/`, the user's analysis); palettes and UI theme; environment variables (`SPARMVET_*`, secrets such as a token) |
+
+**Eve, 2026-12-03: these terms are decided during the refactoring**, not now. Until then the old words stay in use, and
+the notes use "deployment" for the place or the act and "deployment file" for the file, saying which each time.
 
 Proposal to examine (NOT decided; names are only candidates):
 

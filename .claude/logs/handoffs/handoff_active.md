@@ -1,6 +1,14 @@
 # Handoff: active state (last update 2026-12-03)
 
-## OPEN STATE 2026-12-03 (read this first; newest)
+## OPEN STATE 2026-12-04 (read this first; newest)
+
+- **W6 MERGED into `dev` at 37a19997 (2026-12-04):** the deployment names a pipeline data file `pipeline_data` (`SPARMVET_PIPELINE_DATA` overrides it); listed files are copied into the session with origin `pipeline`; all or none. Review: `tmpAI/reports/w6_review.md` (MERGE).
+- **In build 2026-12-04:** W5 `[opus/high]` on `task/w5-no-data-path` (worktree `.claude/worktrees/w5-no-data-path`; report `tmpAI/reports/w5_builder.md` there). Two small HOME fixes on `task/small-home-fixes` (HOME-TEMPLATE-HEADING-TEST, DELETE-OPEN-SESSION-STEPS; worktree `.claude/worktrees/small-home-fixes`; report `tmpAI/reports/small_home_fixes.md` there).
+- **NEXT, in order:** review and merge the small fixes first (if they touch `home_theater.py`, `recipe_gate.py` or `session_handlers.py`, tell W5 to rebase); then the W5 review and merge; then the full run on dev on Sunday 2026-12-06 (headless and the whole browser list); demo Monday 2026-12-07.
+- **Records still open after W6:** W6-RECORDS (DEC30 in `recipe_format_spec.md`, ADR-048 section 12, dependency index, UML) after W5; PIPELINE-PARTIAL-COPY-TEST (a copy that fails halfway in a pipeline import is not tested).
+- **For Eve, not blocking (after the demo unless she says otherwise):** FOR_EVE items 76 to 78 (pipeline file paths, all-or-none for pipeline data versus partial for example data, the QA tables' listed path).
+
+## OPEN STATE 2026-12-03 (read this first; newest before 2026-12-04)
 
 - **Merged to `dev` 2026-12-03 (today's list):** f5d9d55c (flaky lane), 3f06c6ae (W8, version refusal), f5a50a53 (gate-gap wording), 22c8a395 (ledger format fix); also 0ee43ea9 (ledger history start, D-1042), 0062b659 (test isolation), 1b96bddb (W7).
 - **Merged to `dev` 2026-12-03, a3be3f10:** W4a (SESSION-SANDBOX; review: headless 15722 passed, 0 failed; 17 browser files 100 passed). Old sessions deleted (D-1024, D-1045; 20 sessions of formats 7 to 9, their logs, the indexes, the old store folders).

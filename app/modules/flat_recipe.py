@@ -36,5 +36,5 @@ def flat_recipe_of(raw: dict) -> dict:
 
 def recipe_text(recipe: dict) -> str:
     """The text of a recipe dictionary as one YAML file: the keys in their order, unicode kept. The same dictionary always gives the same text, so the same content is the same
-    file (its hash names it in the store)."""
+    file (the same content hash)."""
     return yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True)

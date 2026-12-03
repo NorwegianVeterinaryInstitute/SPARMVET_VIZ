@@ -20,6 +20,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager
 from app.modules.recipe_copy import CopyOpener
+from app.modules.session_data import remove_intake
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
 from app.modules.engine_registry import PlotEngines
@@ -151,6 +152,8 @@ def server(input, output, session):
     # Session manager — Location 4 from connector
     session_manager = SessionManager(bootloader.get_location("user_data"), growth_limits=bootloader.get_session_growth_limits())
     orchestrator.copy_opener = CopyOpener(session_manager)      # W2 (D-0954, D-0975): every read of a recipe in this view is the session's flat copy of the template
+    orchestrator.intake_dir = session_manager.new_intake_dir()     # W4a (D-1034): this view's uploads and fresh template copy wait here until their session folder exists
+    session.on_ended(lambda: remove_intake(orchestrator.intake_dir))      # scratch of this view only (a new page reads the recipe's own data until a Restore, D-0950)
     _start_warning = session_manager.start_warning()
     if _start_warning:
         # D-0581: a warning, not a stop. One plain line, shown once (an Effect with no reactive reads: the notifier

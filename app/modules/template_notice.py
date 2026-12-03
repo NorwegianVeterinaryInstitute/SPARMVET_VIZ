@@ -236,7 +236,7 @@ def question_lines(question: NewSessionQuestion) -> list[str]:
 @dataclass(frozen=True)
 class NewSession:
     """What `start_new_session` did: the deletion, the recipes whose data this view reads again, and the run of the template as it is now (the new session's register is written by HOME's sync)."""
-    removed: object                  # `session_manager.DeletedCopies`, or None when nothing could be deleted
+    removed: object                  # `session_manager.DeletedSession`, or None when nothing could be deleted
     data_changed: tuple              # the recipes that read a copy that was deleted with the session: they read their own data again
     run: object                      # the `RecipeRun` of the template as it is now, with no session id yet
 
@@ -245,13 +245,14 @@ def start_new_session(session_manager, orchestrator, session_id: str, recipe_id:
     """The YES of the question (D-1028): delete the old session, then give the view the template as it is now. Raises `NewSessionRefused`, with nothing changed, when the view is no longer on
     this session, when the template does not pass its gate (only "Keep my copy" is offered then), or when the sessions folder cannot be written.
 
-    Order: (1) the checks; (2) the deletion of the session (its folder, its audit log, the copies only it used); (3) the view forgets the run on the deleted copy and the copies that went with it;
-    (4) the next read opens the template as it is now (`orchestrator.recipe_run`: no session of it on these data exists any more, so the opener imports it fresh). The audit steps of the old
-    session are not in the new one: they are gone with the old session.
+    Order: (1) the checks; (2) W4a: the copies of the data the view reads from the old session's folder are copied into the view's intake folder and the view reads them
+    (`SessionManager.hand_over_to_intake`); a copy that cannot be made refuses, nothing deleted; (3) the deletion of the session (its folder with its copies, its audit log); (4) the view
+    forgets the run on the deleted copy; (5) the next read opens the template as it is now (`orchestrator.recipe_run`: no session of it on these data exists any more, so the opener imports it
+    fresh). The audit steps of the old session are not in the new one: they are gone with the old session.
 
-    The DATA does not change (PROVISIONAL, a coordinator reading of D-1028: "only the template changes"): the view's per-session mapping (the uploaded main data and the current metadata it reads) is
-    left as it is and the copies it names are not deleted (`delete_session(keep=)`), so HOME's sync makes the new session on the same files, with the same copies. The old session's other
-    copies (its copy of the old template, earlier metadata versions) are deleted with it."""
+    The DATA does not change (PROVISIONAL, a coordinator reading of D-1028: "only the template changes"; item 73): the uploaded main data and the current metadata version the view reads are
+    handed over BEFORE the old folder is deleted, so HOME's sync makes the new session on the same files and copies them into the new session's folder (D-1034: each session holds its own
+    copies). The old session's other copies (its copy of the old template, earlier metadata versions) are deleted with its folder."""
     if not getattr(session_manager, "writable", False):
         raise NewSessionRefused(session_manager.not_writable_text())
     run = orchestrator.recipe_run(recipe_id)
@@ -260,8 +261,14 @@ def start_new_session(session_manager, orchestrator, session_id: str, recipe_id:
     problems = list(gate(str(template_path)))
     if problems:
         raise NewSessionRefused(f"the changed template no longer passes its checks ({problems[0]}), so nothing was deleted; only 'Keep my copy' is possible")
-    # the new session is on the SAME data (a coordinator reading of D-1028, PROVISIONAL): the copies of uploaded files this view reads stay, although only the old session used them
-    removed = session_manager.delete_session(session_id, keep=[f.rel for f in orchestrator.session_files(recipe_id).values()])
+    # the new session is on the SAME data (a coordinator reading of D-1028, PROVISIONAL, item 73): the copies the view reads are handed over before the old folder is deleted (W4a)
+    before = orchestrator.session_files(recipe_id)
+    try:
+        session_manager.hand_over_to_intake(orchestrator, recipe_id)
+    except OSError as exc:
+        orchestrator.set_session_files(recipe_id, before)
+        raise NewSessionRefused(f"the data this view reads could not be kept for the new session ({exc}), so nothing was deleted") from exc
+    removed = session_manager.delete_session(session_id)
     orchestrator.forget_runs_of({session_id})
-    changed = orchestrator.forget_copies(removed.deleted) if removed is not None else []
+    changed = orchestrator.forget_copies_in([session_manager.folder_of(session_id)])
     return NewSession(removed=removed, data_changed=tuple(changed), run=orchestrator.recipe_run(recipe_id))

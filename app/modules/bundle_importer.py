@@ -335,7 +335,7 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
         register = sm.ensure_register(
             imported_id, {k: {"path": str(v), "sha256": file_hashes[k]} for k, v in source_files.items()}, copy=import_template(dest_recipe_path, imported_id), source=SOURCE_BUNDLE)
         if sm.created_register:
-            # S4: the data of an import is kept by the app, in the folder of this import (it is written there at import); the register says so, and that nothing is in the store (S5)
+            # S4: the data of an import is kept by the app, in the folder of this import (it is written there at import); the register says so (W4a: not copied into the session folder; W5 decides)
             sm.add_event(register["session_id"], EVENT_DATA_KEPT, place=f"imports folder: {imported_id}",
                          detail=f"{len(source_files)} data file(s) carried by the bundle are kept in the folder of this import ({imported_id}); the user's own files were not touched")
             # S10: the bundle says which session it was made from; the new register keeps that as an event (the register itself is new: it is another session, never the exporter's)

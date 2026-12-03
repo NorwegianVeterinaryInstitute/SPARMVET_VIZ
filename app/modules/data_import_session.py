@@ -17,7 +17,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:import_impact, function:hashes_of_uploads, class:ImportImpact, function:dialog_title, function:dialog_lines, constant:CONFIRM_LABEL, constant:CONFIRM_LABEL_REOPEN, constant:CANCEL_LABEL
-# consumes: app/modules/data_store.py (sha256_of), app/modules/session_register.py (main_data_hash_of, main_tables, find_registers, file_words, METADATA_ID)
+# consumes: app/modules/session_data.py (sha256_of), app/modules/session_register.py (main_data_hash_of, main_tables, find_registers, file_words, METADATA_ID)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_session.py
 # doc: .claude/design/session_register.md#4, .claude/rules/ui_implementation_contract.md#9, D-0720, D-0723
 # @end_deps
@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping
 
-from app.modules import data_store
+from app.modules import session_data
 from app.modules import session_register as sr
 
 # PROVISIONAL words (S8): the buttons of the dialog
@@ -61,8 +61,8 @@ class ImportImpact:
 
 
 def hashes_of_uploads(verdicts: Iterable) -> dict[Path, str]:
-    """The sha256 of the temporary file of each accepted candidate (the hash `data_store.put` will take at keeping, the same bytes). Reads the files; writes nothing."""
-    return {v.tmp_path: data_store.sha256_of(v.tmp_path) for v in verdicts if v.ok}
+    """The sha256 of the temporary file of each accepted candidate (the hash `session_data.put` will take at keeping, the same bytes). Reads the files; writes nothing."""
+    return {v.tmp_path: session_data.sha256_of(v.tmp_path) for v in verdicts if v.ok}
 
 
 def import_impact(current_files: Mapping | None, verdicts: Iterable, upload_hashes: Mapping[Path, str], *, recipe_id: str,

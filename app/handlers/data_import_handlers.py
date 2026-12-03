@@ -27,7 +27,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_data_import_server, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui, output:data_import_result_ui
-# consumes: app/modules/orchestrator.py (session_files: the copies this view reads), app/modules/data_import_check.py (the check, and the copy kept in the app's store, S5), app/modules/data_import_session.py (S8: what an Apply of other main data does to the session, told before Apply), app/modules/session_manager.py (files_now), app/src/bootloader.py (get_app_folder("data_hashed")), shiny
+# consumes: app/modules/orchestrator.py (session_files: the copies this view reads), app/modules/data_import_check.py (the check, and the copy kept in the view's intake folder, W4a), app/modules/data_import_session.py (S8: what an Apply of other main data does to the session, told before Apply), app/modules/session_manager.py (files_now), app/src/bootloader.py (get_app_folder("tables")), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-052
 # @end_deps
@@ -119,7 +119,7 @@ def define_data_import_server(input, output, session, *,
 
             kept = orchestrator.session_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
             if source_files:
-                # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the place in the store is not the user's file)
+                # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the copy in the session's folder is not the user's file)
                 file_rows = [
                     ui.div(
                         ui.tags.small(
@@ -349,8 +349,9 @@ def define_data_import_server(input, output, session, *,
         anchor_dir = bootloader.get_app_folder("tables")
 
         # The check is the ingestion's own read of each file, for its dataset (app/modules/data_import_check.py); every file is checked before any is kept.
-        # S5: an accepted file is COPIED into the app's store and this view reads it from there; the recipe's own file is never written (D-0720).
-        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, bootloader.get_app_folder("data_hashed"), verdicts)
+        # W4a (D-1034): an accepted file is COPIED into the view's intake folder and this view reads it from there; HOME's sync copies it into the session's own folder. The recipe's
+        # own file is never written (D-0720).
+        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, orchestrator.intake_dir, verdicts)
         verdicts = outcome.verdicts
         updated = [dict(entry, ds_id=v.ds_id, error=v.error) for entry, v in zip(pending, verdicts)]
 

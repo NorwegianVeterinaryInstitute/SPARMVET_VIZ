@@ -254,7 +254,7 @@ to the decision panel; the panel recommends, Eve decides.
 | D | **Deployment targets.** Container, Posit Connect, Galaxy/IRIDA: what each imposes (build, Python version, writable folders, auth, secrets); what must be configuration and not code. Check whether Connect accepts submodules and local paths (not verified). | `[sonnet/medium]` + research |
 | E | **Team workflow.** Branching, PR review rules, CODEOWNERS, CI/CD, releases and hotfixes, rollback, changelog from Conventional Commits, dependency updates, security scanning. Aim: a bug fixed and deployed in hours. | `[sonnet/medium]` |
 | F | **Repo content.** For every top-level folder: product, development record, or scratch. A keep / move / archive list. Onboarding documents for a new developer and a new deployer. | `[sonnet/medium]` |
-| G | **Code and test audit,** one module at a time (Eve's "could I have written this?" check). Dead code, shims, duplicate tests. After A. | later |
+| G | **Component review, one functionality at a time (see 4d).** For each functionality (sessions, audit, export, data import, lineage, recipe check, orchestrator and cache, Gallery, BLUEPRINT, TEST_LAB and so on) a "dossier": where its code is spread, how it is organised, what it owns, how it connects to the others, what protects it, and a verdict (keep, move, split, merge, rewrite). Includes Eve's "could I have written this?" check, dead code, shims and duplicate tests. Pilot on one functionality (sessions) to fix the template, then the others. After A and R. | `[sonnet/high]` scouts, verdicts by `[opus]` panel |
 | H | **Gaps.** Licences of dependencies; handling of colleagues' data on shared deployments; configuration and secrets; logging and monitoring; versioning of the recipe format (old recipes must keep working); who owns each library; support for the other deployers; the bus factor. | `[sonnet/medium]` scout |
 | I | **Decisions and design organisation.** Today three sources: the ADR log (516 KB), the decision ledger (1.09 MB) and the design files (967 files). Questions: which decisions are still in force; one format and one place for ADRs (one file each, a status field, superseded ones archived); a short "what is true now" view per user space; what the ledger is for after cleaning (an audit trail of Eve's words, kept in the record, not in the product). | `[opus/high]` |
 | J | **Rules for Claude development.** About 500 KB of rules are loaded in every session, mixing three things: (1) rules every contributor needs (code standards, boundaries, tests): they belong in the product repo as human documents (CONTRIBUTING, ARCHITECTURE); (2) rules for how agents work (coordinator, panels, channel, Eve's vocabulary): the development record; (3) the history of decisions inside the rule files. Questions: what an agent needs for each kind of task (load by task, not everything); a short `CLAUDE.md`; a test that rules do not contradict each other. | `[opus/high]` |
@@ -273,6 +273,37 @@ handlers before M is decided would probably be wasted work.
 Order: **P comes first** (short), then **R**: what the users need decides what the architecture must support. Then A and B decide most of the
 rest, and **L and M come with them**: what is simplified or removed changes what is worth moving. C and D can run in parallel. E, F, I, J and K are independent. G comes after A and L. H runs once at the start and
 once at the end.
+
+## 4d. The component dossier (Eve, 2026-12-03: investigate each functionality closely: is the code spread, how is it organised, should it be reorganised)
+
+Method for workstream G, read-only, one dossier per functionality, the same template for all so that they can be compared:
+
+1. **Purpose:** what it is for, which users and which needs of R it serves.
+2. **Spread map:** every file that holds a part of it: logic, UI wiring (handlers), storage format, tests, documents and
+   decisions. Found by imports and searches, not by file names alone.
+3. **What it owns:** files it writes, formats, caches, reactive values; who else reads or writes them (one owner per piece of state).
+4. **Interfaces and layer:** what it offers, what it calls, which layer it sits in (recipe core, engines, application
+   services, UI); imports that go the wrong way (an inner layer knowing an outer one); circular imports.
+5. **Logic quality:** the same logic in two places, functions that live in the wrong module, dead code, shims, tombstones.
+6. **Tests:** what protects it, what does not, tests that are tied to the present design and would need rewriting.
+7. **Decisions and documents:** which ADRs and decisions are in force, which contradict each other or the code.
+8. **Complexity:** size, branching, number of concepts and states a reader must hold.
+9. **Verdict:** keep, move (to which layer or library), split, merge, or rewrite; why; effort; risk; what must come before.
+10. **Links:** which other dossiers it depends on, to fix the order of the work (bottom-up).
+
+Pilot: **sessions.** A first look (file names, imports and word counts only; leads to check, NOT findings):
+- The main session code is in 4 files of about 3,000 lines (`session_manager` 1,355, `session_handlers` 972, `session_register`
+  636, `audit_session_save` 66), plus `data_import_session` and `session_growth`.
+- 14 non-test files import the session modules, among them `orchestrator`, `cache_keys`, `bootloader`, `server` and several
+  handlers. Whether the low-level data code should know about sessions at all is a question for item 4.
+- A comment in `libs/utils/src/utils/join_keys.py` says the HOME audit asks the same question through
+  `session_manager.extract_primary_keys`: join-key logic may live in two places (item 5).
+- 35 test files are about sessions. A crude word search finds "session" in 435 of the 967 design files (the word is also
+  used for agent sessions, so this number is noisy).
+
+Order of work: sessions first as the pilot, review of the template by Eve and a panel, then the other functionalities in
+parallel (scouts, read-only, at most 3 or 5 at once under the agent rules), then a matrix "functionality by layer" that
+shows the whole picture and feeds A, L and M.
 
 ## 4b. Modularisation: first sketch for workstream A (added 2026-12-03; a starting point to test, NOT a design)
 

@@ -13,8 +13,8 @@ done, then a plan for how to do it. This file keeps the questions so that nothin
 4. **Rules for Claude development** put in order too.
 5. **A place for Eve's own notes** (where should they live?).
 6. **Reusable libraries.** `transformer` and `viz_factory` become independent libraries, own repositories (Eve expects to
-   use git submodules; see 4, workstream C). Possible renaming by engine, for example `transformer_python_polars` and
-   `viz_factory_python_plotnine`.
+   use git submodules; see 4, workstream C). Possible renaming by engine, for example `transformer_python_polars` and could be engine names also engine_python_polar
+   `viz_factory_python_plotnine`.  engine_python_plotnine (as given in the data analysis recipes)
 7. **The app refactored so that it can take different engines** for transformation and plotting (stage 0 exists: engine
    marks and `.claude/design/engine_boundary_map.md`; the stages that move code are not decided).
 8. **Several deployments:** container first; Posit Connect wanted by a colleague; Galaxy/IRIDA is already in the design.
@@ -62,8 +62,11 @@ to the decision panel; the panel recommends, Eve decides.
 | J | **Rules for Claude development.** About 500 KB of rules are loaded in every session, mixing three things: (1) rules every contributor needs (code standards, boundaries, tests): they belong in the product repo as human documents (CONTRIBUTING, ARCHITECTURE); (2) rules for how agents work (coordinator, panels, channel, Eve's vocabulary): the development record; (3) the history of decisions inside the rule files. Questions: what an agent needs for each kind of task (load by task, not everything); a short `CLAUDE.md`; a test that rules do not contradict each other. | `[opus/high]` |
 | K | **Where Eve's own notes live.** Candidates: a private dev-notes repository; `my-mentoring` (learning notes); a git-ignored folder. Until this is decided, `FOR_EVE/` stays where it is. | `[sonnet/low]` |
 
-Order: A and B decide most of the rest. C and D can run in parallel with them. E, F, I, J and K are independent. G comes
-after A. H runs once at the start and once at the end.
+| L | **Simplification: is the app too convoluted?** Eve's worry (2026-12-03): the app may be too complex and some code may need to be rewritten. Method, read-only: (1) a **feature inventory** per user space (what a user can do; which flags gate it; what is used in the demo and in a real deployment), to find what is not needed for a first deployable product; (2) **measures of complexity** (module size, functions that are long or deeply branched, import graph, circular imports, number of reactive values and states, number of ways to do the same thing) so that the worst places are named from numbers and not from feeling; (3) **concept count**: tiers, places, sessions, registers, audits, trials, flags, app features files, deployments: which concepts a new developer must learn, and which could be merged or removed; (4) **a verdict per module: keep, refactor, or rewrite**, with the reason, the tests that protect it and the effort. The question "what is the smallest app that does the job well?" comes before "how do we split it?", because splitting a convoluted design only spreads the convolution over several repositories. | `[opus/high]`, scout and metrics first |
+
+Order: A and B decide most of the rest, and **L comes with them**: what is simplified or removed changes what is worth
+moving. C and D can run in parallel. E, F, I, J and K are independent. G comes after A and L. H runs once at the start and
+once at the end.
 
 ## 4b. Modularisation: first sketch for workstream A (added 2026-12-03; a starting point to test, NOT a design)
 
@@ -90,21 +93,43 @@ Candidate layers (the dependency rule: arrows point inward, nothing in an inner 
 Criteria to judge each cut (to agree in workstream A): reason to change (cohesion), who reuses it, release speed it needs,
 what a deployment must carry (size on Posit Connect), whether it can be tested alone.
 
-Cautions:
-- Cutting too early gives a **distributed monolith**: libraries that must always be released together, with the cost of
-  several repos and none of the benefit. Proposed order: first enforce the boundaries inside the one repository (a test or
-  lint rule on imports, for example `import-linter`), then cut repositories along boundaries that have held. `transformer`
-  and `viz_factory` are already nearly clean, so they can go first.
-- The contract between the app and each engine library needs **contract tests**, run in both repositories.
-- The three 3k-line handler files and `wrangle_studio.py` (2.3k lines) are the first candidates for a split inside the app.
+The three 3k-line handler files and `wrangle_studio.py` (2.3k lines) are the first candidates for a split inside the app.
+The warnings that go with this sketch are in section 4c.
+
+## 4c. Warnings (added 2026-12-03, to keep in front of every plan)
+
+1. **Distributed monolith.** Cutting repositories before the boundaries are proven gives libraries that must always be
+   released together: the cost of several repos and none of the benefit. Proposed order: first enforce the boundaries inside
+   the one repository (a test or lint rule on imports, for example `import-linter`), then cut repositories along boundaries
+   that have held. `transformer` and `viz_factory` are already nearly clean, so they can go first.
+2. **Contract tests.** The contract between the app and each engine library needs tests that run in both repositories;
+   otherwise a library change breaks the app without anyone seeing it.
+3. **Recipes must keep working.** The recipe format is the contract with every user. A change of it needs a version number and
+   a migration, and the old recipes are test data forever.
+4. **Submodules are a team cost.** Each contributor must keep them in step, CI and deployment must fetch them, and Posit
+   Connect may not accept them (not verified). Compare with versioned dependencies before deciding (workstream C).
+5. **No big-bang rewrite.** Rewriting everything at once is the classic way to lose a working system. If code is rewritten,
+   one module at a time, behind tests that describe today's behaviour (the 75k lines of tests of `app/` are an asset for
+   this), with the old and the new running side by side until the new one passes.
+6. **Do not lose the reasons.** Cleaning decisions and design must keep why a rule exists, not only what it says. Archive
+   before deleting; a decision that is dropped is dropped on purpose and recorded.
+7. **Do not rewrite the history in place.** Release from a clean snapshot and keep the current repository as the archive
+   (issue links, commit references and the ledger all point into it).
+8. **Nothing before the demo, and nothing without the examination.** Moves come after the investigation, one step at a
+   time, each reviewed.
 
 ## 5. Open questions for Eve (answer after the demo)
 
-1. Which of A to K are a must before the first deployment by a second person, and which can wait?
+1. Which of A to L are a must before the first deployment by a second person, and which can wait?
 2. Who are the other deployers, and does the Posit Connect deployment have to exist at the first release or later?
 3. Is the plan to keep one private development repository and publish a clean product repository, or to clean this one?
-4. Names of the libraries (`transformer_python_polars` and so on): decide in workstream B, or earlier?
+4. Names of the libraries: `transformer_python_polars` / `viz_factory_python_plotnine`, or `engine_python_polars` /
+   `engine_python_plotnine` after the engine names in the recipes? Note: the recipe value is written with a hyphen
+   (`python-plotnine`, according to `rules_viz_factory.md`), while a Python package name cannot hold a hyphen, so the two
+   spellings will differ by at least that. Decide in workstream B, or earlier?
 
 ## 6. Next step
 
-After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for A to D (read-only), then E to K.
+After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for A, B, C, D and L (read-only), then
+E to K. The examination is deep and comes first; the plan for the organisation and the work that follows comes from its
+results, not before.

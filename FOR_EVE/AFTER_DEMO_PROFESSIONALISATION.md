@@ -342,6 +342,48 @@ rules of placement are written first, then applied.
    structures are compared on the same criteria (change cost, reuse, clarity, deployment size, effort to reach it); the table
    shows the trade-offs; the choice and its reasons are recorded as an ADR in the new format (workstream I).
 
+## 4f. How decoupled must logic be to be reusable? Can another UI use the same libraries? (Eve, 2026-12-03)
+
+**The ladder of decoupling** (each level needs the one before; the level needed depends on the kind of reuse):
+
+| Level | What it means | Needed for |
+|---|---|---|
+| 0 | Logic sits inside UI callbacks (reads `input.x`, writes `output`) | nothing: not reusable |
+| 1 | **Importable without the UI framework** (no Shiny import) | a command line, a batch job, a test |
+| 2 | **No hidden state:** everything it needs comes in as parameters; no reactive values, no session object, no module-level singleton | a second UI, or two users at once |
+| 3 | **Plain data in and out** (tables, dataclasses, dicts), a small stable public interface, no UI objects in return values | a different UI that behaves differently |
+| 4 | **Own package:** declared dependencies, version number, tests that run alone | use from another repository |
+| 5 | **Contract tests** run by each consumer | several repositories that change separately |
+
+Rule of thumb: the libraries and the headless application logic need level 3 to serve a different UI; level 4 and 5 only
+matter when code leaves the repository.
+
+**Evidence measured on 2026-12-03** (imports and file reading only; behaviour was NOT tested; see the snapshot warning):
+- `libs/*/src`: **no file imports Shiny.** The libraries are at level 1 (levels 2 and 3 are not checked).
+- `app/modules`: 9 of about 73 files import Shiny (the UI-helper classes `wrangle_studio`, `gallery_viewer`,
+  `test_lab_studio`, `info_view`, `help_registry`, `notification_utils`, `plot_issue_reporter`, `flush_now`, and
+  `orchestrator_helpers`, which only uses one Shiny exception type). The rest, including `orchestrator`, `cache_keys`, the session
+  and audit modules, is Shiny-free. No module imports a handler (the direction is right).
+- **A headless path already runs the engine:** `assets/scripts/gallery_previews.py`, `golden_baseline.py` and
+  `recipe_pictures.py` use the orchestrator and the plot rendering without the UI.
+- **Logic also lives in handler files.** `export_handlers.py` has 45 functions, only 12 of them Shiny-decorated; tests import
+  from it 30 times (for example `audited_frame`, `plot_content_rules`). `home_theater.py` has 157 functions, 81 decorated.
+  `opening_handlers` imports `recipe_gate_handlers.view_data_status`. Reusing such logic means importing a Shiny handler file.
+- **Likely missing layer (a lead, to confirm in the dossiers):** the engine and the audit computations are headless, but the
+  *workflows* (choose a place, try a step, check the places, add a step place by place, recompute what is pending; restore
+  a session; the opening of a recipe) seem to be held as state in reactive values inside the handlers. A different UI could
+  reuse the computations but would have to rewrite those workflows. These are the "application services" of 4b, layer 3.
+
+**Where the mechanisms of the UI are** (from `rules_app_structure.md` and the file layout; to be checked in the dossiers):
+`app/src/server.py` (shared state and the calls to the handlers), `ui.py` (static shell) and `bootloader.py` (configuration,
+flags, one singleton); `app/handlers/` (the reactive wiring, about 15k lines, `home_theater.py` the largest); `app/src/www/*.js`
+and `config/ui/theme.css` (browser behaviour and style); `config/app_features/` and `config/ui/sidebars/` (which panels exist, the
+slot registry); `home_state` and the reactive values (the shape of the state, section 13 of the UI contract).
+
+**Link to M:** a "second way of working" next to HOME is exactly a second UI on the same engine. The test of success for the
+refactoring is therefore concrete: a small second front end (for example a command-line run of a recipe with an audit
+step, or a minimal second panel) that uses only levels 1 to 3 and imports no handler.
+
 ## 4b. Modularisation: first sketch for workstream A (added 2026-12-03; a starting point to test, NOT a design)
 
 What was measured (file counts, lines and Shiny imports only; coupling between modules was NOT measured yet):

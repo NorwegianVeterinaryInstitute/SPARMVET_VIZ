@@ -1,6 +1,6 @@
 # Questions for Eve
 
-2026-12-03: answers to 60 to 69 recorded; items 61, 64, 65, 67, 69 are being reworded; do not open until the coordinator says so.
+2026-12-03: answers to 60 to 69 recorded (D-1022 to D-1027); items 61, 65, 67 and 69 reworded, ready for Eve.
 
 Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections Eve asked for (1. Blocking, 2. Recipe for the demo, 3. HOME, not blocking, 4. GALLERY, not blocking, 5. BLUEPRINT, 6. TEST_LAB, 7. Other). Earlier refreshes are in git.
 
@@ -14,13 +14,26 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-### 61. Starting a new session on a changed template, on the same data (blocking)
-- **What.** Blocks W7, the notice "Keep my copy / Start a new session on the new template" (D-0954, D-0958). Today (W2, merged) two sessions of one template on the same data run nothing until the user deletes one. "Start a new session" on the same data creates exactly that case.
-- **Options.** a. The old session is set aside. It stays listed and can be restored or deleted, but the view opens the new one on that data. b. The app first asks to delete the old session (naming its audit steps), then starts the new one. c. Keep the block: nothing runs until she deletes one.
-- **Recommendation.** a. It keeps the old audit record and still gives one session that runs. It changes the rule "one session per recipe and main data" into "one ACTIVE session per template and main data".
-- **What waits for it.** W7.
+### 61. A changed template, and a new session on the same data (reworded 2026-12-03 after your answer; question 1 blocking)
+- **Your proposal.** Version the templates. In development an old session can be deleted. In production an old session must keep working on the earlier template version, or reproducibility suffers.
+- **What we checked (two reviewers, a scientist and an architect: `.claude/design/studies/template_versioning_2026-12/`).**
+  - Reproducibility is already kept today. Each session runs its own frozen copy of the template (slice W2). Editing the template file never changes an old session. The export records the template id, the fingerprint (hash) of the copy, the day it was taken, and the session.
+  - The problem is the session's *identity*. A session is found by template id + main data. A second session of the same template on the same data has the same identity, so the app refuses to run either one.
+  - **Yes, versioning solves it, under two conditions.** (1) The version is part of the session's identity. (2) The app makes sure a changed template carries a new version. Otherwise someone edits the template, keeps the version, and the problem returns without a word.
+  - **Silent risk today (first):** when a template file is edited in place, the user is told nothing. The notice you decided (D-0954, slice W7) fixes that.
+  - Your templates already carry a version label (`info.version`: '1.8' in ST22, '0.1' in cgMLST). Nothing checks it yet.
+- **Question 1, before the demo (blocks W7).** What does "Start a new session on the new template" do when a session of this template on these data already exists?
+  a. Development rule: the app asks you to delete the old session first, naming its audit steps; then it starts the new one.
+  b. The button is not offered before the demo; only "Keep my copy" works. A plain line explains why.
+  **Recommendation:** a. It is your development rule, and it needs no new identity rule before the demo.
+- **Question 2, after the demo: how a template version is written.**
+  V1. The version is in the file name (`st22_v2.yaml`): a new version is a new template. Almost no code to change. But the app cannot force a rename, the list shows both, and "v2 follows v1" is not recorded.
+  V2. The app's fingerprint of the template is the version: automatic. But a person reads only a code like `a3f9...`, and even a changed comment makes a new version. About eight places in the app would change (stored tables, imports, audit log, export).
+  V3. The version label `info.version` is part of the identity, and the app refuses a template whose content changed while its label did not. Readable and enforced. Same places to change as V2, plus the checker.
+  **Recommendation:** V3. The scientist recommends V3 (readable, and no silent drift). The architect recommends V1 or V3, after the demo, never V2 first. The label already exists in your templates.
+- **What waits for it.** Question 1: W7, before the demo. Question 2: a design task after the demo.
 
-@eve: I think that means that to solve this problem templates must be versioned. For development we can delete previous session but for production we will have to have a template versioning so we can keep old session working on previous template. Please verify  - because that would otherwise impete reproducibility. Would that not solve our problem ? 
+@eve: 
 
 
 
@@ -35,40 +48,51 @@ About the demo recipe or the demo data. No open question in this section today.
 
 About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
 
-Items 19, 22 to 25, 30, 40 to 59, 62, 63, 66 and 68 are answered (2026-12-02 and 2026-12-03); see the answered index. Item 60 (section 1) is answered too.
+Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 and 68 are answered (2026-12-02 and 2026-12-03); see the answered index. Item 60 (section 1) is answered too.
 
-### 64. Confirm that BLUEPRINT keeps reading the template it edits (not blocking)
-- **What.** BLUEPRINT edits the template, not a session's copy (D-0848).
-- **Options.** a. Yes. b. No.
-- **Recommendation.** a. It is built that way.
+    
+
+### 65. Where BLUEPRINT keeps its work (reworded 2026-12-03, after your answer to 64; not blocking)
+- **What you decided (64, D-1025).** BLUEPRINT edits draft templates. It has sessions, and a session holds the recipe. After validation BLUEPRINT exports the recipe as a production template.
+- **What the app does today.** BLUEPRINT saves straight into the template folder that HOME reads (`testing/recipes/`). It overwrites the file it edits and creates new templates there. This goes against "BLUEPRINT must not disturb HOME" (D-0847). The demo is not affected: BLUEPRINT is switched off in the demo deployment (D-0884).
+- **The question.** Where do BLUEPRINT's sessions and draft recipes live, and which data do they read?
+- **Options.**
+  a. The same session mechanism as HOME (the register, the saves, the store of uploaded data), kept in a separate BLUEPRINT place. A BLUEPRINT session holds a draft recipe you edit; a HOME session holds a frozen copy. You upload data into the BLUEPRINT session, as in HOME. "Export as production template" writes a new template file into the template folder. HOME never sees a draft.
+  b. A mechanism of BLUEPRINT's own (its own folder and format, nothing shared with HOME).
+  c. As a, but a BLUEPRINT session can also start from the data of an existing HOME session, so you do not upload the files again.
+- **Recommendation.** a now; c can be added later as an extra button.
+- **When.** This is new work (task BLUEPRINT-SESSIONS-DESIGN). Your rule is nothing new before the demo (2026-12-08). Suggestion: design and build it after the demo. Until then BLUEPRINT stays as it is, switched off in the demo.
+- **What waits for it.** Nothing before the demo.
+
+@eve:
+
+### 67. Which templates the app offers in each installation (reworded 2026-12-03; not blocking)
+- **What it is about.** A *deployment* is one installation of the app: the demo machine, your laptop, the web demo. Each deployment points to one folder of templates. By default HOME offers every template in that folder in the list "Data analysis templates". Some templates in `testing/recipes/` exist only so that tests can run: `3_test_no_joins`, `stress_test_master`, `figshare_integration`. A user should not see them (D-0801).
+- **How it works now.** The *deployment file* (not the template) may hold a list of the templates to offer (D-0872, "easy for now"). Only the demo deployment has such a list, and it offers only the ST22 template. All the other deployments offer every template in the folder, the test-only ones included: your local one, web-demo, demo-vetinst, pipeline_test and retest. The tests do not depend on the list; they open templates by name.
+- **Question 1.** Do the other deployments get a list too?
+  a. Yes for the deployments a user sees (web-demo, demo-vetinst). The local (development) deployment keeps no list, so you and the tests see everything.
+  b. No, leave them as they are.
+  **Recommendation:** a.
+- **Question 2: your cgMLST template.** It is `assets/demo_recipes/cgmlst_hamming.yaml`. It is not in the demo's template folder (`testing/recipes/`). A list can only name templates of its own folder, so the demo cannot offer it yet; naming it would stop the app with an error. The demo file says you move it yourself when it is finished.
+  a. You move it when it is ready; then an agent adds it to the demo list.
+  b. An agent moves it now and adds it to the list.
+  **Recommendation:** a, since it is your work in progress.
+- **What waits for it.** To show cgMLST in the demo (2026-12-08), it must be moved and listed before then.
+
+@eve: 
+
+### 69. Four details of the session's copy that you did not decide (reworded 2026-12-03; not blocking; words PROVISIONAL)
+- **Background.** Since today (slice W2), opening a template on data makes a session. The session keeps a frozen copy of the template and always runs that copy, never the template file. The builder chose four details of how this works; no decision of yours covers them. For each, say "keep" or the alternative.
+- **(1) Restore is refused when the session's last save was not made on its copy.** This only happens if a session's files were edited by hand or copied from another session. What you see: one plain message, and nothing is restored. Alternative: restore with a warning. **Recommendation:** keep the refusal. A result must always trace back to the copy that made it.
+- **(2) A line is always visible above the plots.** It says: "This session runs on its copy of the template 'X'. An edit of the template file does not change this session's tables, plots or export." Alternative: show it only in the Session panel, or only after the template has changed. **Recommendation:** keep it always visible.
+- **(3) A notice when the view moves to another session.** When you choose data that already belongs to another session, the view moves to that session and runs its copy. One line tells you so. Alternative: move without a word. **Recommendation:** keep the notice. Without it, tables could change without you knowing why.
+- **(4) Two files for one copy.** You decided ONE flat file (D-0975). As built, the copy is kept once in the app's store. That file is the permanent record, named by its content, and deleted when no session uses it. To run it, the app writes a second, identical file named by the template id (under `recipe_copies/`), because the app reads a template's id from its file name (ADR-092). This second file is a temporary working file: it is made again when needed and cleared at each start. Cost: one small extra text file per copy.
+  a. Accept: the record stays one file, and the second is only a working file.
+  b. Change the loader so it runs the stored file directly. This is more code, and it touches the rule "the id is the file name".
+  **Recommendation:** a.
 - **What waits for it.** Nothing.
 
-@eve: Blueprint creates and edit a template - BUT it is not yet a production template - we will need however to have sessions for blueprint. The session holds the recipe - blueprint will be able to export the recipe (after validation) to create a production template.    
-
-### 65. BLUEPRINT builds its tables apart from HOME (not blocking)
-- **What.** Since W2 BLUEPRINT has its own orchestrator (`app/src/server.py:278`). So it does not see the data files uploaded in HOME.
-- **Options.** a. Keep: BLUEPRINT edits templates, HOME holds sessions. b. BLUEPRINT reads HOME's session data.
-- **Recommendation.** a.
-- **What waits for it.** Nothing.
-
-@eve: read above and propose again
-
-### 67. Which templates each deployment lists (task LISTED-RECIPES-OPEN; not blocking)
-- **What.** The optional deployment key `listed_data_analysis_recipes` is built. It is used only by `testing/deployments/202612_demo_deployment.yaml`. `local.yaml` has no list, so about 30 tests open test-only templates through it.
-- **Options.** a. `local.yaml` keeps no list. b. A list of the templates allowed, or a list of those hidden. c. web-demo, demo-vetinst and the other deployments still offer the test-only templates: give them lists?
-- **Recommendation.** a: keep. b: an allowed list (as built). c: yes, give each deployment its list.
-- **Her cgMLST template.** It must be added to the demo deployment's list. I did not search for it in this pass; please give its id.
-- **What waits for it.** Nothing blocks.
-
-@eve: I do not think I undersand the problem why should templates list deployements ? that seems weird ... 
-
-### 69. Choices of the W2 builder that no decision covers (not blocking; words PROVISIONAL)
-- **What.** Four choices made in W2 without a decision line.
-- **Options.** (1) A Restore is refused when the newest save was not made on the session's copy. (2) An info line, always visible in HOME, says the view runs the session's copy. (3) A notice when the view moves to another session's copy. (4) The copy is ONE file in the app's store, and the app runs a second file with the same content under `recipe_copies/`. The app reads a template's id from its file name (ADR-092). D-0975 says "one flat file".
-- **Recommendation.** Keep all four.
-- **What waits for it.** Nothing.
-
-@eve: This is very unclear - pleave improve explanations. 
+@eve: 
 
 ## 4. GALLERY, not blocking
 
@@ -215,6 +239,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-12-03, item 60 (the example-data file: a YAML file `<template id>.data.yaml` next to the template, option a): Recorded (2026-12-03): D-1022.
 - 2026-12-03, item 62 (the session zip carries the template copy now, as a small slice before W4, option a): Recorded (2026-12-03): D-1023.
 - 2026-12-03, item 63 (W4 raises the session format number to 10; the earlier sessions are deleted by an agent, option a): Recorded (2026-12-03): D-1024.
+- 2026-12-03, item 64 (BLUEPRINT edits draft templates, with sessions; exports a production template after validation; answer: the session holds the recipe): Recorded (2026-12-03): D-1025.
 - 2026-12-03, item 66 (a session made before the versions were recorded is refused, option b): Recorded (2026-12-03): D-1026.
 - 2026-12-03, item 68 (every template, fixture and test-data folder must work under the new mechanism; the four options are replaced): Recorded (2026-12-03): D-1027.
 

@@ -430,6 +430,63 @@ batch run with no UI. R and the pilot (3f) will add more, from the users.
 5. **Try one in practice:** one small second front end, and one capability moved out (for example sessions), to test the boundary
    before cutting everything.
 
+## 4h. What did we not think of? Completing the change cases, and how chunks are written to be modular (Eve, 2026-12-03)
+
+The list of change cases (4g) decides where the chunks end, so a missing case means a missing boundary. Eve expects to have
+missed some. Six ways to find them (part of workstreams P and R):
+
+1. **Mine what the project already says.** Places that already hold wanted or deferred changes (to read in R, read-only):
+   `.claude/design/feature_extension/` (R backend, composite dashboard "HOME2", dashboard front-end topology, Sankey and flow
+   geoms, bioinformatics visualisation), `.claude/design/home_observations_and_future.md`, `.claude/design/spaces/FUTURE_SPACES.md`,
+   the "Deferred after the demo" list of `FOR_EVE/QUESTIONS.md`, and `libs/connector/` (four data-source adapters already:
+   base, filesystem, Galaxy, IRIDA, so the data-source axis was seen once).
+2. **Mine what changed in the past.** Every reversed or reworded decision of the ledger (about 1,000), and the files that
+   change most in the ~4,000 commits, are change cases that really happened. The things that were redesigned several
+   times (the audit flow, sessions, the names) show where the design was weak and the variation real.
+3. **Walk through the life of the software,** not only its features: install, first run, upgrade, migrate old recipes and
+   sessions, back up, restore, move to another machine, hand over to a colleague, retire. Each step is a change case.
+4. **Walk through each user role** (R) on a typical day and on a bad day, including the second pilot's colleagues.
+5. **Compare with other tools** (Power BI, Galaxy tools, Posit apps, notebooks): what do their users change that ours cannot?
+6. **The pre-mortem (3d).** "Twelve months later it failed: what did someone want that we could not give them?"
+
+**A generic checklist of axes to ask about** (each is a question, not a claim that it applies):
+who (single user, several, roles and permissions, institutions, languages, accessibility) / what data (new source types,
+size beyond memory, refreshed data, images or other non-tabular data, several projects at once, data of different sensitivity) /
+what analysis (new actions, new plot kinds, other engine families, an R backend, maps and trees, static or interactive plots) /
+what outputs (other export formats, a report for journals, an API to results, scheduled or automatic reports, embedding in
+another site, notebooks) / where it runs (platforms, offline, a server shared by many, resource limits) / how it is operated
+(configuration, secrets, logging, monitoring, updates, rollback, backup, support) / how it ages (new versions of Polars and
+plotnine, a new Python, a new UI framework, old recipes and sessions that must still open, results that must be
+reproducible years later) / how people work together (sharing recipes, reviewing another person's audit, importing a
+bundle, a community Gallery) / how developers extend it (adding an action or a plot component or an engine without
+touching the core, testing a recipe in CI, recipes written by an AI agent or a generator) / rules (data protection,
+accreditation, licences, citation).
+
+**Hypotheses to confirm or drop with Eve (from the generic list and the repository; NOT requirements):** another UI
+framework or an API-only mode; a command-line recipe runner for pipelines; recipes validated in CI before a release; an R or
+other engine family; large data (`dasharch.md` already names more than 10k isolates); a shared multi-user instance with
+authentication; Norwegian or other languages in the UI; a different storage place per instance (object storage); a
+read-only "published" instance that only shows finished results (the `pipeline-static` flavour); upgrading an engine
+version without changing old results; a plug-in for a new engine or action from outside the repository.
+
+**How a chunk is written so that it is modular** (techniques, with their formal names; to examine in A and B and to turn into
+the placement rules of 4e):
+- **Program to an interface (a port):** the chunk states what it needs and offers as a small interface (a Python `Protocol`),
+  not as a concrete class from another chunk. The engine entry (`DataEngineEntry`) is an example already in the repository.
+- **Dependency injection:** collaborators come in as parameters (or from one wiring place), they are not imported inside.
+- **Registration instead of a hard-coded list:** chunks announce themselves (Python entry points or a registry), so adding one
+  does not edit the core. Today `engine_registry.REGISTRY` is a hard-coded table.
+- **Functional core, imperative shell:** the logic is pure functions on plain data (a recipe, a table, a result); reading
+  files, the session, the UI and the network stay at the edge. This is what lets the same logic serve a UI, a command line
+  and a test.
+- **Plain data contracts:** typed dataclasses or schemas at every boundary (versioned when they are stored), no UI objects.
+- **Hooks or events for optional features:** an optional capability attaches to a hook, and the core never imports it.
+- **Configuration over code** for what differs per instance; a schema for every configuration file.
+- **An explicit public interface** (`__all__`, a documented list) and a rule that everything else is internal.
+- **Architecture tests:** a test that fails when a forbidden import appears (for example `import-linter`; the repository
+  already has a test of engine imports, `test_engine_boundary.py`), so the modularity does not erode again.
+- **Contract tests** between a chunk and each thing that plugs into it.
+
 ## 4b. Modularisation: first sketch for workstream A (added 2026-12-03; a starting point to test, NOT a design)
 
 What was measured (file counts, lines and Shiny imports only; coupling between modules was NOT measured yet):

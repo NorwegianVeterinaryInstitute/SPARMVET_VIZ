@@ -204,6 +204,37 @@ How it fits: the pilot is the field part of R (users, needs, limits, priorities)
 (what to extract first, what must be stable). The demo with potential users is its first data point. Capacity: the pilot has
 its own deadlines and reporting, so P must count it in Eve's hours.
 
+## 3g. Vocabulary: "deployment" and "configuration" are confused (Eve, 2026-12-03)
+
+Eve sees confusion in the terms. Checked in the repo: **"deployment" has at least three meanings** and **"configuration"
+covers at least four different things.** A shared vocabulary is part of R and I, and is fixed BEFORE the new model and the
+new documents are written (the repository already keeps one vocabulary table, `CLAUDE.md` section 1, "user space" versus
+"code module").
+
+| Word today | What it means in different places |
+|---|---|
+| **deployment** | (1) the **act**: putting a release on a platform ("push a new deployment fast"); (2) the **place**: container, Posit Connect, Galaxy/IRIDA ("different deployments"); (3) the **file** `config/deployment/*.yaml` (data locations, branding and contact, default recipe, default app features, `app_features_override`); also "deployment context" in the docs and `SPARMVET_DEPLOYMENT` |
+| **environment** | development, test, production (section 3e); but also the Python environment `.venv` and the environment variables |
+| **configuration** | the deployment file; the app features file (`config/app_features/`, which features users see); the recipe (`config/data_analysis_recipes/`, the user's analysis); palettes and UI theme; environment variables (`SPARMVET_*`, secrets such as a token) |
+
+Proposal to examine (NOT decided; names are only candidates):
+
+| Idea | Candidate word | Today's thing |
+|---|---|---|
+| What is produced and shipped | **release** (a versioned package: container image or Connect bundle) | not named |
+| Putting a release somewhere (verb) | **to deploy** | "deployment" (act) |
+| What it runs on | **platform** (container, Posit Connect, Galaxy/IRIDA) | "deployment" (place) |
+| One running copy for a group of users | **instance** | "deployment" (place) |
+| Settings of one instance: where data lives, branding, contact, defaults | **instance configuration** | the deployment file |
+| Which features the users of an instance see | **feature profile** | the app features file |
+| The user's analysis content | **recipe** (unchanged) | the data analysis recipe |
+| Values injected at launch, including secrets | **environment variables** | `SPARMVET_*` |
+| Dev, test, production | **stage** (to avoid "environment") | not named |
+
+Who owns what (links to the hats of 3e): the deployer owns the instance configuration, the product owner decides the
+feature profiles, the recipe author owns recipes, a developer owns the release. Secrets live only in environment variables,
+never in a file.
+
 ## 4. Investigation workstreams
 
 Each ends in one written result in `.claude/design/studies/professionalisation_2026-12/` (proposed place). Open choices go

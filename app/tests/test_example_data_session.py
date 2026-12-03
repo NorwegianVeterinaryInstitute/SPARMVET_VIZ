@@ -214,6 +214,32 @@ def test_replace_it_is_not_asked_again_and_the_tables_wait_named(world):
     assert view.example_offer(DEMO), "choosing another template and this one again asks again"
 
 
+def _boot(world):
+    """A bootloader stand-in with the REAL `data_status` and its checks; the template is listed (as `test_session_flat_copy._boot`)."""
+    from app.src.bootloader import Bootloader
+    template = world.recipes / f"{DEMO}.yaml"
+    boot = Bootloader.__new__(Bootloader)
+    boot._recipe_scan_cache, boot._data_status_cache, boot._copy_gate_cache = {}, {}, {}
+    boot.deployment_config = {}
+    boot._all_data_analysis_recipes = {DEMO: str(template)}
+    boot.available_data_analysis_recipes = {DEMO: str(template)}
+    boot.data_lookup = "data_analysis_recipe_paths"
+    boot.get_location = lambda key: ROOT / "testing" / "data" if key == "raw_data" else template.parent
+    boot.get_imports_dir = lambda: None
+    return boot
+
+
+def test_home_asks_the_data_status_of_a_session_only_template_through_the_bootloader_and_the_recipes_path_is_not_read(world):
+    """The plumbing HOME uses (`view_data_status` -> `Bootloader.data_status(session_only=...)` -> the data check): after "Replace it" no table has a file, so every table
+    waits, named; the template's own `source.path` files exist and would make the status usable if the bootloader dropped `session_only` (MUTATION B fails here)."""
+    from app.handlers.recipe_gate_handlers import view_data_status
+    view = _view(world)
+    view.decline_example(DEMO)
+    status = view_data_status(_boot(world), view, DEMO)
+    assert not status.usable, "the template's own data files are there, and they are not read"
+    assert len(status.missing) == len(world.entries) and all(NO_SESSION_FILE_WORDS in text for text in status.missing)
+
+
 # -- the session's data stays its own -----------------------------------------------------------------------------------------
 
 def test_an_edit_of_the_template_data_after_the_session_changes_no_row_and_restore_is_not_refused(world):

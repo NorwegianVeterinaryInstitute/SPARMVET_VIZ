@@ -1,6 +1,6 @@
 # Questions for Eve
 
-2026-12-03: answers to 60 to 69 recorded (D-1022 to D-1027); items 61, 65, 67 and 69 reworded, ready for Eve.
+2026-12-03 (second round): answers to 61, 65, 67, 69 recorded (D-1028 onward); new items 70 (blocking W4) and 71 (cgMLST in the demo); section 7 checked.
 
 Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections Eve asked for (1. Blocking, 2. Recipe for the demo, 3. HOME, not blocking, 4. GALLERY, not blocking, 5. BLUEPRINT, 6. TEST_LAB, 7. Other). Earlier refreshes are in git.
 
@@ -14,24 +14,19 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-### 61. A changed template, and a new session on the same data (reworded 2026-12-03 after your answer; question 1 blocking)
-- **Your proposal.** Version the templates. In development an old session can be deleted. In production an old session must keep working on the earlier template version, or reproducibility suffers.
-- **What we checked (two reviewers, a scientist and an architect: `.claude/design/studies/template_versioning_2026-12/`).**
-  - Reproducibility is already kept today. Each session runs its own frozen copy of the template (slice W2). Editing the template file never changes an old session. The export records the template id, the fingerprint (hash) of the copy, the day it was taken, and the session.
-  - The problem is the session's *identity*. A session is found by template id + main data. A second session of the same template on the same data has the same identity, so the app refuses to run either one.
-  - **Yes, versioning solves it, under two conditions.** (1) The version is part of the session's identity. (2) The app makes sure a changed template carries a new version. Otherwise someone edits the template, keeps the version, and the problem returns without a word.
-  - **Silent risk today (first):** when a template file is edited in place, the user is told nothing. The notice you decided (D-0954, slice W7) fixes that.
-  - Your templates already carry a version label (`info.version`: '1.8' in ST22, '0.1' in cgMLST). Nothing checks it yet.
-- **Question 1, before the demo (blocks W7).** What does "Start a new session on the new template" do when a session of this template on these data already exists?
-  a. Development rule: the app asks you to delete the old session first, naming its audit steps; then it starts the new one.
-  b. The button is not offered before the demo; only "Keep my copy" works. A plain line explains why.
-  **Recommendation:** a. It is your development rule, and it needs no new identity rule before the demo.
-- **Question 2, after the demo: how a template version is written.**
-  V1. The version is in the file name (`st22_v2.yaml`): a new version is a new template. Almost no code to change. But the app cannot force a rename, the list shows both, and "v2 follows v1" is not recorded.
-  V2. The app's fingerprint of the template is the version: automatic. But a person reads only a code like `a3f9...`, and even a changed comment makes a new version. About eight places in the app would change (stored tables, imports, audit log, export).
-  V3. The version label `info.version` is part of the identity, and the app refuses a template whose content changed while its label did not. Readable and enforced. Same places to change as V2, plus the checker.
-  **Recommendation:** V3. The scientist recommends V3 (readable, and no silent drift). The architect recommends V1 or V3, after the demo, never V2 first. The label already exists in your templates.
-- **What waits for it.** Question 1: W7, before the demo. Question 2: a design task after the demo.
+### 70. The session as a sandbox that holds everything (blocking W4 and the zip step; from your answer to 69 (4))
+- **Your answer.** A session is an isolated sandbox that holds all it needs. The files are copied into the session when it is made, and all the work is done from there.
+- **What the session redesign already says, and where it differs from your answer.** The redesign (D-0966, steps W1 to W8) already makes the session the unit of work: every file a session uses is copied in. But D-0966 and the plan put those copies in ONE shared store of the app (`data_hashed/`), each named by its content, with the session pointing to them. The same file used by two sessions is then kept only once (D-0720, D-0931). W2 (built) already keeps the template copy there, and W4 plans the data there. No step of the plan puts the copies inside the session's own folder. The extra "run file", cleared at each start, exists only because the store names files by content while the app finds a template by its id in the file name (ADR-092).
+- **What your answer changes (to confirm).**
+  1. Each session folder holds its own template copy as ONE file named by the template id. That file is both the record and the file that runs, so the extra run file and its clearing go away. This also answers 69 (4).
+  2. Each session folder holds its own copy of every data file, uploads and example data alike. The shared store goes away.
+  3. Deleting a session deletes its folder, and nothing else is checked. The session zip is simply the folder, so it carries the template copy and the data (D-0981, D-1023) with no extra code.
+  4. **Cost:** the same file used in three sessions is stored three times. For the test data (4.3 MB) this does not matter. For large pipeline results it doubles disk use per session; the growth warning tells you (10 GB, 20 sessions).
+  5. The stored tables (the Parquet files the app builds from the data) stay outside the session. They are a cache: keyed by content, rebuilt when missing, never a record. Alternative: inside the session too. That is simpler to reason about, but tables are rebuilt for each session.
+- **Options.** a. Points 1 to 5 as written. b. As a, but the stored tables also go inside the session. c. Keep the shared store (as built).
+- **Recommendation.** a. It does what you asked and keeps the one rebuildable cache shared. It reverses "the same bytes are kept once" (D-0720, D-0931). No old session needs converting: W4 raises the format to 10, and older sessions are deleted (D-1024).
+- **What it changes in the plan.** W2 (built) moves its template copy into the session folder. W4 copies the data into the session folder instead of the store. The zip step (62) becomes "zip the folder". W5, W6 and W7 are unchanged.
+- **What waits for it.** W4 and the zip step (62). W7 (the notice for a changed template) does not wait and can be built next.
 
 @eve: 
 
@@ -42,69 +37,36 @@ Items that block a branch, a slice, or work planned now. Each item says what it 
 
 ## 2. Recipe for the demo
 
-About the demo recipe or the demo data. No open question in this section today.
+About the demo recipe or the demo data.
+
+### 71. Your cgMLST template in the demo (not blocking yet; needed before 2026-12-08 if you want to show it)
+- **What.** Your cgMLST template is `assets/demo_recipes/cgmlst_hamming.yaml`. The demo reads templates from `testing/recipes/`, so it cannot offer cgMLST from where it is now.
+- **Options.** a. You move it into `testing/recipes/` when it is ready; then an agent checks that the demo offers it. b. An agent moves it now, as it is.
+- **Recommendation.** a, since it is your work in progress.
+- **What waits for it.** Showing cgMLST in the demo.
+
+@eve:
 
 ## 3. HOME, not blocking
 
 About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
 
-Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 and 68 are answered (2026-12-02 and 2026-12-03); see the answered index. Item 60 (section 1) is answered too.
+Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 and 2026-12-03), except 65, which is deferred (see "Deferred after 2 - DEMO"); see the answered index. Items 60 and 61 (section 1) are answered too.
 
     
 
-### 65. Where BLUEPRINT keeps its work (reworded 2026-12-03, after your answer to 64; not blocking)
-- **What you decided (64, D-1025).** BLUEPRINT edits draft templates. It has sessions, and a session holds the recipe. After validation BLUEPRINT exports the recipe as a production template.
-- **What the app does today.** BLUEPRINT saves straight into the template folder that HOME reads (`testing/recipes/`). It overwrites the file it edits and creates new templates there. This goes against "BLUEPRINT must not disturb HOME" (D-0847). The demo is not affected: BLUEPRINT is switched off in the demo deployment (D-0884).
-- **The question.** Where do BLUEPRINT's sessions and draft recipes live, and which data do they read?
-- **Options.**
-  a. The same session mechanism as HOME (the register, the saves, the store of uploaded data), kept in a separate BLUEPRINT place. A BLUEPRINT session holds a draft recipe you edit; a HOME session holds a frozen copy. You upload data into the BLUEPRINT session, as in HOME. "Export as production template" writes a new template file into the template folder. HOME never sees a draft.
-  b. A mechanism of BLUEPRINT's own (its own folder and format, nothing shared with HOME).
-  c. As a, but a BLUEPRINT session can also start from the data of an existing HOME session, so you do not upload the files again.
-- **Recommendation.** a now; c can be added later as an extra button.
-- **When.** This is new work (task BLUEPRINT-SESSIONS-DESIGN). Your rule is nothing new before the demo (2026-12-08). Suggestion: design and build it after the demo. Until then BLUEPRINT stays as it is, switched off in the demo.
-- **What waits for it.** Nothing before the demo.
-
-@eve:
-
-### 67. Which templates the app offers in each installation (reworded 2026-12-03; not blocking)
-- **What it is about.** A *deployment* is one installation of the app: the demo machine, your laptop, the web demo. Each deployment points to one folder of templates. By default HOME offers every template in that folder in the list "Data analysis templates". Some templates in `testing/recipes/` exist only so that tests can run: `3_test_no_joins`, `stress_test_master`, `figshare_integration`. A user should not see them (D-0801).
-- **How it works now.** The *deployment file* (not the template) may hold a list of the templates to offer (D-0872, "easy for now"). Only the demo deployment has such a list, and it offers only the ST22 template. All the other deployments offer every template in the folder, the test-only ones included: your local one, web-demo, demo-vetinst, pipeline_test and retest. The tests do not depend on the list; they open templates by name.
-- **Question 1.** Do the other deployments get a list too?
-  a. Yes for the deployments a user sees (web-demo, demo-vetinst). The local (development) deployment keeps no list, so you and the tests see everything.
-  b. No, leave them as they are.
-  **Recommendation:** a.
-- **Question 2: your cgMLST template.** It is `assets/demo_recipes/cgmlst_hamming.yaml`. It is not in the demo's template folder (`testing/recipes/`). A list can only name templates of its own folder, so the demo cannot offer it yet; naming it would stop the app with an error. The demo file says you move it yourself when it is finished.
-  a. You move it when it is ready; then an agent adds it to the demo list.
-  b. An agent moves it now and adds it to the list.
-  **Recommendation:** a, since it is your work in progress.
-- **What waits for it.** To show cgMLST in the demo (2026-12-08), it must be moved and listed before then.
-
-@eve: 
-
-### 69. Four details of the session's copy that you did not decide (reworded 2026-12-03; not blocking; words PROVISIONAL)
-- **Background.** Since today (slice W2), opening a template on data makes a session. The session keeps a frozen copy of the template and always runs that copy, never the template file. The builder chose four details of how this works; no decision of yours covers them. For each, say "keep" or the alternative.
-- **(1) Restore is refused when the session's last save was not made on its copy.** This only happens if a session's files were edited by hand or copied from another session. What you see: one plain message, and nothing is restored. Alternative: restore with a warning. **Recommendation:** keep the refusal. A result must always trace back to the copy that made it.
-- **(2) A line is always visible above the plots.** It says: "This session runs on its copy of the template 'X'. An edit of the template file does not change this session's tables, plots or export." Alternative: show it only in the Session panel, or only after the template has changed. **Recommendation:** keep it always visible.
-- **(3) A notice when the view moves to another session.** When you choose data that already belongs to another session, the view moves to that session and runs its copy. One line tells you so. Alternative: move without a word. **Recommendation:** keep the notice. Without it, tables could change without you knowing why.
-- **(4) Two files for one copy.** You decided ONE flat file (D-0975). As built, the copy is kept once in the app's store. That file is the permanent record, named by its content, and deleted when no session uses it. To run it, the app writes a second, identical file named by the template id (under `recipe_copies/`), because the app reads a template's id from its file name (ADR-092). This second file is a temporary working file: it is made again when needed and cleared at each start. Cost: one small extra text file per copy.
-  a. Accept: the record stays one file, and the second is only a working file.
-  b. Change the loader so it runs the stored file directly. This is more code, and it touches the rule "the id is the file name".
-  **Recommendation:** a.
-- **What waits for it.** Nothing.
-
-@eve: 
-
-## 4. GALLERY, not blocking
-
-
-
-
-
-
 
 
 
 ## 4. GALLERY, not blocking
+
+
+
+
+
+
+
+
 
 About the GALLERY user space: the Gallery texts, the info fields, the pictures.
 
@@ -123,17 +85,19 @@ About the TEST_LAB user space. No open question in this section today.
 
 Items that fit none of the sections above: the records, the documents, the scripts and the process.
 
+Checked 2026-12-03: all nine still open; 20, 21, 33, 35 and 36 updated to today's state.
+
 ### 20. Should the script `check_recipe_ids.py` also flag an `id:` that differs from its file name (not blocking)
-- **What.** The new script `assets/scripts/check_recipe_ids.py` (branch `task/data-checks`, commit b0c1201b) checks the ids of the recipe files. ADR-092 already makes the recipe check report an `id:` that differs from the file name, so the same finding can be reported twice.
+- **What.** The script `assets/scripts/check_recipe_ids.py` is merged (tasks.md:739). It checks duplicate ids across the recipe files; it takes a file's root `id:` and falls back to the file name (script lines 37-45), and it does not compare the two. ADR-092 already makes the recipe check report an `id:` that differs from the file name (`.claude/rules/rules_data_analysis_recipe_structure.md:364-366`), so the same finding could be reported twice.
 - **Options.** a. No: the script checks what its name says, the recipe check keeps the file name rule (as the builder proposes). b. Yes: the script also reports the difference.
 - **Recommendation.** a.
 - **What waits for it.** Nothing; the branch can be merged either way.
-- **Ledger checked.** ADR-092 (`rules_data_analysis_recipe_structure.md` section 12). The builder's report names D-0924 (option b, key name) as not built; the coordinator did not re-read that line in this pass.
+- **Ledger checked.** ADR-092 (`rules_data_analysis_recipe_structure.md` section 12). No ledger line for the id-versus-file-name point (checked 2026-12-03). D-0924 is the cross-folder memory of ids (ledger line 1079), not this point. D-0923 (ledger line 1078) is about duplicate ids only.
 
 @eve:
 
 ### 21. Which recipe folders the pre-merge routine checks with `check_recipe_ids.py` (not blocking)
-- **What.** The script takes the folders as arguments and has no folder of its own. Someone must name the folders each time the routine runs.
+- **What.** The script takes the folders as arguments and has no folder of its own. Someone must name the folders each time the routine runs. Checked 2026-12-03: the recipe folder is now `testing/recipes` (D-0801), and the script's own example uses `testing/recipes` and `testing/recipes/retest` (`assets/scripts/check_recipe_ids.py:12`); no routine names folders yet (`.claude/rules/rules_toolchain.md:31`).
 - **Options.** a. Name the folders in the pre-merge routine (for example the pipelines, the retest, the templates and the deployment folders). The script stays general. b. Put a default list of folders into the script.
 - **Recommendation.** a.
 - **What waits for it.** Nothing; the routine can be written after the merge of `task/data-checks`.
@@ -158,7 +122,7 @@ Items that fit none of the sections above: the records, the documents, the scrip
 @eve:
 
 ### 33. UML model still has old words (not blocking)
-- **What.** `docs/UML/app.mdj` still uses old words in 36 places (for example "My view", "Send to Audit", "Apply"). Updating it needs StarUML running with the project open.
+- **What.** `docs/UML/app.mdj` still uses old words in 36 places (for example "My view", "Send to Audit", "Apply"). Checked 2026-12-03: no hit for "My view", "Send to Audit", "filter_try" or "col_drop_try" in the model; "Apply" matches 60 lines, most of them current labels (e.g. app.mdj:12493). The old-word check `assets/scripts/audit_old_words.py --check` is cited as failing (`.claude/logs/handoffs/handoff_active.md`). Updating the model needs StarUML running with the project open.
 - **Options.** a. Update before the demo. b. Update after the demo.
 - **Recommendation.** b. The demo shows the app, not the model.
 - **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`.
@@ -174,7 +138,7 @@ Items that fit none of the sections above: the records, the documents, the scrip
 @eve:
 
 ### 35. HOME layout in the style guide shows old ids (not blocking)
-- **What.** `docs/reference/ui_style_guide.qmd`, VIEW 1 (HOME layout), still names old ids: `#filter_try`, `#col_drop_try` and the Pending badge. These no longer exist after FLOW-3.
+- **What.** `docs/reference/ui_style_guide.qmd`, VIEW 1 (HOME layout). Checked 2026-12-03: the old ids (`#filter_try`, `#col_drop_try`, the Pending badge) are gone from the file; line 290 only says the pending badge was removed (FLOW-3). VIEW 1 (lines 101-130) is still a full layout diagram that names panels, and it has not been compared with `ui_implementation_contract.md` section 2.
 - **Options.** a. Rewrite VIEW 1 from `ui_implementation_contract.md` section 2 (a builder, after the demo). b. Replace VIEW 1 with a pointer to the contract now.
 - **Recommendation.** b now (a small change), and a after the demo.
 - **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`; contract section 2 and section 16 (step bar, D-0672).
@@ -189,7 +153,7 @@ Items that fit none of the sections above: the records, the documents, the scrip
 - **Recommendation.** b, then a.
 - **For the six missing files.** The source names a file that does not exist. The way out is to remove the reference or to find the file in git history; no agent guesses which.
 - **Complete list (2026-12-02).** The complete list is in `tmpAI/reports/scratch_permanent_list.md`: 31 candidates, 5 still in tmpAI, 26 missing. The two most important: `deployment_io/TABLE_FOR_THE_OWNER.md` (basis of D-0418) and `BRANCHES_DELETED.md` (D-0750), which is not found.
-- **Ledger checked.** D-0419, D-0421, D-0750.
+- **Ledger checked.** D-0419, D-0421, D-0750. Checked 2026-12-03 (scout, Glob): B1 to B4 still in `tmpAI/`; B5, B6, B8, B9 and B10 absent; a copy of B7 is in `.claude/design/studies/scratch_records_2026-11/panel/audit_log/`; B11 `BRANCHES_DELETED.md` is not in `tmpAI/`, and `.claude/logs/branches_deleted.md` exists.
 
 @eve:
 
@@ -205,6 +169,8 @@ Items that fit none of the sections above: the records, the documents, the scrip
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
+
+- Item 65 (BLUEPRINT's sessions and draft recipes): back when BLUEPRINT is redesigned (D-1030, D-1025).
 
 - BLUEPRINT and TEST_LAB are on hold until the BLUEPRINT design (D-0848, D-0846, D-0847). Q-026 (Blueprint lists only the recipes of the app folder; decide with the recipe-places study, D-0394), Q-027 (the button "Add plot wrangling", D-0305), Q-028 (Test Lab uses `sample_id` when the join key is empty; recommendation b).
 - Q-017 b, several chosen places shown: D-0804, D-0890 (HOME-CHOSEN-SEVERAL-1).
@@ -236,6 +202,10 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-03, item 61 (a changed template: question 1 a, the old session is deleted first; question 2 V3, after the demo): Recorded (2026-12-03): D-1028, D-1029.
+- 2026-12-03, item 65 (where BLUEPRINT keeps its work): Deferred to the BLUEPRINT redesign (2026-12-03): D-1030.
+- 2026-12-03, item 67 (which templates each installation offers; the launch command decides what runs; study after the demo; question 1 read as "not now" by an agent, to confirm; question 2 is item 71): Recorded (2026-12-03): D-1031.
+- 2026-12-03, item 69 (the session copy: points 1 to 3 kept as built; point 4, the session as a sandbox, consequences in item 70): Recorded (2026-12-03): D-1032, D-1033.
 - 2026-12-03, item 60 (the example-data file: a YAML file `<template id>.data.yaml` next to the template, option a): Recorded (2026-12-03): D-1022.
 - 2026-12-03, item 62 (the session zip carries the template copy now, as a small slice before W4, option a): Recorded (2026-12-03): D-1023.
 - 2026-12-03, item 63 (W4 raises the session format number to 10; the earlier sessions are deleted by an agent, option a): Recorded (2026-12-03): D-1024.

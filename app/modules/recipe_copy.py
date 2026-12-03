@@ -28,7 +28,7 @@ app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/bundle_impor
 If deleted: a session cannot keep its template, and every view runs the template file on disk.
 
 # @deps
-# provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:keep, function:read_kept, function:run_on, function:clean_copies, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of, constant:COPIES_FOLDER_KEY
+# provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:read_kept, function:run_on, function:clean_copies, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of, constant:COPIES_FOLDER_KEY
 # consumes: app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/data_store.py (put_bytes, path_of, sha256_of, RECIPE_SUFFIX), app/modules/cache_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record, imported_without, now_iso), app/modules/error_notice.py (notice)
 # consumed_by: app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/bundle_importer.py, app/src/bootloader.py, app/tests/test_session_flat_copy.py
 # doc: .claude/design/session_workspace.md (W2), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960)
@@ -105,6 +105,21 @@ def import_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
     except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
         raise TemplateUnreadable(f"the template {path.name} cannot be read now ({exc})") from exc
     return FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)))
+
+
+def template_file(orchestrator, recipe_id: str) -> Path:
+    """The template on disk of a recipe, for the notice of a changed template to compare with the session's copy (W7). Here, with the opener, because only `recipe_copy` may ask the orchestrator for the
+    template (`test_recipe_file_authority.py`)."""
+    return orchestrator.recipe_disk_file(recipe_id)
+
+
+def template_files(path: Path) -> tuple[str, ...]:
+    """The files a template is made of (itself and every file it includes), as the loader read them: what the notice of a changed template dates (W7). Raises `CopyError` in plain words
+    when the template cannot be loaded."""
+    try:
+        return tuple(load_data_analysis_recipe(Path(path)).files)
+    except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
+        raise CopyError(f"the template {Path(path).name} cannot be read now ({exc})") from exc
 
 
 def keep(store_root: Path, copy: FlatCopy, now: str, label: str | None = None) -> dict:

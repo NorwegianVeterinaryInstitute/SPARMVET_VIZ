@@ -219,6 +219,11 @@ def server(input, output, session):
     _define_recipe_run_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input,
                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
 
+    # W7: the notice that the template changed since the session took its copy, and "Keep my copy"
+    from app.handlers.template_notice_handlers import define_server as _define_template_notice_server
+    _define_template_notice_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+                                   recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
+
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
     from app.handlers.home_theater import define_server as _define_home_theater_server
     _define_home_theater_server(

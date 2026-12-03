@@ -219,6 +219,8 @@ Never in parallel: they share `session_manager.py`, `session_register.py`, `orch
 - **Tests that must fail first.** The notice only when the content hashes differ; "Keep my copy" changes no row; "Start a new session" leaves the first register byte-equal; it comes back after a second edit.
 - **Risk.** Medium (the duplicate check, question 1).
 
+**BUILT 2026-12-03 on branch `task/w7-template-notice`** (what was built: `.claude/design/session_register.md` section 9m). Rests on D-0954, D-0958, D-0979, D-0999, D-1028 (question 1 is answered: "Start a new session" first asks to delete the old session, so the identity rule is not changed before the demo). The three points the design marked PROPOSED are built as PROVISIONAL: the short difference is the list of top-level parts that differ; "Keep my copy" is an event in the register (`template_kept`), not shown again until the template changes again; the day is the modification time of the template's files. Template versioning (D-1029) is not built (after the demo).
+
 ### W8: refuse a session of another app or engine version (D-0956, D-0961) `[sonnet/medium]`
 
 - **What changes.** At import, before anything is written (beside the format check, `session_manager.py:853`), and when a local session is reopened or restored (REASONED reading of D-0961, which refuses "a session"): another app, polars or plotnine version is refused with one plain line naming both sides; a register without versions (before W1) is refused too (PROPOSED); the refused session shows Delete (D-0962). The commit is never compared.

@@ -2188,6 +2188,11 @@ def define_server(input, output, session, *,
                     # S4: where the files came from, recorded in the register: opened at the recipe's place, delivered by a pipeline or carried by a bundle, unless this view reads
                     # a copy the app kept of an upload (S5: the per-session mapping of THIS recipe, used for a file only while the file read still has that hash; the record of
                     # an upload therefore never labels a table of another recipe, finding F4 of the S4 review).
+                    if _run is not None and _run.session_id and session_manager.find_session(data_analysis_recipe_id, new_data_files) is None:
+                        # W2, D-1006: the data now read has no session yet, and the view still runs the copy of the session of the data it read before (a file changed on disk):
+                        # the new session starts from the template as it is now, never from another session's copy
+                        orchestrator.set_recipe_run(data_analysis_recipe_id, None)
+                        _run = orchestrator.recipe_run(data_analysis_recipe_id)
                     register = session_manager.ensure_register(data_analysis_recipe_id, new_data_files, copy=_run, prefer=cur.get("session_id") or None,
                                                            recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None),
                                                            source=data_source_of(orchestrator, data_analysis_recipe_id),

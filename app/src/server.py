@@ -106,12 +106,10 @@ def server(input, output, session):
         # caller only reads `.raw_config` and renders its own "nothing to show" state (recipe_gate_handlers.usable_config)
         return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, orchestrator)      # W2: the session's flat copy of the template
 
-    orchestrator = DataOrchestrator(
-        data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
-        raw_data_dir=bootloader.get_location("raw_data"),
-        data_lookup=bootloader.data_lookup,
-        imports_dir=bootloader.get_imports_dir(),
-    )
+    def _new_orchestrator():
+        return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"), raw_data_dir=bootloader.get_location("raw_data"),
+                                data_lookup=bootloader.data_lookup, imports_dir=bootloader.get_imports_dir())
+    orchestrator = _new_orchestrator()      # HOME's: its copy opener is set below, with the session manager (W2)
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the
     # plot engine its entry or its recipe names (D-0219); today that is the plotnine factory.
@@ -277,7 +275,7 @@ def server(input, output, session):
             input, output, session,
             bootloader=bootloader,
             wrangle_studio=wrangle_studio,
-            orchestrator=orchestrator,
+            orchestrator=_new_orchestrator(),      # W2: BLUEPRINT edits TEMPLATES (D-0847, D-0848): its own orchestrator, with no session copy, reads the template it edits
             safe_input=_safe_input,
             includes_map=_includes_map,
             component_ctx_map=_component_ctx_map,

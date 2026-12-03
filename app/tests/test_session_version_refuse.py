@@ -169,3 +169,18 @@ def test_a_session_with_no_recorded_versions_is_listed_with_its_refusal(tmp_path
     _as(monkeypatch, polars="9.9.9")
     row = next(s for s in manager.list_all_sessions() if s["session_id"] == sid)
     assert "before the app recorded the software versions" in (row.get("legacy_problem") or "")
+
+
+def test_a_zip_with_a_second_session_folder_is_refused_whatever_its_versions(tmp_path, monkeypatch):
+    """A session zip holds ONE session, so each register is judged on its own newest save; a second folder (one with good versions, one without) is refused as a whole, nothing written."""
+    _as(monkeypatch)
+    good = {"session_id": "s_a", "schema_version": sr.SCHEMA_VERSION if hasattr(sr, "SCHEMA_VERSION") else 9, "versions": av.current_versions()}
+    bad = {"session_id": "s_b", "schema_version": good["schema_version"]}
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("s_a/session.json", json.dumps(good))
+        z.writestr("s_b/session.json", json.dumps(bad))
+    sm = SessionManager(tmp_path / "user")
+    with pytest.raises(SessionImportRefused):
+        sm.import_session_zip(out.getvalue())
+    assert not sm.root.exists() or not list(sm.root.iterdir())

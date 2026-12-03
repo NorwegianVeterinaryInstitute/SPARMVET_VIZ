@@ -54,6 +54,7 @@ import polars as pl
 from shiny.types import SilentException
 from shiny import reactive, render, ui
 from shiny.session import session_context
+from app.handlers.recipe_gate_handlers import COPY_PROBLEM, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
@@ -1326,8 +1327,8 @@ def define_server(input, output, session, *,
     for _p_id, _spec in _all_group_plot_ids:
         _make_plot_cell_handler(_p_id)
 
-    # S6b: the slots of the plots are registered at the start from the recipes on disk. A restored session runs on the app's kept copy of its recipe, and that copy may hold a plot the recipes on
-    # disk do not have (it was removed or renamed after the session was saved). The slots of such a plot are registered here, without a restart, before the theater is drawn (`priority`: this
+    # W2: the slots of the plots are registered at the start from the templates on disk. A session runs on its own flat copy of its template, and that copy may hold a plot the template
+    # does not have any more (it was removed or renamed after the session was made). The slots of such a plot are registered here, without a restart, before the theater is drawn (`priority`: this
     # runs before the outputs that mount the cells). A slot is never removed: an id that no recipe names is simply not mounted.
     _plot_slots_done = {p for p, _ in _all_group_plot_ids}
 
@@ -1401,10 +1402,11 @@ def define_server(input, output, session, *,
 
         # D-0760, D-0763, D-0764: the recipe is fine; its data is not usable (a file is missing, or a file is refused): say which file and what is wrong, build and
         # read nothing. The data is checked now, when the recipe is chosen (D-0768); the user can go back to the empty choice and choose another recipe (D-0765).
-        _data = bootloader.data_status(_open_recipe, orchestrator.session_files(_open_recipe), orchestrator.run_path(_open_recipe))      # S5: as this view reads it
+        _data = view_data_status(bootloader, orchestrator, _open_recipe)      # W2: the session's copy of the template and the data this view reads (D-1002)
         if not _data.usable:
             return ui.div(
-                ui.tags.h5("This data analysis recipe has no usable data yet", class_="mb-2"),
+                ui.tags.h5("This session cannot run: its copy of the template cannot be used" if any(o.startswith(COPY_PROBLEM) for o in _data.other)
+                           else "This data analysis recipe has no usable data yet", class_="mb-2"),
                 ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe)), id="home_recipe_waiting_data"),
                 class_="alert alert-info m-3",
             )
@@ -1938,10 +1940,7 @@ def define_server(input, output, session, *,
     # change (before S1 two: one per recipe, and none for a change of data, found by `app/tests/test_audit_steps_survive_recipe_change.py` and by the pinning test of the gap). A change of the
     # metadata only is the SAME session: the steps stay (the metadata is updatable, M723 to M726). The words are PROVISIONAL.
     _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> the applied steps (the list `audit_pipeline`)
-    # S6b: a session that ran on the kept copy of its recipe: the steps set aside for it were made on that copy. {where the steps belong: the hash of the copy}. When the view comes back to the session
-    # it is on the recipe on disk again (the run ends when the view leaves the session), and the steps are NOT put back on a recipe they were not made on: the user restores the session.
-    _steps_made_on_copy: dict = {}
-    _run_ended = {"v": False, "need_copy": 0}      # set by `_move_steps`, read once by the caller (it tells the user and publishes the change)
+    # W2: every session runs on its own flat copy of its template, so steps set aside for a session come back on the copy they were made on (the view runs that session's copy again).
     _steps_recipe = {"id": None}     # the recipe the last sync saw
 
     def _steps_identity(state: dict, recipe_id: str | None) -> str:
@@ -1968,41 +1967,12 @@ def define_server(input, output, session, *,
             return after, 0, prev_recipe      # the view had no session id (a failed registration) and now gets one for the SAME recipe on the SAME main data: the steps stay
         leaving = list(cur.get("audit_pipeline", []) or [])
         n = len({node.get("id") for node in place_nodes(leaving)})
-        left_run = orchestrator.recipe_run(prev_recipe) if prev_recipe else None
-        if left_run is not None:
-            # S6b: the view leaves a session that ran on the kept copy of its recipe: the run ends (the next session runs the recipe on disk unless a Restore says otherwise)
-            orchestrator.set_recipe_run(prev_recipe, None)
-            _run_ended["v"] = True
-            if n:
-                _steps_made_on_copy[prev_key] = left_run.sha256
         if n:
             _steps_set_aside[prev_key] = leaving
-            if left_run is None:
-                _steps_made_on_copy.pop(prev_key, None)
-        if new_key in _steps_made_on_copy and new_key in _steps_set_aside:
-            _run_ended["need_copy"] = len({node.get("id") for node in place_nodes(_steps_set_aside[new_key])})
-            coming = []      # kept aside: they were made on a kept copy of the recipe; the Restore of this session brings them back with that copy
-        else:
-            coming = _steps_set_aside.pop(new_key, [])
+        coming = _steps_set_aside.pop(new_key, [])
         if n or coming:
             after["audit_pipeline"] = coming
         return after, n, prev_recipe
-
-    def _after_move() -> None:
-        """S6b: what `_move_steps` did to the run, said and published once: a run that ended because the view left its session (the sync reads the data trigger and the run version, so
-        everything that reads the recipe looks again), and the steps of a session that were made on a kept copy and were not put back on the recipe on disk."""
-        ended, need = _run_ended["v"], _run_ended["need_copy"]
-        _run_ended["v"], _run_ended["need_copy"] = False, 0
-        with reactive.isolate():
-            if ended:
-                if recipe_run_version is not None:
-                    recipe_run_version.set(recipe_run_version.get() + 1)
-                if data_refresh_trigger is not None:
-                    data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-                _notify("The view left the session that ran on the app's kept copy of its recipe: it runs the recipe on disk again.", type="message", duration=10)
-            if need:
-                _notify(f"The audit steps of this session ({need}) were made on the app's kept copy of the recipe, not on the recipe on disk. They are not applied to the recipe on disk: restore the "
-                        "session in the Session Management panel to get them back with that copy.", type="warning", duration=15)
 
     def _tell_steps_set_aside(n: int, prev_recipe: str | None, recipe: str) -> None:
         """One plain notice when steps were set aside (`n` > 0). Isolated: `_notify` reads and sets the notification log."""
@@ -2125,7 +2095,6 @@ def define_server(input, output, session, *,
     # What the effect told the user and has not told again (D-0050): it re-runs whenever a box it reads changes, so a failure
     # that lasts is told once; after a pass without it, the same failure is told again.
     _provenance_told: dict[str, str | None] = {"keys": None, "record": None}
-    _snapshot_told: dict[str, str | None] = {"text": None}      # S6: the reason a copy of the recipe could not be kept, as last told
     _skipped_told: dict = {"ids": None}      # the session folders left out at the last look-up, told once
 
     def _isolated_notify(text: str, type_: str, duration: int) -> None:
@@ -2137,6 +2106,34 @@ def define_server(input, output, session, *,
             _provenance_told[stage] = text
             with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
                 _notify(text, type="error", duration=12)
+
+    def _follow_session_copy(recipe_id: str, register, run) -> str | None:
+        """W2: after the register of the session of this data is found or made, the view runs THAT session's flat copy of the template (D-0954, D-0999). Returns the recipe hash of the
+        copy the view runs now (None when there is no register). The run is changed only when it is another session's or another copy: a change of copy is published (the run version
+        and the data trigger), told in one line, and every reader looks again. A copy that cannot be used is never replaced by the template (D-0960): the run is forgotten and HOME's
+        theater says why at the next read. Isolated: it writes reactive values (R2, R3: only when something changed)."""
+        from app.modules import recipe_copy as _rc
+        from app.modules import session_register as _sr
+        record = _sr.copy_record(register) if register else None
+        if record is None:
+            return None
+        if run is not None and run.content_sha256 == record.get("content_sha256") and run.session_id == register["session_id"]:
+            return run.sha256
+        try:
+            new_run = _rc.run_on(session_manager.recipe_copies_root, _rc.read_kept(session_manager.store_root, record, _sr.imported_without(register)), record, register["session_id"])
+        except _rc.CopyError:
+            orchestrator.set_recipe_run(recipe_id, None)
+            return None
+        orchestrator.set_recipe_run(recipe_id, new_run)
+        if run is None or run.content_sha256 != new_run.content_sha256:
+            with reactive.isolate():
+                if recipe_run_version is not None:
+                    recipe_run_version.set(recipe_run_version.get() + 1)
+                if data_refresh_trigger is not None:
+                    data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+                _notify(f"The data now read belongs to the session '{register.get('label') or register['session_id']}': the view runs that session's copy of the template "
+                        f"(taken {str(record.get('taken_at') or '')[:10]}).", type="message", duration=10)
+        return new_run.sha256
 
     @reactive.Effect
     def _sync_session_provenance():
@@ -2151,16 +2148,18 @@ def define_server(input, output, session, *,
         if data_refresh_trigger is not None:
             data_refresh_trigger.get()      # S5: an upload or a Restore changes which files this view reads (the per-session mapping of the orchestrator): look again
         if recipe_run_version is not None:
-            recipe_run_version.get()      # S6b: and which recipe it runs (the kept copy of a restored session, or the recipe on disk)
+            recipe_run_version.get()      # W2: and which session's copy of the template it runs
         try:
             from app.modules.session_manager import SessionManager as _SM
             from app.modules.session_manager import extract_primary_keys, data_source_of, files_now, found_on_disk_notice
             from app.modules.data_store import session_intake
             # One read of the data files gives both the batch hash and the per-file hashes the Restore compares (G1: a session is restored only on its own data).
             from app.modules.cache_keys import batch_hash_of as _batch_hash_of
+            # W2 (D-0954, D-0975): the view runs the flat copy of the template of the session of this data (`recipe_file` opens it at the first read: found, or imported now)
+            _run = orchestrator.recipe_run(data_analysis_recipe_id)
             new_data_files = files_now(orchestrator, data_analysis_recipe_id)
             new_dbh = _batch_hash_of({k: v["sha256"] for k, v in new_data_files.items()}) if new_data_files else ""
-            data_analysis_recipe_path = orchestrator.recipe_file(data_analysis_recipe_id)      # S6b: the recipe this view RUNS (the kept copy of a restored session, else the recipe on disk)
+            data_analysis_recipe_path = orchestrator.recipe_file(data_analysis_recipe_id)
             new_msig = _SM.compute_data_analysis_recipe_sha256(data_analysis_recipe_path) if data_analysis_recipe_path.exists() else ""
             new_pks = extract_primary_keys(active_cfg().raw_config)
 
@@ -2189,17 +2188,12 @@ def define_server(input, output, session, *,
                     # S4: where the files came from, recorded in the register: opened at the recipe's place, delivered by a pipeline or carried by a bundle, unless this view reads
                     # a copy the app kept of an upload (S5: the per-session mapping of THIS recipe, used for a file only while the file read still has that hash; the record of
                     # an upload therefore never labels a table of another recipe, finding F4 of the S4 review).
-                    register = session_manager.ensure_register(data_analysis_recipe_id, new_msig, new_data_files, prefer=cur.get("session_id") or None,
+                    register = session_manager.ensure_register(data_analysis_recipe_id, new_data_files, copy=_run, prefer=cur.get("session_id") or None,
                                                            recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None),
                                                            source=data_source_of(orchestrator, data_analysis_recipe_id),
-                                                           intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None,
-                                                           recipe_path=data_analysis_recipe_path)       # S6: the session keeps a copy of this recipe version
+                                                           intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None)
                     new_session_id = (register or {}).get("session_id", "")
-                    if session_manager.snapshot_problem != _snapshot_told["text"]:
-                        _snapshot_told["text"] = session_manager.snapshot_problem      # S6: said once for each reason; a later success clears it
-                        if session_manager.snapshot_problem:
-                            with reactive.isolate():
-                                _notify("⚠️ " + session_manager.snapshot_problem, type="warning", duration=12)
+                    new_msig = _follow_session_copy(data_analysis_recipe_id, register, _run) or new_msig
                     if session_manager.metadata_change:
                         # S7, D-1017: the metadata the session reads changed (an upload, a reload that reads the recipe's own file again, a Restore): one plain line, and a record in the audit log
                         from app.modules.metadata_update import metadata_change_line
@@ -2236,7 +2230,6 @@ def define_server(input, output, session, *,
             if target != cur:
                 home_state.set(target)
             _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id)
-            _after_move()
             # Small point 3: the same recipe on the same main data REOPENS the same session. Told ONCE, when the view arrives at it (an opening, or a change of the data back to data it knew),
             # and only when the session holds saved audit steps; not at every sync. PROVISIONAL words.
             if new_session_id and new_session_id != (cur.get("session_id") or "") and register is not None:
@@ -2255,7 +2248,9 @@ def define_server(input, output, session, *,
                     if moved != cur_state:
                         home_state.set(moved)
                     _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id)
-                    _after_move()
+            from app.modules.recipe_copy import CopyError as _CopyError
+            if isinstance(exc, _CopyError):
+                return      # W2: the session's copy of the template cannot be used; HOME's theater says why (`view_data_status`), nothing else is told twice
             _tell_provenance_failure("keys", "⚠️ " + notice(
                 "The recipe and data keys of this session could not be computed, so audit steps cannot be saved and a saved "
                 "session cannot be compared until they can", "check that the recipe file and the data files can be read, "

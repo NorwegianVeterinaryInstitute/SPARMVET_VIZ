@@ -39,7 +39,8 @@ from app.modules.export_fields_store import (
 from app.modules.plot_issue_reporter import plot_warning_text
 from viz_factory.checked_plot import plot_warnings
 from app.modules.export_refusal import export_refusal
-from app.modules.recipe_run import recipe_run_words
+from app.modules.recipe_copy import recipe_run_words
+from app.modules.flat_recipe import recipe_text
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import export_sentences, read_status
 from utils.id_completion import added_line_words
@@ -206,15 +207,15 @@ def build_export_provenance(
     data_analysis_recipe_path_str = "n/a"
     data_analysis_recipe_name = "n/a"
     try:
-        # S6b: the recipe the view RAN (the kept copy of a restored session, else the recipe on disk): `orchestrator.recipe_file`
+        # W2: the recipe the view RAN, the session's flat copy of its template: `orchestrator.recipe_file`
         _mp = orchestrator.recipe_file(data_analysis_recipe_id) if orchestrator is not None else bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
         if _mp:
             data_analysis_recipe_path_str = str(_mp)
             data_analysis_recipe_name = Path(str(_mp)).stem
     except Exception:
         pass
-    # which recipe the figures came from, in words a reader can check (S6b): written in every bundle, so a run on the recipe on disk is told as plainly as a run on a kept copy
-    from app.modules.recipe_run import run_record
+    # which recipe the figures came from, in words a reader can check (W2): the session's flat copy of its template and the day it was taken, written in every bundle
+    from app.modules.recipe_copy import run_record
     recipe_run_info = run_record(orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None, data_analysis_recipe_id, data_analysis_recipe_sha)
 
     # Data source paths (EXPORT-AUDIT-COMPLETE-1)
@@ -1091,7 +1092,7 @@ def define_export_server(input, output, session, *,
         except (ValueError, FileNotFoundError) as _error:  # GATE-GAP-1: the recipe cannot be read any more
             _unreadable = _error
         with reactive.isolate():
-            # S6b: a view that runs on the kept copy of its recipe exports from that copy; the recipe on disk failing its checks is not what this export is made from
+            # W2: a view exports from the session's copy of its template; the template on disk failing its checks is not what this export is made from
             _refusal = None if (_unreadable is None and orchestrator.recipe_run(data_analysis_recipe_id) is not None) else export_refusal(bootloader, data_analysis_recipe_id, _unreadable, _notify)
         if _refusal is not None:
             yield _refusal
@@ -1691,8 +1692,9 @@ def define_export_server(input, output, session, *,
                         _lost("audit_steps.yaml (the audit steps with their reasons)", e)
                         zf.writestr(f"{bundle_dir}/audit_steps_ERROR.txt", str(e))
 
-            # ── The AUDIT RECIPE (D-0622, D-0535; PROVISIONAL form): an export made in Audit mode holds the original recipe with every audit step at its place and its reason, as an ordinary
-            # recipe that the app opens and runs on its own (`audit_recipe/<id>_audited.yaml`, one file with the includes resolved, the same data references as the original). Written with no tick,
+            # ── The AUDIT RECIPE (D-0622, D-0535, D-0977; PROVISIONAL form): an export made in Audit mode holds a copy of the session's FLAT recipe (the copy of the template the view runs,
+            # flattened once at its import: nothing is resolved again here) with every audit step at its place and its reason, as an ordinary recipe that the app opens and runs on its own
+            # (`audit_recipe/<id>_audit.yaml`, the same data references as the original). Written with the one writer of a flat recipe (`flat_recipe.recipe_text`). Written with no tick,
             # as the audited table files are (D-0619). A step that cannot be written as an action stops this part with a notice and an ERROR.txt, never left out.
             def _plans_of_original():
                 """The engine's plan book of the ORIGINAL recipe, for the rule of a key drop that the export re-checks (the same check as Add): built when a step needs it, nothing stored."""
@@ -1704,11 +1706,10 @@ def define_export_server(input, output, session, *,
             audit_recipe_failed = False
             if _audit_now and _place_nodes_all:
                 try:
-                    import yaml as _yaml_audit
                     _audit_recipe = audit_recipe_of(cfg.raw_config, _place_nodes_all, data_analysis_recipe_id, now.strftime("%Y-%m-%d"), _plans_of_original())
                     _audit_recipe = bake_plot_seeds(_audit_recipe, _plot_seeds)
                     audit_recipe_file = f"audit_recipe/{_audit_recipe['id']}.yaml"
-                    zf.writestr(f"{bundle_dir}/{audit_recipe_file}", _yaml_audit.safe_dump(_audit_recipe, sort_keys=False, allow_unicode=True))
+                    zf.writestr(f"{bundle_dir}/{audit_recipe_file}", recipe_text(_audit_recipe))
                 except Exception as e:
                     audit_recipe_failed = True
                     zf.writestr(f"{bundle_dir}/audit_recipe/ERROR.txt", str(e))
@@ -1729,8 +1730,6 @@ def define_export_server(input, output, session, *,
             repro_missing_files: list[str] = []
             if wants_mode2:
                 try:
-                    import yaml as _yaml
-
                     # every audit step goes into the steps of its own place (the tier 1 or tier 2 of a table, the tier 3 of a plot), so that the recipe alone, run by the engine
                     # with no audit machinery, builds the audited tables and plots; a step that cannot be written as an action stops the part (below), it is never left out
                     mode2_cfg = bake_place_steps(cfg.raw_config, _place_nodes_all, _plans_of_original())
@@ -1739,7 +1738,7 @@ def define_export_server(input, output, session, *,
                     mode2_cfg = bake_plot_seeds(mode2_cfg, _plot_seeds)
                     zf.writestr(
                         f"{bundle_dir}/data_analysis_recipes_reproducibility/{data_analysis_recipe_id}.yaml",
-                        _yaml.safe_dump(mode2_cfg, sort_keys=False, allow_unicode=True),
+                        recipe_text(mode2_cfg),
                     )
 
                     # Actual data files, not just a hash reference — Eve: "needs all to be
@@ -1841,7 +1840,7 @@ def define_export_server(input, output, session, *,
                 ),
                 "generated": now.astimezone().isoformat(timespec="seconds"),
                 "data_analysis_recipe_sha256": prov["data_analysis_recipe_sha256"],
-                # S6b: the recipe the view ran: the kept copy of a restored session or the recipe on disk, with the hash of each and the files that differ
+                # W2: the recipe the view ran: the session's flat copy of its template, with its hash and the day it was taken
                 "recipe_run": prov["recipe_run"],
                 "data_batch_hash": prov["data_batch_hash"],
                 "audit_steps_sha256": prov["audit_steps_sha256"],
@@ -1892,7 +1891,7 @@ def define_export_server(input, output, session, *,
                     build_plot_lineage as _bpl,
                     recipe_structure_of_file as _rsf,
                 )
-                _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # S6b: the recipe the view ran
+                _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # W2: the recipe the view ran (the session's copy)
                 if _mnf_path_obj:
                     _mnf_str = str(_mnf_path_obj)
                     _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
@@ -2556,7 +2555,7 @@ def define_export_server(input, output, session, *,
                 "  <dataset>/plots/  — rendered figures, grouped by source dataset",
                 "  <dataset>/T1_data.tsv — raw assembled data (T1)",
                 "  <dataset>/T2_data.tsv — processed data (T2, when steps defined)",
-                *(["  audit_recipe/<id>_audited.yaml — the audit recipe: the original recipe with every audit step at its place and its reason (only in an export made in Audit mode)"]
+                *(["  audit_recipe/<id>_audit.yaml — the audit recipe: the session's flat copy of the template with every audit step at its place and its reason (only in an export made in Audit mode)"]
                   if audit_recipe_file else []),
                 *(["  <dataset>/T1_data_audited.tsv, T2_data_audited.tsv — the same tables with the audit steps applied (only in an export made in Audit mode, only for a",
                    "                     table an audit step changes; the original file beside it is unchanged)"] if _audited_written else []),

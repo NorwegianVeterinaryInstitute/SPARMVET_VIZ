@@ -330,8 +330,10 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
     data_batch_hash = sm.compute_data_batch_hash(source_files)
     file_hashes = dataset_file_hashes(source_files)
     try:
+        # W2 (D-0975): the recipe of the bundle, written as a template, is imported into the new session as its own flat copy (the same import as a template of the list)
+        from app.modules.recipe_copy import import_template
         register = sm.ensure_register(
-            imported_id, local_recipe_sha256_this, {k: {"path": str(v), "sha256": file_hashes[k]} for k, v in source_files.items()}, source=SOURCE_BUNDLE)
+            imported_id, {k: {"path": str(v), "sha256": file_hashes[k]} for k, v in source_files.items()}, copy=import_template(dest_recipe_path, imported_id), source=SOURCE_BUNDLE)
         if sm.created_register:
             # S4: the data of an import is kept by the app, in the folder of this import (it is written there at import); the register says so, and that nothing is in the store (S5)
             sm.add_event(register["session_id"], EVENT_DATA_KEPT, place=f"imports folder: {imported_id}",

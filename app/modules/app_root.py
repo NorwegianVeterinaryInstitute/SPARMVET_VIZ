@@ -32,7 +32,7 @@ FOLDERS: Dict[str, str] = {
     "imports": "imports",
     "blueprint_drafts": "blueprint_drafts",
     "recipes": "recipes",
-    "recipe_copies": "recipe_copies",  # the files of the kept copy a restored session runs on, written from the store (S6b, `app/modules/recipe_run.py`); derived, removed at start
+    "recipe_copies": "recipe_copies",  # the run files of the sessions' flat copies of their templates, written from the store (W2, `app/modules/recipe_copy.py`); derived, removed at start
     "data_hashed": "data_hashed",      # the copies of the uploaded data files, read by hash (S5; `app/modules/data_store.py`; the name PROVISIONAL)
 }
 

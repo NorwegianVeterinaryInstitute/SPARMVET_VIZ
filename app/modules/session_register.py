@@ -7,10 +7,10 @@ the audits (each linked to its original session and to the data it was made on) 
 This module is pure: no Shiny, no session manager. It builds, reads and writes registers and answers questions about them (which register holds this recipe on this data; do the
 files on disk equal the data of the register). `SessionManager` does the folder work around it.
 
-PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
+PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, every sentence of a refusal.
 
 # @deps
-# provides: constant:EVENT_STEPS_REAPPLIED (S7), function:snapshot_record, function:note_snapshot, function:replace_snapshot, constant:EVENT_RECIPE_SNAPSHOT (S6: the kept copies of the recipe), function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
@@ -33,8 +33,9 @@ from app.modules.timestamps import now_iso as _now_iso, sort_key
 from utils.id_completion import METADATA_ID
 
 # The format number of a session file (the register and the saves). Every writer writes it and every reader compares it (D-0312): a file with no number, a lower or a higher one is
-# refused as a whole and nothing is converted. Number 8: the save of the audit steps is `audits/<id>/audit_<time>.json` (D-0823; a save named `t3_<time>.json` is of an older format and is refused), each step written at a place records its mark, its initials and the places its decision was tried at; number 7: a session is a register with a stable id (S1); number 6 kept the steps in one flat list `audit_pipeline`.
-SESSION_FORMAT_VERSION = 8
+# refused as a whole and nothing is converted; a refused session is deleted by the user (D-0962). Number 9 (D-0978, slice W2): the session works on ONE flat copy of its template, made
+# once when the template is imported (`recipe_copy`, D-0975); the multi-file snapshots of S6 (`recipe_snapshots`) and the record of a recipe that changed under a session are gone. Number 8: the save of the audit steps is `audits/<id>/audit_<time>.json` (D-0823; a save named `t3_<time>.json` is of an older format and is refused), each step written at a place records its mark, its initials and the places its decision was tried at; number 7: a session is a register with a stable id (S1); number 6 kept the steps in one flat list `audit_pipeline`.
+SESSION_FORMAT_VERSION = 9
 REGISTER_FILE = "session.json"
 AUDITS_DIR = "audits"
 _ID_RE = re.compile(r"[A-Za-z0-9_]+")
@@ -49,7 +50,7 @@ EVENT_RESTORE, EVENT_EXPORT, EVENT_DATA_KEPT, EVENT_FOUND_ON_DISK = "restore", "
 EVENT_BUNDLE_IMPORTED = "bundle_imported"      # S10: the session was made by importing an export bundle; the event names the session the bundle was made from
 EVENT_IMPORTED = "imported"      # S10: the session came in with a session zip; the event names the copies the zip did not carry
 EVENT_STEPS_REAPPLIED = "steps_reapplied"      # S7: after a metadata update the audit steps were applied again, re-measured, set aside or back (D-0715)
-EVENT_RECIPE_SNAPSHOT = "recipe_snapshot"      # S6: the app kept a copy of the files of a recipe version the session was open on
+EVENT_RECIPE_COPY = "recipe_copy"      # W2: the template was imported into the session as one flat file, the session's own copy (D-0975)
 WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on an audit while the app has no input for initials (small point 3)
 
 
@@ -178,10 +179,10 @@ def copies_of(register: Mapping) -> list[dict]:
     for rec in register.get("metadata_versions") or []:
         if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
             out.append({"what": "metadata", "name": f"metadata {rec.get('id')} ({file_words(rec)})", "sha256": str(rec.get("sha256") or ""), "store_path": rec["store_path"]})
-    for rec in register.get("recipe_snapshots") or []:
-        if isinstance(rec, Mapping) and rec.get("store_path"):
-            out.append({"what": "recipe", "name": f"the recipe {register.get('data_analysis_recipe_id')} as kept on {str(rec.get('taken_at') or '')[:10]}",
-                        "sha256": str(rec.get("content_sha256") or ""), "store_path": rec["store_path"]})
+    rec = register.get("recipe_copy")      # W2: the session's flat copy of its template
+    if isinstance(rec, Mapping) and rec.get("store_path"):
+        out.append({"what": "recipe", "name": f"the session's copy of the template {register.get('data_analysis_recipe_id')}, taken on {str(rec.get('taken_at') or '')[:10]}",
+                    "sha256": str(rec.get("content_sha256") or ""), "store_path": rec["store_path"]})
     return out
 
 
@@ -236,8 +237,11 @@ def audit_display_name(register: dict, audit: dict) -> str:
 
 
 def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: str | None = None, session_id: str | None = None, now: str | None = None,
-                 recipe_name: str | None = None, source: str | None = None, intake: Mapping | None = None) -> dict:
+                 recipe_name: str | None = None, source: str | None = None, intake: Mapping | None = None, recipe_copy: Mapping | None = None) -> dict:
     """A new register for `recipe_id` on the data files `files` (`{table: {"path", "sha256"}}`). Revision 0: the first write makes it 1.
+
+    `recipe_copy` (W2, D-0975): the record of the session's flat copy of its template (`recipe_copy.keep`); the session's recipe hash is then the copy's. A session's copy is made ONCE and
+    never changes (no "update to the current template", D-0958).
 
     `label` None: the default label (`default_label` of `recipe_name`, else the recipe id, and the main files); "" is a label the user chose to leave empty."""
     now = now or now_iso()
@@ -252,9 +256,8 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "versions": av.current_versions(),      # W1: the app, polars and plotnine versions and the git commit the session was made with (D-0961); a save records its own
         "label": "",
         "data_analysis_recipe_id": recipe_id,
-        "data_analysis_recipe_sha256": recipe_sha256,
-        "recipe_sha256_seen": [recipe_sha256] if recipe_sha256 else [],
-        "recipe_snapshots": [],      # S6: one record per recipe version the app kept (`recipe_snapshot.keep`); the store file is shared by every session that kept the same version
+        "data_analysis_recipe_sha256": (recipe_copy or {}).get("sha256") or recipe_sha256,
+        "recipe_copy": dict(recipe_copy) if recipe_copy else None,      # W2: the session's flat copy of its template (`recipe_copy.keep`); the store file is shared by every session with the same content
         "main_data": {"data_hash": main_data_hash_of(files), "files": main},
         "metadata_versions": [],
         "current_metadata_version": None,
@@ -267,6 +270,9 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         register["current_metadata_version"] = "m1"
     register["label"] = default_label(recipe_name or recipe_id, main) if label is None else label
     add_event(register, "created", now, metadata_version=register["current_metadata_version"])
+    if recipe_copy:
+        add_event(register, EVENT_RECIPE_COPY, now, recipe_sha256=recipe_copy.get("sha256"), kept=bool(recipe_copy.get("stored")),
+                  detail=f"the template {recipe_id} was imported into this session as one flat file, the session's own copy (taken {str(recipe_copy.get('taken_at') or now)[:10]})")
     kept = [t for t, rec in main.items() if rec.get("stored")] + ([METADATA_ID] if (current_metadata(register) or {}).get("stored") else [])
     if kept:
         _event_data_kept(register, kept, now)
@@ -348,46 +354,10 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None, *, sou
     return True
 
 
-def note_recipe(register: dict, recipe_sha256: str, now: str | None = None) -> bool:
-    """Record a new hash of the recipe file set (the recipe of the same name was edited). Returns True when something was recorded."""
-    if not recipe_sha256 or register.get("data_analysis_recipe_sha256") == recipe_sha256:
-        return False
-    seen = register.setdefault("recipe_sha256_seen", [])
-    old = register.get("data_analysis_recipe_sha256")
-    register["data_analysis_recipe_sha256"] = recipe_sha256
-    if recipe_sha256 not in seen:
-        seen.append(recipe_sha256)
-    add_event(register, "recipe_change", now, old_sha256=old, new_sha256=recipe_sha256)
-    return True
-
-
-def snapshot_record(register: Mapping, recipe_sha256: str) -> dict | None:
-    """The record of the kept copy of the recipe version `recipe_sha256` (the hash of its file set), or None when the session has none of that version (S6)."""
-    return next((r for r in register.get("recipe_snapshots") or [] if isinstance(r, Mapping) and r.get("sha256") == recipe_sha256), None)
-
-
-def note_snapshot(register: dict, record: Mapping, now: str | None = None) -> bool:
-    """Record that the app kept a copy of the recipe version `record["sha256"]` for this session (`recipe_snapshot.keep` made `record`). Returns True when something was recorded; a version the
-    session already has a record for is not recorded twice. The event names the version and the number of files."""
-    if snapshot_record(register, record.get("sha256")) is not None:
-        return False
-    register.setdefault("recipe_snapshots", []).append(dict(record))
-    add_event(register, EVENT_RECIPE_SNAPSHOT, now, recipe_sha256=record.get("sha256"), files=record.get("files"),
-              detail=f"kept by the app: the {record.get('files')} file(s) of the recipe {record.get('recipe_id')}")
-    return True
-
-
-def replace_snapshot(register: dict, record: Mapping, reason: str, now: str | None = None) -> bool:
-    """Replace the record of the kept copy of the recipe version `record["sha256"]` by `record`, the copy kept AGAIN (its file was missing or damaged, `reason` says how, S9 defect fix).
-    Returns True when a record was replaced; False when the session has no record of that version (`note_snapshot` is the way to add one). The event says that the copy was kept again."""
-    snaps = register.get("recipe_snapshots") or []
-    for i, old in enumerate(snaps):
-        if isinstance(old, Mapping) and old.get("sha256") == record.get("sha256"):
-            snaps[i] = dict(record)
-            add_event(register, EVENT_RECIPE_SNAPSHOT, now, recipe_sha256=record.get("sha256"), files=record.get("files"),
-                      detail=f"kept again by the app: the {record.get('files')} file(s) of the recipe {record.get('recipe_id')}; the earlier copy was not usable ({reason})")
-            return True
-    return False
+def copy_record(register: Mapping) -> dict | None:
+    """The record of the session's flat copy of its template (W2), or None when the register has none."""
+    rec = register.get("recipe_copy")
+    return dict(rec) if isinstance(rec, Mapping) else None
 
 
 def start_audit(register: dict, now: str | None = None, name: str | None = None) -> dict:

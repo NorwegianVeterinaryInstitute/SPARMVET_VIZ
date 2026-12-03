@@ -246,9 +246,9 @@ class Bootloader:
         except Exception as error:
             print(f"[Bootloader] The leftover trial folders of tried audit steps could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
 
-        # 5c. The folders of the kept recipe copies a restored session ran on (S6b, `app/modules/recipe_run.py`): derived data, made again from the store when a Restore needs them. Scratch only.
+        # 5c. The run folders of the sessions' flat copies of their templates (W2, `app/modules/recipe_copy.py`): derived data, made again from the store when a view runs a copy. Scratch only.
         try:
-            from app.modules.recipe_run import clean_copies
+            from app.modules.recipe_copy import clean_copies
             clean_copies(self.get_app_folder("recipe_copies"))
         except Exception as error:
             print(f"[Bootloader] The leftover folders of kept recipe copies could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")

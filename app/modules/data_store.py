@@ -36,14 +36,14 @@ from pathlib import Path
 from typing import Iterable, Mapping
 
 INDEX_NAME = "INDEX.md"
-RECIPE_SUFFIX = ".recipe.json"      # S6: the file kind of a recipe snapshot (`recipe_snapshot`); the store knows it so that the deletion can name the two kinds apart
+RECIPE_SUFFIX = ".recipe.yaml"      # W2: the file kind of a session's flat copy of its template (`recipe_copy`, D-0975); the store knows it so that the deletion can name the two kinds apart
 
 # PROVISIONAL wording (the owner reads it). Written by `app_root.build_app_root` at start when it is missing; never overwritten.
 STORE_README_TEXT = (
     "SPARMVET-VIZ: the data files the app keeps\n"
     "==========================================\n\n"
     "When you upload a data file in the Data Import panel, the app keeps a COPY of it here, so that your session can be opened again on the data it was made on.\n"
-    "The app also keeps here a copy of the files of the RECIPE a session was open on (files ending in .recipe.json), so that the session can say what recipe it was saved on.\n"
+    "The app also keeps here each session's own copy of its TEMPLATE, the recipe as one flat file (files ending in .recipe.yaml): the session works on that copy, so an edit of the template does not change it.\n"
     "Your own files are never replaced, moved or deleted by the app. Each copy is named by the hash of its content (the same file uploaded twice is kept once);\n"
     "INDEX.md says which original file each copy is and which sessions use it.\n\n"
     "Please do not edit, rename or delete these files by hand: a session whose copy is gone or changed cannot be restored, and the app says which file is missing.\n"
@@ -113,8 +113,8 @@ def put(store_root: Path, source: Path, original_name: str, suffix: str) -> tupl
 
 
 def put_bytes(store_root: Path, data: bytes, suffix: str, name: str) -> tuple[SessionFile, bool]:
-    """Keep `data` (bytes made by the app, such as a recipe snapshot, S6) in the store under the hash of its content; same rules as `put`: one file whatever the number of sessions,
-    written in one step. `suffix` names the kind of file (".recipe.json"), `name` is what the index and the deletion call it. Unlike `put` (a data file can be large) the
+    """Keep `data` (bytes made by the app, such as the flat copy of a template, W2) in the store under the hash of its content; same rules as `put`: one file whatever the number of sessions,
+    written in one step. `suffix` names the kind of file (".recipe.yaml"), `name` is what the index and the deletion call it. Unlike `put` (a data file can be large) the
     file already in place is read, so a damaged file of the same name is put right again with the bytes in hand."""
     sha = hashlib.sha256(data).hexdigest()
     rel = stored_rel(sha, suffix)
@@ -127,7 +127,7 @@ def put_bytes(store_root: Path, data: bytes, suffix: str, name: str) -> tuple[Se
 
 def _stored_records(register: Mapping) -> list[dict]:
     """Every record of a register that names a stored copy: the main data files, every metadata version (an earlier version stays referenced: the session
-    recorded it, and the owner decides later what an update keeps, S7) and every recipe snapshot (S6)."""
+    recorded it, and the owner decides later what an update keeps, S7) and every the session's copy of its template (W2)."""
     out = []
     for rec in ((register.get("main_data") or {}).get("files") or {}).values():
         if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
@@ -135,9 +135,9 @@ def _stored_records(register: Mapping) -> list[dict]:
     for rec in register.get("metadata_versions") or []:
         if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
             out.append(dict(rec))
-    for rec in register.get("recipe_snapshots") or []:
-        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
-            out.append(dict(rec))
+    rec = register.get("recipe_copy")      # W2: the session's flat copy of its template (D-0975)
+    if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
+        out.append(dict(rec))
     return out
 
 
@@ -175,7 +175,7 @@ class StoredCopy:
 
     @property
     def is_recipe(self) -> bool:
-        """True for a recipe snapshot (S6), False for an uploaded data file: the confirmation names the two kinds apart."""
+        """True for a the session's copy of its template (W2), False for an uploaded data file: the confirmation names the two kinds apart."""
         return self.rel.endswith(RECIPE_SUFFIX)
 
 

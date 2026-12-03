@@ -31,8 +31,42 @@ def test_two_calls_with_two_folders_do_not_share_user_data(tmp_path):
     assert a != b
 
 
-@pytest.mark.parametrize("name", ["test_every_app_features_starts", "test_shiny_deployment_branding", "test_shiny_gallery_left_out"])
-def test_the_browser_files_that_start_a_shipped_deployment_use_the_helper(name):
-    """A browser file that starts the app on a shipped deployment must not point it at the shared folder (the helper is the one way)."""
-    source = (REPO / "app" / "tests" / f"{name}.py").read_text()
-    assert "with_fresh_user_data(" in source
+ALL_DEPLOYMENTS = sorted(str(p.relative_to(REPO)) for p in (REPO / "testing" / "deployments").glob("*.yaml"))
+BROWSER_FILES = ["test_every_app_features_starts", "test_shiny_deployment_branding"]
+
+
+@pytest.mark.parametrize("deployment", ALL_DEPLOYMENTS)
+def test_the_copy_keeps_every_other_relative_path_valid_and_only_user_data_is_not_shared(deployment, tmp_path):
+    """The copy lives outside the repository, so a relative path in it is read from the app's working directory (the repository): every path of the file other than
+    `user_data` must exist there, and `user_data` must be a fresh folder (not the shipped, shared one)."""
+    shipped = yaml.safe_load((REPO / deployment).read_text())
+    staged = yaml.safe_load(Path(with_fresh_user_data(deployment, tmp_path)).read_text())
+    assert tmp_path in Path(staged["locations"]["user_data"]).parents
+    for key, value in staged["locations"].items():
+        if key != "user_data":
+            assert (REPO / value).exists(), (deployment, key, value)
+    branding = staged.get("branding", {})
+    for key in ("theme_css",):
+        if branding.get(key):
+            assert (REPO / branding[key]).is_file(), (deployment, key)
+    if branding.get("banner", {}).get("logo_url"):
+        assert (REPO / branding["banner"]["logo_url"]).is_file(), deployment
+    assert shipped["locations"]["user_data"] != staged["locations"]["user_data"]
+
+
+@pytest.mark.parametrize("name", BROWSER_FILES)
+def test_the_deployment_a_browser_file_hands_to_the_app_is_a_fresh_copy(name):
+    """Not a grep: the module is parsed and every value given to SPARMVET_DEPLOYMENT is a call of the helper (a shipped path handed over as it is would share user_data)."""
+    import ast
+    tree = ast.parse((REPO / "app" / "tests" / f"{name}.py").read_text())
+    values = [kw.value for n in ast.walk(tree) if isinstance(n, ast.Call) for kw in n.keywords if kw.arg == "SPARMVET_DEPLOYMENT"]
+    assert values, f"{name} no longer sets SPARMVET_DEPLOYMENT: the guard does not look at anything"
+    for v in values:
+        assert isinstance(v, ast.Call) and getattr(v.func, "id", "") == "with_fresh_user_data", ast.unparse(v)
+
+
+def test_the_gallery_file_builds_its_deployment_from_the_helper_copy():
+    """`test_shiny_gallery_left_out` rewrites only the gallery line of the helper's copy and hands that file over (so it is not a direct call in its keyword)."""
+    source = (REPO / "app" / "tests" / "test_shiny_gallery_left_out.py").read_text()
+    assert 'with_fresh_user_data("testing/deployments/local.yaml"' in source
+    assert "SPARMVET_DEPLOYMENT=str(dep_file)" in source and "dep_file.write_text(deployment)" in source

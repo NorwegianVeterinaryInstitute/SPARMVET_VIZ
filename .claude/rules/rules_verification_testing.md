@@ -140,7 +140,7 @@ old `AquaSynthesizer` API (covered by `libs/id_reconciliation/tests`, `test_synt
 
 **The list of browser test files is decided by one script, never by hand** (2026-11-26: three builders guessed it differently and their headless totals differed by dozens of tests). `assets/scripts/list_browser_tests.py` reads every `test_*.py` with `ast` and calls a file a browser file when a test or fixture of it takes `page`, `shiny_app`, `browser` or `context`, when it imports `playwright` or calls `create_app_fixture`, or when it uses a helper (one level: `browser_view`, `gate_stage`, `conftest`, another test file) that does. `--browser` prints the browser files, `--headless-ignores` prints the `--ignore=` arguments; the counts go to standard error. `app/tests/test_list_browser_tests.py` tests the rules.
 
-Headless baseline (everything but the browser tests; `-n 4` at most, and only while the 1-minute load is below 10):
+Headless baseline (everything but the browser tests; `-n 4` at most, and only while the 1-minute load is below 10). Before a heavy run, look ONCE for a real run: `pgrep -af "python.*-m pytest"` and ignore your own shell; never wait in a loop on `pgrep -f pytest`, which matches its own command line and never ends (2026-12-03); if a heavy run is going, wait with a bounded loop (at most 30 minutes), then run anyway and say so in the report.
 
 ```bash
 PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests \

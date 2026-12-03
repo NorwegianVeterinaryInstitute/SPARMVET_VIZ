@@ -14,7 +14,18 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-No blocking item today.
+**72. The check of the decision ledger fails again: move its starting point? (blocks a clean test run before the demo)**
+
+- What happened: today the scribes wrote four ledger lines that break the ledger's format. D-1031, D-1033 and D-1036 had a mixed "taken by" or status field, and D-1034 missed its last field. The ledger test then fails on dev. The lines are corrected in the file now.
+- Why it still fails: the test also walks the git history and refuses any change to a line once it is committed. The old, broken versions stay in history, so the test still fails.
+- This happened once before. You chose then (D-0922, option a) to start the history walk after the broken commits, with a note in the test. History is not rewritten.
+- Options:
+  - a. The same as last time: the walk starts at the commit that holds the corrected lines, with a note in the test.
+  - b. Rewrite git history. Not recommended: dev is shared by several worktrees.
+- Recommendation: a.
+- What we change so that it does not happen again (no decision needed, it is our own process): the coordinator commits a ledger change only after the ledger test has passed on it.
+
+@eve:
 
 
 

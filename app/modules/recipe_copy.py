@@ -28,7 +28,7 @@ app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/bundle_impor
 If deleted: a session cannot keep its template, and every view runs the template file on disk.
 
 # @deps
-# provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:TemplateUnreadable, function:import_template, function:keep, function:read_kept, function:run_on, function:clean_copies, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of, constant:COPIES_FOLDER_KEY
+# provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:keep, function:read_kept, function:run_on, function:clean_copies, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of, constant:COPIES_FOLDER_KEY
 # consumes: app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/data_store.py (put_bytes, path_of, sha256_of, RECIPE_SUFFIX), app/modules/cache_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record, imported_without, now_iso), app/modules/error_notice.py (notice)
 # consumed_by: app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/bundle_importer.py, app/src/bootloader.py, app/tests/test_session_flat_copy.py
 # doc: .claude/design/session_workspace.md (W2), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960)
@@ -60,6 +60,10 @@ class CopyError(ValueError):
 
 class TemplateUnreadable(CopyError):
     """The TEMPLATE cannot be read now (a missing include, a YAML error), before any copy exists: the fault is the template's, not a session's, so the remedy is to fix the template."""
+
+
+class SessionOtherVersion(CopyError):
+    """The stored session of this template on this data was made with another app, polars or plotnine version (W8; D-0961): HOME runs nothing for it; the user deletes it (D-0962)."""
 
 
 class SeveralSessions(CopyError):
@@ -233,6 +237,9 @@ class CopyOpener:
             except DuplicateSessions as exc:
                 raise SeveralSessions(str(exc)) from exc
         if register is not None:
+            refusal = sm.version_refusal_of(register)
+            if refusal:
+                raise SessionOtherVersion(refusal)
             record = sr.copy_record(register)
             copy = read_kept(sm.store_root, record, sr.imported_without(register))
             return run_on(self.copies_root, copy, record, register["session_id"])

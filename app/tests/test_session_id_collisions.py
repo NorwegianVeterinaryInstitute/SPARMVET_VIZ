@@ -22,6 +22,7 @@ from shiny import reactive
 
 from pathlib import Path
 
+from app.modules import app_versions as av
 from app.tests.register_seed import data_files, write_register
 from app.modules.session_manager import (SESSION_FORMAT_VERSION, SessionImportRefused, SessionManager, make_audit_step, session_id_collisions,
                                          session_input_id_part, session_input_id_parts)
@@ -142,8 +143,8 @@ def test_the_panel_without_a_collision_has_no_notice(tmp_path, monkeypatch):
 
 def test_a_zip_whose_t3_file_holds_another_key_is_refused_and_nothing_is_written(tmp_path):
     sm = SessionManager(tmp_path / "user")
-    members = [(f"{KEY_A}/session.json", json.dumps({"session_id": KEY_A, "data_analysis_recipe_id": "t", "schema_version": SESSION_FORMAT_VERSION})),
-               (f"{KEY_A}/audit_20261118T000000.json", json.dumps({"session_id": KEY_B, "schema_version": SESSION_FORMAT_VERSION}))]
+    members = [(f"{KEY_A}/session.json", json.dumps({"session_id": KEY_A, "data_analysis_recipe_id": "t", "schema_version": SESSION_FORMAT_VERSION, "versions": av.current_versions()})),
+               (f"{KEY_A}/audit_20261118T000000.json", json.dumps({"session_id": KEY_B, "schema_version": SESSION_FORMAT_VERSION, "versions": av.current_versions()}))]
     before = _tree(sm.root) if sm.root.exists() else []
     with pytest.raises(SessionImportRefused) as err:
         sm.import_session_zip(_zip_of(members), limits=BIG)

@@ -783,14 +783,12 @@ def define_session_server(input, output, session, *,
             return
 
         # W1 (D-0956, D-0961, D-0962): a session made with another app, polars or plotnine version is refused, nothing applied; the user deletes it (no conversion). The commit is never compared.
-        # A session with no versions recorded (made before W1) is restored with one warning (PROVISIONAL, open point for Eve).
+        # A session with no versions recorded (made before W1) is refused the same way (W8, question 66 option b).
         version_refusal = session_version_refusal(ghost, t3_ghosts[0] if t3_ghosts else None)
         if version_refusal:
             _record_restore(session_id, "refused", "refused: the session was made with another app, polars or plotnine version (nothing was applied)")
             _notify("❌ " + version_refusal, type="error", duration=25)
             return
-        if not ((t3_ghosts[0].get("versions") if t3_ghosts else None) or ghost.get("versions")):
-            _notify("⚠️ This session does not record the software versions it was made with (it was made before the app recorded them), so they could not be compared with this app.", type="warning", duration=12)
 
         # S5: a copy the app kept of the session's DATA that is gone or changed is refused first, naming the file (D-0744); the copy of the template is checked after it.
         if orchestrator is not None and _open_recipe_id():

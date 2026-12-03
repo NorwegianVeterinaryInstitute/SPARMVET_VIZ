@@ -61,16 +61,31 @@ def test_the_recipes_own_file_is_accepted_and_a_file_with_slug_headers_is_refuse
         assert "Did you mean" not in error.inner_text()
         assert OWN_FILE.read_bytes() == original
 
-        # the recipe's own file: accepted, KEPT as a copy in the app's store; the recipe's file is not written (S5)
+        # the recipe's own file is what the session reads now: refused as identical metadata (D-1020), nothing written, no notice of an import
         _assign_and_apply(page, OWN_FILE)
+        error = page.locator(".spv-import-error")
+        expect(error).to_contain_text("already uploaded and in use", timeout=30_000)
+        expect(error).to_contain_text("Nothing was changed")
+        assert OWN_FILE.read_bytes() == original
+
+        # a metadata file whose content differs (same headers and ids, one Country changed): accepted, KEPT as a copy in the app's store; the recipe's file is not written (S5)
+        changed = tmp_path / "metadata_one_country_changed.tsv"
+        lines = original.decode().split("\n")
+        first = lines[1].split("\t")
+        first[3] = "Sweden" if first[3] != "Sweden" else "Norway"
+        lines[1] = "\t".join(first)
+        changed.write_text("\n".join(lines))
+        assert changed.read_bytes() != original
+        _assign_and_apply(page, changed)
         expect(page.locator("body")).to_contain_text("1 file(s) imported and kept by the app", timeout=60_000)
         expect(page.locator("body")).to_contain_text("your own files were not changed")
         _wait_shiny(page, 60_000)
         assert OWN_FILE.read_bytes() == original
         import hashlib
         from app.src.bootloader import bootloader
-        sha = hashlib.sha256(original).hexdigest()
+        kept = changed.read_bytes()
+        sha = hashlib.sha256(kept).hexdigest()
         copy = bootloader.get_app_folder("data_hashed") / sha[:2] / f"{sha}.tsv"
-        assert copy.is_file() and copy.read_bytes() == original
+        assert copy.is_file() and copy.read_bytes() == kept
     finally:
         OWN_FILE.write_bytes(original)

@@ -65,6 +65,10 @@ def staged_deployment(deployment: str, layer_params: str, tmp_path: Path, recipe
     text = (REPO / deployment).read_text()
     text, n = re.subn(r'(?m)^(\s*data_analysis_recipes:\s*).*$', lambda m: f'{m.group(1)}"{recipes}/"', text)
     assert n == 1
+    # WHY: a session is the recipe on its data and keeps its own copy of the template (D-0999, W2): with the shared user_data
+    # folder the next scenario reopened the session of the one before and ran ITS copy, so the seed written here never arrived.
+    text, n = re.subn(r'(?m)^(\s*user_data:\s*).*$', lambda m: f'{m.group(1)}"{tmp_path / "user"}/"', text)
+    assert n == 1
     staged = tmp_path / "deployment.yaml"
     staged.write_text(text)
     return str(staged)

@@ -52,6 +52,15 @@ Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 an
 
 
 
+**Item 74. W4a, the session as its own folder: the old logs, and two choices of the builder (not blocking).**
+
+- What it is. W4a is built and in review. Each session is now one folder. It holds the register, the saves of the audit, its copy of the template (one file named by the template id) and its own copy of every data file. The shared store of the app is gone (your decision D-1034). At the merge an agent deletes the earlier sessions (your decision D-1024): every session folder, and the old store folders `data_hashed/` and `recipe_copies/`, in each app folder (yours in `USER_DIRECTORY/` and the test ones under `tmp/`). You will get the list of what was deleted.
+  1. The logs of the deleted sessions. Each session also has an audit log (`logs/audit_logs/<session id>.audit_log.jsonl`) and an id log (`logs/id_logs/<session id>...`). D-1024 does not name them. When you delete a session in the Session panel, the app already deletes its audit log too, and the confirmation says so; the exports already made keep their copy. Options: a. delete them with the sessions, as the panel does; b. keep them. Recommendation: a. Until you answer, the agent leaves the logs in place.
+  2. A waiting folder. An upload and the template copy exist a moment before the session's register is written. They wait in a folder per open page (`SPARMVET-VIZ_APP/session_intake/<page>/`). It is emptied when the page closes and when the app starts. Recommendation: keep.
+  3. A session zip that lacks one of its copies is refused as a whole, with one plain line; nothing is imported. Recommendation: keep.
+
+@eve:
+
 ## 4. GALLERY, not blocking
 
 

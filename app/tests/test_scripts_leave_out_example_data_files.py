@@ -73,17 +73,30 @@ def test_the_config_vocabulary_migration_does_not_rewrite_an_example_data_file(f
     assert ".data.yaml" not in capsys.readouterr().out and _untouched(folder)
 
 
-def test_the_recipe_format_migration_does_not_read_an_example_data_file(folder, capsys):
+def test_the_recipe_format_migration_does_not_read_an_example_data_file(folder, monkeypatch):
+    """The migrations of the format accept the file only when it looks like a recipe, and a data file passes their reading without a change today, so the path each migration is handed is
+    recorded (the migrations themselves are the collaborators of the script and are replaced by a recorder)."""
     module = _load("assets/scripts/migrate_recipe_format.py")
+    seen: list[str] = []
+
+    def recorder(path, **_kwargs):
+        seen.append(Path(path).name)
+        return SimpleNamespace(lines=[], changed_files=[])
+
+    monkeypatch.setattr(module, "migrate_recipe_file", recorder)
+    monkeypatch.setattr(module, "migrate_contracts", recorder)
+    monkeypatch.setattr(module, "migrate_strict_form", recorder)
     for run in ("A", "C", "D"):
-        module.main([str(folder.base), "--run", run, "--apply"])
-    assert ".data.yaml" not in capsys.readouterr().out and _untouched(folder)
+        module.main([str(folder.base), "--run", run])
+    assert f"{TEMPLATE}.yaml" in seen and not any(name.endswith(".data.yaml") for name in seen) and _untouched(folder)
 
 
-def test_the_missing_values_declaration_does_not_read_an_example_data_file(folder, capsys):
+def test_the_missing_values_declaration_does_not_read_an_example_data_file(folder, monkeypatch):
     module = _load("assets/scripts/declare_missing_values.py")
-    module.main([str(folder.base), "--root", str(folder.root), "--apply"])
-    assert ".data.yaml" not in capsys.readouterr().out and _untouched(folder)
+    seen: list[str] = []
+    monkeypatch.setattr(module, "declare", lambda files, root, apply=False: seen.extend(Path(f).name for f in files) or [])
+    module.main([str(folder.base), "--root", str(folder.root)])
+    assert f"{TEMPLATE}.yaml" in seen and not any(name.endswith(".data.yaml") for name in seen) and _untouched(folder)
 
 
 def test_the_engine_keys_migration_does_not_report_or_rewrite_an_example_data_file(folder):

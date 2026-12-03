@@ -23,6 +23,7 @@ from shiny.types import SilentException
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
 from app.modules import recipe_copy
+from app.modules import template_notice
 from app.modules import session_register as sr
 from app.modules.audit_log_use import record_restored
 from app.modules.error_notice import issue_entry, notice
@@ -632,6 +633,87 @@ def define_session_server(input, output, session, *,
             _tell_copies_not_deleted(removed.failed)
             _tell_copies_kept(removed.unreadable)
             _forget_deleted_copies(removed.deleted)
+
+    # W7 (D-0954, D-1028; PROVISIONAL words): "Start a new session on the new template", the second button of the notice of a changed template (`template_notice_handlers.py`). A session of this template
+    # on these data exists (it is the one the view is on, D-0999), so the app first asks to delete it, naming its audit steps; only the yes deletes it and starts the new one on the template as it is
+    # now. Cancel (or closing the question) changes nothing. The logic is `template_notice.start_new_session`; this is the wiring of the question, the tidying a deletion needs, and the view.
+    _new_session_asked: dict[str, str] = {}
+    _new_session_clicks = {"n": 0}
+
+    def _open_recipe_id():
+        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+
+    @reactive.Effect
+    def _ask_new_session_on_template():
+        if session_manager is None or orchestrator is None or safe_input is None:
+            return
+        clicks = int(safe_input(input, template_notice.NEW_SESSION_BUTTON, 0) or 0)
+        previous, _new_session_clicks["n"] = _new_session_clicks["n"], clicks      # a button drawn again sends 0 and starts over (`_is_new_click`)
+        if clicks <= previous:
+            return
+        with reactive.isolate():
+            recipe_id = _open_recipe_id()
+            try:
+                run = orchestrator.recipe_run(recipe_id) if recipe_id else None
+            except Exception:      # noqa: BLE001 - a session whose copy cannot be used: the theater says why
+                run = None
+            if run is None or not run.session_id:
+                _notify("There is no session of this template on these data to replace, so nothing was asked.", type="warning", duration=8)
+                return
+            sk = run.session_id
+            _new_session_asked.update(sk=sk, recipe=recipe_id)
+            question = template_notice.new_session_question(session_manager, sk)
+            try:
+                copies = session_manager.stored_files_only_of([sk])
+            except Exception:      # noqa: BLE001 - the list is information; the deletion reads the references again
+                copies = []
+            lines = template_notice.question_lines(question)
+            ui.modal_show(ui.modal(
+                ui.p(lines[0], id="template_new_session_question"),
+                ui.p(lines[1]),
+                ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),
+                _copies_block(copies, "only this session used them"),
+                title="Start a new session on the new template?",
+                easy_close=True,
+                footer=ui.TagList(
+                    ui.modal_button("Cancel"),
+                    ui.input_action_button("session_delete_for_new_template", "Delete the old session and start the new one", class_="btn btn-sm"),
+                ),
+            ))
+
+    @reactive.Effect
+    @reactive.event(input.session_delete_for_new_template)
+    def _start_new_session_on_template():
+        sk, recipe_id = _new_session_asked.pop("sk", None), _new_session_asked.pop("recipe", None)
+        ui.modal_remove()
+        if session_manager is None or orchestrator is None or home_state is None or sk is None or not recipe_id:
+            return
+        try:
+            started = template_notice.start_new_session(session_manager, orchestrator, sk, recipe_id, template_notice.template_file(orchestrator, recipe_id), bootloader.copy_gate)
+        except template_notice.NewSessionRefused as exc:
+            _notify(f"No new session was started and nothing was deleted: {exc}.", type="warning", duration=12)
+            return
+        except Exception as exc:      # noqa: BLE001 - the deletion may be partly done: say what is known, never silent
+            _session_list_version.set(_session_list_version.get() + 1)
+            _forget_runs_of([sk])
+            _notify(notice(f"The old session {sk[:24]} could not be deleted, so no new session was started (part of it may be gone: look at the Session Management panel)",
+                           "close any program that uses the session folder, check that it can be written and choose again", exc), type="error", duration=12)
+            return
+        # the view holds the deleted session's steps in memory: they went with the session (the user said so in the question), so they are not "set aside for later" either
+        state = home_state.get()
+        if state.get("session_id") == sk:
+            home_state.set({**state, "session_id": "", "audit_pipeline": [], "audit_saves_count": 0, "t3_plot_overrides": {}, "t3_ghost_file": None, "t3_ghost_saved_at": None})
+        _session_list_version.set(_session_list_version.get() + 1)
+        if recipe_run_version is not None:
+            recipe_run_version.set(recipe_run_version.get() + 1)
+        if started.data_changed and data_refresh_trigger is not None:
+            data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+        _notify(f"The old session {sk[:24]} was deleted. A new session starts on the template as it is now, with no audit steps.", type="message", duration=8)
+        if started.removed is not None:
+            _tell_copies_not_deleted(started.removed.failed)
+            _tell_copies_kept(started.removed.unreadable)
+        if started.data_changed:
+            _notify(f"This view read data of the deleted session ({', '.join(started.data_changed)}): it reads the recipe's own data again.", type="warning", duration=10)
 
     # HOM-54: confirm-before-destroy, same ui.modal/modal_button/modal_show/modal_remove
     # pattern as the propagation modal in filter_and_audit_handlers.py.

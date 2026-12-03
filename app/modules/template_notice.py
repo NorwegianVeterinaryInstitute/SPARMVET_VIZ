@@ -1,0 +1,259 @@
+"""The notice that a template changed, and what its two buttons do (slice W7 of `.claude/design/session_workspace.md`; D-0954, D-0958, D-0979, D-0999, D-1028, D-1029).
+
+What the HOME user needs: a session works on its own copy of its template (W2). When the template file is edited later, the session does not change, and the user is TOLD, once, with the
+choice the owner decided: "Keep my copy" (the session goes on as it is) or "Start a new session on the new template" (the old session is deleted first, the new one starts from the template as
+it is now, with no audit steps). There is no update button (D-0958).
+
+How it works:
+- `check` flattens the template now (the same one-file writer as the session's copy, `recipe_copy.import_template`) and compares its CONTENT HASH with the copy the view runs (D-0979). Equal:
+  nothing is said. Different: a `TemplateNotice` with the template's name, the day it changed, which top-level parts differ (read from the two flat recipes) and whether the template still
+  passes its gate (ADR-107; the gate is handed in, `Bootloader.copy_gate`). A template that does not pass its gate, or cannot be read, still gets the notice, with "Keep my copy" only
+  (`can_start_new` is False).
+- "Keep my copy" (`keep_my_copy`) writes ONE event into the session's register (`template_kept`, naming the template it was kept against): nothing else of the session changes. The notice is
+  not shown again until the template changes again, because the event is compared with the template as it is now (`kept_key`); no second place holds the answer.
+- "Start a new session" (D-1028, the owner's development rule): `new_session_question` says what the old session holds (its audit steps: how many and where they are written) so that the
+  question can name them; only after a yes `start_new_session` deletes the old session, makes the view forget its run, and gives back the run of the template as it is now. The register of the
+  new session is written by HOME's sync (the same path as any new session, D-1006). A session of this template on these data is always the one the view is on (D-0999), so this is the rule's case.
+  Cancel never reaches this module. Versioning of templates (D-1029) is built after the demo and is not here.
+
+PROVISIONAL (the builder's, the owner has not seen them): every sentence; that the day is the modification time of the template's files; that the difference is the list of top-level parts;
+the name and fields of the event `template_kept`; that a template that cannot be read is "kept" against a key made from its problems.
+
+Pure: no Shiny. Consumed by: app/handlers/template_notice_handlers.py (the notice, Keep), app/handlers/session_handlers.py (the question and the new session).
+If deleted: a session cannot be told that its template changed.
+
+# @deps
+# provides: class:TemplateNotice, class:NewSessionQuestion, class:NewSession, exception:NewSessionRefused, function:check, function:template_file, function:differing_parts, function:changed_on, function:kept_key, function:keep_my_copy, function:new_session_question, function:start_new_session, function:notice_lines, function:question_lines
+# consumes: app/modules/recipe_copy.py (import_template, template_files, FlatCopy, CopyError), app/modules/session_register.py (EVENT_TEMPLATE_KEPT, add_event via the session manager), app/modules/audit_places.py (place_words), app/modules/timestamps.py
+# consumed_by: app/handlers/template_notice_handlers.py, app/handlers/session_handlers.py, app/tests/test_template_notice.py
+# doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999, D-1028, D-1029)
+# @end_deps
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Callable, Iterable, Mapping, Sequence
+
+
+from app.modules import recipe_copy as rc
+from app.modules import session_register as sr
+from app.modules.audit_places import place_words
+
+KEEP_BUTTON = "template_keep"                    # the ids of the two buttons of the notice (the handler draws them, the session handler listens to the second)
+NEW_SESSION_BUTTON = "template_new_session"
+
+# What the top-level parts of a recipe are called for a person (PROVISIONAL); a part not in the list is shown by its key.
+_PART_WORDS = {
+    "info": "the recipe's info",
+    "data_schemas": "the data tables",
+    "metadata_schema": "the metadata table",
+    "additional_datasets_schemas": "the look-up tables",
+    "joins": "the joined tables",
+    "analysis_groups": "the groups and plots",
+    "plot_defaults": "the plot defaults",
+    "data_engine": "the data engine",
+    "plot_engine": "the plot engine",
+}
+
+
+class NewSessionRefused(RuntimeError):
+    """"Start a new session" cannot go on; the message is the plain reason and nothing was changed."""
+
+
+@dataclass(frozen=True)
+class TemplateNotice:
+    """What HOME tells the user about a template that changed since the session took its copy."""
+    recipe_id: str
+    label: str                       # the template's name as shown (its `info.ui_label`, else the id)
+    session_id: str
+    template_key: str                # what "Keep my copy" is recorded against: the content hash of the flat template, or "gate:<hash>" when it cannot be read
+    copy_content_sha256: str         # the session's copy
+    changed_on: str                  # "YYYY-MM-DD", or "" when the day is not known
+    parts: tuple                     # the top-level parts that differ, as (key, words)
+    problems: tuple                  # why the template does not pass its gate or cannot be read; empty when it does
+
+    @property
+    def can_start_new(self) -> bool:
+        """A new session can start only on a template that passes its gate (ADR-107); otherwise only "Keep my copy" is offered."""
+        return not self.problems
+
+
+def template_file(orchestrator, recipe_id: str) -> Path:
+    """The template on disk that the notice compares with the session's copy: the ONE place besides the opener of the copy that asks for it (`test_recipe_file_authority.py`)."""
+    return orchestrator.recipe_disk_file(recipe_id)
+
+
+def differing_parts(copy_raw: Mapping, template_raw: Mapping) -> list[tuple[str, str]]:
+    """The top-level parts of the two flat recipes that are not equal, in the template's order and then those only the copy has: `[(key, words)]`. Reads nothing else."""
+    keys = list(template_raw) + [k for k in copy_raw if k not in template_raw]
+    return [(str(k), _PART_WORDS.get(str(k), str(k))) for k in keys if copy_raw.get(k) != template_raw.get(k)]
+
+
+def changed_on(template_path: Path) -> str:
+    """The day the template changed: the latest modification time of the files it is made of (the file itself and every file it includes), as `YYYY-MM-DD` in local time; "" when no file can be
+    read. PROVISIONAL: nothing in the app records when it first saw the change (it does not watch the files), so this is when the files were last written."""
+    files: Iterable = [template_path]
+    try:
+        files = rc.template_files(template_path) or files
+    except rc.CopyError:      # a template that cannot be loaded still has its own file
+        pass
+    stamps = []
+    for f in files:
+        try:
+            stamps.append(os.stat(f).st_mtime)
+        except OSError:
+            continue
+    return datetime.fromtimestamp(max(stamps)).astimezone().isoformat(timespec="seconds")[:10] if stamps else ""
+
+
+def kept_key(register: Mapping | None) -> str | None:
+    """What the user last chose "Keep my copy" against (the key of the latest `template_kept` event of the register), or None."""
+    for event in reversed((register or {}).get("events") or []):
+        if isinstance(event, Mapping) and event.get("kind") == sr.EVENT_TEMPLATE_KEPT:
+            return event.get("template_key")
+    return None
+
+
+def check(run, template_path: Path, register: Mapping | None, gate: Callable[[str], Sequence[str]]) -> TemplateNotice | None:
+    """The notice for the session `run` belongs to, or None.
+
+    None when: the view has no run or the run has no session yet; the template flattened now has the same content hash as the session's copy (D-0979); or the user already chose "Keep my copy"
+    against this very template (`kept_key`). `gate(path)` gives the plain problems of the template's structure check (ADR-107), empty when it passes. Reads files, writes nothing."""
+    if run is None or not getattr(run, "session_id", ""):
+        return None
+    copy = rc.FlatCopy(recipe_id=run.recipe_id, text=run.text)
+    problems: list[str] = []
+    parts: list[tuple[str, str]] = []
+    label = run.label
+    try:
+        fresh = rc.import_template(template_path, run.recipe_id)
+    except rc.CopyError as exc:
+        fresh = None
+        problems = [str(exc)]
+    if fresh is not None:
+        if fresh.content_sha256 == run.content_sha256:
+            return None
+        key = fresh.content_sha256
+        template_raw = fresh.raw
+        info = template_raw.get("info") if isinstance(template_raw, dict) else None
+        label = str((info or {}).get("ui_label") or run.recipe_id) if isinstance(info, dict) else run.recipe_id
+        parts = differing_parts(copy.raw, template_raw)
+        try:
+            problems = [str(p) for p in gate(str(template_path))]
+        except Exception as exc:      # noqa: BLE001 - a check that raises refuses the template, as the gate does
+            problems = [f"the check of the template could not be made ({exc})"]
+    else:
+        # a template that cannot be read has no content hash: "kept" is recorded against the reasons and the bytes of its own file, so another edit of it brings the notice back
+        try:
+            written = Path(template_path).read_bytes()
+        except OSError:
+            written = b""
+        key = "gate:" + hashlib.sha256("\n".join(problems).encode("utf-8") + b"\0" + written).hexdigest()
+    if kept_key(register) == key:
+        return None
+    return TemplateNotice(recipe_id=run.recipe_id, label=label, session_id=run.session_id, template_key=key, copy_content_sha256=run.content_sha256,
+                          changed_on=changed_on(template_path), parts=tuple(parts), problems=tuple(problems))
+
+
+def notice_lines(notice: TemplateNotice) -> list[str]:
+    """The plain sentences of the notice, one per line (PROVISIONAL words): the name, the day, the short difference, what the two buttons do, and the gate when it fails."""
+    day = notice.changed_on or "an unknown day"
+    lines = [f"The template '{notice.label}' has changed since this session took its copy (the template file was last changed on {day})."]
+    if notice.parts:
+        lines.append("Parts that differ: " + ", ".join(words if words == key else f"{words} ({key})" for key, words in notice.parts) + ".")
+    elif notice.can_start_new:
+        lines.append("No top-level part differs; the template is written differently from the copy.")
+    if notice.problems:
+        first = notice.problems[0]
+        more = f" (and {len(notice.problems) - 1} more)" if len(notice.problems) > 1 else ""
+        lines.append(f"The changed template no longer passes its checks, so a new session cannot start on it: {first}{more}")
+        lines.append("This session goes on with its own copy. 'Keep my copy' hides this notice until the template changes again.")
+    else:
+        lines.append("This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. "
+                     "'Start a new session on the new template' deletes this session first, and the new session starts without audit steps.")
+    return lines
+
+
+def keep_my_copy(session_manager, notice: TemplateNotice) -> dict | None:
+    """Record "Keep my copy": ONE event `template_kept` in the register of the session, nothing else of it changes. Idempotent: when the register already holds this choice against this template no
+    event is added (returns None). Raises what the register write raises (the caller says so, never silent); None too when the sessions folder cannot be written."""
+    if not getattr(session_manager, "writable", False):
+        return None
+    register = session_manager.read_register(notice.session_id)
+    if register is None or kept_key(register) == notice.template_key:
+        return None
+    return session_manager.add_event(notice.session_id, sr.EVENT_TEMPLATE_KEPT, template_key=notice.template_key, copy_content_sha256=notice.copy_content_sha256,
+                                     detail=f"kept the session's own copy of the template; the template had changed (key {notice.template_key[:12]})")
+
+
+@dataclass(frozen=True)
+class NewSessionQuestion:
+    """What the question before "Start a new session" names: the session to delete and its audit steps (D-1028)."""
+    session_id: str
+    label: str
+    steps: int
+    where: tuple                     # (words of a place, number of steps there), in the order of first appearance
+
+
+def new_session_question(session_manager, session_id: str) -> NewSessionQuestion:
+    """What the old session holds, read from its newest save (every Add and every removal of a step writes a save, so it is the steps the session has). READ ONLY: nothing changes."""
+    label = ""
+    try:
+        label = (session_manager.get_session_label(session_id) or "").strip()
+    except Exception:      # noqa: BLE001 - information for the question; the deletion reads the register again
+        label = ""
+    steps: list = []
+    try:
+        saves, _skipped = session_manager.scan_t3_ghosts(session_id)
+        steps = list(saves[0]["audit_pipeline"]) if saves else []
+    except Exception:      # noqa: BLE001
+        steps = []
+    where: dict[str, int] = {}
+    for step in steps:
+        words = place_words(str(step.get("place") or "")) if step.get("place") else "an unknown place"
+        where[words] = where.get(words, 0) + 1
+    return NewSessionQuestion(session_id=session_id, label=label or session_id, steps=len(steps), where=tuple(where.items()))
+
+
+def question_lines(question: NewSessionQuestion) -> list[str]:
+    """The sentences of the question (PROVISIONAL words): the session, its audit steps and where they are written, and what happens."""
+    if question.steps:
+        placed = "; ".join(f"{n} at {words}" for words, n in question.where)
+        steps = f"It holds {question.steps} audit step{'s' if question.steps != 1 else ''}: {placed}."
+    else:
+        steps = "It holds no audit step."
+    return [f"The app first deletes this session: {question.label}. It cannot be undone. {steps}",
+            "Then it starts a new session on the template as it is now, with no audit steps."]
+
+
+@dataclass(frozen=True)
+class NewSession:
+    """What `start_new_session` did: the deletion, the recipes whose data this view reads again, and the run of the template as it is now (the new session's register is written by HOME's sync)."""
+    removed: object                  # `session_manager.DeletedCopies`, or None when nothing could be deleted
+    data_changed: tuple              # the recipes that read a copy that was deleted with the session: they read their own data again
+    run: object                      # the `RecipeRun` of the template as it is now, with no session id yet
+
+
+def start_new_session(session_manager, orchestrator, session_id: str, recipe_id: str, template_path: Path, gate: Callable[[str], Sequence[str]]) -> NewSession:
+    """The YES of the question (D-1028): delete the old session, then give the view the template as it is now. Raises `NewSessionRefused`, with nothing changed, when the view is no longer on
+    this session, when the template does not pass its gate (only "Keep my copy" is offered then), or when the sessions folder cannot be written.
+
+    Order: (1) the checks; (2) the deletion of the session (its folder, its audit log, the copies only it used); (3) the view forgets the run on the deleted copy and the copies that went with it;
+    (4) the next read opens the template as it is now (`orchestrator.recipe_run`: no session of it on these data exists any more, so the opener imports it fresh). The audit steps of the old
+    session are not in the new one: they are gone with the old session."""
+    if not getattr(session_manager, "writable", False):
+        raise NewSessionRefused(session_manager.not_writable_text())
+    run = orchestrator.recipe_run(recipe_id)
+    if run is None or run.session_id != session_id:
+        raise NewSessionRefused("this view is no longer on that session, so nothing was deleted")
+    problems = list(gate(str(template_path)))
+    if problems:
+        raise NewSessionRefused(f"the changed template no longer passes its checks ({problems[0]}), so nothing was deleted; only 'Keep my copy' is possible")
+    removed = session_manager.delete_session(session_id)
+    orchestrator.forget_runs_of({session_id})
+    changed = orchestrator.forget_copies(removed.deleted) if removed is not None else []
+    return NewSession(removed=removed, data_changed=tuple(changed), run=orchestrator.recipe_run(recipe_id))

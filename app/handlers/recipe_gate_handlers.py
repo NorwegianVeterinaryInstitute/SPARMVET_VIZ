@@ -25,6 +25,15 @@ from app.modules.notification_utils import make_notifier
 from app.modules.pipeline_data import PIPELINE_REFUSED, refusal_text as _pipeline_refusal_text      # noqa: F401 - W6: a refused handoff of a pipeline's data; PIPELINE_REFUSED is read by its tests
 
 
+def unusable_heading(other):
+    """The heading HOME shows when the data of the open recipe is not usable; `other` is `DataStatus.other` (the problems that are not a file)."""
+    if any(o.startswith(TEMPLATE_PROBLEM) for o in other):
+        return "This data analysis recipe is not available: the template cannot be read"
+    if any(o.startswith(COPY_PROBLEM) for o in other):
+        return "This session cannot run: its copy of the template cannot be used"
+    return "This data analysis recipe has no usable data yet"
+
+
 def follow_gate(available, current, remembered, keep_empty=False):
     """What the recipe selector becomes when the gate changed: (choices, selected, switched).
 

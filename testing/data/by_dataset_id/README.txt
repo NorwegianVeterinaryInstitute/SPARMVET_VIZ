@@ -1,21 +1,22 @@
 Purpose
 -------
-This directory is a stored set of tables (named by table id), used exclusively to test
-the production connector path (data_lookup: by_dataset_id).
+This directory simulates the output of one pipeline run, used to test a pipeline
+deployment (testing/deployments/pipeline_test.yaml). Since slice W6 (2026-12-03;
+D-0974, D-0976, D-1007) the pipeline hands its data to the app with ONE file,
+pipeline_data.yaml (the form of a template's example-data file: recipe_id and, per
+table, the file). The deployment names it in its setting pipeline_data; the
+environment variable SPARMVET_PIPELINE_DATA overrides it for one run. HOME copies
+every listed file into a session with no question, all or none. Before W6 the app
+found these files by their name (data_lookup: by_dataset_id); no shipped deployment
+does that any more.
 
-In production, a pipeline (Galaxy, IRIDA) writes output files to a known location
-and the connector provides that location as raw_data_dir. The ingestor discovers
-files by schema ID name — it does NOT use source.path entries from the data analysis recipe.
-
-This directory simulates "pipeline output landed here" by using clean filenames
-(schema ID as filename, no date suffix) so the ingestor finds each file by its exact name
-directly. The 1_test_data_ST22_dummy directory keeps the original timestamped
-filenames and source.path entries for development/data_analysis_recipe testing.
+The files keep their clean names (table id + .tsv); the names no longer matter to the
+app, only the paths that pipeline_data.yaml lists. The 1_test_data_ST22_dummy directory
+keeps the original timestamped files (same bytes) for the template's example data.
 
 Naming convention
 -----------------
-Files are named exactly as their schema ID in the data analysis recipe (+ .tsv), so that
-ingestor.find_file(schema_id) finds them by the exact name `<schema id>.tsv`:
+Files are named after their table id (+ .tsv); pipeline_data.yaml lists each of them:
 
   Summary.tsv              ← schema: Summary
   Summary_quality.tsv      ← schema: Summary_quality (copy of Summary.tsv)
@@ -24,20 +25,18 @@ ingestor.find_file(schema_id) finds them by the exact name `<schema id>.tsv`:
   Quast.tsv                ← schema: Quast
   Bracken.tsv              ← schema: Bracken
   ResFinder.tsv            ← schema: ResFinder
-  MLST.tsv                 ← schema: MLST  (the file is named after the dataset id: no fuzzy search)
+  MLST.tsv                 ← schema: MLST
   metadata_schema.tsv      ← schema: metadata_schema
   QA_year_types.tsv        ← schema: QA_year_types (copy of metadata_schema.tsv: a table of the recipe made from the metadata file, D-0610)
   QA_aggregated_no_key.tsv ← schema: QA_aggregated_no_key (copy of metadata_schema.tsv, same reason)
   PlasmidFinder.tsv        ← schema: PlasmidFinder (the plasmid tables of the demo recipe, 2026-11-29)
-  AMR_phenotype_reference.tsv ← the additional table AMR_phenotype_reference: a copy of config/references/amr_phenotypes/test_amr_categories_phenotype.tsv (the drug-category reference of the multi-resistance count; without it the recipe is not usable under data_lookup: by_dataset_id)
+  AMR_phenotype_reference.tsv ← the additional table AMR_phenotype_reference: a copy of config/references/amr_phenotypes/test_amr_categories_phenotype.tsv (the drug-category reference of the multi-resistance count)
 
-Schemas not represented (VirulenceFinder, APEC_STEC_virulence_genes) will fail
-gracefully with a warning — those schemas depend on external reference data not
-produced by the local pipeline.
+  VirulenceFinder.tsv, APEC_STEC_virulence_genes.tsv ← the virulence tables of the demo recipe
 
 Launch commands (see EVE_WORK/notes/cheatsheat.md)
 ---------------------------------------------------
-Used with pipeline_test.yaml (data_lookup: by_dataset_id, raw_data → this dir):
+Used with pipeline_test.yaml (pipeline_data: testing/data/by_dataset_id/pipeline_data.yaml):
 
   pipeline-static app features:
     SPARMVET_DEPLOYMENT=$ROOT/testing/deployments/pipeline_test.yaml \

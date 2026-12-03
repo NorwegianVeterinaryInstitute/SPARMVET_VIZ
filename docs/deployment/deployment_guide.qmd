@@ -134,6 +134,8 @@ Galaxy wraps interactive tools using an XML tool definition. For each pipeline, 
 
 The same Docker image is used for all pipelines. Only the `SPARMVET_DEPLOYMENT` value differs between wrappers.
 
+**How the pipeline hands its results (slice W6, built 2026-12-03; names PROVISIONAL; D-0974, D-0976, D-1007).** The pipeline writes ONE file in the form of a template's example-data file: the recipe it is for (`recipe_id`) and, per table, the data file (`path`, relative to the project root for now) with an optional `comment`. The deployment names that file in `pipeline_data`; the wrapper can name another file for one run with the environment variable `SPARMVET_PIPELINE_DATA`. When the app opens the recipe, it copies every listed file into a session with no question, records that the data was delivered by the pipeline (in the session and in every export), and reads nothing else: no `source.path` of a recipe, no file found by its table name. One listed file missing (or a table of the recipe not listed) and nothing is imported: the app names every reason. Where the file lives in a Galaxy job, and whether its paths may be absolute, is studied after the demo (D-0976). Reference: `docs/workflows/connector.qmd` (`pipeline_data`), example: `testing/deployments/pipeline_test.yaml`.
+
 **Result:** The scientist clicks "SPARMVET Visualizer" in their Galaxy history after a pipeline run, and the app opens pre-loaded with the correct data analysis recipe and their pipeline results — no manual configuration needed.
 
 ## 3.2 IRIDA
@@ -216,7 +218,7 @@ Every deployment defines the same four locations. All paths are relative to `pro
 
 | Key | Purpose | Typical subdirectory |
 |---|---|---|
-| `raw_data` | Raw input files (TSV, Excel, VCF) before ingestion | `inputs/` |
+| `raw_data` | Raw input files (TSV, Excel, VCF) before ingestion. A pipeline deployment does not find data here by name: it names its files in its `pipeline_data` file (section 3.1) | `inputs/` |
 | `data_analysis_recipes` | Pipeline YAML data analysis recipes and wrangling steps | `data_analysis_recipes/` |
 | `user_data` | The user's place. The app builds ONE folder in it, `SPARMVET-VIZ_APP` (sessions, stored tables, logs, imports) and writes nothing else | `sessions/` |
 | `gallery` | Pre-rendered gallery examples and YAML example clones | `gallery/` |

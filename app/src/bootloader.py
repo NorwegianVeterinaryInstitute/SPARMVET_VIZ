@@ -41,6 +41,7 @@ from app.modules.cache_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STO
 from utils.path_expansion import expand_deployment_paths
 from app.modules.app_root import AppRootError, app_folder, app_root, build_app_root
 from app.modules.recipe_start import NO_RECIPE_PROMPT, initial_recipe
+from app.modules.pipeline_data import PIPELINE_DATA_KEY, resolve_pipeline_data
 from app.modules.renamed_keys import (
     renamed_app_features_key_errors,
     renamed_deployment_key_errors,
@@ -136,6 +137,11 @@ class Bootloader:
         self.default_data_analysis_recipe: str | None = self.deployment_config.get("default_data_analysis_recipe")
         self.default_app_features: str | None = self.deployment_config.get("default_app_features")
         self.data_lookup: str = self.deployment_config.get("data_lookup", "data_analysis_recipe_paths")
+        # W6 (D-0974, D-0976, D-1007): the file a pipeline writes to hand its data to the app: the deployment's `pipeline_data`, which SPARMVET_PIPELINE_DATA overrides for one run.
+        # None: not a pipeline run. Checked in `_validate_deployment`; read by every view's orchestrator (`server.py`).
+        _pipeline = resolve_pipeline_data(self.deployment_config, os.environ)
+        self.pipeline_data: Path | None = _pipeline.path
+        self.pipeline_data_source: str = _pipeline.source
         self.deployment_type: str = self.deployment_config.get("deployment_type", "filesystem")
 
         # Connector lifecycle (ADR-048 §5, Option B):
@@ -381,6 +387,26 @@ class Bootloader:
     def _validate_deployment(self) -> None:
         """Exit with DeploymentError if required location keys are missing from resolved paths."""
         errors = []
+        _setting = self.deployment_config.get(PIPELINE_DATA_KEY)
+        if _setting is not None and not (isinstance(_setting, str) and _setting.strip()):
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=f"{PIPELINE_DATA_KEY} must be the path of the pipeline's data file, not {_setting!r}.",
+                location=f"{PIPELINE_DATA_KEY} in {self.deployment_path}",
+                fix=f"Write {PIPELINE_DATA_KEY}: \"<path of the file the pipeline writes>\", or delete the key (no pipeline hands data to this deployment).",
+                who="operator",
+                reference="D-1007",
+            ))
+        if self.pipeline_data is not None and self.data_lookup == "by_dataset_id":
+            # W6: the pipeline's data file replaces the lookup by table name; both at once would leave two ways of finding a file (PROVISIONAL, the builder's)
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=f"This deployment names a pipeline data file ({self.pipeline_data_source}) and also data_lookup: by_dataset_id; a recipe's data comes one way only.",
+                location=f"data_lookup in {self.deployment_path}",
+                fix="Delete data_lookup: by_dataset_id: the pipeline data file lists the file of every table.",
+                who="operator",
+                reference="D-1007",
+            ))
         if self.data_lookup not in ("data_analysis_recipe_paths", "by_dataset_id"):
             errors.append(DeploymentError(
                 component="Bootloader",

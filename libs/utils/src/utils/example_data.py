@@ -22,7 +22,7 @@ not have, a path that fails its check, or a file that is not there is named and 
 # @deps
 # provides: constant:EXAMPLE_DATA_SUFFIX, function:example_data_file_of, function:is_example_data_file, class:ExampleEntry, class:ExampleData, function:read_example_data, function:example_data_text
 # consumes: libs/utils/src/utils/recipe_paths.py (shape_problems, containment_problems)
-# consumed_by: app/modules/orchestrator.py, app/modules/example_data_use.py, app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes), app/src/bootloader.py, assets/scripts/make_example_data_files.py, assets/scripts/check_recipe_ids.py
+# consumed_by: app/modules/orchestrator.py, app/modules/example_data_use.py, app/modules/pipeline_data.py (W6, the same kind of file), app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes), app/src/bootloader.py, assets/scripts/make_example_data_files.py, assets/scripts/check_recipe_ids.py
 # doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0967, D-0966)
 # @end_deps
 """
@@ -86,11 +86,12 @@ def _plain(value) -> str:
 
 
 def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[Iterable[str]] = None, *, base: Union[str, Path] = ".",
-                      roots: Optional[Iterable[Union[str, Path]]] = None) -> ExampleData:
+                      roots: Optional[Iterable[Union[str, Path]]] = None, what: str = "example-data file", none_offered: str = "no example data is offered") -> ExampleData:
     """Read the example-data file `file` of the template `recipe_id`. `tables`: the tables of the template (data, metadata, additional), so that a listed table the template
     does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder the paths are relative to (the project root, as for a
     recipe's `source.path`). `roots`: PA02, the folders the deployment allows (None: no containment asked). Never raises for the content of the file: every problem is a
-    plain sentence (PROVISIONAL words)."""
+    plain sentence (PROVISIONAL words). `what` and `none_offered` name the file and what follows from a problem of the whole file in those sentences: a pipeline's handoff (W6,
+    D-0976) is the same kind of file, read here with its own words ("pipeline data file", "nothing is imported")."""
     file = Path(file)
     wanted = list(tables) if tables is not None else None
     if not file.is_file():
@@ -100,19 +101,19 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
         raw = yaml.safe_load(file.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
         return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
-                           problems=(f"The example-data file {name} cannot be read ({type(exc).__name__}: {exc}); no example data is offered.",))
+                           problems=(f"The {what} {name} cannot be read ({type(exc).__name__}: {exc}); {none_offered}.",))
     if not isinstance(raw, dict):
         return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
-                           problems=(f"The example-data file {name} does not hold a mapping with recipe_id and tables; no example data is offered.",))
+                           problems=(f"The {what} {name} does not hold a mapping with recipe_id and tables; {none_offered}.",))
     named = _plain(raw.get("recipe_id"))
     if named != recipe_id:
         # D-0967: paired by the id, never by the file name alone
         return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
-                           problems=(f"The example-data file {name} is for the template '{named or 'not named'}', not '{recipe_id}' (its recipe_id); no example data is offered.",))
+                           problems=(f"The {what} {name} is for the template '{named or 'not named'}', not '{recipe_id}' (its recipe_id); {none_offered}.",))
     listed = raw.get("tables")
     if not isinstance(listed, dict):
         return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
-                           problems=(f"The example-data file {name} has no 'tables' mapping (table: path); no example data is offered.",))
+                           problems=(f"The {what} {name} has no 'tables' mapping (table: path); {none_offered}.",))
     problems: list[str] = []
     entries: dict[str, ExampleEntry] = {}
     order = (wanted or []) + [t for t in listed if wanted is None or t not in wanted]
@@ -123,7 +124,7 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
         text = _plain(spec.get("path")) if isinstance(spec, dict) else _plain(spec)
         comment = _plain(spec.get("comment")) if isinstance(spec, dict) else ""
         if wanted is not None and table not in wanted:
-            problems.append(f"The example-data file {name} names the table '{table}', which the template does not have; it is not used.")
+            problems.append(f"The {what} {name} names the table '{table}', which the template does not have; it is not used.")
             continue
         shape = shape_problems(text)
         if shape:

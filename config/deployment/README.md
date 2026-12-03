@@ -16,7 +16,7 @@ config/deployment/
 testing/deployments/             ← the deployments of the demo and of the tests (not shipped in a production image)
 ├── local.yaml                   ← Dev fallback (resolution level 4)
 ├── retest.yaml                  ← the retest recipes (testing/recipes/retest/)
-├── pipeline_test.yaml           ← Headless CI deployment (data_lookup: by_dataset_id, data in testing/data/by_dataset_id/)
+├── pipeline_test.yaml           ← a pipeline hands its data: pipeline_data names testing/data/by_dataset_id/pipeline_data.yaml (W6; SPARMVET_PIPELINE_DATA overrides it)
 ├── 202612_demo_deployment.yaml  ← the owner's demo of December 2026 (no default recipe, no default data)
 └── demo-vetinst.yaml, demo-vetinst-figshare.yaml, web-demo.yaml
 ```

@@ -164,27 +164,42 @@ Startup print: `[Bootloader] Connector: FilesystemConnector — fetch_data()`
 
 ---
 
-# `data_lookup` — Deployment Field
+# `pipeline_data`: the data a pipeline hands to the app (slice W6)
 
-**Optional field** (2026-05-02, ADR-048 §12; renamed from `prefer_discovery` by ADR-091):
+**Optional field** (2026-12-03; D-0974, D-0976, D-1007, D-1022; the key and variable names are PROVISIONAL):
 
 ```yaml
-data_lookup: by_dataset_id    # data_analysis_recipe_paths (default, when absent) | by_dataset_id
+pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"   # the file the pipeline writes
 ```
 
-With `by_dataset_id`, the orchestrator (`materialize_tier1`) strips the `source` block from each data analysis recipe schema entry before passing it to the ingestor. The ingestor then falls back to filename discovery in `raw_data_dir`, finding `*{schema_id}*.tsv` files.
+A pipeline (for example a Galaxy run) hands its results to the app by writing ONE file of the same form as a template's example-data file:
 
-This mirrors production connector behaviour: in Galaxy and IRIDA, pipeline output is delivered to `raw_data_dir` by the pipeline. The ingestor discovers files by schema ID name.
+```yaml
+recipe_id: 1_test_data_ST22_dummy      # the data analysis template this data is for
+tables:
+  Summary:
+    path: ./results/Summary.tsv        # relative to the project root (PROVISIONAL), as an example-data file
+    comment: optional, where the file came from
+  metadata_schema:
+    path: ./results/metadata.tsv
+```
 
-**`source.path` in data analysis recipes is a development shortcut only.** It provides a concrete example data path so developers can run the data analysis recipe locally. In production, `source.path` is never used — data is always discovered in `raw_data_dir`. The field is ignored when `data_lookup: by_dataset_id`.
+The environment variable `SPARMVET_PIPELINE_DATA` overrides the setting for one run (a Galaxy wrapper can set it per run). When HOME opens the recipe the file is for, every listed file is **copied into the session** with no question, with the origin "pipeline" and the listed path recorded per table (register and export). The listed files are only read.
 
-**When to set `data_lookup: by_dataset_id`:**
+- **All or none.** The file is not there, it names another recipe, a listed file is missing or its path is refused, or a table of the recipe has no file in it: nothing is imported, and HOME names every reason where the plots would be. Write the missing files and reload the page.
+- **No hidden fallback.** In a deployment that names a pipeline data file, HOME reads every recipe only from its session: never from the recipe's `source.path` and never from a file named after a table in `raw_data`. The example data of a template is not offered there.
+- **One way only.** A deployment that names `pipeline_data` and also `data_lookup: by_dataset_id` does not start.
+- **Sessions.** A new page on the same pipeline run reads the session already made on exactly these files; a new run with other data is another session.
 
 | Deployment | Set? | Reason |
 |---|---|---|
-| `testing/deployments/pipeline_test.yaml` | Yes | Simulates production connector delivery for pipeline app features testing |
-| Galaxy / IRIDA production deployments | Yes | Pipeline delivers data to `raw_data_dir` |
-| `testing/deployments/local.yaml` (dev fallback) | No | Developers use `source.path` to point at arbitrary test data locations |
+| `testing/deployments/pipeline_test.yaml` | Yes | Simulates a pipeline that hands its data (`testing/data/by_dataset_id/pipeline_data.yaml`) |
+| Galaxy / IRIDA production deployments | Yes (to study after the demo, D-0976) | The pipeline writes the file; where it lives may change with the Galaxy study |
+| `testing/deployments/local.yaml` (dev fallback) | No | Developers choose a template and its example data, or upload their own files |
+
+## `data_lookup` (the old lookup by table name)
+
+`data_lookup: by_dataset_id` made the app find a table's file as `<table id>.tsv` in `raw_data`, ignoring the recipe's `source.path`. Since W6 no shipped deployment uses it (`pipeline_test.yaml` names a `pipeline_data` file instead); slice W5 removes it. The default `data_analysis_recipe_paths` is unchanged. Old wording: `.claude/outdated/docs/workflows/connector_data_lookup_2026-12-03.md`.
 
 ## `deployment_type: galaxy`
 

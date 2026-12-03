@@ -15,9 +15,9 @@ Pure: no Shiny. Consumed by: app/handlers/example_data_handlers.py (the question
 PROVISIONAL (the builder's): every sentence; the reading of "first run" above; "Replace it" holds for the template while it stays chosen in the view.
 
 # @deps
-# provides: class:ExampleTaken, function:take_example_data, function:example_session, function:follow_example_session, function:notice_lines, constant:QUESTION
+# provides: class:ExampleTaken, function:take_example_data, function:copy_listed, function:session_on_listing, function:example_session, function:follow_example_session, function:notice_lines, constant:QUESTION
 # consumes: app/modules/session_data.py (put, session_files_of_register), app/modules/orchestrator.py (example_data_of, intake_dir, set_session_files), app/modules/session_register.py (SOURCE_EXAMPLE), app/modules/cache_keys.py (dataset_file_hashes)
-# consumed_by: app/handlers/example_data_handlers.py, app/tests/test_example_data_session.py
+# consumed_by: app/handlers/example_data_handlers.py, app/modules/pipeline_data.py, app/tests/test_example_data_session.py
 # doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0966, D-0967)
 # @end_deps
 """
@@ -49,33 +49,48 @@ def _example(orchestrator, recipe_id: str):
 def take_example_data(orchestrator, recipe_id: str) -> ExampleTaken:
     """"Continue": copy every usable listed file of the template's example data into the view's intake folder (one copy per distinct file, D-1036 point 3) and make the view
     read those copies (the per-session mapping). Raises OSError when a copy cannot be made: nothing of the mapping changes then. The listed files are only read (D-0720)."""
-    intake = getattr(orchestrator, "intake_dir", None)
-    if intake is None:
-        raise OSError("this view has no intake folder, so the example data cannot be copied")
     example = _example(orchestrator, recipe_id)
     taken = ExampleTaken(problems=tuple(example.problems))
-    made: dict[Path, session_data.SessionFile] = {}
     for table, entry in example.entries.items():
         if not entry.usable:
             taken.not_imported[table] = entry.problem
-            continue
-        source = Path(entry.path)
-        if source.resolve() not in made:
-            made[source.resolve()], _ = session_data.put(intake, source, source.name, source.suffix or ".tsv", origin=SOURCE_EXAMPLE, original_path=entry.text)
-        taken.imported[table] = made[source.resolve()]
     for table in example.unlisted:
         taken.not_imported.setdefault(table, "the example-data file lists no file for it")
-    if taken.imported:
-        orchestrator.set_session_files(recipe_id, {**orchestrator.session_files(recipe_id), **taken.imported})
+    taken.imported = copy_listed(orchestrator, recipe_id, example.usable_entries, SOURCE_EXAMPLE)
     return taken
+
+
+def copy_listed(orchestrator, recipe_id: str, entries: dict, origin: str) -> dict:
+    """THE copy of listed data files into a session, shared by the example data (origin "example", W4b) and a pipeline's handoff (origin "pipeline", W6): every file of
+    `entries` ({table: usable `utils.example_data.ExampleEntry`}) is copied into the view's intake folder with the copy function of the uploads (one copy per distinct file,
+    D-1036 point 3; the origin kind and the listed path recorded on each copy), and the view reads those copies (the per-session mapping). Returns {table: SessionFile}. Raises
+    OSError when a copy cannot be made: nothing of the mapping changes then. The listed files are only read (D-0720)."""
+    intake = getattr(orchestrator, "intake_dir", None)
+    if intake is None:
+        raise OSError("this view has no intake folder, so the listed data cannot be copied")
+    made: dict[Path, session_data.SessionFile] = {}
+    imported: dict = {}
+    for table, entry in entries.items():
+        source = Path(entry.path)
+        if source.resolve() not in made:
+            made[source.resolve()], _ = session_data.put(intake, source, source.name, source.suffix or ".tsv", origin=origin, original_path=entry.text)
+        imported[table] = made[source.resolve()]
+    if imported:
+        orchestrator.set_session_files(recipe_id, {**orchestrator.session_files(recipe_id), **imported})
+    return imported
 
 
 def example_session(orchestrator, session_manager, recipe_id: str):
     """The register of the session of this template on exactly its example files as they are now (read only; D-0999), or None: no session yet, a listed file not usable
     (then no session can be on all of them), no sessions folder. Raises `DuplicateSessions` (an error state, told plainly)."""
+    return session_on_listing(session_manager, recipe_id, _example(orchestrator, recipe_id))
+
+
+def session_on_listing(session_manager, recipe_id: str, example):
+    """The register of the session of `recipe_id` on exactly the files `example` lists (an `utils.example_data.ExampleData`: the example data of the template, or a pipeline's
+    handoff, W6), as they are now (read only; D-0999), or None: no session yet, a listed file not usable, no sessions folder. Raises `DuplicateSessions`."""
     if session_manager is None or not getattr(session_manager, "writable", False):
         return None
-    example = _example(orchestrator, recipe_id)
     if not example.found or example.problems or example.unlisted or not example.entries or any(not e.usable for e in example.entries.values()):
         return None
     from app.modules.cache_keys import dataset_file_hashes

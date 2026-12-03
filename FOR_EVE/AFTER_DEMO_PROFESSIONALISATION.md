@@ -22,7 +22,7 @@ do it** (the methods of 3d, 4d to 4h and appendix A).
 role; 3d what the process needs (P); 3e developer versus user; 3f the digital pilot; 3g and 3h words, configuration and
 deployment; 4 the workstreams P to M; 4d component dossier; 4e placement rules; 4f decoupling of logic and UI; 4g reusability by
 recombination; 4h missed cases and how to write modular chunks; 4b and 4c modularisation sketch and warnings; 5 register of
-questions to answer; 6 next step; appendix A measuring commands.
+questions to answer; 6 draft plan in phases; 6b how to run the planning sessions; 7 parking lot; appendix A measuring commands.
 
 ## 1. What Eve wants (her points, grouped)
 
@@ -657,6 +657,62 @@ decides whether to go on. Models and effort tags are in section 4.
 
 Next step after the demo: Eve says "go"; a coordinator session writes `PLAN.md` and the briefs for phases 0 and 1 (read-only), then 2.
 The examination is deep and comes first; the plan for the organisation and the work that follows comes from its results, not before.
+
+## 6b. How to run the planning sessions: from the whole picture to the detail (recommendation of 2026-12-03; NOT decided)
+
+Eve's need: a good planning session to find the right scope, going from general to detailed questions until the whole picture
+is solved. Her question: how to start, how to use Claude, which models and how much thinking, and how to iterate.
+
+**1. The shape: diverge, then converge, at four zoom levels.** (The formal name is the "double diamond": discover, define,
+develop, deliver. Phases 1 to 4 of section 6 follow it.) Do not go to the next level before the gate of the level holds; going
+back up is allowed and expected.
+
+| Zoom level | Question | Output (one file each) | Gate |
+|---|---|---|---|
+| 0. Purpose and scope | Why professionalise, for whom, what is IN and what is OUT of this effort, what does "done" look like in six months (three concrete scenes)? Candidates for the scope: repository cleanup; libraries split; engine-neutral app; several deployments; a new HOME or second front end; decisions and design reorganised; rules for Claude; documentation. Rank them by value, effort, risk and dependency (MoSCoW: must, should, could, won't now) | `SCOPE.md` (1 page) | Eve signs the scope and the success scenes |
+| 1. Context | Users and roles, platforms, the other systems around (Galaxy, IRIDA, Posit Connect), constraints (institution, data protection, hours) | `CONTEXT.md`, the first change cases | the context is agreed; the change cases list is first-complete |
+| 2. Main parts | Capabilities, variation axes, quality requirements, candidate structures compared on the same criteria | options tables, the matrix of capabilities by change cases | Eve has chosen the structure and the packaging |
+| 3. Details | the component dossiers, the placement table, the order of the moves, tests that guard each move | dossiers, `PLACEMENT.md`, `ROADMAP.md` | independent review without unresolved objections |
+
+**2. The rhythm: short rounds, one theme each,** about 45 to 60 minutes (Eve has no dedicated study time; her real hours
+decide, Q7). A round: the agent states what is already known, asks ONE question at a time, says back what it understood,
+sorts the answer (need, feature, solution, constraint, quality requirement), and ends with: what is now clear, what is open, what
+to ask others. Each round ends by writing its result in the files above, because a session disappears when closed and a long
+conversation is summarised and loses detail. The files are the memory.
+
+**3. Where the state lives.** One short file, `STATE.md` (one screen: the level we are at, what is decided, the open
+questions, the next round), in the studies folder `.claude/design/studies/professionalisation_2026-12/` (planned location). This
+file (`AFTER_DEMO_PROFESSIONALISATION.md`) is already about 700 lines, too long for a session to read at the start; in phase 0 it is
+cut into that folder: a one-page index, `STATE.md`, the questions, the methods, and the old text kept as an archive.
+
+**4. Which model and how much thinking** (from the project's own table, `CLAUDE.md` section 2; Eve chooses in the drop-down):
+
+| Activity | Model and effort | Why |
+|---|---|---|
+| Interview partner for scope, R, the HOME model, the structure | `[opus/high]`; `[opus/max]` only for the two or three hardest decisions (the structure, the HOME model); Fable if Eve prefers it for this session (heavy on the quota) | ambiguous and cross-cutting: the table says opus |
+| Coordinator for phase 2 (fan-out of read-only work) | Eve's choice of Fable or Opus, with `-coordinate`; it plans and reads reports, it does not do the work | the rules for coordinators |
+| Scouts: measurements, import graph, co-change, dossiers, listing | `[sonnet/medium]` or `[sonnet/high]`; `[haiku/low]` for mechanical lists; up to 5 at once, read-only | cheap and parallel |
+| Web research for P | Sonnet, high effort; a search in "standard" mode, "extended" only for hard or recent facts | checkable sources |
+| Panel viewpoints (architect, developer, user, scientist) | Sonnet by default; `opus` named in the call, one at a time, for A, B and M | project rules |
+| Independent review of a plan | a NEW session, a different model from the author (the author on Opus, the reviewer on Sonnet or Fable), with a persona (`-researcher <persona>`) | independence |
+| Records (state, index, tasks) | `[haiku/low]` scribe | mechanical |
+
+**5. What Claude does well here, and where it needs a check.**
+- Does well: structuring many scattered statements, finding what is inconsistent in 1,000 decisions, listing options with their
+  trade-offs, reading the whole repository for facts, drafting methods and templates, playing several viewpoints, asking the
+  next useful question, keeping the records.
+- Needs a check: it can sound sure while guessing (rule: verify and cite file and line, label evidence); it produces more
+  documents than a person can read (rule: one page per level, a state file, no duplicate files); it drifts toward the
+  solution (rule: ask about the problem first); it agrees too easily (rule: it must argue when it sees a missing consequence,
+  then Eve decides); a plan written and reviewed by the same model shares its blind spots (rule: independent review).
+- Useful surfaces: the repository file for the lasting plan; a whiteboard page (boxes, arrows and sticky notes that Eve can
+  move) as a thinking surface for the change cases and the capabilities; the new StarUML model only later, once the major lines
+  are agreed (3c).
+
+**6. A proposed first session (about 60 minutes, interview style, opus high):** (a) read this file and `STATE.md`; (b) zoom
+level 0: what is in and out of the scope, ranked; (c) three scenes of "done in six months"; (d) the hours Eve really has (Q7)
+and the first deployment target (Q21); (e) agree the rhythm and the files; (f) the agent writes `SCOPE.md` and `STATE.md`
+and says what it will do between sessions (scouts for the measurements, P research in the background). Then P and R rounds.
 
 ## 7. Parking lot: cleanup ideas that turn up during the demo work (one line each, date and where it came up)
 

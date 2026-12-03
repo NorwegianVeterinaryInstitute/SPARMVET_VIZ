@@ -1326,6 +1326,13 @@ Deferred by the owner to her own testing (2026-11-20 evening; no ledger line):
 - [ ] **DEPLOYMENT-MODEL-REVIEW** `[opus/high]` after the demo (FOR_EVE item 67; D-1031): install versus launch configuration (the launch command decides what runs and what a user can do); how to test an installed app on a new system before production. Question 1 (a template list for other deployments) is "not now" by an agent's reading, to be confirmed. Relates D-0875. Not before the demo.
 - [x] **SESSION-SANDBOX-DECISION** (FOR_EVE item 70 a, answered 2026-12-03, D-1034): each session holds its own copies of its template and data in its folder; the shared store goes. The superseded lines are in the ledger. Built as W4a (open).
 - [ ] **CGMLST-DEMO-PLACE** (FOR_EVE item 71 a, D-1035, 2026-12-03): Eve moves the cgMLST template `assets/demo_recipes/cgmlst_hamming.yaml` into `testing/recipes/` herself; then an agent checks that the demo lists it. Eve moves it; agent checks after. Needed before 2026-12-08 only if she wants to show it.
+- [ ] **DOC-HOUSEKEEPING-2026-12** `[sonnet/low]`, after the demo (2026-12-08) (FOR_EVE section 7, 2026-12-03; items 20, 21, 33, 34, 35, 36 leave the questions file: settled by existing rules, documentation sync, UML sync and records fixed by agents):
+  - (20) `check_recipe_ids.py` stays as built: duplicate ids only; the recipe check keeps the id-equals-file-name rule (ADR-092).
+  - (21) the pre-merge routine runs `check_recipe_ids.py` on `testing/recipes` and its subfolders (D-0801), named in the routine.
+  - (33) run `assets/scripts/audit_old_words.py --check`; update the old words left in `docs/UML/app.mdj` (needs StarUML open).
+  - (34) `docs/workflows/ui_app_features.qmd` uses the flag-group letters of `.claude/rules/rules_app_features_flags.md`.
+  - (35) `docs/reference/ui_style_guide.qmd` VIEW 1 is replaced by a pointer to `ui_implementation_contract.md` section 2.
+  - (36) remove or correct the references to scratch files that no longer exist (`tmpAI/reports/scratch_permanent_list.md`).
 
 ## Earlier top block (kept as history; replaced on 2026-11-26)
 

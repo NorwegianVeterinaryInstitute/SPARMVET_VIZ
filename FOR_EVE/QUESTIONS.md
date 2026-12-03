@@ -1,6 +1,6 @@
 # Questions for Eve
 
-2026-12-03 (third round): 70 a and 71 a recorded (D-1034, D-1035); the readings that follow are D-1036 (PROVISIONAL).
+2026-12-03 (fourth round): section 7 rewritten in plain words; 20, 21, 33, 34, 35 moved to agent tasks.
 
 Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections Eve asked for (1. Blocking, 2. Recipe for the demo, 3. HOME, not blocking, 4. GALLERY, not blocking, 5. BLUEPRINT, 6. TEST_LAB, 7. Other). Earlier refreshes are in git.
 
@@ -63,86 +63,58 @@ About the TEST_LAB user space. No open question in this section today.
 
 ## 7. Other (records, documents, process)
 
-Items that fit none of the sections above: the records, the documents, the scripts and the process.
+**What this section is.** These items are NOT about sessions or the app's behaviour. They are housekeeping of the project's own documents, scripts and records, found by a documentation review on 2026-12-02. Your session redesign does not touch them.
 
-Checked 2026-12-03: all nine still open; 20, 21, 33, 35 and 36 updated to today's state.
+**Reworked 2026-12-03.** Six of the nine earlier items (20, 21, 33, 34, 35, and the reference part of 36) are already settled by existing rules, so they should not have been asked:
+- documentation must match the code and the rules ("sync mandate", `rules_documentation_aesthetics.md` section 1);
+- the UML model is kept in step with the app (`workspace_standard.md`, "UML & ADR Sync Law");
+- contradictions in the records are fixed by agents.
+They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
 
-### 20. Should the script `check_recipe_ids.py` also flag an `id:` that differs from its file name (not blocking)
-- **What.** The script `assets/scripts/check_recipe_ids.py` is merged (tasks.md:739). It checks duplicate ids across the recipe files; it takes a file's root `id:` and falls back to the file name (script lines 37-45), and it does not compare the two. ADR-092 already makes the recipe check report an `id:` that differs from the file name (`.claude/rules/rules_data_analysis_recipe_structure.md:364-366`), so the same finding could be reported twice.
-- **Options.** a. No: the script checks what its name says, the recipe check keeps the file name rule (as the builder proposes). b. Yes: the script also reports the difference.
+### 31. May an agent add three file names to the list in CLAUDE.md? (not blocking)
+- **Why you.** `CLAUDE.md` is your file; agents do not change it without your yes.
+- **What.** Section 3 of `CLAUDE.md` lists the files an agent reads. Three files that agents use every day are missing from that list:
+  - the decision ledger (`.claude/knowledge/decision_ledger.md`), where your decisions are kept;
+  - the register of test quality;
+  - the list of deliberate oddities in the demo.
+- **Options.** a. Yes, add the three names. b. No.
 - **Recommendation.** a.
-- **What waits for it.** Nothing; the branch can be merged either way.
-- **Ledger checked.** ADR-092 (`rules_data_analysis_recipe_structure.md` section 12). No ledger line for the id-versus-file-name point (checked 2026-12-03). D-0924 is the cross-folder memory of ids (ledger line 1079), not this point. D-0923 (ledger line 1078) is about duplicate ids only.
 
-@eve: please explain I do not understand what is the problem according to our new design
+@eve:
 
-### 21. Which recipe folders the pre-merge routine checks with `check_recipe_ids.py` (not blocking)
-- **What.** The script takes the folders as arguments and has no folder of its own. Someone must name the folders each time the routine runs. Checked 2026-12-03: the recipe folder is now `testing/recipes` (D-0801), and the script's own example uses `testing/recipes` and `testing/recipes/retest` (`assets/scripts/check_recipe_ids.py:12`); no routine names folders yet (`.claude/rules/rules_toolchain.md:31`).
-- **Options.** a. Name the folders in the pre-merge routine (for example the pipelines, the retest, the templates and the deployment folders). The script stays general. b. Put a default list of folders into the script.
+### 32. Old notices that say "remove after Phase 36": change "phase" to a date? (not blocking)
+- **Why you.** It changes a rule you set (`rules_legacy_management.md`).
+- **What.** When something is removed from the app, the rules leave a short notice in the documents for a while (a "tombstone") saying what was removed and what replaces it. Your rule says each notice is deleted "after two phases" and gives a phase number ("Phase 36", "Phase 40"). The project no longer counts phases, so no agent can tell when a notice may go.
+- **Options.**
+  a. Each notice gets a date instead: deleted, say, two months after it was written.
+  b. You name the current phase number in the plan, and the phase count goes on.
 - **Recommendation.** a.
-- **What waits for it.** Nothing; the routine can be written after the merge of `task/data-checks`.
-- **Ledger checked.** none found in this pass (the builder's recommendation, `tmpAI/reports/data-checks_builder.md`).
 
 @eve:
 
-### 31. CLAUDE.md file lists: add three knowledge files? (not blocking)
-- **What.** Section 3 of `CLAUDE.md` does not name `.claude/knowledge/decision_ledger.md`, `.claude/knowledge/test_quality_register.md` or `.claude/knowledge/demo_deliberate_oddities.md`. All three files exist (checked 2026-12-02). Agents may not change `CLAUDE.md` without your yes.
-- **Options.** a. Add the three to section 3.4. b. Leave as is.
-- **Recommendation.** a. The ledger is read by every agent through `decision_compliance.md`.
-- **Ledger checked.** The survey report `tmpAI/reports/doc_review_survey*.md` (the section 3 gap is its finding; `CLAUDE.md` itself was not re-read for this item).
-
-@eve:
-
-### 32. Which phase is the project in? Tombstone expiry (not blocking)
-- **What.** `implementation_plan_master.md` does not say the current phase. Tombstones say "expires Phase 36" in some files and "Phase 40" in others (`ui_implementation_contract.md`, `rules_css_style_spec.md`, the plan around line 36). Without a current phase no agent can tell which tombstones to delete.
-- **Options.** a. Eve names the current phase in the plan. b. Tombstones get a date instead of a phase.
-- **Recommendation.** b. Phases are no longer used for planning, so a date is easier to check (reasoned, not decided).
-- **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`. No ledger line on the current phase found in this pass.
-
-@eve:
-
-### 33. UML model still has old words (not blocking)
-- **What.** `docs/UML/app.mdj` still uses old words in 36 places (for example "My view", "Send to Audit", "Apply"). Checked 2026-12-03: no hit for "My view", "Send to Audit", "filter_try" or "col_drop_try" in the model; "Apply" matches 60 lines, most of them current labels (e.g. app.mdj:12493). The old-word check `assets/scripts/audit_old_words.py --check` is cited as failing (`.claude/logs/handoffs/handoff_active.md`). Updating the model needs StarUML running with the project open.
-- **Options.** a. Update before the demo. b. Update after the demo.
-- **Recommendation.** b. The demo shows the app, not the model.
-- **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`.
-
-@eve:
-
-### 34. Two numberings of the app features flag groups (not blocking)
-- **What.** `docs/workflows/ui_app_features.qmd` line 161 uses letters A to E (C = right sidebar, D = ingestion, E = developer). `.claude/rules/rules_app_features_flags.md` uses C = ingestion, D = developer.
-- **Options.** a. The user page follows the rule file (one numbering). b. Drop the letters in the user page.
+### 36. Five working files that may be worth keeping (not blocking)
+- **Why you.** Your rule (D-0419, D-0421): no permanent document stays only in the agents' scratch folder (`tmpAI/`), and nothing is moved before you have seen the list.
+- **What.** Five files in the scratch folder are named by other documents:
+  1. The demo build plan of 2026-11-26 (`tmpAI/status/DEMO_BUILD_PLAN_2026-11-26.md`).
+  2. A sorting note of the scratch folder (`tmpAI/TMPAI_SORT_2026-11-28.md`).
+  3. The map of which browser tests touch which code (`tmpAI/test_selection/browser_map.json`). The nightly test run makes it again; it is not a document.
+  4. The agents' progress note (`tmpAI/progress.md`). It is working state and stays in scratch by rule.
+  5. The agent channel (`tmpAI/agent_channel.md`). It is working state and stays in scratch by rule.
+  Separately, some documents point to scratch files that no longer exist. Agents fix those references themselves (part of DOC-HOUSEKEEPING-2026-12).
+- **Options.**
+  a. Move files 1 and 2 to the studies folder (`.claude/design/studies/`); leave 3, 4 and 5 in scratch.
+  b. Move nothing; delete files 1 and 2.
 - **Recommendation.** a.
-- **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`.
 
 @eve:
 
-### 35. HOME layout in the style guide shows old ids (not blocking)
-- **What.** `docs/reference/ui_style_guide.qmd`, VIEW 1 (HOME layout). Checked 2026-12-03: the old ids (`#filter_try`, `#col_drop_try`, the Pending badge) are gone from the file; line 290 only says the pending badge was removed (FLOW-3). VIEW 1 (lines 101-130) is still a full layout diagram that names panels, and it has not been compared with `ui_implementation_contract.md` section 2.
-- **Options.** a. Rewrite VIEW 1 from `ui_implementation_contract.md` section 2 (a builder, after the demo). b. Replace VIEW 1 with a pointer to the contract now.
-- **Recommendation.** b now (a small change), and a after the demo.
-- **Ledger checked.** Survey report `tmpAI/reports/doc_review_survey*.md`; contract section 2 and section 16 (step bar, D-0672).
-
-@eve:
-
-### 36. Permanent documents still in scratch (D-0419, D-0421; not blocking)
-- **What.** Eve's rule: no permanent document stays only in `tmpAI/` or `tmp/`; a study goes to `.claude/design/studies/`. Nothing moves before she has seen the list (`rules_runtime_environment.md` section 2). The list so far is PARTIAL: `.claude/tasks/tasks.md` was read only for its first 75 tmpAI hits (source: `tmpAI/reports/doc_review_home_contradictions.md`, part B).
-- **Found in this checkout (five).** B1 `tmpAI/status/DEMO_BUILD_PLAN_2026-11-26.md` (named by `home_audit_what_is_true_now.md:83` and `tasks.md:10`; proposed `.claude/design/studies/status_2026-11/`). B2 `tmpAI/TMPAI_SORT_2026-11-28.md` (named by `studies/scratch_records_2026-11/README.md:77`; proposed the same study folder). B3 `tmpAI/test_selection/browser_map.json` (named by `rules_verification_testing.md:161`, `rules_toolchain.md:29`; a generated input: keep it as a tool input, or regenerate by script). B4 `tmpAI/progress.md` and `tmpAI/agent_channel.md` (working state; stay in scratch by rule). B5 `tmpAI/coordinator/permanent_documents/TABLE_FOR_THE_OWNER.md` (named by ledger D-0421; a copy is already in `.claude/design/studies/scratch_records_2026-11/`).
-- **Named but missing (six).** B6 `tmpAI/panel/header_strip_audit/DESIGN_FOR_THE_OWNER.md` (named by `home_audit_what_is_true_now.md:82`). B7 `tmpAI/panel/audit_log/DESIGN_FOR_THE_OWNER.md` (named by `session_register.md:162`; a copy is in the studies folder, so that path needs fixing). B8 `tmpAI/demo_upload_study/` (two files, named by `current_limits.md:7`). B9 `tmpAI/filter_pickers_points_for_eve.md` (named by `tasks.md:111`). B10 `tmpAI/panel/QUESTIONS_for_eve_2026-11-18.md` (named by `tasks.md:791` and the ledger header). B11 `BRANCHES_DELETED.md` (ledger D-0750 says it must leave `tmpAI/`; not found there).
-- **Options.** a. Eve reads the list, and an agent moves the files she approves. b. An agent first completes the list (all of `tasks.md` and all of `tmpAI/`), then Eve reads it, then (a).
-- **Recommendation.** b, then a.
-- **For the six missing files.** The source names a file that does not exist. The way out is to remove the reference or to find the file in git history; no agent guesses which.
-- **Complete list (2026-12-02).** The complete list is in `tmpAI/reports/scratch_permanent_list.md`: 31 candidates, 5 still in tmpAI, 26 missing. The two most important: `deployment_io/TABLE_FOR_THE_OWNER.md` (basis of D-0418) and `BRANCHES_DELETED.md` (D-0750), which is not found.
-- **Ledger checked.** D-0419, D-0421, D-0750. Checked 2026-12-03 (scout, Glob): B1 to B4 still in `tmpAI/`; B5, B6, B8, B9 and B10 absent; a copy of B7 is in `.claude/design/studies/scratch_records_2026-11/panel/audit_log/`; B11 `BRANCHES_DELETED.md` is not in `tmpAI/`, and `.claude/logs/branches_deleted.md` exists.
-
-@eve:
-
-### 47. UML diagram pictures: export now or after the licence? (not blocking)
-- **What.** The pictures of `docs/UML/app.mdj` (`docs/UML/diagrams/*.png`) can be exported from StarUML. The StarUML trial (8.1, about 11 days left) stamps them "UNREGISTERED". An export started from Claude opens a StarUML dialog, so Eve would export them herself.
-- **Options.** a. Export now: the pictures carry the trial stamp. b. Export after the licence.
-- **Recommendation.** b. The pictures are the ones the docs show, so they should not carry a trial stamp.
-- **What waits for it.** Nothing is blocked; the pictures stay as they are until then.
-- **Ledger checked.** No ledger line found in this pass. Channel note M691 (2026-11-25): do not regenerate the pictures before the licence.
+### 47. The UML diagram pictures: wait for the StarUML licence? (not blocking)
+- **Why you.** It depends on whether you buy the StarUML licence.
+- **What.** The pictures of the app's design model, shown in the documentation (`docs/UML/diagrams/`), are exported from StarUML. During the trial (about 11 days left) every exported picture is stamped "UNREGISTERED". An export also opens a StarUML window, so you would click it yourself. A channel note of 2026-11-25 (M691) already said "do not make the pictures before the licence".
+- **Options.**
+  a. Wait for the licence; the pictures stay as they are until then.
+  b. Export now, with the stamp.
+- **Recommendation.** a.
 
 @eve:
 
@@ -181,6 +153,8 @@ One line each: what, the ledger number, the task or the place.
 ## Answered index
 
 One line per answer, newest first. Her words are in git and in the ledger.
+
+- 20, 21, 33, 34, 35 (2026-12-03): not questions for Eve; settled by existing rules (documentation sync, UML sync, records fixed by agents); task DOC-HOUSEKEEPING-2026-12.
 
 - 2026-12-03, item 70 (the session as a sandbox: its own folder holds its template copy and its data; the shared store goes; option a): Recorded (2026-12-03): D-1034; readings D-1036 (PROVISIONAL).
 - 2026-12-03, item 71 (the cgMLST template: Eve moves it into `testing/recipes/`, then an agent checks the demo, option a): Recorded (2026-12-03): D-1035.
@@ -256,7 +230,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-Today (2026-12-03, checked against the file): sections 1 to 6 have no open item; section 7 Other has 9 open items (20, 21, 31, 32, 33, 34, 35, 36, 47); item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64 and 66 to 71 are answered.
+Today (2026-12-03, checked against the file): sections 1 to 6 have no open item; section 7 Other has four open items (31, 32, 36, 47); item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64 and 66 to 71 are answered.
 
 2026-12-03: new items 60 to 69 added (section 1 Blocking: 60, 61; section 3 HOME: 62 to 69). Open questions 19: section 1 Blocking 2; section 2 0; section 3 HOME 8; section 4 0; section 5 0; section 6 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47).
 

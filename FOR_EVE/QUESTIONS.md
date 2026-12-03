@@ -31,9 +31,9 @@ No open item today.
 
 About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
 
-Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 and 2026-12-03), except 65, which is deferred (see "Deferred after 2 - DEMO"); see the answered index. Items 60 and 61 (section 1) are answered too.
+Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 and 2026-12-03), except 65, which is deferred (see "Deferred after 2 - DEMO"); see the answered index. Items 60 and 61 (section 1) are answered too. Items 73 and 74 are answered too (2026-12-03: D-1043 to D-1045).
 
-**Item 73. W7, the notice when a template has changed: confirm six choices (not blocking).**
+**Item 73. W7, the notice when a template has changed: confirm six choices (not blocking). Answered 2026-12-03: Recorded D-1043, D-1044.**
 
 - What it is. When you edit a template after a session was made from it, HOME now shows a notice: the template's name, the day it changed, which parts changed, and two buttons, "Keep my copy" and "Start a new session on the new template". "Start a new session" first asks to delete the old session and names its audit steps (your rule D-1028). A broken template offers only "Keep my copy".
 - The builder made six choices that no decision of yours covers. Each is built with PROVISIONAL words. For each, say "keep" or what you want instead.
@@ -52,7 +52,7 @@ Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 an
 
 
 
-**Item 74. W4a, the session as its own folder: the old logs, and two choices of the builder (not blocking).**
+**Item 74. W4a, the session as its own folder: the old logs, and two choices of the builder (not blocking). Answered 2026-12-03: Recorded D-1045.**
 
 - What it is. W4a is built and in review. Each session is now one folder. It holds the register, the saves of the audit, its copy of the template (one file named by the template id) and its own copy of every data file. The shared store of the app is gone (your decision D-1034). At the merge an agent deletes the earlier sessions (your decision D-1024): every session folder, and the old store folders `data_hashed/` and `recipe_copies/`, in each app folder (yours in `USER_DIRECTORY/` and the test ones under `tmp/`). You will get the list of what was deleted.
   1. The logs of the deleted sessions. Each session also has an audit log (`logs/audit_logs/<session id>.audit_log.jsonl`) and an id log (`logs/id_logs/<session id>...`). D-1024 does not name them. When you delete a session in the Session panel, the app already deletes its audit log too, and the confirmation says so; the exports already made keep their copy. Options: a. delete them with the sessions, as the panel does; b. keep them. Recommendation: a. Until you answer, the agent leaves the logs in place.
@@ -132,6 +132,8 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 2026-12-03, item 74 (W4a: the old session logs deleted with the sessions, the waiting folder kept, a zip without a copy refused, option a for the logs; "1a. 2 and 3 keep"): Recorded (2026-12-03): D-1045.
+- 2026-12-03, item 73 (W7 for the demo kept as built; a changed template: a new session without deleting the old one after the demo, a later conversion and a log of template changes): Recorded (2026-12-03): D-1043, D-1044.
 - 2026-12-03, item 72 (the ledger history check starts at 22c8a395, option a): Recorded (2026-12-03): D-1042.
 - 2026-12-03, item 47 (the UML diagram pictures: no export for now, the model will be refactored): Recorded (2026-12-03): D-1040.
 - 2026-12-03, item 36 (five scratch files: the demo build plan moves to the studies folder, option a; the sorting note is temporary and stays; files 3 to 5 stay in scratch): Recorded (2026-12-03): D-1039.

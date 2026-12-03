@@ -31,7 +31,6 @@ All links are relative: click them in VS Code. Last updated 2026-11-28. When a s
 
 ## 5. Plans
 - [The plan to "good enough"](../.claude/design/studies/status_2026-11/PLAN_TO_GOOD_ENOUGH_2026-11-27.md)
-- [After the demo: making the app professional software (thinking notes, nothing decided)](AFTER_DEMO_PROFESSIONALISATION.md)
 - [The decision ledger](../.claude/knowledge/decision_ledger.md)
 - [The agent channel](../tmpAI/agent_channel.md)
 
@@ -41,3 +40,6 @@ All links are relative: click them in VS Code. Last updated 2026-11-28. When a s
 - [The demo deployment file](../config/deployment/demo/202612_demo_deployment.yaml)
 - [Your simulated user directory](../USER_DIRECTORY/README.md)
 - [The Gallery verification table (the 18 examples)](../tmpAI/panel/gallery_verify/TABLE_FOR_THE_OWNER.md)
+
+## 7. After the demo (kept apart from the demo work)
+- [Cleanup and professionalisation: the plan, the questions and how to do it (nothing decided, nothing started)](AFTER_DEMO_PROFESSIONALISATION.md)

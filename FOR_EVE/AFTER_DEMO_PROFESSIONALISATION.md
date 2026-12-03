@@ -9,6 +9,15 @@ done, then a plan for how to do it. This file keeps the questions so that nothin
 commands that produced them are in appendix A, so that the measurements can be repeated the same way. The demo can also change
 the needs (R), the state of HOME (M) and the list of what is built, so the whole file is re-read after the demo, not only the numbers.
 
+**Scope rule (Eve, 2026-12-03): this file is the ONLY place for the cleanup and professionalisation work, and it is kept apart
+from the demo work.** The demo work lives in its own files (`.claude/tasks/tasks.md`, `FOR_EVE/QUESTIONS.md`, the handoff, the
+agent channel, the decision ledger) and nothing from this file is copied there until Eve says "go". An idea about cleanup that
+turns up during the demo work is not acted on and not put in the demo files: it is added as one line to section 7 (the parking
+lot) of this file.
+
+**This file holds three things:** the **plan** (sections 3, 4, 4b, 4c, 6), the **questions** to answer (section 5) and **how to
+do it** (the methods of 3d, 4d to 4h and appendix A).
+
 **Contents.** 1 goals; 2 measurements; 3 working idea; 3b needs before architecture (R); 3c major lines, the new model, the agent's
 role; 3d what the process needs (P); 3e developer versus user; 3f the digital pilot; 3g and 3h words, configuration and
 deployment; 4 the workstreams P to M; 4d component dossier; 4e placement rules; 4f decoupling of logic and UI; 4g reusability by
@@ -632,14 +641,26 @@ answer; "Status" is `open`, `leaning` (Eve has said which way she tends) or `ans
 | Q22 | Do the feature profiles (`app_features`) belong to the product or to each instance? | 3h, R | Eve | open |
 | Q23 | Which words in section 3h, C must get one meaning first (session, module, workspace, template)? | 3h | Eve | open (decided during the refactoring) |
 
-## 6. Next step
+## 6. Draft plan in phases (to refine; NOT decided, nothing started)
 
-After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for P and R first, then A, B, C, D, L and M (read-only), then
-E to K. The examination is deep and comes first; the plan for the organisation and the work that follows comes from its
-results, not before.
+Each phase ends with a gate. At every gate the "not thought of" log is read, the pre-mortem is checked again (3d) and Eve
+decides whether to go on. Models and effort tags are in section 4.
 
-First step after the demo: tag the state of `dev` at the end of the demo (the baseline), measure again with appendix A, and
-update sections 2, 4b and 4d before P starts.
+| Phase | What | Output | Gate |
+|---|---|---|---|
+| 0. End of the demo | tag `dev` as the baseline; freeze the structure of HOME (bug fixes only); measure again (appendix A); move parked ideas (section 7) into the right workstream | baseline tag, fresh numbers, a clean section 7 | the demo is finished and its feedback is written down |
+| 1. Understand | P (research, pre-mortem) and R (users, needs, vision, change cases, quality requirements, vocabulary list) with the pilot field work | vision, roles, numbered needs, change cases, architecture drivers, checklist of success and failure conditions | the major lines are agreed by Eve (3c) |
+| 2. Examine (read-only) | A, B, C, D, L, M, then I, J, E, F; the component dossiers (4d), starting with sessions as the pilot; the import graph and the co-change analysis (4g) | one written result per workstream; the options table for every open choice; the matrix of functionality by layer; the placement table (4e) | every open choice has an options table and a panel recommendation |
+| 3. Decide | Eve decides the open choices: structure, repositories and packaging, names, the vocabulary, the HOME model, configuration and deployment separation, what to drop | decisions recorded as ADRs in the new format; the glossary of the product | all decisions recorded with their reasons |
+| 4. Plan the work | order the moves bottom-up in small, safe steps; golden results and tests that guard each step; owners and effort; independent review of the plan | the roadmap of the refactoring and a new plan file for it | an independent review has no unresolved objection |
+| 5. Do it | one step at a time, each tested and reviewed (not planned in this file: it gets its own plan) | the clean product repository, the libraries, the deployments | per step: tests pass, golden results unchanged |
+
+Next step after the demo: Eve says "go"; a coordinator session writes `PLAN.md` and the briefs for phases 0 and 1 (read-only), then 2.
+The examination is deep and comes first; the plan for the organisation and the work that follows comes from its results, not before.
+
+## 7. Parking lot: cleanup ideas that turn up during the demo work (one line each, date and where it came up)
+
+(empty on 2026-12-03)
 
 ## Appendix A. How the numbers were measured (2026-12-03, from the repository root, read-only)
 

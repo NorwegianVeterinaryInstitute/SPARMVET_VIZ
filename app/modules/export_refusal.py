@@ -20,8 +20,8 @@ from app.modules.data_analysis_recipe_validator import rejected_recipe_text
 
 def _session_cannot_run(error) -> bool:
     """True when the reason is the session itself (its copy of the template cannot be used, or more than one session holds this template on this data), not the template."""
-    from app.modules.recipe_copy import CopyError
-    return isinstance(error, CopyError)
+    from app.modules.recipe_copy import CopyError, TemplateUnreadable
+    return isinstance(error, CopyError) and not isinstance(error, TemplateUnreadable)   # an unreadable template is the template's fault (no session copy exists to blame)
 
 
 def unavailable_export_text(recipe_id: str, error, record: dict | None) -> str:

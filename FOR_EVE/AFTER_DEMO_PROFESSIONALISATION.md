@@ -305,6 +305,38 @@ Order of work: sessions first as the pilot, review of the template by Eve and a 
 parallel (scouts, read-only, at most 3 or 5 at once under the agent rules), then a matrix "functionality by layer" that
 shows the whole picture and feeds A, L and M.
 
+## 4e. Where logic lives: placement rules and the complete placement table (Eve, 2026-12-03: for the whole project; find the best logical solution)
+
+Sessions was only an example. The dossiers (4d) cover EVERY functionality of the project, and they all answer one question:
+**where should this logic live, so that it is correct, reusable and easy to find?** To answer it the same way everywhere, the
+rules of placement are written first, then applied.
+
+1. **Placement rules (written and agreed before any verdict).** A piece of logic belongs where its reason to change is. Draft
+   questions, in order: does it need a UI (then it is UI, and nothing else may import it)? Does it name an engine (then it is
+   an engine adapter)? Does it define or check the recipe, the audit or the lineage independent of any engine (then it is the
+   core)? Does it orchestrate steps for a user action without a UI (then it is an application service)? Is it needed by only
+   one functionality (then it stays with that functionality, not in a shared "utils")? Is it shared by two or more (then it
+   moves to the lowest layer that all of them may import)? A shared "utils" with no owner is the thing to avoid.
+2. **Organise by layer or by feature? A real choice for workstream A.** Today the code is by layer (handlers, modules,
+   libs), so one functionality is spread across all of them (sessions is). Organising by feature keeps one functionality's code
+   together and easier to change, but can weaken reuse of the lower layers. A likely compromise to examine: reusable libraries
+   by layer (core, engines, application services), the app organised by feature (one package for each user space, and each
+   functionality's UI next to its tests). Candidates are compared against the criteria of 4b by a panel; Eve decides.
+3. **What makes logic reusable (a checklist for the libraries):** no UI import; no hidden global state (inputs and outputs are
+   explicit); one stable public interface (what is exported, everything else is internal); tested alone; documented for a user
+   who has not seen the app; a version number and a rule for what counts as a breaking change; proven by a second consumer
+   (a command-line use, a batch job, or the second project). A piece of logic that fails the checklist is not ready to leave
+   the repository.
+4. **A complete placement table.** One table that lists every code file (and every test and document that belongs to a
+   functionality) with: functionality, layer today, layer and package it should be in, verdict (keep, move, split, merge,
+   delete, rewrite), order, and the dossier that decided it. Nothing is left without a row, and no file has two homes. It is
+   the plan for the moves and the check afterwards that all moves were made.
+5. **A rule of predictability.** A new developer should be able to guess where a piece of code lives from its name and its
+   job. The structure is judged by that test, on a person who has not seen the code (workstream P, independent review).
+6. **"Best solution" means: the best that can be shown against stated criteria, not the perfect one.** Two or three
+   structures are compared on the same criteria (change cost, reuse, clarity, deployment size, effort to reach it); the table
+   shows the trade-offs; the choice and its reasons are recorded as an ADR in the new format (workstream I).
+
 ## 4b. Modularisation: first sketch for workstream A (added 2026-12-03; a starting point to test, NOT a design)
 
 What was measured (file counts, lines and Shiny imports only; coupling between modules was NOT measured yet):

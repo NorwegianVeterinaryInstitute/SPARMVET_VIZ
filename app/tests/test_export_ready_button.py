@@ -87,6 +87,8 @@ def loaded(page: Page, shiny_app: ShinyAppProc):
 @pytest.fixture()
 def clean(loaded):
     yield loaded
+    _open_export_panel(loaded)          # a test may leave the panel folded (after a visit to another user space the left panels come back as they were)
+    expect(loaded.locator("#export_user_name")).to_be_visible(timeout=30_000)
     loaded.locator("#export_include_reproducibility").uncheck(force=True)
     loaded.locator("#export_user_name").fill("")
     loaded.locator("input[name=export_plot_format][value=png]").check(force=True)

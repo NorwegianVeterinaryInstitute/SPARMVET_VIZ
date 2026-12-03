@@ -74,7 +74,7 @@ Checked 2026-12-03: all nine still open; 20, 21, 33, 35 and 36 updated to today'
 - **What waits for it.** Nothing; the branch can be merged either way.
 - **Ledger checked.** ADR-092 (`rules_data_analysis_recipe_structure.md` section 12). No ledger line for the id-versus-file-name point (checked 2026-12-03). D-0924 is the cross-folder memory of ids (ledger line 1079), not this point. D-0923 (ledger line 1078) is about duplicate ids only.
 
-@eve:
+@eve: please explain I do not understand what is the problem according to our new design
 
 ### 21. Which recipe folders the pre-merge routine checks with `check_recipe_ids.py` (not blocking)
 - **What.** The script takes the folders as arguments and has no folder of its own. Someone must name the folders each time the routine runs. Checked 2026-12-03: the recipe folder is now `testing/recipes` (D-0801), and the script's own example uses `testing/recipes` and `testing/recipes/retest` (`assets/scripts/check_recipe_ids.py:12`); no routine names folders yet (`.claude/rules/rules_toolchain.md:31`).

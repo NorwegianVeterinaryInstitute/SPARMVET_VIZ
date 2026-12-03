@@ -96,6 +96,7 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         expect(question).to_contain_text("It holds 3 audit steps")
         expect(question).to_contain_text("2 at Table Quality_metrics (tier 1)")
         expect(question).to_contain_text("1 at Plot amr_heatmap (tier 3)")
+        expect(page.locator("#template_new_session_data")).to_contain_text("The data stays the same")
         page.get_by_role("button", name="Cancel").click()
         _wait_shiny(page)
         assert register_file.read_bytes() == bytes_before and (sm.root / sid).is_dir(), "Cancel changes nothing"

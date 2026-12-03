@@ -5,8 +5,8 @@
 # @end_deps
 
 The demo recipe `1_test_data_ST22_dummy` is open; the dataset is `metadata_schema` (the single file Data Import takes under every
-interactive app features file). The upload is the recipe's OWN data file. Since S5 (D-0720) a successful import KEEPS A COPY in the app's
-store (`SPARMVET-VIZ_APP/data_hashed`) and never writes the recipe's file: the test checks both; it still restores the original bytes in
+interactive app features file). The upload is the recipe's OWN data file. Since S5 (D-0720) a successful import KEEPS A COPY, since W4a in the
+session's own folder (`SPARMVET-VIZ_APP/sessions/<id>/data/`, D-1034), and never writes the recipe's file: the test checks both; it still restores the original bytes in
 `finally` whatever happens, so the tracked test data is never left changed. The refused file has
 the slug headers (`source`, `year`, `country`) instead of the file headers the recipe reads (`Source`, `Year`, `Country`): it must be
 refused with the ingestion's reason and must not be written.
@@ -85,7 +85,12 @@ def test_the_recipes_own_file_is_accepted_and_a_file_with_slug_headers_is_refuse
         from app.src.bootloader import bootloader
         kept = changed.read_bytes()
         sha = hashlib.sha256(kept).hexdigest()
-        copy = bootloader.get_app_folder("data_hashed") / sha[:2] / f"{sha}.tsv"
-        assert copy.is_file() and copy.read_bytes() == kept
+        sessions = bootloader.get_app_folder("sessions")
+        for _ in range(60):          # W4a: HOME's sync copies the upload into the session's own folder (D-1034)
+            copies = list(sessions.glob(f"*/data/{sha}.tsv"))
+            if copies:
+                break
+            page.wait_for_timeout(500)
+        assert len(copies) == 1 and copies[0].read_bytes() == kept
     finally:
         OWN_FILE.write_bytes(original)

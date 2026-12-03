@@ -13,6 +13,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.subprocess_env import app_command, app_env
 from playwright.sync_api import Page, expect
 
@@ -36,7 +37,7 @@ def broken_gallery_app(tmp_path_factory):
     text = recipe.read_text()
     assert "name: geom_" in text
     recipe.write_text(text.replace("name: geom_", "name: not_a_real_component_", 1))
-    deployment = (REPO / "testing/deployments/local.yaml").read_text()
+    deployment = Path(with_fresh_user_data("testing/deployments/local.yaml", work / "dep")).read_text()
     deployment, n = re.subn(r"(?m)^(\s*gallery:\s*).*$", lambda m: f'{m.group(1)}"{gallery}/"', deployment)
     assert n == 1
     # Read-only folder: the old index stays and still lists the broken example, so the handlers must filter it

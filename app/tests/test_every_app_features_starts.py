@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.subprocess_env import app_command, app_env
 from playwright.sync_api import Page, expect
 
@@ -60,7 +61,7 @@ def test_every_shipped_app_features_is_covered():
 def test_app_features_renders_home_without_server_error(page: Page, tmp_path, app_features, deployment):
     log = tmp_path / "server.log"
     port = _free_port()
-    env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=deployment)
+    env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=with_fresh_user_data(deployment, tmp_path))
     if deployment == LOCAL:
         # D2 (D-0741): the local deployment names no recipe and its selector is visible, so HOME opens on the empty choice and builds nothing; this test is about
         # the Home that is built, so the run names the recipe (the empty choice has its own browser test: test_home_no_recipe_at_start_browser.py)

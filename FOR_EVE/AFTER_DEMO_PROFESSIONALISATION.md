@@ -69,6 +69,31 @@ not have to be redesigned or refactored again afterwards.
 - **Learning link (Eve's goals):** DES-02 to DES-04 (modelling with requirements in StarUML, requirement IDs carried into
   diagrams, code and test names). This is real work to practise them on.
 
+## 3c. The major lines first, the model, and the agent's role in R (Eve, 2026-12-03)
+
+- **Cheap change needs the major lines first.** Eve agrees, with this condition: change is cheap only when the big lines are
+  clear (users and roles, vision, the quality requirements, the system context, the main parts and what flows between them).
+  R therefore ends with the major lines, and no detail below them is designed before they are agreed. Detail follows
+  after the architecture (A, B, L, M), part by part.
+- **A new, clean StarUML model (later).** The model is the shared picture of those major lines. Proposal: a NEW model file
+  built from R and the architecture (requirements first with IDs, then C4 context and containers, then components only
+  where needed), built with the native StarUML API (rule of `modeling.md`: no Mermaid shortcut). The current model
+  `docs/UML/app.mdj` (3.9 MB, with old words, see `QUESTIONS.md` item 33) stays as an archive and a source of facts; it is not
+  edited now and not copied wholesale. The licence question (`QUESTIONS.md` item 47) must be settled before the new model is
+  built.
+- **How the agent helps in R** (the agent structures; Eve and the users decide):
+  1. one question at a time, about the situation and the problem first, never a solution first;
+  2. says back what it understood in plain words and asks "is that right?" before writing anything down;
+  3. sorts each statement into need, feature, solution, constraint or quality requirement, and says which;
+  4. points out when two statements contradict, or when a stated solution may not meet the stated need (and argues why,
+     then Eve decides);
+  5. never guesses: what is unclear stays a question in the list, with an owner;
+  6. keeps the running picture in two places: a numbered needs list and the model (a diagram shown back to Eve at each
+     round), so that she can see her own thinking and correct it;
+  7. keeps the open questions apart from the decided points, with dates.
+  Session form: short rounds (one theme each: one user role, one quality requirement, one deployment), each ending with
+  what is now clear, what is still open, and what to ask the colleagues.
+
 ## 4. Investigation workstreams
 
 Each ends in one written result in `.claude/design/studies/professionalisation_2026-12/` (proposed place). Open choices go

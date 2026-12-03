@@ -220,10 +220,11 @@ def define_session_server(input, output, session, *,
                 ui.p("No saved sessions.", class_="text-muted small"),
             )
 
-        # Group sessions by data_analysis_recipe_sha256[:12]
+        # Group sessions by their template, `data_analysis_recipe_id` (contract 12d). W2: two sessions of one template may hold different copies of it (each its own, D-0954), so the
+        # hash of the copy does not name the group; before W2 the group was the first 12 characters of the recipe hash, which put two templates whose sessions had no hash together.
         groups: dict[str, list] = {}
         for s in sessions:
-            grp = s.get("data_analysis_recipe_sha256", "")[:12] or "unknown"
+            grp = s.get("data_analysis_recipe_id") or "unknown"
             groups.setdefault(grp, []).append(s)
 
         id_parts = session_input_id_parts([s["session_id"] for s in sessions])

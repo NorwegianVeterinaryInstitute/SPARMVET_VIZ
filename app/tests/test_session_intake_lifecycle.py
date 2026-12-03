@@ -126,10 +126,11 @@ def test_a_deletion_never_leaves_the_sessions_folder(tmp_path):
     outside = tmp_path / "user" / "SPARMVET-VIZ_APP" / "logs"
     outside.mkdir(parents=True, exist_ok=True)
     (outside / "keep.txt").write_text("x", encoding="utf-8")
-    for bad in ("../logs", "..", "a/b", "", "not:listed"):
+    for bad in ("../logs", "..", "a/b", "", "a\\b"):
         with pytest.raises(ValueError):                                                                         # MUTATION L5 fails here
             manager.delete_session(bad)
     assert (outside / "keep.txt").is_file()
+    manager.delete_session("gone:already")      # a folder of the older format that is already gone: nothing to delete, nothing raised
     legacy = manager.root / "abc123def456:0011aabbccdd"      # the folder of an older version: the panel lists it as refused, with Delete (D-0312)
     legacy.mkdir()
     (legacy / "assembly.json").write_text("{}", encoding="utf-8")

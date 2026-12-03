@@ -32,12 +32,6 @@ OPEN_RECIPE = "1_test_data_ST22_dummy"   # the recipe the browser opens (`_load_
 OTHER_RECIPE = "restore_other_recipe"
 
 
-# W4b (D-0966, D-0968): the demo template has example data, so a view reads it ONLY from the session. A session seeded on other data holds no copy of the data the template
-# reads: the Restore finds nothing to compare and refuses with this line (`session_manager.session_data_refusal`, reason "missing"); the comparison of two sets of data at the
-# recipe's place ("was made on other data") is tested headlessly (`test_steps_cannot_mix_restore.py`).
-OTHER_DATA_REFUSAL = "was not restored: its data could not be compared with the data now loaded"
-
-
 def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_data: bool = False, tmp_path=None):
     """A session of the OPEN recipe on the REAL data of that recipe (the one the app reopens: a session is one recipe on one main data, so at most ONE such session is seeded), or, with
     `other_data` (a file of its own under `tmp_path`), a session of the open recipe made on other main data (its Restore is refused, G1), or, with another `recipe_id`, of another recipe
@@ -51,6 +45,7 @@ def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_d
         msig = SessionManager.compute_data_analysis_recipe_sha256(Path(bootloader.discovered_data_analysis_recipes[OPEN_RECIPE]))
     else:
         msig = hashlib.sha256(recipe_id.encode()).hexdigest()
+    kept = None
     if recipe_id == OPEN_RECIPE and not other_data:
         files = real_files(OPEN_RECIPE)
     else:
@@ -58,8 +53,15 @@ def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_d
         own.parent.mkdir(parents=True, exist_ok=True)
         own.write_text(f"a\tb\n{label}\t2\n")
         files = {"seed_table": {"path": str(own), "sha256": hashlib.sha256(own.read_bytes()).hexdigest()}}
+        if other_data and recipe_id == OPEN_RECIPE:
+            # W4b (D-0966, D-0968): the demo template has example data, so a view reads it ONLY from the session; a real session on other data holds copies of the tables it was made on. This one
+            # holds a copy of one real table (the session's own data, FastP) and records one more table (`seed_table`) that no copy and no view holds: the Restore compares the two sets
+            # and refuses with the "made on other data" line that names both.
+            fast = Path(real_files(OPEN_RECIPE)["FastP"]["path"]).resolve()
+            kept = {"FastP": {"path": str(fast), "sha256": hashlib.sha256(fast.read_bytes()).hexdigest()}}
+            files = {**files, **kept}
     steps = [make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T3:mlst_bar")] if with_step else None
-    return seed_register(sm, recipe_id, files, label=label, steps=steps)
+    return seed_register(sm, recipe_id, files, label=label, steps=steps, kept=kept)
 
 
 # A notice stays on the screen for a few seconds and then goes, so a read of "how many are on the screen now" depends on when it is
@@ -178,8 +180,7 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         # 2. Restore the session made on other data: one notice (refused), nothing restored, the steps of the view are unchanged
         _show_card(page, "restore_once_empty", f"#session_restore_{safe(key_empty)}")
         page.locator(f"#session_restore_{safe(key_empty)}").click()
-        # W4b (D-0966, D-0968): the demo template is read only from the session; this session holds no copy of the data the template reads, so there is nothing to compare: refused
-        _notices(page, "2 restore of the session on other data", OTHER_DATA_REFUSAL, 1)
+        _notices(page, "2 restore of the session on other data", "was made on other data", 1)
         _free(page, "2 restore of the session on other data")
         _wait_reasons(page, "2 the steps of the view are unchanged by a restore that is refused", [SAVED_REASON])
 
@@ -288,10 +289,14 @@ def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(
         badge_before = page.locator("#home_data_preview_badge").inner_text()
         _show_card(page, "restore_other_data", button)
         page.locator(button).click()
-        _notices(page, "refused restore on other data", OTHER_DATA_REFUSAL, 1)
+        _notices(page, "refused restore on other data", "was made on other data", 1)
         _free(page, "refused restore on other data")
-        text = " ".join(t for t in page.evaluate("() => window.__seenNotices") if OTHER_DATA_REFUSAL in t)
-        assert "restore_other_data" in text and "nobody checked that its audit steps were made on these data" in text, text
+        text = " ".join(t for t in page.evaluate("() => window.__seenNotices") if "other data" in t)
+        from app.modules.session_register import main_data_hash_of
+        old_hash = sm.read_register(key)["main_data"]["data_hash"]
+        from app.tests.real_data_identity import real_files
+        now_hash = main_data_hash_of({"FastP": {"sha256": real_files(OPEN_RECIPE)["FastP"]["sha256"]}})      # what the view reads for this session now: its own copy of FastP
+        assert old_hash[:8] in text and now_hash[:8] in text and "restore_other_data.tsv" in text, text
         assert _seen(page, "Session restored") == 0, "a refused session was reported as restored"
         assert _reasons(page) == [] and SAVED_REASON not in _reasons(page), "a step of the other data reached the view"
         assert page.locator("#home_data_preview_badge").inner_text() == badge_before, "the table shown changed"

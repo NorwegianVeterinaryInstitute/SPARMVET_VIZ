@@ -42,6 +42,29 @@ def _open_export_panel(page: Page) -> None:
         _wait_shiny(page)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _app_has_its_own_recipes_folder(tmp_path_factory):
+    """TEST-ISOLATION-CONFTEST-RECIPES: the app of this module reads a tmp COPY of the recipes folder, so the bundle import below (which writes the imported
+    recipe where the app keeps recipes) never writes into the tracked `testing/recipes`. Only `data_analysis_recipes` of the process's deployment changes
+    (user_data and the rest stay); the copy is made before `shiny_app` starts the app, which inherits the variable."""
+    import os
+    import shutil
+    import yaml
+    from app.tests.conftest import REPO
+    source = Path(os.environ["SPARMVET_DEPLOYMENT"])
+    config = yaml.safe_load(source.read_text(encoding="utf-8"))
+    work = tmp_path_factory.mktemp("export_download_recipes")
+    recipes = work / "recipes"
+    shutil.copytree(REPO / config["locations"]["data_analysis_recipes"], recipes)
+    config["locations"]["data_analysis_recipes"] = str(recipes)
+    deployment = work / "deployment.yaml"
+    deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    mp = pytest.MonkeyPatch()
+    mp.setenv("SPARMVET_DEPLOYMENT", str(deployment))
+    yield recipes
+    mp.undo()
+
+
 @pytest.fixture(scope="module")
 def loaded(page: Page, shiny_app: ShinyAppProc):
     _load_data_analysis_recipe(page, shiny_app.url)
@@ -278,7 +301,7 @@ def test_mode2_checkbox_adds_the_reproducibility_bundle(loaded):
     assert "joins" in frozen
 
 
-def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path):
+def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path, _app_has_its_own_recipes_folder):
     """REPRO-IMPORT-1 (#48): round-trip a real Mode 2 bundle through the running app's
     own Import control (reachable from the Export panel, no test_lab_enabled/blueprint_enabled
     needed) and confirm it reports all four verification legs."""
@@ -319,6 +342,8 @@ def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path):
         # IMPORT-PATH-1: the data of the import is stored by dataset id in the folder of its own import,
         # the recipe's path is untouched, and nothing is written into the deployment's raw data.
         recipe_id = recipe_id_match.group(1)
+        assert (_app_has_its_own_recipes_folder / f"{recipe_id}.yaml").is_file(), "the imported recipe is written into the app's own copy of the recipes folder"
+        assert not (Path("testing/recipes") / f"{recipe_id}.yaml").exists(), "and never into the tracked folder"
         import_data = _bl.get_imports_dir() / recipe_id / "data"
         assert import_data.is_dir() and any(import_data.glob("*.tsv")), import_data
         assert {str(p) for p in DATA_DIR.parent.rglob("*")} == raw_before

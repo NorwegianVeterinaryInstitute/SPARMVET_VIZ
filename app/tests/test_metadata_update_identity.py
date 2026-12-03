@@ -23,7 +23,7 @@ from app.modules import metadata_update as mu
 from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, check_candidates
-from app.modules.data_store import session_files_of_register
+from app.modules.session_data import session_files_of_register
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import files_now
 from app.tests.test_metadata_update import META, World
@@ -91,12 +91,12 @@ def test_the_rule_of_the_ids_applies_to_the_demo_metadata(demo, tmp_path):
 def test_a_restore_reads_the_tables_that_read_the_metadata_from_the_same_copy():
     files = {"A": {"path": "A.tsv", "sha256": "aaa"}, "metadata_schema": {"path": "m.tsv", "sha256": "mmm"}, "QA": {"path": "m.tsv", "sha256": "mmm"}}
     reg = sr.new_register("w", "r", files)
-    intake = {"metadata_schema": {"sha256": "m2", "store_path": "m2/m2.tsv", "original_name": "m_v2.tsv", "source": sr.SOURCE_UPLOADED},
-              "QA": {"sha256": "m2", "store_path": "m2/m2.tsv", "original_name": "m_v2.tsv", "source": sr.SOURCE_UPLOADED}}
+    intake = {"metadata_schema": {"sha256": "m2", "copy_path": "data/m2.tsv", "original_name": "m_v2.tsv", "source": sr.SOURCE_UPLOADED},
+              "QA": {"sha256": "m2", "copy_path": "data/m2.tsv", "original_name": "m_v2.tsv", "source": sr.SOURCE_UPLOADED}}
     after = {**files, "metadata_schema": {"path": "x", "sha256": "m2"}, "QA": {"path": "x", "sha256": "m2"}}
     assert sr.main_data_hash_of(after) == reg["main_data"]["data_hash"], "the same session"
     assert sr.note_metadata(reg, after, intake=intake) and reg["current_metadata_version"] == "m2"
-    mapping = session_files_of_register(reg, Path("/store"))
+    mapping = session_files_of_register(reg, Path("/session"))
     assert mapping["QA"].sha256 == mapping["metadata_schema"].sha256 == "m2"
 
 

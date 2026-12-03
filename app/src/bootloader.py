@@ -246,12 +246,13 @@ class Bootloader:
         except Exception as error:
             print(f"[Bootloader] The leftover trial folders of tried audit steps could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
 
-        # 5c. The run folders of the sessions' flat copies of their templates (W2, `app/modules/recipe_copy.py`): derived data, made again from the store when a view runs a copy. Scratch only.
+        # 5c. The intake folders of the views of an earlier run (W4a, `app/modules/session_data.py`): uploads and template copies of views that never became a session. Scratch only:
+        # a file there was never part of a session (a session holds its own copies in its folder, D-1034).
         try:
-            from app.modules.recipe_copy import clean_copies
-            clean_copies(self.get_app_folder("recipe_copies"))
+            from app.modules.session_data import INTAKE_FOLDER_KEY, clean_intake
+            clean_intake(self.get_app_folder(INTAKE_FOLDER_KEY))
         except Exception as error:
-            print(f"[Bootloader] The leftover folders of kept recipe copies could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
+            print(f"[Bootloader] The leftover intake folders of earlier views could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
 
         # 6. Stored tables of another cache version (D-0240): removed here, once, and the user is told in one sentence. A second
         # start finds none (they are gone), and a folder with nothing stored, or only tables of this version, says nothing.

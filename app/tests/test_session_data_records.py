@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from app.modules import session_register as sr
-from app.modules.data_store import SessionFile, session_intake
+from app.modules.session_data import SessionFile, session_intake
 from app.modules.session_manager import (SessionManager, data_source_of, found_on_disk_notice, session_metadata_words)
 from app.tests.register_seed import data_files
 
@@ -121,12 +121,12 @@ def test_a_metadata_upload_is_a_new_version_of_the_same_session_with_the_name_it
 
 
 def test_the_record_of_an_upload_is_the_per_session_mapping_of_its_recipe(tmp_path):
-    # S5: the record of an upload is what this view reads from the app's store (`data_store.session_intake` of the orchestrator's mapping): name, hash, source, place of the copy
+    # S5, W4a: the record of an upload is what this view reads from a copy (`session_data.session_intake` of the orchestrator's mapping): name, hash, source, the copy it reads
     copy = SessionFile(path=tmp_path / "ab" / "x.tsv", rel="ab/x.tsv", sha256=_sha("a\tb\n1\t2\n"), original_name="uploaded name.tsv")
     out = session_intake({"amr": copy, "amr_quality": copy})
     assert set(out) == {"amr", "amr_quality"}
-    assert out["amr"] == {"sha256": _sha("a\tb\n1\t2\n"), "original_name": "uploaded name.tsv", "source": "uploaded", "store_path": "ab/x.tsv"}
-    assert session_intake({}) == {}      # nothing read from the store: nothing is recorded as an upload
+    assert out["amr"] == {"sha256": _sha("a\tb\n1\t2\n"), "original_name": "uploaded name.tsv", "source": "uploaded", "path": str(tmp_path / "ab" / "x.tsv")}
+    assert session_intake({}) == {}      # nothing read from a copy: nothing is recorded as an upload
 
 
 # --- found on disk -----------------------------------------------------------------------------------------------------------------------

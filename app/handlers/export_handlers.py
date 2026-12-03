@@ -104,7 +104,7 @@ def tables_no_plot_reads(raw: dict) -> list[str]:
 
 def data_file_records(orchestrator, recipe_id: str, paths: dict) -> dict:
     """{table: the file the export read for it, in words a reader can check}: the original file name, its date, the sha256 of its content, where it was read
-    from, and the path as a detail (S5). A table this view reads from the app's copy of an upload (`orchestrator.session_files`) is named by the name it was
+    from, and the path as a detail (S5). A table this view reads from the session's copy of an upload (W4a: in the session folder) (`orchestrator.session_files`) is named by the name it was
     uploaded under and its date is the day the app kept the copy; any other table by its file name and the day the file was last modified. A file that cannot be
     read gives no date and no hash (said as such, never invented)."""
     import hashlib
@@ -132,7 +132,7 @@ def data_file_lines(records: dict) -> list[str]:
         sha = rec.get("sha256") or "not readable"
         if rec.get("read_from") == "app_copy_of_upload":
             lines.append(f"{table}: the uploaded file '{rec.get('original_name')}', kept by the app on {rec.get('date') or 'an unknown day'}, sha256 {sha}; "
-                         f"read from the app's copy ({rec.get('path')})")
+                         f"read from the session's copy ({rec.get('path')})")
         else:
             lines.append(f"{table}: '{rec.get('original_name')}', last modified {rec.get('date') or 'unknown (the file is not there)'}, sha256 {sha}; "
                          f"read from {rec.get('path')}")
@@ -214,8 +214,9 @@ def build_export_provenance(
             data_analysis_recipe_name = Path(str(_mp)).stem
         _ran_on = orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None
         if _ran_on is not None:
-            # the run file is derived data and is deleted at the next start of the app: the bundle names the copy by what identifies it, its hash in the app's store
-            data_analysis_recipe_path_str = f"the session's copy of the template, in the app's store (hash {_ran_on.content_sha256})"
+            # W4a (D-1034): the copy is the file `<template id>.yaml` in the session's own folder; the bundle names it by the session and its hash (a path of this machine is not a reference)
+            data_analysis_recipe_path_str = (f"the session's copy of the template, sessions/{_ran_on.session_id}/{Path(_ran_on.path).name} (hash {_ran_on.content_sha256})" if _ran_on.session_id
+                                             else f"a copy of the template that is in no session yet (hash {_ran_on.content_sha256})")
     except Exception:
         pass
     # which recipe the figures came from, in words a reader can check (W2): the session's flat copy of its template and the day it was taken, written in every bundle

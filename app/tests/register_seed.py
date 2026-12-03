@@ -48,20 +48,25 @@ def tiny_copy(recipe_id: str):
     return FlatCopy(recipe_id=recipe_id, text=f"id: {recipe_id}\n")
 
 
-def kept_tiny_copy(manager: SessionManager, recipe_id: str = "tiny") -> dict:
-    """The record of a kept tiny copy of the template `recipe_id` (`tiny_copy`), for a test that builds a register itself (`sr.new_register(..., recipe_copy=...)`)."""
+def kept_tiny_copy(manager: SessionManager, session_id: str, recipe_id: str = "tiny") -> dict:
+    """The record of a tiny copy of the template `recipe_id` (`tiny_copy`) kept in the folder of `session_id` (W4a), for a test that builds a register itself
+    (`sr.new_register(..., session_id=..., recipe_copy=...)`)."""
     from app.modules import recipe_copy as rc
     from app.modules import session_register as sr
-    return rc.keep(manager.store_root, tiny_copy(recipe_id), sr.now_iso())
+    folder = manager.root / session_id
+    folder.mkdir(parents=True, exist_ok=True)
+    return rc.keep(folder, tiny_copy(recipe_id), sr.now_iso())
 
 
 def write_register(manager: SessionManager, session_id: str, files: dict, recipe_id: str = "tiny", recipe_sha: str = "a" * 64, label: str = "") -> dict:
     """Write a register with a CHOSEN id (the tests that must name the folder); `ensure_register` is the way the app makes one. The register points to a kept tiny copy of its
-    template (W2); `recipe_sha` is ignored when the copy is kept (the register records the copy's hash) and recorded only when the store cannot be written."""
+    template (W2), kept in the session's own folder (W4a); `recipe_sha` is ignored when the copy is kept (the register records the copy's hash) and recorded only when the folder
+    cannot be written."""
     from app.modules import recipe_copy as rc
     from app.modules import session_register as sr
     try:
-        record = rc.keep(manager.store_root, tiny_copy(recipe_id), sr.now_iso())
+        (manager.root / session_id).mkdir(parents=True, exist_ok=True)
+        record = rc.keep(manager.root / session_id, tiny_copy(recipe_id), sr.now_iso())
     except OSError:
         record = None
     register = sr.new_register(recipe_id, recipe_sha, files, label=label, session_id=session_id, recipe_copy=record)

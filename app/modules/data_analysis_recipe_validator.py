@@ -570,7 +570,7 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
                            imports_dir: Union[str, Path, None] = None, with_ids: bool = True, session_files: Optional[dict] = None) -> DataCheck:
     """Read every dataset of the data analysis recipe and check its declared fields against the real columns, then make the three checks of the ids.
 
-    `session_files` (S5): the per-session mapping of a view (`{table: data_store.SessionFile}`): the tables of an upload are checked in the copy the app kept,
+    `session_files` (S5): the per-session mapping of a view (`{table: session_data.SessionFile}`): the tables of an upload are checked in the copy the app kept,
     exactly as that view reads them; without it every table is read at its usual place.
 
     Unlike validate_data_analysis_recipe this reads the data files (issue #18). For each data schema it

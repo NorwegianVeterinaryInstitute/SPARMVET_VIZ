@@ -10,8 +10,9 @@ What the design expects (each point is a test below):
 - YES (D-1028): the old session is gone (folder, audit steps) and the new one runs the template as it is now, with no steps; a template that fails its gate, or a view that is on another session, refuses
   with nothing deleted; such a template offers only "Keep my copy";
 - a template that cannot be read at all gets the notice with Keep only, and Keep hides it;
-- THE DATA STAYS THE SAME (F1 of the review; PROVISIONAL, a coordinator reading of D-1028: "only the template changes"): a main-data upload, a metadata upload at its version and the copies another
-  session shares stay, the new session is on the same files, and only the old session, its audit steps and its copy of the old template are deleted; the question says so.
+- THE DATA STAYS THE SAME (F1 of the review; PROVISIONAL, a coordinator reading of D-1028: "only the template changes"; item 73): a main-data upload and a metadata upload at its version are
+  handed to the view's intake folder BEFORE the old folder is deleted (W4a, D-1034), the new session holds its own copies of them, another session's folder is not touched, and only the old
+  session (its folder: audit steps, copy of the old template, copies) is deleted; the question says so.
 
 Mutation index (each was made once and the named test failed):
   M1 `check` returns a notice when the content hashes are equal                         -> test_the_notice_appears_only_when_the_content_hashes_differ
@@ -24,8 +25,8 @@ Mutation index (each was made once and the named test failed):
   M8 `start_new_session` does not check the gate                                          -> test_a_template_that_fails_its_gate_offers_only_keep_and_refuses_a_new_session
   M9 `can_start_new` is always True                                                       -> test_a_template_that_fails_its_gate_offers_only_keep_and_refuses_a_new_session
 
-  M10 `start_new_session` deletes the copies the view reads (keep=[])                       -> test_a_main_data_upload_stays_and_the_new_session_is_on_it, test_a_metadata_upload_stays_at_its_version
-  M11 M10 and the deletion ignores that another session uses a copy                          -> test_an_upload_shared_with_another_session_stays
+  M10 `start_new_session` skips the hand-over to the intake (W4a)                              -> test_a_main_data_upload_stays_and_the_new_session_is_on_it, test_a_metadata_upload_stays_at_its_version
+  M11 the deletion also removes the same-hash copies of another session                        -> test_an_upload_shared_with_another_session_stays
   M12 the question does not name the uploads that stay / lists them as deleted               -> test_the_question_says_the_data_stays_the_same
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_template_notice.py -q
@@ -42,13 +43,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.modules import data_store
+from app.modules import session_data
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from app.modules import template_notice as tn
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.data_store import session_intake
+from app.modules.session_data import session_intake
 from app.modules.session_manager import SessionManager, data_source_of, files_now
 from app.src.bootloader import bootloader
 
@@ -87,15 +88,16 @@ def _passes(_path: str) -> list:
 
 
 def _view(recipes: Path, manager: SessionManager) -> DataOrchestrator:
-    return DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager))
+    return DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
 
 
 def _sync(view: DataOrchestrator, manager: SessionManager) -> dict:
-    """What HOME's sync does after the first read: the register of this data is found or made with the view's copy, and the view then runs THAT session's copy (`_follow_session_copy`)."""
+    """What HOME's sync does after the first read: the register of this data is found or made with the view's copy (the copies the view reads go into the session's folder), the view then
+    reads the session's own copies and runs THAT session's copy of the template (`follow_session_data`, `_follow_session_copy`)."""
     register = manager.ensure_register(DEMO, files_now(view, DEMO), copy=view.recipe_run(DEMO), source=data_source_of(view, DEMO),
                                        intake=session_intake(view.session_files(DEMO)) or None)      # as HOME's sync: the copies the view reads are recorded
-    record = sr.copy_record(register)
-    view.set_recipe_run(DEMO, rc.run_on(manager.recipe_copies_root, rc.read_kept(manager.store_root, record, sr.imported_without(register)), record, register["session_id"]))
+    manager.follow_session_data(view, DEMO, register)
+    view.set_recipe_run(DEMO, manager.run_of_session(register))
     return register
 
 
@@ -165,8 +167,8 @@ def test_the_notice_names_the_template_the_day_and_the_parts_that_differ(world):
 def test_keep_my_copy_writes_one_event_and_changes_nothing_else(world):
     _edit_template(world.template)
     before = world.manager.read_register(world.sid)
-    copy_file = sr.copy_record(before)["store_path"]
-    copy_bytes = (world.manager.store_root / copy_file).read_bytes()
+    copy_file = sr.copy_record(before)["copy_path"]
+    copy_bytes = (world.manager.folder_of(world.sid) / copy_file).read_bytes()
     rows_before = world.view.materialize_tier1(DEMO, TABLE, world.tmp / "tables" / f"{DEMO}@{TABLE}.parquet").collect()
     event = tn.keep_my_copy(world.manager, _notice(world))
     after = world.manager.read_register(world.sid)
@@ -174,7 +176,7 @@ def test_keep_my_copy_writes_one_event_and_changes_nothing_else(world):
     assert after["events"][:-1] == before["events"] and len(after["events"]) == len(before["events"]) + 1
     changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
     assert changed == {"events", "revision", "last_used"}, f"Keep changes the event list only (and the revision and time of every write): {changed}"        # MUTATION M2 fails here
-    assert (world.manager.store_root / copy_file).read_bytes() == copy_bytes, "the session's copy is untouched"
+    assert (world.manager.folder_of(world.sid) / copy_file).read_bytes() == copy_bytes, "the session's copy is untouched"
     clear_data_analysis_recipe_cache()
     again = world.view.materialize_tier1(DEMO, TABLE, world.tmp / "tables" / f"{DEMO}@{TABLE}.parquet").collect()
     assert again.equals(rows_before) and again.height > 3, "no table row changes: the view still runs the copy, not the edited template"
@@ -297,13 +299,13 @@ def test_a_gate_that_raises_refuses_the_template(world):
 # -- the data stays the same (F1; PROVISIONAL, a coordinator reading of D-1028) ---------------------------------------------------
 
 def _upload_main(world) -> dict:
-    """The per-session mapping of an upload that changes one main table (`Quality_metrics` with its first 10 data lines), kept as Data Import keeps it."""
+    """The per-session mapping of an upload that changes one main table (`Quality_metrics` with its first 10 data lines), kept as Data Import keeps it (the view's intake folder)."""
     source = RAW / DEMO / "test_data_Quality_metrics_20260307_105756.tsv"
     lines = source.read_text(encoding="utf-8").splitlines(keepends=True)
     up = world.tmp / "upload" / "Quality_metrics_small.tsv"
     up.parent.mkdir(parents=True, exist_ok=True)
     up.write_text("".join(lines[:11]), encoding="utf-8")
-    stored, _ = data_store.put(world.manager.store_root, up, up.name, ".tsv")
+    stored, _ = session_data.put(world.view.intake_dir, up, up.name, ".tsv")
     return {TABLE: stored}
 
 
@@ -314,7 +316,7 @@ def _upload_metadata(world) -> dict:
     up = world.tmp / "upload" / "metadata_mine.tsv"
     up.parent.mkdir(parents=True, exist_ok=True)
     up.write_bytes(own.read_bytes())
-    stored, _ = data_store.put(world.manager.store_root, up, up.name, ".tsv")
+    stored, _ = session_data.put(world.view.intake_dir, up, up.name, ".tsv")
     return {"metadata_schema": stored}
 
 
@@ -336,17 +338,21 @@ def test_a_main_data_upload_stays_and_the_new_session_is_on_it(world):
     mapping = _upload_main(world)
     old = _on_upload(world, mapping)
     copy = mapping[TABLE]
-    old_template_copy = world.manager.store_root / sr.copy_record(old)["store_path"]
-    assert sr.copy_record(old)["content_sha256"] and old["main_data"]["files"][TABLE]["store_path"] == copy.rel
+    old_folder = world.manager.folder_of(old["session_id"])
+    old_template_copy = old_folder / sr.copy_record(old)["copy_path"]
+    assert sr.copy_record(old)["content_sha256"] and old["main_data"]["files"][TABLE]["copy_path"] == copy.rel
+    assert world.view.session_files(DEMO)[TABLE].path == old_folder / copy.rel, "the view reads the session's own copy"
     started = _start(world)
-    assert not (world.manager.root / old["session_id"]).exists(), "the old session is gone"
-    assert copy.path.is_file(), "the upload the new session reads is not deleted"                                    # MUTATION M10 fails here
+    assert not old_folder.exists(), "the old session is gone, with its folder"
+    held = world.view.session_files(DEMO)[TABLE]
+    assert held.path.is_file() and held.path.read_bytes() == (world.tmp / "upload" / "Quality_metrics_small.tsv").read_bytes(), "the data the new session reads was handed over"   # MUTATION M10 fails here
     assert not old_template_copy.exists(), "the old session's copy of the OLD template is deleted with it"
-    assert started.data_changed == () and world.view.session_files(DEMO) == mapping, "the view reads the same copy as before"
+    assert started.data_changed == () and held.sha256 == copy.sha256, "the view reads the same bytes as before"
     new = _sync(world.view, world.manager)
     assert new["session_id"] != old["session_id"]
     assert new["main_data"]["data_hash"] == old["main_data"]["data_hash"], "the same main data, so the same identity (D-0999)"
-    assert new["main_data"]["files"][TABLE]["store_path"] == copy.rel and new["main_data"]["files"][TABLE]["stored"] is True
+    assert new["main_data"]["files"][TABLE]["copy_path"] == copy.rel and new["main_data"]["files"][TABLE]["stored"] is True
+    assert world.view.session_files(DEMO)[TABLE].path == world.manager.folder_of(new["session_id"]) / copy.rel, "the new session holds its own copy (D-1034)"
     assert sr.copy_record(new)["content_sha256"] == rc.import_template(world.template, DEMO).content_sha256, "and the template as it is now"
     rows = world.view.materialize_tier1(DEMO, TABLE, world.tmp / "tables" / f"{DEMO}@{TABLE}.parquet").collect()
     assert rows.height == 3, "(the edited template keeps 3 rows of the uploaded table, not of the recipe's own file)"
@@ -357,30 +363,33 @@ def test_a_metadata_upload_stays_at_its_version(world):
     mapping = _upload_metadata(world)
     old = _on_upload(world, mapping)
     meta = mapping["metadata_schema"]
-    assert sr.current_metadata(old)["store_path"] == meta.rel
+    assert sr.current_metadata(old)["copy_path"] == meta.rel
     _start(world)
-    assert meta.path.is_file(), "the metadata upload the new session reads is not deleted"                          # MUTATION M10 fails here
-    assert world.view.session_files(DEMO)["metadata_schema"] == meta
+    held = world.view.session_files(DEMO)["metadata_schema"]
+    assert held.path.is_file() and held.sha256 == meta.sha256, "the metadata upload the new session reads was handed over"   # MUTATION M10 fails here
     new = _sync(world.view, world.manager)
     current = sr.current_metadata(new)
-    assert current["stored"] is True and current["store_path"] == meta.rel and current["sha256"] == meta.sha256 and current["original_name"] == "metadata_mine.tsv"
+    assert current["stored"] is True and current["copy_path"] == meta.rel and current["sha256"] == meta.sha256 and current["original_name"] == "metadata_mine.tsv"
+    assert (world.manager.folder_of(new["session_id"]) / current["copy_path"]).is_file(), "in the new session's own folder (D-1036 point 1)"
     assert new["main_data"]["data_hash"] == old["main_data"]["data_hash"] and new["session_id"] != old["session_id"]
     assert not all(f.get("stored") for f in new["main_data"]["files"].values()), "the main data was never an upload: still read at the recipe's place"
 
 
 def test_an_upload_shared_with_another_session_stays(world):
-    """The copy is also used by a session of another recipe: it stays whatever the new session does (this rule already held; the test guards it for the new flow)."""
+    """The same bytes are also held by a session of another recipe, in ITS folder (W4a: once per session, D-1034): that folder is byte-equal whatever the new session does."""
     mapping = _upload_main(world)
     old = _on_upload(world, mapping)
-    other = sr.new_register("other", "b" * 64, {TABLE: {"path": str(mapping[TABLE].path), "sha256": mapping[TABLE].sha256}}, source=sr.SOURCE_UPLOADED, intake=session_intake(mapping))
-    sr.write_register(world.manager.root / other["session_id"], other)
+    other_id = sr.new_session_id()
+    other_folder = world.manager.root / other_id
+    files = {TABLE: {"path": str((world.tmp / "upload" / "Quality_metrics_small.tsv")), "sha256": mapping[TABLE].sha256}}
+    held = session_data.take_into_session(other_folder, session_intake({TABLE: session_data.SessionFile(Path(files[TABLE]["path"]), "", mapping[TABLE].sha256, "q.tsv")}), files)
+    sr.write_register(other_folder, sr.new_register("other", "b" * 64, files, session_id=other_id, source=sr.SOURCE_UPLOADED, intake=held))
+    before = _tree(other_folder)
     _start(world)
-    assert mapping[TABLE].path.is_file()                                                                                # MUTATION M11 fails here
-    used = data_store.references(world.manager.root)[0]
-    assert used[mapping[TABLE].rel] == {other["session_id"]}, "the other session still uses it; the old one is gone"
+    assert _tree(other_folder) == before, "the other session's folder is byte-equal"                                   # MUTATION M11 fails here
     new = _sync(world.view, world.manager)
-    assert data_store.references(world.manager.root)[0][mapping[TABLE].rel] == {other["session_id"], new["session_id"]}
-    assert (world.manager.root / other["session_id"] / sr.REGISTER_FILE).is_file() and not (world.manager.root / old["session_id"]).exists()
+    assert (other_folder / mapping[TABLE].rel).is_file() and (world.manager.folder_of(new["session_id"]) / mapping[TABLE].rel).is_file(), "each session holds its own copy"
+    assert (other_folder / sr.REGISTER_FILE).is_file() and not world.manager.folder_of(old["session_id"]).exists()
 
 
 def test_the_question_says_the_data_stays_the_same(world):
@@ -393,9 +402,8 @@ def test_the_question_says_the_data_stays_the_same(world):
     assert question.kept_uploads == ("Quality_metrics_small.tsv",)
     text = " ".join(tn.question_lines(question))
     assert "The data stays the same" in text and "Quality_metrics_small.tsv" in text and "the app keeps their copies" in text           # MUTATION M12 fails here
-    listed = [c.rel for c in world.manager.stored_files_only_of([old["session_id"]], keep=[f.rel for f in mapping.values()])]
-    assert mapping[TABLE].rel not in listed, "the question does not list the upload among what is deleted"
-    assert [c for c in listed if c.endswith(".recipe.yaml")], "it lists the old template copy, which is deleted"
+    contents = world.manager.session_contents([old["session_id"]])
+    assert contents.files == 1 and contents.template, "the folder holds the upload and the old template copy; the upload is handed over before the folder is deleted"
     assert _tree(folder) == tree, "asking changes nothing"
     plain = tn.new_session_question(world.manager, old["session_id"])
     assert plain.kept_uploads == () and "including the files you uploaded" not in " ".join(tn.question_lines(plain))

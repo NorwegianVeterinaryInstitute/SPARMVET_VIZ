@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key and the apply count), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/data_store.py (session_files_of_register, stored_data_problem: the session's own data at Restore, S5), app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -384,14 +384,6 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
         _notify(f"✅ Session imported: {restored_key}" + (f" ({what})" if what else ""), type="message", duration=6)
-        try:
-            not_carried = session_manager.copies_not_carried(restored_key)
-        except Exception:      # noqa: BLE001 - the import is done; the extra line is only information
-            not_carried = []
-        if not_carried:
-            _notify("⚠️ " + notice("A session zip carries the register and the saves of the audit, not the data files or the copy of the recipe. This app has no copy of: "
-                                   + "; ".join(c["name"] for c in not_carried),
-                                   "to restore this session, upload the same data files in the Data Import panel; the audit steps are in the session"), type="warning", duration=20)
 
     @reactive.Effect
     @reactive.event(input.session_import_upload)
@@ -540,20 +532,17 @@ def define_session_server(input, output, session, *,
     _delete_asked: dict[str, str] = {}
 
     def _copies_block(copies, what: str):
-        """S5 (D-0722): the copies the app kept that the deletion also deletes, named with size and date (PROVISIONAL words); nothing when there are none. W2: the session's copy of its
-        template is named apart from the copies of uploaded data files."""
-        if not copies:
+        """W4a (D-1034, D-1036 point 6): what the deletion deletes with the session folder besides its record and its saves: how many data files and their size, and the session's own copy
+        of its template (PROVISIONAL words); the user's own files are not touched."""
+        if copies is None or (not copies.files and not copies.template):
             return ui.div()
-        data_copies = [c for c in copies if not c.is_recipe]
-        recipe_copies = [c for c in copies if c.is_recipe]
-        blocks = []
-        if data_copies:
-            blocks += [ui.p(f"The app also deletes the copies it kept of these uploaded files, which no other session uses ({what}):", class_="mb-1 mt-2"),
-                       ui.tags.ul(*[ui.tags.li(f"{c.original_name}: {_size_text(c.size)}, kept on {c.date}") for c in data_copies], class_="mb-0")]
-        if recipe_copies:
-            blocks += [ui.p(f"The app also deletes the session's own copy of its template, which no other session uses ({what}); the template file itself is not touched:", class_="mb-1 mt-2"),
-                       ui.tags.ul(*[ui.tags.li(f"{c.original_name}: {_size_text(c.size)}") for c in recipe_copies], class_="mb-0")]
-        return ui.div(*blocks, ui.p("Your own files are not touched.", class_="mb-0"), id="session_delete_copies")
+        parts = []
+        if copies.files:
+            parts.append(f"{copies.files} data file(s), {_size_text(copies.size)} in all")
+        if copies.template:
+            parts.append("the session's own copy of its template")
+        return ui.div(ui.p(f"The session folder also holds {' and '.join(parts)} ({what}); they are deleted with it.", class_="mb-1 mt-2"),
+                      ui.p("Your own files are not touched, and the template file itself is not touched.", class_="mb-0"), id="session_delete_copies")
 
     def _forget_runs_of(session_ids) -> None:
         """W2: a view that ran the copy of a deleted session forgets that run: its next read imports the template again into a new session (D-1006), never the deleted session's copy."""
@@ -562,27 +551,21 @@ def define_session_server(input, output, session, *,
         if orchestrator.forget_runs_of(set(session_ids)) and recipe_run_version is not None:
             recipe_run_version.set(recipe_run_version.get() + 1)
 
-    def _forget_deleted_copies(deleted_rels) -> None:
-        """S5: a view that read a copy that was just deleted reads the recipe's own data again; said once, and HOME looks at the data again."""
-        if orchestrator is None or not deleted_rels:
+    def _forget_deleted_copies(session_ids) -> None:
+        """W4a: a view that read data of a deleted session (the copies were in its folder) reads the recipe's own data again; said once, and HOME looks at the data again."""
+        if orchestrator is None or not session_ids:
             return
-        changed = orchestrator.forget_copies(deleted_rels)
+        folders = []
+        for sk in session_ids:
+            try:
+                folders.append(session_manager.folder_of(sk))
+            except ValueError:
+                continue
+        changed = orchestrator.forget_copies_in(folders)
         if changed:
             if data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
             _notify(f"This view read data of the deleted session ({', '.join(changed)}): it reads the recipe's own data again.", type="warning", duration=10)
-
-    def _tell_copies_not_deleted(failed) -> None:
-        if failed:
-            _notify("⚠️ " + notice("The session was deleted, but the app could not delete its kept copies of " + "; ".join(f"{rel} ({why})" for rel, why in failed),
-                                   "check that the app's data folder can be written; the copies stay there and are listed in its index"), type="warning", duration=12)
-
-    def _tell_copies_kept(unreadable) -> None:
-        if unreadable:
-            _notify("⚠️ " + notice("The kept files (uploaded data and recipe copies) were not deleted: the record of " + ", ".join(str(u)[:24] for u in unreadable) + " could not be read, so the app does not know "
-                                   "which files that session still needs",
-                                   "open or delete the session folder(s) named above in the app's sessions folder; the files stay in the app's data folder until then"),
-                    type="warning", duration=14)
 
     def _ask_delete_one(sk: str) -> None:
         _delete_asked["sk"] = sk
@@ -592,14 +575,14 @@ def define_session_server(input, output, session, *,
             label = ""
         shown = label or sk
         try:
-            copies = session_manager.stored_files_only_of([sk])
-        except Exception:      # noqa: BLE001 - the list is information; the deletion reads the references again
-            copies = []
+            copies = session_manager.session_contents([sk])
+        except Exception:      # noqa: BLE001 - the list is information
+            copies = None
         ui.modal_show(ui.modal(
             ui.p("Delete this session? It cannot be undone."),
             ui.p(ui.tags.strong(shown), class_="mb-0 text-break"),
             ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),            # D-0683: the audit log goes with the session, and the confirmation says so
-            _copies_block(copies, "only this session used them"),
+            _copies_block(copies, "this session's own"),
             title="Delete session?",
             easy_close=True,
             footer=ui.TagList(
@@ -627,12 +610,9 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
         _forget_runs_of([sk])
-        n_copies = len(removed.deleted) if removed is not None else 0
-        _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} kept file(s) deleted with it)" if n_copies else ""), type="message", duration=4)
-        if removed is not None:
-            _tell_copies_not_deleted(removed.failed)
-            _tell_copies_kept(removed.unreadable)
-            _forget_deleted_copies(removed.deleted)
+        n_copies = removed.copies.files if removed is not None else 0
+        _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} data file(s) of its folder deleted with it)" if n_copies else ""), type="message", duration=4)
+        _forget_deleted_copies([sk])
 
     # W7 (D-0954, D-1028; PROVISIONAL words): "Start a new session on the new template", the second button of the notice of a changed template (`template_notice_handlers.py`). A session of this template
     # on these data exists (it is the one the view is on, D-0999), so the app first asks to delete it, naming its audit steps; only the yes deletes it and starts the new one on the template as it is
@@ -665,16 +645,16 @@ def define_session_server(input, output, session, *,
             mapping = orchestrator.session_files(recipe_id)
             question = template_notice.new_session_question(session_manager, sk, mapping)
             try:
-                copies = session_manager.stored_files_only_of([sk], keep=[f.rel for f in mapping.values()])
-            except Exception:      # noqa: BLE001 - the list is information; the deletion reads the references again
-                copies = []
+                copies = session_manager.session_contents([sk])
+            except Exception:      # noqa: BLE001 - the list is information
+                copies = None
             lines = template_notice.question_lines(question)
             ui.modal_show(ui.modal(
                 ui.p(lines[0], id="template_new_session_question"),
                 ui.p(lines[1]),
                 ui.p(lines[2], id="template_new_session_data"),
                 ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),
-                _copies_block(copies, "only this session used them"),
+                _copies_block(copies, "the data files this view reads are copied into the new session first"),
                 title="Start a new session on the new template?",
                 easy_close=True,
                 footer=ui.TagList(
@@ -711,9 +691,6 @@ def define_session_server(input, output, session, *,
         if started.data_changed and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
         _notify(f"The old session {sk[:24]} was deleted. A new session starts on the template as it is now, with no audit steps.", type="message", duration=8)
-        if started.removed is not None:
-            _tell_copies_not_deleted(started.removed.failed)
-            _tell_copies_kept(started.removed.unreadable)
         if started.data_changed:
             _notify(f"This view read data of the deleted session ({', '.join(started.data_changed)}): it reads the recipe's own data again.", type="warning", duration=10)
 
@@ -730,13 +707,13 @@ def define_session_server(input, output, session, *,
             _notify(session_manager.not_writable_text(), type="warning", duration=8)
             return
         try:
-            copies = session_manager.stored_files_only_of([x["session_id"] for x in listed])
+            copies = session_manager.session_contents([x["session_id"] for x in listed])
         except Exception:      # noqa: BLE001 - information only
-            copies = []
+            copies = None
         ui.modal_show(ui.modal(
             ui.p(f"This permanently deletes all {count} saved session(s). This cannot be undone."),
             ui.p(audit_log.delete_notice(""), class_="text-muted spv-text-sm"),            # D-0683
-            _copies_block(copies, "only these sessions used them"),
+            _copies_block(copies, "in all these sessions"),
             title="Delete all sessions?",
             easy_close=True,
             footer=ui.TagList(
@@ -753,10 +730,6 @@ def define_session_server(input, output, session, *,
     def _handle_delete_all_confirmed():
         if session_manager is None:
             return
-        try:
-            before = {c.rel for c in session_manager.stored_files_only_of([x["session_id"] for x in session_manager.list_all_sessions()])}
-        except Exception:      # noqa: BLE001
-            before = set()
         _all_ids = [x["session_id"] for x in session_manager.list_all_sessions()]
         try:
             n = session_manager.delete_all_sessions()
@@ -765,6 +738,7 @@ def define_session_server(input, output, session, *,
             _session_list_version.set(_session_list_version.get() + 1)
             ui.modal_remove()
             _forget_runs_of(getattr(exc, "deleted", None) or [])
+            _forget_deleted_copies(getattr(exc, "deleted", None) or [])
             if isinstance(exc, SessionDeleteError):
                 what = (f"{len(exc.deleted)} session(s) were deleted; the session {exc.failed_key[:24]} could not be deleted and "
                         f"{len(exc.not_attempted)} more were not tried, so {1 + len(exc.not_attempted)} session(s) are still there")
@@ -779,9 +753,7 @@ def define_session_server(input, output, session, *,
         ui.modal_remove()
         _forget_runs_of(_all_ids)
         _notify(f"🗑 Deleted {n} session(s).", type="message", duration=4)
-        if before:
-            _tell_copies_kept(session_manager.unreadable_session_folders())
-        _forget_deleted_copies({rel for rel in before if not (session_manager.store_root / rel).exists()})
+        _forget_deleted_copies(_all_ids)
 
     def _tell_skipped_saves(skipped_saves: list[dict], restored: dict | None) -> None:
         """A save that cannot be read is still skipped; the user is told which one, why, and what was restored instead (D-0050).
@@ -814,7 +786,7 @@ def define_session_server(input, output, session, *,
         if orchestrator is None:
             return None, None
         try:
-            copy = recipe_copy.read_kept(session_manager.store_root, sr.copy_record(ghost), sr.imported_without(ghost))
+            copy = recipe_copy.read_kept(session_manager.folder_of(session_id), sr.copy_record(ghost))
         except recipe_copy.CopyError as exc:
             return None, notice(
                 f"This session cannot run: {exc}. Nothing was restored",
@@ -824,7 +796,7 @@ def define_session_server(input, output, session, *,
             return None, notice(
                 "The newest save of this session was not made on the session's copy of its template (the save was edited by hand or comes from another session). Nothing was restored",
                 "check the session folder; delete this session in the Session Management panel if you do not know where the save comes from")
-        return recipe_copy.run_on(session_manager.recipe_copies_root, copy, sr.copy_record(ghost), session_id), None
+        return recipe_copy.run_on_session(session_manager.folder_of(session_id), copy, sr.copy_record(ghost), session_id), None      # W4a: the file in the session folder runs
 
     def _record_restore(session_id: str, outcome: str, detail: str, **fields) -> None:
         """S4: the event `restore` in the register of the session, whether the Restore went through (`outcome` "restored") or was refused ("refused"); `detail` is one plain sentence.
@@ -876,8 +848,8 @@ def define_session_server(input, output, session, *,
 
         # S5: a copy the app kept of the session's DATA that is gone or changed is refused first, naming the file (D-0744); the copy of the template is checked after it.
         if orchestrator is not None and _open_recipe_id():
-            from app.modules.data_store import stored_data_problem as _stored_data_problem
-            _store_problem = _stored_data_problem(ghost, session_manager.store_root, (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None)
+            from app.modules.session_data import stored_data_problem as _stored_data_problem
+            _store_problem = _stored_data_problem(ghost, session_manager.folder_of(session_id), (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None)
             if _store_problem:
                 _record_restore(session_id, "refused", "refused: a copy the app kept of the session's data is gone or changed (nothing was applied)")
                 _notify("❌ " + _store_problem, type="error", duration=20)
@@ -901,11 +873,11 @@ def define_session_server(input, output, session, *,
         except Exception:      # noqa: BLE001 - the view had no usable copy (`recipe_copy.CopyError`): nothing to put back but "none"
             run_before = None
         if orchestrator is not None and recipe_id:
-            from app.modules.data_store import session_files_of_register
+            from app.modules.session_data import session_files_of_register
             from app.modules.session_manager import files_now
             # S7: the metadata the newest save was made on is the one read again (a reload made the recipe's own metadata current in the register); its copies were checked above
             saved_metadata = (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None
-            wanted = session_files_of_register(ghost, session_manager.store_root, saved_metadata)
+            wanted = session_files_of_register(ghost, session_manager.folder_of(session_id), saved_metadata)
             before = orchestrator.session_files(recipe_id)
             orchestrator.set_session_files(recipe_id, wanted)
             orchestrator.set_recipe_run(recipe_id, run)      # W2: the files are read as the session's copy names them; the view's own run is put back below (`finally`)

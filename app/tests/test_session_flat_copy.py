@@ -30,7 +30,7 @@ import polars as pl
 import pytest
 
 from app.handlers.recipe_gate_handlers import usable_config, view_data_status
-from app.modules import data_store
+from app.modules import session_data
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
@@ -97,7 +97,7 @@ def world(tmp_path):
 def test_the_flat_copy_loaded_is_the_resolved_template_and_holds_no_include(path, tmp_path):
     copy = rc.import_template(path)
     assert "!include" not in copy.text
-    run = rc.run_on(tmp_path / "copies", copy, rc.unsaved_record(copy, "2026-12-03T10:00:00"))
+    run = rc.run_on(tmp_path / "copies", copy, rc.fresh_record(copy, "2026-12-03T10:00:00"))
     assert run.path.name == f"{path.stem}.yaml" and run.path.read_text(encoding="utf-8") == copy.text
     loaded_template, loaded_copy = load_data_analysis_recipe(path), load_data_analysis_recipe(run.path)
     assert loaded_copy.raw == loaded_template.raw                                                   # MUTATION M3 fails here
@@ -105,13 +105,16 @@ def test_the_flat_copy_loaded_is_the_resolved_template_and_holds_no_include(path
     assert loaded_copy.data_analysis_recipe_sha256 == copy.sha256 == run.sha256, "the register, the keys and the saves record one number for the copy"
 
 
-def test_the_same_template_gives_the_same_copy_text_and_one_file_in_the_store(world):
+def test_the_same_template_gives_the_same_copy_text_and_one_file_per_session_named_by_the_template_id(world):
     a, b = rc.import_template(world.template), rc.import_template(world.template)
     assert a.text == b.text
-    first = rc.keep(world.manager.store_root, a, "2026-12-03T10:00:00")
-    second = rc.keep(world.manager.store_root, b, "2026-12-03T11:00:00")
-    assert first["store_path"] == second["store_path"] and first["store_path"].endswith(".recipe.yaml")
-    assert [p for p in world.manager.store_root.rglob("*.recipe.yaml")] == [data_store.path_of(world.manager.store_root, first["store_path"])]
+    first = rc.keep(world.tmp / "s_1", a, "2026-12-03T10:00:00")
+    again = rc.keep(world.tmp / "s_1", b, "2026-12-03T11:00:00")      # the same content kept twice in one folder: one file, never written over
+    other = rc.keep(world.tmp / "s_2", b, "2026-12-03T11:00:00")
+    assert first["copy_path"] == again["copy_path"] == other["copy_path"] == f"{DEMO}.yaml"
+    assert sorted(world.tmp.glob("s_*/*.yaml")) == [world.tmp / "s_1" / f"{DEMO}.yaml", world.tmp / "s_2" / f"{DEMO}.yaml"], "once per session (D-1034)"
+    with pytest.raises(rc.CopyError, match="already holds another copy"):
+        rc.keep(world.tmp / "s_1", rc.FlatCopy(recipe_id=DEMO, text=a.text + "\n# other\n"), "2026-12-03T12:00:00")
 
 
 # -- (c) the same keys, nothing rebuilt ---------------------------------------------------------------------------------------
@@ -137,7 +140,7 @@ def test_the_flat_copy_gives_the_same_table_keys_and_rebuilds_nothing(world):
 def test_a_session_opened_from_a_template_that_is_then_edited_keeps_its_rows_and_plot(world):
     first = _view(world.recipes, world.manager)
     register = _sync(first, world.manager)
-    assert register["schema_version"] == sr.SESSION_FORMAT_VERSION == 9
+    assert register["schema_version"] == sr.SESSION_FORMAT_VERSION == 10
     record = sr.copy_record(register)
     assert record and record["stored"] and register["data_analysis_recipe_sha256"] == record["sha256"] == first.recipe_run(DEMO).sha256
     rows_before = _rows(first, world.anchors)
@@ -185,7 +188,7 @@ def _other_main_data(world) -> dict:
     up = world.tmp / "upload" / "Quality_metrics_small.tsv"
     up.parent.mkdir(parents=True, exist_ok=True)
     up.write_text("".join(lines[:11]), encoding="utf-8")
-    stored, _ = data_store.put(world.manager.store_root, up, up.name, ".tsv")
+    stored, _ = session_data.put(world.manager.new_intake_dir(), up, up.name, ".tsv")
     return {TABLE: stored}
 
 
@@ -215,7 +218,7 @@ def test_a_metadata_only_change_keeps_the_session_and_its_copy(world):
     up = world.tmp / "meta" / "meta.tsv"
     up.parent.mkdir(parents=True)
     up.write_text(meta.read_text(encoding="utf-8") + "", encoding="utf-8")
-    stored, _ = data_store.put(world.manager.store_root, up, up.name, ".tsv")
+    stored, _ = session_data.put(world.manager.new_intake_dir(), up, up.name, ".tsv")
     view.set_session_files(DEMO, {"metadata_schema": stored})
     assert view.recipe_run(DEMO).session_id == register["session_id"]
 
@@ -239,7 +242,7 @@ def _boot(path: Path):
 @pytest.mark.parametrize("how", ["deleted", "changed"])
 def test_a_copy_changed_outside_the_app_runs_nothing_and_says_why(world, how):
     register = _sync(_view(world.recipes, world.manager), world.manager)
-    stored = data_store.path_of(world.manager.store_root, sr.copy_record(register)["store_path"])
+    stored = world.manager.folder_of(register["session_id"]) / sr.copy_record(register)["copy_path"]
     if how == "deleted":
         stored.unlink()
     else:
@@ -257,7 +260,7 @@ def test_a_copy_that_fails_its_structure_check_runs_nothing_and_says_why(world):
     view = _view(world.recipes, world.manager)
     run = view.recipe_run(DEMO)
     broken = rc.FlatCopy(recipe_id=DEMO, text=run.text + "\nnot_a_key_of_the_format: 1\n")
-    view.set_recipe_run(DEMO, rc.run_on(world.manager.recipe_copies_root, broken, rc.unsaved_record(broken, "2026-12-03T10:00:00")))
+    view.set_recipe_run(DEMO, rc.run_on(world.manager.new_intake_dir(), broken, rc.fresh_record(broken, "2026-12-03T10:00:00")))
     boot = _boot(world.template)
     status = view_data_status(boot, view, DEMO)
     assert not status.usable and "does not pass its checks" in " ".join(status.other)

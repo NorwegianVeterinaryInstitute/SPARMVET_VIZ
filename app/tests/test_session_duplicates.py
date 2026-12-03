@@ -138,7 +138,7 @@ def test_the_session_panel_can_tell_which_cards_are_the_duplicates():
 
 # -- the run file of the export: the export names the copy in the store, not a path that is deleted at the next start ------------
 
-def test_the_export_names_the_copy_by_its_hash_not_by_the_run_file_path(two_sessions):
+def test_the_export_names_the_copy_by_its_session_and_hash_not_by_a_path_of_this_machine(two_sessions):
     shutil.rmtree(two_sessions.manager.root / SECOND_ID)      # one session again: the view runs
     run = two_sessions.view.recipe_run(DEMO)
     assert run is not None
@@ -148,6 +148,7 @@ def test_the_export_names_the_copy_by_its_hash_not_by_the_run_file_path(two_sess
         bootloader=SimpleNamespace(available_data_analysis_recipes={}), orchestrator=two_sessions.view)
 
     path_text = prov["data_analysis_recipe_path"]
-    assert "recipe_copies" not in path_text and ".yaml" not in path_text       # the run folder is derived data, deleted at the next start of the app
+    assert "recipe_copies" not in path_text and str(two_sessions.manager.root) not in path_text       # W4a: no run folder; a path of this machine is not a reference
+    assert run.session_id and f"sessions/{run.session_id}/{DEMO}.yaml" in path_text, "the copy is the file named by the template id in the session folder (D-1034)"
     assert run.content_sha256 in path_text and "session's copy" in path_text
     assert prov["data_analysis_recipe_name"] == DEMO

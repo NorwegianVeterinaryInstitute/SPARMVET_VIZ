@@ -18,14 +18,13 @@ from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="sessions only in interactive app features files")
 def test_a_session_whose_copy_is_gone_runs_nothing_and_says_why(page: Page, shiny_app: ShinyAppProc):
-    from app.modules import data_store
     from app.modules import session_register as sr
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
     from app.tests.real_data_identity import real_files, seed_register
     sm = SessionManager(bootloader.get_location("user_data"))
     key = seed_register(sm, DEMO, real_files(DEMO), label="w2_copy_gone")
-    data_store.path_of(sm.store_root, sr.copy_record(sm.read_register(key))["store_path"]).unlink()
+    (sm.folder_of(key) / sr.copy_record(sm.read_register(key))["copy_path"]).unlink()      # W4a: the copy is the file named by the template id in the session folder
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)

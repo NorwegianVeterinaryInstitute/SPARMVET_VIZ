@@ -9,8 +9,9 @@ dataset (`ingestion.ingestor.ingest_file`: one full read with the engine's own c
 own read on the candidate, BEFORE anything is kept. When the dataset's file is also the file of other tables of the recipe, every one of
 those tables must read it too, and all of them read the upload. All files of one Apply are checked first and none is kept unless every one passes.
 
-Where an accepted file goes (S5; D-0720, D-0744, D-0746): it is COPIED into the app's own store `data_hashed/` (`app/modules/data_store.py`),
-its hash taken once at that moment, and this view reads it from there (the orchestrator's per-session mapping). The recipe's own data file,
+Where an accepted file goes (S5, W4a; D-0720, D-0744, D-0746, D-1034): it is COPIED into the view's intake folder (`app/modules/session_data.py`),
+its hash taken once at that moment, and this view reads it from there (the orchestrator's per-session mapping); HOME's sync then copies it into
+the session's own folder and the view reads the session's copy. The recipe's own data file,
 the pipeline's folder and the folder of an imported bundle are NEVER written: the user's files are never replaced. So the two refusals of
 before are lifted (D-0746): a deployment whose data a pipeline delivers (`data_lookup: by_dataset_id`) and a recipe imported from a bundle
 take an upload like any other recipe.
@@ -22,9 +23,9 @@ from __future__ import annotations
 
 # @deps
 # provides: function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
-# consumes: app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), libs/ingestion/src/ingestion/ingestor.py (ingest_file, file_kind, find_dataset_file), app/modules/orchestrator.py (dataset_schemas, file_place, import_data_dir, session_files, set_session_files), app/modules/data_store.py (put, SessionFile)
-# consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_data_store.py
-# doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746
+# consumes: app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), libs/ingestion/src/ingestion/ingestor.py (ingest_file, file_kind, find_dataset_file), app/modules/orchestrator.py (dataset_schemas, file_place, import_data_dir, session_files, set_session_files), app/modules/session_data.py (put, SessionFile)
+# consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_session_sandbox.py
+# doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
 # @end_deps
 
 import contextlib
@@ -34,7 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from app.modules import data_store
+from app.modules import session_data
 from app.modules.orchestrator import tier1_path_for
 from ingestion.ingestor import file_kind, find_dataset_file, ingest_file
 from utils.errors import SPARMVET_Error
@@ -87,7 +88,7 @@ class Verdict:
 
 @dataclass(frozen=True)
 class ImportOutcome:
-    """The result of one Apply: a verdict per file, the copies kept in the store (`kept`, one per accepted file in the order of the verdicts; empty when any file
+    """The result of one Apply: a verdict per file, the copies kept in the view's intake folder (`kept`, one per accepted file in the order of the verdicts; empty when any file
     was refused or a copy could not be made: nothing is kept then), the tables that now read a kept copy (what the caller must refresh) and `write_error`, the
     plain message when a copy could not be made ("" otherwise; nothing was kept then)."""
     verdicts: list[Verdict]
@@ -101,12 +102,12 @@ class ImportOutcome:
 
     @property
     def written(self) -> list[Path]:
-        """The files of the copies kept (in the app's store, never at the recipe's place)."""
+        """The files of the copies kept (in the view's intake folder, never at the recipe's place)."""
         return [k.path for k in self.kept]
 
 
 class DataImportWriteError(OSError):
-    """A copy could not be made in the store; nothing was kept (the copies made before it in the same Apply are removed again)."""
+    """A copy could not be made in the intake folder; nothing was kept (the copies made before it in the same Apply are removed again)."""
 
 
 def _say(message: str, way_out: str) -> str:
@@ -339,12 +340,12 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     return Verdict(c.name, c.ds_id, c.tmp_path, target, "", shared, warnings)
 
 
-def keep_all(verdicts: Iterable[Verdict], store_root: Path) -> list:
-    """Keep a copy of every accepted file in the app's store, only when every verdict is accepted; returns the copies (`data_store.SessionFile`), in the order of
-    the verdicts.
+def keep_all(verdicts: Iterable[Verdict], intake_dir: Path) -> list:
+    """Keep a copy of every accepted file in the view's intake folder (W4a), only when every verdict is accepted; returns the copies (`session_data.SessionFile`), in the
+    order of the verdicts.
 
-    All or none: when a copy cannot be made (disk, permission), the copies made before it in this Apply are removed again (a copy that was already in the store
-    before, the same bytes uploaded earlier, is left as it was) and `DataImportWriteError` says that nothing was imported. Nothing is ever written at the
+    All or none: when a copy cannot be made (disk, permission), the copies made before it in this Apply are removed again (a copy that was already there before, the same
+    bytes uploaded earlier in this view, is left as it was) and `DataImportWriteError` says that nothing was imported. Nothing is ever written at the
     dataset's usual place. The format of a copy is the format of the table's usual file (`.tsv` or `.parquet`): the check made sure the upload has it."""
     verdicts = list(verdicts)
     if not verdicts:
@@ -352,24 +353,27 @@ def keep_all(verdicts: Iterable[Verdict], store_root: Path) -> list:
     bad = [v.name for v in verdicts if not v.ok or v.target is None]
     if bad:
         raise ValueError(f"keep_all is only called when every file is accepted; not accepted: {bad}")
+    if intake_dir is None:
+        raise DataImportWriteError("Nothing was imported: this view has no folder where the app can keep a copy of the files (the user folder cannot be written).")
     kept, made = [], []
     current = verdicts[0]
     try:
         for v in verdicts:
             current = v
-            stored, new = data_store.put(store_root, v.tmp_path, v.name, ".parquet" if file_kind(v.target) == "parquet" else ".tsv")
+            stored, new = session_data.put(intake_dir, v.tmp_path, v.name, ".parquet" if file_kind(v.target) == "parquet" else ".tsv")
             kept.append(stored)
             if new:
                 made.append(stored)
     except OSError as exc:
         for stored in made:
             stored.path.unlink(missing_ok=True)
-        raise DataImportWriteError(f"Nothing was imported: the app could not keep a copy of '{current.name}' in its data folder ({store_root}): {exc}") from exc
+        raise DataImportWriteError(f"Nothing was imported: the app could not keep a copy of '{current.name}' in its folder ({intake_dir}): {exc}") from exc
     return kept
 
 
-def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], store_root: Path, verdicts: list[Verdict] | None = None) -> ImportOutcome:
-    """One Apply of the Data Import panel: check every file, keep them all in the store only if every one is accepted, and make this view read them.
+def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], intake_dir: Path, verdicts: list[Verdict] | None = None) -> ImportOutcome:
+    """One Apply of the Data Import panel: check every file, keep them all in the view's intake folder only if every one is accepted, and make this view read them (W4a:
+    HOME's sync then copies them into the session's own folder, `SessionManager.ensure_register`, and the view reads the session's copies).
 
     The per-session mapping of the recipe gets, for every table of each kept file (the assigned table and the tables that share its usual file), the copy
     kept; the other tables of the mapping stay as they were. A copy that cannot be made does not raise: the outcome carries `write_error` and nothing is kept
@@ -382,7 +386,7 @@ def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candida
     if not all(v.ok for v in verdicts):
         return ImportOutcome(verdicts)
     try:
-        kept = keep_all(verdicts, store_root)
+        kept = keep_all(verdicts, intake_dir)
     except DataImportWriteError as exc:
         return ImportOutcome(verdicts, [], [], str(exc))
     mapping = orchestrator.session_files(recipe_id)

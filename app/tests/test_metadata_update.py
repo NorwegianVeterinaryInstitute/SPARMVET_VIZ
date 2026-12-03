@@ -24,7 +24,7 @@ from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
 from app.modules.audit_view import PlaceAudit
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, apply_import, check_candidates
-from app.modules.data_store import session_files_of_register
+from app.modules.session_data import session_files_of_register
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager, files_now, make_audit_step
 from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
@@ -65,7 +65,7 @@ class World:
         write_recipe(self.recipes / f"{RECIPE}.yaml", recipe)
         (root / "raw").mkdir()
         self.orch = DataOrchestrator(self.recipes, root / "raw")
-        self.store = root / "user" / "SPARMVET-VIZ_APP" / "data_hashed"
+        self.store = root / "user" / "SPARMVET-VIZ_APP" / "session_intake" / "view"      # W4a: the intake folder of the view
         self.uploads = root / "uploads"
         self.uploads.mkdir()
 
@@ -238,7 +238,10 @@ def test_a_save_records_the_metadata_it_was_made_on_and_restore_reads_that_versi
     manager = SessionManager(tmp_path / "user")
     reg = manager.ensure_register(RECIPE, _files("m-one"))
     sid = reg["session_id"]
-    stored = {"original_name": "meta_v2.tsv", "sha256": "m-two", "store_path": "m-/m-two.tsv", "source": sr.SOURCE_UPLOADED}
+    upload = tmp_path / "intake" / "data" / "m-two.tsv"
+    upload.parent.mkdir(parents=True)
+    upload.write_text("sample_id\tcountry\nS1\tNO\n")
+    stored = {"original_name": "meta_v2.tsv", "sha256": "m-two", "path": str(upload), "source": sr.SOURCE_UPLOADED}      # W4a: copied into the session's folder by `ensure_register`
     manager.ensure_register(RECIPE, _files("m-two"), prefer=sid, intake={"metadata_schema": stored})
     node = _step("country", ["NO"], "T1:A")
     saved = manager.write_t3_ghost(session_id=sid, audit_steps=[node])
@@ -249,9 +252,10 @@ def test_a_save_records_the_metadata_it_was_made_on_and_restore_reads_that_versi
     # a reload: the view reads the recipe's own metadata again, the register goes back to m1
     reg = manager.ensure_register(RECIPE, _files("m-one"), prefer=sid)
     assert reg["current_metadata_version"] == "m1"
-    mapping = session_files_of_register(reg, manager.store_root, metadata_version=ghost["metadata_version"])
+    mapping = session_files_of_register(reg, manager.folder_of(sid), metadata_version=ghost["metadata_version"])
     assert mapping["metadata_schema"].sha256 == "m-two", "Restore reads the metadata the save was made on"
-    assert "metadata_schema" not in session_files_of_register(reg, manager.store_root), "without a version: the current one (m1, read at the recipe's place)"
+    assert mapping["metadata_schema"].path.is_file() and mapping["metadata_schema"].path.is_relative_to(manager.folder_of(sid)), "the version is in the session's own folder (D-1036 point 1)"
+    assert "metadata_schema" not in session_files_of_register(reg, manager.folder_of(sid)), "without a version: the current one (m1, read at the recipe's place)"
 
 
 # -- the export: a step set aside is named, never applied, and the rows are the ones measured again -------------------------------------------------------------

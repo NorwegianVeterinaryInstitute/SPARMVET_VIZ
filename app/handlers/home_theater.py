@@ -2121,7 +2121,7 @@ def define_server(input, output, session, *,
         if run is not None and run.content_sha256 == record.get("content_sha256") and run.session_id == register["session_id"]:
             return run.sha256
         try:
-            new_run = _rc.run_on(session_manager.recipe_copies_root, _rc.read_kept(session_manager.store_root, record, _sr.imported_without(register)), record, register["session_id"])
+            new_run = session_manager.run_of_session(register)      # W4a (D-1034): the session's own copy, in its folder, is the file that runs
         except _rc.CopyError:
             orchestrator.set_recipe_run(recipe_id, None)
             return None
@@ -2153,7 +2153,7 @@ def define_server(input, output, session, *,
         try:
             from app.modules.session_manager import SessionManager as _SM
             from app.modules.session_manager import extract_primary_keys, data_source_of, files_now, found_on_disk_notice
-            from app.modules.data_store import session_intake
+            from app.modules.session_data import session_intake
             # One read of the data files gives both the batch hash and the per-file hashes the Restore compares (G1: a session is restored only on its own data).
             from app.modules.cache_keys import batch_hash_of as _batch_hash_of
             # W2 (D-0954, D-0975): the view runs the flat copy of the template of the session of this data (`recipe_file` opens it at the first read: found, or imported now)
@@ -2199,6 +2199,9 @@ def define_server(input, output, session, *,
                                                            source=data_source_of(orchestrator, data_analysis_recipe_id),
                                                            intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None)
                     new_session_id = (register or {}).get("session_id", "")
+                    # W4a (D-1034): the view reads the session's OWN copies of its data from now on (the same bytes as the intake copies it read; the intake copies are removed)
+                    if session_manager.follow_session_data(orchestrator, data_analysis_recipe_id, register):
+                        new_data_files = files_now(orchestrator, data_analysis_recipe_id)
                     new_msig = _follow_session_copy(data_analysis_recipe_id, register, _run) or new_msig
                     if session_manager.metadata_change:
                         # S7, D-1017: the metadata the session reads changed (an upload, a reload that reads the recipe's own file again, a Restore): one plain line, and a record in the audit log

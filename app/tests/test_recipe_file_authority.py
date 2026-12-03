@@ -8,7 +8,12 @@ Each allowed place has its reason; adding a place here is a decision to be argue
 
 Mutation index: M9 `audit_view.py` builds the path from `data_analysis_recipes_dir` again -> test_no_reader_builds_the_path_of_a_recipe_itself;
 M10 a reader asks `recipe_disk_file` (the template) -> test_only_the_opener_reads_the_template_on_disk;
-M11 `recipe_file` returns the template while the view has an opener -> test_every_reader_of_a_view_reads_the_sessions_copy
+M11 `recipe_file` returns the template while the view has an opener -> test_every_reader_of_a_view_reads_the_sessions_copy;
+M12 `session_handlers.py` builds `session_manager.root / session_id` again -> test_no_reader_builds_the_folder_of_a_session_itself (W4a)
+
+W4a (D-1034): the files of a session (its copy of the template, its data copies) are in its own folder; `SessionManager.folder_of` is the ONE place that names it, and `session_data`
+the one place that names a copy inside it (`path_in`, `copy_rel`). No reader builds a session's folder itself, and the shared store `data_hashed/` and the run folder `recipe_copies/` are
+named nowhere any more.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_file_authority.py -q
 """
@@ -134,3 +139,30 @@ def test_every_reader_of_a_view_reads_the_sessions_copy(tmp_path):
     assert view.dataset_schemas(demo) == view._schemas_of(load_data_analysis_recipe(path).raw)
     assert view.get_source_files(demo) == view.source_files_of_raw(demo, load_data_analysis_recipe(recipes / f"{demo}.yaml").raw)
     clear_data_analysis_recipe_cache()
+
+
+# W4a (D-1034): files that may build the folder of a session from the sessions folder (`<sessions>/<session id>`), with the reason
+SESSION_FOLDER_ALLOWED = {
+    "modules/session_manager.py": "defines folder_of (and session_dir, the folder made for a new register or a zip)",
+}
+
+
+def test_no_reader_builds_the_folder_of_a_session_itself():
+    bad = []
+    for rel, lines in _sources():
+        if rel in SESSION_FOLDER_ALLOWED:
+            continue
+        for number, line in enumerate(lines, 1):
+            code = _code(line)
+            if re.search(r"\.root\s*/", code) or re.search(r'app_folder\([^)]*"sessions"\)', code):          # MUTATION M12 fails here
+                bad.append(f"app/{rel}:{number}: {line.strip()}")
+    assert not bad, "a reader builds the folder of a session itself; ask `session_manager.folder_of(session_id)`:\n" + "\n".join(bad)
+
+
+def test_the_shared_store_and_the_run_folder_are_named_nowhere():
+    bad = []
+    for rel, lines in _sources():
+        for number, line in enumerate(lines, 1):
+            if re.search(r'["\'](data_hashed|recipe_copies)["\'/]', _code(line)):
+                bad.append(f"app/{rel}:{number}: {line.strip()}")
+    assert not bad, "the shared store and the run folder are gone (D-1034):\n" + "\n".join(bad)

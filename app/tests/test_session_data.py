@@ -1,25 +1,25 @@
-"""The app's store of uploaded data files and the per-session mapping (session register slice S5; D-0720, D-0722, D-0744, D-0746; `.claude/design/session_register.md` section 5).
+"""The copies a session holds in its own folder and the per-session mapping (S5; W4a SESSION-SANDBOX, D-1034, D-1036, D-0720, D-0744; `.claude/design/session_register.md` section 5).
 
 What the design expects:
-- an upload is COPIED into `SPARMVET-VIZ_APP/data_hashed/` under the hash of its content, taken once at upload; the same bytes are kept once; the user's files are never written;
+- an upload is COPIED (into the view's intake folder, then into the session's own folder, `data/<sha256><suffix>`) under the hash of its content, taken once; the same bytes are kept once
+  in one folder; the user's files are never written;
 - a view reads a table of its session from the copy (the orchestrator's per-session mapping, one function: `locate_dataset_file`); a table with no upload is read as before;
   two views (two tabs) with different uploads read different data; a copy that is gone is told plainly, never replaced by the recipe's own file in silence;
-- the register records the copy per table (`stored`, `store_path`); the same bytes uploaded again for the data a session already has mark it kept;
-- Restore reads the session's own data from the store (checked at Restore: a copy deleted or changed by hand is refused, naming the file); a refused Restore changes nothing;
-- deleting a session names the copies ONLY it used (size and date) and deletes them; a copy another session uses stays;
-- the cache keys are content keys: the same bytes read from the store or from elsewhere give the same key.
+- the register records the copy per table (`stored`, `copy_path`, relative to the session folder); the same bytes uploaded again for the data a session already has mark it kept;
+- Restore reads the session's own data from its folder (checked at Restore: a copy deleted or changed by hand is refused, naming the file); a refused Restore changes nothing;
+- deleting a session deletes its folder and names how many data files it held and their size (D-1036 point 6); the other sessions are the job of `test_session_sandbox.py`;
+- the cache keys are content keys: the same bytes read from a copy or from elsewhere give the same key.
 
-Mutation index (each was made once and the named test failed; see the builder's report):
+Mutation index (each was made once and the named test failed; see the builder's reports of S5 and W4a):
   M1 `locate_dataset_file` ignores the mapping                       -> test_every_reader_reads_the_kept_copy_*, test_two_views_*
-  M2 `data_store.put` writes the same bytes again under a new name    -> test_the_same_bytes_uploaded_twice_are_kept_once
-  M3 `files_only_used_by` ignores the other sessions                  -> test_deleting_a_session_deletes_only_the_copies_it_alone_used
+  M2 `session_data.put` writes the same bytes again under a new name  -> test_the_same_bytes_uploaded_twice_are_kept_once
   M4 Restore does not check the copies (`stored_data_problem` -> None) -> test_restore_with_a_copy_deleted_by_hand_is_refused_*
   M5 a missing copy falls back to the recipe's file                    -> test_a_copy_deleted_by_hand_is_told_plainly_*
   M6 a refused Restore keeps the session's mapping                     -> test_a_refused_restore_leaves_the_view_on_its_own_data
   M7 the record of an upload is read without its recipe (all recipes) -> test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe
   M8 the export records no `data_files`                              -> test_the_export_names_the_uploaded_file_*
 
-Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_store.py -q
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_data.py -q
 """
 from __future__ import annotations
 
@@ -34,11 +34,11 @@ from types import SimpleNamespace
 import pytest
 from shiny import reactive
 
-from app.modules import data_store
+from app.modules import session_data
 from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.data_import_check import Candidate, apply_import
-from app.modules.data_store import SessionFile, put, session_intake
+from app.modules.session_data import SessionFile, put, session_intake
 from app.modules.orchestrator import DataOrchestrator, StoredFileMissing, tier1_path_for
 from app.modules.session_manager import SessionManager, files_now
 from app.tests.register_seed import kept_tiny_copy, data_files
@@ -79,35 +79,35 @@ class TinyView(DataOrchestrator):
         return dict(self._schemas)
 
 
-# -- the store itself ----------------------------------------------------------------------------------------------------
+# -- a folder of copies --------------------------------------------------------------------------------------------------
 
 def test_the_same_bytes_uploaded_twice_are_kept_once_and_the_hash_is_taken_at_upload(tmp_path):
-    store = tmp_path / "store"
+    store = tmp_path / "session"
     a = _file(tmp_path / "up", "first name.tsv", "id\nx\n")
     b = _file(tmp_path / "up2", "other name.tsv", "id\nx\n")
     first, new_first = put(store, a, "first name.tsv", ".tsv")
     second, new_second = put(store, b, "other name.tsv", ".tsv")             # MUTATION M2 fails here
     assert new_first and not new_second and first.path == second.path and first.sha256 == _sha(b"id\nx\n")
-    assert first.rel == f"{first.sha256[:2]}/{first.sha256}.tsv" and first.path.read_text() == "id\nx\n"
+    assert first.rel == f"data/{first.sha256}.tsv" and first.path.read_text() == "id\nx\n"
     assert [p for p in store.rglob("*") if p.is_file()] == [first.path]          # one copy, no temporary file left
 
 
-def test_a_place_outside_the_store_is_refused(tmp_path):
-    for bad in ("../x.tsv", "", "/etc/passwd", "ab/../../x"):
+def test_a_place_outside_the_folder_is_refused(tmp_path):
+    for bad in ("../x.tsv", "", "/etc/passwd", "ab/../../x", "data\\..\\x", None):
         with pytest.raises(ValueError):
-            data_store.path_of(tmp_path, bad)
+            session_data.path_in(tmp_path, bad)
 
 
-def test_a_copy_that_fails_midway_leaves_no_file_in_the_store(tmp_path, monkeypatch):
+def test_a_copy_that_fails_midway_leaves_no_file_in_the_folder(tmp_path, monkeypatch):
     src = _file(tmp_path / "up", "a.tsv", "id\nx\n")
 
     def broken(s, d):
         Path(d).write_bytes(b"half")
         raise OSError("disk full")
-    monkeypatch.setattr(data_store.shutil, "copyfile", broken)
+    monkeypatch.setattr(session_data.shutil, "copyfile", broken)
     with pytest.raises(OSError):
-        put(tmp_path / "store", src, "a.tsv", ".tsv")
-    assert not [p for p in (tmp_path / "store").rglob("*") if p.is_file()]
+        put(tmp_path / "session", src, "a.tsv", ".tsv")
+    assert not [p for p in (tmp_path / "session").rglob("*") if p.is_file()]
 
 
 # -- the per-session mapping: one function decides which file a table is read from ---------------------------------------
@@ -151,14 +151,14 @@ def test_two_views_on_one_recipe_with_different_uploads_read_different_data_and_
     assert not new and same.path == one.path
 
 
-def test_forget_copies_drops_only_the_tables_of_deleted_copies(tmp_path):
+def test_forget_copies_drops_only_the_tables_of_a_deleted_session_folder(tmp_path):
     files = data_files(tmp_path / "data")
     view = TinyView(files, tmp_path)
-    a = SessionFile(tmp_path / "x", "aa/x.tsv", "a" * 64, "a.tsv")
-    m = SessionFile(tmp_path / "y", "bb/y.tsv", "b" * 64, "m.tsv")
+    a = SessionFile(tmp_path / "s_a" / "data" / "x.tsv", "data/x.tsv", "a" * 64, "a.tsv")
+    m = SessionFile(tmp_path / "s_b" / "data" / "y.tsv", "data/y.tsv", "b" * 64, "m.tsv")
     view.set_session_files("tiny", {"amr": a, "metadata_schema": m})
     view.set_session_files("other", {"amr": a})
-    assert sorted(view.forget_copies(["aa/x.tsv"])) == ["other", "tiny"]
+    assert sorted(view.forget_copies_in([tmp_path / "s_a"])) == ["other", "tiny"]
     assert view.session_files("tiny") == {"metadata_schema": m} and view.session_files("other") == {}
 
 
@@ -166,7 +166,7 @@ def test_forget_copies_drops_only_the_tables_of_deleted_copies(tmp_path):
 
 @pytest.fixture(scope="module")
 def demo_upload(tmp_path_factory):
-    """The demo recipe and its real data; an upload of ResFinder without the rows of one sample, kept in the store of a view."""
+    """The demo recipe and its real data; an upload of ResFinder without the rows of one sample, kept in the intake folder of a view."""
     root = tmp_path_factory.mktemp("demo_upload")
     clear_data_analysis_recipe_cache()
     orch = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
@@ -181,7 +181,7 @@ def demo_upload(tmp_path_factory):
     upload = root / "ResFinder_without_one_sample.tsv"
     table.filter(pl.col(id_column) != victim).write_csv(upload, separator="\t")
     with contextlib.redirect_stdout(io.StringIO()):
-        out = apply_import(orch, DEMO, [Candidate(upload.name, upload, "ResFinder")], root / "store")
+        out = apply_import(orch, DEMO, [Candidate(upload.name, upload, "ResFinder")], root / "intake")
     assert out.ok and out.kept, [v.error for v in out.verdicts]
     yield {"orch": orch, "loaded": loaded, "own": own, "own_bytes": own_bytes, "copy": out.kept[0], "victim": victim, "root": root}
     clear_data_analysis_recipe_cache()
@@ -246,12 +246,12 @@ def test_the_trial_reads_the_kept_copy(demo_upload):
     trial.discard()
 
 
-def test_the_same_bytes_give_the_same_key_whether_they_are_read_from_the_store_or_from_another_place(demo_upload, tmp_path):
+def test_the_same_bytes_give_the_same_key_whether_they_are_read_from_a_copy_or_from_another_place(demo_upload, tmp_path):
     d = demo_upload
     elsewhere = tmp_path / "elsewhere.tsv"
     shutil.copyfile(d["copy"].path, elsewhere)
     other_view = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
-    other_view.set_session_files(DEMO, {"ResFinder": SessionFile(elsewhere, "zz/elsewhere.tsv", d["copy"].sha256, "x.tsv")})
+    other_view.set_session_files(DEMO, {"ResFinder": SessionFile(elsewhere, "data/elsewhere.tsv", d["copy"].sha256, "x.tsv")})
     plain = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
     with contextlib.redirect_stdout(io.StringIO()):
         k_store = d["orch"].compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])
@@ -284,15 +284,18 @@ def test_the_data_check_of_a_view_follows_its_mapping(tmp_path):
 
 def test_a_new_register_on_an_upload_records_the_copy_and_the_event_data_kept(tmp_path):
     files = data_files(tmp_path / "data")
-    copy, _ = put(tmp_path / "store", _file(tmp_path / "up", "my amr.tsv", "sample_id\tgene\nS1\tmecA\n"), "my amr.tsv", ".tsv")
+    folder = tmp_path / "s_1"
+    copy, _ = put(tmp_path / "intake", _file(tmp_path / "up", "my amr.tsv", "sample_id\tgene\nS1\tmecA\n"), "my amr.tsv", ".tsv")
     now = {**files, "amr": {"path": str(copy.path), "sha256": copy.sha256}}
-    reg = sr.new_register("tiny", "a" * 64, now, source="recipe_path", intake=session_intake({"amr": copy}))
+    held = session_data.take_into_session(folder, session_intake({"amr": copy}), now)
+    reg = sr.new_register("tiny", "a" * 64, now, source="recipe_path", intake=held)
     rec = reg["main_data"]["files"]["amr"]
-    assert rec["stored"] is True and rec["store_path"] == copy.rel and rec["original_name"] == "my amr.tsv" and rec["source"] == "uploaded"
+    assert rec["stored"] is True and rec["copy_path"] == f"data/{copy.sha256}.tsv" and rec["original_name"] == "my amr.tsv" and rec["source"] == "uploaded"
+    assert (folder / rec["copy_path"]).read_bytes() == copy.path.read_bytes(), "the copy is in the session folder"
     assert (sr.current_metadata(reg) or {}).get("stored") is False                       # the metadata was found at the recipe's place
     kept = [e for e in reg["events"] if e["kind"] == "data_kept"]
     assert len(kept) == 1 and kept[0]["tables"] == ["amr"] and "my amr.tsv" in kept[0]["detail"]
-    assert data_store.session_files_of_register(reg, tmp_path / "store") == {"amr": SessionFile(copy.path, copy.rel, copy.sha256, "my amr.tsv")}
+    assert session_data.session_files_of_register(reg, folder) == {"amr": SessionFile(folder / rec["copy_path"], rec["copy_path"], copy.sha256, "my amr.tsv")}
 
 
 def test_the_same_bytes_uploaded_for_the_data_a_session_has_mark_it_kept_and_another_hash_never(tmp_path):
@@ -300,112 +303,53 @@ def test_the_same_bytes_uploaded_for_the_data_a_session_has_mark_it_kept_and_ano
     files = data_files(tmp_path / "data")
     reg = sm.ensure_register("tiny", files)
     assert reg["main_data"]["files"]["amr"]["stored"] is False
-    copy, _ = put(sm.store_root, Path(files["amr"]["path"]), "same bytes.tsv", ".tsv")
+    copy, _ = put(sm.new_intake_dir(), Path(files["amr"]["path"]), "same bytes.tsv", ".tsv")
     after = sm.ensure_register("tiny", {**files, "amr": {"path": str(copy.path), "sha256": copy.sha256}}, prefer=reg["session_id"],
                                intake=session_intake({"amr": copy}))
     assert after["session_id"] == reg["session_id"] and after["main_data"]["files"]["amr"]["stored"] is True
-    assert after["main_data"]["files"]["amr"]["store_path"] == copy.rel and after["events"][-1]["kind"] == "data_kept"
+    assert after["main_data"]["files"]["amr"]["copy_path"] == copy.rel and after["events"][-1]["kind"] == "data_kept"
+    assert (sm.folder_of(reg["session_id"]) / copy.rel).read_bytes() == copy.path.read_bytes(), "the copy is now in the session's own folder"
     assert "same bytes.tsv" not in after["main_data"]["files"]["amr"]["original_name"]      # the record keeps the name it was made with
     stale = SessionFile(copy.path, copy.rel, "0" * 64, "x.tsv")
-    assert sr.note_stored(sr.read_register(sm.root / reg["session_id"]), session_intake({"metadata_schema": stale})) == []
-    assert (sm.store_root / data_store.INDEX_NAME).is_file() and copy.sha256[:12] in (sm.store_root / data_store.INDEX_NAME).read_text()
+    assert sr.note_stored(sr.read_register(sm.root / reg["session_id"]), session_data.take_into_session(sm.folder_of(reg["session_id"]), session_intake({"metadata_schema": stale}), files)) == []
 
 
-# -- deletion: only the copies a session alone used -----------------------------------------------------------------------
+# -- deletion: the session's folder, with its copies (W4a, D-1034) -------------------------------------------------------------
 
 def _session_on(sm: SessionManager, tmp_path: Path, name: str, text: str, recipe="tiny") -> tuple[dict, SessionFile]:
     files = data_files(tmp_path / f"data_{name}")
-    copy, _ = put(sm.store_root, _file(tmp_path / f"up_{name}", f"{name}.tsv", text), f"{name}.tsv", ".tsv")
+    copy, _ = put(sm.new_intake_dir(), _file(tmp_path / f"up_{name}", f"{name}.tsv", text), f"{name}.tsv", ".tsv")
     reg = sm.ensure_register(recipe, {**files, "amr": {"path": str(copy.path), "sha256": copy.sha256}}, intake=session_intake({"amr": copy}))
     return reg, copy
 
 
-def test_deleting_a_session_deletes_only_the_copies_it_alone_used(tmp_path):
+def test_deleting_a_session_deletes_its_folder_and_names_its_data_files(tmp_path):
     sm = SessionManager(tmp_path / "user")
-    a, shared = _session_on(sm, tmp_path, "shared", "sample_id\tgene\nS1\tmecA\n")
-    b, same = _session_on(sm, tmp_path, "shared_again", "sample_id\tgene\nS1\tmecA\n", recipe="other")     # the same bytes, another recipe
-    c, own = _session_on(sm, tmp_path, "own", "sample_id\tgene\nS9\tblaZ\n")
-    assert same.path == shared.path
-    only_c = sm.stored_files_only_of([c["session_id"]])
-    assert [x.rel for x in only_c] == [own.rel] and only_c[0].original_name == "own.tsv" and only_c[0].size == own.path.stat().st_size and only_c[0].date
-    assert sm.stored_files_only_of([a["session_id"]]) == []                                  # MUTATION M3 fails here: b uses it too
-    removed = sm.delete_session(c["session_id"])
-    assert removed.deleted == [own.rel] and not own.path.exists() and shared.path.exists() and removed.failed == []
-    sm.delete_session(a["session_id"])
-    assert shared.path.exists()                                                               # b still uses it
-    sm.delete_session(b["session_id"])
-    assert not shared.path.exists() and data_store.references(sm.root)[0] == {}
-
-
-def test_delete_all_deletes_the_copies_of_all_sessions(tmp_path):
-    sm = SessionManager(tmp_path / "user")
-    _, one = _session_on(sm, tmp_path, "one", "sample_id\tgene\nS1\tmecA\n")
-    _, two = _session_on(sm, tmp_path, "two", "sample_id\tgene\nS2\tmecA\n")
-    assert sm.delete_all_sessions() == 2 and not one.path.exists() and not two.path.exists()
-
-
-def test_a_copy_another_session_starts_using_between_the_question_and_the_deletion_stays(tmp_path):
-    sm = SessionManager(tmp_path / "user")
-    a, copy = _session_on(sm, tmp_path, "x", "sample_id\tgene\nS1\tmecA\n")
-    asked = [c.rel for c in sm.stored_files_only_of([a["session_id"]])]
-    assert asked == [copy.rel]
-    _session_on(sm, tmp_path, "x_again", "sample_id\tgene\nS1\tmecA\n", recipe="other")      # another tab uses the same bytes now
-    shutil.rmtree(sm.root / a["session_id"])
-    deleted, failed, unreadable = data_store.remove_unreferenced(sm.root, sm.store_root, asked)
-    assert deleted == [] and copy.path.exists() and unreadable == []
-
-
-def _break_register(sm: SessionManager, session_id: str) -> None:
-    (sm.root / session_id / sr.REGISTER_FILE).write_text("{ not a register", encoding="utf-8")
-
-
-def test_a_copy_an_unreadable_session_may_still_need_is_kept_and_the_folder_is_named(tmp_path):
-    sm = SessionManager(tmp_path / "user")
-    a, copy = _session_on(sm, tmp_path, "s1", "sample_id\tgene\nS1\tmecA\n")
-    b, same = _session_on(sm, tmp_path, "s2", "sample_id\tgene\nS1\tmecA\n", recipe="other")
-    assert same.path == copy.path
-    _break_register(sm, b["session_id"])
+    a, copy = _session_on(sm, tmp_path, "own", "sample_id\tgene\nS9\tblaZ\n")
+    held = sm.folder_of(a["session_id"]) / a["main_data"]["files"]["amr"]["copy_path"]
+    contents = sm.session_contents([a["session_id"]])
+    assert contents.files == 1 and contents.size == held.stat().st_size and contents.template is False      # this register was made with no copy of a template
     removed = sm.delete_session(a["session_id"])
-    assert copy.path.exists()                                    # the unreadable session may still need it
-    assert not (sm.root / a["session_id"]).exists()              # the folder itself is deleted as before
-    assert removed.deleted == [] and removed.unreadable == [b["session_id"]]
+    assert removed.copies == contents and not held.exists() and not sm.folder_of(a["session_id"]).exists()
 
 
-def test_the_cleanup_deletes_nothing_while_a_register_is_unreadable(tmp_path):
+def test_delete_all_deletes_the_folders_of_all_sessions(tmp_path):
     sm = SessionManager(tmp_path / "user")
-    a, copy = _session_on(sm, tmp_path, "c1", "sample_id\tgene\nS1\tmecA\n")
-    b, _ = _session_on(sm, tmp_path, "c2", "sample_id\tgene\nS2\tmecA\n")
-    shutil.rmtree(sm.root / a["session_id"])
-    _break_register(sm, b["session_id"])
-    deleted, failed, unreadable = data_store.remove_unreferenced(sm.root, sm.store_root, [copy.rel])
-    assert deleted == [] and copy.path.exists() and unreadable == [b["session_id"]]
-
-
-def test_with_every_register_readable_the_copy_is_deleted_and_nothing_is_unreadable(tmp_path):
-    sm = SessionManager(tmp_path / "user")
-    a, copy = _session_on(sm, tmp_path, "r1", "sample_id\tgene\nS1\tmecA\n")
-    removed = sm.delete_session(a["session_id"])
-    assert removed.deleted == [copy.rel] and not copy.path.exists() and removed.unreadable == []
-
-
-def test_the_index_lists_every_copy_and_a_copy_no_session_uses(tmp_path):
-    sm = SessionManager(tmp_path / "user")
-    _, copy = _session_on(sm, tmp_path, "indexed", "sample_id\tgene\nS1\tmecA\n")
-    orphan, _ = put(sm.store_root, _file(tmp_path / "o", "orphan.tsv", "id\nq\n"), "orphan.tsv", ".tsv")
-    sm.write_store_index()
-    text = (sm.store_root / data_store.INDEX_NAME).read_text()
-    assert copy.sha256[:12] in text and "indexed.tsv" in text and orphan.sha256[:12] in text and "no session" in text
+    one, _ = _session_on(sm, tmp_path, "one", "sample_id\tgene\nS1\tmecA\n")
+    two, _ = _session_on(sm, tmp_path, "two", "sample_id\tgene\nS2\tmecA\n")
+    assert sm.delete_all_sessions() == 2 and not sm.folder_of(one["session_id"]).exists() and not sm.folder_of(two["session_id"]).exists()
 
 
 # -- Restore reads the session's own data; Delete names the copies (the handlers, through the session screen) ----------
 
 def _upload_session_as_key(screen, tmp_path, text="sample_id\tgene\nS7\tmecA\n", name="my_amr.tsv") -> SessionFile:
-    """Make the session KEY of the screen a session whose `amr` is a copy the app kept of an upload, with one save of steps."""
+    """Make the session KEY of the screen a session whose `amr` is a copy the session holds of an upload (in its folder), with one save of steps."""
     sm = screen.manager
-    copy, _ = put(sm.store_root, _file(tmp_path / "upload", name, text), name, ".tsv")
-    files = {**screen.files, "amr": {"path": str(copy.path), "sha256": copy.sha256}}
     shutil.rmtree(sm.root / KEY)
-    sr.write_register(sm.root / KEY, sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_intake({"amr": copy}), recipe_copy=kept_tiny_copy(sm)))
+    copy, _ = put(sm.root / KEY, _file(tmp_path / "upload", name, text), name, ".tsv")
+    files = {**screen.files, "amr": {"path": str(copy.path), "sha256": copy.sha256}}
+    sr.write_register(sm.root / KEY, sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_data.take_into_session(sm.root / KEY, session_intake({"amr": copy}), files),
+                                                     recipe_copy=kept_tiny_copy(sm, KEY)))
     from app.tests.test_session_unreadable_files_told import _save
     _save(sm, "made on the upload")
     return copy
@@ -465,12 +409,13 @@ def test_a_refused_restore_leaves_the_view_on_its_own_data(tmp_path, monkeypatch
     trigger = reactive.Value(0)
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, extra={"orchestrator": view, "data_refresh_trigger": trigger})
     sm = screen.manager
-    copy, _ = put(sm.store_root, _file(tmp_path / "upload", "my_amr.tsv", "sample_id\tgene\nS7\tmecA\n"), "my_amr.tsv", ".tsv")
-    files = {**screen.files, "amr": {"path": str(copy.path), "sha256": copy.sha256}, "extra": {"path": str(extra), "sha256": _sha(extra.read_bytes())}}
     shutil.rmtree(sm.root / KEY)
-    sr.write_register(sm.root / KEY, sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_intake({"amr": copy}), recipe_copy=kept_tiny_copy(sm)))
+    copy, _ = put(sm.root / KEY, _file(tmp_path / "upload", "my_amr.tsv", "sample_id\tgene\nS7\tmecA\n"), "my_amr.tsv", ".tsv")
+    files = {**screen.files, "amr": {"path": str(copy.path), "sha256": copy.sha256}, "extra": {"path": str(extra), "sha256": _sha(extra.read_bytes())}}
+    sr.write_register(sm.root / KEY, sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_data.take_into_session(sm.root / KEY, session_intake({"amr": copy}), files),
+                                                     recipe_copy=kept_tiny_copy(sm, KEY)))
     extra.write_text("sample_id\tx\nS1\t2\n")                                       # the table read at the recipe's place changed since the session
-    mine, _ = put(sm.store_root, _file(tmp_path / "mine", "mine.tsv", "sample_id\tgene\nS1\tX\n"), "mine.tsv", ".tsv")
+    mine, _ = put(sm.new_intake_dir(), _file(tmp_path / "mine", "mine.tsv", "sample_id\tgene\nS1\tX\n"), "mine.tsv", ".tsv")
     view.set_session_files("tiny", {"amr": mine})
     screen.run("_handle_session_actions")
     errors = screen.texts("error")
@@ -484,7 +429,7 @@ def test_restore_of_a_session_on_the_recipes_own_data_leaves_the_upload_of_the_v
     screen, view, trigger = _screen(tmp_path, monkeypatch, {RESTORE: 1})
     from app.tests.test_session_unreadable_files_told import _save
     _save(screen.manager, "made on the recipe's own data")
-    mine, _ = put(screen.manager.store_root, _file(tmp_path / "mine", "mine.tsv", "sample_id\tgene\nS1\tX\n"), "mine.tsv", ".tsv")
+    mine, _ = put(screen.manager.new_intake_dir(), _file(tmp_path / "mine", "mine.tsv", "sample_id\tgene\nS1\tX\n"), "mine.tsv", ".tsv")
     view.set_session_files("tiny", {"amr": mine})
     screen.run("_handle_session_actions")
     assert view.session_files("tiny") == {} and not screen.texts("error"), screen.notes
@@ -493,13 +438,13 @@ def test_restore_of_a_session_on_the_recipes_own_data_leaves_the_upload_of_the_v
         assert trigger.get() == 2 and screen.home_state.get()["session_id"] == KEY
 
 
-def test_delete_names_the_copies_only_that_session_used_and_the_view_forgets_them(tmp_path, monkeypatch):
+def test_delete_names_the_data_files_of_the_session_folder_and_the_view_forgets_them(tmp_path, monkeypatch):
     screen, view, trigger = _screen(tmp_path, monkeypatch, {DELETE: 1})
     copy = _upload_session_as_key(screen, tmp_path, name="kept upload.tsv")
     view.set_session_files("tiny", {"amr": SessionFile(copy.path, copy.rel, copy.sha256, "kept upload.tsv")})
     screen.delete_confirmed()
     modal = screen.modals[-1]
-    assert "kept upload.tsv" in modal and "kept on" in modal and "no other session uses" in modal and "Your own files are not touched" in modal
+    assert "1 data file(s)" in modal and "own copy of its template" in modal and "deleted with it" in modal and "Your own files are not touched" in modal and "template file itself is not touched" in modal
     assert not copy.path.exists() and not (screen.manager.root / KEY).exists()
     assert view.session_files("tiny") == {} and Path(screen.files["amr"]["path"]).exists()
     with reactive.isolate():
@@ -512,7 +457,7 @@ def test_delete_of_a_session_with_no_copy_of_data_names_only_its_copy_of_the_tem
     screen, view, _ = _screen(tmp_path, monkeypatch, {DELETE: 1})
     screen.delete_confirmed()
     modal = screen.modals[-1]
-    assert "own copy of its template" in modal and "uploaded files" not in modal and not (screen.manager.root / KEY).exists()
+    assert "own copy of its template" in modal and "data file" not in modal and not (screen.manager.root / KEY).exists()
 
 
 def test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe(tmp_path):
@@ -521,7 +466,7 @@ def test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe(tmp_path
     sm = SessionManager(tmp_path / "user")
     files = data_files(tmp_path / "data")
     view = TinyView(files, tmp_path)
-    copy, _ = put(sm.store_root, Path(files["amr"]["path"]), "uploaded for tiny.tsv", ".tsv")      # the same bytes as the other recipe's amr
+    copy, _ = put(sm.new_intake_dir(), Path(files["amr"]["path"]), "uploaded for tiny.tsv", ".tsv")      # the same bytes as the other recipe's amr
     view.set_session_files("tiny", {"amr": copy})
     other = sm.ensure_register("other", files, intake=session_intake(view.session_files("other")) or None, source="recipe_path")
     rec = other["main_data"]["files"]["amr"]
@@ -532,9 +477,9 @@ def test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe(tmp_path
 
 # -- the export says which data the figures came from (traceability; rules_verification_testing section 9, contract 7.2 rule 5) ----
 
-def test_the_export_names_the_uploaded_file_its_date_and_hash_and_that_it_was_read_from_the_apps_copy(tmp_path, monkeypatch):
+def test_the_export_names_the_uploaded_file_its_date_and_hash_and_that_it_was_read_from_the_sessions_copy(tmp_path, monkeypatch):
     """A table read from an upload is named in README.txt, report.qmd and effective_run.yaml by the name it was uploaded under, the day the app kept it and its
-    sha256 (the store path stays as a detail); a table read at its usual place by its file name, date and hash. MUTATION M8 (no `data_files`) fails here."""
+    sha256 (the path of the copy stays as a detail); a table read at its usual place by its file name, date and hash. MUTATION M8 (no `data_files`) fails here."""
     import yaml
     import zipfile
     from app.tests.test_cache_chain import World as ExportWorld
@@ -542,7 +487,7 @@ def test_the_export_names_the_uploaded_file_its_date_and_hash_and_that_it_was_re
     world = ExportWorld(tmp_path / "w")
     upload = _file(tmp_path / "up", "my upload v2.tsv", "sample_id\tgroup\ns1\tA\ns9\tB\n")
     with contextlib.redirect_stdout(io.StringIO()):
-        out = apply_import(world.orch, "tiny", [Candidate("my upload v2.tsv", upload, "T")], tmp_path / "store")
+        out = apply_import(world.orch, "tiny", [Candidate("my upload v2.tsv", upload, "T")], tmp_path / "intake")
     assert out.ok, [v.error for v in out.verdicts]
     copy = out.kept[0]
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
@@ -553,7 +498,7 @@ def test_the_export_names_the_uploaded_file_its_date_and_hash_and_that_it_was_re
     assert rec["original_name"] == "my upload v2.tsv" and rec["sha256"] == copy.sha256 and rec["read_from"] == "app_copy_of_upload"
     assert rec["date"] and rec["path"] == str(copy.path)
     readme = read("/README.txt")
-    assert f"T: the uploaded file 'my upload v2.tsv', kept by the app on {rec['date']}, sha256 {copy.sha256}; read from the app's copy" in readme
+    assert f"T: the uploaded file 'my upload v2.tsv', kept by the app on {rec['date']}, sha256 {copy.sha256}; read from the session's copy" in readme
     report = read("/report.qmd")
     assert "Data files read" in report and copy.sha256 in report and "kept by the app on" in report
     assert world.data_file.read_text() == "sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\n"      # the recipe's file was never written

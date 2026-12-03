@@ -28,11 +28,11 @@ from shiny import reactive, render, ui
 
 import app.handlers.data_import_handlers as handlers
 from app.modules import data_import_session as dis
-from app.modules import data_store
+from app.modules import session_data  # noqa: F401 - the module of the copies (W4a)
 from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, check_candidates
-from app.modules.data_store import session_intake
+from app.modules.session_data import session_intake
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager, files_now, make_audit_step
 
@@ -110,7 +110,8 @@ class World:
         (self.recipes / "tiny.yaml").write_text(RECIPE.format(t_path=self.t, u_path=self.u, m_path=self.m))
         self.orch = DataOrchestrator(self.recipes, self.raw)
         self.manager = SessionManager(root / "user")
-        self.store = self.manager.store_root
+        self.store = self.manager.new_intake_dir()      # W4a: the intake folder of the view, where an Apply keeps its copies (the name `store` kept for the tests)
+        self.orch.intake_dir = self.store
         self.n = 0
 
     def own_files(self) -> dict:

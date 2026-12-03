@@ -127,7 +127,7 @@ def put_bytes(store_root: Path, data: bytes, suffix: str, name: str) -> tuple[Se
 
 def _stored_records(register: Mapping) -> list[dict]:
     """Every record of a register that names a stored copy: the main data files, every metadata version (an earlier version stays referenced: the session
-    recorded it, and the owner decides later what an update keeps, S7) and every the session's copy of its template (W2)."""
+    recorded it, and the owner decides later what an update keeps, S7) and every session's copy of its template (W2)."""
     out = []
     for rec in ((register.get("main_data") or {}).get("files") or {}).values():
         if isinstance(rec, Mapping) and rec.get("stored") and rec.get("store_path"):
@@ -175,7 +175,7 @@ class StoredCopy:
 
     @property
     def is_recipe(self) -> bool:
-        """True for a the session's copy of its template (W2), False for an uploaded data file: the confirmation names the two kinds apart."""
+        """True for a session's copy of its template (W2), False for an uploaded data file: the confirmation names the two kinds apart."""
         return self.rel.endswith(RECIPE_SUFFIX)
 
 

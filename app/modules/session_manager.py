@@ -501,8 +501,10 @@ class SessionManager:
         return d
 
     def _duplicates_line(self, recipe_id: str, found: list) -> str:
-        names = ", ".join(f"{r.get('label') or r['session_id']} (last used {str(r.get('last_used') or '')[:10] or 'unknown'})" for r in found)
-        return f"More than one session of the recipe {recipe_id} on this data is stored: {names}. Delete the ones you do not need in the Session Management panel."
+        # two sessions of one template on one data can have the same label and the same day: each is named by its label, its id and the moment it was made, to the second
+        names = "; ".join(f"\"{r.get('label') or r['session_id']}\" (session id {r['session_id']}, made {str(r.get('created_at') or 'at an unknown time')[:19].replace('T', ' ')})" for r in found)
+        return (f"More than one session of the recipe {recipe_id} on this data is stored: {names}. The app does not choose between them, so none of them runs. "
+                "Delete the ones you do not need in the Session Management panel (the cards of these sessions show their session id).")
 
     def find_session(self, recipe_id: str, files: dict) -> dict | None:
         """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. Raises `DuplicateSessions` when more than one is stored (an error state, told
@@ -1238,6 +1240,17 @@ def session_id_collisions(listed_keys) -> list[list[str]]:
     for key in dict.fromkeys(listed_keys):
         groups.setdefault(session_input_id_part(key), []).append(key)
     return [g for g in groups.values() if len(g) > 1]
+
+
+def duplicate_session_ids(sessions) -> set[str]:
+    """The ids of the listed sessions that hold the same template on the same main data as another listed session (W2, D-0999: the app runs none of them). `sessions` are the
+    entries of `list_all_sessions`; a refused session (`legacy_problem`) or one with no recorded data takes no part."""
+    groups: dict[tuple, list[str]] = {}
+    for s in sessions:
+        if s.get("legacy_problem") or not s.get("main_data_hash"):
+            continue
+        groups.setdefault((s.get("data_analysis_recipe_id"), s.get("main_data_hash")), []).append(s["session_id"])
+    return {sid for ids in groups.values() if len(ids) > 1 for sid in ids}
 
 
 def _shown(text: str, limit: int = 60) -> str:

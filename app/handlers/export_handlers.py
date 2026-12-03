@@ -212,6 +212,10 @@ def build_export_provenance(
         if _mp:
             data_analysis_recipe_path_str = str(_mp)
             data_analysis_recipe_name = Path(str(_mp)).stem
+        _ran_on = orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None
+        if _ran_on is not None:
+            # the run file is derived data and is deleted at the next start of the app: the bundle names the copy by what identifies it, its hash in the app's store
+            data_analysis_recipe_path_str = f"the session's copy of the template, in the app's store (hash {_ran_on.content_sha256})"
     except Exception:
         pass
     # which recipe the figures came from, in words a reader can check (W2): the session's flat copy of its template and the day it was taken, written in every bundle

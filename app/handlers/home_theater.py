@@ -2253,9 +2253,9 @@ def define_server(input, output, session, *,
                     if moved != cur_state:
                         home_state.set(moved)
                     _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id)
-            from app.modules.recipe_copy import CopyError as _CopyError
-            if isinstance(exc, _CopyError):
-                return      # W2: the session's copy of the template cannot be used; HOME's theater says why (`view_data_status`), nothing else is told twice
+            from app.modules.recipe_copy import CopyError as _CopyError, SeveralSessions as _SeveralSessions
+            if isinstance(exc, _CopyError) and not isinstance(exc, _SeveralSessions):
+                return      # W2: the session's copy of the template cannot be used; HOME's theater says why (`view_data_status`), nothing else is told twice. More than one session of this data is told here too: it is an error state the user must act on (D-0999)
             _tell_provenance_failure("keys", "⚠️ " + notice(
                 "The recipe and data keys of this session could not be computed, so audit steps cannot be saved and a saved "
                 "session cannot be compared until they can", "check that the recipe file and the data files can be read, "

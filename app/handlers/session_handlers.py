@@ -38,6 +38,7 @@ from app.modules.session_manager import (
     session_metadata_words,
     session_recipe_refusal,
     normalise_audit_steps,
+    duplicate_session_ids,
     session_id_collisions,
     session_input_id_parts,
     split_key_drops,
@@ -230,6 +231,7 @@ def define_session_server(input, output, session, *,
         id_parts = session_input_id_parts([s["session_id"] for s in sessions])
         collisions = session_id_collisions([s["session_id"] for s in sessions])
         clashing = {k for g in collisions for k in g}
+        duplicated = duplicate_session_ids(sessions)      # W2: the same template on the same data in more than one session: the app runs none of them
         notice_box = ui.div()
         if collisions:
             # PROVISIONAL wording. Nothing silent (D-0050): the user is told why two cards look alike.
@@ -265,6 +267,10 @@ def define_session_server(input, output, session, *,
                         ui.div(
                             ui.tags.small(f"Folder: {sk}", class_="text-danger d-block", style="font-size:0.7em;")
                             if sk in clashing else ui.div(),
+                            # PROVISIONAL words: the id is what tells two sessions of one label and one day apart; the message of HOME and of the export names the same id
+                            ui.tags.small(f"Session id: {sk}. Another session holds this template on the same data, so none of them runs: delete the ones you do not need.",
+                                          class_="text-danger d-block", style="font-size:0.7em;")
+                            if sk in duplicated else ui.div(),
                             ui.tags.small(
                                 f"Data: {', '.join(s.get('data_names') or []) or batch_short} · {_size_text(s.get('data_size', 0))}",
                                 class_="text-muted d-block",
@@ -945,7 +951,7 @@ def define_session_server(input, output, session, *,
                 notification_log.set(saved_log)
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
                             save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
-                            recipe=(f"ran on the kept copy of the recipe (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
+                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
             log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
             if log_warning:
                 _notify(log_warning, type="warning", duration=10)
@@ -958,7 +964,7 @@ def define_session_server(input, output, session, *,
             _switch_recipe_run()
             _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
             _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
-                            recipe=(f"ran on the kept copy of the recipe (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
+                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
             _notify(
                 "✅ Assembly session found. It has no saved audit steps, so nothing was restored and the audit steps in this "
                 "view are unchanged.",

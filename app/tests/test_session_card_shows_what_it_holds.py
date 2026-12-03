@@ -35,3 +35,20 @@ def test_the_audit_is_named_audit_of_the_session_label_on_the_card(tmp_path, mon
     assert "Audit of My run of May: 1 step(s), saved 1 time(s)" in text, text
     screen.manager.set_session_label(KEY, "Renamed")
     assert "Audit of Renamed: 1 step(s)" in _card_text(screen), "the name follows the label, it is not stored twice"
+
+
+def test_two_sessions_of_one_template_on_the_same_data_show_their_session_id_and_say_why(tmp_path, monkeypatch):
+    """W2 (review B3): the cards of two sessions that hold the same template on the same data carry the session id (what the message of HOME and of the export names) and one line that says
+    the app runs none of them; a session on other data does not carry it."""
+    from app.tests.register_seed import write_register
+    screen = Screen(tmp_path, monkeypatch, {})
+    second = "s_20261128T100299_dddddd"
+    write_register(screen.manager, second, screen.files)       # the same template, the same data files, another id
+    text = _card_text(screen)
+    assert f"Session id: {KEY}" in text and f"Session id: {second}" in text, text
+    assert text.count("so none of them runs") == 2
+
+
+def test_a_session_alone_on_its_data_shows_no_duplicate_line(tmp_path, monkeypatch):
+    screen = Screen(tmp_path, monkeypatch, {})
+    assert "so none of them runs" not in _card_text(screen)

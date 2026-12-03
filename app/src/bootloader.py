@@ -576,7 +576,7 @@ class Bootloader:
             # W2: the view runs the session's flat copy of its template: the check is made on THAT file (its structure first, then its data), whatever the recipe on disk is
             problems = self.copy_gate(str(recipe_path))
             if problems:
-                return DataStatus(other=tuple(f"the kept copy of the recipe does not pass its checks: {p}" for p in problems))
+                return DataStatus(other=tuple(f"the session's copy of the template does not pass its checks: {p}" for p in problems))
             path = str(recipe_path)
             scan_name = f"copy:{path}"
         else:

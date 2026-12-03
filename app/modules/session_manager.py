@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypedDict
 
+from app.modules import app_versions as av
 from app.modules import data_store
 from app.modules import recipe_snapshot
 from app.modules import timestamps
@@ -288,6 +289,25 @@ def save_data_refusal(register: dict, save: dict) -> str | None:
     what = "does not record the data it was made on" if not got else f"was made on other data (data key {got[:8]}, the session's data key is {want[:8]})"
     return notice(f"The save of {when} of session {name} {what}, so it was not restored: no audit step of it was put into this view",
                   "delete this save file by hand (or the whole session), or restore from a copy of the session folder")
+
+
+def session_version_refusal(register: dict, save: dict | None = None) -> str | None:
+    """The plain line that refuses a Restore of a session made with another app, polars or plotnine version, or None (W1; D-0956, D-0961, D-0962, D-0963).
+
+    The versions compared are the ones the SAVE was made with (a save records its own, so a session that was extended after an upgrade is judged on what the steps were made on); a save with no
+    versions falls back to the register's. Only the app, polars and plotnine versions are compared: the git commit is recorded for traceability and never compared (D-0961). A record with no
+    versions at all (made before W1) cannot differ and is not refused here (PROVISIONAL: an open point for Eve). Nothing is converted: a refused session is deleted by the user (D-0962). PROVISIONAL words."""
+    from app.modules.error_notice import notice
+    recorded = (save or {}).get("versions") or register.get("versions")
+    differing = av.versions_problem(recorded)
+    if not differing:
+        return None
+    name = register.get("label") or register.get("session_id") or "this session"
+    now = av.current_versions()
+    what = "; ".join(f"{'app' if key == 'app' else key} version {old} (session) against {new} (this app)" for key, (old, new) in differing.items())
+    return notice(f"Session {name} was not restored: it was made with other software ({what}), and a recipe and its steps are only reproduced with the same software, so nothing of it was put into this view. "
+                  f"Made with: {av.versions_words(recorded)}. This app: {av.versions_words(now)}",
+                  "delete the session in the session panel and start a new one (sessions of another version are not converted)")
 
 
 def _metadata_record_of(register: dict, version: str | None) -> dict:
@@ -653,6 +673,7 @@ class SessionManager:
             "metadata_version": register.get("current_metadata_version"),
             "metadata_sha256": (sr.current_metadata(register) or {}).get("sha256"),
             "saved_at": _now_iso(),
+            "versions": av.current_versions(),      # W1 (D-0961): the software this save was made with; Restore refuses another app, polars or plotnine version
             # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
             "schema_version": SESSION_FORMAT_VERSION,
             "audit_pipeline": steps,
@@ -720,6 +741,7 @@ class SessionManager:
                 "main_data_hash": data.get("main_data_hash", ""),
                 "metadata_version": data.get("metadata_version"),      # S7: the metadata the steps of the save were measured on (None in a save made before S7)
                 "metadata_sha256": data.get("metadata_sha256"),
+                "versions": data.get("versions"),      # W1: the software the save was made with (None in a save made before W1)
                 "schema_version": data.get("schema_version"),
                 "audit_pipeline": data.get("audit_pipeline") or [],
                 "t3_plot_overrides": data.get("t3_plot_overrides", {}),

@@ -43,7 +43,6 @@ from __future__ import annotations
 
 import io
 import shutil
-import subprocess as _sp
 import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -87,12 +86,9 @@ def _find_in_zip(names: list[str], suffix: str) -> str | None:
 
 
 def _current_git_commit() -> str:
-    try:
-        return _sp.check_output(
-            ["git", "rev-parse", "--short", "HEAD"], stderr=_sp.DEVNULL, text=True,
-        ).strip()
-    except Exception:
-        return "n/a"
+    """The commit of this checkout, from the one function that reads it (W1); "unknown" when there is no git."""
+    from app.modules.app_versions import git_commit
+    return git_commit()
 
 
 def read_effective_run(zip_bytes: bytes) -> dict:
@@ -139,7 +135,7 @@ def _verify(
     recorded_commit = effective_run.get("git_commit")
     current_commit = _current_git_commit()
     engine_match = current_engine == recorded_engine and (
-        recorded_commit in ("n/a", None) or current_commit == recorded_commit
+        recorded_commit in ("n/a", "unknown", None) or current_commit == recorded_commit
     )
     legs["engine"] = LegResult(
         status="match" if engine_match else "mismatch",

@@ -34,6 +34,7 @@ from app.modules.session_manager import (
     save_data_refusal,
     session_data_refusal,
     session_metadata_change,
+    session_version_refusal,
     session_metadata_words,
     session_recipe_refusal,
     normalise_audit_steps,
@@ -763,6 +764,16 @@ def define_session_server(input, output, session, *,
         except LegacySessionError as exc:
             _notify(f"❌ {exc}", type="error", duration=12)
             return
+
+        # W1 (D-0956, D-0961, D-0962): a session made with another app, polars or plotnine version is refused, nothing applied; the user deletes it (no conversion). The commit is never compared.
+        # A session with no versions recorded (made before W1) is restored with one warning (PROVISIONAL, open point for Eve).
+        version_refusal = session_version_refusal(ghost, t3_ghosts[0] if t3_ghosts else None)
+        if version_refusal:
+            _record_restore(session_id, "refused", "refused: the session was made with another app, polars or plotnine version (nothing was applied)")
+            _notify("❌ " + version_refusal, type="error", duration=25)
+            return
+        if not ((t3_ghosts[0].get("versions") if t3_ghosts else None) or ghost.get("versions")):
+            _notify("⚠️ This session does not record the software versions it was made with (it was made before the app recorded them), so they could not be compared with this app.", type="warning", duration=12)
 
         # S6b (D-0721; Eve 2026-12-02, FOR_EVE item 17): a session runs on the recipe it was saved on. When the recipe on disk is another version, the session runs on the copy the app kept of
         # that version (`app/modules/recipe_run.py`). The app has no usable copy of it (the session was made before the app kept copies, a session zip did not carry it, or the copy was

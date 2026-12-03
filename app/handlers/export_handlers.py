@@ -26,6 +26,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 
+from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.cache_keys import tier2_steps, tier3_steps
 from app.modules.orchestrator import tier1_path_for
@@ -181,15 +182,10 @@ def build_export_provenance(
     from app.modules.cache_keys import canonical_hash, engine_fingerprint
 
     # Git info (EXPORT-VERSION-1)
-    git_commit = "n/a"
+    # W1 (D-0961): the app version, polars, plotnine and the commit come from the ONE function that reads them (`app/modules/app_versions.py`); `unknown` when a value cannot be read
+    versions = _app_versions.current_versions()
+    git_commit = versions["git_commit"]
     release_version = "n/a"
-    try:
-        git_commit = _sp.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            stderr=_sp.DEVNULL, text=True,
-        ).strip()
-    except Exception:
-        pass
     try:
         release_version = _sp.check_output(
             ["git", "describe", "--tags", "--always"],
@@ -199,13 +195,12 @@ def build_export_provenance(
         pass
 
     # Software versions (EXPORT-AUDIT-COMPLETE-1)
-    sw_versions: dict[str, str] = {"python": sys.version.split()[0]}
-    for _pkg in ("polars", "shiny", "plotnine"):
-        try:
-            _mod = __import__(_pkg)
-            sw_versions[_pkg] = getattr(_mod, "__version__", "unknown")
-        except Exception:
-            pass
+    sw_versions: dict[str, str] = {"python": sys.version.split()[0], "app": versions["app"], "polars": versions["polars"], "plotnine": versions["plotnine"]}
+    try:
+        import shiny as _shiny
+        sw_versions["shiny"] = getattr(_shiny, "__version__", "unknown")
+    except Exception:
+        pass
 
     # Data analysis recipe info (EXPORT-AUDIT-COMPLETE-1)
     data_analysis_recipe_path_str = "n/a"
@@ -310,6 +305,7 @@ def build_export_provenance(
         "git_commit": git_commit,
         "release_version": release_version,
         "software_versions": sw_versions,
+        "app_version": versions["app"],      # W1: also in `software_versions`; a field of its own beside git_commit
         "data_source_paths": data_source_paths,
         "data_files": data_files,
         "problems": problems,
@@ -1854,6 +1850,7 @@ def define_export_server(input, output, session, *,
                 "image_ref": prov["image_ref"],
                 "uv_lock_sha256": prov["uv_lock_sha256"],
                 "git_commit": prov["git_commit"],
+                "app_version": prov["app_version"],
                 "release_version": prov["release_version"],
                 "contact": _contact["contact"],
                 "contact_source": _contact["contact_source"],
@@ -2110,6 +2107,7 @@ def define_export_server(input, output, session, *,
             qmd_lines += [
                 "## Provenance",
                 "",
+                f"**App version:** {_qc(prov['app_version'])}  ",
                 f"**Git commit:** {_qc(prov['git_commit'])}  ",
                 f"**Release:** {_qc(prov['release_version'])}  ",
                 f"**Software:** {_sw_qmd_str}  ",
@@ -2508,6 +2506,7 @@ def define_export_server(input, output, session, *,
                 "Software",
                 "-" * 40,
                 f"Versions         : {_sw_str}",
+                f"App version      : {prov['app_version']}",
                 f"Git commit       : {prov['git_commit']}",
                 f"Release version  : {prov['release_version']}",
                 export_contact_readme_line(_contact),
@@ -2652,7 +2651,9 @@ def define_export_server(input, output, session, *,
         return {"session_id": register.get("session_id"), "session_label": register.get("label"), "register_revision": register.get("revision"),
                 "recipe_id": register.get("data_analysis_recipe_id"), "recipe_sha256": register.get("data_analysis_recipe_sha256"),
                 "main_data_hash": (register.get("main_data") or {}).get("data_hash"), "audit_id": audit.get("id"), "audit_of": audit.get("audit_of"),
-                "metadata_version": metadata.get("id"), "metadata_sha256": metadata.get("sha256"), "events": list(register.get("events") or [])}
+                "metadata_version": metadata.get("id"), "metadata_sha256": metadata.get("sha256"), "events": list(register.get("events") or []),
+                # W1: the software the session was made with (the running app's is in `software_versions` and `git_commit` of this file); None for a session made before the versions were recorded
+                "versions": register.get("versions")}
 
     def _record_audit_export_made(args, bundle_last_hash: str) -> None:
         """The EXPORT MADE record of the audit log, written when the bundle is complete and about to be handed over (D-0679; not before: an export that is refused or fails is not "made"). It names the hash

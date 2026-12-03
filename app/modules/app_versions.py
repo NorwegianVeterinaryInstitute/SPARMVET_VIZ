@@ -1,0 +1,82 @@
+# @deps
+# provides: function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
+# consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess)
+# consumed_by: app/modules/session_register.py, app/modules/session_manager.py, app/modules/audit_log_use.py, app/modules/bundle_importer.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py
+# doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
+# @end_deps
+"""The ONE place that says which software a session or an export was made with (SESSION-WORKSPACE-BUILD, slice W1; D-0961).
+
+`current_versions()` gives `{"app", "polars", "plotnine", "git_commit"}`: the app version is read from `pyproject.toml` at the root of the checkout (the root package is not installed, so the
+installed-package metadata says nothing), the polars and plotnine versions from the installed packages at the moment they are asked (never typed in), and the git commit from `git` in the
+folder of the checkout. Nothing here fails: a value that cannot be read is the word `unknown` (a container with no git has no commit to record).
+
+`versions_problem` is the refusal rule of D-0961: a session is refused only when the app version, the polars version or the plotnine version differs; the commit is recorded for traceability
+and is NEVER compared (`COMPARED` names the three keys). A record with no versions (made before W1) cannot differ, so it is not refused here; the caller says that the versions were not
+recorded (PROVISIONAL, open point for Eve). The words are PROVISIONAL. Headless, no Shiny.
+"""
+from __future__ import annotations
+
+import subprocess
+from functools import lru_cache
+from importlib import metadata
+from pathlib import Path
+from typing import Dict, Mapping, Optional
+
+UNKNOWN = "unknown"
+COMPARED = ("app", "polars", "plotnine")       # the keys whose difference refuses a session (D-0961); `git_commit` is recorded, never compared
+KEYS = COMPARED + ("git_commit",)
+_ROOT = Path(__file__).resolve().parents[2]    # the root of the checkout: app/modules/app_versions.py -> app/modules -> app -> root
+
+
+def app_version() -> str:
+    """The version of the app, read from `pyproject.toml` at the root of the checkout (D-0961); `unknown` when the file cannot be read (for example an installed copy without it)."""
+    try:
+        import tomllib
+        text = (_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        found = tomllib.loads(text).get("project", {}).get("version")
+        if isinstance(found, str) and found.strip():
+            return found.strip()
+    except Exception:       # noqa: BLE001 - a version that cannot be read is told as unknown, never an error of the caller
+        pass
+    return UNKNOWN
+
+
+def _package_version(package: str) -> str:
+    try:
+        return metadata.version(package)
+    except Exception:       # noqa: BLE001
+        return UNKNOWN
+
+
+@lru_cache(maxsize=1)
+def git_commit() -> str:
+    """The short commit of the checkout the app runs from, or `unknown` when there is no git or no repository (a container). Read once per process: the running code does not change under it."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(_ROOT), capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+        return out or UNKNOWN
+    except Exception:       # noqa: BLE001
+        return UNKNOWN
+
+
+def current_versions() -> Dict[str, str]:
+    """The versions of the running app now: `{"app", "polars", "plotnine", "git_commit"}` (every value a string, `unknown` when it cannot be read)."""
+    return {"app": app_version(), "polars": _package_version("polars"), "plotnine": _package_version("plotnine"), "git_commit": git_commit()}
+
+
+def versions_problem(recorded: Optional[Mapping], now: Optional[Mapping] = None) -> Optional[Dict[str, tuple]]:
+    """`{key: (recorded, now)}` for each compared key (app, polars, plotnine) whose version differs, or None when none differs or there is no record to compare.
+
+    `recorded` is the `versions` a register or a save holds; None or an empty mapping (made before the versions were recorded) is not a difference: the caller decides what to say. A key the
+    record does not hold is not compared. The commit is never compared (D-0961)."""
+    if not recorded:
+        return None
+    now = current_versions() if now is None else now
+    differing = {key: (str(recorded[key]), str(now.get(key, UNKNOWN))) for key in COMPARED if key in recorded and str(recorded[key]) != str(now.get(key, UNKNOWN))}
+    return differing or None
+
+
+def versions_words(versions: Optional[Mapping]) -> str:
+    """The versions in one line for a person: `app 0.1.0, polars 1.2, plotnine 0.14, commit abc1234` (PROVISIONAL words); a record with none says so."""
+    if not versions:
+        return "versions not recorded"
+    return f"app {versions.get('app', UNKNOWN)}, polars {versions.get('polars', UNKNOWN)}, plotnine {versions.get('plotnine', UNKNOWN)}, commit {versions.get('git_commit', UNKNOWN)}"

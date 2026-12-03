@@ -4,6 +4,11 @@ Written 2026-12-03 from a talk with Eve. Status: **THINKING ONLY.** Nothing in t
 touched, moved or renamed before the demo (Eve's rule). After the demo: first a thorough examination of what needs to be
 done, then a plan for how to do it. This file keeps the questions so that nothing is lost.
 
+**Snapshot warning (Eve, 2026-12-03): the demo is not finished, so the code keeps changing.** Every number in this file
+(sections 2, 4b, 4d) is a snapshot of 2026-12-03 and must be measured again after the demo, before any plan rests on it. The
+commands that produced them are in appendix A, so that the measurements can be repeated the same way. The demo can also change
+the needs (R), the state of HOME (M) and the list of what is built, so the whole file is re-read after the demo, not only the numbers.
+
 ## 1. What Eve wants (her points, grouped)
 
 1. **A professional app, built by a team.** Today one deployer; soon several. Bugs fixed fast, new deployments pushed fast.
@@ -402,3 +407,30 @@ The warnings that go with this sketch are in section 4c.
 After the demo: Eve says "go" and a coordinator session writes `PLAN.md` and the briefs for P and R first, then A, B, C, D, L and M (read-only), then
 E to K. The examination is deep and comes first; the plan for the organisation and the work that follows comes from its
 results, not before.
+
+First step after the demo: tag the state of `dev` at the end of the demo (the baseline), measure again with appendix A, and
+update sections 2, 4b and 4d before P starts.
+
+## Appendix A. How the numbers were measured (2026-12-03, from the repository root, read-only)
+
+```bash
+git rev-list --count HEAD                                   # commits
+git ls-files | wc -l                                        # tracked files
+git ls-files | awk -F/ '{print $1}' | sort | uniq -c | sort -rn      # by top-level folder
+git ls-files .claude | awk -F/ '{print $2}' | sort | uniq -c | sort -rn   # inside .claude
+du -sh .git                                                 # repository size
+for d in libs/*/; do echo "$(git ls-files $d | wc -l) $d"; done        # files per library
+cnt(){ find "$@" -name '*.py' -print0 | xargs -0 cat | wc -l; }       # lines of Python
+cnt app -not -path '*/tests/*'; cnt app/tests; cnt libs/utils/src; cnt libs/utils/tests   # code and tests, repeat per lib
+wc -l libs/utils/src/utils/*.py | sort -rn | head -25       # biggest utils modules
+wc -l app/modules/*.py | sort -rn | head; wc -l app/handlers/*.py | sort -rn | head -4
+grep -l "^from shiny\|^import shiny\|^from htmltools" app/modules/*.py | wc -l   # modules that use Shiny
+grep -rhoE "^(from|import) (transformer|viz_factory|ingestion|blueprint_arch|connector|utils|id_reconciliation|test_lab)\b" app --include=*.py | awk '{print $2}' | sort | uniq -c | sort -rn   # what app imports
+wc -c CLAUDE.md .claude/rules/*.md | tail -1                # size of the agent rules
+grep -c '^## ADR-\|^### ADR-' .claude/knowledge/architecture_decisions.md   # number of ADRs
+wc -c .claude/knowledge/architecture_decisions.md .claude/knowledge/decision_ledger.md
+```
+
+Limits of these numbers: line counts include blank lines and comments; "imports" are text matches, not a real dependency
+analysis (the plan needs a proper import graph); the word search for "session" is noisy. A scripted, repeatable version of this
+appendix is a candidate task for workstream L (measures of complexity).

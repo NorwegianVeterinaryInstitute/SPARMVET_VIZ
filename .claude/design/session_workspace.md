@@ -150,7 +150,7 @@ Never in parallel: they share `session_manager.py`, `session_register.py`, `orch
 
 **Order (PROPOSED).**
 1. Merge `task/session-d5` into `dev` (before the demo, D-0957).
-2. The demo (2026-12-08).
+2. The demo (Monday 2026-12-07, D-1046).
 3. The `testing/` folder move (D-0801, D-0870 to D-0876), when no branch is open. RECORD CONTRADICTION (rule H, not resolved here): D-0895 moves its timing to "before the demo", `tasks.md:635` says it "waits for Eve". If not done before the demo, it goes here: it moves the recipe and data folders that W4 and W5 migrate.
 4. **Z** zip limits (ZIP-LIMIT-RAISE): small and independent; first, because W4's tests import zips with data.
 5. **W1** versions.

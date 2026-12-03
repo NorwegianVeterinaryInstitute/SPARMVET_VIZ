@@ -204,8 +204,14 @@ class DataOrchestrator:
     """
 
     def __init__(self, data_analysis_recipes_dir: Path, raw_data_dir: Path, data_lookup: str = "data_analysis_recipe_paths",
-                 imports_dir: Path | None = None, copy_opener=None, intake_dir: Path | None = None):
+                 imports_dir: Path | None = None, copy_opener=None, intake_dir: Path | None = None, pipeline_data: Path | None = None):
         self.data_analysis_recipes_dir = data_analysis_recipes_dir
+        # W6 (D-0974, D-0976, D-1007): the file a pipeline writes to hand its data to the app (the form of an example-data file, D-1022), named by the deployment (`pipeline_data`;
+        # SPARMVET_PIPELINE_DATA overrides it, `app.modules.pipeline_data.resolve_pipeline_data`). None: not a pipeline deployment. With it, HOME reads every recipe ONLY from the
+        # session (`reads_only_session`) and the paired recipe gets the listed files copied in with no question (`pipeline_data.take_pipeline_data`). PROVISIONAL (the builder's).
+        self.pipeline_data = Path(pipeline_data) if pipeline_data else None
+        # W6: per recipe, why the pipeline's handoff was refused in this view (plain sentences; nothing was imported). Read by HOME's data status (`view_data_status`).
+        self._pipeline_refused: dict[str, tuple] = {}
         # W4a (D-1034): the INTAKE folder of this view (`session_data`): an upload, and the flat copy of a template chosen on data that has no session yet, wait here until HOME's sync
         # writes the register and copies them into the session's own folder. One per browser session (`server.py`); scratch, removed at the start of the app. None: no uploads here.
         self.intake_dir = Path(intake_dir) if intake_dir is not None else None
@@ -345,16 +351,24 @@ class DataOrchestrator:
             return False
         if data_analysis_recipe_id in self.session_only:
             return True
-        # a deployment whose pipeline delivers the data by table name (`by_dataset_id`) reads the pipeline's data, not the template's example data: its handoff into the session is
-        # slice W6 (D-0974, D-0976; PROVISIONAL reading, the builder's). A recipe imported from a bundle reads only what its bundle carried.
-        if self.discover_by_dataset_id or self.import_data_dir(data_analysis_recipe_id) is not None:
+        # A recipe imported from a bundle reads only what its bundle carried (slice W5 decides).
+        if self.import_data_dir(data_analysis_recipe_id) is not None:
+            return False
+        # W6 (D-0968): a pipeline deployment reads the data of every recipe only from the session; the pipeline's handoff fills it (`pipeline_data.take_pipeline_data`). PROVISIONAL
+        # (the builder's): every template of HOME, not only the one the pipeline file names, so that no template of such a deployment reads its `source.path`.
+        if self.pipeline_data is not None:
+            return self.copy_opener is not None
+        # the lookup by table name (`by_dataset_id`, no shipped deployment uses it since W6; slice W5 removes it) reads the delivered data, not the example data.
+        if self.discover_by_dataset_id:
             return False
         return self.copy_opener is not None and self.example_data_file(data_analysis_recipe_id).is_file()
 
     def example_offer(self, data_analysis_recipe_id: str | None) -> bool:
         """True while this view must ASK before the first run on the example data of the template (D-0967): the template has an example-data file, this view reads it only from the
         session, it holds no file of the template yet (an upload, a Restore or "Continue" ends the question) and the user did not answer "Replace it" for it. Reads no data file."""
-        return (bool(data_analysis_recipe_id) and data_analysis_recipe_id not in self._example_declined and self.reads_only_session(data_analysis_recipe_id)
+        # W6: a pipeline deployment never offers the example data: its data is the pipeline's, handed in with no question (PROVISIONAL, the builder's)
+        return (bool(data_analysis_recipe_id) and self.pipeline_data is None and data_analysis_recipe_id not in self._example_declined
+                and self.reads_only_session(data_analysis_recipe_id)
                 and self.copy_opener is not None and self.example_data_file(data_analysis_recipe_id).is_file() and not self._session_files.get(data_analysis_recipe_id))
 
     def decline_example(self, data_analysis_recipe_id: str) -> None:
@@ -364,6 +378,36 @@ class DataOrchestrator:
     def forget_declined(self, keep: str | None = None) -> None:
         """Offer the example data again for every template but `keep` (the one now chosen): an answer "Replace it" holds while its template stays chosen."""
         self._example_declined = {r for r in self._example_declined if r == keep}
+
+    # ------------------------------------------------------------------
+    # W6: the data a pipeline hands to the app (D-0974, D-0976, D-1007, D-1022)
+    # ------------------------------------------------------------------
+
+    def pipeline_data_of(self, data_analysis_recipe_id: str):
+        """What the pipeline's data file says for `data_analysis_recipe_id` (`utils.example_data.ExampleData`), read now, with the tables of the recipe this view runs (the session's
+        copy of the template). The same reader as the example data (D-0976: the same kind of file); paths relative to the project root (PROVISIONAL). Only in a pipeline
+        deployment (`pipeline_data` set)."""
+        try:
+            recipe = load_data_analysis_recipe(self.recipe_file(data_analysis_recipe_id)).raw
+        except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; HOME tells the template's own problem
+            recipe = None
+        tables = list(self._schemas_of(recipe)) if isinstance(recipe, dict) else None
+        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, what="pipeline data file", none_offered="nothing is imported")
+
+    def pipeline_refusal(self, data_analysis_recipe_id: str | None) -> tuple:
+        """Why the pipeline's handoff of this recipe was refused in this view (plain sentences), or () when it was not (or not tried)."""
+        return self._pipeline_refused.get(data_analysis_recipe_id or "", ())
+
+    def set_pipeline_refusal(self, data_analysis_recipe_id: str, problems) -> bool:
+        """Record (or clear, with no problems) why the pipeline's handoff was refused; True when what is recorded changed (the caller refreshes the view then)."""
+        problems = tuple(problems or ())
+        if self._pipeline_refused.get(data_analysis_recipe_id, ()) == problems:
+            return False
+        if problems:
+            self._pipeline_refused[data_analysis_recipe_id] = problems
+        else:
+            self._pipeline_refused.pop(data_analysis_recipe_id, None)
+        return True
 
     def import_data_dir(self, data_analysis_recipe_id: str | None) -> Path | None:
         """The data folder of a recipe that was imported from a bundle, or None for any other recipe."""

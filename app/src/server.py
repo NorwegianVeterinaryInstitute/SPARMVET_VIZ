@@ -109,7 +109,7 @@ def server(input, output, session):
 
     def _new_orchestrator():
         return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"), raw_data_dir=bootloader.get_location("raw_data"),
-                                data_lookup=bootloader.data_lookup, imports_dir=bootloader.get_imports_dir())
+                                data_lookup=bootloader.data_lookup, imports_dir=bootloader.get_imports_dir(), pipeline_data=bootloader.pipeline_data)
     orchestrator = _new_orchestrator()      # HOME's: its copy opener is set below, with the session manager (W2)
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the
@@ -231,6 +231,11 @@ def server(input, output, session):
     from app.handlers.example_data_handlers import define_server as _define_example_data_server
     _define_example_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
                                 data_refresh_trigger=data_refresh_trigger, recipe_run_version=recipe_run_version, notification_log=notification_log)
+
+    # W6: a pipeline deployment hands its data to the session with no question (D-0974, D-0976, D-1007)
+    from app.handlers.pipeline_data_handlers import define_server as _define_pipeline_data_server
+    _define_pipeline_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+                                 data_refresh_trigger=data_refresh_trigger, recipe_run_version=recipe_run_version)
 
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
     from app.handlers.home_theater import define_server as _define_home_theater_server

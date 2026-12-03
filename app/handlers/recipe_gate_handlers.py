@@ -22,6 +22,7 @@ from shiny import reactive, render, ui
 
 from app.modules.data_analysis_recipe_validator import home_advice_entries
 from app.modules.notification_utils import make_notifier
+from app.modules.pipeline_data import PIPELINE_REFUSED, refusal_text as _pipeline_refusal_text      # noqa: F401 - W6: a refused handoff of a pipeline's data; PIPELINE_REFUSED is read by its tests
 
 
 def follow_gate(available, current, remembered, keep_empty=False):
@@ -144,6 +145,10 @@ def view_data_status(bootloader, orchestrator, recipe_id):
     if orchestrator.example_offer(recipe_id):
         # W4b (D-0967): nothing runs on the example data before the user answers; HOME's theater shows the question (`example_data_handlers`), nothing is built or read
         return DataStatus(other=(f"{EXAMPLE_WAITING} replace it with your own files, or continue on it",))
+    refused = _pipeline_refusal_text(orchestrator, recipe_id) if getattr(orchestrator, "pipeline_refusal", None) else ""
+    if refused:
+        # W6 (D-0764, D-0968): the pipeline's handoff was refused as a whole; every reason is named and nothing is read at a path in its place (`pipeline_data_handlers`)
+        return DataStatus(other=(refused,))
     from app.modules.recipe_copy import TemplateUnreadable
     try:
         path = orchestrator.run_path(recipe_id)

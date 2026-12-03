@@ -385,7 +385,8 @@ def data_source_of(orchestrator, recipe_id: str) -> str:
     delivers data by table name, else the place the recipe reads. Read from the orchestrator's own answers; one value for every table of the recipe."""
     if orchestrator.import_data_dir(recipe_id) is not None:
         return sr.SOURCE_BUNDLE
-    if getattr(orchestrator, "discover_by_dataset_id", False):
+    # W6: a deployment that names a pipeline data file (every copy carries its own origin; this is the source of a file that has none), and the lookup by table name (W5 removes it)
+    if getattr(orchestrator, "pipeline_data", None) is not None or getattr(orchestrator, "discover_by_dataset_id", False):
         return sr.SOURCE_PIPELINE
     return sr.SOURCE_RECIPE_PATH
 

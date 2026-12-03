@@ -68,7 +68,9 @@ def test_the_question_replace_it_and_continue(page: Page, shiny_app: ShinyAppPro
     assert len(registers) == 1, registers
     register = registers[0]
     listed = _listed()
-    files = {**register["main_data"]["files"], "metadata_schema": next(v for v in register["metadata_versions"] if v["id"] == register["current_metadata_version"])}
+    meta = next(v for v in register["metadata_versions"] if v["id"] == register["current_metadata_version"])
+    # D-1018: the tables that read the metadata file are recorded with the metadata version (`tables`), not as main data
+    files = {**register["main_data"]["files"], "metadata_schema": meta, **{t: meta for t in meta.get("tables") or []}}
     assert set(files) == set(listed)
     for table, rec in files.items():
         assert rec["source"] == "example" and rec["original_path"] == listed[table].text and rec["stored"] and rec["copy_path"].startswith("data/"), (table, rec)

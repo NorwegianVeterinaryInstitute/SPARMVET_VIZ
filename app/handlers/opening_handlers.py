@@ -81,7 +81,7 @@ def opening_waits(state: dict, available, recipe_id, signature) -> bool:
 
 
 def define_server(input, output, session, *, bootloader, orchestrator, viz_factory, safe_input, view_keys, recipe_gate_version, opening_state,
-                  notify, proven: ProvenDrawings | None = None, shown_recipe=None, id_run_state=None, home_state=None):
+                  notify, proven: ProvenDrawings | None = None, shown_recipe=None, id_run_state=None, home_state=None, recipe_run_version=None):
     """Registers the effect that opens the recipe HOME shows.
 
     `view_keys`: HOME's calc of the keys of the open recipe (computed once per project state). `recipe_gate_version`: server.py's shared value, read by
@@ -91,12 +91,15 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
     can name it on the first screen, when the selector value has not reached the server.
     `id_run_state`: the `reactive.Value` that holds what the checks of the ids found for the recipe HOME shows (read by `id_warning_handlers`, the red warning);
     this effect writes it, with an equality guard, once per opening. `home_state`: HOME's state, read by the effect that writes the log of the ids
-    into the log of the session the view is on (S9: the log is per session; the session is known only after HOME's provenance sync has run)."""
+    into the log of the session the view is on (S9: the log is per session; the session is known only after HOME's provenance sync has run). `recipe_run_version`: server.py's
+    value raised when the view runs another session's copy or answers the example-data question (W4b): the opening looks again (a recipe that was waiting opens then)."""
     memory = proven if proven is not None else PROVEN
 
     @reactive.Effect
     def _open_recipe():
         recipe_gate_version.get()
+        if recipe_run_version is not None:
+            recipe_run_version.get()      # W4b: after "Continue" the data of the view is usable: the waiting recipe opens now (an equal signature builds nothing)
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return
         recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())

@@ -65,6 +65,39 @@ to the decision panel; the panel recommends, Eve decides.
 Order: A and B decide most of the rest. C and D can run in parallel with them. E, F, I, J and K are independent. G comes
 after A. H runs once at the start and once at the end.
 
+## 4b. Modularisation: first sketch for workstream A (added 2026-12-03; a starting point to test, NOT a design)
+
+What was measured (file counts, lines and Shiny imports only; coupling between modules was NOT measured yet):
+
+- `libs/utils` has 51 modules and 14k lines. It is not "utilities": the big ones are the **recipe model** (`recipe_check` 1,470
+  lines, `recipe_graph`, `lineage_walk`, `lineage_data`, `recipe_tiers`, `audit_copy`, `id_completion`, `formula_check`, the
+  migrations). It is the core of the app under a generic name, and every other lib and the app depend on it.
+- `app/modules` has 73 files and 18k lines, and only 8 of them import Shiny. About 65 files (sessions, audit run and log,
+  orchestrator, cache keys, data-import check, export logic) are logic with no UI, sitting in the app.
+- `app/handlers` has 15k lines; three files hold 9k of them (`home_theater` 3.5k, `blueprint_handlers` 2.9k, `export_handlers` 2.7k).
+
+Candidate layers (the dependency rule: arrows point inward, nothing in an inner layer imports an outer one):
+
+| Layer | Content today (where) | Possible form |
+|---|---|---|
+| 1. Recipe core (engine-neutral) | the recipe model in `utils`: format, check, graph, lineage, ids, audit copy, migrations | one library with a stable, versioned contract; recipes must keep working across versions |
+| 2. Engine ports and adapters | `transformer`, `viz_factory`; engine-specific parts of `utils` (Polars/plotnine names, `step_effects`, engine key migration) | `transformer_python_polars`, `viz_factory_python_plotnine`; the app asks for an engine through the port of layer 1 |
+| 3. Application services (no UI) | about 65 files of `app/modules` | a headless library: runs a session, an audit, an export without Shiny; testable and usable by a CLI or a batch job |
+| 4. UI (Shiny) | `app/handlers`, the 8 Shiny modules, `ui.py`, `server.py` | one package per user space (HOME, BLUEPRINT, GALLERY, TEST_LAB), mounted only when its app features flag is on (already the rule, ADR-071) |
+| 5. Deployment shells | container, Posit Connect, Galaxy | thin entry points plus configuration; no logic |
+| Optional tools | `test_lab`, `blueprint_arch`, `id_reconciliation`, `viz_gallery` | separate optional packages, not needed in a minimal deployment |
+
+Criteria to judge each cut (to agree in workstream A): reason to change (cohesion), who reuses it, release speed it needs,
+what a deployment must carry (size on Posit Connect), whether it can be tested alone.
+
+Cautions:
+- Cutting too early gives a **distributed monolith**: libraries that must always be released together, with the cost of
+  several repos and none of the benefit. Proposed order: first enforce the boundaries inside the one repository (a test or
+  lint rule on imports, for example `import-linter`), then cut repositories along boundaries that have held. `transformer`
+  and `viz_factory` are already nearly clean, so they can go first.
+- The contract between the app and each engine library needs **contract tests**, run in both repositories.
+- The three 3k-line handler files and `wrangle_studio.py` (2.3k lines) are the first candidates for a split inside the app.
+
 ## 5. Open questions for Eve (answer after the demo)
 
 1. Which of A to K are a must before the first deployment by a second person, and which can wait?

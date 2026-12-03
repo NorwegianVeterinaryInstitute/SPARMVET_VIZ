@@ -251,3 +251,14 @@ def test_d1_the_notes_name_the_warnings_of_the_data_and_never_tell_a_data_proble
 def test_d2_the_prompt_is_kept_for_any_user_who_went_back_to_it_also_when_a_recipe_was_named():
     """D-0765: the user can always go back to the empty choice and choose another recipe; the gate does not move them off it."""
     assert follow_step(["a", "b"], "", "a", None, keep_empty=True) == (["a", "b"], "", None, False)
+
+
+def test_unusable_heading_pins_each_heading():
+    from app.handlers.recipe_gate_handlers import COPY_PROBLEM, TEMPLATE_PROBLEM, unusable_heading
+
+    assert unusable_heading((f"{TEMPLATE_PROBLEM} x",)) == "This data analysis recipe is not available: the template cannot be read"
+    assert unusable_heading((f"{COPY_PROBLEM} y",)) == "This session cannot run: its copy of the template cannot be used"
+    assert unusable_heading(()) == "This data analysis recipe has no usable data yet"
+    assert unusable_heading(("some other problem",)) == "This data analysis recipe has no usable data yet"
+    # the template problem wins when both are present
+    assert unusable_heading((f"{COPY_PROBLEM} y", f"{TEMPLATE_PROBLEM} x")).startswith("This data analysis recipe is not available")

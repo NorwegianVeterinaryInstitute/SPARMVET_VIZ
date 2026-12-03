@@ -1,6 +1,6 @@
 """`DataOrchestrator.recipe_file` is the ONE authority for which recipe file a view runs (slice W2; D-0954, D-0975; it was S6b's for a restored session).
 
-Every view of HOME runs the session's flat copy of its template, so no reader may open the template on disk: only the opener of the copy (`recipe_copy.CopyOpener`) reads it, to import it. This test reads the source of `app/` (no import, no run) and
+Every view of HOME runs the session's flat copy of its template, so no reader may open the template on disk: only the opener of the copy (`recipe_copy.CopyOpener`) reads it, to import it, and the notice of a changed template (`template_notice`, W7) compares it with the copy. This test reads the source of `app/` (no import, no run) and
 fails when a file other than the ones listed builds the path of a recipe by itself or loads a recipe from a path that did not come from `recipe_file`.
 
 Why a reading of the source and not only behaviour tests: a reader that was missed gives a right answer while no session runs on a copy, so only a test that looks at the source can see it.
@@ -104,7 +104,7 @@ def test_only_the_opener_reads_the_template_on_disk():
     """W2: `recipe_disk_file` (the template) is asked only by the opener of the session's copy; every other reader asks `recipe_file` (the copy)."""
     bad = []
     for rel, lines in _sources():
-        if rel in {"modules/orchestrator.py", "modules/recipe_copy.py"}:
+        if rel in {"modules/orchestrator.py", "modules/recipe_copy.py", "modules/template_notice.py"}:      # W7: the notice of a changed template compares the template with the copy
             continue
         for number, line in enumerate(lines, 1):
             if "recipe_disk_file(" in _code(line):                                                  # MUTATION M10 fails here

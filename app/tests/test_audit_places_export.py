@@ -127,7 +127,7 @@ def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_aud
 # ------------------------------------------------------------------ the session keeps a step written at a table
 def test_a_saved_and_restored_session_keeps_the_step_with_its_place_and_the_format_number_is_the_current_one(tmp_path):
     from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionManager, split_key_drops
-    assert SESSION_FORMAT_VERSION == 9, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3): an older file is refused, never converted"
+    assert SESSION_FORMAT_VERSION == 10, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3; W4a: the session is a sandbox folder, D-1024): an older file is refused, never converted"
     sm = SessionManager(tmp_path)
     from app.tests.register_seed import data_files, write_register
     key = "s_20261128T100215_aaaaaa"

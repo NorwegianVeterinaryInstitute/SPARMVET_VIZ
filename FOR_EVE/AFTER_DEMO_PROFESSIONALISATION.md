@@ -9,6 +9,12 @@ done, then a plan for how to do it. This file keeps the questions so that nothin
 commands that produced them are in appendix A, so that the measurements can be repeated the same way. The demo can also change
 the needs (R), the state of HOME (M) and the list of what is built, so the whole file is re-read after the demo, not only the numbers.
 
+**Contents.** 1 goals; 2 measurements; 3 working idea; 3b needs before architecture (R); 3c major lines, the new model, the agent's
+role; 3d what the process needs (P); 3e developer versus user; 3f the digital pilot; 3g and 3h words, configuration and
+deployment; 4 the workstreams P to M; 4d component dossier; 4e placement rules; 4f decoupling of logic and UI; 4g reusability by
+recombination; 4h missed cases and how to write modular chunks; 4b and 4c modularisation sketch and warnings; 5 register of
+questions to answer; 6 next step; appendix A measuring commands.
+
 ## 1. What Eve wants (her points, grouped)
 
 1. **A professional app, built by a team.** Today one deployer; soon several. Bugs fixed fast, new deployments pushed fast.
@@ -223,6 +229,8 @@ new documents are written (the repository already keeps one vocabulary table, `C
 | **environment** | development, test, production (section 3e); but also the Python environment `.venv` and the environment variables |
 | **configuration** | the deployment file; the app features file (`config/app_features/`, which features users see); the recipe (`config/data_analysis_recipes/`, the user's analysis); palettes and UI theme; environment variables (`SPARMVET_*`, secrets such as a token) |
 
+The wider collection of confused words, the separation of the kinds of configuration and the way the words are fixed are in section 3h.
+
 **Eve, 2026-12-03: these terms are decided during the refactoring**, not now. Until then the old words stay in use, and
 the notes use "deployment" for the place or the act and "deployment file" for the file, saying which each time.
 
@@ -243,6 +251,62 @@ Proposal to examine (NOT decided; names are only candidates):
 Who owns what (links to the hats of 3e): the deployer owns the instance configuration, the product owner decides the
 feature profiles, the recipe author owns recipes, a developer owns the release. Secrets live only in environment variables,
 never in a file.
+
+## 3h. Separating configuration, content and deployment, and fixing the words (Eve, 2026-12-03)
+
+Eve: configuration and deployment must be separated, and the vocabulary clarified so that words are not mixed from place to place.
+She is not (yet) a professional and needs help with this: the agent explains each term in plain words when it is used and
+adds it to the glossary of `my-mentoring` (`glossary.md`), with resources to read (`resources.md`). The words themselves are
+decided during the refactoring (3g); this section collects what must be settled by then.
+
+**A. The professional idea behind the separation (names to learn).**
+- **Build, release, run** (a stage model, from "The Twelve-Factor App"): *build* turns the code into a package (a container
+  image, a Connect bundle); a *release* is that package plus one instance's configuration, with a number; *run* starts it. The same
+  build is used for test and production, **only the configuration differs.** This is what makes a deployment fast and safe, and a
+  rollback possible (start the previous release).
+- **Configuration is everything that differs between installs, kept apart from the code** (not inside it, not in the product
+  repository when it belongs to one instance). **Secrets** (tokens, passwords) are configuration of the strictest kind: environment
+  variables or a secret store, never a file in git (this project's rule 3 of `CLAUDE.md` section 8 already says so).
+- **Defaults and overrides:** one documented order (for example environment variable over instance file over built-in default),
+  checked at start: a wrong or missing value stops the app with a plain message (the validators exist already).
+
+**B. At least six kinds of "configuration" are mixed today; they have different owners and lifetimes** (to confirm in R):
+
+| Kind | Owner | Changes | In the repository today | Question |
+|---|---|---|---|---|
+| Packaging (dependencies, Python version, build) | developer | per release | `pyproject.toml`, `requirements-connect.txt`, `manifest.json` | one source for all platforms? |
+| **Instance configuration** (data locations, branding, contact, defaults, platform settings) | deployer | per install | `config/deployment/` (templates, a Connect template; the dev fallback is in `testing/`) | where does each deployer keep theirs? Not in the product repo |
+| **Feature profile** (which features users see) | product owner or admin | per release or per instance | `config/app_features/` (8 files) | a product decision or an instance setting, or both? |
+| **User content** (recipes, sessions, data, exports) | user, recipe author | daily | recipes in `config/data_analysis_recipes/` (inside `config/`); sessions in the app folder | a recipe is content, not configuration: should it live apart from `config/`? |
+| **Secrets** | operator | rarely | environment variables only (`SPARMVET_IRIDA_TOKEN` and others) | which secret store on each platform? |
+| Presentation assets (theme, palettes, sidebar slot lists) | developer or instance | per release or per instance | `config/ui/`, `config/palettes.yaml` | is the CSS configuration or code? |
+
+**C. Words that collide today** (found in the rules and the code; each needs one meaning, or two different words):
+
+| Word | Meanings found |
+|---|---|
+| deployment | the act, the place (container, Connect), the file (3g) |
+| environment | development / test / production; the Python `.venv`; the environment variables |
+| configuration | the six kinds above |
+| session | a session of the app (a register of a recipe on its data) **and** a Claude agent session (coordinator, builder); the word search on "session" counts both |
+| module | a Python file ("code module", `CLAUDE.md` section 1), a feature or capability, and the parts named in the planned structure |
+| workspace / user space / panel / theater | HOME, BLUEPRINT, GALLERY, TEST_LAB are "user spaces" in `CLAUDE.md` but `workspaces:` in the app features files and the slot registry |
+| template / recipe / copy | the list says "data analysis template", the files say recipe, the session holds a "copy of its template", the export an "audit recipe" |
+| tier / place / level / step | T1, T2, T3 as tiers, as places for an audit step, and "Level N" in the lineage map |
+| library / package / engine / adapter | `libs/*` are called libraries; the engine entry files are adapters; a "package" is the installable unit |
+| audit | audit mode, an audit step, an audit recipe, an audit log, and the scheduled "audits" of code hygiene |
+
+**D. A ladder of names for the size of a piece of code** (so that "module" stops meaning four things; candidates for 4e):
+function, **file (Python module)**, **package** (a folder of files with one purpose), **library** (a package that can be
+installed and versioned on its own), **capability** (what a user or another part can ask it to do), **service** (a capability
+with a stable interface), **application** (what a user starts), **platform** (where it runs), **instance** (one running copy for
+a group of users).
+
+**E. How the words get fixed, and stay fixed** (the formal name is "ubiquitous language", from domain-driven design):
+one glossary file in the product repository (one definition for each term, the words *not* to use, an example); the same words
+in the code, the configuration keys, the documents and the screens; the glossary is checked when a word appears in the UI or
+a file name (a test can look for the banned words, as `audit_old_words.py` already does for retired configuration words).
+Renaming is part of the refactoring, done once, with the migration helpers the project already uses for key names.
 
 ## 4. Investigation workstreams
 
@@ -537,15 +601,36 @@ The warnings that go with this sketch are in section 4c.
 8. **Nothing before the demo, and nothing without the examination.** Moves come after the investigation, one step at a
    time, each reviewed.
 
-## 5. Open questions for Eve (answer after the demo)
+## 5. Register of questions to answer (updated 2026-12-03; answer after the demo unless it says otherwise)
 
-1. Which of P, R and A to M are a must before the first deployment by a second person, and which can wait?
-2. Who are the other deployers, and does the Posit Connect deployment have to exist at the first release or later?
-3. Is the plan to keep one private development repository and publish a clean product repository, or to clean this one?
-4. Names of the libraries: `transformer_python_polars` / `viz_factory_python_plotnine`, or `engine_python_polars` /
-   `engine_python_plotnine` after the engine names in the recipes? Note: the recipe value is written with a hyphen
-   (`python-plotnine`, according to `rules_viz_factory.md`), while a Python package name cannot hold a hyphen, so the two
-   spellings will differ by at least that. Decide in workstream B, or earlier?
+Each question has an ID so that answers can be recorded and linked to the workstream that needs them. "Who" says who can
+answer; "Status" is `open`, `leaning` (Eve has said which way she tends) or `answered`.
+
+| ID | Question | Why it matters / for | Who | Status |
+|---|---|---|---|---|
+| Q1 | Do the read-only investigation steps count as "new work" before the demo ends, or does everything wait? | timing; P, R | Eve | open (assumed: everything waits) |
+| Q2 | Which of P, R and A to M must be done before a second person deploys, and which can wait? | the plan; all | Eve | open |
+| Q3 | Who are the other deployers? Who is the colleague who wants Posit Connect, and must that exist at the first release or later? | D, C, E | Eve, colleagues | open |
+| Q4 | One private development repository plus a clean published product repository, or clean this one? | 3, F, I | Eve | open |
+| Q5 | Names of the libraries: `transformer_python_polars` or `engine_python_polars` (the engine value in recipes is `python-plotnine`, with a hyphen that a Python package name cannot hold)? Decide in B or earlier? | B | Eve | open |
+| Q6 | Which of the hypotheses in 4h would you drop at once? | R, 4g | Eve | open |
+| Q7 | Hours per week available, and the dates of the accepted pilot (start, partners, report)? | P (capacity), R | Eve | open |
+| Q8 | HOME: is the pain in the interaction or in what an audit step means? A replacement or a second way of working? | M | Eve | leaning: a second way |
+| Q9 | For future features, who is the user: someone who analyses data, or someone who writes recipes? | R | Eve, pilot partners | open |
+| Q10 | Are results used in an accredited or regulated setting? Who approves hosting, data protection and a new deployment at the institution? | P, H, D | Eve, IT, data protection | open |
+| Q11 | In which languages must the UI work (for example Norwegian)? | R, 4h | Eve, users | open |
+| Q12 | Where do Eve's own notes live (private dev-notes repository, `my-mentoring`, an ignored folder)? | K | Eve | open |
+| Q13 | StarUML licence settled before the new model is built (`QUESTIONS.md` item 47)? | 3c | Eve | open |
+| Q14 | Git submodules or versioned dependencies, after the comparison? | C | Eve | leaning: submodules, to compare |
+| Q15 | Which meaning of "deployment" is used most (the act, the place, the file)? | 3g, 3h | Eve | answered: decided during the refactoring |
+| Q16 | Is a recipe content or configuration, and should recipes live apart from `config/`? | 3h, F | Eve | open |
+| Q17 | Where does each deployer keep their instance configuration (outside the product repository)? | 3h, E, D | Eve, deployers | open |
+| Q18 | Who owns each library and each functionality long term, and who reviews changes? | H, E | Eve | open |
+| Q19 | Which stages exist (development, test, production)? Can Eve use a released version for her own real analyses? | 3e, E | Eve | open |
+| Q20 | What is a "release", how is it numbered, and does the export bundle carry the release number (`QUESTIONS.md` Q-019)? | 3h, E | Eve | open |
+| Q21 | What is the first deployment target and its date after the demo? | D, plan | Eve | open |
+| Q22 | Do the feature profiles (`app_features`) belong to the product or to each instance? | 3h, R | Eve | open |
+| Q23 | Which words in section 3h, C must get one meaning first (session, module, workspace, template)? | 3h | Eve | open (decided during the refactoring) |
 
 ## 6. Next step
 

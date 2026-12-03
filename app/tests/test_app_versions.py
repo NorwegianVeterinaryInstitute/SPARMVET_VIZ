@@ -117,11 +117,12 @@ def test_another_commit_alone_is_accepted(tmp_path, monkeypatch):
     assert session_version_refusal(register, {"versions": {**SAME, "git_commit": "zzzzzzz"}}) is None
 
 
-def test_a_record_with_no_versions_is_not_refused(tmp_path, monkeypatch):
+def test_a_record_with_no_versions_is_refused(tmp_path, monkeypatch):
     _as(monkeypatch)
     register = sr.new_register("tiny", "a" * 64, data_files(tmp_path))
     register.pop("versions")
-    assert session_version_refusal(register, {}) is None and session_version_refusal(register, None) is None
+    assert "before the app recorded the software versions" in session_version_refusal(register, {})
+    assert session_version_refusal(register, None)
 
 
 # -- the Restore of the screen ------------------------------------------------------------------------------------------
@@ -164,7 +165,7 @@ def test_a_restore_on_equal_versions_and_another_commit_goes_through(tmp_path, m
     assert _state(screen)["audit_pipeline"]
 
 
-def test_a_session_with_no_versions_restores_with_one_warning(tmp_path, monkeypatch):
+def test_a_session_with_no_versions_is_refused_at_restore(tmp_path, monkeypatch):
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     _as(monkeypatch)
     screen.manager.write_t3_ghost(KEY, audit_steps=[a_step()])
@@ -178,9 +179,9 @@ def test_a_session_with_no_versions_restores_with_one_warning(tmp_path, monkeypa
         data.pop("versions")
         save.write_text(__import__("json").dumps(data))
     screen.run("_handle_session_actions")
-    assert screen.texts("error") == [], screen.notes
-    assert any("does not record the software versions" in m for m in screen.texts("warning")), screen.notes
-    assert _state(screen)["audit_pipeline"]
+    assert any("before the app recorded the software versions" in m for m in screen.texts("error")), screen.notes
+    assert screen.texts("warning") == [], screen.notes
+    assert not _state(screen).get("audit_pipeline")
 
 
 # -- the export ---------------------------------------------------------------------------------------------------------

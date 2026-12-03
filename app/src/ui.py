@@ -402,6 +402,7 @@ window.cyFit     = cyFit;
                 ui.output_ui("id_warning_ui"),
                 ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
                 ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
+                ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                 ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                 ui.output_ui("dynamic_tabs"),
                 class_="central-theater p-0 bg-transparent h-100",
@@ -424,6 +425,7 @@ window.cyFit     = cyFit;
                     ui.output_ui("id_warning_ui"),
                     ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
                     ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
+                    ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                     ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                     ui.output_ui("dynamic_tabs"),
                     class_="central-theater p-0 bg-transparent h-100"

@@ -83,6 +83,7 @@ from app.modules.blueprint_plot_view import plot_view
 from app.modules.blueprint_tier_refusal import other_tier_refusal
 from app.modules.plot_defaults_form import form_values, merged_plot_defaults, theme_choices
 from app.modules.data_analysis_recipe_validator import (
+    find_data_analysis_recipes,
     validate_data_analysis_recipe,
     checker_advices,
     validate_advice_entries,
@@ -980,7 +981,7 @@ def define_server(input, output, session, *,
         if not config_dir.exists():
             config_dir = Path("config")
 
-        all_yamls = sorted(p for p in config_dir.glob("*.yaml") if p.is_file())
+        all_yamls = find_data_analysis_recipes(config_dir)      # the example-data files (`<id>.data.yaml`, D-1022) are not recipes
         # Label by data analysis recipe id (= file name, ADR-092); value stays the path.
         choices = {str(p): p.stem for p in all_yamls}
         ui.update_select("stored_data_analysis_recipe_selector",
@@ -2714,7 +2715,7 @@ def define_server(input, output, session, *,
         ui.modal_remove()
 
         # Refresh the selector and select the new data analysis recipe
-        all_yamls = sorted(config_dir.glob("*.yaml"))
+        all_yamls = find_data_analysis_recipes(config_dir)
         choices = {str(p): p.stem for p in all_yamls}
         ui.update_select("stored_data_analysis_recipe_selector",
                          choices=choices,

@@ -60,11 +60,16 @@ SESSIONS_README_TEXT = (
 @dataclass(frozen=True)
 class SessionFile:
     """One table read from a copy the app holds: where the copy is (`path`), its place inside its folder (`rel`, the register's `copy_path`), the hash taken when it was copied in and
-    the name the user uploaded it under. The per-session mapping of the orchestrator holds one per table (`{table: SessionFile}`)."""
+    the name the user uploaded it under. The per-session mapping of the orchestrator holds one per table (`{table: SessionFile}`).
+
+    W4b: `origin` is where the file came from (`session_register.SOURCES`: "uploaded" for Data Import, "example" for the example data of a template, D-1022) and `original_path` the
+    path of the file it is a copy of, as it was named (the example-data file's path; empty for an upload: the browser gives only the file name)."""
     path: Path
     rel: str
     sha256: str
     original_name: str
+    origin: str = "uploaded"
+    original_path: str = ""
 
 
 def sha256_of(path: Path) -> str:
@@ -102,23 +107,26 @@ def write_once(target: Path, write) -> bool:
     return True
 
 
-def put(folder: Path, source: Path, original_name: str, suffix: str) -> tuple[SessionFile, bool]:
+def put(folder: Path, source: Path, original_name: str, suffix: str, *, origin: str = "uploaded", original_path: str = "") -> tuple[SessionFile, bool]:
     """Copy `source` into `folder` (a session folder or an intake folder) as `data/<hash><suffix>`; returns `(the copy, whether a new file was made)`.
 
     The hash is taken ONCE, here (D-0744). A copy of the same bytes already in this folder is not written again (D-1036 point 3: a file read by two tables is kept once). `suffix` is the
-    format of the file the table is read from (".tsv" or ".parquet")."""
+    format of the file the table is read from (".tsv" or ".parquet"). `origin` and `original_path` say where the file came from (W4b; see `SessionFile`). The source file is only
+    read: it is never moved, changed or touched (D-0720)."""
     sha = sha256_of(Path(source))
     rel = copy_rel(sha, suffix)
     target = path_in(folder, rel)
     made = write_once(target, lambda temporary: shutil.copyfile(source, temporary))
-    return SessionFile(path=target, rel=rel, sha256=sha, original_name=original_name), made
+    return SessionFile(path=target, rel=rel, sha256=sha, original_name=original_name, origin=origin, original_path=original_path), made
 
 
 def session_intake(files: Mapping[str, SessionFile]) -> dict[str, dict]:
-    """The per-session mapping of a view in the form the register takes it (`session_register.describe_files`, `intake`): `{table: {"sha256", "original_name", "source": "uploaded",
-    "path"}}`, `path` the copy the view reads now (an intake copy, or a copy in a session folder). The register uses an entry only while the file read still has that hash."""
+    """The per-session mapping of a view in the form the register takes it (`session_register.describe_files`, `intake`): `{table: {"sha256", "original_name", "source",
+    "original_path", "path"}}`, `path` the copy the view reads now (an intake copy, or a copy in a session folder), `source` where the file came from ("uploaded", "example", W4b).
+    The register uses an entry only while the file read still has that hash."""
     from app.modules.session_register import SOURCE_UPLOADED
-    return {table: {"sha256": f.sha256, "original_name": f.original_name, "source": SOURCE_UPLOADED, "path": str(f.path)} for table, f in files.items()}
+    return {table: {"sha256": f.sha256, "original_name": f.original_name, "source": f.origin or SOURCE_UPLOADED, "original_path": f.original_path or None, "path": str(f.path)}
+            for table, f in files.items()}
 
 
 def take_into_session(session_dir: Path, intake: Mapping | None, files: Mapping) -> dict:
@@ -208,12 +216,12 @@ def session_files_of_register(register: Mapping, session_dir: Path, metadata_ver
     for table, rec in ((register.get("main_data") or {}).get("files") or {}).items():
         if isinstance(rec, Mapping) and rec.get("stored") and rec.get("copy_path"):
             out[table] = SessionFile(path=path_in(session_dir, rec["copy_path"]), rel=rec["copy_path"], sha256=str(rec.get("sha256") or ""),
-                                     original_name=rec.get("original_name") or "")
+                                     original_name=rec.get("original_name") or "", origin=rec.get("source") or "uploaded", original_path=rec.get("original_path") or "")
     wanted = next((v for v in register.get("metadata_versions") or [] if metadata_version and v.get("id") == metadata_version), None)
     meta = wanted if wanted is not None else sr.current_metadata(dict(register))
     if meta and meta.get("stored") and meta.get("copy_path"):
         copy = SessionFile(path=path_in(session_dir, meta["copy_path"]), rel=meta["copy_path"], sha256=str(meta.get("sha256") or ""),
-                           original_name=meta.get("original_name") or "")
+                           original_name=meta.get("original_name") or "", origin=meta.get("source") or "uploaded", original_path=meta.get("original_path") or "")
         out[METADATA_ID] = copy
         for table in meta.get("tables") or []:      # D-1018: the tables that read the metadata file read the same copy (the demo's QA tables)
             out.setdefault(table, copy)

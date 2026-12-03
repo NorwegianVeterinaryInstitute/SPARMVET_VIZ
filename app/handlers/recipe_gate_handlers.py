@@ -129,6 +129,7 @@ def gate_notes(rejected, advices, switched, warnings=None):
     return ui.div(*blocks)
 
 
+EXAMPLE_WAITING = "the template's example data waits for your answer:"      # W4b: before the first run on example data HOME asks "Replace it" or "Continue" (D-0967; PROVISIONAL words)
 TEMPLATE_PROBLEM = "the template cannot be read now, so no session copy could be made (fix the template in Blueprint):"      # GATE-GAP: an unreadable template is the template's fault, not a session's (PROVISIONAL words)
 COPY_PROBLEM = "the session's copy of the template cannot be used:"      # W2: how a problem of the session's copy starts (HOME's heading names it apart from a data problem; PROVISIONAL words)
 
@@ -140,6 +141,9 @@ def view_data_status(bootloader, orchestrator, recipe_id):
     from app.modules.data_analysis_recipe_validator import DataStatus
     if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
         return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id))
+    if orchestrator.example_offer(recipe_id):
+        # W4b (D-0967): nothing runs on the example data before the user answers; HOME's theater shows the question (`example_data_handlers`), nothing is built or read
+        return DataStatus(other=(f"{EXAMPLE_WAITING} replace it with your own files, or continue on it",))
     from app.modules.recipe_copy import TemplateUnreadable
     try:
         path = orchestrator.run_path(recipe_id)
@@ -147,7 +151,7 @@ def view_data_status(bootloader, orchestrator, recipe_id):
         return DataStatus(other=(f"{TEMPLATE_PROBLEM} {exc}",))
     except Exception as exc:      # noqa: BLE001 - `recipe_copy.CopyError`, `DuplicateSessions`: the reason is told in HOME's place of the theater
         return DataStatus(other=(f"{COPY_PROBLEM} {exc}",))
-    return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id), path)
+    return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id), path, session_only=orchestrator.reads_only_session(recipe_id))
 
 
 def usable_config(bootloader, recipe_id, load, orchestrator):

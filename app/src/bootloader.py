@@ -34,6 +34,7 @@ from app.modules.data_analysis_recipe_validator import (
     check_data_analysis_recipe_data,
     data_paths_of,
     DataStatus,
+    find_data_analysis_recipes,
     data_status_of,
 )
 from app.modules.cache_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
@@ -487,7 +488,7 @@ class Bootloader:
         and any session already using a now-removed recipe — and is not needed to close this
         issue: the common deployment pattern is "restart after changing recipes", same as any
         other app features/deployment config change today."""
-        mf_files = list(self.data_analysis_recipes_dir.glob("*.yaml"))
+        mf_files = find_data_analysis_recipes(self.data_analysis_recipes_dir)      # the example-data files (`<id>.data.yaml`, D-1022) are not recipes
         found = {f.stem: str(f) for f in mf_files}
         # D-0872 (PROVISIONAL key name): a deployment may list the recipes HOME offers, so that recipes made only for tests stay out of it.
         # Without the key every recipe of the folder is offered. A listed name that is not in the folder is refused in plain words.
@@ -566,13 +567,14 @@ class Bootloader:
         self._copy_gate_cache = {**self._copy_gate_cache, path: (signature, result)}
         return result
 
-    def data_status(self, name: str, session_files: dict | None = None, recipe_path: str | None = None) -> DataStatus:
+    def data_status(self, name: str, session_files: dict | None = None, recipe_path: str | None = None, session_only: bool = False) -> DataStatus:
         """The data check of ONE recipe, made when the user chooses it (D-0768: no periodic check, nothing at start).
 
         The result is kept while the files of the recipe and its data files keep their size and modification time (only `stat` is read to know),
         so HOME can ask on every draw. A recipe that is not listed has no data status (usable, empty): its own reason is shown instead.
         `session_files` (S5): the per-session mapping of the view that asks (`DataOrchestrator.session_files`): the tables of an upload are checked in the copy
-        the app kept, as that view reads them, so a recipe whose own file is missing is usable in a view that uploaded it."""
+        the app kept, as that view reads them, so a recipe whose own file is missing is usable in a view that uploaded it. `session_only` (W4b): the view reads this recipe
+        only from the session (`DataOrchestrator.reads_only_session`): a table with no file in `session_files` is missing, never read at the recipe's path (D-0968)."""
         if recipe_path is not None:
             # W2: the view runs the session's flat copy of its template: the check is made on THAT file (its structure first, then its data), whatever the recipe on disk is
             problems = self.copy_gate(str(recipe_path))
@@ -588,13 +590,14 @@ class Bootloader:
         _, recipe_signature, data_files = self._recipe_scan(scan_name, path)
         mapped = tuple(sorted((table, str(f.path)) for table, f in (session_files or {}).items()))
         signature = (recipe_signature, self._data_stat_signature(data_files + [p for _, p in mapped]), mapped)
-        cache_key = (scan_name, mapped)
+        cache_key = (scan_name, mapped, bool(session_only))
         held = self._data_status_cache.get(cache_key)
         if held is not None and held[0] == signature:
             return held[1]
         try:
             check = check_data_analysis_recipe_data(path, self.get_location("raw_data"), data_lookup=self.data_lookup,
-                                                    imports_dir=self.get_imports_dir(), with_ids=False, session_files=session_files or None)
+                                                    imports_dir=self.get_imports_dir(), with_ids=False, session_files=session_files or None,
+                                                    session_only=bool(session_only))
             status = data_status_of(check)
         except Exception as e:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))

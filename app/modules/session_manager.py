@@ -1101,7 +1101,7 @@ class SessionManager:
         handed = {}
         for table, held in current.items():
             if held.path not in made:
-                made[held.path], _ = session_data.put(intake, held.path, held.original_name, held.path.suffix)
+                made[held.path], _ = session_data.put(intake, held.path, held.original_name, held.path.suffix, origin=held.origin, original_path=held.original_path)
             handed[table] = made[held.path]
         if any(h.sha256 != current[t].sha256 for t, h in handed.items()):
             raise OSError("a copy this view reads is no longer the file it recorded, so it cannot be kept for the new session")

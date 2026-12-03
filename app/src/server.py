@@ -227,6 +227,11 @@ def server(input, output, session):
     _define_template_notice_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
                                    recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
 
+    # W4b: before the first run on a template's example data, "Replace it" or "Continue" (D-0967)
+    from app.handlers.example_data_handlers import define_server as _define_example_data_server
+    _define_example_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+                                data_refresh_trigger=data_refresh_trigger, recipe_run_version=recipe_run_version, notification_log=notification_log)
+
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
     from app.handlers.home_theater import define_server as _define_home_theater_server
     _define_home_theater_server(

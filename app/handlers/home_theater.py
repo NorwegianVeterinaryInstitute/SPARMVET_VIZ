@@ -1400,6 +1400,11 @@ def define_server(input, output, session, *,
                 class_="alert alert-warning m-3",
             )
 
+        # W4b (D-0967): before the first run on the template's example data the question stands above the theater (`example_data_handlers`); nothing is built or read here
+        if data_refresh_trigger is not None:
+            data_refresh_trigger.get()      # W4b: an answer to the question changes what this view reads
+        if orchestrator.example_offer(_open_recipe):
+            return ui.div(id="home_example_data_waiting")
         # D-0760, D-0763, D-0764: the recipe is fine; its data is not usable (a file is missing, or a file is refused): say which file and what is wrong, build and
         # read nothing. The data is checked now, when the recipe is chosen (D-0768); the user can go back to the empty choice and choose another recipe (D-0765).
         _data = view_data_status(bootloader, orchestrator, _open_recipe)      # W2: the session's copy of the template and the data this view reads (D-1002)

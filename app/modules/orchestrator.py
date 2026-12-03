@@ -21,6 +21,7 @@ from ingestion.ingestor import DataIngestor, find_dataset_file, validate_read
 from transformer.anchor import read_anchor_if_key, write_anchor
 from app.modules.engine_registry import data_entry
 from app.modules.session_data import SessionFile
+from utils.example_data import example_data_file_of, read_example_data
 from app.modules.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
 from utils.recipe_tiers import audit_step_places, collection_body, plot_entry
 from app.modules.cache_keys import (CACHE_VERSION_META, DataAnalysisRecipeKeys, canonical_hash, ENGINE_CACHE_VERSION, LoadedDataAnalysisRecipe, collection_tier2_key,
@@ -99,6 +100,17 @@ class StoredFileMissing(IngestionError):
             f"The data of the table '{ds_id}' in this session is the copy the session holds of the uploaded file '{stored.original_name or stored.rel}' "
             f"({stored.path}), and that copy is no longer there: it was deleted outside the app.",
             tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the recipe's own data.")
+
+
+class NoSessionFile(IngestionError):
+    """W4b (D-0966, D-0968, D-0970, D-0764): a table of a template that this view reads ONLY from the session (a template with an example-data file, in HOME) has no file in the
+    session yet. Never replaced in silence by the recipe's own path: the table waits for its file and is named. PROVISIONAL wording."""
+
+    def __init__(self, ds_id: str):
+        self.ds_id = ds_id
+        super().__init__(
+            f"The table '{ds_id}' has no data file in this session yet.",
+            tip="Upload a file for it in the Data Import panel; or choose the template again and continue on its example data.")
 
 
 @dataclass(frozen=True)
@@ -219,6 +231,12 @@ class DataOrchestrator:
         # session's data: two tabs on one recipe with different uploads do not disturb each other. In memory only: a new page reads the recipe's own data until a
         # session is restored.
         self._session_files: dict[str, dict[str, SessionFile]] = {}
+        # W4b (D-0966, D-0967, D-1022): the templates whose data this view reads ONLY from the session, named by hand (`session_only`, the data check of a chosen recipe gets the set
+        # of the view that asks), on top of the rule of `reads_only_session` (a template with an example-data file, in a view with sessions). `_example_declined`: the templates whose
+        # example data the user answered "Replace it" for in this view (the notice is not shown again until another template is chosen).
+        self.session_only: set[str] = set()
+        self._example_declined: set[str] = set()
+        self.example_base = Path(".")      # the folder the paths of an example-data file are relative to: the project root, as for a recipe's `source.path` (the app runs from it)
         # THE RUN ON THE SESSION'S COPY OF A TEMPLATE (W2, `app/modules/recipe_copy.py`; D-0954, D-0975): {recipe id: RecipeRun}, the flat copy this view runs for a recipe. Set by the
         # opener at the first read, by HOME's sync when the view moves to another session, and by a Restore. One orchestrator per browser session: two tabs do not disturb each other.
         self._recipe_runs: dict = {}
@@ -300,6 +318,53 @@ class DataOrchestrator:
         else:
             self._session_files.pop(data_analysis_recipe_id, None)
 
+    # ------------------------------------------------------------------
+    # W4b: the example data of a template (D-1022, D-0966, D-0967, D-0968)
+    # ------------------------------------------------------------------
+
+    def example_data_file(self, data_analysis_recipe_id: str) -> Path:
+        """The example-data file of a template, found by its id next to the template (`<id>.data.yaml`, D-1022). It may not exist."""
+        return example_data_file_of(self.recipe_disk_file(data_analysis_recipe_id))
+
+    def example_data_of(self, data_analysis_recipe_id: str, recipe: dict | None = None):
+        """What the example-data file of the template says (`utils.example_data.ExampleData`), read now; the tables of `recipe` (the template as imported, else the run of this view)
+        name the tables the file lists no file for and the ones the template does not have. Paths are relative to the project root, as a recipe's `source.path` is."""
+        if recipe is None:
+            try:
+                recipe = load_data_analysis_recipe(self.recipe_file(data_analysis_recipe_id)).raw
+            except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; its reading tells its own problems
+                recipe = None
+        tables = list(self._schemas_of(recipe)) if isinstance(recipe, dict) else None
+        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, base=self.example_base)
+
+    def reads_only_session(self, data_analysis_recipe_id: str | None) -> bool:
+        """W4b (D-0966, D-0968): True when this view reads the data of the recipe ONLY from the session: a template with an example-data file, in a view with sessions (HOME:
+        it has a copy opener), or a recipe named in `session_only`. A table not in the per-session mapping then has NO file (`locate_dataset_file` gives None, the read raises
+        `NoSessionFile`): the recipe's own `source.path` is never read in its place (it stays in the templates until slice W5 and is read only where no session exists)."""
+        if not data_analysis_recipe_id:
+            return False
+        if data_analysis_recipe_id in self.session_only:
+            return True
+        # a deployment whose pipeline delivers the data by table name (`by_dataset_id`) reads the pipeline's data, not the template's example data: its handoff into the session is
+        # slice W6 (D-0974, D-0976; PROVISIONAL reading, the builder's). A recipe imported from a bundle reads only what its bundle carried.
+        if self.discover_by_dataset_id or self.import_data_dir(data_analysis_recipe_id) is not None:
+            return False
+        return self.copy_opener is not None and self.example_data_file(data_analysis_recipe_id).is_file()
+
+    def example_offer(self, data_analysis_recipe_id: str | None) -> bool:
+        """True while this view must ASK before the first run on the example data of the template (D-0967): the template has an example-data file, this view reads it only from the
+        session, it holds no file of the template yet (an upload, a Restore or "Continue" ends the question) and the user did not answer "Replace it" for it. Reads no data file."""
+        return (bool(data_analysis_recipe_id) and data_analysis_recipe_id not in self._example_declined and self.reads_only_session(data_analysis_recipe_id)
+                and self.copy_opener is not None and self.example_data_file(data_analysis_recipe_id).is_file() and not self._session_files.get(data_analysis_recipe_id))
+
+    def decline_example(self, data_analysis_recipe_id: str) -> None:
+        """"Replace it": this view does not offer the example data of the template again until another template is chosen (`forget_declined`). PROVISIONAL (the builder's)."""
+        self._example_declined.add(data_analysis_recipe_id)
+
+    def forget_declined(self, keep: str | None = None) -> None:
+        """Offer the example data again for every template but `keep` (the one now chosen): an answer "Replace it" holds while its template stays chosen."""
+        self._example_declined = {r for r in self._example_declined if r == keep}
+
     def import_data_dir(self, data_analysis_recipe_id: str | None) -> Path | None:
         """The data folder of a recipe that was imported from a bundle, or None for any other recipe."""
         if not (self.imports_dir and data_analysis_recipe_id):
@@ -312,6 +377,8 @@ class DataOrchestrator:
 
         - a table of the per-session mapping (S5; `session` True, the default): the copy the session holds of the file uploaded for it (W4a: in its own folder), whatever the
           deployment and the recipe say; a copy that is gone raises `StoredFileMissing`, it is never replaced in silence by the recipe's own file;
+        - W4b: a recipe this view reads only from the session (`reads_only_session`: a template with an example-data file, in HOME): a table not in the mapping has no file
+          (None); nothing below is consulted;
         - a recipe imported from a bundle: `<dataset id>.tsv|.parquet` in the folder of that import; the recipe's own
           path and `raw_data` are never consulted (the data of an import is only what the bundle carried);
         - `data_lookup: by_dataset_id` (production): `<dataset id>.tsv|.parquet` in `raw_data`, the recipe's path ignored;
@@ -326,6 +393,8 @@ class DataOrchestrator:
                 if not stored.path.is_file():
                     raise StoredFileMissing(ds_id, stored)
                 return stored.path
+            if self.reads_only_session(data_analysis_recipe_id):
+                return None      # W4b (D-0968): no hidden fallback on a path; the table waits for its file (D-0764, D-0970)
         imported = self.import_data_dir(data_analysis_recipe_id)
         if imported is not None:
             return find_dataset_file(imported, ds_id)
@@ -408,6 +477,8 @@ class DataOrchestrator:
         if located is not None:
             kind = "local_parquet" if located.suffix == ".parquet" else "local_tsv"
             ds_schema = {**ds_schema, "source": {"type": kind, "path": str(located)}}
+        elif self.reads_only_session(recipe_id):
+            raise NoSessionFile(ds_id)      # W4b (D-0968): the recipe's own path is never read in place of a session's file
         elif self.import_data_dir(recipe_id) is not None:
             # WHY: without this the ingestor would look in raw_data and read another dataset of the same id.
             raise IngestionError(

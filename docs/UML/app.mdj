@@ -68246,7 +68246,7 @@
 						"$ref": "AAAAAAGht0aRaMLat/0="
 					},
 					"name": "user_data: the app folder SPARMVET-VIZ_APP",
-					"documentation": "Everything the app writes in the user's place is under <user_data>/SPARMVET-VIZ_APP, built at start creating only what is missing (S2): sessions, tables, audit_tables, audit_trial, logs (id_logs, audit_logs), imports, blueprint_drafts, recipes, data_hashed (the copies of uploaded files, kept by hash, S5).",
+					"documentation": "Everything the app writes in the user's place is under <user_data>/SPARMVET-VIZ_APP, built at start creating only what is missing (S2): sessions, tables, audit_tables, audit_trial, logs (id_logs, audit_logs), imports, blueprint_drafts, recipes, session_intake (W4a: the copies of a view that has no session yet; a session holds its own copies in its folder, D-1034).",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -118327,7 +118327,7 @@
 											"top": 47,
 											"width": 221,
 											"height": 13,
-											"text": "Stored copy (data_hashed)"
+											"text": "Session copy (session folder)"
 										},
 										{
 											"_type": "LabelView",
@@ -118353,7 +118353,7 @@
 											"parentStyle": true,
 											"width": 365.3583984375,
 											"height": 13,
-											"text": "{status=\"implemented\", code=\"app/modules/data_store.py:put\"}",
+											"text": "{status=\"implemented\", code=\"app/modules/session_data.py:put\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -120518,7 +120518,7 @@
 					"_parent": {
 						"$ref": "AAAAAAGht1wgIHFNP6I="
 					},
-					"name": "Stored copy (data_hashed)",
+					"name": "Session copy (session folder)",
 					"documentation": "A copy of an uploaded file kept by the app, named by the hash of its content (S5, D-0744).",
 					"tags": [
 						{
@@ -120539,7 +120539,7 @@
 							},
 							"name": "code",
 							"kind": "string",
-							"value": "app/modules/data_store.py:put"
+							"value": "app/modules/session_data.py:put"
 						}
 					],
 					"attributes": [
@@ -130746,7 +130746,7 @@
 													"top": 1098,
 													"width": 219,
 													"height": 13,
-													"text": "data_store",
+													"text": "session_data",
 													"wordWrap": true
 												},
 												{
@@ -142784,7 +142784,7 @@
 									"_parent": {
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
 									},
-									"name": "data_store",
+									"name": "session_data",
 									"ownedElements": [
 										{
 											"_type": "C4Relationship",
@@ -142819,7 +142819,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "app/modules/data_store.py:put"
+											"value": "app/modules/session_data.py:put"
 										}
 									],
 									"description": "The app's store of uploaded data files, named by their hash; read by the session register (S5)."

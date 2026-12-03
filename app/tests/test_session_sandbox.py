@@ -24,6 +24,7 @@ Mutation index (each was made once and the named test failed; see the report of 
   M8 `keep` writes the template copy under the content hash (`<sha>.recipe.yaml`)         -> test_the_template_copy_is_one_file_named_by_the_template_id_and_runs
   M9 `hand_over_to_intake` is skipped (the old folder is deleted with the data)           -> test_a_new_session_on_the_new_template_holds_copies_of_the_old_data
   M10 `data_copies` counts each hash once (the old store's way)                            -> test_the_growth_warning_counts_the_session_folders
+  H1 (W4b) `path_in` accepts any non-empty place (no check of `..`, `\\`, absolute)       -> test_a_zip_whose_register_names_a_copy_outside_its_folder_is_refused_with_nothing_written
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_sandbox.py -q
 """
@@ -273,7 +274,7 @@ def test_a_zip_whose_register_names_a_copy_outside_its_folder_is_refused_with_no
     empty = SessionManager(target)
     with pytest.raises(SessionImportRefused) as refused:
         empty.import_session_zip(out.getvalue())
-    assert "nothing was written" in str(refused.value)
+    assert "nothing was written" in str(refused.value) and "outside the session folder" in str(refused.value)      # the place is refused, not only the missing member
     assert not empty.root.exists() or not [p for p in empty.root.iterdir() if p.is_dir()], "no session folder was written"
     assert not (target / "SPARMVET-VIZ_APP" / "outside.tsv").exists() and not (tmp_path / "other" / "outside.tsv").exists()
 

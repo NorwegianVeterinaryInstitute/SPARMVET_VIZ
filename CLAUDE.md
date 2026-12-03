@@ -127,6 +127,9 @@ If any files are returned, triage them before any other work — see `.claude/wo
 | `dependency_index.md` | Forward/backward dependency map between modules, rules, data analysis recipes |
 | `data_analysis_recipe_data_contract_rules.md` | `input_fields` / `output_fields` validation rules |
 | `protocol_tiered_data.md` | 3-Tier data lifecycle spec |
+| `decision_ledger.md` | The ledger of Eve's decisions: every decision with its number, date, status and source |
+| `test_quality_register.md` | The register of test quality: which tests can fail and which are weak |
+| `demo_deliberate_oddities.md` | The deliberate oddities of the demo data and recipes, so that nobody "fixes" them |
 
 ### 3.5 Plans & Tasks (`.claude/plans/` & `.claude/tasks/`)
 

@@ -71,52 +71,7 @@ About the TEST_LAB user space. No open question in this section today.
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
 
-### 31. May an agent add three file names to the list in CLAUDE.md? (not blocking)
-- **Why you.** `CLAUDE.md` is your file; agents do not change it without your yes.
-- **What.** Section 3 of `CLAUDE.md` lists the files an agent reads. Three files that agents use every day are missing from that list:
-  - the decision ledger (`.claude/knowledge/decision_ledger.md`), where your decisions are kept;
-  - the register of test quality;
-  - the list of deliberate oddities in the demo.
-- **Options.** a. Yes, add the three names. b. No.
-- **Recommendation.** a.
-
-@eve:
-
-### 32. Old notices that say "remove after Phase 36": change "phase" to a date? (not blocking)
-- **Why you.** It changes a rule you set (`rules_legacy_management.md`).
-- **What.** When something is removed from the app, the rules leave a short notice in the documents for a while (a "tombstone") saying what was removed and what replaces it. Your rule says each notice is deleted "after two phases" and gives a phase number ("Phase 36", "Phase 40"). The project no longer counts phases, so no agent can tell when a notice may go.
-- **Options.**
-  a. Each notice gets a date instead: deleted, say, two months after it was written.
-  b. You name the current phase number in the plan, and the phase count goes on.
-- **Recommendation.** a.
-
-@eve:
-
-### 36. Five working files that may be worth keeping (not blocking)
-- **Why you.** Your rule (D-0419, D-0421): no permanent document stays only in the agents' scratch folder (`tmpAI/`), and nothing is moved before you have seen the list.
-- **What.** Five files in the scratch folder are named by other documents:
-  1. The demo build plan of 2026-11-26 (`tmpAI/status/DEMO_BUILD_PLAN_2026-11-26.md`).
-  2. A sorting note of the scratch folder (`tmpAI/TMPAI_SORT_2026-11-28.md`).
-  3. The map of which browser tests touch which code (`tmpAI/test_selection/browser_map.json`). The nightly test run makes it again; it is not a document.
-  4. The agents' progress note (`tmpAI/progress.md`). It is working state and stays in scratch by rule.
-  5. The agent channel (`tmpAI/agent_channel.md`). It is working state and stays in scratch by rule.
-  Separately, some documents point to scratch files that no longer exist. Agents fix those references themselves (part of DOC-HOUSEKEEPING-2026-12).
-- **Options.**
-  a. Move files 1 and 2 to the studies folder (`.claude/design/studies/`); leave 3, 4 and 5 in scratch.
-  b. Move nothing; delete files 1 and 2.
-- **Recommendation.** a.
-
-@eve:
-
-### 47. The UML diagram pictures: wait for the StarUML licence? (not blocking)
-- **Why you.** It depends on whether you buy the StarUML licence.
-- **What.** The pictures of the app's design model, shown in the documentation (`docs/UML/diagrams/`), are exported from StarUML. During the trial (about 11 days left) every exported picture is stamped "UNREGISTERED". An export also opens a StarUML window, so you would click it yourself. A channel note of 2026-11-25 (M691) already said "do not make the pictures before the licence".
-- **Options.**
-  a. Wait for the licence; the pictures stay as they are until then.
-  b. Export now, with the stamp.
-- **Recommendation.** a.
-
-@eve:
+No open item today.
 
 ## Deferred after 2 - DEMO
 
@@ -153,6 +108,11 @@ One line each: what, the ledger number, the task or the place.
 ## Answered index
 
 One line per answer, newest first. Her words are in git and in the ledger.
+
+- 2026-12-03, item 47 (the UML diagram pictures: no export for now, the model will be refactored): Recorded (2026-12-03): D-1040.
+- 2026-12-03, item 36 (five scratch files: the demo build plan moves to the studies folder, option a; the sorting note is temporary and stays; files 3 to 5 stay in scratch): Recorded (2026-12-03): D-1039.
+- 2026-12-03, item 32 (old notices: a tombstone is deleted one week after its date, option a, with her change: while development is active): Recorded (2026-12-03): D-1038.
+- 2026-12-03, item 31 (three knowledge files added to the list in CLAUDE.md section 3.4, option a): Recorded (2026-12-03): D-1037.
 
 - 20, 21, 33, 34, 35 (2026-12-03): not questions for Eve; settled by existing rules (documentation sync, UML sync, records fixed by agents); task DOC-HOUSEKEEPING-2026-12.
 
@@ -230,7 +190,9 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-Today (2026-12-03, checked against the file): sections 1 to 6 have no open item; section 7 Other has four open items (31, 32, 36, 47); item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64 and 66 to 71 are answered.
+Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.
+
+2026-12-03 (fifth round): 31, 32, 36, 47 recorded (D-1037 to D-1040). No open question.
 
 2026-12-03: new items 60 to 69 added (section 1 Blocking: 60, 61; section 3 HOME: 62 to 69). Open questions 19: section 1 Blocking 2; section 2 0; section 3 HOME 8; section 4 0; section 5 0; section 6 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47).
 

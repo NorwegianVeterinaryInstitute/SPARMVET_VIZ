@@ -84,7 +84,7 @@ Details with file and line: `.claude/design/studies/scratch_records_2026-11/pane
 - The guardrails (what protects the user, where in the code, the test, the state, the known gaps): `.claude/design/home_guardrails.md`; the limits: `.claude/design/current_limits.md`.
 - The behaviour page and its mock: `.claude/design/studies/scratch_records_2026-11/panel/review_queue/BEHAVIOUR.md`, `mock_flow.html`. (The study page beside it, `DESIGN_FOR_THE_OWNER.md`, is superseded in its flow and questions; its part on the reuse at apply holds.)
 - The header and Audit-mode design: `tmpAI/panel/header_strip_audit/DESIGN_FOR_THE_OWNER.md` (the dated updates at its top win), `mock_strip.html`. NOT FOUND in the checkout of 2026-12-02 (a working page in the main tree; see the doc review, Part B, B6): the owner's copy has to be placed in a study folder before this link is used.
-- The plan: `tmpAI/status/DEMO_BUILD_PLAN_2026-11-26.md`.
+- The plan: `.claude/design/studies/status_2026-11/DEMO_BUILD_PLAN_2026-11-26.md` (moved from `tmpAI/status/` on 2026-12-03, D-1039).
 - The audit log design page (for the owner; in the main tree, not in git): `.claude/design/studies/scratch_records_2026-11/panel/audit_log/DESIGN_FOR_THE_OWNER.md`.
 - Branches in work (the list of 2026-11-26; not re-checked on 2026-12-01, see the handoff): `task/strip-toggle-compare` (fix round, the walk test, slice 1), `task/trial-engine` (the effect of a pending step, pure code), `task/outdated-wave-tasks` (the wave of the task list and these records, not part of the build). `task/records-2026-11-26` and `task/outdated-wave1` are merged into `dev`.
 - Held and left alone: BLUEPRINT; Test Lab; the Gallery beyond what is necessary.

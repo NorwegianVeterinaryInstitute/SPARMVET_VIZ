@@ -33,6 +33,20 @@ About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path
 
 Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 and 2026-12-03), except 65, which is deferred (see "Deferred after 2 - DEMO"); see the answered index. Items 60 and 61 (section 1) are answered too.
 
+**Item 73. W7, the notice when a template has changed: confirm six choices (not blocking).**
+
+- What it is. When you edit a template after a session was made from it, HOME now shows a notice: the template's name, the day it changed, which parts changed, and two buttons, "Keep my copy" and "Start a new session on the new template". "Start a new session" first asks to delete the old session and names its audit steps (your rule D-1028). A broken template offers only "Keep my copy".
+- The builder made six choices that no decision of yours covers. Each is built with PROVISIONAL words. For each, say "keep" or what you want instead.
+  1. The data stays the same. "Start a new session" keeps exactly the data of the old session, including the files you uploaded and the current metadata version. Only the template changes. Without this, the app could delete the copy of your upload and run the new session on the template's own data. Recommendation: keep.
+  2. "What changed" is the list of the template's top-level parts that differ (for example the tables, the joins, the plots). Recommendation: keep for now.
+  3. "Keep my copy" is remembered. The notice does not come back until the template changes again. Recommendation: keep.
+  4. "The day it changed" is the last time the template's files (the file and its included files) were saved. The app records no other date, so it is the last edit, not the first. Recommendation: keep.
+  5. A broken template counts as "kept" until its file changes again.
+  6. The notice appears the next time HOME is drawn (choosing a template, opening HOME, reloading the page), not at the moment the file is saved. The app does not watch the file. This is written down as a known limit.
+- Where to see it: once W7 is merged, edit a template in `testing/recipes`, then open HOME on that template.
+
+@eve:
+
     
 
 

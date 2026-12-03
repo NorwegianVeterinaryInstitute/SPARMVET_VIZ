@@ -53,6 +53,18 @@ def _size_text(n: int) -> str:
     return f"{n / 1_048_576:.1f} MB" if n >= 1_048_576 else f"{max(n, 0) / 1024:.0f} KB" if n >= 1024 else f"{n} bytes"
 
 
+def view_after_delete(state: dict, deleted_ids) -> dict | None:
+    """The state of the view after sessions were deleted: when the session the view is on is among them, its audit steps and the pins and save marks that go with it are cleared
+    (they went with the session); None when the view is not on a deleted session (nothing changes). One rule for a plain Delete, Delete All and "Start a new session" (W7)."""
+    sid = (state or {}).get("session_id")
+    if not sid or sid not in set(deleted_ids or ()):
+        return None
+    return {**state, "session_id": "", "audit_pipeline": [], "audit_saves_count": 0, "t3_plot_overrides": {}, "t3_ghost_file": None, "t3_ghost_saved_at": None}
+
+
+DELETED_VIEW_TEXT = "The session was deleted; its audit steps are gone from the view."      # PROVISIONAL words
+
+
 _NOT_READ = object()   # a box of the screen that could not be read (does not exist yet, or failed)
 
 
@@ -63,7 +75,7 @@ def define_session_server(input, output, session, *,
                           session_processing_issues=None,
                           recipe_raw=None, recipe_plans=None,
                           orchestrator=None, data_refresh_trigger=None, recipe_run_version=None,
-                          home_visits=None):
+                          home_visits=None, drop_steps_set_aside=None):
     """Register session-management UI + import/restore/delete reactive handlers.
 
     Parameters
@@ -567,6 +579,21 @@ def define_session_server(input, output, session, *,
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
             _notify(f"This view read data of the deleted session ({', '.join(changed)}): it reads the recipe's own data again.", type="warning", duration=10)
 
+    def _clear_view_of(session_ids, tell: bool = True) -> None:
+        """The view's audit steps of a deleted session are gone with it: the open session's steps are cleared, the steps set aside for a deleted session are dropped, and (when `tell`) the user is told once.
+        Without this the next sync would say that the steps 'stay in the session of the earlier data', which a deletion makes false."""
+        if drop_steps_set_aside is not None:
+            drop_steps_set_aside(session_ids)
+        if home_state is None:
+            return
+        cleared = view_after_delete(home_state.get(), session_ids)
+        if cleared is None:
+            return
+        steps = len(home_state.get().get("audit_pipeline") or [])
+        home_state.set(cleared)
+        if tell and steps:
+            _notify(DELETED_VIEW_TEXT, type="warning", duration=10)
+
     def _ask_delete_one(sk: str) -> None:
         _delete_asked["sk"] = sk
         try:
@@ -610,6 +637,7 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
         _forget_runs_of([sk])
+        _clear_view_of([sk])
         n_copies = removed.copies.files if removed is not None else 0
         _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} data file(s) of its folder deleted with it)" if n_copies else ""), type="message", duration=4)
         _forget_deleted_copies([sk])
@@ -682,9 +710,7 @@ def define_session_server(input, output, session, *,
                            "close any program that uses the session folder, check that it can be written and choose again", exc), type="error", duration=12)
             return
         # the view holds the deleted session's steps in memory: they went with the session (the user said so in the question), so they are not "set aside for later" either
-        state = home_state.get()
-        if state.get("session_id") == sk:
-            home_state.set({**state, "session_id": "", "audit_pipeline": [], "audit_saves_count": 0, "t3_plot_overrides": {}, "t3_ghost_file": None, "t3_ghost_saved_at": None})
+        _clear_view_of([sk], tell=False)      # the question already said so
         _session_list_version.set(_session_list_version.get() + 1)
         if recipe_run_version is not None:
             recipe_run_version.set(recipe_run_version.get() + 1)
@@ -738,6 +764,7 @@ def define_session_server(input, output, session, *,
             _session_list_version.set(_session_list_version.get() + 1)
             ui.modal_remove()
             _forget_runs_of(getattr(exc, "deleted", None) or [])
+            _clear_view_of(getattr(exc, "deleted", None) or [])
             _forget_deleted_copies(getattr(exc, "deleted", None) or [])
             if isinstance(exc, SessionDeleteError):
                 what = (f"{len(exc.deleted)} session(s) were deleted; the session {exc.failed_key[:24]} could not be deleted and "
@@ -752,6 +779,7 @@ def define_session_server(input, output, session, *,
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
         _forget_runs_of(_all_ids)
+        _clear_view_of(_all_ids)
         _notify(f"🗑 Deleted {n} session(s).", type="message", duration=4)
         _forget_deleted_copies(_all_ids)
 

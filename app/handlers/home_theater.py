@@ -3399,6 +3399,7 @@ def define_server(input, output, session, *,
         data_refresh_trigger=data_refresh_trigger,
         recipe_run_version=recipe_run_version,
         home_visits=_home_visits.get,
+        drop_steps_set_aside=lambda ids: [_steps_set_aside.pop(i, None) for i in ids],
     )
 
     # S7: the result of the last metadata update of the session (the check of the file, then the steps applied again), shared by Data Import and the effect of the update

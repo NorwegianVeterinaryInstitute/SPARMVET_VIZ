@@ -172,7 +172,7 @@ def test_id_equal_to_the_file_name_is_fine(tmp_path):
 
 def test_every_shipped_data_analysis_recipe_has_its_file_name_as_id():
     root = Path(__file__).resolve().parents[2] / "testing" / "recipes"
-    files = [f for d in (root, *[p for p in root.iterdir() if p.is_dir()]) for f in d.glob("*.yaml")]
+    files = [f for d in (root, *[p for p in root.iterdir() if p.is_dir()]) for f in d.glob("*.yaml") if not f.name.endswith(".data.yaml")]
     assert files
     wrong = [str(p.relative_to(root)) for p in files
              if any(x.location == "id" for x in validate_data_analysis_recipe(p))]

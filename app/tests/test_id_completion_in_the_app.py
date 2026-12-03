@@ -215,7 +215,7 @@ def test_the_plain_data_check_does_not_make_the_checks_of_the_ids():
     assert check.ids is None and check.problems == []
 
 
-SHIPPED = sorted(p.stem for p in PIPELINES.glob("*.yaml"))
+SHIPPED = sorted(p.stem for p in PIPELINES.glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 
 
 @pytest.mark.parametrize("recipe_id", SHIPPED)

@@ -62,7 +62,7 @@ def edited_copy(tmp_path, data_analysis_recipe, edit):
 
 def test_the_retest_recipes_are_the_ones_the_procedure_names():
     """A recipe added to or removed from the folder must be added to or removed from the procedure and this test."""
-    assert sorted(p.stem for p in DATA_ANALYSIS_RECIPES.glob("*.yaml")) == sorted(RETEST_RECIPES)
+    assert sorted(p.stem for p in DATA_ANALYSIS_RECIPES.glob("*.yaml") if not p.name.endswith(".data.yaml")) == sorted(RETEST_RECIPES)
     procedure = (ROOT / ".claude/workflows/retest_procedure.md").read_text(encoding="utf-8")
     for name in RETEST_RECIPES:
         assert f"`{name}`" in procedure, f"{name} is not named in the retest procedure"

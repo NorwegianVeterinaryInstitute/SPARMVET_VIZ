@@ -73,7 +73,7 @@ def test_the_sources_no_join_links_are_not_lines_and_are_listed_as_outside_as_be
     assert not {"T1:Quality_metrics", "T1:QA_year_types", "T1:QA_aggregated_no_key"} & set(walk.accounted)
 
 
-@pytest.mark.parametrize("recipe_id", sorted(p.stem for p in RECIPES.glob("*.yaml")))
+@pytest.mark.parametrize("recipe_id", sorted(p.stem for p in RECIPES.glob("*.yaml") if not p.name.endswith(".data.yaml")))
 def test_the_accounting_property_holds_on_every_shipped_recipe_for_every_plot_and_declared_key(recipe_id):
     graph, index = index_of(recipe_id)
     keys = sorted({name for table in graph.collections() for name in graph.declared_entity_keys(table)}) or ["sample_id"]      # a recipe that declares no key: the join column all shipped data share

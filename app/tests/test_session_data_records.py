@@ -125,7 +125,8 @@ def test_the_record_of_an_upload_is_the_per_session_mapping_of_its_recipe(tmp_pa
     copy = SessionFile(path=tmp_path / "ab" / "x.tsv", rel="ab/x.tsv", sha256=_sha("a\tb\n1\t2\n"), original_name="uploaded name.tsv")
     out = session_intake({"amr": copy, "amr_quality": copy})
     assert set(out) == {"amr", "amr_quality"}
-    assert out["amr"] == {"sha256": _sha("a\tb\n1\t2\n"), "original_name": "uploaded name.tsv", "source": "uploaded", "path": str(tmp_path / "ab" / "x.tsv")}
+    assert out["amr"] == {"sha256": _sha("a\tb\n1\t2\n"), "original_name": "uploaded name.tsv", "source": "uploaded", "original_path": None,      # W4b: the browser gives no path of an upload
+                          "path": str(tmp_path / "ab" / "x.tsv")}
     assert session_intake({}) == {}      # nothing read from a copy: nothing is recorded as an upload
 
 

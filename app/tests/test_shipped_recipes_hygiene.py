@@ -18,7 +18,7 @@ from viz_factory.plot_config_resolver import _VALID_PLOT_DEFAULTS_KEYS, unknown_
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES_DIR = ROOT / "testing" / "recipes"
-RECIPE_IDS = sorted(p.stem for p in RECIPES_DIR.glob("*.yaml"))
+RECIPE_IDS = sorted(p.stem for p in RECIPES_DIR.glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 # A plot entry holds the content of the plot and the app-side keys (ui_label, ui_title, description, comment, taxonomy,
 # plot_engine, tier3), both lists from the recipe specification. Any other key is dropped by the engine without a message.
 

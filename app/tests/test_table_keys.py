@@ -48,10 +48,10 @@ from utils.recipe_graph import build_graph
 from utils.recipe_tiers import collection_bodies
 
 ROOT = Path(__file__).resolve().parents[2]
-SHIPPED = sorted(
+SHIPPED = sorted(p for p in      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
     glob.glob(str(ROOT / "testing" / "recipes" / "*.yaml")) + glob.glob(str(ROOT / "testing" / "recipes" / "retest" / "*.yaml"))
     + glob.glob(str(ROOT / "assets" / "gallery_data" / "*" / "data_analysis_recipe.yaml"))
-    + glob.glob(str(ROOT / "app" / "tests" / "equality" / "recipes" / "*.yaml")))
+    + glob.glob(str(ROOT / "app" / "tests" / "equality" / "recipes" / "*.yaml")) if not p.endswith(".data.yaml"))
 
 T1_FORM = re.compile(r"^E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}$")
 T2_FORM = re.compile(r"^E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}\.s2-[0-9a-f]{32}$")

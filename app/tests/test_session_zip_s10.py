@@ -1,21 +1,20 @@
-"""S10: the session zip, its import and the bundle carry the register's ids and versions; the zip holds no data bytes and no recipe copy.
+"""S10 and W4a: the session zip IS the session folder (D-1034, D-0981, D-1023); its import and the bundle carry the register's ids and versions.
 
-A session zip carries the register and the saves of the audit (D-0716, `.claude/design/session_register.md` 9g). The copies in the app's store (the uploaded data files, the kept
-recipe versions) do not travel in it: the data may be large and may not be public. Imported without its copies, a session says so at Restore ("imported without its copy") and
-never "deleted outside the app" (a wrong cause). WHETHER the copies should travel is NOT decided: this is a question for the owner (see the S10 report).
+W4a: a session zip carries the whole session folder: the register, the saves of the audit, the session's own copy of its template and its own copies of its data files. Its import checks
+every copy the register names (in the zip, with the content recorded) before anything is written. An imported session restores with no upload (its copies came with it). The S10 "imported
+without its copy" path is gone with the shared store.
 
 Mutation index (grep "MUTATION"; each seen failing):
-  MUTATION M1  the import does not write the event `imported` (copies_not_carried stays empty)
-  MUTATION M2  Restore names a copy the zip did not carry as "deleted outside the app"
-  MUTATION M3  the recipe notice names a recipe copy the zip did not carry as "deleted outside the app"
-  MUTATION M4  a register that names a copy outside the app's data folder is imported
+  MUTATION M1  the import does not write the event `imported`
+  MUTATION M2  the zip leaves the data copies out (as S10 did)
+  MUTATION M4  a register that names a copy outside the session folder is imported
   MUTATION M5  the bundle carries no `session` block / the bundle import records no `bundle_imported` event
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_zip_s10.py -q
 
 # @deps
 # provides: test:session_zip_s10
-# consumes: app/modules/session_manager.py, app/modules/session_register.py, app/modules/data_store.py, app/modules/recipe_copy.py, app/modules/bundle_importer.py
+# consumes: app/modules/session_manager.py, app/modules/session_register.py, app/modules/session_data.py, app/modules/recipe_copy.py, app/modules/bundle_importer.py
 # consumed_by: CI
 # doc: .claude/design/session_register.md#9g
 # @end_deps
@@ -30,15 +29,15 @@ import pytest
 import yaml
 from shiny import reactive
 
-from app.modules import data_store
+from app.modules import session_data
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from app.modules.bundle_importer import import_bundle
-from app.modules.data_store import put, session_intake
+from app.modules.session_data import put, session_intake
 from app.modules.session_manager import LegacySessionError, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister
 from app.tests.register_seed import a_step, data_files
 from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _rewrite_effective_run
-from app.tests.test_data_store import TinyView
+from app.tests.test_session_data import TinyView
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
 
 BIG = SessionImportLimits(max_zip_bytes=10**8, max_unpacked_bytes=10**9, where="the test")
@@ -47,12 +46,12 @@ SKIP = {"events", "revision", "last_used"}
 
 
 def _source(tmp_path, with_recipe_copy=True):
-    """A session on an uploaded file (a copy in the store) with a kept recipe copy (a record whose file is in the store) and one save of audit steps."""
+    """A session on an uploaded file (a copy in its own folder) with its copy of its template (one file in the folder, W4a) and one save of audit steps."""
     sm = SessionManager(tmp_path / "src" / "user")
-    copy, _ = put(sm.store_root, _file(tmp_path / "src" / "up", "my_amr.tsv", UPLOAD), "my_amr.tsv", ".tsv")
+    copy, _ = put(sm.root / KEY, _file(tmp_path / "src" / "up", "my_amr.tsv", UPLOAD), "my_amr.tsv", ".tsv")
     files = {**data_files(tmp_path / "src" / "data"), "amr": {"path": str(copy.path), "sha256": copy.sha256}}
-    record = rc.keep(sm.store_root, rc.FlatCopy(recipe_id="tiny", text="id: tiny\n"), "2026-12-01T10:00:00") if with_recipe_copy else None      # W2: the session's flat copy of its template
-    register = sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_intake({"amr": copy}), recipe_copy=record)
+    record = rc.keep(sm.root / KEY, rc.FlatCopy(recipe_id="tiny", text="id: tiny\n"), "2026-12-01T10:00:00") if with_recipe_copy else None      # W2: the session's flat copy of its template
+    register = sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_data.take_into_session(sm.root / KEY, session_intake({"amr": copy}), files), recipe_copy=record)
     sr.write_register(sm.root / KEY, register)
     sm.write_t3_ghost(KEY, [a_step()], {})
     return sm, copy
@@ -73,48 +72,26 @@ def _names(zip_bytes):
     return zipfile.ZipFile(io.BytesIO(zip_bytes)).namelist()
 
 
-def test_the_zip_holds_the_register_and_the_saves_and_no_copy_of_the_store(tmp_path):
+def test_the_zip_is_the_session_folder_with_its_copies(tmp_path):
     sm, copy = _source(tmp_path)
     names = _names(sm.export_session_zip(KEY))
     assert all(n.startswith(KEY + "/") for n in names), names
     assert f"{KEY}/session.json" in names and any("/audit_" in n for n in names)
-    assert not any(n.endswith(".tsv") or n.endswith(".recipe.yaml") or "data_hashed" in n for n in names), names
-
-
-def test_the_register_in_the_zip_names_the_copies_it_does_not_hold(tmp_path):
-    sm, copy = _source(tmp_path)
+    assert f"{KEY}/{copy.rel}" in names and f"{KEY}/tiny.yaml" in names, names                           # MUTATION M2 fails here
     zipped = json.loads(zipfile.ZipFile(io.BytesIO(sm.export_session_zip(KEY))).read(f"{KEY}/session.json"))
-    kinds = sorted(c["what"] for c in sr.copies_of(zipped))
-    assert kinds == ["data", "recipe"], kinds
+    assert sorted(c["what"] for c in session_data.copies_of_register(zipped)) == ["data", "recipe"]
 
 
-def test_an_imported_session_says_which_copies_the_zip_did_not_carry(tmp_path):
+def test_an_imported_session_holds_its_copies_and_writes_the_event_imported(tmp_path):
     sm, copy = _source(tmp_path)
     other = SessionManager(tmp_path / "dst" / "user")
     assert other.import_session_zip(sm.export_session_zip(KEY), limits=BIG) == KEY
     register = other.read_register(KEY)
     [event] = [e for e in register["events"] if e["kind"] == sr.EVENT_IMPORTED]       # MUTATION M1 fails here
-    assert sorted(c["what"] for c in event["copies_not_carried"]) == ["data", "recipe"]
-    assert "carries no data files" in event["detail"] and "my_amr.tsv" in event["detail"]
-    assert sorted(c["what"] for c in other.copies_not_carried(KEY)) == ["data", "recipe"]
-
-
-def test_a_copy_the_receiving_store_already_has_is_not_listed_as_missing(tmp_path):
-    sm, copy = _source(tmp_path)
-    other = SessionManager(tmp_path / "dst" / "user")
-    put(other.store_root, _file(tmp_path / "dst" / "up", "same.tsv", UPLOAD), "same.tsv", ".tsv")      # the same bytes: the same name in the store
-    other.import_session_zip(sm.export_session_zip(KEY), limits=BIG)
-    assert [c["what"] for c in other.copies_not_carried(KEY)] == ["recipe"]
-    [event] = [e for e in other.read_register(KEY)["events"] if e["kind"] == sr.EVENT_IMPORTED]
-    assert [c["what"] for c in event["copies_not_carried"]] == ["recipe"]
-
-
-def test_a_session_that_needs_no_copy_is_imported_with_an_empty_list(tmp_path):
-    sm = SessionManager(tmp_path / "src" / "user")
-    sr.write_register(sm.root / KEY, sr.new_register("tiny", "a" * 64, data_files(tmp_path / "src" / "data"), session_id=KEY))
-    other = SessionManager(tmp_path / "dst" / "user")
-    other.import_session_zip(sm.export_session_zip(KEY), limits=BIG)
-    assert other.copies_not_carried(KEY) == []
+    assert "copies_not_carried" not in event and "whole session folder" in event["detail"]
+    assert (other.folder_of(KEY) / copy.rel).read_bytes() == UPLOAD.encode()
+    assert session_data.stored_data_problem(register, other.folder_of(KEY)) is None
+    assert rc.read_kept(other.folder_of(KEY), sr.copy_record(register)).text == "id: tiny\n"
 
 
 def test_round_trip_export_import_gives_the_same_register_but_the_import_event(tmp_path):
@@ -170,14 +147,14 @@ def test_a_zip_of_an_older_format_is_refused_and_nothing_is_written(tmp_path):
 def test_a_register_that_names_a_copy_outside_the_data_folder_is_refused(tmp_path):
     sm, _ = _source(tmp_path)
     bad = json.loads((sm.root / KEY / "session.json").read_text())
-    bad["main_data"]["files"]["amr"]["store_path"] = "../../../etc/passwd"
+    bad["main_data"]["files"]["amr"]["copy_path"] = "../../../etc/passwd"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr(f"{KEY}/session.json", json.dumps(bad))
     other = SessionManager(tmp_path / "dst" / "user")
     with pytest.raises(SessionImportRefused) as err:                                   # MUTATION M4 fails here
         other.import_session_zip(buf.getvalue(), limits=BIG)
-    assert "outside the app's data folder" in str(err.value) and "nothing was written" in str(err.value)
+    assert "outside the session folder" in str(err.value) and "nothing was written" in str(err.value)
     assert not other.root.exists() or not any(other.root.iterdir())
 
 
@@ -194,50 +171,29 @@ def _imported_screen(tmp_path, monkeypatch):
     return screen
 
 
-def test_restore_of_an_imported_session_says_it_was_imported_without_its_copy(tmp_path, monkeypatch):
+def test_restore_of_an_imported_session_reads_its_own_copies_with_no_upload(tmp_path, monkeypatch):
     screen = _imported_screen(tmp_path, monkeypatch)
     screen.run("_handle_session_actions")
-    errors = screen.texts("error")
-    assert len(errors) == 1, screen.notes
-    assert "imported from a session zip" in errors[0] and "my_amr.tsv" in errors[0] and "upload the same file again" in errors[0]
-    assert "deleted outside the app" not in errors[0]                                   # MUTATION M2 fails here
+    assert not screen.texts("error"), screen.notes
+    assert any("The data of this session is loaded" in m and "my_amr.tsv" in m for m in screen.texts()), screen.notes
 
 
-def test_the_same_file_uploaded_again_lets_the_imported_session_restore(tmp_path, monkeypatch):
-    screen = _imported_screen(tmp_path, monkeypatch)
-    put(screen.manager.store_root, _file(tmp_path / "dst" / "again", "again.tsv", UPLOAD), "again.tsv", ".tsv")
-    assert data_store.stored_data_problem(screen.manager.read_register(KEY), screen.manager.store_root) is None
-
-
-def test_a_copy_deleted_by_hand_in_a_session_that_was_not_imported_is_still_told_so(tmp_path):
+def test_a_copy_deleted_by_hand_is_told_so(tmp_path):
     sm, copy = _source(tmp_path)
     copy.path.unlink()
-    text = data_store.stored_data_problem(sm.read_register(KEY), sm.store_root)
-    assert "deleted outside the app" in text and "imported from a session zip" not in text
+    text = session_data.stored_data_problem(sm.read_register(KEY), sm.folder_of(KEY))
+    assert "deleted outside the app" in text and "my_amr.tsv" in text
 
 
-def test_the_copy_of_the_template_of_an_imported_session_says_the_zip_did_not_carry_it(tmp_path):
+def test_the_copy_of_the_template_deleted_by_hand_says_so(tmp_path):
     sm, _ = _source(tmp_path)
-    other = SessionManager(tmp_path / "dst" / "user")
-    other.import_session_zip(sm.export_session_zip(KEY), limits=BIG)
-    register = other.read_register(KEY)
+    (sm.folder_of(KEY) / "tiny.yaml").unlink()
     with pytest.raises(rc.CopyError) as stop:
-        rc.read_kept(other.store_root, sr.copy_record(register), sr.imported_without(register))
-    text = str(stop.value)
-    assert "did not carry the session's copy of its template" in text and "deleted outside the app" not in text      # MUTATION M3 fails here
-
-
-def test_the_copy_of_the_template_of_a_session_deleted_by_hand_still_says_so(tmp_path):
-    sm, _ = _source(tmp_path)
-    for f in sm.store_root.rglob("*.recipe.yaml"):
-        f.unlink()
-    register = sm.read_register(KEY)
-    with pytest.raises(rc.CopyError) as stop:
-        rc.read_kept(sm.store_root, sr.copy_record(register), sr.imported_without(register))
+        rc.read_kept(sm.folder_of(KEY), sr.copy_record(sm.read_register(KEY)))
     assert "deleted outside the app" in str(stop.value)
 
 
-def test_the_import_handler_tells_what_the_zip_did_not_carry(tmp_path, monkeypatch):
+def test_the_import_handler_says_no_more_than_imported(tmp_path, monkeypatch):
     sm, _ = _source(tmp_path)
     screen = Screen(tmp_path / "dst", monkeypatch, {RESTORE: 0})
     import shutil
@@ -248,8 +204,8 @@ def test_the_import_handler_tells_what_the_zip_did_not_carry(tmp_path, monkeypat
     monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: True, get_session_import_limits=lambda: BIG))
     screen.input.values["session_import_upload"] = [{"datapath": str(tmp_path / "s.zip")}]
     screen.run("_handle_session_import")
-    [warning] = screen.texts("warning")
-    assert "carries the register and the saves" in warning and "my_amr.tsv" in warning and "Data Import" in warning, screen.notes
+    assert not screen.texts("warning") and not screen.texts("error"), screen.notes
+    assert any("Session imported" in m for m in screen.texts()), screen.notes
 
 
 # -- the bundle ------------------------------------------------------------------------------------------------------------

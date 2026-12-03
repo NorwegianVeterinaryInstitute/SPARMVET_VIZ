@@ -141,10 +141,10 @@ def test_the_audit_recipe_is_the_sessions_flat_copy_plus_the_steps(world, tmp_pa
     recipe the view runs (the run file of the session's copy), the audit recipe holds every key and every step of the flat file in its order, and the only additions are the audit steps
     (each the last step of its tier, with its comment) and the id and info."""
     from app.modules.flat_recipe import recipe_text
-    from app.modules.recipe_copy import import_template, run_on, unsaved_record
+    from app.modules.recipe_copy import import_template, run_on, fresh_record
     from app.modules.cache_keys import load_data_analysis_recipe
     copy_ = import_template(world.loaded.path)
-    run = run_on(tmp_path / "copies", copy_, unsaved_record(copy_, "2026-12-03T10:00:00"))
+    run = run_on(tmp_path / "copies", copy_, fresh_record(copy_, "2026-12-03T10:00:00"))
     flat = yaml.safe_load(run.path.read_text(encoding="utf-8"))
     assert "!include" not in run.path.read_text(encoding="utf-8")
     nodes = three_tiers(world)

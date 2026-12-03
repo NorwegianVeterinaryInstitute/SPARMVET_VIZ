@@ -3,7 +3,7 @@ for every table of the recipe that reads that file (D-0034, DEC24, DEC25; D-0050
 
 Everything runs on copies under pytest's `tmp_path`; nothing is written into `config/` or `assets/`. The apply path is `apply_import` (the handler only wires it).
 
-S5 (D-0720, D-0746): an accepted file is KEPT as a copy in the app's store (`data_hashed`) and this view reads it from there; the recipe's own file, the pipeline's
+S5 (D-0720, D-0746): an accepted file is KEPT as a copy in the view's intake folder (W4a; HOME's sync then copies it into the session's own folder) and this view reads it from there; the recipe's own file, the pipeline's
 folder and the folder of an imported bundle are never written. The tests that asserted the file written in place were adapted to that; the two refusals (a bundle,
 a pipeline deployment) became tests that the upload is taken and that nothing of theirs changes.
 
@@ -19,7 +19,7 @@ import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules import data_import_check
-from app.modules import data_store
+from app.modules import session_data
 from app.modules.data_import_check import (Candidate, DataImportWriteError, apply_import, check_candidates,
                                            keep_all, refresh_replaced)
 from app.modules.orchestrator import DataOrchestrator, tier1_path_for
@@ -121,7 +121,7 @@ class World:
             (self.imports / "tiny" / "data" / "U.tsv").write_text(U_OK)
             (self.imports / "tiny" / "data" / "W.tsv").write_text("id\nw1\n")
         self.orch = DataOrchestrator(self.recipes, self.raw, data_lookup=data_lookup, imports_dir=self.imports)
-        self.store = root / "user" / "SPARMVET-VIZ_APP" / "data_hashed"
+        self.store = root / "user" / "SPARMVET-VIZ_APP" / "session_intake" / "view"      # W4a: the intake folder of the view (the name `store` kept for the tests)
 
     def stored(self) -> list[Path]:
         """The copies in the app's store (temporary files included: none must be left)."""
@@ -618,7 +618,7 @@ def test_a_copy_that_fails_midway_leaves_no_partial_file_and_removes_the_copy_ma
             raise OSError("disk full")
         return real_copy(src, dst)
 
-    monkeypatch.setattr(data_store.shutil, "copyfile", dies_midway)
+    monkeypatch.setattr(session_data.shutil, "copyfile", dies_midway)
     with pytest.raises(DataImportWriteError, match="Nothing was imported"):
         keep_all(verdicts, world.store)
     assert world.stored() == []                                    # the partial file and the first copy are gone
@@ -627,7 +627,7 @@ def test_a_copy_that_fails_midway_leaves_no_partial_file_and_removes_the_copy_ma
 
 def test_when_a_later_copy_fails_nothing_is_kept_nothing_is_mapped_and_nothing_is_refreshed(world, monkeypatch, tmp_path):
     # before S5 the first file stayed replaced in place; now the copies are made first and the view is switched only when every copy exists
-    real_replace, calls = data_store.os.replace, []
+    real_replace, calls = session_data.os.replace, []
 
     def second_fails(src, dst):
         calls.append(dst)
@@ -635,7 +635,7 @@ def test_when_a_later_copy_fails_nothing_is_kept_nothing_is_mapped_and_nothing_i
             raise OSError("permission denied")
         return real_replace(src, dst)
 
-    monkeypatch.setattr(data_store.os, "replace", second_fails)
+    monkeypatch.setattr(session_data.os, "replace", second_fails)
     out = run(world, world.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T"), world.upload("U.tsv", "id\tvalue\nq\t3\n", "U"))
     assert out.ok                                                  # both were accepted by the check; the second copy failed
     assert out.kept == [] and out.tables_written == [] and "Nothing was imported" in out.write_error and "permission denied" in out.write_error

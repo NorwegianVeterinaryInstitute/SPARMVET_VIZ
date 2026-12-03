@@ -122,11 +122,13 @@ def session_intake(files: Mapping[str, SessionFile]) -> dict[str, dict]:
 
 
 def take_into_session(session_dir: Path, intake: Mapping | None, files: Mapping) -> dict:
-    """Copy into the session folder every file of `intake` that the session reads (its hash is the hash of the file read now, `files`), and return the intake with each such entry's
-    `copy_path` (relative to the session folder, D-1036 point 2). A copy of the same bytes that the folder already holds is not copied again. Raises OSError when a copy cannot be made:
-    the caller writes no register then (a session never points to a file it does not hold)."""
+    """Copy into the session folder every file of `intake` that names a copy the view reads (`path`) and that the session reads (its hash is the hash of the file read now, `files`),
+    and return the intake with each such entry's `copy_path` (relative to the session folder, D-1036 point 2). An entry with no `path` (a name and a source only) is passed on as it is;
+    an entry whose hash is not the hash of the file read now is passed on too (the register ignores it, `describe_files`). A copy of the same bytes that the folder already holds is
+    not copied again. Raises OSError when a copy cannot be made: the caller writes no register then (a session never points to a file it does not hold)."""
     out: dict = {}
     for table, noted in (intake or {}).items():
+        out[table] = dict(noted or {})
         entry = files.get(table) if isinstance(files, Mapping) else None
         sha = str((entry or {}).get("sha256") or "") if isinstance(entry, Mapping) else str(entry or "")
         if not noted or not noted.get("path") or not sha or noted.get("sha256") != sha:
@@ -136,7 +138,7 @@ def take_into_session(session_dir: Path, intake: Mapping | None, files: Mapping)
         target = path_in(session_dir, rel)
         if not target.is_file():
             write_once(target, lambda temporary, s=source: shutil.copyfile(s, temporary))
-        out[table] = {**dict(noted), "copy_path": rel}
+        out[table]["copy_path"] = rel
     return out
 
 

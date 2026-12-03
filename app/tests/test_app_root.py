@@ -27,7 +27,9 @@ def test_the_build_makes_the_folder_its_subfolders_and_the_readme(tmp_path):
     assert root.name == APP_ROOT_NAME == "SPARMVET-VIZ_APP"
     assert all((root / name).is_dir() for name in FOLDERS.values())
     assert "do not edit" in (root / README_NAME).read_text().lower()
-    assert (root / "data_hashed" / README_NAME).is_file() and "do not edit" in (root / "data_hashed" / README_NAME).read_text().lower()   # the data store (S5)
+    assert (root / "sessions" / README_NAME).is_file() and "do not edit" in (root / "sessions" / README_NAME).read_text().lower()   # W4a: a session folder holds its own copies
+    assert not (root / "data_hashed").exists() and not (root / "recipe_copies").exists(), "the shared store and the run folder are gone (D-1034)"
+    assert (root / "session_intake").is_dir()
     assert "" in report.created and README_NAME in report.created and not report.found
 
 
@@ -41,7 +43,7 @@ def test_the_build_twice_leaves_what_existed_untouched(tmp_path):
     before = _tree(user)
     again = build_app_root(user)
     assert _tree(user) == before                     # nothing overwritten, nothing deleted, nothing added
-    assert again.created == [] and len(again.found) == len(FOLDERS) + 3    # root + folders + README + the README of data_hashed
+    assert again.created == [] and len(again.found) == len(FOLDERS) + 3    # root + folders + README + the README of sessions
 
 
 def test_only_what_is_missing_is_created(tmp_path):

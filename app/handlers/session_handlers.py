@@ -542,7 +542,7 @@ def define_session_server(input, output, session, *,
         if copies.template:
             parts.append("the session's own copy of its template")
         return ui.div(ui.p(f"The session folder also holds {' and '.join(parts)} ({what}); they are deleted with it.", class_="mb-1 mt-2"),
-                      ui.p("Your own files and the template file itself are not touched.", class_="mb-0"), id="session_delete_copies")
+                      ui.p("Your own files are not touched, and the template file itself is not touched.", class_="mb-0"), id="session_delete_copies")
 
     def _forget_runs_of(session_ids) -> None:
         """W2: a view that ran the copy of a deleted session forgets that run: its next read imports the template again into a new session (D-1006), never the deleted session's copy."""
@@ -582,7 +582,7 @@ def define_session_server(input, output, session, *,
             ui.p("Delete this session? It cannot be undone."),
             ui.p(ui.tags.strong(shown), class_="mb-0 text-break"),
             ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),            # D-0683: the audit log goes with the session, and the confirmation says so
-            _copies_block(copies, "only this session used them"),
+            _copies_block(copies, "this session's own"),
             title="Delete session?",
             easy_close=True,
             footer=ui.TagList(

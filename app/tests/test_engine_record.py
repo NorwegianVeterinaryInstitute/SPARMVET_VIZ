@@ -36,6 +36,7 @@ OLD_KEYS = {
     "audit_log",       # D-0681: the hash of the last record of the audit log, a block of its own
     "session",         # S10: what the bundle says about the session it was made from
     "recipe_run",      # S6b: the recipe the figures ran on (a kept copy or the recipe on disk)
+    "app_version",     # W1: the app version, read from pyproject.toml (D-0961)
 }
 
 

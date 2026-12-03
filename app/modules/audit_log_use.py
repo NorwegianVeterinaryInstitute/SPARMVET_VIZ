@@ -15,14 +15,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence
 
+from app.modules import app_versions
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
 
-try:
-    from importlib.metadata import version as _version
-    APP_VERSION = _version("SPARMVET_VIZ")
-except Exception:                      # not installed as a package (a checkout): the version is then unknown, said so in the log
-    APP_VERSION = "unknown"
 
 
 def entity_id_columns(raw: Any) -> List[str]:
@@ -49,7 +45,7 @@ def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "") -> Optional
     if not session_id:
         return None
     log = L.AuditLog(L.log_path(app_folder(user_data, "audit_logs"), session_id))
-    log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""), APP_VERSION)
+    log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""), app_versions.app_version())
     return log
 
 

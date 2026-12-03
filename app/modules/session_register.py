@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Mapping
 
+from app.modules import app_versions as av
 from app.modules.cache_keys import batch_hash_of
 from app.modules.timestamps import now_iso as _now_iso, sort_key
 from utils.id_completion import METADATA_ID
@@ -248,6 +249,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "revision": 0,
         "created_at": now,
         "last_used": now,
+        "versions": av.current_versions(),      # W1: the app, polars and plotnine versions and the git commit the session was made with (D-0961); a save records its own
         "label": "",
         "data_analysis_recipe_id": recipe_id,
         "data_analysis_recipe_sha256": recipe_sha256,

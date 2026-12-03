@@ -5,7 +5,7 @@
 - (c) another git commit with equal versions is accepted;
 - (d) a stored session recorded under another polars version, opened by the view: HOME runs nothing for it and says why; the session panel lists it with its refusal and the Delete
   button, and no Restore;
-- (e) a session with no recorded versions (made before W1) keeps its behaviour: imported, opened, one warning at Restore (open point for Eve).
+- (e) a session with no recorded versions (made before W1) is refused the same way: at import, when opened and in the panel (question 66, option b; Restore: test_app_versions.py).
 
 Mutation index (each seen failing):
   MUTATION W8a  `import_session_zip` does not call `session_version_refusal`        -> test_a_zip_made_with_another_version_is_refused_and_nothing_is_written
@@ -90,10 +90,12 @@ def test_another_commit_with_equal_versions_is_imported(tmp_path, monkeypatch):
     assert SessionManager(tmp_path / "target").import_session_zip(zip_bytes)
 
 
-def test_a_zip_with_no_recorded_versions_is_still_imported(tmp_path, monkeypatch):
+def test_a_zip_with_no_recorded_versions_is_refused_and_nothing_is_written(tmp_path, monkeypatch):
     zip_bytes, _ = _zip_of_session(tmp_path, monkeypatch)
-    _as(monkeypatch, polars="9.9.9")
-    assert SessionManager(tmp_path / "target").import_session_zip(_strip_versions(zip_bytes)), "PROVISIONAL: not refused (open point for Eve)"
+    target = SessionManager(tmp_path / "target")
+    with pytest.raises(SessionImportRefused, match="before the app recorded the software versions"):
+        target.import_session_zip(_strip_versions(zip_bytes))
+    assert not list((tmp_path / "target").rglob("session.json"))
 
 
 # -- the view reopens a stored session ---------------------------------------------------------------------------------------
@@ -120,6 +122,21 @@ def test_a_stored_session_of_another_version_is_not_opened_by_the_view(tmp_path,
     assert not status.usable and "polars version 0.9.0" in " ".join(status.other), "HOME says why"
 
 
+def test_a_stored_session_with_no_recorded_versions_is_not_opened_by_the_view(tmp_path, monkeypatch):
+    recipes, manager, register = _stored_session_of_other_polars(tmp_path, monkeypatch)
+    folder = manager.root / register["session_id"]
+    reg = sr.read_register(folder)
+    reg.pop("versions", None)
+    (folder / sr.REGISTER_FILE).write_text(json.dumps(reg))
+    for save in folder.rglob("audit_*.json"):
+        doc = json.loads(save.read_text())
+        doc.pop("versions", None)
+        save.write_text(json.dumps(doc))
+    view = DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager))
+    with pytest.raises(rc.SessionOtherVersion, match="before the app recorded the software versions"):
+        view.recipe_run(DEMO)
+
+
 def test_the_same_session_is_opened_when_the_software_is_the_same_or_only_the_commit_differs(tmp_path, monkeypatch):
     recipes, manager, register = _stored_session_of_other_polars(tmp_path, monkeypatch)
     _as(monkeypatch, polars="0.9.0", git_commit="9999999")          # the software the session was made with, another commit
@@ -137,7 +154,7 @@ def test_the_panel_shows_the_refusal_and_the_delete_button(tmp_path, monkeypatch
     assert not [s for s in manager.list_all_sessions() if s["session_id"] == register["session_id"]], "the user deletes it (D-0962)"
 
 
-def test_a_session_with_no_recorded_versions_is_listed_as_usable(tmp_path, monkeypatch):
+def test_a_session_with_no_recorded_versions_is_listed_with_its_refusal(tmp_path, monkeypatch):
     _as(monkeypatch)
     manager = SessionManager(tmp_path / "user")
     sid = seed_session(manager, tmp_path / "d", "tiny", saves=1)
@@ -151,4 +168,4 @@ def test_a_session_with_no_recorded_versions_is_listed_as_usable(tmp_path, monke
         save.write_text(json.dumps(doc))
     _as(monkeypatch, polars="9.9.9")
     row = next(s for s in manager.list_all_sessions() if s["session_id"] == sid)
-    assert not row.get("legacy_problem"), "PROVISIONAL: a session with no versions is not refused (open point for Eve)"
+    assert "before the app recorded the software versions" in (row.get("legacy_problem") or "")

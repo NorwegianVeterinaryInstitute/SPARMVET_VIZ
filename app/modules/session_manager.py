@@ -295,13 +295,22 @@ def session_version_refusal(register: dict, save: dict | None = None, action: st
 
     The versions compared are the ones the SAVE was made with (a save records its own, so a session that was extended after an upgrade is judged on what the steps were made on); a save with no
     versions falls back to the register's. Only the app, polars and plotnine versions are compared: the git commit is recorded for traceability and never compared (D-0961). A record with no
-    versions at all (made before W1) cannot differ and is not refused here (PROVISIONAL: an open point for Eve). Nothing is converted: a refused session is deleted by the user (D-0962). PROVISIONAL words."""
+    versions at all (made before W1) cannot be checked and is refused too (W8, question 66 option b, Eve 2026-12-03). Nothing is converted: a refused session is deleted by the user (D-0962). PROVISIONAL words."""
     from app.modules.error_notice import notice
     recorded = (save or {}).get("versions") or register.get("versions")
+    name = register.get("label") or register.get("session_id") or "this session"
+    if not recorded:
+        # PROVISIONAL words; the same three consequences as the refusal of another version
+        consequence, remedy = {
+            "restored": ("nothing of it was put into this view", "delete the session in the session panel and start a new one (sessions are not converted)"),
+            "imported": ("nothing was written: the session is not in this app", "export the session again from this version, or start a new session here (sessions are not converted)"),
+            "opened": ("HOME runs nothing for it", "delete the session in the session panel and start a new one (sessions are not converted)"),
+        }[action]
+        return notice(f"Session {name} was not {action}: it was made before the app recorded the software versions, so it cannot be checked against this app, and a recipe and its steps are only "
+                      f"reproduced with the same software, so {consequence}. This app: {av.versions_words(av.current_versions())}", remedy)
     differing = av.versions_problem(recorded)
     if not differing:
         return None
-    name = register.get("label") or register.get("session_id") or "this session"
     now = av.current_versions()
     what = "; ".join(f"{'app' if key == 'app' else key} version {old} (session) against {new} (this app)" for key, (old, new) in differing.items())
     # W8 (D-0961, D-0962): the same refusal at a Restore, at the import of a session zip and when the view opens a stored session; only the consequence and the remedy differ (PROVISIONAL words)
@@ -906,7 +915,7 @@ class SessionManager:
                 if problem:
                     raise LegacySessionError(problem)
             # W8 (D-0961, D-0962): a session made with another app, polars or plotnine version is refused here, before anything is written; the commit is never compared; a session with
-            # no recorded versions is accepted (one place to change if Eve decides to refuse it too: `session_version_refusal`, the `if not differing` line)
+            # no recorded versions is refused too (question 66 option b)
             saves_in_zip = [json.loads(zf.read(n)) for n in t3_files]
             newest_save = max(saves_in_zip, key=lambda sv: timestamps.sort_key(sv.get("saved_at") or ""), default=None)
             for name in assembly_files:

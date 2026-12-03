@@ -192,8 +192,12 @@ class DataOrchestrator:
     """
 
     def __init__(self, data_analysis_recipes_dir: Path, raw_data_dir: Path, data_lookup: str = "data_analysis_recipe_paths",
-                 imports_dir: Path | None = None):
+                 imports_dir: Path | None = None, copy_opener=None):
         self.data_analysis_recipes_dir = data_analysis_recipes_dir
+        # W2 (D-0954, D-0975): the opener of the session's flat copy of a template (`recipe_copy.CopyOpener`), asked by `recipe_file` when this view has no run for a recipe. HOME's
+        # orchestrator always has one (`server.py`), so every reader of HOME reads the session's copy, never the template. None: a context with no sessions (a script, a test of the engine)
+        # runs the recipe file it names.
+        self.copy_opener = copy_opener
         self.raw_data_dir = raw_data_dir
         if data_lookup not in DATA_LOOKUP_CHOICES:
             raise ValueError(f"data_lookup must be one of {DATA_LOOKUP_CHOICES}, got {data_lookup!r}")
@@ -212,38 +216,52 @@ class DataOrchestrator:
         # session's data: two tabs on one recipe with different uploads do not disturb each other. In memory only: a new page reads the recipe's own data until a
         # session is restored.
         self._session_files: dict[str, dict[str, SessionFile]] = {}
-        # THE RUN ON A KEPT COPY OF A RECIPE (S6b, `app/modules/recipe_run.py`; D-0721): {recipe id: RecipeRun}, the recipes this view runs on the copy the app kept for a restored session instead
-        # of on the file on disk. Set by a Restore, ended by the user or by a move to another session. One orchestrator per browser session: two tabs do not disturb each other. In memory only.
+        # THE RUN ON THE SESSION'S COPY OF A TEMPLATE (W2, `app/modules/recipe_copy.py`; D-0954, D-0975): {recipe id: RecipeRun}, the flat copy this view runs for a recipe. Set by the
+        # opener at the first read, by HOME's sync when the view moves to another session, and by a Restore. One orchestrator per browser session: two tabs do not disturb each other.
         self._recipe_runs: dict = {}
 
     def recipe_file(self, data_analysis_recipe_id: str) -> Path:
-        """THE ONE function that says which recipe file this view runs: the entry file of the kept copy when the view runs a restored session on it, else the recipe on disk. Every reader of
-        the recipe (the tables, the keys, the plots, the audit run and trial, the export, the opening, the id check, the data check) asks it; none builds the path itself
-        (`app/tests/test_recipe_file_authority.py` fails when one does)."""
+        """THE ONE function that says which recipe file this view runs: the run file of the session's flat copy of the template (W2). Every reader of the recipe (the tables, the keys,
+        the plots, the audit run and trial, the export, the opening, the id check, the data check) asks it; none builds the path itself (`app/tests/test_recipe_file_authority.py`
+        fails when one does). With no run yet the opener imports the template into the session (or finds the session's copy) first; it raises `recipe_copy.CopyError` when the
+        session's copy cannot be used (D-0960: never replaced by the template). Without an opener (no sessions in this context) the recipe file on disk."""
         run = self._recipe_runs.get(data_analysis_recipe_id or "")
+        if run is None and self.copy_opener is not None and data_analysis_recipe_id:
+            run = self.copy_opener(self, data_analysis_recipe_id)
+            self._recipe_runs[data_analysis_recipe_id] = run
         if run is not None:
             return run.ensure()
         return self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
 
     def recipe_disk_file(self, data_analysis_recipe_id: str) -> Path:
-        """The recipe ON DISK, whatever the view runs: only for the comparison of the copy with the disk and for the register's own note of the recipe on disk."""
+        """The TEMPLATE on disk, whatever the view runs: only for its import into a session (`recipe_copy.CopyOpener`)."""
         return self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
 
     def recipe_run(self, data_analysis_recipe_id: str | None):
-        """The `RecipeRun` of this view for a recipe, or None when it runs the recipe on disk."""
+        """The `RecipeRun` of this view for a recipe (opened now when there is none yet and the view has an opener), or None in a context with no sessions. Raises
+        `recipe_copy.CopyError` when the session's copy cannot be used."""
+        if data_analysis_recipe_id and self.copy_opener is not None:
+            self.recipe_file(data_analysis_recipe_id)
         return self._recipe_runs.get(data_analysis_recipe_id or "")
 
     def run_path(self, data_analysis_recipe_id: str | None) -> str | None:
-        """The path of the kept copy this view runs for a recipe as a string (what `Bootloader.data_status(recipe_path=)` takes), or None when it runs the recipe on disk."""
-        run = self._recipe_runs.get(data_analysis_recipe_id or "")
+        """The run file this view runs for a recipe as a string (what `Bootloader.data_status(recipe_path=)` takes), or None in a context with no sessions. Raises what `recipe_run` raises."""
+        run = self.recipe_run(data_analysis_recipe_id)
         return str(run.ensure()) if run is not None else None
 
     def set_recipe_run(self, data_analysis_recipe_id: str, run) -> None:
-        """Run the recipe on the kept copy `run`, or (None) on the recipe on disk again."""
+        """Run the recipe on the flat copy `run`; None forgets the run (the next read opens the session's copy again)."""
         if run is None:
             self._recipe_runs.pop(data_analysis_recipe_id, None)
         else:
             self._recipe_runs[data_analysis_recipe_id] = run
+
+    def forget_runs_of(self, session_ids: set) -> list[str]:
+        """Forget the runs on the copies of these sessions (deleted): the next read of such a recipe imports the template again. Returns the recipes whose run was forgotten."""
+        gone = [rid for rid, run in self._recipe_runs.items() if getattr(run, "session_id", "") in session_ids]
+        for rid in gone:
+            self._recipe_runs.pop(rid, None)
+        return gone
 
     def session_files(self, data_analysis_recipe_id: str | None) -> dict[str, SessionFile]:
         """{table: SessionFile} this view reads from the store for a recipe (a copy: changing it changes nothing)."""
@@ -261,7 +279,12 @@ class DataOrchestrator:
         return changed
 
     def set_session_files(self, data_analysis_recipe_id: str, files: dict[str, SessionFile] | None) -> None:
-        """Replace the whole mapping of a recipe (a Restore: the session's own data, nothing of the view before). Empty or None: the recipe is read from its usual places."""
+        """Replace the whole mapping of a recipe (a Restore: the session's own data, nothing of the view before). Empty or None: the recipe is read from its usual places.
+
+        W2: other data files can be another session (D-0999), so a change of the mapping forgets the run of the recipe: the next read opens the copy of the session of the data now read
+        (the same copy when only the metadata changed). A caller that sets the run itself (a Restore) sets it after the files."""
+        if dict(files or {}) != self._session_files.get(data_analysis_recipe_id, {}):
+            self._recipe_runs.pop(data_analysis_recipe_id, None)
         if files:
             self._session_files[data_analysis_recipe_id] = dict(files)
         else:
@@ -1021,6 +1044,16 @@ class DataOrchestrator:
         if verdict:
             self.tell_inputs_changed(verdict[0], on_inputs_changed)
         return table
+
+    def source_files_of_raw(self, data_analysis_recipe_id: str, recipe: dict) -> dict[str, Path]:
+        """`get_source_files` for a recipe dictionary given (the template being imported into a session, `recipe_copy.CopyOpener`): the same lookup (`locate_dataset_file`, the
+        per-session mapping included), without asking `recipe_file`."""
+        result: dict[str, Path] = {}
+        for ds_id, ds_schema in self._schemas_of(recipe).items():
+            located = self.locate_dataset_file(data_analysis_recipe_id, ds_id, ds_schema)
+            if located is not None:
+                result[ds_id] = located
+        return result
 
     def dataset_schemas(self, data_analysis_recipe_id: str) -> dict[str, Any]:
         """{dataset_id: schema} of every dataset a recipe names (data schemas, metadata, additional datasets)."""

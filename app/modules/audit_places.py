@@ -17,19 +17,19 @@ Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/hand
 
 # @deps
 # provides: function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:own_plot_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:bake_place_steps, function:audit_recipe_of, function:audit_recipe_sentence, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
-# consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry), libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
+# consumes: app/modules/flat_recipe.py (flat_recipe_of: the one-file writer, D-0975), app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry), libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/rules/ui_implementation_contract.md#12g, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
 # @end_deps
 """
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from blueprint_arch.t3_translator import translate_t3_node
+from app.modules.flat_recipe import flat_recipe_of
 from utils import display_names, recipe_tiers
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
@@ -215,10 +215,8 @@ def bake_place_steps(raw: dict, nodes: Iterable[dict], plans: PlanBook) -> dict:
     `plans`: REQUIRED, the engine's plan book of the ORIGINAL recipe, for the rule of a key drop (a caller without the engine passes `declared_plans.declared_plan_book(graph)` on purpose: names only, stricter)."""
     nodes = list(nodes)
     audit_copy_for(raw, nodes, plans)    # the same checks as "Add to audit pipeline" (one function, no second copy of the rules): a step of an old, edited or damaged session file is refused here, never written
-    baked = copy.deepcopy(raw)
-    # The loader's own root-level `plots` is an internal mirror of `analysis_groups` (config_loader.py); a recipe written with it does not load again (a root `plots:` is refused),
-    # so the baked recipe, which is written to a file, never carries it. (The fork of a join that this replaces dropped it too.)
-    baked.pop("plots", None)
+    # the one-file writer (`flat_recipe`): a deep copy without the loader's root-level `plots` mirror (a recipe written with it does not load again), the same writer as the session's copy
+    baked = flat_recipe_of(raw)
     written: Dict[Tuple[str, str], List[str]] = {}
     for node in nodes:
         tier, name = (node.get("place") or "").split(":", 1)
@@ -245,12 +243,13 @@ def _step_comment(node: dict) -> str:
 
 
 def audit_recipe_of(raw: dict, nodes: Iterable[dict], original_id: str, made_on: str, plans: PlanBook) -> dict:
-    """The AUDIT RECIPE of an export made in Audit mode (D-0622; PROVISIONAL form): the original recipe with every audit step at its place (`bake_place_steps`, each step carrying its
-    reason), under the id `<original id>_audited` (the id equals the file name, ADR-092) and an `info` that says in plain words that it is the audit recipe of the original and names it in `info.audit_of`. It is an
-    ordinary recipe of format 1: the app opens it and runs it like any recipe, with the same data references as the original, and running it gives the audited tables and plots.
-    The argument is not changed. Raises what `bake_place_steps` raises."""
+    """The AUDIT RECIPE of an export made in Audit mode (D-0622, D-0977; PROVISIONAL form): a copy of the session's FLAT recipe (`raw`, the recipe the view runs: the session's copy of
+    its template, flattened once at its import, `recipe_copy`) with every audit step at its place (`bake_place_steps`, each step carrying its reason), under the id `<original id>_audit`
+    (D-0977; the id equals the file name, ADR-092) and an `info` that says in plain words that it is the audit recipe of the original and names it in `info.audit_of`. Nothing is
+    resolved again here: the copy is already one file. It is an ordinary recipe of format 1: the app opens it and runs it like any recipe, with the same data references as the
+    original, and running it gives the audited tables and plots. The argument is not changed. Raises what `bake_place_steps` raises."""
     audit = bake_place_steps(raw, nodes, plans)
-    audit["id"] = f"{original_id}_audited"
+    audit["id"] = f"{original_id}_audit"
     info = dict(audit.get("info") or {})
     label = str(info.get("ui_label") or original_id)
     info["ui_label"] = f"{label} (audited)"

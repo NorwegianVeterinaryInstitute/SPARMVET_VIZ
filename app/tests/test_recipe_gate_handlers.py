@@ -4,6 +4,9 @@ from types import SimpleNamespace
 from app.modules.data_analysis_recipe_validator import DataStatus
 from app.handlers.recipe_gate_handlers import follow_gate, follow_step, gate_notes, notice_after_pick, usable_config
 
+# W2: a view's orchestrator, as `usable_config` asks it: the session's copy of the template is the file loaded (`recipe_file`), checked on its run path
+VIEW = SimpleNamespace(run_path=lambda r: f"/copies/{r}.yaml", recipe_file=lambda r: f"/copies/{r}.yaml", session_files=lambda r: {})
+
 
 def test_the_selector_keeps_the_recipe_that_is_still_available():
     assert follow_gate(["a", "b"], "b", "b") == (["a", "b"], "b", None)
@@ -112,25 +115,25 @@ def test_the_notes_are_empty_when_everything_passes():
 
 
 def test_a_recipe_that_is_not_available_gives_an_empty_stand_in_and_is_never_read():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None: DataStatus())
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None: DataStatus())
     called = []
     for recipe in ("gone", None):
-        assert usable_config(boot, recipe, lambda p: called.append(p)).raw_config == {}
+        assert usable_config(boot, recipe, lambda p: called.append(p), VIEW).raw_config == {}
     assert called == []
 
 
 def test_a_recipe_broken_since_the_last_check_gives_an_empty_stand_in():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None: DataStatus())
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None: DataStatus())
 
     def load(path):
         raise ValueError("cannot be loaded")
 
-    assert usable_config(boot, "ok", load).raw_config == {}
+    assert usable_config(boot, "ok", load, VIEW).raw_config == {}
 
 
 def test_an_available_recipe_is_read():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None: DataStatus())
-    assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1}))).raw_config == {"k": 1}
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None: DataStatus())
+    assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1})), VIEW).raw_config == {"k": 1}
 
 
 # -- the notice "recipe X was open and no longer passes its checks" (CONTROLS-FIX-1, B; ADR-104: never switch silently) --------
@@ -226,15 +229,15 @@ def test_d2_leaving_the_prompt_for_a_recipe_is_not_a_replacement():
 def test_d1_a_listed_recipe_whose_data_is_not_usable_is_never_read():
     """The recipe is listed and chosen, but its data is missing or refused: nothing is read from it, the stand-in is empty and the loader is not called."""
     status = {"ok": DataStatus(missing=("The file 'x' is needed for the table 'A' and is not there.",))}
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, data_status=lambda name, session_files=None: status[name],
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, data_status=lambda name, session_files=None, recipe_path=None: status[name],
                            get_location=lambda k: __import__("pathlib").Path("/x"))
     called = []
-    assert usable_config(boot, "ok", lambda p: called.append(p)).raw_config == {}
+    assert usable_config(boot, "ok", lambda p: called.append(p), VIEW).raw_config == {}
     assert called == []
     status["ok"] = DataStatus(wrong=("The file 'x' (table 'A') is refused: a column is not found.",))
-    assert usable_config(boot, "ok", lambda p: called.append(p)).raw_config == {} and called == []
+    assert usable_config(boot, "ok", lambda p: called.append(p), VIEW).raw_config == {} and called == []
     status["ok"] = DataStatus()            # its data is found: it is read as before
-    assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1}))).raw_config == {"k": 1}
+    assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1})), VIEW).raw_config == {"k": 1}
 
 
 def test_d1_the_notes_name_the_warnings_of_the_data_and_never_tell_a_data_problem():

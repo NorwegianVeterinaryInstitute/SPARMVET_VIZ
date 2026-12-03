@@ -238,7 +238,7 @@ def test_the_export_writes_the_audited_table_without_the_column_lists_the_step_a
     record = yaml.safe_load(members["audit_steps.yaml"])
     step = record["steps_by_place"][0]
     assert (step["written_at"], step["action"], step["column"], step["reason"]) == ("T1:U", "drop_column", "weight", "weight is not needed")
-    recipe = yaml.safe_load(members["audit_recipe/tiny_audited.yaml"])
+    recipe = yaml.safe_load(members["audit_recipe/tiny_audit.yaml"])
     last = recipe["data_schemas"]["U"]["tier1"]["steps"][-1]
     assert last["action"] == "polars_drop" and last["columns"] == ["weight"], last
     clear_data_analysis_recipe_cache()

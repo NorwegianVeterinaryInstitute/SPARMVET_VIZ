@@ -53,7 +53,7 @@ def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_d
         own.write_text(f"a\tb\n{label}\t2\n")
         files = {"seed_table": {"path": str(own), "sha256": hashlib.sha256(own.read_bytes()).hexdigest()}}
     steps = [make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T3:mlst_bar")] if with_step else None
-    return seed_register(sm, recipe_id, msig, files, label=label, steps=steps)
+    return seed_register(sm, recipe_id, files, label=label, steps=steps)
 
 
 # A notice stays on the screen for a few seconds and then goes, so a read of "how many are on the screen now" depends on when it is

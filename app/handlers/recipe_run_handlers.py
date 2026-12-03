@@ -1,20 +1,21 @@
-"""The banner of HOME that says the view runs on the session's kept copy of the recipe (S6b; D-0721, Eve 2026-12-02).
+"""The line of HOME that says the session runs on its own copy of the template (W2; D-0954, D-0975).
 
 @deps
 provides: function:define_server, output:recipe_run_banner_ui
-consumes: app/modules/recipe_run.py (run_banner_words), app/modules/orchestrator.py (recipe_run, set_recipe_run), app/modules/recipe_start.py (recipe_choice); recipe_run_version and data_refresh_trigger (reactive values of server.py) are handed in
+consumes: app/modules/recipe_copy.py (run_banner_words), app/modules/orchestrator.py (recipe_run), app/modules/recipe_start.py (recipe_choice); recipe_run_version (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
-doc: .claude/design/session_register.md#9i, .claude/knowledge/decision_ledger.md (D-0721, D-0848)
+doc: .claude/design/session_workspace.md (W2), .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0958)
 @end_deps
 
-While a restored session runs on its kept copy, HOME says so in plain words at the top: which recipe, how it differs from the recipe on disk (files and hashes). There is NO button back to the recipe on disk (Eve 2026-12-02, D-0959): a restored session
-runs on its kept copy; an update act is deferred (D-0958). The banner mounts no control, so it is not on the list of `home_return.py`. It only reads (R1) and is an output of its own (R4). PROVISIONAL: every sentence; the style reuses the amber alert.
+Every session runs on its own flat copy of its template, made when the template was imported into the session. HOME says so in one quiet line above the theater: the template's name and
+the day the copy was taken. There is no button: an update of a session to the current template is deferred (D-0958), and the notice of a changed template is slice W7. The line mounts
+no control, so it is not on the list of `home_return.py`. It only reads (R1) and is an output of its own (R4). PROVISIONAL: every sentence; the style reuses the info alert.
 """
 from __future__ import annotations
 
 from shiny import render, ui
 
-from app.modules import recipe_run
+from app.modules import recipe_copy
 from app.modules.recipe_start import recipe_choice
 
 BANNER_ID = "recipe_run_banner_ui"
@@ -28,13 +29,21 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
     @output
     @render.ui
     def recipe_run_banner_ui():
-        """The banner of a view that runs on a kept copy of the recipe; empty otherwise and outside HOME. Reads the run version and the recipe chosen; writes nothing."""
+        """The line of a view that runs a session's copy of a template; empty outside HOME, with no recipe, or when the copy cannot be used (the theater says why). Writes nothing."""
         recipe_run_version.get()
+        if data_refresh_trigger is not None:
+            data_refresh_trigger.get()
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return ui.div()
-        run = orchestrator.recipe_run(_recipe_id())
+        recipe_id = _recipe_id()
+        if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
+            return ui.div()
+        try:
+            run = orchestrator.recipe_run(recipe_id)
+        except Exception:      # noqa: BLE001 - `recipe_copy.CopyError`: the theater says why (`view_data_status`)
+            return ui.div()
         if run is None:
             return ui.div()
         return ui.div(
-            ui.tags.div(ui.tags.strong("Running on a kept copy of the recipe. "), recipe_run.run_banner_words(run), id="home_recipe_run_words"),
-            class_="alert alert-warning m-2 p-2", role="status", style="font-size: 0.8rem;")
+            ui.tags.div(recipe_copy.run_banner_words(run), id="home_recipe_run_words"),
+            class_="alert alert-info m-2 p-2", role="status", style="font-size: 0.8rem;")

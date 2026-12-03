@@ -1,6 +1,6 @@
 """
 @deps
-provides: function:define_server (HOME's load gate follower, GATE-GAP-1), function:tell_tables_rebuilt, function:follow_gate, function:gate_notes
+provides: function:define_server (HOME's load gate follower, GATE-GAP-1), function:usable_config, function:view_data_status (W2: the checks of the session's copy), function:tell_tables_rebuilt, function:follow_gate, function:gate_notes
 consumes: the shared reactive.Value shown_recipe (made by server.py, also written by app/handlers/opening_handlers.py), app/src/bootloader.py (take_stored_tables_notice: the one-time notice of the cache version, recheck_changed_data_analysis_recipes, data_analysis_recipe_gate_version, data_status, available/rejected recipes), app/modules/data_analysis_recipe_validator.py (home_advice_entries)
 consumed_by: app/src/server.py
 doc: .claude/rules/rules_data_analysis_recipe_structure.md#11, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/rules/ui_implementation_contract.md#14
@@ -129,28 +129,36 @@ def gate_notes(rejected, advices, switched, warnings=None):
     return ui.div(*blocks)
 
 
-def usable_config(bootloader, recipe_id, load, session_files=None, run=None):
-    """The parsed recipe for HOME's readers (`active_cfg`), or an empty stand-in when the recipe is not usable.
+COPY_PROBLEM = "the session's copy of the template cannot be used:"      # W2: how a problem of the session's copy starts (HOME's heading names it apart from a data problem; PROVISIONAL words)
 
-    Not usable: it failed the load gate (structure), its data is not usable (missing or refused file, told by HOME for the chosen recipe), or it is broken on disk since the last check. Nothing is
-    computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state.
 
-    `run` (S6b): the `RecipeRun` of the view when it runs a restored session on the app's kept copy of the recipe. The checks (the structure, then the data) are then made on the COPY, and the
-    copy is what is loaded: the recipe on disk may have been edited, or may not pass its checks any more, and the session does not run on it."""
-    if run is not None and recipe_id:
-        if bootloader.copy_gate(str(run.path)) or not bootloader.data_status(recipe_id, session_files, str(run.path)).usable:
-            return SimpleNamespace(raw_config={})
-        try:
-            return load(run.ensure()).config
-        except ValueError:
-            return SimpleNamespace(raw_config={})
+def view_data_status(bootloader, orchestrator, recipe_id):
+    """The data check of a recipe AS THIS VIEW RUNS IT (W2): the structure check and the data check of the session's flat copy of the template (`orchestrator.run_path`), with the files
+    of the view (its per-session mapping, S5). Made at every opening (D-1002; kept by the bootloader while the files keep their size and date). A copy that cannot be used (gone or changed
+    outside the app, D-0960; more than one session of this template on this data) is a problem of its own, never replaced by the template. The ONE place HOME asks it."""
+    from app.modules.data_analysis_recipe_validator import DataStatus
+    if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
+        return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id))
+    try:
+        path = orchestrator.run_path(recipe_id)
+    except Exception as exc:      # noqa: BLE001 - `recipe_copy.CopyError`, `DuplicateSessions`: the reason is told in HOME's place of the theater
+        return DataStatus(other=(f"{COPY_PROBLEM} {exc}",))
+    return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id), path)
+
+
+def usable_config(bootloader, recipe_id, load, orchestrator):
+    """The parsed recipe for HOME's readers (`active_cfg`): the session's flat copy of the template (W2, D-0954), or an empty stand-in when it is not usable.
+
+    Not usable: the template failed the load gate (structure), the session's copy does not pass its own checks or cannot be used, or its data is not usable (missing or refused file, told
+    by HOME for the chosen recipe). Nothing is computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state. The template on disk is
+    never read here: the copy is (`orchestrator.recipe_file`)."""
     if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
         return SimpleNamespace(raw_config={})
-    if not bootloader.data_status(recipe_id, session_files).usable:      # S5: as this view reads it (its per-session mapping)
-        return SimpleNamespace(raw_config={})   # listed, but its data is not usable: nothing is read or built from it; HOME says what is missing or wrong
+    if not view_data_status(bootloader, orchestrator, recipe_id).usable:
+        return SimpleNamespace(raw_config={})   # HOME says what is missing or wrong; nothing is read or built from it
     try:
-        return load(bootloader.get_location("data_analysis_recipes") / f"{recipe_id}.yaml").config      # the recipe on disk: no run (S6b: `run` above)
-    except ValueError:
+        return load(orchestrator.recipe_file(recipe_id)).config
+    except ValueError:      # a load error, or `recipe_copy.CopyError`
         return SimpleNamespace(raw_config={})
 
 
@@ -166,7 +174,7 @@ def tell_tables_rebuilt(bootloader, notify) -> bool:
     return bool(text)
 
 
-def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, session_files_of=None, run_path_of=None):
+def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, orchestrator=None):
     """Registers the check of the gate (on a choice, never periodic), the selector follower and the notes output. `recipe_gate_version` is a reactive.Value
     created by server.py (shared state read by `active_cfg`); `notification_log` is the Alerts log. `shown_recipe` is the
     `reactive.Value` that holds the recipe HOME shows in this session (server.py): the selector writes it here, and the opening
@@ -243,7 +251,7 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         shown = _remembered.get()
         warnings = {}
         if shown and shown in bootloader.available_data_analysis_recipes:
-            texts = list(bootloader.data_status(shown, session_files_of(shown) if session_files_of is not None else None, run_path_of(shown) if run_path_of is not None else None).warnings)
+            texts = list((view_data_status(bootloader, orchestrator, shown) if orchestrator is not None else bootloader.data_status(shown)).warnings)
             if texts:
                 warnings = {shown: texts}
         return gate_notes(bootloader.rejected_data_analysis_recipes,

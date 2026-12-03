@@ -15,7 +15,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_zip_s10.py
 
 # @deps
 # provides: test:session_zip_s10
-# consumes: app/modules/session_manager.py, app/modules/session_register.py, app/modules/data_store.py, app/modules/recipe_snapshot.py, app/modules/bundle_importer.py
+# consumes: app/modules/session_manager.py, app/modules/session_register.py, app/modules/data_store.py, app/modules/recipe_copy.py, app/modules/bundle_importer.py
 # consumed_by: CI
 # doc: .claude/design/session_register.md#9g
 # @end_deps
@@ -31,8 +31,7 @@ import yaml
 from shiny import reactive
 
 from app.modules import data_store
-from app.modules import recipe_run
-from app.modules import recipe_snapshot as rs
+from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from app.modules.bundle_importer import import_bundle
 from app.modules.data_store import put, session_intake
@@ -52,13 +51,9 @@ def _source(tmp_path, with_recipe_copy=True):
     sm = SessionManager(tmp_path / "src" / "user")
     copy, _ = put(sm.store_root, _file(tmp_path / "src" / "up", "my_amr.tsv", UPLOAD), "my_amr.tsv", ".tsv")
     files = {**data_files(tmp_path / "src" / "data"), "amr": {"path": str(copy.path), "sha256": copy.sha256}}
-    register = sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_intake({"amr": copy}))
+    record = rc.keep(sm.store_root, rc.FlatCopy(recipe_id="tiny", text="id: tiny\n"), "2026-12-01T10:00:00") if with_recipe_copy else None      # W2: the session's flat copy of its template
+    register = sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_intake({"amr": copy}), recipe_copy=record)
     sr.write_register(sm.root / KEY, register)
-    if with_recipe_copy:
-        blob = b'{"files": {"tiny.yaml": "id: tiny\\n"}}'
-        stored, _ = data_store.put_bytes(sm.store_root, blob, ".recipe.json", "tiny recipe")
-        record = {"sha256": "b" * 64, "store_path": stored.rel, "content_sha256": stored.sha256, "files": 1, "taken_at": "2026-12-01T10:00:00", "recipe_id": "tiny"}
-        sr.update_register(sm.root / KEY, lambda reg: sr.note_snapshot(reg, record))
     sm.write_t3_ghost(KEY, [a_step()], {})
     return sm, copy
 
@@ -83,7 +78,7 @@ def test_the_zip_holds_the_register_and_the_saves_and_no_copy_of_the_store(tmp_p
     names = _names(sm.export_session_zip(KEY))
     assert all(n.startswith(KEY + "/") for n in names), names
     assert f"{KEY}/session.json" in names and any("/audit_" in n for n in names)
-    assert not any(n.endswith(".tsv") or n.endswith(".recipe.json") or "data_hashed" in n for n in names), names
+    assert not any(n.endswith(".tsv") or n.endswith(".recipe.yaml") or "data_hashed" in n for n in names), names
 
 
 def test_the_register_in_the_zip_names_the_copies_it_does_not_hold(tmp_path):
@@ -221,22 +216,24 @@ def test_a_copy_deleted_by_hand_in_a_session_that_was_not_imported_is_still_told
     assert "deleted outside the app" in text and "imported from a session zip" not in text
 
 
-def test_the_recipe_run_of_an_imported_session_says_the_zip_carries_no_copy(tmp_path):
+def test_the_copy_of_the_template_of_an_imported_session_says_the_zip_did_not_carry_it(tmp_path):
     sm, _ = _source(tmp_path)
     other = SessionManager(tmp_path / "dst" / "user")
     other.import_session_zip(sm.export_session_zip(KEY), limits=BIG)
-    with pytest.raises(rs.SnapshotError) as stop:
-        recipe_run.open_run(other.store_root, tmp_path / "dst" / "copies", other.read_register(KEY), "tiny", "b" * 64, None, KEY)
+    register = other.read_register(KEY)
+    with pytest.raises(rc.CopyError) as stop:
+        rc.read_kept(other.store_root, sr.copy_record(register), sr.imported_without(register))
     text = str(stop.value)
-    assert "does not carry the copy of the recipe" in text and "deleted outside the app" not in text      # MUTATION M3 fails here
+    assert "did not carry the session's copy of its template" in text and "deleted outside the app" not in text      # MUTATION M3 fails here
 
 
-def test_the_recipe_run_of_a_session_whose_copy_was_deleted_by_hand_still_says_so(tmp_path):
+def test_the_copy_of_the_template_of_a_session_deleted_by_hand_still_says_so(tmp_path):
     sm, _ = _source(tmp_path)
-    for f in sm.store_root.rglob("*.recipe.json"):
+    for f in sm.store_root.rglob("*.recipe.yaml"):
         f.unlink()
-    with pytest.raises(rs.SnapshotError) as stop:
-        recipe_run.open_run(sm.store_root, tmp_path / "copies", sm.read_register(KEY), "tiny", "b" * 64, None, KEY)
+    register = sm.read_register(KEY)
+    with pytest.raises(rc.CopyError) as stop:
+        rc.read_kept(sm.store_root, sr.copy_record(register), sr.imported_without(register))
     assert "deleted outside the app" in str(stop.value)
 
 

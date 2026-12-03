@@ -1,12 +1,14 @@
-"""`DataOrchestrator.recipe_file` is the ONE authority for which recipe file a view runs (session register slice S6b; D-0721).
+"""`DataOrchestrator.recipe_file` is the ONE authority for which recipe file a view runs (slice W2; D-0954, D-0975; it was S6b's for a restored session).
 
-A view that runs a restored session on its kept copy of the recipe must not have a reader that still opens the recipe on disk. This test reads the source of `app/` (no import, no run) and
+Every view of HOME runs the session's flat copy of its template, so no reader may open the template on disk: only the opener of the copy (`recipe_copy.CopyOpener`) reads it, to import it. This test reads the source of `app/` (no import, no run) and
 fails when a file other than the ones listed builds the path of a recipe by itself or loads a recipe from a path that did not come from `recipe_file`.
 
 Why a reading of the source and not only behaviour tests: a reader that was missed gives a right answer while no session runs on a copy, so only a test that looks at the source can see it.
 Each allowed place has its reason; adding a place here is a decision to be argued in the review, not a way to make the test pass.
 
-Mutation index: M9 `audit_view.py` builds the path from `data_analysis_recipes_dir` again -> test_no_reader_builds_the_path_of_a_recipe_itself
+Mutation index: M9 `audit_view.py` builds the path from `data_analysis_recipes_dir` again -> test_no_reader_builds_the_path_of_a_recipe_itself;
+M10 a reader asks `recipe_disk_file` (the template) -> test_only_the_opener_reads_the_template_on_disk;
+M11 `recipe_file` returns the template while the view has an opener -> test_every_reader_of_a_view_reads_the_sessions_copy
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_file_authority.py -q
 """
@@ -26,17 +28,16 @@ FOLDER_ALLOWED = {
 }
 # `get_location("data_analysis_recipes")` is the same folder: allowed where the folder (not a recipe file of a view) is the point
 LOCATION_ALLOWED = {
-    "src/bootloader.py", "src/server.py", "handlers/ingestion_handlers.py", "handlers/recipe_gate_handlers.py", "handlers/home_theater.py",
+    "src/bootloader.py", "src/server.py", "handlers/ingestion_handlers.py", "handlers/home_theater.py",
 }
 # `load_data_analysis_recipe(<argument>)`: the argument must come from `recipe_file` / `run`, except in these places (the recipe on disk is the point there)
 LOAD_ALLOWED = {
     "handlers/home_theater.py": "the slots of the plots at start, from every recipe on disk (the copy's own plots are added by `_plot_slots_follow_recipe`)",
-    "modules/recipe_snapshot.py": "reads the recipe on disk to keep a copy of it and to compare with it",
-    "modules/recipe_run.py": "reads the recipe on disk for its hash, and the copy it wrote",
+    "modules/recipe_copy.py": "imports the template ONCE into a session (the opener of the copy, W2)",
     "modules/session_manager.py": "the hash of a recipe path it is handed",
     "modules/data_analysis_recipe_validator.py": "validates a path it is handed (BLUEPRINT's Validate and the gate)",
     "src/bootloader.py": "the gate of the recipes on disk",
-    "handlers/recipe_gate_handlers.py": "`load` is a parameter: the caller gives the path (the copy when there is a run)",
+    "handlers/recipe_gate_handlers.py": "`load` is a parameter: it loads `orchestrator.recipe_file` (the session's copy)",
     "modules/gallery_examples.py": "the Gallery examples are not recipes of a view",
     "modules/cache_keys.py": "defines it",
 }
@@ -97,3 +98,39 @@ def test_every_load_of_a_recipe_takes_its_path_from_recipe_file():
 def test_the_orchestrator_has_no_other_way_to_a_recipe_file():
     text = (APP / "modules" / "orchestrator.py").read_text(encoding="utf-8")
     assert text.count("data_analysis_recipes_dir /") == 2, "only recipe_file and recipe_disk_file build the path"
+
+
+def test_only_the_opener_reads_the_template_on_disk():
+    """W2: `recipe_disk_file` (the template) is asked only by the opener of the session's copy; every other reader asks `recipe_file` (the copy)."""
+    bad = []
+    for rel, lines in _sources():
+        if rel in {"modules/orchestrator.py", "modules/recipe_copy.py"}:
+            continue
+        for number, line in enumerate(lines, 1):
+            if "recipe_disk_file(" in _code(line):                                                  # MUTATION M10 fails here
+                bad.append(f"app/{rel}:{number}: {line.strip()}")
+    assert not bad, "a reader opens the template while the view runs the session's copy:\n" + "\n".join(bad)
+
+
+def test_every_reader_of_a_view_reads_the_sessions_copy(tmp_path):
+    """Behaviour (e): a view with the opener (as `server.py` makes it) names the copy to every reader: the recipe file, the keys, the schemas, the files it reads."""
+    import shutil
+    from app.modules import recipe_copy as rc
+    from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+    from app.modules.orchestrator import DataOrchestrator
+    from app.modules.session_manager import SessionManager
+    root = APP.parent
+    recipes = tmp_path / "recipes"
+    recipes.mkdir()
+    demo = "1_test_data_ST22_dummy"
+    shutil.copy(root / "testing" / "recipes" / f"{demo}.yaml", recipes / f"{demo}.yaml")
+    shutil.copytree(root / "testing" / "recipes" / demo, recipes / demo)
+    clear_data_analysis_recipe_cache()
+    view = DataOrchestrator(recipes, root / "testing" / "data", copy_opener=rc.CopyOpener(SessionManager(tmp_path / "user")))
+    path = view.recipe_file(demo)
+    assert path != recipes / f"{demo}.yaml" and path == view.recipe_run(demo).path                    # MUTATION M11 fails here
+    assert view.run_path(demo) == str(path)
+    assert view.compute_data_analysis_recipe_keys(demo).data_analysis_recipe_sha256 == view.recipe_run(demo).sha256
+    assert view.dataset_schemas(demo) == view._schemas_of(load_data_analysis_recipe(path).raw)
+    assert view.get_source_files(demo) == view.source_files_of_raw(demo, load_data_analysis_recipe(recipes / f"{demo}.yaml").raw)
+    clear_data_analysis_recipe_cache()

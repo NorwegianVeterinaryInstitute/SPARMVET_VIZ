@@ -16,7 +16,7 @@ def ro_folder(tmp_path):
 
 
 def _write(sm):
-    return sm.ensure_register("r", "a" * 12, {"T": {"path": "x.tsv", "sha256": "b" * 12}})
+    return sm.ensure_register("r", {"T": {"path": "x.tsv", "sha256": "b" * 12}})
 
 
 def test_unwritable_folder_does_not_stop_the_manager(ro_folder):

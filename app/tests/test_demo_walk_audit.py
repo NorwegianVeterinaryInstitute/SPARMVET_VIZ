@@ -233,7 +233,7 @@ def stage_export(page: Page, expected: dict) -> None:
     assert "written at 1 of 1 place" in readme and "PARTIAL" not in readme, "README says, for each decision, at how many places it is written (D-0782 point 5)"
     report = z.read(next(n for n in names if n.endswith("report.qmd"))).decode()
     assert "written at 1 of 1 place" in report
-    recipes = [n for n in names if "/audit_recipe/" in n and n.endswith("_audited.yaml")]
+    recipes = [n for n in names if "/audit_recipe/" in n and n.endswith("_audit.yaml")]
     assert len(recipes) == 1, f"the audit recipe is in the bundle: {recipes}"
 
 

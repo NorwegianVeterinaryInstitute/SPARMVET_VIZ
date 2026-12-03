@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import threading
 
+from app.handlers.recipe_gate_handlers import view_data_status
 from shiny import reactive, ui
 
 from app.modules.recipe_start import recipe_choice
@@ -101,7 +102,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
             return
-        if not bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id), orchestrator.run_path(recipe_id)).usable:      # S5: as this view reads it
+        if not view_data_status(bootloader, orchestrator, recipe_id).usable:      # W2: the session's copy of the template and the data this view reads (D-1002)
             return   # a file is missing or refused (D-0760): HOME says which, nothing is built or read; the data is checked again when the user chooses the recipe again (D-0768)
         try:
             keys = view_keys()

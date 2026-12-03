@@ -50,7 +50,7 @@ def test_after_the_original_is_removed_the_copy_does_not_break_the_lookup_and_de
     name = _copy_by_hand(screen, "copy_by_hand")
     shutil.rmtree(screen.manager.root / KEY)
     skipped_before = len(screen.manager.skipped_registers)
-    register = screen.manager.ensure_register("tiny", "a" * 64, screen.files)       # used to fail with FileNotFoundError
+    register = screen.manager.ensure_register("tiny", screen.files)       # used to fail with FileNotFoundError
     assert register["session_id"] != name and (screen.manager.root / register["session_id"]).is_dir()
     assert [i["session_id"] for i in screen.manager.skipped_registers] == [name] and skipped_before == 0, "the copy was left out and said so"
     screen.manager.delete_session(name)

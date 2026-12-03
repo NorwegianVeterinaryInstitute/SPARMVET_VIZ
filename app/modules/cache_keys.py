@@ -339,7 +339,7 @@ def plot_tier3_key(raw: dict, plot_id: str, tier2_key_value: str) -> str:
 
 def fileset_hash_of(pairs: Iterable[tuple[str, str]]) -> str:
     """Hash of a data analysis recipe file set from `(relative path, sha256 of the file)` pairs: the lines `relative_path:sha256`, sorted, joined, hashed again. The one formula: the hash
-    of a recipe on disk (`data_analysis_recipe_fileset_hash`) and the hash of a recipe snapshot kept in the store (`recipe_snapshot`) are the same number for the same files. A file
+    of a recipe on disk (`data_analysis_recipe_fileset_hash`) and the hash of a session's flat copy (`recipe_copy.recipe_sha256_of`, a set of one file) use the same formula for the same files. A file
     listed twice counts twice, as it always did (the hashes already recorded in sessions and exports stay valid)."""
     return hash_text("\n".join(sorted(f"{rel}:{digest}" for rel, digest in pairs)))
 

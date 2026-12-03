@@ -25,7 +25,7 @@ Items that block a branch, a slice, or work planned now. Each item says what it 
 - Recommendation: a.
 - What we change so that it does not happen again (no decision needed, it is our own process): the coordinator commits a ledger change only after the ledger test has passed on it.
 
-@eve:
+@eve: a
 
 
 

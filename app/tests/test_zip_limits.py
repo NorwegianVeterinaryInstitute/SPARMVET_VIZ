@@ -104,11 +104,11 @@ def test_forged_declared_size_fails_safely_and_writes_nothing(tmp_path):
     mgr = SessionManager.__new__(SessionManager)
     mgr.writable = True
     root_before = sorted(tmp_path.rglob("*"))
-    with pytest.raises(Exception) as err:               # refused or failed: never imported
+    with pytest.raises((ValueError, zipfile.BadZipFile)) as err:   # refused or failed: never imported
         mgr.import_session_zip(data, limits=limits)
     assert not isinstance(err.value, AttributeError)
     assert sorted(tmp_path.rglob("*")) == root_before   # nothing was written
-    with pytest.raises(Exception):                      # the bundle import fails safely too
+    with pytest.raises((BundleImportError, zipfile.BadZipFile)):   # the bundle import fails safely too
         import_bundle(data, bootloader=_fresh_bootloader(tmp_path), limits=limits)
     assert sorted(tmp_path.rglob("*")) == root_before or not list(tmp_path.rglob("*_imported_*"))
 

@@ -797,7 +797,7 @@ decided (for example the recipe core, the data engine, the plot engine). A works
 | Eve's own learning and notes | `my-mentoring` or the place chosen in K | glossary, resources |
 
 **What happens to what is already committed here.** This file and its pointer in `FOR_EVE/INDEX.md` are in the product
-repository today (14 `docs(for-eve)` commits on `dev`). When the workbench exists they move there, the pointer stays as one line
+repository today (22 commits on `dev` touch it). When the workbench exists they move there, the pointer stays as one line
 until the cleanup replaces it, and the commits stay in the history of the demo repository (history is not rewritten). At the end
 of the effort the workbench is archived. Two stray folders next to the product repository (`SPARMVET_VIZ_wt_bp_dup`,
 `SPARMVET_VIZ_wt_id_across`, apparently git worktrees) are part of the repository content review (F).

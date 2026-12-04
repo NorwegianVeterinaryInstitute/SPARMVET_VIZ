@@ -2892,8 +2892,7 @@ def define_server(input, output, session, *,
         # Check 3 — data vs. the declared contract.
         try:
             data_problems = validate_data_analysis_recipe_data(
-                path, bootloader.get_location("raw_data"), data_lookup=bootloader.data_lookup,
-                imports_dir=bootloader.get_imports_dir(),
+                path, imports_dir=bootloader.get_imports_dir(),
             )
         except Exception as e:
             data_problems = []

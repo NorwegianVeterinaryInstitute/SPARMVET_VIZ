@@ -108,8 +108,8 @@ def server(input, output, session):
         return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, orchestrator)      # W2: the session's flat copy of the template
 
     def _new_orchestrator():
-        return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"), raw_data_dir=bootloader.get_location("raw_data"),
-                                data_lookup=bootloader.data_lookup, imports_dir=bootloader.get_imports_dir(), pipeline_data=bootloader.pipeline_data)
+        return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"), imports_dir=bootloader.get_imports_dir(),
+                                pipeline_data=bootloader.pipeline_data)
     orchestrator = _new_orchestrator()      # HOME's: its copy opener is set below, with the session manager (W2)
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the

@@ -1,6 +1,6 @@
 # engine: python-polars (reads data files into Polars tables with the declared types)
 # @deps
-# provides: class:DataIngestor, method:ingest, method:find_file, function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind, function:validate_read, function:check_row_widths
+# provides: function:ingest (W5: the caller names the file), function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind, function:validate_read, function:check_row_widths
 # consumes: libs/ingestion/src/ingestion/declared.py
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-INGESTION-1)
 # consumed_by: app/modules/orchestrator.py (find_dataset_file, validate_read: the one full read of a source file at read time, ADR-034), app/modules/data_import_check.py (ingest_file, file_kind: the Data Import check is this read), libs/transformer/tests/debug_assembler.py
@@ -43,10 +43,10 @@ def import_declared_columns(lf: pl.LazyFrame, dataset_name: str, fields_data: Di
     absent = {slug: header for slug, header in wanted.items() if header not in available_cols}
     if absent:
         pe = PipelineError(
-            component="DataIngestor",
+            component="ingestion",
             problem=(f"Column(s) {sorted(absent)} declared in input_fields for '{dataset_name}' not found in the "
                      f"source file (expected file headers: {sorted(absent.values())})."),
-            location=f"DataIngestor.ingest(dataset_name='{dataset_name}')",
+            location=f"ingest(dataset_name='{dataset_name}')",
             fix=(
                 "The file header must match original_name exactly (spelling and case); the slug is used "
                 "when no original_name is given. Correct original_name, or remove the declaration."
@@ -69,10 +69,10 @@ def import_declared_columns(lf: pl.LazyFrame, dataset_name: str, fields_data: Di
         lf = lf.rename(rename_mapping)
     if left_out:
         pe = PipelineError(
-            component="DataIngestor",
+            component="ingestion",
             problem=(f"{len(left_out)} file columns of '{dataset_name}' are not declared in input_fields "
                      f"and were not imported: {left_out}."),
-            location=f"DataIngestor.ingest(dataset_name='{dataset_name}')",
+            location=f"ingest(dataset_name='{dataset_name}')",
             fix="Declare a column in input_fields to import it; nothing else is needed if it is not used.",
             who="data_analysis_recipe_author",
             category="ingestion",
@@ -88,7 +88,7 @@ def import_declared_columns(lf: pl.LazyFrame, dataset_name: str, fields_data: Di
 def read_as_declared(lf: pl.LazyFrame, dataset_name: str, dataset_schema: Dict[str, Any], file_name: str) -> pl.LazyFrame:
     """What the ingestion does once the file is open as text: import only the declared fields (found by their exact
     `original_name`), then apply `strip`, `null_values` and the declared Polars types. The ONE definition of "this file
-    can be read for this dataset": `DataIngestor.ingest` and `ingest_file` both end here (D-0034, DEC24)."""
+    can be read for this dataset": `ingest` and `ingest_file` both end here (D-0034, DEC24)."""
     from ingestion.declared import apply_declared
     fields = dataset_schema.get("input_fields") or {}
     try:
@@ -132,7 +132,7 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
     """The table the ingestion reads from THIS file for this dataset, whatever the `source` of the schema says; the WHOLE file is read once.
 
     Used to check a candidate file before it replaces a dataset's file (the Data Import panel). It is the same read as
-    `DataIngestor.ingest` (same text read, same exact headers, same declared types), followed by one full read of the table as the ingestion
+    `ingest` (same text read, same exact headers, same declared types), followed by one full read of the table as the ingestion
     reads it, so that what the engine will meet when it builds (a row with more fields than the header, a quote never closed, a byte that is
     not UTF-8, a value that does not fit its declared type) is met here, before anything is written. What this function does not decide is the
     name or format of the file (`.tsv` or `.parquet`): that is checked by the caller against the file that is stored. `kind` ("tsv" or
@@ -191,7 +191,7 @@ def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str, path: Opt
     """Read the whole table `lf` once, so that a file whose content cannot be read with the declared schema fails HERE, as an IngestionError that names the
     table and the file and carries a tip (ADR-034), and not later as a raw Polars error at whatever `.collect()` meets it first.
 
-    `DataIngestor.ingest` returns a lazy frame: a row with more fields than the header, a quote never closed, a byte that is not UTF-8 or a value that does not
+    `ingest` returns a lazy frame: a row with more fields than the header, a quote never closed, a byte that is not UTF-8 or a value that does not
     fit its declared type fail only when the rows are read. Only the Polars errors of `CONTENT_ERRORS` are turned into the file problem and the Polars error
     is the `__cause__`; any other error (a bug) passes through unchanged. The table is read and dropped (one count of the missing values per column, which
     evaluates every column, streaming)."""
@@ -203,87 +203,20 @@ def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str, path: Opt
         check_row_widths(Path(path), dataset_name, file_name)
 
 
-class DataIngestor:
-    """
-    The official Ingestion Engine for the Dashboard.
-    Responsible for mapping conceptual datasets defined in the YAML data analysis recipe
-    to physical files on disk, executing Polars lazy loading, and optionally 
-    validating the raw columns against the schema structure.
-    """
-
-    def __init__(self, data_dir: str):
-        self.data_dir = Path(data_dir)
-        if not self.data_dir.exists():
-            pe = PipelineError(
-                component="DataIngestor",
-                problem=f"Data directory not found: {self.data_dir}",
-                location="DataIngestor.__init__",
-                fix=(
-                    "Verify that the 'data_dir' path in your deployment or data analysis recipe "
-                    "source block points to an existing directory containing the source TSV/Parquet files."
-                ),
-                who="operator",
-                category="ingestion",
-                surface="data_import_panel",
-                severity="error",
-                evidence={"path": str(self.data_dir)},
-            )
-            print(pe.format())
-            raise IngestionError(pe.problem, tip=pe.fix, pipeline_error=pe)
-
-    def find_file(self, dataset_name: str) -> Optional[Path]:
-        """The file of a dataset in the data folder (`find_dataset_file`: exact name, `.tsv` or `.parquet`)."""
-        return find_dataset_file(self.data_dir, dataset_name)
-
-    def _open(self, dataset_name: str, dataset_schema: Dict[str, Any], as_text: bool = False) -> Tuple[pl.LazyFrame, Path]:
-        """Locate the file of a dataset and open it lazily; with `as_text` every column is a String (no inference)."""
-        # ADR-013+: Support explicit source blocks for multi-source alignment
-        source = dataset_schema.get("source", {})
-        source_type = source.get("type")
-        source_path = source.get("path")
-
-        if source_type == "local_tsv" and source_path:
-            resolved_path = Path(source_path)
-            lf = pl.scan_csv(resolved_path, separator="\t", infer_schema=not as_text)
-        elif source_type == "local_parquet" and source_path:
-            resolved_path = Path(source_path)
-            lf = pl.scan_parquet(resolved_path)
-        else:
-            # Fallback to legacy discovery in self.data_dir
-            resolved_path = self.find_file(dataset_name)
-            if resolved_path and resolved_path.exists():
-                if resolved_path.suffix == ".parquet":
-                    lf = pl.scan_parquet(resolved_path)
-                else:
-                    lf = pl.scan_csv(resolved_path, separator="\t", infer_schema=not as_text)
-            else:
-                search_context = source_path if source_path else self.data_dir
-                pe = PipelineError(
-                    component="DataIngestor",
-                    problem=f"Could not locate a physical file for dataset '{dataset_name}' at {search_context}.",
-                    location=f"DataIngestor.ingest(dataset_name='{dataset_name}')",
-                    fix=(
-                        "Check that the data analysis recipe 'source.path' key points to an existing file, "
-                        "or that a TSV matching the dataset name exists in the data directory. "
-                        "Use an explicit 'source: {type: local_tsv, path: ...}' block to avoid fuzzy discovery."
-                    ),
-                    who="data_provider",
-                    category="ingestion",
-                    surface="data_import_panel",
-                    severity="error",
-                    evidence={"dataset_name": dataset_name, "search_context": str(search_context)},
-                )
-                print(pe.format())
-                raise IngestionError(pe.problem, tip=pe.fix, pipeline_error=pe)
-
-        return lf, resolved_path
-
-    def ingest(self, dataset_name: str, dataset_schema: Dict[str, Any]) -> Tuple[pl.LazyFrame, Path]:
-        """Read the file as text, import only the declared fields, then apply `strip`, `null_values` and the declared
-        Polars types (`ingestion.declared`); a value that does not fit fails and names the column and the values
-        (spec 7.3, 7.4)."""
-        lf, resolved_path = self._open(dataset_name, dataset_schema, as_text=True)
-        return read_as_declared(lf, dataset_name, dataset_schema, resolved_path.name), resolved_path
+def ingest(path: Path, dataset_name: str, dataset_schema: Dict[str, Any]) -> pl.LazyFrame:
+    """The table of a dataset read from THIS file (lazy): the file opened as text (a `.parquet` file as Parquet: `file_kind`), only the declared fields
+    imported, then `strip`, `null_values` and the declared Polars types (`read_as_declared`, spec 7.3, 7.4). The caller names the file: the recipe holds
+    no data path (D-0967) and nothing here looks for a file by the dataset id or by a path written in the schema (D-0968: no hidden fallback).
+    A file that is not there raises IngestionError naming the table and the file. The whole file is NOT read here (`validate_read` does that once)."""
+    path = Path(path)
+    if not path.is_file():
+        raise IngestionError(f"The data file of the table '{dataset_name}' is not there: {path}.",
+                             tip="Provide the file for this table (Data Import), or correct the example-data file that names it.")
+    if file_kind(path) == "parquet":
+        lf = pl.scan_parquet(path)
+    else:
+        lf = pl.scan_csv(path, separator="\t", infer_schema=False)
+    return read_as_declared(lf, dataset_name, dataset_schema, path.name)
 
 
 if __name__ == "__main__":

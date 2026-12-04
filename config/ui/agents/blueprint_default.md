@@ -82,8 +82,7 @@ uses the `action:` key; use the registered action names (check with `get_availab
 data_schemas:
   Detailed_summary:
     source:
-      type: local_tsv
-      path: ./assets/test_data/detailed_summary.tsv
+      type: local_tsv      # how the file is read; a recipe names no data file (it is named in the example-data file <recipe id>.data.yaml)
     input_fields: !include 'my_pipeline/input_fields/Detailed_summary_input_fields.yaml'
     tier1:
       steps:

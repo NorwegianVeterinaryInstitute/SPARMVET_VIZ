@@ -141,12 +141,12 @@ def _build_data_analysis_recipe_context(data_analysis_recipe_path: Path) -> str:
         lines.append(f"\nData schemas ({len(data_schemas)}):")
         for ds_id in sorted(data_schemas.keys()):
             ds = data_schemas[ds_id]
-            source = ds.get("source", {}).get("path", "(no path)")
-            lines.append(f"  {ds_id}: {source}")
+            source = (ds.get("source") or {}).get("type", "(no source type)")
+            lines.append(f"  {ds_id}: {source}")      # W5: a recipe names no data file (D-0967); the source says how the file is read
 
     if "metadata_schema" in raw:
         ms = raw["metadata_schema"]
-        source = ms.get("source", {}).get("path", "(no path)")
+        source = (ms.get("source") or {}).get("type", "(no source type)")
         lines.append(f"  metadata_schema: {source}")
 
     groups = raw.get("analysis_groups", {})

@@ -187,7 +187,7 @@ def gate_problems(path: Path, data_root: Path) -> List[str]:
     problems = validate_data_analysis_recipe(path)
     if not problems:
         try:
-            problems = validate_data_analysis_recipe_data(path, data_root)
+            problems = validate_data_analysis_recipe_data(path)
         except Exception as error:  # noqa: BLE001
             problems = [f"data-vs-contract check could not run: {short(error)}"]
     return [str(p) for p in problems]
@@ -253,7 +253,7 @@ def draw_recipe(recipe_id: str, path: Path, data_root: Path, palettes: Optional[
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 raw = ConfigManager(str(path)).raw_config
-                orchestrator = DataOrchestrator(path.parent, data_root)
+                orchestrator = DataOrchestrator(path.parent)
                 keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
         except BaseException as error:  # noqa: BLE001 - a recipe that cannot load is part of the record
             return [failure("", "", "error", "load: " + short(error))]

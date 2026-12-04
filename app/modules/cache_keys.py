@@ -67,7 +67,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Union
 
 from utils.audit_copy import audit_operation, integrity_errors
-from utils.errors import RecipeLoadError
+from utils.errors import IngestionError, RecipeLoadError
 from utils.config_loader import ConfigManager
 from utils.engines import tier_engine
 from utils.id_completion import plan_material
@@ -289,10 +289,23 @@ def table_key_parts(raw: dict) -> tuple[dict[str, TableKeyParts], TableKeyParts]
 # ---------------------------------------------------------------------------
 
 
+class TableWithoutFile(IngestionError):
+    """W5 (D-0970): a table one of whose source tables has no data file has NO key: every table has a file while the app runs, and a table whose file is not there
+    yet waits for it (D-0764); nothing is built or stored for it. Asking its key raises this (PROVISIONAL wording)."""
+
+    def __init__(self, table: str, datasets):
+        self.table, self.datasets = table, tuple(datasets)
+        super().__init__(f"The table '{table}' has no key: {', '.join(self.datasets)} has no data file yet.",
+                         tip="Provide the data file of every table it reads (Data Import), then build it.")
+
+
 def tier1_key(parts: TableKeyParts, file_hashes: Mapping[str, str]) -> str:
     """The key of the stored Tier 1 table: `E . rC . dC`, then `a1` when the table or something upstream of it has a marked audit step. `file_hashes`
-    is `dataset_file_hashes(...)`; a source table with no file is part of the key as "no file", so the key moves when the file appears."""
-    wanted = dict(file_hashes) if parts.coarse else {ds: file_hashes.get(ds, "NOFILE") for ds in parts.datasets}
+    is `dataset_file_hashes(...)`. A source table the table reads with no file raises `TableWithoutFile`: there is no "no file" state in a key (D-0970)."""
+    missing = [ds for ds in parts.datasets if ds not in file_hashes] if not parts.coarse else []
+    if missing:
+        raise TableWithoutFile(parts.table, missing)
+    wanted = dict(file_hashes) if parts.coarse else {ds: file_hashes[ds] for ds in parts.datasets}
     held = [key_part("E", engine_fingerprint(), parts.engines), parts.definition, key_part("dC", canonical_hash(wanted))]
     return ".".join(held + [parts.audit] if parts.audit else held)
 
@@ -454,14 +467,21 @@ class DataAnalysisRecipeKeys:
     coarse_tier1_key: str = ""   # the key of a table id the recipe does not name: the whole recipe and every file (fail-safe)
     tier2_keys: dict = field(default_factory=dict, hash=False)   # {table or join id: the key of its Tier 2 table; the Tier 1 key when it has no tier-2 steps}
     plot_keys: dict = field(default_factory=dict, hash=False)   # {plot id: the key of the table the plot reads; the Tier 2 key of its target when it has no tier-3 steps}
+    plot_targets: dict = field(default_factory=dict, hash=False)   # {plot id: its target table}, so that a plot whose table has no file says why it has no key
+    without_file: dict = field(default_factory=dict, hash=False)   # W5 (D-0970): {table: the source tables it reads that have no file}: such a table has no key
 
     def tier1_key_of(self, table: str) -> str:
-        """The Tier 1 key of one table. A table the recipe does not name gets the coarse key (nothing is ever stored under it)."""
+        """The Tier 1 key of one table. A table the recipe does not name gets the coarse key (nothing is ever stored under it). A table whose file is not there yet
+        has no key: `TableWithoutFile`."""
+        if table in self.without_file:
+            raise TableWithoutFile(table, self.without_file[table])
         return self.tier1_keys.get(table, self.coarse_tier1_key)
 
     def tier2_key_of(self, table: str) -> str:
         """The key of the Tier 2 table of one table: its Tier 1 key when it has no tier-2 steps (ADR-101 point 2). A table the recipe
-        does not name gets the coarse Tier 1 key."""
+        does not name gets the coarse Tier 1 key; a table whose file is not there yet has none (`TableWithoutFile`)."""
+        if table in self.without_file:
+            raise TableWithoutFile(table, self.without_file[table])
         return self.tier2_keys.get(table, self.coarse_tier1_key)
 
     def plot_key_of(self, plot_id: str) -> str:
@@ -471,12 +491,22 @@ class DataAnalysisRecipeKeys:
         try:
             return self.plot_keys[plot_id]
         except KeyError:
+            target = self.plot_targets.get(plot_id)
+            if target in self.without_file:
+                raise TableWithoutFile(target, self.without_file[target]) from None
             raise KeyError(f"The recipe has no plot '{plot_id}', so there is no key of the table it reads.") from None
 
 
 def data_analysis_recipe_keys(loaded: "LoadedDataAnalysisRecipe", file_hashes: Mapping[str, str]) -> DataAnalysisRecipeKeys:
     """The keys of a loaded recipe over the content hashes of its data files (`dataset_file_hashes`); no file gives an empty batch hash."""
-    tier1_keys = {table: tier1_key(parts, file_hashes) for table, parts in loaded.table_parts.items()}
+    tier1_keys: dict = {}
+    without_file: dict = {}
+    for table, parts in loaded.table_parts.items():
+        try:
+            tier1_keys[table] = tier1_key(parts, file_hashes)
+        except TableWithoutFile as none:
+            without_file[table] = none.datasets      # D-0970: no key for a table whose file is not there yet; asking it says why
+
     tier2_keys = {table: collection_tier2_key(loaded.raw, table, key) for table, key in tier1_keys.items()}
     coarse = tier1_key(loaded.coarse_parts, file_hashes)
     # a plot whose target the recipe does not name (or names none) is left out: its table has no key, and `plot_key_of` says so
@@ -489,6 +519,8 @@ def data_analysis_recipe_keys(loaded: "LoadedDataAnalysisRecipe", file_hashes: M
         coarse_tier1_key=coarse,
         tier2_keys=tier2_keys,
         plot_keys=plot_keys,
+        without_file=without_file,
+        plot_targets={plot_id: entry.get("target_dataset") for plot_id, entry in plot_entries(loaded.raw).items()},
     )
 
 

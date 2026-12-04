@@ -136,7 +136,6 @@ class Bootloader:
         self.project_root: Path | None = Path(project_root_str) if project_root_str else None
         self.default_data_analysis_recipe: str | None = self.deployment_config.get("default_data_analysis_recipe")
         self.default_app_features: str | None = self.deployment_config.get("default_app_features")
-        self.data_lookup: str = self.deployment_config.get("data_lookup", "data_analysis_recipe_paths")
         # W6 (D-0974, D-0976, D-1007): the file a pipeline writes to hand its data to the app: the deployment's `pipeline_data`, which SPARMVET_PIPELINE_DATA overrides for one run.
         # None: not a pipeline run. Checked in `_validate_deployment`; read by every view's orchestrator (`server.py`).
         _pipeline = resolve_pipeline_data(self.deployment_config, os.environ)
@@ -397,25 +396,6 @@ class Bootloader:
                 who="operator",
                 reference="D-1007",
             ))
-        if self.pipeline_data is not None and self.data_lookup == "by_dataset_id":
-            # W6: the pipeline's data file replaces the lookup by table name; both at once would leave two ways of finding a file (PROVISIONAL, the builder's)
-            errors.append(DeploymentError(
-                component="Bootloader",
-                problem=f"This deployment names a pipeline data file ({self.pipeline_data_source}) and also data_lookup: by_dataset_id; a recipe's data comes one way only.",
-                location=f"data_lookup in {self.deployment_path}",
-                fix="Delete data_lookup: by_dataset_id: the pipeline data file lists the file of every table.",
-                who="operator",
-                reference="D-1007",
-            ))
-        if self.data_lookup not in ("data_analysis_recipe_paths", "by_dataset_id"):
-            errors.append(DeploymentError(
-                component="Bootloader",
-                problem=f"data_lookup '{self.data_lookup}' is not a valid choice",
-                location=f"data_lookup in {self.deployment_path}",
-                fix="Use data_analysis_recipe_paths (data from the source.path of the data analysis recipe) or by_dataset_id (data delivered into raw_data as <dataset id>.tsv).",
-                who="operator",
-                reference=_BOOT_REF,
-            ))
         try:
             self.get_session_import_limits()
         except ValueError as exc:
@@ -621,8 +601,7 @@ class Bootloader:
         if held is not None and held[0] == signature:
             return held[1]
         try:
-            check = check_data_analysis_recipe_data(path, self.get_location("raw_data"), data_lookup=self.data_lookup,
-                                                    imports_dir=self.get_imports_dir(), with_ids=False, session_files=session_files or None,
+            check = check_data_analysis_recipe_data(path, imports_dir=self.get_imports_dir(), with_ids=False, session_files=session_files or None,
                                                     session_only=bool(session_only))
             status = data_status_of(check)
         except Exception as e:
@@ -641,7 +620,7 @@ class Bootloader:
             return files[1], files[2], files[3]
         recipe_files = self._recipe_files(path)
         recipe_signature = files_signature(recipe_files)
-        data_files = [str(p) for p in data_paths_of(path, self.get_location("raw_data"), self.data_lookup, self.get_imports_dir())] if data else []
+        data_files = [str(p) for p in data_paths_of(path, imports_dir=self.get_imports_dir())] if data else []
         key = self._stat_key(recipe_files, self._recipe_dirs(path, recipe_files))
         self._recipe_scan_cache = {**self._recipe_scan_cache, name: (key, recipe_files, recipe_signature, data_files)}
         return recipe_files, recipe_signature, data_files

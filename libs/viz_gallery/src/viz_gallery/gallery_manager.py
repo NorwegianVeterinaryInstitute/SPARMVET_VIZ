@@ -234,9 +234,6 @@ class GalleryManager:
             raise ValueError(f"the name {name!r} gives no usable id. Fix: start the name with a letter")
         folder_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{slug}"
         target = self.gallery_dir / folder_name
-        if self.gallery_dir.is_absolute():
-            raise ValueError("the gallery folder is an absolute path, so the recipe could not name its data file. "
-                             "Fix: give the gallery folder relative to the project root")
         sample = data.head(100)
         staging = self.gallery_dir / f".{folder_name}.writing"
         staging.mkdir(parents=True)
@@ -245,7 +242,7 @@ class GalleryManager:
             fields, _ = data_contract(staging / DATA_FILE)
             recipe = example_recipe(
                 example_id=folder_name, label=name, description=description,
-                data_path=f"./{(target / DATA_FILE).as_posix()}", fields=fields, taxonomy=taxonomy,
+                fields=fields, taxonomy=taxonomy,
                 plot_id=slug, plot_spec=plot_spec, data_description=data_summary(staging / DATA_FILE),
                 plot_description=plot_summary(plot_spec), submission_date=datetime.now().strftime("%Y-%m-%d"),
                 contact=contact, source_url=source_url)

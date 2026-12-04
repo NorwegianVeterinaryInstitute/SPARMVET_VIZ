@@ -323,7 +323,7 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
     # The files the engine will read for this recipe, found by the one function that also reads them: the hash,
     # the session key and the stored keys of the imported run cover exactly these.
     orchestrator = DataOrchestrator(
-        recipes_dir, Path(bootloader.get_location("raw_data")), imports_dir=imports_dir,
+        recipes_dir, imports_dir=imports_dir,
     )
     source_files = orchestrator.get_source_files(imported_id)
     named = set(orchestrator.dataset_schemas(imported_id))

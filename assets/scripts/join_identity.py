@@ -37,7 +37,9 @@ ROOT = Path(__file__).resolve().parents[2]
 # assets/demo_recipes is left out: its data is in USER_DIRECTORY/ (git-ignored, data of colleagues, D-0882), so it is not on every machine.
 TEMPLATE_FOLDERS = ("testing/recipes", "testing/recipes/retest")
 GALLERY = "assets/gallery_data"
-JOIN_ACTIONS = ("polars_join", "polars_join_asof", "modif_join_where")
+from utils import action_names  # noqa: E402 - the names of the join actions are read from the one list (stage 0, D-0458)
+
+JOIN_ACTIONS = (action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE)
 # The parts of a key that W5 may change: rC (the recipe text of the table) and E (the engine versions; they move with an upgrade, not with W5).
 PARTS_NOT_COMPARED = ("rC", "E")
 
@@ -99,14 +101,13 @@ def template_record(recipe_id: str, folder: Path) -> dict:
     gb = _golden()
     clear_data_analysis_recipe_cache()
     record: dict = {}
-    raw_data = ROOT / "testing" / "data"
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             raw = load_data_analysis_recipe(folder / f"{recipe_id}.yaml").raw
     except BaseException as exc:  # noqa: BLE001 - a template that cannot load is part of the record
         return {"load": gb.error_record(exc)}
     record["joins"] = joins_of(raw)
-    orchestrator = DataOrchestrator(folder)
+    orchestrator = DataOrchestrator(folder, example_base=ROOT)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             hashes = dataset_file_hashes(orchestrator.get_source_files(recipe_id))
@@ -116,7 +117,7 @@ def template_record(recipe_id: str, folder: Path) -> dict:
         record["keys"] = keys_record(keys)
     except BaseException as exc:  # noqa: BLE001
         record["keys"] = gb.error_record(exc)
-    record["rows"] = gb.build_recipe(recipe_id, folder, raw_data, with_plots=True)
+    record["rows"] = gb.build_recipe(recipe_id, folder, ROOT, with_plots=True)
     return record
 
 

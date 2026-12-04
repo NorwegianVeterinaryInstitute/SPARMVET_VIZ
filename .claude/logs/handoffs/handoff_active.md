@@ -3,7 +3,7 @@
 ## OPEN STATE 2026-12-04 (read this first; newest)
 
 - **W5 MERGED into `dev` at 78b5dc81 (2026-12-04):** recipes name no data file; the session build W1 to W8 is COMPLETE. Small HOME fixes merged 7a050d29; the template-notice test-order fix merged f06eb289.
-- **NEXT:** the full test run on dev on Sunday 2026-12-06 (headless and the whole browser list), results to Eve; demo Monday 2026-12-07. Sessions made on the build branches cannot be opened after W5: start fresh sessions for the demo.
+- **DONE:** the full test run on dev (instead of Sunday 2026-12-06, Eve's request): see the FINAL bullet below; demo Monday 2026-12-07. Sessions made on the build branches cannot be opened after W5: start fresh sessions for the demo.
 - **Records open after W5:** W5-RECORDS, CGMLST-AFTER-RECORD (tasks.md).
 - **W6 MERGED into `dev` at 37a19997 (2026-12-04):** the deployment names a pipeline data file `pipeline_data` (`SPARMVET_PIPELINE_DATA` overrides it); listed files are copied into the session with origin `pipeline`; all or none. Review: `tmpAI/reports/w6_review.md` (MERGE).
 - **Records still open after W6:** W6-RECORDS (DEC30 in `recipe_format_spec.md`, ADR-048 section 12, dependency index, UML) after W5; PIPELINE-PARTIAL-COPY-TEST (a copy that fails halfway in a pipeline import is not tested).
@@ -13,7 +13,7 @@
 - **"Keep both" browser flake fixed and merged 29141341:** a leftover session from the file before; opt-in fixture `no_stored_sessions` in `app/tests/conftest.py`.
 - **FOR_EVE questions 75 to 83 answered:** recorded as D-1047 to D-1056.
 - **Parked branches deleted (three):** list in `logs/branches_deleted.md`.
-- **NEXT:** Sunday 2026-12-06 final full run on dev; demo Monday 2026-12-07.
+- **FINAL full run on dev 1dbd923d (2026-12-04 afternoon, instead of Sunday, Eve's request):** headless 15867 passed, 0 failed; browser 74 of 75 files OK, the one failure (test_export_ready_button.py::test_change_then_export_with_no_pause_holds_the_new_choices[0], download timeout under load) passed alone 18/18; no real failure. Report tmpAI/reports/full_run_final_2026-12-04.md. Next: the demo Monday 2026-12-07; Eve tests the cgMLST demo recipe from 2026-12-05.
 
 ## DONE 2026-12-04 (history; moved from the open state)
 

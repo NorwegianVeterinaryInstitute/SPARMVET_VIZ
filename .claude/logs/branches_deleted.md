@@ -184,3 +184,6 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/doc-review-1, tip 98112d63. Restore: git branch task/doc-review-1 98112d63
 - task/doc-review-2, tip 5c3ceae4. Restore: git branch task/doc-review-2 5c3ceae4
 - task/doc-review-3, tip 25410a01. Restore: git branch task/doc-review-3 25410a01
+- task/blueprint-duplicate-id, tip 349d1474. Restore: git branch task/blueprint-duplicate-id 349d1474 (2026-12-04, FOR_EVE item 75, D-1047)
+- task/one-python, tip 5bb9f719. Restore: git branch task/one-python 5bb9f719 (2026-12-04, FOR_EVE item 75, D-1047)
+- trial/formula-d, tip bd1697cb. Restore: git branch trial/formula-d bd1697cb (2026-12-04, FOR_EVE item 75, D-1047)

@@ -45,10 +45,10 @@ Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 an
   6. The notice appears the next time HOME is drawn (choosing a template, opening HOME, reloading the page), not at the moment the file is saved. The app does not watch the file. This is written down as a known limit.
 - Where to see it: once W7 is merged, edit a template in `testing/recipes`, then open HOME on that template.
 
-@eve: if the recipe has changed the user should have the possibility to create a new session without deleting the old one. (defered part follow : later to convert to the new recipe. We will need to have a log of recipe changes, for recipes that will be deployed - we might refactor recipes after demo) . For the demo keep as is - this will not happen - we will just delete old sessions. 
+@eve: [old] if the recipe has changed the user should have the possibility to create a new session without deleting the old one. (defered part follow : later to convert to the new recipe. We will need to have a log of recipe changes, for recipes that will be deployed - we might refactor recipes after demo) . For the demo keep as is - this will not happen - we will just delete old sessions. 
 
     
-
+@eve: ok to all 6
 
 
 
@@ -59,7 +59,8 @@ Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 an
   2. A waiting folder. An upload and the template copy exist a moment before the session's register is written. They wait in a folder per open page (`SPARMVET-VIZ_APP/session_intake/<page>/`). It is emptied when the page closes and when the app starts. Recommendation: keep.
   3. A session zip that lacks one of its copies is refused as a whole, with one plain line; nothing is imported. Recommendation: keep.
 
-@eve: 1a. 2 and 3 keep 
+@eve: [old] 1a. 2 and 3 keep 
+@eve: 1a 2 keep 3 keep
 
 ## 4. GALLERY, not blocking
 
@@ -99,8 +100,16 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
 - **Why you.** Deleting a branch loses its work; agents do not delete work without your yes.
 - **What.** Four branches from 18 and 23 November hold finished or trial work that is not in `dev`. Each is a separate piece of work. All four are far behind `dev` now (1100 to 1900 commits), and three of them no longer merge cleanly.
   1. `task/blueprint-duplicate-id` (23 Nov). A decided fix (D-0534): BLUEPRINT showed the wrong plot when one plot id is written in two groups of a recipe, and said nothing until Validate. Built with tests; its review was stopped on 23 Nov to free the machine and never redone. Conflicts with `dev` in 2 files. Not used in the demo (BLUEPRINT).
+@eve: delete - We will need to adapt blueprint to new functioning anyway
+
   2. `task/plot-id-across-recipes` (23 Nov). Decided (D-0534): the app refuses a recipe whose plot id another recipe of the same deployment also uses. Built with tests; review also stopped. It was then parked because two decisions disagree: dated copies of one recipe (D-0390, D-0393: `name_date` files) carry the same plot ids, so the second copy would be refused (task DATED-COPIES-VS-UNIQUE-PLOT-IDS, not decided). Conflicts in 8 files.
+@eve: I do not think this matters anymore due to the revised session functioning - verify but it is likely it will need deletion
+
   3. `task/one-python` (18 Nov). Decided (D-0263): the app uses the Python that runs it; the unused `python_interpreter` key is removed from the deployment files and a file that still has it is refused. Built and partly reviewed; it waited for the expiry date of its removal notice, which your one-week rule (D-1038) now settles. Conflicts in 3 files. Touches the deployment files the demo uses.
+
+@eve: ok remove
+
+
   4. `trial/formula-d` (18 Nov). A trial only, made never to be merged: building recipe formulas without running the text (D-0267). Its evidence is written up in `tmpAI/panel/formula_d/`. It waits for your answer on the formula page (task FORMULA-BUILD-D-1).
 - **Options.**
   a. Keep all four until after the demo. Then: rebuild 1 and 3 on the current `dev`, each with a review (an agent uses the old commit as a guide); 2 waits for your decision on dated copies; 4 stays as a reference until FORMULA-BUILD-D-1 is decided, then is deleted.
@@ -108,7 +117,9 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   c. Something else per branch (say which).
 - **Recommendation.** a. Nothing here is needed for the demo, and 3 changes deployment files the demo uses.
 
-@eve:
+@eve: a - delete I think we can rebuild after - but as there is a likely refactor this will branch will not be necessary
+
+Recorded: D-1047 (2026-12-04). The branch task/plot-id-across-recipes is not deleted yet: task PLOT-ID-BRANCH-VERIFY checks it first.
 
 **Item 76. Pipeline data file: what are its file paths relative to? (not blocking, after the demo)**
 
@@ -120,7 +131,9 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   c. Absolute paths allowed in a pipeline file.
 - **Recommendation.** a. for the demo; decide in the Galaxy study (your D-0976 puts the location in the Galaxy study after the demo).
 
-@eve:
+@eve: a for demo (study will be done after the demo and will likely have a refactor and will likely be c)
+
+Recorded: D-1048 (2026-12-04).
 
 **Item 77. Example data and pipeline data behave differently when one file has a problem (not blocking, after the demo)**
 
@@ -132,7 +145,9 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   c. Both partial.
 - **Recommendation.** a.
 
-@eve:
+@eve: a 
+
+Recorded: D-1049 (2026-12-04).
 
 **Item 78. Two tables share the metadata's file: the register names the metadata's path (not blocking, after the demo)**
 
@@ -143,6 +158,15 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   b. Record each table's own listed path beside the shared copy.
 - **Recommendation.** b, after the demo. The line in `current_limits.md` is added now.
 
+@eve: I do not understand what is the problem as the metadata is copied in the session and the session contains the template copy that is used as recipe - all listed paths fed each table is contain - because the copy define what is used and where ...
+
+Recorded: D-1050 (2026-12-04): NOT STATED. Item 78 stays open; the coordinator explains the point again.
+
+Agent explanation (not her words; the data are right):
+- One copy is kept per identical file (D-1018). Nothing is lost in the results.
+- The only thing lost is a label: the register says the two QA tables came from the metadata's file name, while the pipeline file listed them under their own file name (for example `QA_year_types.tsv`).
+- So someone who reads the register later cannot see which listed file fed those tables.
+- Options: a. keep as is, and say it in the known limits; b. record each table's own listed path beside the shared copy.
 @eve:
 
 **Item 79. The exported audit recipe names no data file now (not blocking, after the demo)**
@@ -154,7 +178,9 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   b. Keep as is.
 - **Recommendation.** a.
 
-@eve:
+@eve: a
+
+Recorded: D-1051 (2026-12-04).
 
 **Item 80. Where there is no session, a template's data comes from its example-data file (not blocking, after the demo)**
 
@@ -164,7 +190,9 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   b. Refuse without a session.
 - **Recommendation.** a.
 
-@eve:
+@eve: a (provisional)
+
+Recorded: D-1052 (2026-12-04), provisional by her.
 
 **Item 81. Data of an imported bundle stays in the bundle's own import folder (not blocking, after the demo)**
 
@@ -174,7 +202,9 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   b. Keep as is.
 - **Recommendation.** a, after the demo.
 
-@eve:
+@eve: a import bundle should become its own session session
+
+Recorded: D-1053 (2026-12-04).
 
 **Item 82. Two different data files with identical bytes count as one file (not blocking, after the demo)**
 
@@ -184,7 +214,9 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   b. Keep them apart by name.
 - **Recommendation.** a.
 
-@eve:
+@eve: a - need to ensure that they are exactly identical but yes 
+
+Recorded: D-1054 (2026-12-04): the identity check must be exact (full content hash).
 
 **Item 83. The `raw_data` location in the deployment file is read by nothing since W5 (not blocking, after the demo)**
 
@@ -194,7 +226,9 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
   b. Keep it for later.
 - **Recommendation.** a, after the demo.
 
-@eve:
+@eve: a
+
+Recorded: D-1055 (2026-12-04).
 
 ## Deferred after 2 - DEMO
 

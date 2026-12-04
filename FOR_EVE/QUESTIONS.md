@@ -145,6 +145,57 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
 
 @eve:
 
+**Item 79. The exported audit recipe names no data file now (not blocking, after the demo)**
+
+- **Why you.** Since W5 a recipe names no data file. The exported audit recipe `<id>_audit` therefore runs on its own only when someone writes its `<id>_audit.data.yaml` by hand; the app says so.
+- **What.** The files the recipe needs are the session's data files. Nothing in the bundle names them for the recipe.
+- **Options.**
+  a. The export writes that file too, listing the data files of the session (paths inside the bundle when the data is carried).
+  b. Keep as is.
+- **Recommendation.** a.
+
+@eve:
+
+**Item 80. Where there is no session, a template's data comes from its example-data file (not blocking, after the demo)**
+
+- **Why you.** Scripts and BLUEPRINT's check have no session. They read a template's data from its example-data file (`<template id>.data.yaml`).
+- **Options.**
+  a. Keep (built, PROVISIONAL).
+  b. Refuse without a session.
+- **Recommendation.** a.
+
+@eve:
+
+**Item 81. Data of an imported bundle stays in the bundle's own import folder (not blocking, after the demo)**
+
+- **Why you.** An imported bundle's data stays in its import folder. An upload, by contrast, is copied into a session folder.
+- **Options.**
+  a. Import a bundle's data into the session like an upload (the sandbox of D-1034).
+  b. Keep as is.
+- **Recommendation.** a, after the demo.
+
+@eve:
+
+**Item 82. Two different data files with identical bytes count as one file (not blocking, after the demo)**
+
+- **Why you.** Two data files with the same bytes are kept once, with one table identity.
+- **Options.**
+  a. Keep (built): the content is the same, so the results are the same.
+  b. Keep them apart by name.
+- **Recommendation.** a.
+
+@eve:
+
+**Item 83. The `raw_data` location in the deployment file is read by nothing since W5 (not blocking, after the demo)**
+
+- **Why you.** The deployment file still requires a `raw_data` location. Since W5 nothing reads it.
+- **Options.**
+  a. Remove the key. A deployment file that still has it is refused with a plain line, as other removed keys are.
+  b. Keep it for later.
+- **Recommendation.** a, after the demo.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.

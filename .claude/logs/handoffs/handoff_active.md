@@ -2,11 +2,17 @@
 
 ## OPEN STATE 2026-12-04 (read this first; newest)
 
+- **W5 MERGED into `dev` at 78b5dc81 (2026-12-04):** recipes name no data file; the session build W1 to W8 is COMPLETE. Small HOME fixes merged 7a050d29; the template-notice test-order fix merged f06eb289.
+- **NEXT:** the full test run on dev on Sunday 2026-12-06 (headless and the whole browser list), results to Eve; demo Monday 2026-12-07. Sessions made on the build branches cannot be opened after W5: start fresh sessions for the demo.
+- **Records open after W5:** W5-RECORDS, CGMLST-AFTER-RECORD (tasks.md).
 - **W6 MERGED into `dev` at 37a19997 (2026-12-04):** the deployment names a pipeline data file `pipeline_data` (`SPARMVET_PIPELINE_DATA` overrides it); listed files are copied into the session with origin `pipeline`; all or none. Review: `tmpAI/reports/w6_review.md` (MERGE).
-- **In build 2026-12-04:** W5 `[opus/high]` on `task/w5-no-data-path` (worktree `.claude/worktrees/w5-no-data-path`; report `tmpAI/reports/w5_builder.md` there). Two small HOME fixes on `task/small-home-fixes` (HOME-TEMPLATE-HEADING-TEST, DELETE-OPEN-SESSION-STEPS; worktree `.claude/worktrees/small-home-fixes`; report `tmpAI/reports/small_home_fixes.md` there).
-- **NEXT, in order:** review and merge the small fixes first (if they touch `home_theater.py`, `recipe_gate.py` or `session_handlers.py`, tell W5 to rebase); then the W5 review and merge; then the full run on dev on Sunday 2026-12-06 (headless and the whole browser list); demo Monday 2026-12-07.
 - **Records still open after W6:** W6-RECORDS (DEC30 in `recipe_format_spec.md`, ADR-048 section 12, dependency index, UML) after W5; PIPELINE-PARTIAL-COPY-TEST (a copy that fails halfway in a pipeline import is not tested).
 - **For Eve, not blocking (after the demo unless she says otherwise):** FOR_EVE items 76 to 78 (pipeline file paths, all-or-none for pipeline data versus partial for example data, the QA tables' listed path).
+
+## DONE 2026-12-04 (history; moved from the open state)
+
+- **In build 2026-12-04 (now done):** W5 `[opus/high]` on `task/w5-no-data-path` (worktree `.claude/worktrees/w5-no-data-path`; report `tmpAI/reports/w5_builder.md` there). Two small HOME fixes on `task/small-home-fixes` (HOME-TEMPLATE-HEADING-TEST, DELETE-OPEN-SESSION-STEPS; worktree `.claude/worktrees/small-home-fixes`; report `tmpAI/reports/small_home_fixes.md` there).
+- **The order was:** review and merge the small fixes first; then the W5 review and merge (both done, see the top). The full run on dev on Sunday 2026-12-06 is still open.
 
 ## OPEN STATE 2026-12-03 (read this first; newest before 2026-12-04)
 

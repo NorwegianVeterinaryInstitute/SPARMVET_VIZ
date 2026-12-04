@@ -32,7 +32,7 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = json.loads((ROOT / "app" / "tests" / "golden" / "baseline.json").read_text(encoding="utf-8"))
-RECIPES, RAW = ROOT / BASELINE["recipes_dir"], ROOT / BASELINE["raw_data"]
+RECIPES = ROOT / BASELINE["recipes_dir"]      # W5: the data files are in the example-data files, relative to the project root
 DEMO = "1_test_data_ST22_dummy"
 NO_PLOT_READS = ["T1:FastP_with_metadata", "T1:Bracken_with_metadata", "T1:AR1_MLST_Serotype_Virulence"]
 TIERS, WITH_SOURCE = ("T1", "T2", "T3"), ("source", "T1", "T2", "T3")

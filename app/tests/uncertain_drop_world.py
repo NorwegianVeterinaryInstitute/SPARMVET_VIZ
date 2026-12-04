@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Optional, Sequence
 import polars as pl
 import yaml
 
+from utils.example_data import example_data_text
+
 from app.modules.audit_run import AuditRunError, run_audit
 from app.modules.cache_keys import ResolvedRecipe, clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 from app.modules.orchestrator import DataOrchestrator
@@ -57,13 +59,15 @@ class World:
         for name, body in schemas.items():
             fields = {c: {"original_name": c, "type": "Int64" if tables[name][c].dtype == pl.Int64 else "String", "ui_label": c, **({"is_entity_id": True} if c == "sample_id" else {})}
                       for c in tables[name].columns}
-            raw["data_schemas"][name] = {"source": {"type": "local_tsv", "path": str(self.data / f"{name}.tsv")}, "null_values": [], "strip": False,
+            raw["data_schemas"][name] = {"source": {"type": "local_tsv"}, "null_values": [], "strip": False,
                                          **({"completion": {"marker": f"{name}_not_in_original_data", "meaning": "no result for this entity"}} if "sample_id" in fields else {}),
                                          "input_fields": fields, "tier1": {"steps": list(body.get("tier1", []))},
                                          **({"tier2": {"steps": list(body["tier2"])}} if body.get("tier2") else {})}
         (self.recipes / f"{RID}.yaml").write_text(yaml.safe_dump(raw, sort_keys=False))
+        # W5: the recipe names no data file; its example-data file lists each table's file, relative to the data folder (D-0967, D-1022)
+        (self.recipes / f"{RID}.data.yaml").write_text(example_data_text(RID, {name: f"{name}.tsv" for name in schemas}))
         clear_data_analysis_recipe_cache()
-        self.orch = DataOrchestrator(self.recipes)
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data)
         self.original = load_data_analysis_recipe(self.recipes / f"{RID}.yaml")
         self.plans: PlanBook = compose_plan_book(self.orch, RID, self.original)
 

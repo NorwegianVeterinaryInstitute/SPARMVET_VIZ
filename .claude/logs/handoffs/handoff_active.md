@@ -8,6 +8,12 @@
 - **W6 MERGED into `dev` at 37a19997 (2026-12-04):** the deployment names a pipeline data file `pipeline_data` (`SPARMVET_PIPELINE_DATA` overrides it); listed files are copied into the session with origin `pipeline`; all or none. Review: `tmpAI/reports/w6_review.md` (MERGE).
 - **Records still open after W6:** W6-RECORDS (DEC30 in `recipe_format_spec.md`, ADR-048 section 12, dependency index, UML) after W5; PIPELINE-PARTIAL-COPY-TEST (a copy that fails halfway in a pipeline import is not tested).
 - **For Eve, not blocking (after the demo unless she says otherwise):** FOR_EVE items 76 to 78 (pipeline file paths, all-or-none for pipeline data versus partial for example data, the QA tables' listed path).
+- **Full test run on dev 2026-12-04:** headless 15864 passed, 0 failed; browser 74 of 75 files run (report `tmpAI/reports/full_run_2026-12-04.md`).
+- **Failure fixed and merged e83ba02d:** data refusals now name the user's own file, not the hash name of the session copy; a stale test adapted.
+- **"Keep both" browser flake fixed and merged 29141341:** a leftover session from the file before; opt-in fixture `no_stored_sessions` in `app/tests/conftest.py`.
+- **FOR_EVE questions 75 to 83 answered:** recorded as D-1047 to D-1056.
+- **Parked branches deleted (three):** list in `logs/branches_deleted.md`.
+- **NEXT:** Sunday 2026-12-06 final full run on dev; demo Monday 2026-12-07.
 
 ## DONE 2026-12-04 (history; moved from the open state)
 

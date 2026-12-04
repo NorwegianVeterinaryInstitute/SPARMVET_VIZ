@@ -38,16 +38,7 @@ def _cleanup(sm, before: set) -> None:
         shutil.rmtree(sm.root / sid, ignore_errors=True)
 
 
-@pytest.fixture(autouse=True)
-def _own_sessions():
-    """Start each test with no stored session: a session is one template on one main data, and a second one of the demo template (made by an earlier
-    test file of the same process, for example when the app opens the demo recipe) makes the app refuse to run both (D-0999). The folder is the test
-    process's own (`tmpAI/browser_state/<worker>/user`, `conftest._own_state_deployment`)."""
-    if _LAUNCH_APP_FEATURES in _INTERACTIVE_APP_FEATURES:
-        sm = _manager()
-        for s in sm.list_all_sessions():
-            shutil.rmtree(sm.root / s["session_id"], ignore_errors=True)
-    yield
+pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # shared per-test fixture of conftest.py (a session is one template on one main data, D-0999)
 
 
 def _wait_for_group(page: Page, group: str) -> None:

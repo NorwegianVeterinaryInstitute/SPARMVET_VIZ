@@ -116,6 +116,18 @@ def _browser_module_starts_and_ends_with_no_sessions(request):
         _empty_sessions_folder()
 
 
+@pytest.fixture()
+def no_stored_sessions():
+    """Opt-in, per test: empty the sessions folder of the test user data AFTER the module's app has started and before the test body.
+
+    The module-level fixture above runs before the app starts, and the app can write a register of its own for the default recipe after that
+    (found 2026-12-04: two sessions of one template and data, 3 s apart, the test's seed and the app's, and the app refuses to run two, D-0999).
+    Not autouse: a module whose page stays open across tests (module-scoped `page` fixtures) must keep the session its live page works on.
+    A test file that seeds a session of the open recipe uses it (`pytestmark = pytest.mark.usefixtures("no_stored_sessions")`)."""
+    _empty_sessions_folder()
+    yield
+
+
 shiny_app = create_app_fixture(str(APP_PATH), scope="module")
 
 

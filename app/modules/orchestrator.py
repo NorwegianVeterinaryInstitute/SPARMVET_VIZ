@@ -20,7 +20,7 @@ from utils.id_completion import (IdReport, Participant, TableIds, build_report, 
 from ingestion.ingestor import find_dataset_file, ingest, validate_read
 from transformer.anchor import read_anchor_if_key, write_anchor
 from app.modules.engine_registry import data_entry
-from app.modules.session_data import SessionFile
+from app.modules.session_data import SessionFile, user_file_name
 from utils.example_data import example_data_file_of, read_example_data
 from app.modules.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
 from utils.recipe_tiers import audit_step_places, collection_body, plot_entry
@@ -532,13 +532,14 @@ class DataOrchestrator:
             lf = ingest(located, ds_id, ds_schema)
         except IngestionError as error:
             # a rule of the recipe (a header, a type) names the table; the file it was read from is added so that the person knows which file to correct
-            if located.name in error.message:
+            shown = user_file_name(self._session_files.get(recipe_id or ""), ds_id, located)      # the name the user knows, never the hash name of the copy
+            if shown in error.message or located.name in error.message:
                 raise
-            raise IngestionError(f"{error.message} (file: {located.name})", tip=error.tip, pipeline_error=error.pipeline_error) from error
-        self._validate_content(lf, ds_id, ds_schema, located)
+            raise IngestionError(f"{error.message} (file: {shown})", tip=error.tip, pipeline_error=error.pipeline_error) from error
+        self._validate_content(lf, ds_id, ds_schema, located, shown_name=user_file_name(self._session_files.get(recipe_id or ""), ds_id, located))
         return lf, ds_schema
 
-    def _validate_content(self, lf: pl.LazyFrame, ds_id: str, ds_schema: dict, file: Path) -> None:
+    def _validate_content(self, lf: pl.LazyFrame, ds_id: str, ds_schema: dict, file: Path, shown_name: str | None = None) -> None:
         """Read the file once in full, so that a damaged file raises IngestionError (naming the table and the file, with a tip) HERE, at the read, and not as a raw
         Polars error at the first `.collect()` of the lazy frame (ADR-034). The result is kept for the same bytes and the same declarations, so a file is read in full
         once, not once per reader. A file that changes after this check and before a later collect is outside what this can promise; the later collect then fails
@@ -550,7 +551,7 @@ class DataOrchestrator:
             key = None      # nothing to key on: the file is read in full every time
         if key is not None and key in self._read_ok:
             return
-        validate_read(lf, ds_id, Path(file).name, path=Path(file))
+        validate_read(lf, ds_id, shown_name or Path(file).name, path=Path(file))
         if key is not None:
             self._read_ok.add(key)
 

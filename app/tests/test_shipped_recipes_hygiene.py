@@ -57,7 +57,7 @@ def test_every_data_schema_builds(recipe_id):
     """Execute the tier-1 wrangling of every data schema, not only read its column names."""
     clear_data_analysis_recipe_cache()
     raw = _raw(recipe_id)
-    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "testing" / "data")
+    orchestrator = DataOrchestrator(RECIPES_DIR)
     schemas = []
     for section in ("data_schemas", "additional_datasets_schemas"):
         schemas += list((raw.get(section) or {}).items())

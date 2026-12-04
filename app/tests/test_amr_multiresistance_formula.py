@@ -154,7 +154,7 @@ def _plain_counts(threshold: int = 3):
 def engine(tmp_path_factory):
     work = tmp_path_factory.mktemp("multires")
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     raw = ConfigManager(str(PIPELINES / f"{DEMO}.yaml")).raw_config
     with contextlib.redirect_stdout(io.StringIO()):
         keys = orchestrator.compute_data_analysis_recipe_keys(DEMO)

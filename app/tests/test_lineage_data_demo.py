@@ -42,7 +42,7 @@ META = recipe_tiers.METADATA_SCHEMA
 @pytest.fixture(scope="module")
 def world():
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES)
     loaded = load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml")
     graph = build_graph(loaded.raw)
     book = compose_plan_book(orch, DEMO, loaded, graph)

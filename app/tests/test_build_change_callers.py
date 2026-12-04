@@ -212,6 +212,6 @@ def test_the_gallery_build_hands_the_callback_to_both_tiers(tmp_path):
     with mock.patch("app.modules.orchestrator.DataOrchestrator.materialize_tier1") as tier1, \
             mock.patch("app.modules.orchestrator.DataOrchestrator._materialize_tier2", return_value=(pl.LazyFrame({"x": [1]}), "key", change)):
         with pytest.raises(gallery_examples.InputsChangedDuringBuild) as raised:
-            gallery_examples._build(example, tmp_path / "work", Path("."))
+            gallery_examples._build(example, tmp_path / "work")
     assert tier1.call_args.kwargs["on_inputs_changed"] is gallery_examples.tell_inputs_changed
     assert "the data files changed" in str(raised.value), "the plot's table was read without the gallery's callback"

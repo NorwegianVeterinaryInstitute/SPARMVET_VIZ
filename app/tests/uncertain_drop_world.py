@@ -63,7 +63,7 @@ class World:
                                          **({"tier2": {"steps": list(body["tier2"])}} if body.get("tier2") else {})}
         (self.recipes / f"{RID}.yaml").write_text(yaml.safe_dump(raw, sort_keys=False))
         clear_data_analysis_recipe_cache()
-        self.orch = DataOrchestrator(self.recipes, self.data)
+        self.orch = DataOrchestrator(self.recipes)
         self.original = load_data_analysis_recipe(self.recipes / f"{RID}.yaml")
         self.plans: PlanBook = compose_plan_book(self.orch, RID, self.original)
 

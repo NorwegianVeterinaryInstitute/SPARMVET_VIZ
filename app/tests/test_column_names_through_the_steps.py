@@ -51,13 +51,13 @@ def build(tmp_path: pathlib.Path, *, schema_t1=(), join_t1=(), join_t2=()):
     (data / "M.tsv").write_text("sample_id\tyear\ns1\t2022\ns2\t2023\ns3\t2024\n")
     lines = [
         "id: p", "data_engine: python-polars", "plot_engine: python-plotnine", "data_schemas:", "  S:",
-        f"    source: {{type: local_tsv, path: {data / 'S.tsv'}}}",
+        "    source: {type: local_tsv}",
         "    null_values: []", "    strip: false", "    completion: {marker: S_not_in_original_data, meaning: no result for this entity}", "    input_fields:",
         '      sample_id: {original_name: "Sample ID", type: String, is_entity_id: true}',
         "      group: {type: String}",
         "      score: {type: Int64}",
         f"    tier1: {{steps: {json.dumps(list(schema_t1))}}}",
-        "  M:", f"    source: {{type: local_tsv, path: {data / 'M.tsv'}}}",
+        "  M:", "    source: {type: local_tsv}",
         "    null_values: []", "    strip: false", "    completion: {marker: M_not_in_original_data, meaning: no result for this entity}", "    input_fields:",
         "      sample_id: {type: String, is_entity_id: true}",
         "      year: {type: String}",
@@ -69,7 +69,8 @@ def build(tmp_path: pathlib.Path, *, schema_t1=(), join_t1=(), join_t2=()):
         "          - name: geom_bar", "            params: {}",
     ]
     (recipes / "p.yaml").write_text("\n".join(lines) + "\n")
-    orchestrator = DataOrchestrator(recipes, data, data_lookup="data_analysis_recipe_paths")
+    (recipes / "p.data.yaml").write_text("recipe_id: p\ntables:\n  S: {path: S.tsv}\n  M: {path: M.tsv}\n")      # W5: the files are named here (D-1022)
+    orchestrator = DataOrchestrator(recipes, example_base=data)
     keys = orchestrator.compute_data_analysis_recipe_keys("p")
     anchor = tmp_path / "t1.parquet"
     t1 = orchestrator.materialize_tier1("p", "C", anchor, keys=keys).collect()

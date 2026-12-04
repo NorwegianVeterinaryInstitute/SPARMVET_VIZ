@@ -38,7 +38,7 @@ def _fresh_cache():
 
 
 def orch():
-    return DataOrchestrator(DATA_ANALYSIS_RECIPES, RAW)
+    return DataOrchestrator(DATA_ANALYSIS_RECIPES)
 
 
 def t1(data_analysis_recipe, join, tmp_path):
@@ -118,7 +118,7 @@ def test_top_n_other_without_count_distinct_keeps_v1_v2_v3(tmp_path):
 
 def _result(copy, tmp_path):
     """Tier 1 and tier 2 of the join Result of an edited copy, and whether a tier 2 file was stored."""
-    o = DataOrchestrator(copy, RAW)
+    o = DataOrchestrator(copy)
     keys = o.compute_data_analysis_recipe_keys("retest_tier2")
     store = tmp_path / "store"
     store.mkdir()
@@ -162,15 +162,15 @@ def test_a_renamed_header_fails_the_build_and_names_the_dataset_and_the_column(t
 
 
 def test_rt30_edit_makes_the_recipe_pass_the_data_check(tmp_path):
-    assert validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_broken_header.yaml", RAW) != []
+    assert validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_broken_header.yaml") != []
     copy = edited_copy(tmp_path, "retest_broken_header", walkthrough.with_header_fixed)
-    assert validate_data_analysis_recipe_data(copy / "retest_broken_header.yaml", RAW) == []
+    assert validate_data_analysis_recipe_data(copy / "retest_broken_header.yaml") == []
 
 
 # -- retest_bad_select_column (RT-31; it replaces retest_bad_output_field, retired with the schema output_fields) ----
 
 def test_a_select_step_with_a_misspelled_column_is_reported_with_the_message_of_the_engine():
-    problems = validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_bad_select_column.yaml", RAW)
+    problems = validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_bad_select_column.yaml")
     assert len(problems) == 1
     assert problems[0].location == "data_schemas.Genes"
     text = str(problems[0])
@@ -186,8 +186,8 @@ def test_the_misspelled_select_step_fails_the_build_too(tmp_path):
 
 def test_rt31_edit_makes_the_recipe_pass_the_data_check_and_keeps_the_three_columns(tmp_path):
     copy = edited_copy(tmp_path, "retest_bad_select_column", walkthrough.with_select_column_fixed)
-    assert validate_data_analysis_recipe_data(copy / "retest_bad_select_column.yaml", RAW) == []
-    o = DataOrchestrator(copy, RAW)
+    assert validate_data_analysis_recipe_data(copy / "retest_bad_select_column.yaml") == []
+    o = DataOrchestrator(copy)
     frame = o.materialize_tier1("retest_bad_select_column", "Genes_joined", tmp_path / "Genes_joined.parquet",
                                 keys=o.compute_data_analysis_recipe_keys("retest_bad_select_column")).collect()
     assert frame.columns == ["sample_id", "gene", "predicted_phenotype"]

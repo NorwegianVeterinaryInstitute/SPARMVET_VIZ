@@ -68,7 +68,7 @@ def test_an_empty_input_gives_an_empty_map_and_the_same_input_gives_the_same_map
 @pytest.fixture(scope="module")
 def world():
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES)
     loaded = load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml")
     book = compose_plan_book(orch, DEMO, loaded)
     lin = lineage_of(loaded.raw, book)

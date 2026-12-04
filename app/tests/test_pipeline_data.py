@@ -97,7 +97,7 @@ def world(tmp_path):
 
 def _view(world, handoff=None) -> DataOrchestrator:
     """A view of HOME in a pipeline deployment, as `server.py` makes it: the default lookup (by recipe path), the pipeline data file, an opener and an intake folder."""
-    view = DataOrchestrator(world.recipes, world.raw, copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir(),
+    view = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir(),
                             pipeline_data=handoff or world.handoff)
     view.example_base = world.base
     return view
@@ -113,7 +113,7 @@ def _sync(view: DataOrchestrator, manager: SessionManager) -> dict:
 
 
 def _status(view: DataOrchestrator):
-    check = check_data_analysis_recipe_data(view.recipe_file(DEMO), view.raw_data_dir, with_ids=False, session_files=view.session_files(DEMO) or None,
+    check = check_data_analysis_recipe_data(view.recipe_file(DEMO), with_ids=False, session_files=view.session_files(DEMO) or None,
                                             session_only=view.reads_only_session(DEMO))
     return data_status_of(check)
 
@@ -163,7 +163,7 @@ def test_a_deployment_with_the_lookup_by_table_name_and_a_pipeline_data_file_is_
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     with pytest.raises(SystemExit):
         Bootloader()
-    assert "also data_lookup: by_dataset_id" in capsys.readouterr().err
+    assert "The deployment key 'data_lookup' was removed" in capsys.readouterr().err      # W5: the lookup by table name is gone (D-0968)
     good, _ = _deployment(tmp_path, name="good.yaml", default_app_features="qa", pipeline_data=["not", "a", "path"])
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(good))
     with pytest.raises(SystemExit):
@@ -182,7 +182,7 @@ def test_pipeline_test_opens_on_the_data_its_file_hands_with_no_lookup_by_table_
     raw = tmp_path / "raw_data_empty"
     raw.mkdir()
     manager = SessionManager(tmp_path / "user")
-    view = DataOrchestrator(ROOT / config["locations"]["data_analysis_recipes"], raw, data_lookup=config.get("data_lookup", "data_analysis_recipe_paths"),
+    view = DataOrchestrator(ROOT / config["locations"]["data_analysis_recipes"], 
                             copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir(), pipeline_data=handoff)
     view.example_base = ROOT
     recipe = config["default_data_analysis_recipe"]
@@ -194,7 +194,7 @@ def test_pipeline_test_opens_on_the_data_its_file_hands_with_no_lookup_by_table_
     manager.follow_session_data(view, recipe, register)
     folder = manager.folder_of(register["session_id"])
     assert all(Path(p).is_relative_to(folder) for p in view.get_source_files(recipe).values()), "every table is read from the session's own copy"
-    check = check_data_analysis_recipe_data(view.recipe_file(recipe), raw, with_ids=False, session_files=view.session_files(recipe), session_only=view.reads_only_session(recipe))
+    check = check_data_analysis_recipe_data(view.recipe_file(recipe), with_ids=False, session_files=view.session_files(recipe), session_only=view.reads_only_session(recipe))
     assert data_status_of(check).usable, data_status_of(check)
     assert view.read_source(recipe, TABLE).collect().height > 0
     assert {t: _stamp(e.path) for t, e in listed.entries.items()} == before, "the pipeline's files are only read"

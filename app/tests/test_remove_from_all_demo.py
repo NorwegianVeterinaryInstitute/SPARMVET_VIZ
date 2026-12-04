@@ -44,7 +44,7 @@ class Demo:
 
     def __init__(self, root: Path):
         clear_data_analysis_recipe_cache()
-        self.orch = DataOrchestrator(PIPELINES, RAW_DATA)
+        self.orch = DataOrchestrator(PIPELINES)
         self.loaded = load_data_analysis_recipe(PIPELINES / f"{RECIPE_ID}.yaml")
         self.graph = build_graph(self.loaded.raw)
         self.plans = compose_plan_book(self.orch, RECIPE_ID, self.loaded, self.graph)

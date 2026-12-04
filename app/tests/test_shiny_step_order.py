@@ -42,6 +42,7 @@ from playwright.sync_api import Page, expect
 from app.tests.browser_view import set_mode, set_view, show_place, show_plot, wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
+from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
@@ -63,7 +64,7 @@ def staged_app():
     """The app on a deployment of its own, with a table whose rows are 1..30 and a plot that counts samples per year."""
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "t.tsv").write_text("sample_id\tyear\tscore\n" + "".join(f"s{i}\t{2000 + i % 3}\t{i}\n" for i in range(1, N + 1)), encoding="utf-8")
-    schema = minimal_schema("./tmpAI/browser_step_order/t.tsv", {"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id")
+    schema = minimal_schema({"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id", label='t')
     schema["description"] = "One row per sample."
     plot = minimal_plot("t", {"x": "year"}, [{"name": "geom_bar", "params": {}}], label="per year")
     plot["description"] = "The number of samples per year."
@@ -77,6 +78,8 @@ def staged_app():
     recipes = WORK / "recipes"
     recipes.mkdir(exist_ok=True)
     (recipes / "t.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
+    # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
+    (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": "./tmpAI/browser_step_order/t.tsv"}), encoding="utf-8")
     locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):

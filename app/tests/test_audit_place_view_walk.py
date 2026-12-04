@@ -55,7 +55,7 @@ class Walk:
         clear_data_analysis_recipe_cache()
         self.recipe_id = recipe_id
         self.anchors = anchors
-        self.orch = DataOrchestrator(RECIPES, RAW)
+        self.orch = DataOrchestrator(RECIPES)
         self.loaded = load_data_analysis_recipe(RECIPES / f"{recipe_id}.yaml")
         self.graph = build_graph(self.loaded.raw)
         self.plans = compose_plan_book(self.orch, recipe_id, self.loaded, self.graph)

@@ -82,7 +82,7 @@ def test_the_two_messages_differ():
 
 def _materialise_through_the_orchestrator(tmp_path, recipe, collection):
     write_tiny(tmp_path, recipe)
-    orchestrator = DataOrchestrator(tmp_path, Path("."))
+    orchestrator = DataOrchestrator(tmp_path)
 
     def materialise(ingredient_id):
         out = tmp_path / f"{ingredient_id}.parquet"
@@ -110,7 +110,7 @@ def test_a_join_that_names_an_unknown_schema_is_shown_as_the_users_mistake(tmp_p
 def test_the_orchestrator_raises_the_recipe_error_type(tmp_path):
     write_tiny(tmp_path, tiny_recipe("m"))
     with pytest.raises(DataAnalysisRecipeError, match="No join or data schema"):
-        DataOrchestrator(tmp_path, Path(".")).materialize_tier1(
+        DataOrchestrator(tmp_path).materialize_tier1(
             data_analysis_recipe_id="m", collection_id="Nope", output_path=tmp_path / "x.parquet")
 
 
@@ -145,7 +145,7 @@ def test_a_file_made_unreadable_in_a_temporary_folder(tmp_path):
 def test_a_broken_yaml_is_shown_as_the_recipe_problem_not_an_exit(tmp_path):
     """ConfigManager calls sys.exit(1) on a broken file; SystemExit is not an Exception and would escape the effect."""
     (tmp_path / "m.yaml").write_text("id: m\nanalysis_groups: [unclosed\n  - : :\n", encoding="utf-8")
-    orchestrator = DataOrchestrator(tmp_path, Path("."))
+    orchestrator = DataOrchestrator(tmp_path)
 
     def materialise(ingredient_id):
         orchestrator.materialize_tier1(data_analysis_recipe_id="m", collection_id="A", output_path=tmp_path / "x.parquet")

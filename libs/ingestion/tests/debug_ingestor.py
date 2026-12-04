@@ -9,17 +9,19 @@ project_root = Path(__file__).resolve().parent.parent.parent.parent
 # STRICT BAN: sys.path.append / sys.path.insert are explicitly forbidden. Rely on pip install -e.
 
 try:
-    from ingestion.ingestor import DataIngestor
+    from ingestion.ingestor import ingest
     from utils.config_loader import ConfigManager
+    from utils.example_data import example_data_file_of, read_example_data
 except ImportError as e:
     print(f"❌ ERROR: Ingestion imports failed. Check .venv install. {e}")
     sys.exit(1)
 
 
-def test_ingestion(data_analysis_recipe_path: str, data_dir: str):
+def test_ingestion(data_analysis_recipe_path: str, base: str):
     """
-    A developer utility for the Ingestion layer. 
-    It tests loading data from disk and comparing raw columns to the declared _fields schema.
+    A developer utility for the Ingestion layer.
+    It reads the data files the example-data file of the recipe lists (`<recipe id>.data.yaml`, next to it; W5: the recipe names no data file,
+    D-0967, D-1022), relative to `base`, and compares the columns to the declared `input_fields`.
     It DOES NOT execute data wrangling (Transformer layer).
     """
     print(f"\n[{'*'*40}]")
@@ -37,19 +39,21 @@ def test_ingestion(data_analysis_recipe_path: str, data_dir: str):
         print("❌ No 'data_schemas' found in the configuration.")
         sys.exit(1)
 
-    try:
-        ingestor = DataIngestor(data_dir)
-    except Exception as e:
-        print(f"❌ Failed to initialize DataIngestor: {e}")
-        sys.exit(1)
+    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(config.raw_config.get("id")), None, base=base)
+    for problem in listing.problems:
+        print(f"⚠️ {problem}")
 
     for dataset_name, definitions in schemas.items():
         print(f"\n[{dataset_name.upper()}]")
 
         # 1. Use the official Ingestor to load the data
         try:
-            lf, tsv_path = ingestor.ingest(dataset_name, definitions)
-            print(f"  └── 📥 Successfully ingested {tsv_path.name}")
+            entry = listing.entries.get(dataset_name)
+            if entry is None or not entry.usable:
+                print(f"  └── ⚠️ no usable file in the example-data file: {entry.problem if entry else 'not listed'}")
+                continue
+            lf = ingest(entry.path, dataset_name, definitions)
+            print(f"  └── 📥 Successfully ingested {entry.path.name}")
         except FileNotFoundError as e:
             print(f"  └── ⚠️ {e}")
             continue
@@ -74,8 +78,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Test Dashboard Ingestion.")
     parser.add_argument("--yaml", type=str, required=True,
                         help="Path to the master data analysis recipe YAML file.")
-    parser.add_argument("--data", type=str, required=True,
-                        help="Path to the folder containing the raw TSV files.")
+    parser.add_argument("--base", type=str, default=".",
+                        help="The folder the paths of the example-data file are relative to (default: the project root, the current folder).")
 
     args = parser.parse_args()
-    test_ingestion(args.yaml, args.data)
+    test_ingestion(args.yaml, args.base)

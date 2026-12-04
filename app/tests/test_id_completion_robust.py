@@ -80,7 +80,7 @@ def test_the_check_refuses_it_and_every_read_gives_one_plain_message_that_names_
 @pytest.mark.parametrize("how", HOWS)
 def test_the_data_check_and_the_plan_of_every_place_report_it_and_do_not_raise(tmp_path, how):
     orchestrator, recipe = broken(tmp_path, how)
-    check = check_data_analysis_recipe_data(tmp_path / "w.yaml", tmp_path, with_ids=True)
+    check = check_data_analysis_recipe_data(tmp_path / "w.yaml", with_ids=True)
     assert check.problems and any("'A'" in p.text() for p in check.problems), "a plain line that names the table"
     assert check.ids is None and check.ids_error and "'A'" in check.ids_error   # warnings only: said, never raised
     loaded = load_data_analysis_recipe(tmp_path / "w.yaml")
@@ -210,7 +210,7 @@ def test_the_memo_is_bounded(tmp_path, monkeypatch):
 
 
 def test_the_demo_gives_the_same_report_with_the_memo_as_without_it():
-    orchestrator = __import__("app.modules.orchestrator", fromlist=["DataOrchestrator"]).DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = __import__("app.modules.orchestrator", fromlist=["DataOrchestrator"]).DataOrchestrator(PIPELINES)
     raw = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml").raw
     first = quiet(orchestrator.id_report, DEMO, raw).as_dict()
     orchestrator._ids_memo.clear()
@@ -235,7 +235,7 @@ def test_the_demo_says_for_resfinder_and_plasmidfinder_what_an_added_line_means_
 def test_the_warning_and_the_log_of_the_demo_hold_the_apps_words_and_the_sentences_of_resfinder_and_plasmidfinder(tmp_path):
     from app.modules.orchestrator import DataOrchestrator
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
     run = quiet(run_id_checks, orchestrator, DEMO, loaded.raw, keys, tmp_path)
     added = [line for line in run.lines if "were added" in line]

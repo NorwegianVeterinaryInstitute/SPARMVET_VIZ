@@ -235,7 +235,7 @@ def test_every_shipped_recipe_opens_and_its_stored_tables_are_the_golden_tables(
     """The opening of a shipped recipe builds every table and draws every plot (the real plot engine); each stored file has the record the golden baseline
     holds for that table (rows, columns, content hash), and a collection with no tier-2 steps has no Tier 2 file."""
     recipes_dir, raw_data = ROOT / BASELINE["recipes_dir"], ROOT / BASELINE["raw_data"]
-    orchestrator = DataOrchestrator(recipes_dir, raw_data)
+    orchestrator = DataOrchestrator(recipes_dir)
     raw = load_data_analysis_recipe(recipes_dir / f"{recipe_id}.yaml").raw
     keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
     anchors = tmp_path / "anchors"

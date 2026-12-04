@@ -1,6 +1,5 @@
 {
  "polars": "1.40.1",
- "raw_data": "testing/data",
  "recipes": {
   "1_test_data_ST22_dummy": {
    "plots": {

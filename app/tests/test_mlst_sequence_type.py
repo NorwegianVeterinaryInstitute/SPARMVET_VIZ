@@ -24,7 +24,7 @@ UNDETERMINED = "Non Determined"
 @pytest.fixture(scope="module")
 def mlst():
     raw = ConfigManager(str(DATA_ANALYSIS_RECIPES_DIR / "1_test_data_ST22_dummy.yaml")).raw_config
-    orchestrator = DataOrchestrator(DATA_ANALYSIS_RECIPES_DIR, ROOT / "testing" / "data")
+    orchestrator = DataOrchestrator(DATA_ANALYSIS_RECIPES_DIR)
     return orchestrator.prepare_ingredient("MLST", raw["data_schemas"]["MLST"], recipe=raw).collect()
 
 

@@ -9,7 +9,7 @@ from blueprint_arch.agent_tools import _tool_get_field_contract
 
 def test_the_contract_is_the_input_fields_and_has_no_output_fields(tmp_path):
     recipe = minimal_recipe("tiny", schemas={
-        "samples": minimal_schema("data/samples.tsv", {"sample_id": "String", "year": "Int64"}, entity_key="sample_id")})
+        "samples": minimal_schema({"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label='samples')})
     path = write_recipe(tmp_path / "tiny.yaml", recipe)
     result = _tool_get_field_contract({"schema_id": "samples", "data_analysis_recipe_path": str(path)})
     assert result["status"] == "ok", result
@@ -21,7 +21,7 @@ def test_the_contract_is_the_input_fields_and_has_no_output_fields(tmp_path):
 
 
 def test_an_unknown_schema_names_the_available_ones(tmp_path):
-    recipe = minimal_recipe("tiny", schemas={"samples": minimal_schema("data/samples.tsv", {"sample_id": "String"})})
+    recipe = minimal_recipe("tiny", schemas={"samples": minimal_schema({"sample_id": "String"}, label='samples')})
     path = write_recipe(tmp_path / "tiny.yaml", recipe)
     result = _tool_get_field_contract({"schema_id": "nope", "data_analysis_recipe_path": str(path)})
     assert result["status"] == "error" and "samples" in result["message"]

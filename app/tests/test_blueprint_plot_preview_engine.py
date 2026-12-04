@@ -43,8 +43,8 @@ def preview(tmp_path, entry_engine=None, recipe_engine=None):
     entry = minimal_plot("samples", {"x": "year"})
     if entry_engine is not None:
         entry["plot_engine"] = entry_engine
-    recipe = minimal_recipe("tiny", schemas={"samples": minimal_schema("data/samples.tsv", {"sample_id": "String", "year": "String"},
-                                                                       entity_key="sample_id")}, plots={"p1": entry})
+    recipe = minimal_recipe("tiny", schemas={"samples": minimal_schema({"sample_id": "String", "year": "String"},
+                                                                       entity_key="sample_id", label='samples')}, plots={"p1": entry})
     if recipe_engine is not None:
         recipe["plot_engine"] = recipe_engine
     path = write_recipe(tmp_path / "tiny.yaml", recipe)

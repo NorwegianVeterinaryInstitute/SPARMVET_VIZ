@@ -690,7 +690,7 @@ def _golden():
 @pytest.mark.parametrize("recipe_id", sorted(r for r, v in BASELINE.items() if "load" not in v))
 def test_on_every_recipe_of_the_golden_baseline_a_copy_with_no_step_reuses_everything_with_the_golden_records(tmp_path, recipe_id):
     gb = _golden()
-    orch = DataOrchestrator(PIPELINES, RAW_DATA)
+    orch = DataOrchestrator(PIPELINES)
     original = load_data_analysis_recipe(PIPELINES / f"{recipe_id}.yaml")
     audit = start_audit(original.raw, AUD).recipe
     run = run_audit(orch, recipe_id, audit, tmp_path / "anchors", tmp_path / "audit")
@@ -718,7 +718,7 @@ def test_the_real_case_of_slice_a_gives_the_same_numbers_in_the_new_form(tmp_pat
     rows: 28 of 30 tables reused, 2 built, 1 of 20 plots affected (`phenotype_genome_length_fragmentation`), the original's stored tables byte-identical (26 of 28 tables and 17 plots until RECIPES-CONSOLIDATE-ST22, 2026-11-29: PlasmidFinder, its join and the look-up table were added, Detailed_summary removed, three plots added: still 2 built and 1 affected);
     after removing the step nothing is built and no plot is affected. The same numbers are asked of the second list."""
     recipe_id = "1_test_data_ST22_dummy"
-    orch = DataOrchestrator(PIPELINES, RAW_DATA)
+    orch = DataOrchestrator(PIPELINES)
     original = load_data_analysis_recipe(PIPELINES / f"{recipe_id}.yaml").raw
     audit = start_audit(original, AUD)
     add_step(audit, "T1:Summary", {"action": "modif_filter", "column": "category", "op": "eq", "value": "cge_phenotype", "na": "remove"}, "the real case")

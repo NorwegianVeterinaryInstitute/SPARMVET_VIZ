@@ -74,7 +74,7 @@ def _render(recipe_id, plot_id, base=None):
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             raw = ConfigManager(str(rdir / f"{recipe_id}.yaml")).raw_config
-            orch = DataOrchestrator(rdir, RAW)
+            orch = DataOrchestrator(rdir)
             keys = orch.compute_data_analysis_recipe_keys(recipe_id)
             if (recipe_id, plot_id) in PLOTS_RECORDED_AT_TIER_3:
                 lf = orch.materialize_tier3(recipe_id, plot_id, work, keys=keys)
@@ -289,7 +289,7 @@ def test_the_stress_value_is_numeric_downstream():
     work = Path(tempfile.mkdtemp(prefix="catmig_"))
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            orch = DataOrchestrator(rdir, RAW)
+            orch = DataOrchestrator(rdir)
             keys = orch.compute_data_analysis_recipe_keys("stress_test_master")
             t1 = orch.materialize_tier1("stress_test_master", "Master_Collection", work / "a.parquet", keys=keys).collect()
         assert t1.schema["value"] == pl.Float64

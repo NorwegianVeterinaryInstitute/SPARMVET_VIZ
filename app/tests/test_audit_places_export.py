@@ -42,7 +42,7 @@ def node(place="T1:ResFinder", column="identity", op="lt", value=99, reason="kee
 @pytest.fixture(scope="module")
 def world(tmp_path_factory):
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
+    orch = DataOrchestrator(PIPELINES, example_base=ROOT)
     loaded = load_data_analysis_recipe(PIPELINES / f"{RECIPE_ID}.yaml")
     graph = build_graph(loaded.raw)
     yield {"orch": orch, "loaded": loaded, "graph": graph, "plans": compose_plan_book(orch, RECIPE_ID, loaded, graph), "root": tmp_path_factory.mktemp("export")}
@@ -118,8 +118,9 @@ def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_aud
     folder = tmp_path / "pipelines"
     folder.mkdir()
     (folder / f"{RECIPE_ID}.yaml").write_text(yaml.safe_dump(baked, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    (folder / f"{RECIPE_ID}.data.yaml").write_bytes((PIPELINES / f"{RECIPE_ID}.data.yaml").read_bytes())      # W5: the recipe names no data file; its listing does
     clear_data_analysis_recipe_cache()
-    rebuilt = DataOrchestrator(folder, ROOT / "testing" / "data").materialize_tier3(RECIPE_ID, "amr_heatmap", tmp_path / "rebuilt").collect()
+    rebuilt = DataOrchestrator(folder, example_base=ROOT).materialize_tier3(RECIPE_ID, "amr_heatmap", tmp_path / "rebuilt").collect()
     assert audited.height < 74 and rebuilt.equals(audited), "the recipe alone builds the audited table"
     clear_data_analysis_recipe_cache()
 

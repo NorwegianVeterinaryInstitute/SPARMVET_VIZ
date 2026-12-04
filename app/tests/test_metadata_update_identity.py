@@ -43,7 +43,7 @@ def _fresh_cache():
 
 @pytest.fixture
 def demo(tmp_path):
-    orch = DataOrchestrator(ROOT / "testing" / "recipes", ROOT / "testing" / "data")
+    orch = DataOrchestrator(ROOT / "testing" / "recipes")
     return orch
 
 

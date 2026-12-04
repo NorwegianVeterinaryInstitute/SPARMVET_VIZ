@@ -30,13 +30,13 @@ import yaml
 from polars.testing import assert_frame_equal
 
 import transformer.actions  # noqa: F401  (loads the registry)
-from ingestion.ingestor import DataIngestor
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 from transformer.actions.polars_aggregations import AGGREGATIONS
 from transformer.data_assembler import DataAssembler
 from transformer.data_wrangler import DataWrangler
 
 import test_polars_actions_equal_polars as eq
+from pair_data import pair_tables
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
@@ -68,14 +68,14 @@ def _recipe(action):
 def _run(action):
     """The pair through the real path: (ingested left table, result, the actions the recipe uses)."""
     recipe = _recipe(action)
-    ingestor = DataIngestor(str(DATA))
+    tables = pair_tables(action, recipe)
     if action in JOINS:
-        ingredients = {name: ingestor.ingest(name, schema)[0] for name, schema in recipe["data_schemas"].items()}
+        ingredients = tables
         steps = DataWrangler.tier_steps(next(iter(recipe["joins"].values())), "tier1")
         left = ingredients[action].collect()
         return left, DataAssembler(ingredients, recipe_id=action, join_id=next(iter(recipe['joins']))).assemble(steps).collect(), [s["action"] for s in steps]
     steps = DataWrangler.tier_steps(recipe, "tier1")
-    before = ingestor.ingest(action, recipe)[0].collect()
+    before = tables[action].collect()
     return before, DataWrangler().run(before.lazy(), steps).collect(), [s["action"] for s in steps]
 
 
@@ -93,8 +93,8 @@ def test_a_join_has_the_data_of_its_second_ingredient(action):
 
 
 def test_no_pair_is_left_for_an_action_that_does_not_exist():
-    names = {re.sub(r"_(data_analysis_recipe\.yaml|test\.tsv)$", "", p.name)
-             for p in DATA.iterdir() if p.name.endswith(("_data_analysis_recipe.yaml", "_test.tsv"))}
+    names = {re.sub(r"_(data_analysis_recipe\.yaml|data_analysis_recipe\.data\.yaml|test\.tsv)$", "", p.name)
+             for p in DATA.iterdir() if p.name.endswith(("_data_analysis_recipe.yaml", "_data_analysis_recipe.data.yaml", "_test.tsv"))}
     stale = names - set(AVAILABLE_WRANGLING_ACTIONS)
     assert stale == set(), "stale pairs: " + ", ".join(sorted(stale))
 
@@ -109,7 +109,6 @@ def test_the_recipe_is_format_1_and_its_id_is_the_action(action):
 
 @pytest.mark.parametrize("action", PAIRED)
 def test_the_pair_runs_through_the_real_path_and_the_action_acts(action, monkeypatch):
-    monkeypatch.chdir(ROOT)  # the source paths in the recipes are relative to the project root
     before, after, used = _run(action)
     assert action in used, "the recipe does not use the action it is named after"
     assert not (after.shape == before.shape and after.schema == before.schema and after.equals(before)), \

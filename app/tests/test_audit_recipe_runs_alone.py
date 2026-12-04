@@ -86,7 +86,7 @@ def test_the_audit_recipe_run_alone_gives_every_audited_table_and_plot_table(wor
     recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-11-24", world.plans)
     (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     clear_data_analysis_recipe_cache()
-    alone = tables_and_plots(DataOrchestrator(folder, RAW), recipe["id"], recipe, tmp_path / "alone")
+    alone = tables_and_plots(DataOrchestrator(folder), recipe["id"], recipe, tmp_path / "alone")
     assert alone.keys() == shown.keys() and len(alone) > 40, len(alone)
     for key, frame in shown.items():
         assert alone[key].columns == frame.columns and alone[key].equals(frame), key
@@ -101,7 +101,7 @@ def test_the_audit_recipe_passes_the_recipe_check_and_the_data_check_and_its_id_
     path.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     assert recipe["id"] == f"{RECIPE_ID}_audit" and recipe["id"] == path.stem and recipe["id"] != RECIPE_ID
     assert validate_data_analysis_recipe(path) == []
-    assert validate_data_analysis_recipe_data(path, RAW) == []
+    assert validate_data_analysis_recipe_data(path) == []
     clear_data_analysis_recipe_cache()
 
 

@@ -17,8 +17,8 @@ def data_identity(recipe_id: str) -> tuple[str, dict[str, str]]:
     from app.src.bootloader import bootloader
     orchestrator = DataOrchestrator(
         data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
-        raw_data_dir=bootloader.get_location("raw_data"),
-        data_lookup=bootloader.data_lookup,
+        
+        
         imports_dir=bootloader.get_imports_dir(),
     )
     files = orchestrator.get_source_files(recipe_id)

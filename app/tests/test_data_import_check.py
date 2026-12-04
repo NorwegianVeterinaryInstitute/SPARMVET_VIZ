@@ -23,6 +23,7 @@ from app.modules import session_data
 from app.modules.data_import_check import (Candidate, DataImportWriteError, apply_import, check_candidates,
                                            keep_all, refresh_replaced)
 from app.modules.orchestrator import DataOrchestrator, tier1_path_for
+from app.tests.listed_data import list_data
 from utils.errors import IngestionError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,7 +100,7 @@ def _fresh_cache():
 
 
 class World:
-    def __init__(self, root: Path, data_lookup: str = "data_analysis_recipe_paths", imported: bool = False, w_parquet: bool = False, shared: bool = False):
+    def __init__(self, root: Path, imported: bool = False, w_parquet: bool = False, shared: bool = False):
         self.root = root
         self.recipes, self.raw, self.up = root / "recipes", root / "raw_data", root / "uploads"
         self.data = root / "data"
@@ -114,13 +115,14 @@ class World:
         extra = SHARED.format(u_path=self.u) if shared else ""
         (self.recipes / "tiny.yaml").write_text(RECIPE.format(t_path=self.t, u_path=self.u, w_path=self.w,
                                                               w_type="local_parquet" if w_parquet else "local_tsv", extra=extra))
+        list_data(self.recipes / "tiny.yaml", base=self.data)      # W5 (D-0967): the files are listed in the example-data file, not in the recipe
         self.imports = root / "imports"
         if imported:
             (self.imports / "tiny" / "data").mkdir(parents=True)
             (self.imports / "tiny" / "data" / "T.tsv").write_text(T_OWN)
             (self.imports / "tiny" / "data" / "U.tsv").write_text(U_OK)
             (self.imports / "tiny" / "data" / "W.tsv").write_text("id\nw1\n")
-        self.orch = DataOrchestrator(self.recipes, self.raw, data_lookup=data_lookup, imports_dir=self.imports)
+        self.orch = DataOrchestrator(self.recipes, imports_dir=self.imports, example_base=self.data)
         self.store = root / "user" / "SPARMVET-VIZ_APP" / "session_intake" / "view"      # W4a: the intake folder of the view (the name `store` kept for the tests)
 
     def stored(self) -> list[Path]:
@@ -175,7 +177,7 @@ def test_the_file_with_slug_headers_is_refused_with_the_ingestions_reason_and_no
 
 def test_what_the_check_refuses_the_engine_cannot_read_and_what_it_accepts_the_engine_reads(world):
     # the two definitions cannot differ: the check IS the ingestion's read
-    from ingestion.ingestor import DataIngestor
+    from ingestion.ingestor import ingest
     schema = world.orch.dataset_schemas("tiny")["T"]
     for text, accepted in ((T_OWN, True), (T_SLUGS, False)):
         cand = world.upload("T.tsv", text, "T")
@@ -183,7 +185,7 @@ def test_what_the_check_refuses_the_engine_cannot_read_and_what_it_accepts_the_e
         engine_ok = True
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                DataIngestor(str(world.raw)).ingest("T", {**schema, "source": {"type": "local_tsv", "path": str(cand.tmp_path)}})[0].collect()
+                ingest(cand.tmp_path, "T", schema).collect()
         except IngestionError:
             engine_ok = False
         assert verdict.ok is accepted is engine_ok
@@ -349,29 +351,25 @@ def test_a_recipe_imported_from_a_bundle_still_refuses_a_file_it_cannot_read_and
     assert not out.ok and "expected file headers" in out.verdicts[0].error and w.stored() == [] and w.read("T")["sample_id"].to_list() == ["s1", "s2"]
 
 
-def test_a_deployment_that_finds_its_data_by_table_name_takes_an_upload_and_the_pipelines_file_is_unchanged(tmp_path):
-    # D-0746 lifted the refusal of before (BY_DATASET_ID_REFUSAL): the upload is kept in the app's store; the file the pipeline delivered is never written
-    w = World(tmp_path, data_lookup="by_dataset_id")
-    (w.raw / "T.tsv").write_text(T_OWN)
+def test_a_file_named_after_the_table_in_a_data_folder_is_never_read_or_written_by_an_upload(tmp_path):
+    """W5 (D-0968): the lookup by table name is removed; a `T.tsv` in a data folder is neither read in place of the table nor written by an upload."""
+    w = World(tmp_path)
+    (w.raw / "T.tsv").write_text("Sample ID\tCountry\tYear\nnot_this\tXX\t1\n")
     own = w.own_files()
+    assert w.read("T")["sample_id"].to_list() == ["s1", "s2"]
     out = run(w, w.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T"))
     assert out.ok and len(out.written) == 1 and out.tables_written == ["T"]
-    assert w.own_files() == own and not list(w.raw.glob("*.import-tmp"))      # neither the pipeline's file nor the recipe's path is written
-    assert w.read("T")["sample_id"].to_list() == ["new"]
+    assert w.own_files() == own and w.read("T")["sample_id"].to_list() == ["new"]
 
 
-def test_a_deployment_by_table_name_with_no_file_yet_takes_an_upload_and_writes_nothing_in_raw_data(tmp_path):
-    w = World(tmp_path, data_lookup="by_dataset_id")
-    out = run(w, w.upload("W.tsv", "id\nw\n", "W"))
-    assert out.ok and not list(w.raw.iterdir()) and w.read("W")["id"].to_list() == ["w"]
-
-
-def test_a_deployment_by_table_name_refuses_a_bad_file_with_a_good_one_and_keeps_nothing(tmp_path):
-    w = World(tmp_path, data_lookup="by_dataset_id")
-    (w.raw / "U.tsv").write_text(U_OK)
-    own = w.own_files()
-    out = run(w, w.upload("U.tsv", "id\tvalue\nq\tnot a number\n", "U"), w.upload("T.tsv", T_OWN, "T"))
-    assert not out.ok and not out.verdicts[0].ok and out.verdicts[1].ok and w.stored() == [] and w.own_files() == own
+def test_the_format_of_a_table_is_its_source_type_whatever_file_is_read_now(tmp_path):
+    """W5 (D-1000): the format an upload must have is the `source.type` of the table, not the suffix of a file somewhere."""
+    w = World(tmp_path, w_parquet=True)
+    refused = run(w, w.upload("W.tsv", "id\nw\n", "W"))
+    assert not refused.ok and "Parquet" in refused.verdicts[0].error and w.stored() == []
+    from app.modules.data_import_check import table_kind
+    assert table_kind({"source": {"type": "local_tsv"}}) == "tsv" and table_kind({"source": {"type": "local_parquet"}}) == "parquet"
+    assert table_kind({"source": {}}) == "" and table_kind({}) == ""
 
 
 def test_a_recipe_path_whose_file_is_missing_takes_an_upload_and_the_path_is_not_created(world):
@@ -382,15 +380,23 @@ def test_a_recipe_path_whose_file_is_missing_takes_an_upload_and_the_path_is_not
     assert out.ok and not world.t.exists() and world.read("T").height == 2
 
 
-def test_the_usual_place_is_the_recipes_and_the_view_reads_the_copy_after_an_upload(world):
-    for ds_id, schema in world.orch.dataset_schemas("tiny").items():
-        place = world.orch.file_place("tiny", ds_id, schema)
-        assert place == (world.orch.locate_dataset_file("tiny", ds_id, schema) or place)
+def test_the_tables_that_read_one_file_are_told_by_its_content_never_by_a_path(tmp_path):
+    """W5 (D-0969): two tables read the same file when the files this view reads for them have the same content; a table with no file yet shares nothing."""
+    from app.modules.data_import_check import same_file_tables
+    w = World(tmp_path, shared=True)
+    assert same_file_tables(w.orch, "tiny")["U"] == ("S",) and same_file_tables(w.orch, "tiny")["T"] == ()
+    assert "W" not in same_file_tables(w.orch, "tiny")                      # no file yet: nothing is shared
+    w.t.write_text(U_OK_INT)                                                  # T now holds the very bytes of U's file (other path, same content)
+    assert same_file_tables(w.orch, "tiny")["U"] == ("S", "T")
+    w.t.write_text(T_OWN)
+    assert same_file_tables(w.orch, "tiny")["T"] == ()                        # its own content again: it shares nothing
+
+
+def test_the_view_reads_the_copy_after_an_upload(world):
     out = run(world, world.upload("T.tsv", T_OWN.replace("s1", "z1"), "T"))
     schema = world.orch.dataset_schemas("tiny")["T"]
-    assert world.orch.file_place("tiny", "T", schema) == world.t                       # the recipe's place, never the copy
     assert world.orch.locate_dataset_file("tiny", "T", schema) == out.written[0]       # what this view reads
-    assert world.orch.locate_dataset_file("tiny", "T", schema, session=False) == world.t
+    assert world.t.read_text() == T_OWN                                               # the file the example-data file lists is unchanged
 
 
 # -- Data Import and the ingestor together, on every shipped recipe ---------------------------------------------------
@@ -410,7 +416,7 @@ def test_the_recipes_own_data_file_is_accepted_for_every_shipped_recipe_whose_da
     checked = 0
     skipped_recipes, skipped_tables = [], []
     for recipe in _shipped_datasets():
-        orch = DataOrchestrator(recipe.parent, ROOT / "testing" / "data")
+        orch = DataOrchestrator(recipe.parent)
         with contextlib.redirect_stdout(io.StringIO()):
             try:
                 schemas = orch.dataset_schemas(recipe.stem)
@@ -439,7 +445,7 @@ def test_the_recipes_own_data_file_is_accepted_for_every_shipped_recipe_whose_da
                     verdict = check_candidates(orch, recipe.stem, [Candidate(located.name, changed, ds_id)])[0]
                     copy = changed
                 assert verdict.ok, f"{recipe.stem}/{ds_id}: the engine reads {located}, Data Import refused it: {verdict.error}"
-                assert verdict.target == located
+                assert verdict.kind == ("parquet" if located.suffix == ".parquet" else "tsv")
                 checked += 1
     assert checked >= 20, f"only {checked} dataset files were compared: the shipped data moved?"
     # the skips are counted, not hidden: a new recipe or table that stops loading changes the list and fails here until it is looked at
@@ -508,7 +514,7 @@ def test_a_damaged_file_is_an_ingestion_error_with_a_tip_on_every_read_and_a_ref
         assert raised.value.tip
         assert not isinstance(raised.value, pl.exceptions.PolarsError)
     with contextlib.redirect_stdout(io.StringIO()):
-        check = check_data_analysis_recipe_data(w.recipes / "tiny.yaml", w.raw, imports_dir=w.imports, with_ids=False)
+        check = check_data_analysis_recipe_data(w.recipes / "tiny.yaml", imports_dir=w.imports, with_ids=False, example_base=w.data)
     mine = [p for p in check.problems if p.table == ds_id]
     # the FILE is refused, never the recipe (rules_data_analysis_recipe_structure.md 11a)
     assert mine and all(p.kind == "wrong_file" and p.file == str({"T": w.t, "W": w.w}[ds_id]) for p in mine), check.problems
@@ -592,7 +598,7 @@ def test_two_files_for_two_tables_that_do_not_share_a_file_are_not_refused_for_s
 
 def test_in_the_demo_recipe_the_own_file_of_summary_is_accepted_and_names_summary_quality(tmp_path):
     recipe = "1_test_data_ST22_dummy"
-    orch = DataOrchestrator(RECIPES_ROOT, ROOT / "testing" / "data")
+    orch = DataOrchestrator(RECIPES_ROOT)
     schemas = orch.dataset_schemas(recipe)
     located = orch.locate_dataset_file(recipe, "Summary", schemas["Summary"])
     assert located == orch.locate_dataset_file(recipe, "Summary_quality", schemas["Summary_quality"])      # one file, two tables
@@ -600,7 +606,7 @@ def test_in_the_demo_recipe_the_own_file_of_summary_is_accepted_and_names_summar
     shutil.copyfile(located, copy)
     with contextlib.redirect_stdout(io.StringIO()):
         verdict = check_candidates(orch, recipe, [Candidate(located.name, copy, "Summary")])[0]
-    assert verdict.ok and verdict.tables == ("Summary", "Summary_quality") and verdict.target == located
+    assert verdict.ok and verdict.tables == ("Summary", "Summary_quality") and verdict.kind == "tsv"
 
 
 # -- writing: a failure leaves nothing partial and refreshes what was replaced --------------------------------------

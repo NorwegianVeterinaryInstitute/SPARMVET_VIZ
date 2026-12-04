@@ -93,7 +93,7 @@ analysis_groups:
 
 def _run(folder: Path) -> pl.DataFrame:
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(folder, ROOT / "testing" / "data")
+    orchestrator = DataOrchestrator(folder)
     with contextlib.redirect_stdout(io.StringIO()):
         keys = orchestrator.compute_data_analysis_recipe_keys("recipe")
         table = orchestrator.materialize_tier1("recipe", "classes", folder / "a.parquet", keys=keys).collect()
@@ -117,7 +117,7 @@ def _old(name: str) -> pl.DataFrame:
 
 def test_the_converted_fragment_passes_the_checker(tmp_path):
     path = _recipe(tmp_path, _fragment_steps())
-    errors = check_recipe_file(path, "run", catalogs=checker_catalogs(), base=ROOT).errors
+    errors = check_recipe_file(path, "run", catalogs=checker_catalogs()).errors
     assert [p.text("recipe") for p in errors] == []
 
 

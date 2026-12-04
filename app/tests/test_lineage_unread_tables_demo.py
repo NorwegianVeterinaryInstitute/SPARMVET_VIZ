@@ -40,7 +40,7 @@ TIERS, WITH_SOURCE = ("T1", "T2", "T3"), ("source", "T1", "T2", "T3")
 
 def index_of(recipe_id):
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES)
     loaded = load_data_analysis_recipe(RECIPES / f"{recipe_id}.yaml")
     graph = build_graph(loaded.raw)
     return graph, LineageIndex(graph, compose_plan_book(orch, recipe_id, loaded, graph))

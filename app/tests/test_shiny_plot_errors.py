@@ -48,6 +48,7 @@ from app.tests.browser_view import in_audit_mode, set_compare, set_mode, set_vie
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.test_shiny_step_order import _confirm_and_apply, _press
+from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
@@ -69,8 +70,8 @@ def staged_app():
     """The app on a deployment of its own, with a recipe whose second plot fails when it is drawn."""
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "table.tsv").write_text("sample_id\tgroup\tvalue\n" + "".join(f"{a}\t{b}\t{c}\n" for a, b, c in ROWS), encoding="utf-8")
-    schema = minimal_schema("./tmpAI/browser_plot_errors/table.tsv", {"sample_id": "String", "group": "String", "value": "Int64"},
-                            entity_key="sample_id")
+    schema = minimal_schema({"sample_id": "String", "group": "String", "value": "Int64"},
+                            entity_key="sample_id", label='table')
     schema["description"] = "One row per sample."
     plots = {
         GOOD_A: minimal_plot("table", {"x": "group"}, [{"name": "geom_bar", "params": {}}], label=LABELS[GOOD_A]),
@@ -87,6 +88,8 @@ def staged_app():
     recipes = WORK / "recipes"
     recipes.mkdir(exist_ok=True)
     (recipes / "staged.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
+    # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
+    (recipes / "staged.data.yaml").write_text(example_data_text("staged", {"table": "./tmpAI/browser_plot_errors/table.tsv"}), encoding="utf-8")
     locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):

@@ -43,7 +43,7 @@ def test_the_checker_can_fail_on_a_shipped_recipe(tmp_path):
     lines = text.split("\n")
     first = next(i for i, line in enumerate(lines) if line.startswith("    ui_label:"))
     target.write_text("\n".join(lines[:first] + lines[first + 1:]))
-    result = check_recipe_file(target, "run", catalogs=CATALOGS, base=ROOT)
+    result = check_recipe_file(target, "run", catalogs=CATALOGS)
     assert any("ui_label" in p.message for p in result.errors)
 
 
@@ -53,8 +53,8 @@ PIPELINES = sorted(p for p in (ROOT / "testing/recipes").glob("*.yaml") if not p
 DESCRIPTION_ADVICE = {"S04", "J03", "G02", "P02"}
 
 
-def _missing_descriptions(path, base=None):
-    result = check_recipe_file(path, "run", catalogs=CATALOGS, **({"base": base} if base else {}))
+def _missing_descriptions(path):
+    result = check_recipe_file(path, "run", catalogs=CATALOGS)
     return [p.text(path.name) for p in result.problems if p.code in DESCRIPTION_ADVICE]
 
 
@@ -78,4 +78,4 @@ def test_the_description_check_can_fail(tmp_path):
     lines = target.read_text().split("\n")
     first = next(i for i, line in enumerate(lines) if line.startswith("        description:"))
     target.write_text("\n".join(lines[:first] + lines[first + 1:]))
-    assert _missing_descriptions(target, base=ROOT) != []
+    assert _missing_descriptions(target) != []

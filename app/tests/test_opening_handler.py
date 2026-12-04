@@ -20,6 +20,8 @@ Mutation index (each seen failing): MUTATION H1 the effect does not call `reject
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_opening_handler.py -q
 """
+import os
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -241,21 +243,27 @@ def gate(tmp_path, monkeypatch):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     (tmp_path / "dep.yaml").write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "qa",
-                                                       "locations": locations, "data_lookup": "by_dataset_id", "branding": {"contact": "lab@example.org"}}))
+                                                       "locations": locations, "branding": {"contact": "lab@example.org"}}))
     from app.tests.tiny_recipe import tiny_recipe, write_tiny
-    data = root / "raw_data" / "A.tsv"
+    # W5: the recipe names no data file; its example-data file names this one, inside the project (an example-data path is relative to the project
+    # root and may not leave it, PA01); tmpAI is git-ignored scratch, removed after the test
+    scratch = REPO / "tmpAI" / "opening_handler_tests" / tmp_path.name
+    scratch.mkdir(parents=True, exist_ok=True)
+    data = scratch / "A.tsv"
     data.write_text("a\nx\ny\nx\n")
-    recipe = tiny_recipe("tiny")   # its path stays the one of the repository (the checker refuses an absolute path, PA01); `data_lookup: by_dataset_id` reads `A.tsv` of raw_data
+    recipe = tiny_recipe("tiny")
     folder = root / "data_analysis_recipes"
-    path = write_tiny(folder, recipe)
+    data_path = "./" + os.path.relpath(data, REPO)
+    path = write_tiny(folder, recipe, data_path=data_path)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(tmp_path / "dep.yaml"))
     boot = Bootloader()
 
     def set_plot_column(column):
         recipe["analysis_groups"]["g"]["plots"]["p"]["mapping"] = {"x": column}
-        write_tiny(folder, recipe)
+        write_tiny(folder, recipe, data_path=data_path)
 
-    return SimpleNamespace(boot=boot, folder=folder, data=data, path=path, set_plot_column=set_plot_column, root=root)
+    yield SimpleNamespace(boot=boot, folder=folder, data=data, path=path, set_plot_column=set_plot_column, root=root)
+    shutil.rmtree(scratch, ignore_errors=True)
 
 
 def real_opening(gate_world, tmp_path, monkeypatch):
@@ -267,7 +275,7 @@ def real_opening(gate_world, tmp_path, monkeypatch):
     monkeypatch.setattr(handlers.ui, "remove_ui", lambda *a, **kw: None)
     effects = {}
     monkeypatch.setattr(reactive, "Effect", lambda fn: effects.setdefault(fn.__name__, fn) and fn)
-    orchestrator = DataOrchestrator(gate_world.folder, gate_world.root / "raw_data", data_lookup="by_dataset_id")
+    orchestrator = DataOrchestrator(gate_world.folder)
     notes, state, version, shown = [], reactive.Value({}), reactive.Value(0), reactive.Value(None)
     define_server(mock.MagicMock(), mock.MagicMock(), mock.MagicMock(), bootloader=gate_world.boot, orchestrator=orchestrator, viz_factory=PlotEngines(),
                   safe_input=lambda i, k, d: {"sidebar_nav": "Home", "data_analysis_recipe_id": "tiny"}.get(k, d),

@@ -71,7 +71,7 @@ def _edit_template(path: Path, n: int = 3) -> None:
 
 def _view(recipes: Path, manager: SessionManager) -> DataOrchestrator:
     """A view of HOME: an orchestrator with the opener of the session's copy (as `server.py` makes it)."""
-    return DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager))
+    return DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager))
 
 
 def _sync(view: DataOrchestrator, manager: SessionManager) -> dict:
@@ -120,7 +120,7 @@ def test_the_same_template_gives_the_same_copy_text_and_one_file_per_session_nam
 # -- (c) the same keys, nothing rebuilt ---------------------------------------------------------------------------------------
 
 def test_the_flat_copy_gives_the_same_table_keys_and_rebuilds_nothing(world):
-    plain = DataOrchestrator(world.recipes, RAW)                                                    # the template, no session
+    plain = DataOrchestrator(world.recipes)                                                    # the template, no session
     view = _view(world.recipes, world.manager)
     assert view.recipe_file(DEMO) != world.template
     hashes = dataset_file_hashes(plain.get_source_files(DEMO))
@@ -146,7 +146,7 @@ def test_a_session_opened_from_a_template_that_is_then_edited_keeps_its_rows_and
     rows_before = _rows(first, world.anchors)
     plot_key_before = first.compute_data_analysis_recipe_keys(DEMO).plot_key_of(PLOT_NOT_TOUCHED)
     _edit_template(world.template)
-    edited_rows = _rows(DataOrchestrator(world.recipes, RAW), world.tmp / "plain_tables")
+    edited_rows = _rows(DataOrchestrator(world.recipes), world.tmp / "plain_tables")
     assert edited_rows.height < rows_before.height, "the edit of the template changes the rows of the template"
     second = _view(world.recipes, world.manager)                                                    # a new view: the same template on the same data
     assert second.recipe_file(DEMO) != world.template                                              # MUTATION M1 fails here
@@ -233,7 +233,6 @@ def _boot(path: Path):
     boot.deployment_config = {}
     boot._all_data_analysis_recipes = {DEMO: str(path)}
     boot.available_data_analysis_recipes = {DEMO: str(path)}
-    boot.data_lookup = "data_analysis_recipe_paths"
     boot.get_location = lambda key: RAW if key == "raw_data" else path.parent
     boot.get_imports_dir = lambda: None
     return boot

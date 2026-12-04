@@ -262,7 +262,7 @@ def test_the_orchestrator_reads_the_rows_of_the_import_not_the_exporting_machine
     result = import_bundle(zb, bootloader=bl)
     # the file the recipe still names (the exporting machine's path) now holds other rows
     (tmp_path / "source" / "T.tsv").write_text("sample_id\tgroup\nELSEWHERE\tZ\n")
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", data_lookup="data_analysis_recipe_paths",
+    orch = DataOrchestrator(bl.data_analysis_recipes_dir, 
                             imports_dir=bl.get_imports_dir())
     frame = orch.materialize_tier1(result.recipe_id, "C", tmp_path / "anchor.parquet")
     assert sorted(frame.collect()["sample_id"].to_list()) == ["S1", "S2"]
@@ -274,10 +274,8 @@ def test_the_imported_recipe_passes_the_gate_of_home(tmp_path):
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    for mode in ("data_analysis_recipe_paths", "by_dataset_id"):
-        problems = validate_data_analysis_recipe_data(result.imported_recipe_path, tmp_path / "raw_data",
-                                                       data_lookup=mode, imports_dir=bl.get_imports_dir())
-        assert problems == [], (mode, problems)
+    problems = validate_data_analysis_recipe_data(result.imported_recipe_path, imports_dir=bl.get_imports_dir())
+    assert problems == [], problems
 
 
 def test_the_session_of_the_import_records_the_files_the_engine_reads(tmp_path):
@@ -285,7 +283,7 @@ def test_the_session_of_the_import_records_the_files_the_engine_reads(tmp_path):
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", imports_dir=bl.get_imports_dir())
+    orch = DataOrchestrator(bl.data_analysis_recipes_dir, imports_dir=bl.get_imports_dir())
     keys = orch.compute_data_analysis_recipe_keys(result.recipe_id)
     assert result.legs["data"].actual == keys.data_batch_hash
     sm = SessionManager(tmp_path / "user_data")
@@ -351,7 +349,7 @@ def test_a_parquet_dataset_is_imported_and_read(tmp_path):
                       add={"20261109_120000_autotest/data_reproducibility/T.parquet": pq.getvalue()})
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", imports_dir=bl.get_imports_dir())
+    orch = DataOrchestrator(bl.data_analysis_recipes_dir, imports_dir=bl.get_imports_dir())
     assert orch.get_source_files(result.recipe_id)["T"].name == "T.parquet"
     assert sorted(orch.materialize_tier1(result.recipe_id, "C", tmp_path / "a.parquet").collect()["sample_id"].to_list()) == ["S1", "S2"]
 

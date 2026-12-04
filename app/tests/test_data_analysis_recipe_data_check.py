@@ -23,7 +23,7 @@ DATA_ANALYSIS_RECIPES_DIR = ROOT / "testing" / "recipes"
 
 @pytest.mark.parametrize("path", find_data_analysis_recipes(DATA_ANALYSIS_RECIPES_DIR), ids=lambda p: p.name)
 def test_shipped_data_analysis_recipes_declare_only_columns_their_datasets_have(path):
-    problems = validate_data_analysis_recipe_data(path, ROOT / "testing" / "data")
+    problems = validate_data_analysis_recipe_data(path)
     assert problems == [], "\n".join(str(p) for p in problems)
 
 
@@ -91,12 +91,12 @@ def _make_data_analysis_recipe(tmp_path: Path, *, reads_header="sample_id\treads
 
 def test_a_consistent_data_analysis_recipe_has_no_problems(tmp_path):
     data_analysis_recipe = _make_data_analysis_recipe(tmp_path)
-    assert validate_data_analysis_recipe_data(data_analysis_recipe, tmp_path) == []
+    assert validate_data_analysis_recipe_data(data_analysis_recipe) == []
 
 
 def test_a_missing_input_column_is_reported_as_a_dataset_that_cannot_be_loaded(tmp_path):
     data_analysis_recipe = _make_data_analysis_recipe(tmp_path, reads_header="sample_id\tread_count")
-    [problem] = validate_data_analysis_recipe_data(data_analysis_recipe, tmp_path)
+    [problem] = validate_data_analysis_recipe_data(data_analysis_recipe)
     assert problem.location == "data_schemas.B"
     assert "cannot be loaded" in problem.problem and "not found in the source file" in problem.problem
     assert "reads" in problem.problem
@@ -105,7 +105,7 @@ def test_a_missing_input_column_is_reported_as_a_dataset_that_cannot_be_loaded(t
 def test_a_value_that_does_not_fit_the_declared_type_is_reported_with_the_column_and_the_value(tmp_path):
     """The declared Polars types are applied at ingestion, so the data check sees a text in a Float64 column (issue #11)."""
     data_analysis_recipe = _make_data_analysis_recipe(tmp_path, reads_rows=("s1\tabc", "s2\t20"))
-    [problem] = validate_data_analysis_recipe_data(data_analysis_recipe, tmp_path)
+    [problem] = validate_data_analysis_recipe_data(data_analysis_recipe)
     assert problem.location == "data_schemas.B"
     assert "The column 'reads' is declared as Float64" in problem.problem and "'abc'" in problem.problem
 
@@ -113,7 +113,7 @@ def test_a_value_that_does_not_fit_the_declared_type_is_reported_with_the_column
 def test_a_missing_data_file_is_reported(tmp_path):
     data_analysis_recipe = _make_data_analysis_recipe(tmp_path)
     (tmp_path / "b.tsv").unlink()
-    [problem] = validate_data_analysis_recipe_data(data_analysis_recipe, tmp_path)
+    [problem] = validate_data_analysis_recipe_data(data_analysis_recipe)
     assert problem.location == "data_schemas.B" and "cannot be loaded" in problem.problem
 
 
@@ -154,14 +154,14 @@ def test_a_step_that_cannot_run_on_the_declared_type_is_reported(tmp_path):
     """Found 2026-11-11: Detailed_summary declared a column categorical and split it as text; the check
     passed (it only planned the query) while the dataset could not be built."""
     recipe = _recipe_with_a_split_step(tmp_path, "Categorical")
-    [problem] = validate_data_analysis_recipe_data(recipe, tmp_path)
+    [problem] = validate_data_analysis_recipe_data(recipe)
     assert problem.location == "data_schemas.B"
     assert "wrangling cannot run" in problem.problem and "code" in problem.problem
 
 
 def test_the_same_step_on_a_text_column_has_no_problem(tmp_path):
     recipe = _recipe_with_a_split_step(tmp_path, "String")
-    assert validate_data_analysis_recipe_data(recipe, tmp_path) == []
+    assert validate_data_analysis_recipe_data(recipe) == []
 
 
 def _recipe_with_a_cast_step(tmp_path: Path, expression: str) -> Path:
@@ -199,7 +199,7 @@ def test_a_step_that_fails_on_the_values_is_reported_not_passed_in_silence(tmp_p
     """D-0050: the check ran the step on one row and swallowed every Polars error that was not a schema or column error,
     so a recipe whose step fails on its own data passed the check and failed when it was built."""
     recipe = _recipe_with_a_cast_step(tmp_path, "pl.col('code').cast(pl.Int64)")
-    [problem] = validate_data_analysis_recipe_data(recipe, tmp_path)
+    [problem] = validate_data_analysis_recipe_data(recipe)
     assert problem.location == "data_schemas.B"
     assert "wrangling cannot run" in problem.problem and "code" in problem.problem
     assert problem.tip and problem.tip.startswith("Suggestion:")
@@ -207,14 +207,14 @@ def test_a_step_that_fails_on_the_values_is_reported_not_passed_in_silence(tmp_p
 
 def test_the_same_step_on_values_that_fit_has_no_problem(tmp_path):
     recipe = _recipe_with_a_cast_step(tmp_path, "pl.col('code').str.len_chars()")
-    assert validate_data_analysis_recipe_data(recipe, tmp_path) == []
+    assert validate_data_analysis_recipe_data(recipe) == []
 
 
 # --- the build ---------------------------------------------------------------------------------
 
 def _build(tmp_path: Path, collection: str):
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(tmp_path, tmp_path)
+    orchestrator = DataOrchestrator(tmp_path)
     return orchestrator.materialize_tier1("proj", collection, tmp_path / f"{collection}.parquet",
                                           keys=orchestrator.compute_data_analysis_recipe_keys("proj"))
 

@@ -105,7 +105,7 @@ def _stored_session_of_other_polars(tmp_path, monkeypatch):
     _template(recipes)
     manager = SessionManager(tmp_path / "user")
     _as(monkeypatch, polars="0.9.0")
-    view = DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager))
+    view = DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager))
     register = manager.ensure_register(DEMO, files_now(view, DEMO), copy=view.recipe_run(DEMO))
     manager.write_t3_ghost(register["session_id"], [a_step()], {})
     _as(monkeypatch)          # this app runs polars 1.2.3
@@ -114,7 +114,7 @@ def _stored_session_of_other_polars(tmp_path, monkeypatch):
 
 def test_a_stored_session_of_another_version_is_not_opened_by_the_view(tmp_path, monkeypatch):
     recipes, manager, register = _stored_session_of_other_polars(tmp_path, monkeypatch)
-    view = DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager))
+    view = DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager))
     with pytest.raises(rc.SessionOtherVersion) as raised:
         view.recipe_run(DEMO)          # MUTATION W8b fails here
     assert "polars version 0.9.0 (session) against 1.2.3 (this app)" in str(raised.value) and "was not opened" in str(raised.value)
@@ -132,7 +132,7 @@ def test_a_stored_session_with_no_recorded_versions_is_not_opened_by_the_view(tm
         doc = json.loads(save.read_text())
         doc.pop("versions", None)
         save.write_text(json.dumps(doc))
-    view = DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager))
+    view = DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager))
     with pytest.raises(rc.SessionOtherVersion, match="before the app recorded the software versions"):
         view.recipe_run(DEMO)
 
@@ -140,7 +140,7 @@ def test_a_stored_session_with_no_recorded_versions_is_not_opened_by_the_view(tm
 def test_the_same_session_is_opened_when_the_software_is_the_same_or_only_the_commit_differs(tmp_path, monkeypatch):
     recipes, manager, register = _stored_session_of_other_polars(tmp_path, monkeypatch)
     _as(monkeypatch, polars="0.9.0", git_commit="9999999")          # the software the session was made with, another commit
-    view = DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager))
+    view = DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager))
     assert view.recipe_run(DEMO).session_id == register["session_id"]
 
 

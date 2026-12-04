@@ -55,7 +55,7 @@ def build(recipes_dir: Path, plots=("virulence_bar",), tables=()):
     with contextlib.redirect_stdout(io.StringIO()):
         work = recipes_dir.parent / "built"
         work.mkdir(exist_ok=True)
-        o = DataOrchestrator(recipes_dir, ROOT / "testing" / "data")
+        o = DataOrchestrator(recipes_dir)
         keys = o.compute_data_analysis_recipe_keys(RID)
         for p in plots:
             out[p] = o.materialize_tier3(RID, p, work, keys=keys).collect()

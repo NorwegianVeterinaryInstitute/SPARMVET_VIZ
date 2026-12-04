@@ -80,7 +80,7 @@ def _template(folder: Path) -> Path:
 def _view(world, manager: SessionManager | None = None) -> DataOrchestrator:
     """A view of HOME as `server.py` makes it: the opener of the session's copy and an intake folder of its own."""
     manager = manager or world.manager
-    return DataOrchestrator(world.recipes, RAW, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
+    return DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
 
 
 def _sync(view: DataOrchestrator, manager: SessionManager) -> dict:
@@ -215,7 +215,7 @@ def test_the_zip_of_a_session_holds_its_template_copy_and_data_and_restores_in_a
     assert held[TABLE].path.read_bytes() == up.read_bytes() and held[TABLE].path.is_relative_to(folder)
     run = empty.run_of_session(restored)
     assert run.path == folder / f"{DEMO}.yaml" and "!include" not in run.path.read_text(encoding="utf-8")
-    other_view = DataOrchestrator(tmp_path / "no_templates", RAW, intake_dir=empty.new_intake_dir())
+    other_view = DataOrchestrator(tmp_path / "no_templates", intake_dir=empty.new_intake_dir())
     other_view.set_session_files(DEMO, held)
     other_view.set_recipe_run(DEMO, run)
     with contextlib.redirect_stdout(io.StringIO()):

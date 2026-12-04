@@ -88,7 +88,7 @@ def _passes(_path: str) -> list:
 
 
 def _view(recipes: Path, manager: SessionManager) -> DataOrchestrator:
-    return DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
+    return DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
 
 
 def _sync(view: DataOrchestrator, manager: SessionManager) -> dict:

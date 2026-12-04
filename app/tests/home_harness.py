@@ -22,6 +22,7 @@ import app.handlers.home_theater as home_theater
 from app.modules.app_root import app_folder
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.listed_data import list_data
 from app.tests.test_tier3_reader import Tier3World
 
 DATA_T = "sample_id\tgroup\tscore\ns1\tA\t1\ns2\tA\t2\ns3\tB\t3\ns4\tB\t4\ns5\tB\t5\n"
@@ -36,7 +37,7 @@ class ViewWorld(Tier3World):
         super().__init__(root)
         (self.data_dir / "M.tsv").write_text(DATA_M)
         self.write_view_recipe()
-        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, self.data_dir)
+        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=self.data_dir)      # W5: the files are listed in the example-data file
 
     def write_view_recipe(self, extra_source: str = ""):
         from app.modules.cache_keys import clear_data_analysis_recipe_cache
@@ -99,6 +100,7 @@ analysis_groups:
           steps: {json.dumps([{"action": "modif_filter", "column": "score", "op": "ge", "value": 3, "na": "remove"},
                               {"action": "polars_drop", "columns": ["site"]}])}
 """)
+        list_data(self.data_analysis_recipes_dir / "tiny.yaml", base=self.data_dir)      # W5 (D-0967): the recipe names no data file
         clear_data_analysis_recipe_cache()
 
 

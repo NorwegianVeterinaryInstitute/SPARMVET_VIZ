@@ -29,6 +29,7 @@ def test_a_step_that_names_a_missing_ingredient_fails_and_is_not_skipped(tmp_pat
     monkeypatch.chdir(ROOT)
     bad = tmp_path / "bad_data_analysis_recipe.yaml"
     bad.write_text((ROOT / JOIN_PAIR).read_text().replace("right_ingredient: polars_join_right", "right_ingredient: nothing_like_it"))
+    (tmp_path / "bad_data_analysis_recipe.data.yaml").write_text((ROOT / JOIN_PAIR.replace(".yaml", ".data.yaml")).read_text())
     with pytest.raises(Exception, match="nothing_like_it"):
         debug_assembler.run_assembler_debug(str(bad), None, str(tmp_path / "o"))
 
@@ -38,11 +39,14 @@ def test_a_refused_validate_is_explained_in_plain_words_like_in_the_engine(tmp_p
     monkeypatch.chdir(ROOT)
     right = tmp_path / "right.tsv"
     right.write_text("id\tv\na\t10\na\t11\nb\t20\n")
+    (tmp_path / "left.tsv").write_text((ROOT / "libs/transformer/tests/data/polars_join_test.tsv").read_text())
     bad = tmp_path / "bad_data_analysis_recipe.yaml"
-    text = (ROOT / JOIN_PAIR).read_text().replace("libs/transformer/tests/data/polars_join_test_right.tsv", str(right))
-    bad.write_text(text.replace("        how: left\n", "        how: left\n        validate: m:1\n", 1))
+    bad.write_text((ROOT / JOIN_PAIR).read_text().replace("        how: left\n", "        how: left\n        validate: m:1\n", 1))
+    # the example-data file names the other right table (W5: the recipe names no data file); its paths are relative to the base given
+    (tmp_path / "bad_data_analysis_recipe.data.yaml").write_text(
+        "recipe_id: polars_join\ntables:\n  polars_join: {path: left.tsv}\n  polars_join_right: {path: right.tsv}\n")
     with pytest.raises(Exception, match=r"validate 'm:1' asks that the key \['id'\] appears at most once in the second table 'polars_join_right'") as caught:
-        debug_assembler.run_assembler_debug(str(bad), None, str(tmp_path / "o"))
+        debug_assembler.run_assembler_debug(str(bad), str(tmp_path), str(tmp_path / "o"))
     message = str(caught.value)
     assert "did not fulfill" not in message and "validate 'm:1'" in message and "'polars_join_right'" in message and "id=" in message
 

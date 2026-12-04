@@ -52,7 +52,7 @@ def raw_config():
 def stage(tmp_path_factory, raw_config):
     """build(collection) -> (tier1, tier2) as collected frames, through the real orchestrator."""
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "testing" / "data")
+    orchestrator = DataOrchestrator(RECIPES_DIR)
     keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
     anchors = tmp_path_factory.mktemp("anchors")
 

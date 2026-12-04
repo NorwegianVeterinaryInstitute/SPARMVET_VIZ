@@ -151,7 +151,7 @@ def run_recipe_alone(world, recipe, tmp_path):
     folder.mkdir()
     (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(folder, world.data)
+    orch = DataOrchestrator(folder)
     found = {}
     for table in TABLES:
         found[(table, "T1")] = orch.materialize_tier1(recipe["id"], table, tmp_path / "alone" / f"{table}.parquet").collect()

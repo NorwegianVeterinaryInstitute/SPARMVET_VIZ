@@ -62,8 +62,8 @@ def edges(elements):
 # ---------------------------------------------------------------- a recipe the graph cannot draw still opens ------------------------
 
 def two_tables():
-    a = minimal_schema("data/a.tsv", {"sample_id": "String", "v": "Float64"}, entity_key="sample_id", tier1=[dict(STEP)])
-    b = minimal_schema("data/b.tsv", {"sample_id": "String", "w": "Float64"}, tier1=[dict(STEP)])
+    a = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", tier1=[dict(STEP)], label='a')
+    b = minimal_schema({"sample_id": "String", "w": "Float64"}, tier1=[dict(STEP)], label='b')
     step = {"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}
     return minimal_recipe("r", schemas={"A": a, "B": b}, joins={"AB": minimal_join(["A", "B"], [step], tier2=[dict(STEP)])},
                           plots={"p": minimal_plot("AB", {"x": "sample_id"}), "q": minimal_plot("A", {"x": "sample_id"})})
@@ -140,7 +140,7 @@ def test_a_cycle_of_joins_is_drawn_without_looping_and_listed():
 
 def test_an_id_written_twice_leaves_out_the_second_and_the_map_is_still_drawn():
     raw = two_tables()
-    raw["additional_datasets_schemas"] = {"A": minimal_schema("data/other.tsv", {"sample_id": "String"})}
+    raw["additional_datasets_schemas"] = {"A": minimal_schema({"sample_id": "String"}, label='other')}
     structure = recipe_structure(raw)
     assert structure.graph is not None and [p.path for p in structure.left_out] == ["additional_datasets_schemas.A"]
     assert len(cy(raw)) > 0

@@ -40,7 +40,7 @@ def _write(tmp_path, kind):
 @pytest.mark.parametrize("kind", ["yaml_syntax", "missing_include"])
 def test_a_recipe_that_cannot_be_read_gives_the_not_created_file_not_a_crash(tmp_path, kind):
     _write(tmp_path, kind)
-    orchestrator = DataOrchestrator(data_analysis_recipes_dir=tmp_path, raw_data_dir=REPO / "testing" / "data")
+    orchestrator = DataOrchestrator(data_analysis_recipes_dir=tmp_path)
     with pytest.raises((ValueError, FileNotFoundError)) as raised:   # what the download used to die of
         orchestrator.compute_data_analysis_recipe_keys("broken")
     notes = Notes()

@@ -108,7 +108,7 @@ class World:
         self.u.write_text(U_OWN)
         self.m.write_text(M_OWN)
         (self.recipes / "tiny.yaml").write_text(RECIPE.format(t_path=self.t, u_path=self.u, m_path=self.m))
-        self.orch = DataOrchestrator(self.recipes, self.raw)
+        self.orch = DataOrchestrator(self.recipes)
         self.manager = SessionManager(root / "user")
         self.store = self.manager.new_intake_dir()      # W4a: the intake folder of the view, where an Apply keeps its copies (the name `store` kept for the tests)
         self.orch.intake_dir = self.store

@@ -51,7 +51,7 @@ def quiet(function, *args, **kwargs):
 
 
 def demo():
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     raw = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml").raw
     return orchestrator, raw
 
@@ -202,7 +202,7 @@ def test_the_qa_amr_plot_table_has_42_entities_and_4_of_them_at_zero(tmp_path):
 
 
 def test_the_data_check_returns_the_ids_as_warnings_and_never_as_a_problem():
-    check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", ROOT, "data_analysis_recipe_paths", None)
+    check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", None)
     assert check.problems == [] and check.ids_error is None
     assert check.ids is not None and [t.table for t in check.ids.tables if t.added] == ["ResFinder", "PlasmidFinder"]
     assert any("ResFinder" in line and "4 line(s) were added" in line for line in report_lines(check.ids))
@@ -210,8 +210,8 @@ def test_the_data_check_returns_the_ids_as_warnings_and_never_as_a_problem():
 
 
 def test_the_plain_data_check_does_not_make_the_checks_of_the_ids():
-    assert quiet(validate_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", ROOT) == []
-    check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", ROOT, "data_analysis_recipe_paths", None, False)
+    assert quiet(validate_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml") == []
+    check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", None, False)
     assert check.ids is None and check.problems == []
 
 
@@ -221,7 +221,7 @@ SHIPPED = sorted(p.stem for p in PIPELINES.glob("*.yaml") if not p.name.endswith
 @pytest.mark.parametrize("recipe_id", SHIPPED)
 def test_check_3_passes_on_every_shipped_recipe_and_nothing_is_a_problem(recipe_id):
     """After the completion every table that takes part holds the same ids: a difference is a bug of the app (D-0590)."""
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     raw = load_data_analysis_recipe(PIPELINES / f"{recipe_id}.yaml").raw
     report = quiet(orchestrator.id_report, recipe_id, raw)
     if report is not None:
@@ -231,7 +231,7 @@ def test_check_3_passes_on_every_shipped_recipe_and_nothing_is_a_problem(recipe_
 def test_the_demo_has_no_line_without_an_id_and_the_completion_adds_the_other_ids_to_resfinder_and_plasmidfinder():
     """The three lines with no usable id were removed from the shipped metadata file (D-0624): its report lists none; the behaviour itself is tested on a small file below.
     The demo recipe has 42 ids; ResFinder lacks 4 of them and PlasmidFinder 1, so the app adds those lines (it was the 12 lines of MLST in the dropped recipe `demo_abromics`)."""
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     raw = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml").raw
     report = quiet(orchestrator.id_report, DEMO, raw)
     by = {t.table: t for t in report.tables}
@@ -246,12 +246,12 @@ def test_an_empty_a_dash_and_two_quote_marks_in_the_id_column_are_three_lines_wi
     data.mkdir()
     (data / "meta.tsv").write_text("sample_id\tv\ns1\t1\n\t2\n-\t3\ns2\t4\n\"\"\t5\n")
     (data / "A.tsv").write_text("sample_id\tv\ns1\t1\n")
-    meta = minimal_schema(str(data / "meta.tsv"), {"sample_id": "String", "v": "Float64"}, entity_key="sample_id", table_id="metadata_schema")
+    meta = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", table_id="metadata_schema", label=Path(str(data / "meta.tsv")).stem)
     meta["input_fields"]["sample_id"]["null_values"] = ["", "-"]
-    recipe = minimal_recipe("w", schemas={"A": minimal_schema(str(data / "A.tsv"), {"sample_id": "String", "v": "Float64"}, entity_key="sample_id")})
+    recipe = minimal_recipe("w", schemas={"A": minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label=Path(str(data / "A.tsv")).stem)})
     recipe["metadata_schema"] = meta
-    write_recipe(tmp_path / "w.yaml", recipe)
-    orchestrator = DataOrchestrator(tmp_path, tmp_path)
+    write_recipe(tmp_path / "w.yaml", recipe, data={"A": "A.tsv", "metadata_schema": "meta.tsv"})
+    orchestrator = DataOrchestrator(tmp_path, example_base=data)
     report = quiet(orchestrator.id_report, "w", recipe)
     by = {t.table: t for t in report.tables}
     assert by["metadata_schema"].no_id_lines == 3 and by["metadata_schema"].no_id_line_numbers == (2, 3, 5)
@@ -267,19 +267,22 @@ def world(tmp_path, tables, metadata=None, additional=None, blocks=True):
 
     def table(name, ids, entity=True, meta=False):
         (data / f"{name}.tsv").write_text("sample_id\tv\n" + "".join(f"{i if i is not None else ''}\t{k}\n" for k, i in enumerate(ids)))
-        out = minimal_schema(str(data / f"{name}.tsv"), {"sample_id": "String", "v": "Float64"}, entity_key="sample_id" if entity else None, table_id="metadata_schema" if meta else None)
+        out = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id" if entity else None, table_id="metadata_schema" if meta else None, label=Path(str(data / f"{name}.tsv")).stem)
         if not blocks:
             out.pop("completion", None)
         return out
 
     schemas = {name: table(name, ids) for name, ids in tables.items()}
+    files = {name: f"{name}.tsv" for name in tables}
     recipe = minimal_recipe("w", schemas=schemas)
     if metadata is not None:
         recipe["metadata_schema"] = table("meta", metadata, meta=True)
+        files["metadata_schema"] = "meta.tsv"
     if additional is not None:
         recipe["additional_datasets_schemas"] = {"L": table("L", additional, entity=False)}
-    write_recipe(tmp_path / "w.yaml", recipe)
-    return DataOrchestrator(tmp_path, tmp_path), recipe
+        files["L"] = "L.tsv"
+    write_recipe(tmp_path / "w.yaml", recipe, data=files)      # W5 (D-0967): the files are listed in the example-data file, the recipe names none
+    return DataOrchestrator(tmp_path, example_base=data), recipe
 
 
 def table_of(orchestrator, recipe, name):
@@ -330,9 +333,9 @@ def test_a_recipe_with_no_entity_id_is_read_as_before_and_has_no_report(tmp_path
     data = tmp_path / "d"
     data.mkdir()
     (data / "t.tsv").write_text("x\n1\n")
-    recipe = minimal_recipe("w", schemas={"T": minimal_schema(str(data / "t.tsv"), {"x": "Int64"})}, plots={})
-    write_recipe(tmp_path / "w.yaml", recipe)
-    orchestrator = DataOrchestrator(tmp_path, tmp_path)
+    recipe = minimal_recipe("w", schemas={"T": minimal_schema({"x": "Int64"}, label=Path(str(data / "t.tsv")).stem)}, plots={})
+    write_recipe(tmp_path / "w.yaml", recipe, data={"T": "t.tsv"})
+    orchestrator = DataOrchestrator(tmp_path, example_base=data)
     assert quiet(orchestrator.id_report, "w", recipe) is None
     assert quiet(orchestrator._read_source, "T", recipe["data_schemas"]["T"], "w", recipe)[0].collect().columns == ["x"]
 

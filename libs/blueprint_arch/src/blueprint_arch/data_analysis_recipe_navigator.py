@@ -76,6 +76,7 @@ from typing import Any, Optional
 
 import yaml
 
+from utils.example_data import example_data_file_of, with_table_added
 from utils.recipe_graph import GraphProblem, RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import load_recipe
 from utils.recipe_tiers import METADATA_SCHEMA, SCHEMA_SECTIONS
@@ -707,7 +708,7 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
           "type":      str,   # "data_source" | "wrangling" | "join" | "plot_spec"
           "schema_id": str,   # ingredient / join / plot id
           "label":     str,   # human-readable label from data analysis recipe, else schema_id
-          "rel":       str,   # include rel_path or source file path (empty if N/A)
+          "rel":       str,   # include rel_path (empty if N/A; always empty for a data source: the recipe names no data file, D-0967)
         }
 
     Returns [] if plot_id is not found in any analysis_group.
@@ -793,21 +794,6 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
             return f"{sid} / wrangling (tier 1; tier 2 only where {sid} is plotted directly)"
         return f"{sid} / wrangling"
 
-    def _source_path_for(sid: str) -> str:
-        for section in ("data_schemas", "additional_datasets_schemas"):
-            block = (tree.get(section) or {}).get(sid)
-            if isinstance(block, dict):
-                src = block.get("source") or {}
-                if isinstance(src, dict):
-                    return src.get("path") or ""
-        if sid == "metadata_schema":
-            meta = tree.get("metadata_schema")
-            if isinstance(meta, dict):
-                src = meta.get("source") or {}
-                if isinstance(src, dict):
-                    return src.get("path") or ""
-        return ""
-
     def _tier1_node(sid: str, role: str):
         """The node of the tier 1 of a table (role "wrangling") or a join (role "join"): its include file, else the id
         (written inline). Never the node of the tier 2: a join reads the tier 1 of its ingredients."""
@@ -822,8 +808,7 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
         if structure.graph.node(f"T1:{target_dataset}").collection_kind == "join":
             join_rel = _tier1_node(target_dataset, "join")
             for ing_id in structure.ingredients(target_dataset):
-                steps.append(_step("data_source", ing_id, ing_id,
-                                   _source_path_for(ing_id)))
+                steps.append(_step("data_source", ing_id, ing_id))      # W5: a recipe names no data file (D-0967), so a data source has no rel
                 wrn_rel = _tier1_node(ing_id, "wrangling")
                 if wrn_rel:
                     steps.append(_step("wrangling", ing_id,
@@ -832,8 +817,7 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
 
         else:
             # Direct data schema, no assembly layer: its wrangling node holds its T1 and its T2 (issue #77)
-            steps.append(_step("data_source", target_dataset, target_dataset,
-                               _source_path_for(target_dataset)))
+            steps.append(_step("data_source", target_dataset, target_dataset))
             wrn_rel = _tier1_node(target_dataset, "wrangling")
             if wrn_rel:
                 steps.append(_step("wrangling", target_dataset,
@@ -1051,7 +1035,7 @@ def generate_branch_plan(
         if new_master is None:
             return _branch_error(f"Could not locate '{section}:' in the data analysis recipe.")
 
-        return {
+        plan = {
             "ok": True, "error": "",
             "summary": (f"Branched {schema_id} -> {new_id}: shares source + "
                         "input_fields; new empty tier 1."),
@@ -1061,6 +1045,20 @@ def generate_branch_plan(
                  "content": _EMPTY_TIER},
             ],
         }
+        # W5 (D-0967): the recipe names no data file; the template's example-data file (`<id>.data.yaml`, D-1022) lists the file of each table. The branch reads
+        # the same file as its base, so the plan lists it there too (PROVISIONAL, the builder's reading). A file that does not list the base is left as it is.
+        listing = example_data_file_of(mp)
+        if listing.is_file():
+            try:
+                listing_text = listing.read_text(encoding="utf-8")
+                base_entry = ((yaml.safe_load(listing_text) or {}).get("tables") or {}).get(schema_id)
+                if isinstance(base_entry, dict) and base_entry.get("path"):
+                    plan["example_data"] = {"abs_path": str(listing), "content": with_table_added(
+                        listing_text, new_id, str(base_entry["path"]), comment=f"the same file as {schema_id} (a branch made in BLUEPRINT)")}
+                    plan["summary"] += f" Its data file is listed in {listing.name}."
+            except (OSError, ValueError, yaml.YAMLError) as exc:
+                return _branch_error(f"Cannot list the branch in the example-data file {listing.name}: {exc}")
+        return plan
 
     # ── join / assembly branch ──────────────────────────────────────────────
     if role == "join":

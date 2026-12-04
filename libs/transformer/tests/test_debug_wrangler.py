@@ -34,5 +34,7 @@ def test_a_failing_step_fails_the_runner(tmp_path, monkeypatch):
     monkeypatch.chdir(ROOT)
     bad = tmp_path / "bad_data_analysis_recipe.yaml"
     bad.write_text((ROOT / PAIR).read_text().replace("columns: [n]", "columns: [no_such_column]"))
+    # its example-data file (W5: the recipe names no data file, D-0967): the same listing as the pair's, paths relative to the project root
+    (tmp_path / "bad_data_analysis_recipe.data.yaml").write_text((ROOT / PAIR.replace(".yaml", ".data.yaml")).read_text())
     with pytest.raises(pl.exceptions.ColumnNotFoundError):
         debug_wrangler.main(["--data-analysis-recipe", str(bad), "--output", str(tmp_path / "o.tsv")])

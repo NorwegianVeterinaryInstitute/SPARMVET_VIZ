@@ -16,13 +16,13 @@ import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
+from ingestion.ingestor import ingest
 from app.tests.test_cache_chain import FILTER_A, World, bump
 from utils.errors import DataAnalysisRecipeError, IngestionError
 from utils.recipe_graph import RecipeGraphError, build_graph, source_tables_of_plot, source_tables_of_table
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES = ROOT / "testing" / "recipes"
-RAW = ROOT / "testing" / "data"
 
 
 @pytest.fixture(autouse=True)
@@ -59,7 +59,7 @@ def test_the_pinned_shipped_recipes_are_exactly_the_recipes_of_the_folder_that_l
 
 @pytest.mark.parametrize("recipe_id", _shipped())
 def test_every_plot_of_a_shipped_recipe_has_readable_source_tables_equal_to_the_ingestion(recipe_id):
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES, example_base=ROOT)
     with contextlib.redirect_stdout(io.StringIO()):
         raw = load_data_analysis_recipe(RECIPES / f"{recipe_id}.yaml").raw
         graph = build_graph(raw)
@@ -71,8 +71,7 @@ def test_every_plot_of_a_shipped_recipe_has_readable_source_tables_equal_to_the_
             for table in listed:
                 got = orch.read_source(recipe_id, table).collect()
                 located = orch.locate_dataset_file(recipe_id, table, schemas[table])
-                ds = {**schemas[table], "source": {"type": "local_parquet" if located.suffix == ".parquet" else "local_tsv", "path": str(located)}}
-                expected = orch.ingestor.ingest(table, ds)[0].collect()
+                expected = ingest(located, table, schemas[table]).collect()
                 assert got.columns == expected.columns and got.dtypes == expected.dtypes
                 assert got.equals(expected)
 
@@ -197,7 +196,7 @@ def test_reading_source_writes_no_file_and_changes_no_key(tmp_path):
 
 
 def test_reading_the_shipped_sources_leaves_the_keys_of_the_recipes_as_they_were():
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES, example_base=ROOT)
     for recipe_id in _shipped():
         with contextlib.redirect_stdout(io.StringIO()):
             before = orch.compute_data_analysis_recipe_keys(recipe_id)
@@ -237,13 +236,12 @@ def _audit_copy(world, *steps):
     return audit, loaded_from_resolved(original, audit.recipe)
 
 
-def test_a_pinned_recipe_with_another_source_path_gives_the_table_of_the_pinned_text(tmp_path):
+def test_a_pinned_recipe_with_other_declarations_gives_the_table_of_the_pinned_text_from_the_same_file(tmp_path):
+    """W5 (D-0967): a recipe names no data file, so a pinned text changes how the file is read, never which file is read."""
     world = World(tmp_path)
-    other = tmp_path / "other.tsv"
-    other.write_text("sample_id\tgroup\nz1\tB\n")
-    pinned = _pinned(world, lambda raw: raw["data_schemas"]["T"]["source"].update(path=str(other)))
-    assert world.orch.read_source("tiny", "T", loaded=pinned).collect().rows() == [("z1", "B")]
-    assert world.orch.read_source("tiny", "T").collect().height == 3   # the file on disk is unchanged
+    pinned = _pinned(world, lambda raw: raw["data_schemas"]["T"].update(null_values=["A"]))
+    assert world.orch.read_source("tiny", "T", loaded=pinned).collect()["group"].to_list() == [None, None, "B"]
+    assert world.orch.read_source("tiny", "T").collect()["group"].to_list() == ["A", "A", "B"]   # the recipe on disk is unchanged
 
 
 def test_a_pinned_recipe_can_hold_a_table_the_file_on_disk_does_not_have(tmp_path):
@@ -252,7 +250,10 @@ def test_a_pinned_recipe_can_hold_a_table_the_file_on_disk_does_not_have(tmp_pat
     extra.write_text("sample_id\tgroup\nq1\tA\n")
 
     def add(raw):
-        raw["data_schemas"]["X"] = {**raw["data_schemas"]["T"], "source": {"type": "local_tsv", "path": str(extra)}}
+        raw["data_schemas"]["X"] = dict(raw["data_schemas"]["T"])
+    # the example-data file names the file of X (W5: the recipe names none, D-0967)
+    world.orch.example_base = world.data_dir.parent
+    (world.data_analysis_recipes_dir / "tiny.data.yaml").write_text(f"recipe_id: tiny\ntables:\n  T: {{path: data/T.tsv}}\n  X: {{path: {extra.relative_to(world.data_dir.parent).as_posix()}}}\n")
     pinned = _pinned(world, add)
     assert world.orch.read_source("tiny", "X", loaded=pinned).collect().rows() == [("q1", "A")]
     with pytest.raises(DataAnalysisRecipeError, match="No source table 'X'"):
@@ -279,31 +280,19 @@ def test_a_table_not_in_the_import_folder_fails_and_raw_data_is_never_read(tmp_p
     world = World(tmp_path)
     imports = tmp_path / "imports"
     (imports / "tiny" / "data").mkdir(parents=True)
-    orch = DataOrchestrator(world.data_analysis_recipes_dir, world.data_dir, imports_dir=imports)
-    assert world.data_file.exists()   # raw_data and the recipe path HOLD a file for T
+    orch = DataOrchestrator(world.data_analysis_recipes_dir, example_base=world.data_dir, imports_dir=imports)
+    assert world.data_file.exists()   # the example-data file names a file for T that exists
     with pytest.raises(IngestionError, match="has no file in the data folder of the import of 'tiny'") as caught:
         orch.read_source("tiny", "T")
     assert "Source table 'T' could not be read" in str(caught.value)
     (imports / "tiny" / "data" / "T.tsv").write_text("sample_id\tgroup\nonly\tA\n")
-    assert orch.read_source("tiny", "T").collect().rows() == [("only", "A")]   # now the import's file, not raw_data's
-
-
-def test_by_dataset_id_finds_the_file_by_the_table_id_and_ignores_the_recipe_path(tmp_path):
-    world = World(tmp_path)
-    raw_data = tmp_path / "delivered"
-    raw_data.mkdir()
-    (raw_data / "T.tsv").write_text("sample_id\tgroup\nd1\tB\n")
-    orch = DataOrchestrator(world.data_analysis_recipes_dir, raw_data, data_lookup="by_dataset_id")
-    assert orch.read_source("tiny", "T").collect().rows() == [("d1", "B")]
-    (raw_data / "T.tsv").unlink()
-    with pytest.raises(IngestionError, match="Source table 'T' could not be read"):
-        orch.read_source("tiny", "T")   # the recipe's own path (which exists) is not used
+    assert orch.read_source("tiny", "T").collect().rows() == [("only", "A")]   # now the import's file, not the example data's
 
 
 # -- the source tables of a plot: the graph ------------------------------------------------------
 
 def _schema(cols):
-    return {"source": {"type": "local_tsv", "path": "x.tsv"}, "input_fields": {c: {"type": "String"} for c in cols}, "tier1": {"steps": []}}
+    return {"source": {"type": "local_tsv"}, "input_fields": {c: {"type": "String"} for c in cols}, "tier1": {"steps": []}}
 
 
 def _plot(target):

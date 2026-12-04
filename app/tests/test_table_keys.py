@@ -73,7 +73,7 @@ def field(label="Group"):
 
 def schema(*, steps=(), tier2=()):
     """A table of the shared recipe: it declares no entity id, so it takes part in no completion of the ids (that coupling of the keys is tested in test_id_completion_in_the_app.py)."""
-    return {"source": {"type": "local_tsv", "path": "/nowhere.tsv"}, "null_values": [], "strip": False,
+    return {"source": {"type": "local_tsv"}, "null_values": [], "strip": False,
             "input_fields": {"sample_id": {"original_name": "sample_id", "type": "Categorical", "ui_label": "Sample"},
                              "group": field()},
             "tier1": {"steps": list(steps)}, "tier2": {"steps": list(tier2)}}
@@ -231,10 +231,24 @@ def test_a_data_file_moves_the_key_of_the_tables_that_read_it_and_no_other():
     assert moved(t1_keys(raw), t1_keys(raw, {**FILES, "X": "x2"})) == {"X"}
 
 
-def test_a_source_table_with_no_file_is_part_of_the_key_and_the_key_moves_when_the_file_appears():
+def test_a_table_whose_source_has_no_file_has_no_key_and_no_key_holds_nofile():
+    """W5 (D-0970): every table has a file while the app runs; a table whose source has none yet has NO key (it waits, D-0764), asking it says why, and
+    the tables that do not read that source keep their keys. Before W5 the key held the part "NOFILE"."""
     raw = recipe()
+    parts, coarse = table_key_parts(raw)
     without = {"A": "a1", "X": "x1"}
-    assert moved(t1_keys(raw, without), t1_keys(raw)) == {"B", "J"}
+    with pytest.raises(cache_keys.TableWithoutFile, match="'B'"):
+        tier1_key(parts["B"], without)
+    loaded = mock.Mock(data_analysis_recipe_sha256="r", table_parts=parts, coarse_parts=coarse, raw=raw)
+    keys = data_analysis_recipe_keys(loaded, without)
+    assert set(keys.without_file) == {"B", "J"} and set(keys.tier1_keys) == set(parts) - {"B", "J"}
+    with pytest.raises(cache_keys.TableWithoutFile, match="B has no data file"):
+        keys.tier1_key_of("J")
+    with pytest.raises(cache_keys.TableWithoutFile):
+        keys.tier2_key_of("B")
+    assert keys.tier1_key_of("A") == t1_keys(raw)["A"]      # a table that does not read B keeps its key
+    every = list(keys.tier1_keys.values()) + list(keys.tier2_keys.values()) + list(keys.plot_keys.values()) + [keys.coarse_tier1_key]
+    assert not any("NOFILE" in k for k in every)
 
 
 def test_the_engine_and_cache_version_move_every_table_key(monkeypatch):
@@ -509,7 +523,7 @@ class Staged:
         for name in ("A", "B", "X"):
             self.write_data(name, "sample_id\tgroup\ns1\tA\ns2\tB\n")
         self.write_recipe()
-        self.orch = DataOrchestrator(self.recipes, self.data)
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data)      # W5: the files are listed in the example-data file
 
     def write_data(self, name: str, text: str) -> None:
         (self.data / f"{name}.tsv").write_text(text)
@@ -517,7 +531,8 @@ class Staged:
     def write_recipe(self, **changes) -> None:
         raw = recipe()
         for name in ("A", "B", "X"):
-            raw["data_schemas"][name]["source"] = {"type": "local_tsv", "path": str(self.data / f"{name}.tsv")}
+            raw["data_schemas"][name]["source"] = {"type": "local_tsv"}
+        (self.recipes / "staged.data.yaml").write_text("recipe_id: staged\ntables:\n" + "".join(f"  {n}: {{path: {n}.tsv}}\n" for n in ("A", "B", "X")))
         # the join of two tables with the same columns: keep the columns of the first by selecting them on each side is not needed,
         # the tables share `sample_id` (the key) and `group` (declared once per side): a shared non-key column is refused (J08),
         # so the second ingredient publishes only its key and one new column.

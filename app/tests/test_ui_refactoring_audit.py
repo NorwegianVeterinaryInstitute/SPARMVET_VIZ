@@ -18,7 +18,7 @@ class TestUIRefactoringAudit(unittest.TestCase):
         self.data_analysis_recipes_dir = Path("testing/recipes")
         self.raw_data_dir = Path("testing/data/1_test_data_ST22_dummy")
         self.orchestrator = DataOrchestrator(
-            self.data_analysis_recipes_dir, self.raw_data_dir)
+            self.data_analysis_recipes_dir)
         self.output_dir = Path("tmp/app_logic_audit")
         self.output_dir.mkdir(parents=True, exist_ok=True)
 

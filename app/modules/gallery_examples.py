@@ -21,10 +21,13 @@ If deleted: the examples are checked for structure only and the previews cannot 
 # @end_deps
 """
 import contextlib
+import os
 import io
 import shutil
 import tempfile
 from pathlib import Path
+
+import yaml
 from typing import Optional, Tuple, Union
 
 import polars as pl
@@ -68,17 +71,37 @@ def tell_inputs_changed(change) -> None:
     raise InputsChangedDuringBuild(inputs_changed_during_build_notice(change.text, "run the command again when the files are stable"))
 
 
-def _build(example_dir: Path, work_dir: Path, project_root: Path) -> Tuple[dict, str, pl.LazyFrame]:
+def stage_example(example_dir: Path, work_dir: Path) -> Tuple[Path, Path]:
+    """(the recipe file, the folder its data paths are relative to): the recipe of an example copied as `<example id>.yaml` into `work_dir` (the app finds a
+    recipe as <id>.yaml in its recipes folder; the id of an example is its folder name, GP04), with its example-data file next to it.
+
+    W5 (D-0967): a recipe names no data file. The data of a Gallery example is its bundle's own `example_data.tsv` (rules_gallery_standards.md section 1), so
+    the example-data file of the copy lists it for every table of the example (PROVISIONAL reading, the builder's: GP06 asked the same of every table's path
+    before W5). The path is relative to the project root (the folder the app runs from) when the bundle lies inside it, else to the bundle folder."""
+    from utils.example_data import example_data_file_of, example_data_text
+    from viz_gallery.example_recipe import DATA_FILE
+    example_id = Path(example_dir).name
+    work_dir.mkdir(parents=True, exist_ok=True)
+    recipe_path = work_dir / f"{example_id}.yaml"
+    shutil.copyfile(Path(example_dir) / RECIPE_FILE, recipe_path)
+    data = (Path(example_dir) / DATA_FILE).resolve()
+    here = Path(".").resolve()
+    base = here if data.is_relative_to(here) else data.parent
+    raw = yaml.safe_load(recipe_path.read_text(encoding="utf-8")) or {}
+    tables = [*(raw.get("data_schemas") or {}), *(raw.get("additional_datasets_schemas") or {}), *(["metadata_schema"] if raw.get("metadata_schema") else [])]
+    listed = os.path.relpath(data, base)
+    example_data_file_of(recipe_path).write_text(example_data_text(example_id, {table: listed for table in tables}), encoding="utf-8")
+    return recipe_path, base
+
+
+def _build(example_dir: Path, work_dir: Path) -> Tuple[dict, str, pl.LazyFrame]:
     """Load the example as the app loads a recipe and build the table its plot reads."""
     from app.modules.cache_keys import clear_data_analysis_recipe_cache
     from app.modules.orchestrator import DataOrchestrator, tier1_path_for
     from utils.config_loader import ConfigManager
 
     example_id = example_dir.name
-    work_dir.mkdir(parents=True, exist_ok=True)
-    # The app finds a recipe as <id>.yaml in its recipes folder; the id of an example is its folder name (GP04).
-    recipe_path = work_dir / f"{example_id}.yaml"
-    shutil.copyfile(example_dir / RECIPE_FILE, recipe_path)
+    recipe_path, base = stage_example(example_dir, work_dir)
     clear_data_analysis_recipe_cache()
     try:
         raw = ConfigManager(str(recipe_path)).raw_config
@@ -88,7 +111,7 @@ def _build(example_dir: Path, work_dir: Path, project_root: Path) -> Tuple[dict,
     if plot is None:
         raise ValueError(f"the example {example_id} does not hold exactly one plot")
     plot_id, entry = plot
-    orchestrator = DataOrchestrator(work_dir, project_root)
+    orchestrator = DataOrchestrator(work_dir, example_base=base)
     keys = orchestrator.compute_data_analysis_recipe_keys(example_id)
     target = entry["target_dataset"]
     orchestrator.materialize_tier1(example_id, target, tier1_path_for(work_dir, example_id, target), keys=keys, on_inputs_changed=tell_inputs_changed)
@@ -97,9 +120,9 @@ def _build(example_dir: Path, work_dir: Path, project_root: Path) -> Tuple[dict,
 
 
 def example_table(example_dir: Union[str, Path], work_dir: Union[str, Path]) -> pl.DataFrame:
-    """The table the plot of an example reads, built by the app's path (the source path is relative to the current folder)."""
+    """The table the plot of an example reads, built by the app's path (its data is the bundle's own example_data.tsv)."""
     with contextlib.redirect_stdout(io.StringIO()):
-        return _build(Path(example_dir), Path(work_dir), Path("."))[2].collect()
+        return _build(Path(example_dir), Path(work_dir))[2].collect()
 
 
 def example_sample(example_dir: Union[str, Path]) -> pl.DataFrame:
@@ -116,7 +139,7 @@ def render_example(example_dir: Union[str, Path], work_dir: Union[str, Path], ou
                    size: Optional[dict] = None) -> Path:
     """Draw the plot of an example by the app's path and save it as a PNG; returns `out_path`.
 
-    Run it from the project root: the data path of a recipe is relative to it. `work_dir` receives the copy of the
+    The data is the bundle's own example_data.tsv (W5: the recipe names no data file). `work_dir` receives the copy of the
     recipe and the stored tables; nothing is written into the example folder unless `out_path` is inside it.
     `size` is `{width, height, dpi}`; without it the picture has the standard size (`PREVIEW_SIZE`). Another size is
     only for comparing with a picture that was drawn at that size.
@@ -127,7 +150,7 @@ def render_example(example_dir: Union[str, Path], work_dir: Union[str, Path], ou
 
     out_path = Path(out_path)
     with contextlib.redirect_stdout(io.StringIO()):
-        raw, plot_id, table = _build(Path(example_dir), Path(work_dir), Path("."))
+        raw, plot_id, table = _build(Path(example_dir), Path(work_dir))
         plot = PlotEngines().render(table, raw, plot_id)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         plot.save(out_path, verbose=False, **(size or PREVIEW_SIZE))

@@ -60,9 +60,10 @@ def generate_data_analysis_recipe(data_path: str, output_path: str, mode: str = 
     if mode == "input_only":
         out_p.write_text(recipe_text(fields), encoding="utf-8")
     else:
-        table = minimal_schema(data_path, fields, label=out_p.stem.replace('_', ' ').capitalize(), null_values=[], strip=False)
+        table = minimal_schema(fields, label=out_p.stem.replace('_', ' ').capitalize(), null_values=[], strip=False)
+        # W5 (D-0967, D-1022): the recipe names no data file; its example-data file (`<stem>.data.yaml`) names the file it was scaffolded from
         write_recipe(out_p, minimal_recipe(out_p.stem, label=out_p.stem.replace('_', ' ').capitalize(),
-                                           schemas={out_p.stem: table}, plots={}))
+                                           schemas={out_p.stem: table}, plots={}), data={out_p.stem: data_path})
 
     print(f"Successfully generated a recipe format 1 ({mode} mode): {output_path}")
 

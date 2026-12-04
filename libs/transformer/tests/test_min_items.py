@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 import transformer.actions  # noqa: F401
-from ingestion.ingestor import DataIngestor
+from pair_data import pair_tables
 from transformer.actions.base import ACTION_SCHEMAS
 from transformer.data_assembler import DataAssembler
 from transformer.data_wrangler import DataWrangler
@@ -64,11 +64,11 @@ def _run_pair_with(action, name, value):
         if name in sides:
             step.pop(plain, None)
             step.setdefault(sides[1] if name == sides[0] else sides[0], step.get(name))
-    ingestor = DataIngestor(str(DATA))
+    tables = pair_tables(action, recipe)
     if joins:
-        ingredients = {n: ingestor.ingest(n, s)[0] for n, s in recipe["data_schemas"].items()}
+        ingredients = tables
         return DataAssembler(ingredients, recipe_id=action, join_id=next(iter(recipe["joins"]))).assemble(steps).collect(), ingredients[action].collect()
-    before = ingestor.ingest(action, recipe)[0].collect()
+    before = tables[action].collect()
     return DataWrangler().run(before.lazy(), steps).collect(), before
 
 

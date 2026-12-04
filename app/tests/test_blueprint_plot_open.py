@@ -185,7 +185,7 @@ def test_the_tap_of_a_demo_plot_opens_its_file_with_its_mapping_its_layers_and_i
 @pytest.fixture()
 def small_recipe(tmp_path):
     """samples with two plots: `inline` written in the recipe, `filed` as the whole entry in its own file."""
-    schema = minimal_schema("data/samples.tsv", {"sample_id": "String", "year": "Int64", "country": "String"},
+    schema = minimal_schema({"sample_id": "String", "year": "Int64", "country": "String"},
                             entity_key="sample_id", label="Samples")
     plots = {
         "inline": minimal_plot("samples", {"x": "year", "fill": "country"}, [{"name": "geom_bar", "params": {}}], label="Inline"),

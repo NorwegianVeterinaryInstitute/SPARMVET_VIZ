@@ -34,7 +34,7 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = json.loads((ROOT / "app" / "tests" / "golden" / "baseline.json").read_text(encoding="utf-8"))
-RECIPES, RAW = ROOT / BASELINE["recipes_dir"], ROOT / BASELINE["raw_data"]
+RECIPES = ROOT / BASELINE["recipes_dir"]      # W5: the data files are in the example-data files, relative to the project root
 DEMO = "1_test_data_ST22_dummy"
 META = recipe_tiers.METADATA_SCHEMA
 
@@ -42,7 +42,7 @@ META = recipe_tiers.METADATA_SCHEMA
 @pytest.fixture(scope="module")
 def world():
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES)
     loaded = load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml")
     graph = build_graph(loaded.raw)
     book = compose_plan_book(orch, DEMO, loaded, graph)

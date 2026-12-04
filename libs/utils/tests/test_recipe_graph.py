@@ -22,7 +22,7 @@ JOIN = {"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "le
 
 
 def schema(columns, tier1=None, tier2=None, **extra):
-    body = {"source": {"type": "local_tsv", "path": "x.tsv"}, "input_fields": {c: {"type": "String"} for c in columns},
+    body = {"source": {"type": "local_tsv"}, "input_fields": {c: {"type": "String"} for c in columns},
             "tier1": {"steps": list(tier1 or [])}, **extra}
     if tier2 is not None:
         body["tier2"] = {"steps": list(tier2)}
@@ -423,46 +423,57 @@ def _no_source(columns, **kw):
     return body
 
 
-def test_two_tables_with_the_same_tier1_definition_are_recognised_whatever_their_descriptions():
+SAME = {"A": "h1", "B": "h1", "C": "h1"}      # the content hash of the file each table reads (D-0969): A, B and C read one file
+
+
+def test_two_tables_with_the_same_tier1_definition_and_the_same_file_are_recognised_whatever_their_descriptions():
     one = schema(["id", "a"], tier1=[FILTER], label="One", description="first")
     two = schema(["id", "a"], tier1=[FILTER], label="Two", description="second")
     three = schema(["id", "a"], tier1=[SORT])
     graph = build_graph(recipe({"A": one, "B": two, "C": three}))
-    assert graph.same_t1_definition("A", "B") is True              # both name the same explicit source path
-    assert graph.same_t1_definition("A", "C") is False
+    assert graph.same_t1_definition("A", "B", SAME) is True        # the files they read have the same content (D-0969)
+    assert graph.same_t1_definition("A", "C", SAME) is False
     assert graph.same_t1_definition("A", "A") is True
 
 
-def test_two_tables_with_equal_text_and_no_source_are_not_the_same_definition():
-    # the engine finds such a file by the table id: two ids are two files
+def test_two_schema_ids_are_never_the_same_without_the_content_of_their_files(tmp_path):
+    """W5 (D-0969): whether two tables read the same file is told by the content (SHA-256) of the files the session reads, never by a path (a recipe names
+    none, D-0967). Without that mapping, or when one table has no file yet, two schema ids are never the same."""
+    graph = build_graph(recipe({"A": schema(["id", "a"]), "B": schema(["id", "a"])}))
+    assert graph.same_t1_definition("A", "B") is False
+    assert graph.same_t1_definition("A", "B", {"A": "h1"}) is False                 # B has no file yet
+    assert graph.same_t1_definition("A", "B", {"A": "h1", "B": "h2"}) is False     # other content
+    assert graph.same_t1_definition("A", "B", {"A": "h1", "B": "h1"}) is True      # the same content
+    assert graph.same_t1_definition("A", "A") is True
+
+
+def test_a_source_path_in_the_text_decides_nothing():
+    """A path written in a source (refused by the checker, S05) is not an identity: the content decides."""
+    one, two = schema(["id"]), schema(["id"])
+    one["source"] = {"type": "local_tsv", "path": "same.tsv"}
+    two["source"] = {"type": "local_tsv", "path": "same.tsv"}
+    graph = build_graph(recipe({"A": one, "B": two}))
+    assert graph.same_t1_definition("A", "B") is False
+    assert graph.same_t1_definition("A", "B", {"A": "h1", "B": "h1"}) is True
+
+
+def test_two_tables_with_equal_text_and_no_source_are_not_the_same_definition_without_their_files():
     graph = build_graph(recipe({"A": _no_source(["id", "a"]), "B": _no_source(["id", "a"])}))
     assert graph.same_t1_definition("A", "B") is False
     assert graph.same_t1_definition("A", "A") is True
 
 
-def test_a_source_without_a_path_is_not_an_explicit_source():
-    one, two = schema(["id"]), schema(["id"])
-    one["source"] = two["source"] = {"type": "local_tsv"}
-    assert build_graph(recipe({"A": one, "B": two})).same_t1_definition("A", "B") is False
-
-
-def test_two_tables_with_different_source_paths_are_not_the_same_definition():
-    one, two = schema(["id"]), schema(["id"])
-    two["source"] = {"type": "local_tsv", "path": "y.tsv"}
-    assert build_graph(recipe({"A": one, "B": two})).same_t1_definition("A", "B") is False
-
-
 def test_a_difference_in_null_values_alone_makes_two_tables_differ():
     one, two = schema(["id"], null_values=["NA"]), schema(["id"], null_values=["NA", "-"])
     graph = build_graph(recipe({"A": one, "B": two, "C": schema(["id"], null_values=["NA"])}))
-    assert graph.same_t1_definition("A", "B") is False
-    assert graph.same_t1_definition("A", "C") is True
+    assert graph.same_t1_definition("A", "B", SAME) is False
+    assert graph.same_t1_definition("A", "C", SAME) is True
 
 
 def test_a_join_and_a_schema_never_share_a_definition_and_the_tier2_list_is_not_part_of_it():
     raw = recipe({"A": schema(["id"], tier2=[SORT]), "B": schema(["id"])}, {"J": join(["A", "B"])})
     graph = build_graph(raw)
-    assert graph.same_t1_definition("A", "B") is True              # only the tier 2 differs: T1 is the same (same explicit path)
+    assert graph.same_t1_definition("A", "B", SAME) is True        # only the tier 2 differs: T1 is the same (the same file, by content)
     assert graph.same_t1_definition("A", "J") is False
 
 

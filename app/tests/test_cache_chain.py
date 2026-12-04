@@ -28,7 +28,7 @@ FILTER_B = {"action": "modif_filter", "column": "group", "op": "eq", "value": "B
 class World:
     """A tiny data analysis recipe: data file, data analysis recipe with two included files, and an orchestrator."""
 
-    def __init__(self, root: Path, data_lookup: str = "data_analysis_recipe_paths"):
+    def __init__(self, root: Path):
         self.root = root
         self.data_dir = root / "data"
         self.data_analysis_recipes_dir = root / "data_analysis_recipes"
@@ -38,7 +38,8 @@ class World:
         self.data_file = self.data_dir / "T.tsv"
         self.write_data("sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\n")
         self.write_data_analysis_recipe()
-        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, self.data_dir, data_lookup=data_lookup)
+        # W5: the recipe names no data file; its example-data file lists it, relative to the data folder (D-0967, D-1022)
+        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=self.data_dir)
 
     # -- things a test can change ------------------------------------------------------------
     def write_data(self, text: str) -> None:
@@ -46,7 +47,7 @@ class World:
         bump(self.data_file)
 
     def write_data_analysis_recipe(self, *, wrangling_tier1=(), steps_tier1=(), steps_tier2=(), plot_label="P",
-                       group_type="Categorical", select=None, source_path=None) -> None:
+                       group_type="Categorical", select=None) -> None:
         # the published columns are the last step of tier 1 (recipe format 1, DEC23)
         steps_tier1 = list(steps_tier1) + ([{"action": "polars_select", "exprs": list(select)}] if select else [])
         frag = self.data_analysis_recipes_dir / "tiny" / "wrangling"
@@ -62,7 +63,7 @@ data_engine: python-polars
 plot_engine: python-plotnine
 data_schemas:
   T:
-    source: {{type: local_tsv, path: {source_path or self.data_file}}}
+    source: {{type: local_tsv}}
     null_values: []
     strip: false
     completion: {{marker: not_in_original_data, meaning: no result for this entity}}
@@ -88,7 +89,9 @@ analysis_groups:
           - name: geom_bar
             params: {{}}
 """)
-        for f in (entry, frag / "T_tier1.yaml", frag / "C_tier1.yaml", frag / "C_tier2.yaml"):
+        listing = self.data_analysis_recipes_dir / "tiny.data.yaml"
+        listing.write_text(f"recipe_id: tiny\ntables:\n  T: {{path: {self.data_file.name}}}\n")
+        for f in (entry, listing, frag / "T_tier1.yaml", frag / "C_tier1.yaml", frag / "C_tier2.yaml"):
             bump(f)
 
     # -- what a session does ---------------------------------------------------------------
@@ -209,20 +212,3 @@ def test_the_select_step_gives_the_same_table_on_a_fresh_and_a_reused_anchor(tmp
     assert set(fresh[0].keys()) == {"sample_id"}
 
 
-# --- data location: data_lookup by_dataset_id (ADR-088 point 5) -----------------------------------------
-
-
-def test_with_data_lookup_by_dataset_id_the_data_hash_follows_the_delivered_data(tmp_path):
-    """Production: the data analysis recipe's source.path is only default data; raw_data/T.tsv is what counts."""
-    default_data = tmp_path / "default_data.tsv"
-    default_data.write_text("sample_id\tgroup\nx1\tA\n")
-    w = World(tmp_path / "w", data_lookup="by_dataset_id")
-    w.write_data_analysis_recipe(source_path=default_data)
-    before = w.orch.compute_data_analysis_recipe_keys("tiny").data_batch_hash
-
-    default_data.write_text("sample_id\tgroup\nx1\tA\nx2\tB\n")   # the default data changes
-    assert w.orch.compute_data_analysis_recipe_keys("tiny").data_batch_hash == before
-
-    w.write_data("sample_id\tgroup\ns1\tA\n")                        # the delivered data changes
-    assert w.orch.compute_data_analysis_recipe_keys("tiny").data_batch_hash != before
-    assert [r["sample_id"] for r in w.build()] == ["s1"]

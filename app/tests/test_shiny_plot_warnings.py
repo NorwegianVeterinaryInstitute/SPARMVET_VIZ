@@ -29,6 +29,7 @@ from playwright.sync_api import Page, expect
 
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _wait_shiny
+from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
@@ -49,8 +50,8 @@ def staged_app():
     """The app on a deployment of its own, with a recipe whose plot_defaults names a palette that does not exist."""
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "table.tsv").write_text("sample_id\tgroup\tvalue\n" + "".join(f"{a}\t{b}\t{c}\n" for a, b, c in ROWS), encoding="utf-8")
-    schema = minimal_schema("./tmpAI/browser_plot_warnings/table.tsv", {"sample_id": "String", "group": "String", "value": "Float64"},
-                            entity_key="sample_id")
+    schema = minimal_schema({"sample_id": "String", "group": "String", "value": "Float64"},
+                            entity_key="sample_id", label='table')
     schema["description"] = "One row per sample."
     plots = {PLOT: minimal_plot("table", {"x": "group", "fill": "group"}, [{"name": "geom_bar", "params": {}}], label=LABELS[PLOT])}
     for plot in plots.values():
@@ -64,6 +65,8 @@ def staged_app():
     recipes = WORK / "recipes"
     recipes.mkdir(exist_ok=True)
     (recipes / "staged.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
+    # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
+    (recipes / "staged.data.yaml").write_text(example_data_text("staged", {"table": "./tmpAI/browser_plot_warnings/table.tsv"}), encoding="utf-8")
     locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):

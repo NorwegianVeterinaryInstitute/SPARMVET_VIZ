@@ -120,14 +120,12 @@ class TestBuildPlotLineage:
                 )
                 assert steps[i + 1]["schema_id"] == step["schema_id"]
 
-    def test_data_source_steps_have_non_empty_rel(self):
-        """Source file paths are resolved from the data analysis recipe."""
+    def test_data_source_steps_name_no_data_file(self):
+        """W5 (D-0967): a recipe names no data file, so the lineage read from it gives a data source no file (its `rel` is empty); the files of a session
+        are recorded where it reads them, not in the recipe."""
         steps = build_plot_lineage(KNOWN_PLOT, DATA_ANALYSIS_RECIPE)
-        for step in steps:
-            if step["type"] == "data_source":
-                assert step["rel"], (
-                    f"data_source '{step['schema_id']}' has no source path"
-                )
+        sources = [step for step in steps if step["type"] == "data_source"]
+        assert sources and all(step["rel"] == "" for step in sources)
 
     def test_wrangling_rel_points_to_yaml(self):
         """Wrangling rel paths end in .yaml."""

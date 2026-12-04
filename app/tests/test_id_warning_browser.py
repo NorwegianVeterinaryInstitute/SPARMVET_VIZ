@@ -36,18 +36,21 @@ def tables_missing_entities() -> dict:
     import polars as pl
     repo = Path(__file__).resolve().parents[2]
     raw = g.shipped_recipe_raw()
+    # W5 (D-0967): the recipe names no data file; the demo's files are listed in its example-data file, relative to the project root
+    from utils.example_data import read_example_data
+    listed = read_example_data(repo / "testing" / "recipes" / f"{g.SOURCE}.data.yaml", g.SOURCE, None, base=repo).entries
 
-    def ids(schema) -> set:
+    def ids(name, schema) -> set:
         field = next(f for f in schema["input_fields"].values() if f.get("is_entity_id"))
-        frame = pl.read_csv(repo / schema["source"]["path"], separator="\t", infer_schema=False)
+        frame = pl.read_csv(listed[name].path, separator="\t", infer_schema=False)
         return {v.strip() for v in frame[field["original_name"]].to_list() if v is not None and v.strip()}
 
-    metadata = ids(raw["metadata_schema"])
+    metadata = ids("metadata_schema", raw["metadata_schema"])
     found = {}
     for name, schema in raw["data_schemas"].items():
         if not any(f.get("is_entity_id") for f in schema["input_fields"].values()):
             continue
-        missing = metadata - ids(schema)
+        missing = metadata - ids(name, schema)
         if missing:
             found[name] = len(missing)
     return found

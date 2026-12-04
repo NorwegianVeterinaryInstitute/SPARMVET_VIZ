@@ -42,7 +42,7 @@ def anchors(tmp_path_factory):
 def test_plot_renders(anchors, folder, data_analysis_recipe, plot_id, target):
     clear_data_analysis_recipe_cache()
     raw = ConfigManager(str(folder / f"{data_analysis_recipe}.yaml")).raw_config
-    orchestrator = DataOrchestrator(folder, ROOT / "testing" / "data")
+    orchestrator = DataOrchestrator(folder)
     # The data HOME and the export show: the table the plot reads (its Tier 2 plus the plot's own tier3 steps; equal to Tier 1 without tier2 or tier3 steps).
     # Read twice: the first call writes the file, the second reads it back, so a stored file that
     # cannot be read again fails here (found by the export download test, 2026-11-06).

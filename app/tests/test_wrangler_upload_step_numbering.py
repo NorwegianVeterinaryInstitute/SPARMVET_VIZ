@@ -23,8 +23,8 @@ STEPS = [
 
 
 def recipe() -> dict:
-    schemas = {"samples": minimal_schema("data/samples.tsv", {"sample_id": "String", "reads": "Int64"},
-                                         entity_key="sample_id", tier1=STEPS)}
+    schemas = {"samples": minimal_schema({"sample_id": "String", "reads": "Int64"},
+                                         entity_key="sample_id", tier1=STEPS, label='samples')}
     joins = {"C": minimal_join(["samples"], [{"action": action_names.SELECT, "exprs": ["sample_id"]}], label="S")}
     return minimal_recipe("tiny", schemas=schemas, joins=joins,
                           plots={"p": minimal_plot("C", {"x": "sample_id"}, label="P")})

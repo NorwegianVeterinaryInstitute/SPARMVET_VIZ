@@ -131,7 +131,7 @@ def test_every_reader_of_a_view_reads_the_sessions_copy(tmp_path):
     shutil.copy(root / "testing" / "recipes" / f"{demo}.yaml", recipes / f"{demo}.yaml")
     shutil.copytree(root / "testing" / "recipes" / demo, recipes / demo)
     clear_data_analysis_recipe_cache()
-    view = DataOrchestrator(recipes, root / "testing" / "data", copy_opener=rc.CopyOpener(SessionManager(tmp_path / "user")))
+    view = DataOrchestrator(recipes, copy_opener=rc.CopyOpener(SessionManager(tmp_path / "user")))
     path = view.recipe_file(demo)
     assert path != recipes / f"{demo}.yaml" and path == view.recipe_run(demo).path                    # MUTATION M11 fails here
     assert view.run_path(demo) == str(path)

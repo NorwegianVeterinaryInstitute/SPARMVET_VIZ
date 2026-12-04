@@ -161,6 +161,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("assets/scripts/create_import_test_files.py", _P, TABLE_LIBRARY, "a script that writes the Data Import test files with Polars"),
     ("assets/scripts/declare_missing_values.py", _P, TABLE_LIBRARY, "a script that reads the data with Polars to declare the missing-value texts"),
     ("assets/scripts/figshare_triple_integration.py", _P, TABLE_LIBRARY, "a script that reads and joins downloaded tables with Polars"),
+    ("assets/scripts/join_identity.py", _P, TABLE_LIBRARY, "builds the tables of every shipped recipe to compare them before and after a change of how data files are named"),
     ("assets/scripts/golden_baseline.py", _GP, TABLE_LIBRARY, "builds the tables and pictures of every shipped recipe for the baseline; sets the matplotlib backend"),
     ("assets/scripts/migrate_recipe_format.py", _P, TABLE_LIBRARY, "runs Polars on purpose to show that the migrated recipe gives the same table"),
     ("assets/scripts/recipe_pictures.py", _GP, TABLE_LIBRARY, "draws the plots of the recipes through the app path and stores the pictures; sets the matplotlib backend; it imports Polars but does not use it"),

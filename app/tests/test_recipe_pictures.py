@@ -69,7 +69,7 @@ info: {{ui_label: Tiny}}
 data_schemas:
   T:
     ui_label: T
-    source: {{type: local_tsv, path: data/T.tsv}}
+    source: {{type: local_tsv}}
     null_values: []
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
@@ -89,9 +89,11 @@ analysis_groups:
     ui_label: G
     plots:
 {body}""")
+        # W5: the recipe names no data file; its example-data file lists it, relative to the project folder (D-0967, D-1022)
+        (self.recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T:\n    path: data/T.tsv\n")
 
     def args(self, mode: str, folder: Path, *more) -> list:
-        return [mode, str(folder), "--recipe-dir", str(self.recipes), "--data-root", str(self.root / "data"),
+        return [mode, str(folder), "--recipe-dir", str(self.recipes), "--data-base", str(self.root),
                 "--palettes", str(self.root / "no_palettes.yaml"), *more]
 
     def write(self) -> int:

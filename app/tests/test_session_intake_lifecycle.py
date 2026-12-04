@@ -53,7 +53,7 @@ def _view(manager: SessionManager, tmp: Path) -> DataOrchestrator:
         import shutil
         shutil.copy(ROOT / "testing" / "recipes" / f"{DEMO}.yaml", templates / f"{DEMO}.yaml")
         shutil.copytree(ROOT / "testing" / "recipes" / DEMO, templates / DEMO)
-    return DataOrchestrator(templates, RAW, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
+    return DataOrchestrator(templates, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
 
 
 def _upload(view: DataOrchestrator, path: Path):

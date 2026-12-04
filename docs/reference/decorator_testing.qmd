@@ -45,8 +45,7 @@ spec_version: 1
 data_engine: python-polars
 plot_engine: python-plotnine
 source:
-  type: local_tsv
-  path: libs/transformer/tests/data/polars_new_action_test.tsv
+  type: local_tsv       # no path: the test file is listed in the example-data file (<recipe id>.data.yaml)
 null_values: ['']
 strip: false
 input_fields:

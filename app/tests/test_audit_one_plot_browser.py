@@ -51,7 +51,7 @@ AREA = ".spv-audit-plot-area"
 def tables(tmp_path_factory):
     """The tables the test looks at, from the engine's own reads (computed here, not typed in)."""
     from app.modules.orchestrator import DataOrchestrator
-    orch = DataOrchestrator(ROOT / "testing" / "recipes", ROOT / "testing" / "data")
+    orch = DataOrchestrator(ROOT / "testing" / "recipes")
     where = tmp_path_factory.mktemp("one_plot")
     return {"amr_heatmap": orch.materialize_tier3(RECIPE, "amr_heatmap", where).collect(),
             "mlst_bar": orch.materialize_tier3(RECIPE, "mlst_bar", where).collect(),

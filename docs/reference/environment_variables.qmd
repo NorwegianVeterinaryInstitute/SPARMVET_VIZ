@@ -22,7 +22,7 @@ All are read by `app/src/bootloader.py` at startup. The app prints which deploym
 | `SPARMVET_DEPLOYMENT` | No | Falls through 4-level chain | Galaxy XML, IRIDA container, Docker Compose, systemd | **Absolute path** to a deployment file. When set, skips all other resolution levels. Raises `FileNotFoundError` immediately if the path does not exist. |
 | `SPARMVET_APP_FEATURES` | Conditionally | `default_app_features` in deployment | Developer, Galaxy XML, Docker Compose | **Path to an app features config YAML file**, or legacy shortname. Controls which UI features are visible and enabled. See [App features path resolution](#app features coupling) below. |
 | `SPARMVET_DATA_ANALYSIS_RECIPE` | No | `default_data_analysis_recipe` in the deployment | Developer, tester, a launcher | The data analysis recipe that opens at startup, by **file name without `.yaml`** in the data analysis recipes location. Overrides the deployment default for one run. The app stops if the name is not found, and also if the app features hide the data analysis recipe selector and no data analysis recipe is named anywhere. When the selector is visible and no recipe is named (neither here nor in the deployment), HOME opens with no recipe chosen: the selector shows an empty choice "Choose a data analysis template" and nothing is built until the user chooses. A named recipe that has a bug (its structure check fails) is not opened: with the selector visible HOME opens on the empty choice and shows the error of the named recipe; with the selector hidden the app stops and says why and whom to contact. |
-| `SPARMVET_PIPELINE_DATA` | No | `pipeline_data` in the deployment | A pipeline launcher (Galaxy wrapper), a tester | The file a pipeline writes to hand its data to the app (W6; D-1007; PROVISIONAL name): `recipe_id` and, per table, the file. **Overrides the deployment setting `pipeline_data` for one run**; an empty value counts as not set. When set, HOME copies every listed file into the session with no question, all or none (a missing file is named and nothing is imported), and reads no recipe from its `source.path`. See [`pipeline_data`](#pipeline_data). |
+| `SPARMVET_PIPELINE_DATA` | No | `pipeline_data` in the deployment | A pipeline launcher (Galaxy wrapper), a tester | The file a pipeline writes to hand its data to the app (W6; D-1007; PROVISIONAL name): `recipe_id` and, per table, the file. **Overrides the deployment setting `pipeline_data` for one run**; an empty value counts as not set. When set, HOME copies every listed file into the session with no question, all or none (a missing file is named and nothing is imported), and reads nothing else (a recipe names no data file, W5). See [`pipeline_data`](#pipeline_data). |
 | `SPARMVET_CONNECTOR` | removed | none | none | **Removed** by ADR-091. The app stops at startup if it is set. The development fallback is `testing/deployments/local.yaml`; use `SPARMVET_DEPLOYMENT` for another deployment file. | <!-- audit:allow-old-word -->
 | `SPARMVET_IRIDA_TOKEN` | Only for IRIDA deployments | none — raises `AuthenticationError` if unset | IRIDA platform at container launch | OAuth2 bearer token for `IridaConnector`. **Never store in any file** — IRIDA injects this at runtime only. |
 
@@ -190,15 +190,11 @@ Every folder of the deployment (`project_root`, `locations`, `irida.local_cache`
 pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"
 ```
 
-The file a pipeline writes to hand its data to the app (W6; D-0974, D-0976, D-1007; PROVISIONAL name), in the form of a template's example-data file (`recipe_id`, per table `path` and an optional `comment`; the paths are relative to the project root, PROVISIONAL). `SPARMVET_PIPELINE_DATA` overrides it for one run. HOME copies every listed file into a session with no question, all or none; in such a deployment no recipe is read from its `source.path` or by table name. A value that is not a path, or this setting together with `data_lookup: by_dataset_id`, stops the app at start.
+The file a pipeline writes to hand its data to the app (W6; D-0974, D-0976, D-1007; PROVISIONAL name), in the form of a template's example-data file (`recipe_id`, per table `path` and an optional `comment`; the paths are relative to the project root, PROVISIONAL). `SPARMVET_PIPELINE_DATA` overrides it for one run. HOME copies every listed file into a session with no question, all or none (a recipe names no data file, W5). A value that is not a path stops the app at start.
 
-### `data_lookup`
+### `data_lookup` (removed)
 
-```yaml
-data_lookup: data_analysis_recipe_paths    # the default, when absent; by_dataset_id is no longer used by any shipped deployment (slice W5 removes it)
-```
-
-`by_dataset_id` found a table's file as `<table id>.tsv` in `raw_data`. Since W6 a pipeline hands its data with `pipeline_data` instead. Old wording: `.claude/outdated/docs/reference/environment_variables_data_lookup_2026-12-03.md`.
+Removed in slice W5 (D-0968): a deployment that still writes `data_lookup` does not start and is told to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file (`<template id>.data.yaml`, D-1022). Old wording: `.claude/outdated/docs/docs_w5_2026-12-04.md`.
 
 See `docs/workflows/connector.qmd` for the full connector lifecycle and per-deployment guidance.
 

@@ -137,7 +137,7 @@ def test_a_recipe_without_its_data_names_the_missing_file_and_opens_only_when_th
     data = data_dir / "A.tsv"
     recipes = tmp_path / "recipes"
     recipes.mkdir()
-    write_tiny(recipes, tiny_recipe("late_data", data_path="./" + os.path.relpath(data, REPO)))
+    write_tiny(recipes, tiny_recipe("late_data"), data_path="./" + os.path.relpath(data, REPO))
     dep, user = _deployment(tmp_path, str(recipes) + "/")
     try:
         with _App(dep, tmp_path) as app:
@@ -172,7 +172,7 @@ def test_a_wrong_file_is_reported_as_a_problem_of_the_file_and_the_recipe_stays_
     data.write_text("not_the_column\nx\n")
     recipes = tmp_path / "recipes"
     recipes.mkdir()
-    write_tiny(recipes, tiny_recipe("wrong_data", data_path="./" + os.path.relpath(data, REPO)))
+    write_tiny(recipes, tiny_recipe("wrong_data"), data_path="./" + os.path.relpath(data, REPO))
     dep, user = _deployment(tmp_path, str(recipes) + "/")
     try:
         with _App(dep, tmp_path) as app:

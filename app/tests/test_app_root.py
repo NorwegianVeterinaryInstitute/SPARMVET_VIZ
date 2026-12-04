@@ -127,14 +127,15 @@ def test_every_writer_writes_under_the_app_root(tmp_path):
     (data / "T.tsv").write_text("sample_id\tv\ns1\t1\ns2\t2\n")
     (recipes / "tiny.yaml").write_text(yaml.safe_dump({
         "id": "tiny", "data_engine": "python-polars", "info": {"ui_label": "T"},
-        "data_schemas": {"T": {"source": {"type": "tsv", "path": str(data / "T.tsv")},
+        "data_schemas": {"T": {"source": {"type": "local_tsv"},
                                "input_fields": {"sample_id": {"type": "String"}, "v": {"type": "Int64"}},
                                "null_values": [], "strip": True, "tier1": {"steps": []}}},
         "joins": {"C": {"ingredients": ["T"], "null_values": [], "strip": True, "tier1": {"steps": []}}},
         "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "target_dataset": "C", "mapping": {"x": "v"},
                                                                    "layers": [{"name": "geom_bar", "params": {}}]}}}}}))
+    (recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T: {path: T.tsv}\n")      # W5: the file is listed, never named by the recipe
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(recipes, data)
+    orch = DataOrchestrator(recipes, example_base=data)
     orch.materialize_tier1("tiny", "C", app_folder(user, "tables") / "C.parquet")
     SessionManager(user)                              # makes and probes its folder
     assert [p.name for p in user.iterdir()] == [APP_ROOT_NAME]

@@ -15,6 +15,7 @@ from playwright.sync_api import Page, expect
 
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
+from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
@@ -32,8 +33,7 @@ def range_app():
     WORK.mkdir(parents=True, exist_ok=True)
     rows = [("s1", "1.5", "2024", "", "a", "NA", "1"), ("s2", "5.5", "2024", "", "  ", "  ", "2.5"), ("s3", "3.5", "2024", "", " ", " ", "4"), ("s4", "", "2024", "", "b", "x", "10.5")]
     (WORK / "t.tsv").write_text("sample_id\tw\tk\tz\tt\tu\tm\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
-    schema = minimal_schema("./tmpAI/browser_range_empty/t.tsv",
-                            {"sample_id": "String", "w": "Float64", "k": "Int64", "z": "Float64", "t": "String", "u": "String", "m": "Float64"}, entity_key="sample_id", strip=True)
+    schema = minimal_schema({"sample_id": "String", "w": "Float64", "k": "Int64", "z": "Float64", "t": "String", "u": "String", "m": "Float64"}, entity_key="sample_id", strip=True, label='t')
     schema["description"] = "One row per sample."
     # `u` declares its own missing word; the table's words stay empty (the ingestion reads the field's own list first)
     schema["input_fields"]["u"]["null_values"] = ["NA"]
@@ -47,6 +47,8 @@ def range_app():
     recipes = WORK / "recipes"
     recipes.mkdir(exist_ok=True)
     (recipes / "rng.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
+    # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
+    (recipes / "rng.data.yaml").write_text(example_data_text("rng", {"t": "./tmpAI/browser_range_empty/t.tsv"}), encoding="utf-8")
     locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     Path(locations["user_data"]).mkdir(exist_ok=True)

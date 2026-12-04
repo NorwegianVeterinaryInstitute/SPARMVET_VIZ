@@ -57,7 +57,7 @@ def test_every_data_schema_builds(recipe_id):
     """Execute the tier-1 wrangling of every data schema, not only read its column names."""
     clear_data_analysis_recipe_cache()
     raw = _raw(recipe_id)
-    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "testing" / "data")
+    orchestrator = DataOrchestrator(RECIPES_DIR)
     schemas = []
     for section in ("data_schemas", "additional_datasets_schemas"):
         schemas += list((raw.get(section) or {}).items())
@@ -66,7 +66,7 @@ def test_every_data_schema_builds(recipe_id):
     failures = {}
     for dataset_id, spec in schemas:
         try:
-            orchestrator.prepare_ingredient(dataset_id, spec, recipe=raw).collect()
+            orchestrator.prepare_ingredient(dataset_id, spec, recipe_id=recipe_id, recipe=raw).collect()
         except Exception as exc:  # noqa: BLE001 - report every schema that fails, with its reason
             failures[dataset_id] = f"{type(exc).__name__}: {str(exc)[:120]}"
     assert not failures, f"{recipe_id}: data schemas that cannot be built: {failures}"

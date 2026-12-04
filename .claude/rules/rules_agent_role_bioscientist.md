@@ -390,7 +390,7 @@ Outputs:
 |---|---|---|
 | `ColumnNotFoundError` | Step references a column not yet in the frame | Check step ordering relative to the join that creates the column |
 | `SchemaError` on join | Join key dtype mismatch between ingredients | Add a `polars_cast` step before the join on the mismatched side |
-| `FileNotFoundError` | Source file path wrong | Check `source: path:` in `data_schemas` |
+| `FileNotFoundError` / "has no data file" | The file of a table is not listed or not there | Check the example-data file of the recipe (`<recipe id>.data.yaml`; a recipe names no data file, W5) |
 | Column missing from TSV output | Column not in the last `polars_select` | Add it to that `polars_select` |
 | Column in the last `polars_select` but missing from output | Column was never produced by the step list | Check wrangling/assembly step that should create it |
 | Row explosion (count >> expected) | Cartesian product on join | Verify join key uniqueness in both ingredients |

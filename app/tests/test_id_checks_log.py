@@ -38,7 +38,7 @@ def _fresh_cache():
 
 def demo_run(user_data, loud=False, **kw):
     kw.setdefault("session_id", SID)
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
     call = run_id_checks if loud else (lambda *a, **k: quiet(run_id_checks, *a, **k))   # `loud`: the console is what the test reads
@@ -87,9 +87,9 @@ def test_a_recipe_with_no_table_that_takes_part_has_no_report_and_no_log(tmp_pat
     data = tmp_path / "d"
     data.mkdir()
     (data / "t.tsv").write_text("x\n1\n")
-    recipe = minimal_recipe("w", schemas={"T": minimal_schema(str(data / "t.tsv"), {"x": "Int64"})})
-    write_recipe(tmp_path / "w.yaml", recipe)
-    orchestrator = DataOrchestrator(tmp_path, tmp_path)
+    recipe = minimal_recipe("w", schemas={"T": minimal_schema({"x": "Int64"}, label=Path(str(data / "t.tsv")).stem)})
+    write_recipe(tmp_path / "w.yaml", recipe, data={"T": "t.tsv"})
+    orchestrator = DataOrchestrator(tmp_path, example_base=data)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
     run = run_id_checks(orchestrator, "w", recipe, keys, tmp_path / "user", WHEN, session_id=SID)
     assert run.report is None and run.outcome is None and run.error is None and run.lines == ()

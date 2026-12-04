@@ -15,7 +15,7 @@ data_schemas:
     ui_label: Example data
     description: >-
       The data of this example: 15 rows and 3 columns (species, drug_class, resistance_rate).
-    source: {type: local_tsv, path: ./assets/gallery_data/bar_grouped/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

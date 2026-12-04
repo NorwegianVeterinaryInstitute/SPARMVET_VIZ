@@ -52,7 +52,7 @@ def raw_config():
 def stage(tmp_path_factory, raw_config):
     """build(collection) -> (tier1, tier2) as collected frames, through the real orchestrator."""
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "testing" / "data")
+    orchestrator = DataOrchestrator(RECIPES_DIR)
     keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
     anchors = tmp_path_factory.mktemp("anchors")
 
@@ -141,7 +141,7 @@ def test_fanout_exhibit_multiplies_rows_as_documented(stage, raw_config):
     in_file = set(res_raw["sample_id"].cast(pl.String).to_list())
     in_table = in_file | set(_tsv("test_metadata_*.tsv")["sample_id"].cast(pl.String).to_list())
     spec = raw_config["data_schemas"]["VirulenceFinder"]
-    with_stage = stage.orchestrator.prepare_ingredient("VirulenceFinder", spec, recipe=raw_config).collect()
+    with_stage = stage.orchestrator.prepare_ingredient("VirulenceFinder", spec, recipe_id=RECIPE_ID, recipe=raw_config).collect()
     vir = with_stage.group_by("sample_id").len().rename({"len": "n_vir"})
     both = (
         vir.with_columns(pl.col("sample_id").cast(pl.String))

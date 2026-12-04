@@ -2,7 +2,7 @@
 # @deps
 # provides: script:debug_wrangler
 # mirrors: app/modules/orchestrator.py (Tier 1 wrangling path)
-# consumes: libs/ingestion/src/ingestion/ingestor.py, libs/transformer/src/transformer/data_wrangler.py
+# consumes: libs/ingestion/src/ingestion/ingestor.py, libs/utils/src/utils/example_data.py, libs/transformer/src/transformer/data_wrangler.py
 # consumed_by: libs/transformer/tests/test_debug_wrangler.py
 # doc: .claude/rules/rules_data_engine.md#3
 # @end_deps
@@ -10,6 +10,8 @@
 
 The recipe is a standalone data schema (keys `source`, `null_values`, `strip`, `input_fields`, `tier1` at the top
 level, like the test pairs in libs/transformer/tests/data/) or a pipeline recipe whose `data_schemas` hold them.
+The recipe names no data file (W5, D-0967): the files are those its example-data file lists (`<file stem>.data.yaml`
+next to it, D-1022), relative to --base, unless --data names one.
 The data is read exactly as the app reads it (declared types, `null_values`, `strip`); nothing is cast or selected
 afterwards, because the recipe states what it wants as steps.
 
@@ -23,7 +25,8 @@ from pathlib import Path
 
 import yaml
 
-from ingestion.ingestor import DataIngestor
+from ingestion.ingestor import ingest
+from utils.example_data import example_data_file_of, read_example_data
 from transformer.data_wrangler import DataWrangler
 
 SCHEMA_GROUPS = ("data_schemas", "metadata_schema", "additional_datasets_schemas")
@@ -43,11 +46,9 @@ def dataset_blocks(recipe: dict, fallback_id: str) -> dict:
     return blocks
 
 
-def wrangle(dataset_id: str, schema: dict, tier: str, data_dir: str, data_override: str | None = None):
-    """Ingest one data schema and run its wrangling tier; return the collected DataFrame."""
-    if data_override:
-        schema = {**schema, "source": {"type": "local_tsv", "path": data_override}}
-    lf, _ = DataIngestor(data_dir).ingest(dataset_id, schema)
+def wrangle(dataset_id: str, schema: dict, tier: str, file):
+    """Ingest one data schema from `file` and run its wrangling tier; return the collected DataFrame."""
+    lf = ingest(Path(file), dataset_id, schema)
     steps = (DataWrangler.tier_steps(schema, "tier1") + DataWrangler.tier_steps(schema, "tier2")) if tier == "all" else DataWrangler.tier_steps(schema, tier)
     return (DataWrangler().run(lf, steps) if steps else lf).collect()
 
@@ -57,7 +58,7 @@ def main(argv=None) -> int:
     parser.add_argument("--data-analysis-recipe", required=True, help="Path to the YAML data analysis recipe.")
     parser.add_argument("--data", help="Read this TSV instead of the one the recipe names.")
     parser.add_argument("--output", required=True, help="TSV file to write (one dataset), or a folder (one file per dataset).")
-    parser.add_argument("--data-dir", default=".", help="Folder searched when a schema names no source (default: the current folder).")
+    parser.add_argument("--base", default=".", help="The folder the paths of the example-data file are relative to (default: the project root, the current folder).")
     parser.add_argument("--tier", choices=["tier1", "tier2", "all"], default="all", help="Wrangling tier to run (default: all).")
     args = parser.parse_args(argv)
 
@@ -67,9 +68,14 @@ def main(argv=None) -> int:
     if not blocks:
         print(f"No data schema found in {path}", file=sys.stderr)
         return 1
+    listing = read_example_data(example_data_file_of(path), str(recipe.get("id") or path.stem), None, base=args.base)
     out = Path(args.output)
     for dataset_id, schema in blocks.items():
-        df = wrangle(dataset_id, schema, args.tier, args.data_dir, args.data)
+        entry = listing.entries.get(dataset_id)
+        if not args.data and (entry is None or not entry.usable):
+            print(f"[{dataset_id}] no data file: {entry.problem if entry else 'the example-data file ' + listing.file.name + ' does not list it'}", file=sys.stderr)
+            return 1
+        df = wrangle(dataset_id, schema, args.tier, args.data or entry.path)
         target = out / f"{dataset_id}_debug.tsv" if (out.is_dir() or str(args.output).endswith("/")) else out
         target.parent.mkdir(parents=True, exist_ok=True)
         df.write_csv(target, separator="\t")

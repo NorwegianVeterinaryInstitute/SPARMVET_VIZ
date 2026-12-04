@@ -8,7 +8,8 @@ value would become missing, and a reader cannot see which texts mean "missing" i
 concerned must declare NA for the correct field for the correct table".
 
 What this script does, for every data schema of the recipes given:
-  1. reads the data file of the schema as text (after `strip`, if the schema strips) and finds, for every declared field,
+  1. reads the data file of the schema (the file the example-data file of the recipe lists, `<recipe>.data.yaml`; W5: a recipe names no data
+     file, D-0967) as text (after `strip`, if the schema strips) and finds, for every declared field,
      which of the schema's `null_values` texts really occur in its column;
   2. writes the field's own `null_values: [..]` (the override of one field, spec 7.4) with exactly those texts;
   3. sets the schema's `null_values` to `[]`.
@@ -32,7 +33,7 @@ from typing import Dict, List, Tuple
 import polars as pl
 import yaml
 
-from utils.example_data import is_example_data_file
+from utils.example_data import example_data_file_of, is_example_data_file, read_example_data
 
 SECTIONS = ("data_schemas", "additional_datasets_schemas")
 Edit = Tuple[int, int, str]
@@ -77,17 +78,19 @@ def survey(files: List[Path], root_dir: Path, report: List[str]):
     for path in files:
         text = path.read_text(encoding="utf-8")
         root = yaml.compose(text, Loader=yaml.SafeLoader)
+        recipe_id = (_find(root, "id") or (None, None))[1]
+        listed = read_example_data(example_data_file_of(path), str(recipe_id.value if recipe_id is not None else path.stem), None, base=root_dir).entries
         for sid, schema in _schemas(root):
             where = f"{path.name}:{sid}"
-            nv, src = _find(schema, "null_values"), _find(schema, "source")
-            src_path = _find(src[1], "path") if src else None
+            nv = _find(schema, "null_values")
+            entry = listed.get(recipe_id.value if sid == "(recipe)" and recipe_id is not None else sid)
             tokens = [n.value for n in nv[1].value] if nv and isinstance(nv[1], yaml.SequenceNode) else []
-            if not tokens or not src_path:
-                continue  # already declared per field, or the table has no file to read
-            data = (root_dir / src_path[1].value).resolve()
-            if not data.is_file():
-                report.append(f"{where}: the data file {src_path[1].value} was not found; nothing changed for this table")
+            if not tokens or entry is None:
+                continue  # already declared per field, or the example-data file names no file for the table
+            if not entry.usable:
+                report.append(f"{where}: the data file {entry.text} cannot be read ({entry.problem}); nothing changed for this table")
                 continue
+            data = entry.path.resolve()
             strip = _find(schema, "strip")
             stripping = bool(strip and str(strip[1].value).lower() == "true")
             df = pl.read_csv(data, separator="\t", infer_schema=False)

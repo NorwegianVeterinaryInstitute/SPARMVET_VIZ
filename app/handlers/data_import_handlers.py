@@ -103,56 +103,40 @@ def define_data_import_server(input, output, session, *,
         cfg = active_cfg()  # subscribe to data analysis recipe switches
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         testing_mode = bootloader.get_testing_mode()
-        by_dataset_id = bootloader.data_lookup == "by_dataset_id"
-
         # ── Source-file listing ─────────────────────────────────────────────
-        if by_dataset_id:
-            raw_data_dir = bootloader.get_location("raw_data")
+        try:
+            source_files = orchestrator.get_source_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
+        except Exception:
+            source_files = {}
+
+        kept = orchestrator.session_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
+        if source_files:
+            # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the copy in the session's folder is not the user's file)
+            file_rows = [
+                ui.div(
+                    ui.tags.small(
+                        f"{ds_id}: ",
+                        class_="text-muted fw-semibold spv-text-meta",
+                    ),
+                    (ui.tags.span(kept_file_words(kept[ds_id]), class_="spv-text-meta spv-word-break")
+                     if ds_id in kept else
+                     ui.tags.code(
+                        str(path),
+                        class_="spv-text-meta spv-word-break",
+                    )),
+                    class_="mb-1",
+                )
+                for ds_id, path in sorted(source_files.items())
+            ]
             files_block = ui.div(
-                ui.tags.small(
-                    "Data location (provided by deployment):",
-                    class_="text-muted fw-semibold d-block mb-1 spv-text-meta",
-                ),
-                ui.tags.code(
-                    str(raw_data_dir),
-                    class_="spv-text-meta spv-word-break",
-                ),
-                class_="px-2",
+                *file_rows,
+                class_="px-2 spv-scroll-sm",
             )
         else:
-            try:
-                source_files = orchestrator.get_source_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
-            except Exception:
-                source_files = {}
-
-            kept = orchestrator.session_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
-            if source_files:
-                # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the copy in the session's folder is not the user's file)
-                file_rows = [
-                    ui.div(
-                        ui.tags.small(
-                            f"{ds_id}: ",
-                            class_="text-muted fw-semibold spv-text-meta",
-                        ),
-                        (ui.tags.span(kept_file_words(kept[ds_id]), class_="spv-text-meta spv-word-break")
-                         if ds_id in kept else
-                         ui.tags.code(
-                            str(path),
-                            class_="spv-text-meta spv-word-break",
-                        )),
-                        class_="mb-1",
-                    )
-                    for ds_id, path in sorted(source_files.items())
-                ]
-                files_block = ui.div(
-                    *file_rows,
-                    class_="px-2 spv-scroll-sm",
-                )
-            else:
-                files_block = ui.tags.small(
-                    "No source files resolved for this data analysis recipe.",
-                    class_="text-muted px-2 d-block spv-text-meta",
-                )
+            files_block = ui.tags.small(
+                "No source files resolved for this data analysis recipe.",
+                class_="text-muted px-2 d-block spv-text-meta",
+            )
 
         if not testing_mode:
             return ui.div(

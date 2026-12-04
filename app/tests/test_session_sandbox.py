@@ -49,6 +49,7 @@ from app.modules import template_notice as tn
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, apply_import
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.listed_data import copy_template, take_example
 from app.modules.session_data import session_intake
 from app.modules.session_manager import (LegacySessionError, SessionImportLimits, SessionImportRefused, SessionManager,
                                          data_source_of, files_now)
@@ -71,16 +72,15 @@ def _fresh_cache():
 
 
 def _template(folder: Path) -> Path:
-    folder.mkdir(parents=True, exist_ok=True)
-    shutil.copy(RECIPES / f"{DEMO}.yaml", folder / f"{DEMO}.yaml")
-    shutil.copytree(RECIPES / DEMO, folder / DEMO, dirs_exist_ok=True)
-    return folder / f"{DEMO}.yaml"
+    return copy_template(RECIPES, folder, DEMO)
 
 
 def _view(world, manager: SessionManager | None = None) -> DataOrchestrator:
     """A view of HOME as `server.py` makes it: the opener of the session's copy and an intake folder of its own."""
     manager = manager or world.manager
-    return DataOrchestrator(world.recipes, RAW, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
+    view = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir(), example_base=ROOT)
+    take_example(view, DEMO)      # "Continue" (W4b; W5: the recipe names no data file)
+    return view
 
 
 def _sync(view: DataOrchestrator, manager: SessionManager) -> dict:
@@ -111,6 +111,12 @@ def _upload(view: DataOrchestrator, *files: tuple[str, Path]):
 
 def _tree(folder: Path) -> dict:
     return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def _copies(register: dict) -> set:
+    """The distinct data copies a register names (main data and every metadata version): W5, a session holds the example data it started from as copies too."""
+    files = [r for r in ((register.get("main_data") or {}).get("files") or {}).values()] + list(register.get("metadata_versions") or [])
+    return {r["copy_path"] for r in files if r.get("stored") and r.get("copy_path")}
 
 
 @pytest.fixture
@@ -151,7 +157,9 @@ def test_a_file_read_by_two_tables_of_one_session_is_copied_once(world):
     folder = world.manager.folder_of(register["session_id"])
     files = register["main_data"]["files"]
     assert files["Summary"]["copy_path"] == files["Summary_quality"]["copy_path"]
-    assert len([p for p in (folder / session_data.DATA_FOLDER).iterdir() if p.is_file()]) == 1
+    on_disk = [p for p in (folder / session_data.DATA_FOLDER).iterdir() if p.is_file()]
+    assert len(on_disk) == len(_copies(register)), "one file per distinct copy the register names"
+    assert len([p for p in on_disk if p.name == Path(files["Summary"]["copy_path"]).name]) == 1
 
 
 # -- two sessions on the same bytes, and a deletion ---------------------------------------------------------------------------
@@ -184,7 +192,7 @@ def test_deleting_one_session_leaves_the_others_files_byte_equal(world):
     folder_b = world.manager.folder_of(b["session_id"])
     before = _tree(folder_b)
     contents = world.manager.session_contents([a["session_id"]])
-    assert contents.files == 1 and contents.size > 0 and contents.template, "the confirmation names how many data files, their size and the template copy (D-1036 point 6)"
+    assert contents.files == len(_copies(a)) and contents.size > 0 and contents.template, "the confirmation names how many data files, their size and the template copy (D-1036 point 6)"
     deleted = world.manager.delete_session(a["session_id"])
     assert deleted.copies == contents and not world.manager.folder_of(a["session_id"]).exists()
     assert _tree(folder_b) == before, "the other session's folder is byte-equal"                          # MUTATION M4 fails here
@@ -215,7 +223,7 @@ def test_the_zip_of_a_session_holds_its_template_copy_and_data_and_restores_in_a
     assert held[TABLE].path.read_bytes() == up.read_bytes() and held[TABLE].path.is_relative_to(folder)
     run = empty.run_of_session(restored)
     assert run.path == folder / f"{DEMO}.yaml" and "!include" not in run.path.read_text(encoding="utf-8")
-    other_view = DataOrchestrator(tmp_path / "no_templates", RAW, intake_dir=empty.new_intake_dir())
+    other_view = DataOrchestrator(tmp_path / "no_templates", intake_dir=empty.new_intake_dir())
     other_view.set_session_files(DEMO, held)
     other_view.set_recipe_run(DEMO, run)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -383,6 +391,6 @@ def test_the_growth_warning_counts_the_session_folders(world):
     two = session_growth.app_folder_bytes(world.app)
     assert two - one >= x.stat().st_size, "the second session's copy of the same bytes is counted (D-1036 point 7)"
     both = world.manager.session_contents([s["session_id"] for s in world.manager.list_all_sessions()])
-    assert both.files == 3 and both.size >= 2 * x.stat().st_size                                                 # MUTATION M10 fails here
+    assert both.files == sum(len(_copies(world.manager.read_register(s["session_id"]))) for s in world.manager.list_all_sessions()) and both.size >= 2 * x.stat().st_size      # MUTATION M10 fails here
     limits = session_growth.GrowthLimits(folder_notice=two - 1, folder_strong=10 * two)
     assert world.manager.__class__(world.tmp / "user", growth_limits=limits).growth()["level"] == "notice"

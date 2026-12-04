@@ -1,13 +1,10 @@
-"""A shipped recipe reads the data files of its own `source.path` as a default (D-0425, RECIPE-DEFAULT-DATA-FALLBACK-TEST, part 1).
+"""A shipped template reads the data files its example-data file lists, where there is no session (D-0425 part 1 moved by W5: D-0967, D-1022).
 
-The owner's requirement: "We need to ensure that the recipe read the test data as a default fallback". The paths in the shipped
-recipes are examples and the default used when no data file is selected; the test data is optional. With the local development
-deployment (`testing/deployments/local.yaml`, `data_lookup` not written, so `data_analysis_recipe_paths`), each shipped recipe, with
-no data file selected by a user, must read exactly the file its `source.path` names.
-
-What "a data file selected by a user" is in the code today: there is no selector that overrides the recipe's path. HOME's Data Import
-REPLACES the file at the place the orchestrator reads (`DataOrchestrator.file_place`), so the replaced file is the file read; a recipe
-imported from a bundle reads the folder of its import instead (`import_data_dir`). The priority tests below test those two, nothing else.
+The owner's requirement (D-0425): "We need to ensure that the recipe read the test data as a default fallback". Since slice W5 a recipe names no data
+file (D-0967): the test data of a template is listed in its example-data file `<template id>.data.yaml` (D-1022). In HOME it is copied into a session
+only after "Continue" (W4b); where there is no session (a script, a test of the engine, BLUEPRINT's check) the engine reads the listed files themselves.
+These tests check that, for every shipped template, every table reads exactly the file its example-data file lists, and that nothing else is ever
+read in its place (D-0968: no file named after the table in a data folder, no path of the recipe).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_default_data.py -q
 """
@@ -22,6 +19,7 @@ from app.modules.data_analysis_recipe_validator import find_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.cache_keys import load_data_analysis_recipe
 from ingestion.ingestor import ingest_file
+from utils.example_data import example_data_file_of, read_example_data
 from utils.errors import IngestionError
 
 REPO = Path(__file__).resolve().parents[2]
@@ -44,12 +42,8 @@ def local():
     from app.src.bootloader import Bootloader
 
     boot = Bootloader()
-    orchestrator = DataOrchestrator(
-        data_analysis_recipes_dir=boot.get_location("data_analysis_recipes"),
-        raw_data_dir=boot.get_location("raw_data"),
-        data_lookup=boot.data_lookup,
-        imports_dir=boot.get_imports_dir(),
-    )
+    # an orchestrator with no sessions (no copy opener): the files the example-data files list are read, as a script or a test of the engine reads them
+    orchestrator = DataOrchestrator(data_analysis_recipes_dir=boot.get_location("data_analysis_recipes"), imports_dir=boot.get_imports_dir())
     yield boot, orchestrator
     mp.undo()
 
@@ -60,15 +54,20 @@ def test_the_shipped_recipes_were_found(capsys):
     assert DEMO in [p.stem for p in SHIPPED]
 
 
-def test_the_local_deployment_follows_the_recipe_paths(local):
+def _listed(recipe_id: str) -> dict:
+    """{table: path as written} of the example-data file of a shipped template."""
+    read = read_example_data(example_data_file_of(RECIPES_DIR / f"{recipe_id}.yaml"), recipe_id, None, base=REPO)
+    assert read.found and not read.problems, f"{recipe_id}: its example-data file: {read.problems or 'missing'}"
+    return {table: entry.text for table, entry in read.entries.items()}
+
+
+def test_the_local_deployment_has_no_lookup_of_its_own(local):
     boot, orchestrator = local
-    assert boot.data_lookup == "data_analysis_recipe_paths"
-    assert orchestrator.discover_by_dataset_id is False
-    assert Path(boot.get_location("raw_data")).resolve() == (REPO / "testing" / "data").resolve()
+    assert not hasattr(boot, "data_lookup") and orchestrator.copy_opener is None
 
 
 @pytest.mark.parametrize("recipe_path", SHIPPED, ids=lambda p: p.stem)
-def test_each_table_reads_the_file_its_source_path_names(local, recipe_path):
+def test_each_table_reads_the_file_its_example_data_file_lists(local, recipe_path):
     boot, orchestrator = local
     recipe_id = recipe_path.stem
     # No recipe of the shipped pipelines/ folder is marked broken on purpose (the broken ones are the retest recipes, in their own folder
@@ -78,17 +77,16 @@ def test_each_table_reads_the_file_its_source_path_names(local, recipe_path):
         pytest.fail(f"the load gate rejects the shipped recipe '{recipe_id}' with the local development deployment: {reason}")
     schemas = orchestrator.dataset_schemas(recipe_id)
     assert schemas, f"'{recipe_id}' has no table"
+    listed = _listed(recipe_id)
+    assert set(listed) == set(schemas), f"{recipe_id}: tables with no listed file: {sorted(set(schemas) - set(listed))}"
     declared_tables = 0
     for table, schema in schemas.items():
-        source = (schema or {}).get("source") or {}
-        declared = source.get("path")
-        if not declared:
-            continue  # a table with no source.path is found by its id in raw_data: test_a_table_with_no_source_path_is_found_by_its_id
+        declared = listed[table]
         declared_tables += 1
         expected = (REPO / declared).resolve()
         located = orchestrator.locate_dataset_file(recipe_id, table, schema)
-        assert located is not None, f"{recipe_id}/{table}: the file '{declared}' that the recipe names is not found"
-        assert Path(located).resolve() == expected, f"{recipe_id}/{table}: reads {located}, the recipe names {declared}"
+        assert located is not None, f"{recipe_id}/{table}: the file '{declared}' that the example-data file lists is not found"
+        assert Path(located).resolve() == expected, f"{recipe_id}/{table}: reads {located}, the example-data file lists {declared}"
         assert expected.is_file(), f"{recipe_id}/{table}: {declared} does not exist"
         assert REPO in expected.parents, f"{recipe_id}/{table}: {declared} is outside the repository"
         # a path under testing/data is the repository's test data; the other examples (reference data, a library's test data) stay inside the repository
@@ -96,9 +94,7 @@ def test_each_table_reads_the_file_its_source_path_names(local, recipe_path):
             assert (REPO / "testing" / "data").resolve() in expected.parents
         # the file `get_source_files` hashes for the session key is that same file
         assert Path(orchestrator.get_source_files(recipe_id)[table]).resolve() == expected
-        # the place where Data Import writes is that same file
-        assert Path(orchestrator.file_place(recipe_id, table, schema)).resolve() == expected
-    assert declared_tables, f"'{recipe_id}': no table declares a source.path"
+    assert declared_tables, f"'{recipe_id}': no table lists a file"
 
 
 def _text_fields(schema: dict) -> list[tuple[str, str, list]]:
@@ -123,10 +119,9 @@ def test_each_table_reads_the_rows_of_its_declared_file(local, recipe_path):
     _, orchestrator = local
     recipe_id = recipe_path.stem
     compared = 0
+    listed = _listed(recipe_id)
     for table, schema in orchestrator.dataset_schemas(recipe_id).items():
-        declared = ((schema or {}).get("source") or {}).get("path")
-        if not declared:
-            continue
+        declared = listed[table]
         path = REPO / declared
         got = orchestrator.read_source(recipe_id, table).collect()
         # (1) the ingestion's reader, called on the declared path
@@ -174,7 +169,7 @@ def test_the_demo_table_really_reads_the_declared_file(local):
     """A real read, not only a path: the rows and the sample ids that come out of the orchestrator are those of the declared file."""
     _, orchestrator = local
     schemas = orchestrator.dataset_schemas(DEMO)
-    declared = REPO / schemas["Summary_quality"]["source"]["path"]
+    declared = REPO / _listed(DEMO)["Summary_quality"]
     direct = pl.read_csv(declared, separator="\t", infer_schema=False)
     assert direct.height >= 40  # the example is not a stub (42 rows today)
     recipe = load_data_analysis_recipe(RECIPES_DIR / f"{DEMO}.yaml").raw
@@ -188,31 +183,30 @@ def test_the_demo_table_really_reads_the_declared_file(local):
         assert sorted(got["sample_id"].cast(pl.String).to_list()) == sorted(direct["sample_id"].to_list())
 
 
-# --- priority: what exists today ---------------------------------------------------------------------------------
+# --- priority and edge cases -------------------------------------------------------------------------------------
 
-def _world(tmp_path: Path, *, with_path: bool = True, declared_exists: bool = True):
-    """One table A, a recipe that names a file (or not), a raw_data folder, a deployment-like orchestrator."""
+def _world(tmp_path: Path, *, listed: bool = True, declared_exists: bool = True):
+    """One table A, a recipe that names no file (W5), its example-data file listing `declared/a.tsv` (or no such file), and a decoy folder."""
     raw = tmp_path / "raw"
     raw.mkdir()
     declared = tmp_path / "declared" / "a.tsv"
     declared.parent.mkdir()
     if declared_exists:
         declared.write_text("sample_id\tcountry\ns1\tNO\ns2\tSE\n")
-    source = f"source: {{type: local_tsv, path: {declared}}}" if with_path else "source: {type: local_tsv}"
     recipes = tmp_path / "recipes"
     recipes.mkdir()
-    (recipes / "proj.yaml").write_text(dedent(f"""
+    (recipes / "proj.yaml").write_text(dedent("""
         id: proj
         data_engine: python-polars
         plot_engine: python-plotnine
         data_schemas:
           A:
-            {source}
+            source: {type: local_tsv}
             null_values: []
             strip: false
             input_fields:
-              sample_id: {{type: Categorical}}
-              country: {{type: Categorical}}
+              sample_id: {type: Categorical}
+              country: {type: Categorical}
             tier1:
               steps: []
         analysis_groups:
@@ -222,62 +216,52 @@ def _world(tmp_path: Path, *, with_path: bool = True, declared_exists: bool = Tr
               p:
                 ui_label: P
                 target_dataset: A
-                mapping: {{x: country}}
+                mapping: {x: country}
                 layers:
                   - name: geom_bar
         """))
+    if listed:
+        (recipes / "proj.data.yaml").write_text("recipe_id: proj\ntables:\n  A: {path: declared/a.tsv}\n")
     return recipes, raw, declared
 
 
-def _orch(recipes, raw, **kw):
-    return DataOrchestrator(recipes, raw, data_lookup="data_analysis_recipe_paths", **kw)
+def _orch(recipes, tmp_path, **kw):
+    return DataOrchestrator(recipes, example_base=tmp_path, **kw)
 
 
 def _ids(orchestrator):
     return sorted(orchestrator.read_source("proj", "A").collect()["sample_id"].cast(pl.String).to_list())
 
 
-def test_with_nothing_selected_the_recipe_path_is_read_and_a_file_of_the_same_name_in_raw_data_is_ignored(tmp_path):
+def test_with_no_session_the_listed_file_is_read_and_a_file_of_the_same_name_in_a_data_folder_is_ignored(tmp_path):
     recipes, raw, declared = _world(tmp_path)
     (raw / "A.tsv").write_text("sample_id\tcountry\nx1\tDK\n")  # a decoy: another file of the same table name
-    orchestrator = _orch(recipes, raw)
+    orchestrator = _orch(recipes, tmp_path)
     assert Path(orchestrator.locate_dataset_file("proj", "A", orchestrator.dataset_schemas("proj")["A"])) == declared
     assert _ids(orchestrator) == ["s1", "s2"]
 
 
-def test_a_file_replaced_by_data_import_is_the_file_read(tmp_path):
-    """Data Import writes at `file_place`: the recipe's own path. Today that is the only way a user's file wins over the recipe's example."""
-    recipes, raw, declared = _world(tmp_path)
-    orchestrator = _orch(recipes, raw)
-    schema = orchestrator.dataset_schemas("proj")["A"]
-    place = Path(orchestrator.file_place("proj", "A", schema))
-    assert place == declared
-    place.write_text("sample_id\tcountry\nu1\tFI\n")
-    assert _ids(orchestrator) == ["u1"]
-
-
-def test_a_recipe_imported_from_a_bundle_reads_the_folder_of_its_import_not_its_path(tmp_path):
+def test_a_recipe_imported_from_a_bundle_reads_the_folder_of_its_import_not_its_listing(tmp_path):
     recipes, raw, declared = _world(tmp_path)
     imports = tmp_path / "imports"
     (imports / "proj" / "data").mkdir(parents=True)
     (imports / "proj" / "data" / "A.tsv").write_text("sample_id\tcountry\nb1\tIS\n")
-    orchestrator = _orch(recipes, raw, imports_dir=imports)
-    assert _ids(orchestrator) == ["b1"]
-    assert orchestrator.file_place("proj", "A", orchestrator.dataset_schemas("proj")["A"]) is None  # Data Import cannot replace it
+    assert _ids(_orch(recipes, tmp_path, imports_dir=imports)) == ["b1"]
 
 
-# --- edge cases --------------------------------------------------------------------------------------------------
-
-def test_a_table_with_no_source_path_is_found_by_its_id_in_raw_data(tmp_path):
-    recipes, raw, _ = _world(tmp_path, with_path=False, declared_exists=False)
+def test_a_table_the_example_data_file_does_not_list_has_no_file_even_with_a_file_of_its_name_in_a_data_folder(tmp_path):
+    recipes, raw, _ = _world(tmp_path, listed=False, declared_exists=False)
     (raw / "A.tsv").write_text("sample_id\tcountry\nr1\tSE\n")
-    assert _ids(_orch(recipes, raw)) == ["r1"]
+    orchestrator = DataOrchestrator(recipes, example_base=raw)
+    assert "A" not in orchestrator.get_source_files("proj")
+    with pytest.raises(IngestionError, match="no example-data file"):
+        orchestrator.read_source("proj", "A")
 
 
-def test_a_declared_file_that_is_missing_is_never_replaced_by_a_file_of_the_same_table_name(tmp_path):
+def test_a_listed_file_that_is_missing_is_never_replaced_by_a_file_of_the_same_table_name(tmp_path):
     recipes, raw, declared = _world(tmp_path, declared_exists=False)
     (raw / "A.tsv").write_text("sample_id\tcountry\nx1\tDK\n")  # the decoy that must NOT be read silently
-    orchestrator = _orch(recipes, raw)
+    orchestrator = _orch(recipes, tmp_path)
     schema = orchestrator.dataset_schemas("proj")["A"]
     assert orchestrator.locate_dataset_file("proj", "A", schema) is None
     assert "A" not in orchestrator.get_source_files("proj")
@@ -286,27 +270,25 @@ def test_a_declared_file_that_is_missing_is_never_replaced_by_a_file_of_the_same
     assert "A" in str(error.value) and declared.name in str(error.value)
 
 
-def test_the_load_gate_rejects_a_recipe_whose_declared_file_is_missing_and_names_the_table_and_the_file(tmp_path):
+def test_the_data_check_names_the_table_and_the_listed_file_that_is_missing(tmp_path):
     recipes, raw, declared = _world(tmp_path, declared_exists=False)
     (raw / "A.tsv").write_text("sample_id\tcountry\nx1\tDK\n")
-    problems = validate_data_analysis_recipe_data(recipes / "proj.yaml", raw, data_lookup="data_analysis_recipe_paths")
-    assert problems, "a recipe whose declared data file is missing passed the data check"
+    problems = validate_data_analysis_recipe_data(recipes / "proj.yaml", example_base=tmp_path)
+    assert problems, "a recipe whose listed data file is missing passed the data check"
     text = " ".join(str(p) for p in problems)
-    assert "A" in text and declared.name in text, text
+    assert "A" in text and declared.name in text and problems[0].kind == "missing_file", text
 
 
-def test_every_shipped_recipe_has_every_file_it_names(local):
-    """The count the report quotes: tables with a declared path, over every shipped recipe, all exist."""
+def test_every_shipped_template_has_every_file_it_lists(local):
+    """The count the report quotes: tables with a listed file, over every shipped template, all exist."""
     _, orchestrator = local
     missing = []
     total = 0
     for path in SHIPPED:
-        for table, schema in orchestrator.dataset_schemas(path.stem).items():
-            declared = ((schema or {}).get("source") or {}).get("path")
-            if declared:
-                total += 1
-                if not (REPO / declared).is_file():
-                    missing.append(f"{path.stem}/{table}: {declared}")
-    print(f"tables with a declared source.path: {total}")
+        for table, declared in _listed(path.stem).items():
+            total += 1
+            if not (REPO / declared).is_file():
+                missing.append(f"{path.stem}/{table}: {declared}")
+    print(f"tables with a listed file: {total}")
     assert total > 0
     assert not missing, missing

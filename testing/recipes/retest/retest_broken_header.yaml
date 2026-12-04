@@ -16,7 +16,6 @@ data_schemas:
     ui_label: "Genes"
     source:
       type: local_tsv
-      path: ./testing/data/retest/genes_renamed_header.tsv   # EDIT HERE (RT-30): use genes.tsv, choose the recipe again, it works (no restart)
     null_values: []
     strip: true
     completion:

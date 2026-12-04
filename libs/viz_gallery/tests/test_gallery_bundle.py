@@ -32,7 +32,6 @@ CATALOGS = {"actions": {}, "components": {"geom_col", "labs"}, "component_argume
 
 def _recipe(name="my_plot", gallery="assets/gallery_data", **changes):
     arguments = dict(example_id=name, label="My Plot", description="Use it to compare.",
-                     data_path=f"./{gallery}/{name}/example_data.tsv",
                      fields={"species": {"type": "String"}, "value": {"type": "Float64"}}, taxonomy=TAXONOMY,
                      plot_id=name, plot_spec=SPEC, **INFO)
     arguments.update(changes)
@@ -292,13 +291,13 @@ def test_a_submission_with_a_wrong_term_is_refused_and_leaves_nothing(tmp_path, 
     assert list(Path("assets/gallery_data").iterdir()) == []
 
 
-def test_a_submission_without_picture_or_with_an_absolute_gallery_folder_is_refused(tmp_path, monkeypatch):
+def test_a_submission_without_picture_is_refused(tmp_path, monkeypatch):
+    """W5 (D-0967): the recipe of an example names no data file (its data is the bundle's own example_data.tsv), so a gallery folder given by an absolute
+    path is no longer a reason to refuse: the refusal of before is gone."""
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ValueError, match="preview picture"):
         _submit(GalleryManager("assets/gallery_data"), tmp_path, preview_path=str(tmp_path / "missing.png"))
-    with pytest.raises(ValueError, match="relative to the project root"):
-        _submit(GalleryManager(str(tmp_path / "absolute")), tmp_path)
-    assert list((tmp_path / "absolute").iterdir()) == [] and list(Path("assets/gallery_data").iterdir()) == []
+    assert list(Path("assets/gallery_data").iterdir()) == []
 
 
 def test_a_submission_with_an_unknown_layer_name_is_refused_and_leaves_nothing(tmp_path, monkeypatch):

@@ -34,6 +34,7 @@ from app.handlers.export_handlers import tables_no_plot_reads
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.audit_nodes import filter_nodes
+from app.tests.listed_data import list_data
 from app.tests.test_cache_chain import World, bump
 from app.tests.test_export_download_path import _download_function, _run
 
@@ -101,6 +102,7 @@ analysis_groups:
           - name: geom_bar
             params: {{}}
 """).replace("DATA/", str(self.data_dir) + "/"))
+        list_data(entry, base=self.data_dir)      # W5 (D-0967): the recipe names no data file; the example-data file lists them
         bump(entry)
 
 

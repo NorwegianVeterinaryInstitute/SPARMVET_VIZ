@@ -40,7 +40,7 @@ data_engine: python-polars
 plot_engine: python-plotnine
 data_schemas:
   T:
-    source: {{type: local_tsv, path: {data_path}}}
+    source: {{type: local_tsv}}
     null_values: []
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
@@ -244,14 +244,36 @@ def test_the_data_of_an_import_is_stored_by_dataset_id_in_its_own_folder(tmp_pat
     assert (data_dir / "T.tsv").read_text().startswith("sample_id\tgroup")
 
 
-def test_the_recipe_path_is_not_touched_and_nothing_is_written_to_raw_data(tmp_path):
-    zb, _run, orig = _build_bundle(tmp_path)
-    original_path = yaml.safe_load(orig.read_text())["data_schemas"]["T"]["source"]["path"]
+def test_the_imported_recipe_holds_no_data_path_and_nothing_is_written_to_raw_data(tmp_path):
+    zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
     written = yaml.safe_load(result.imported_recipe_path.read_text())
-    assert str(written["data_schemas"]["T"]["source"]["path"]) == str(original_path)
+    assert "path" not in written["data_schemas"]["T"]["source"]
     assert list((tmp_path / "raw_data").iterdir()) == []
+
+
+def _with_old_path(zb: bytes, where: str = "data_schemas") -> bytes:
+    """The same bundle, its recipe as an app before W5 wrote it: the table names a data file."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(zb)) as zf, zipfile.ZipFile(buf, "w") as out:
+        for n in zf.namelist():
+            data = zf.read(n)
+            if "/data_analysis_recipes_reproducibility/" in n:
+                recipe = yaml.safe_load(data)
+                recipe[where]["T"]["source"]["path"] = "/old/machine/T.tsv"
+                data = yaml.safe_dump(recipe, sort_keys=False).encode()
+            out.writestr(n, data)
+    return buf.getvalue()
+
+
+def test_a_bundle_whose_recipe_names_a_data_file_is_refused_and_nothing_is_written(tmp_path):
+    zb, _run, _orig = _build_bundle(tmp_path)
+    bl = _fresh_bootloader(tmp_path)
+    with pytest.raises(BundleImportError, match="older version of the app.*Nothing was imported"):
+        import_bundle(_with_old_path(zb), bootloader=bl)
+    assert _tree(tmp_path / "user_data") == set()
+    assert list((tmp_path / "recipes").iterdir()) == []
 
 
 def test_the_orchestrator_reads_the_rows_of_the_import_not_the_exporting_machines_file(tmp_path):
@@ -262,7 +284,7 @@ def test_the_orchestrator_reads_the_rows_of_the_import_not_the_exporting_machine
     result = import_bundle(zb, bootloader=bl)
     # the file the recipe still names (the exporting machine's path) now holds other rows
     (tmp_path / "source" / "T.tsv").write_text("sample_id\tgroup\nELSEWHERE\tZ\n")
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", data_lookup="data_analysis_recipe_paths",
+    orch = DataOrchestrator(bl.data_analysis_recipes_dir, 
                             imports_dir=bl.get_imports_dir())
     frame = orch.materialize_tier1(result.recipe_id, "C", tmp_path / "anchor.parquet")
     assert sorted(frame.collect()["sample_id"].to_list()) == ["S1", "S2"]
@@ -274,10 +296,8 @@ def test_the_imported_recipe_passes_the_gate_of_home(tmp_path):
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    for mode in ("data_analysis_recipe_paths", "by_dataset_id"):
-        problems = validate_data_analysis_recipe_data(result.imported_recipe_path, tmp_path / "raw_data",
-                                                       data_lookup=mode, imports_dir=bl.get_imports_dir())
-        assert problems == [], (mode, problems)
+    problems = validate_data_analysis_recipe_data(result.imported_recipe_path, imports_dir=bl.get_imports_dir())
+    assert problems == [], problems
 
 
 def test_the_session_of_the_import_records_the_files_the_engine_reads(tmp_path):
@@ -285,7 +305,7 @@ def test_the_session_of_the_import_records_the_files_the_engine_reads(tmp_path):
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", imports_dir=bl.get_imports_dir())
+    orch = DataOrchestrator(bl.data_analysis_recipes_dir, imports_dir=bl.get_imports_dir())
     keys = orch.compute_data_analysis_recipe_keys(result.recipe_id)
     assert result.legs["data"].actual == keys.data_batch_hash
     sm = SessionManager(tmp_path / "user_data")
@@ -351,7 +371,7 @@ def test_a_parquet_dataset_is_imported_and_read(tmp_path):
                       add={"20261109_120000_autotest/data_reproducibility/T.parquet": pq.getvalue()})
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", imports_dir=bl.get_imports_dir())
+    orch = DataOrchestrator(bl.data_analysis_recipes_dir, imports_dir=bl.get_imports_dir())
     assert orch.get_source_files(result.recipe_id)["T"].name == "T.parquet"
     assert sorted(orch.materialize_tier1(result.recipe_id, "C", tmp_path / "a.parquet").collect()["sample_id"].to_list()) == ["S1", "S2"]
 

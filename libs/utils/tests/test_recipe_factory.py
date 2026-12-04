@@ -60,7 +60,7 @@ def test_two_calls_share_no_object():
 
 
 def test_the_arguments_are_not_changed_by_the_call():
-    schemas = {"a": minimal_schema("data/a.tsv", {"x": "String"})}
+    schemas = {"a": minimal_schema({"x": "String"}, label='a')}
     plots = {"p": minimal_plot("a", {"x": "x"})}
     recipe = minimal_recipe("tiny", schemas=schemas, steps=[{"action": "anything"}], plots=plots)
     recipe["analysis_groups"]["main"]["plots"]["p"]["ui_label"] = "changed"
@@ -69,7 +69,7 @@ def test_the_arguments_are_not_changed_by_the_call():
 
 
 def test_given_schemas_and_plots_are_used_as_they_are():
-    schemas = {"reads": minimal_schema("data/reads.tsv", {"sample_id": "String", "reads": "Int64"}, entity_key="sample_id")}
+    schemas = {"reads": minimal_schema({"sample_id": "String", "reads": "Int64"}, entity_key="sample_id", label='reads')}
     plots = {"reads_per_sample": minimal_plot("reads", {"x": "sample_id", "y": "reads"}, [{"name": "geom_col"}])}
     recipe = minimal_recipe("tiny", schemas=schemas, plots=plots)
     assert check_recipe(recipe, "run", file_stem="tiny").errors == []
@@ -80,7 +80,7 @@ def test_given_schemas_and_plots_are_used_as_they_are():
 
 
 def test_the_default_plot_draws_the_first_column_of_the_first_schema():
-    schemas = {"reads": minimal_schema("data/reads.tsv", {"country": "String", "reads": "Int64"})}
+    schemas = {"reads": minimal_schema({"country": "String", "reads": "Int64"}, label='reads')}
     recipe = minimal_recipe("tiny", schemas=schemas)
     (plot_id, plot), = recipe["analysis_groups"]["main"]["plots"].items()
     assert plot_id == "tiny_plot"
@@ -111,37 +111,37 @@ def test_steps_go_to_tier1_of_the_only_schema_in_the_given_order():
 
 
 def test_steps_with_several_schemas_are_refused_because_the_place_is_not_said():
-    schemas = {"a": minimal_schema("data/a.tsv", {"x": "String"}), "b": minimal_schema("data/b.tsv", {"x": "String"})}
+    schemas = {"a": minimal_schema({"x": "String"}, label='a'), "b": minimal_schema({"x": "String"}, label='b')}
     with pytest.raises(ValueError, match="minimal_schema"):
         minimal_recipe("tiny", schemas=schemas, steps=[{"action": "anything"}])
 
 
 def test_a_schema_without_columns_is_refused_by_the_default_plot_with_a_plain_message():
     with pytest.raises(ValueError, match="no column"):
-        minimal_recipe("tiny", schemas={"empty": minimal_schema("data/e.tsv", {})})
+        minimal_recipe("tiny", schemas={"empty": minimal_schema({}, label='e')})
 
 
 def test_a_schema_without_columns_is_accepted_when_the_plots_are_given():
-    schemas = {"empty": minimal_schema("data/e.tsv", {})}
+    schemas = {"empty": minimal_schema({}, label='e')}
     assert check_recipe(minimal_recipe("tiny", schemas=schemas, plots={}), "build", file_stem="tiny").errors == []
 
 
 def test_the_schema_states_how_missing_values_are_read():
-    schema = minimal_schema("data/a.tsv", {"x": "String"})
+    schema = minimal_schema({"x": "String"}, label='a')
     assert schema["null_values"] == [] and schema["strip"] is False
-    schema = minimal_schema("data/a.tsv", {"x": "String"}, null_values=["NA"], strip=True, tier2=[{"action": "s"}])
+    schema = minimal_schema({"x": "String"}, null_values=["NA"], strip=True, tier2=[{"action": "s"}], label='a')
     assert schema["null_values"] == ["NA"] and schema["strip"] is True
     assert (schema["tier1"], schema["tier2"]) == ({"steps": []}, {"steps": [{"action": "s"}]})
 
 
 def test_a_field_can_be_given_as_a_full_mapping():
-    schema = minimal_schema("data/a.tsv", {"level": {"type": "Enum", "categories": ["low", "high"]}})
+    schema = minimal_schema({"level": {"type": "Enum", "categories": ["low", "high"]}}, label='a')
     assert schema["input_fields"]["level"] == {"type": "Enum", "categories": ["low", "high"]}
 
 
 def test_an_entity_key_that_is_not_a_column_is_refused():
     with pytest.raises(ValueError, match="sample_id"):
-        minimal_schema("data/a.tsv", {"x": "String"}, entity_key="sample_id")
+        minimal_schema({"x": "String"}, entity_key="sample_id", label='a')
 
 
 def test_a_plot_can_carry_its_tier3_steps():
@@ -188,7 +188,7 @@ def test_nothing_to_write_is_refused(tmp_path):
 
 def test_the_join_key_on_is_written_quoted(tmp_path):
     """An unquoted `on` is read back as the boolean true (check T07)."""
-    schemas = {"a": minimal_schema("data/a.tsv", {"sample_id": "String"}), "b": minimal_schema("data/b.tsv", {"sample_id": "String"})}
+    schemas = {"a": minimal_schema({"sample_id": "String"}, label='a'), "b": minimal_schema({"sample_id": "String"}, label='b')}
     join = minimal_join(["a", "b"], [{"action": "some_join", "right_ingredient": "b", "on": "sample_id", "how": "left"}])
     path = write_recipe(tmp_path / "tiny.yaml", minimal_recipe("tiny", schemas=schemas, joins={"C": join}))
     assert "'on': sample_id" in path.read_text(encoding="utf-8")
@@ -198,8 +198,8 @@ def test_the_join_key_on_is_written_quoted(tmp_path):
 
 def test_one_object_used_twice_is_written_twice_not_as_an_anchor(tmp_path):
     fields = {"sample_id": "String"}
-    shared = minimal_schema("data/a.tsv", fields)["input_fields"]
-    recipe = minimal_recipe("tiny", schemas={"a": minimal_schema("data/a.tsv", fields), "b": minimal_schema("data/b.tsv", fields)})
+    shared = minimal_schema(fields, label='a')["input_fields"]
+    recipe = minimal_recipe("tiny", schemas={"a": minimal_schema(fields, label='a'), "b": minimal_schema(fields, label='b')})
     recipe["data_schemas"]["a"]["input_fields"] = shared
     recipe["data_schemas"]["b"]["input_fields"] = shared
     text = recipe_text(recipe)
@@ -248,25 +248,39 @@ def test_the_text_is_plain_yaml_for_any_reader():
 def test_a_schema_with_an_entity_id_states_the_completion_block_and_one_without_has_none():
     from utils.recipe_factory import minimal_schema
     start = spec()["completion"]["starting_meaning"]
-    data = minimal_schema("data/a.tsv", {"sample_id": "String", "v": "Float64"}, entity_key="sample_id")
-    meta = minimal_schema("data/m.tsv", {"sample_id": "String"}, entity_key="sample_id", table_id="metadata_schema")
-    by_field = minimal_schema("data/b.tsv", {"sample_id": {"type": "String", "is_entity_id": True}})
-    plain = minimal_schema("data/c.tsv", {"x": "Int64"})
+    data = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label='a')
+    meta = minimal_schema({"sample_id": "String"}, entity_key="sample_id", table_id="metadata_schema", label='m')
+    by_field = minimal_schema({"sample_id": {"type": "String", "is_entity_id": True}}, label='b')
+    plain = minimal_schema({"x": "Int64"}, label='c')
     assert data["completion"] == {"marker": "not_in_original_data", "meaning": start}   # the bare suffix: minimal_recipe puts the schema's id in front
     assert meta["completion"] == {"marker": "metadata_schema_not_in_original_data", "meaning": start}
     assert by_field["completion"] == data["completion"] and "completion" not in plain
-    other = minimal_schema("data/a.tsv", {"sample_id": "String"}, entity_key="sample_id", completion={"marker": "m", "meaning": "unknown"})
+    other = minimal_schema({"sample_id": "String"}, entity_key="sample_id", completion={"marker": "m", "meaning": "unknown"}, label='a')
     assert other["completion"] == {"marker": "m", "meaning": "unknown"}
 
 
 def test_every_schema_with_the_default_marker_gets_its_own_id_in_front_of_it_and_a_marker_that_was_written_is_never_changed():
-    schemas = {"A": minimal_schema("data/a.tsv", {"sample_id": "String"}, entity_key="sample_id"),
-               "B": minimal_schema("data/b.tsv", {"sample_id": "String"}, entity_key="sample_id"),
-               "C": minimal_schema("data/c.tsv", {"sample_id": "String"}, entity_key="sample_id", completion={"marker": "mine", "meaning": "unknown"})}
+    schemas = {"A": minimal_schema({"sample_id": "String"}, entity_key="sample_id", label='a'),
+               "B": minimal_schema({"sample_id": "String"}, entity_key="sample_id", label='b'),
+               "C": minimal_schema({"sample_id": "String"}, entity_key="sample_id", completion={"marker": "mine", "meaning": "unknown"}, label='c')}
     recipe = minimal_recipe("r", schemas=schemas)
     assert [recipe["data_schemas"][t]["completion"]["marker"] for t in "ABC"] == ["A_not_in_original_data", "B_not_in_original_data", "mine"]
     assert schemas["A"]["completion"]["marker"] == "not_in_original_data", "the arguments are not changed"
     assert check_recipe(recipe, "run", file_stem="r").errors == []
-    alone = minimal_recipe("r", schemas={"A": minimal_schema("data/a.tsv", {"sample_id": "String"}, entity_key="sample_id")})
+    alone = minimal_recipe("r", schemas={"A": minimal_schema({"sample_id": "String"}, entity_key="sample_id", label='a')})
     assert alone["data_schemas"]["A"]["completion"]["marker"] == "A_not_in_original_data"   # one table or many: the same pattern
 
+
+
+def test_a_schema_names_no_data_file_and_the_writer_lists_the_files_in_the_example_data_file(tmp_path):
+    """W5 (D-0967, D-1022): the source holds only the type; `write_recipe(data=...)` writes `<id>.data.yaml` next to the recipe, read back by its reader."""
+    from utils.example_data import read_example_data
+    schema = minimal_schema({"sample_id": "String"}, entity_key="sample_id", table_id="A")
+    assert schema["source"] == {"type": "local_tsv"} and schema["ui_label"] == "A"
+    (tmp_path / "a.tsv").write_text("sample_id\nx\n")
+    path = write_recipe(tmp_path / "tiny.yaml", minimal_recipe("tiny", schemas={"A": schema}), data={"A": "a.tsv"})
+    read = read_example_data(tmp_path / "tiny.data.yaml", "tiny", ["A"], base=tmp_path)
+    assert path.name == "tiny.yaml" and read.usable_entries["A"].path == tmp_path / "a.tsv"
+    assert not (tmp_path / "other.data.yaml").exists()
+    write_recipe(tmp_path / "other.yaml", minimal_recipe("other", schemas={"A": schema}))
+    assert not (tmp_path / "other.data.yaml").exists()      # no data given: no example-data file

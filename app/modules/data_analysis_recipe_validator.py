@@ -511,28 +511,19 @@ def zero_rows_warning(table: str) -> str:
             "look at the file before you trust a figure drawn from it.")
 
 
-def data_paths_of(path: Union[str, Path], raw_data_dir: Union[str, Path], data_lookup: str = "data_analysis_recipe_paths",
-                  imports_dir: Union[str, Path, None] = None) -> list[Path]:
-    """The files the data of a recipe is expected in (also those that do not exist yet), by the rule of the orchestrator (`file_place`), for the
-    bootloader to tell whether they changed since the last data check of a chosen recipe (D-0768: no periodic check). Empty when the recipe cannot be read."""
+def data_paths_of(path: Union[str, Path], imports_dir: Union[str, Path, None] = None, example_base: Union[str, Path, None] = None) -> list[Path]:
+    """The files the data of a recipe is read from where there are no sessions (the files its example-data file lists, `DataOrchestrator.locate_dataset_file`; the
+    folder of an import), and the example-data file itself, for the bootloader to tell whether they changed since the last data check of a chosen recipe (D-0768:
+    no periodic check). The recipe names no data file (D-0967). Empty when the recipe cannot be read."""
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
     try:
-        with redirect_stderr(io.StringIO()):
-            raw = ConfigManager(str(path)).raw_config
-        orchestrator = DataOrchestrator(path.parent, Path(raw_data_dir), data_lookup=data_lookup, imports_dir=imports_dir)
-        found: list[Path] = []
-        for section in _SCHEMA_SECTIONS:
-            for ds_id, spec in (raw.get(section) or {}).items():
-                if isinstance(spec, dict):
-                    place = orchestrator.file_place(path.stem, ds_id, spec)
-                    if place is not None:
-                        found.append(Path(place))
-        if isinstance(raw.get("metadata_schema"), dict):
-            place = orchestrator.file_place(path.stem, "metadata_schema", raw["metadata_schema"])
-            if place is not None:
-                found.append(Path(place))
-        return found
+        orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir, example_base=example_base)
+        found = [Path(p) for p in orchestrator.get_source_files(path.stem).values()]
+        # the files the example-data file lists that are not there yet: their appearance must be seen too (D-0764: a missing file waits)
+        found += [e.path for e in orchestrator._example_entries(path.stem).values() if e.path is not None and e.path not in found]
+        listing = orchestrator.example_data_file(path.stem)
+        return found + ([listing] if listing.is_file() else [])
     except (Exception, SystemExit):
         return []
 
@@ -544,42 +535,36 @@ def _file_problem_kind(orchestrator, recipe_id: str, ds_id: str, spec: dict) -> 
     refused is reported with what is wrong with it."""
     from app.modules.orchestrator import StoredFileMissing
     try:
-        orchestrator.locate_dataset_file(recipe_id, ds_id, spec)
+        located = orchestrator.locate_dataset_file(recipe_id, ds_id, spec)
     except StoredFileMissing as gone:
         return "missing_file", str(gone.stored.path)      # S5: the copy the app kept is gone (deleted outside the app)
     except Exception:
-        pass
-    stored = orchestrator.session_files(recipe_id).get(ds_id)
-    if stored is not None:
-        return "wrong_file", str(stored.path)
-    if orchestrator.reads_only_session(recipe_id):
-        return "missing_file", None      # W4b: the table has no file in the session; the recipe's own path is not where it is expected (D-0968)
-    try:
-        place = orchestrator.file_place(recipe_id, ds_id, spec)
-    except Exception:
         return "wrong_file", None
-    if place is None or not Path(place).exists():
-        return "missing_file", (str(place) if place is not None else None)
-    return "wrong_file", str(place)
+    if located is not None:
+        return "wrong_file", str(located)
+    if orchestrator.reads_only_session(recipe_id):
+        return "missing_file", None      # W4b, W5: the table has no file in the session; no path is where it is expected (D-0968)
+    entry = orchestrator._example_entries(recipe_id).get(ds_id)
+    return "missing_file", (str(entry.path) if entry is not None and entry.path is not None else None)
 
 
-def validate_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[str, Path],
-                           data_lookup: str = "data_analysis_recipe_paths",
-                           imports_dir: Union[str, Path, None] = None) -> list[DataAnalysisRecipeProblem]:
+def validate_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[str, Path, None] = None,
+                                       example_base: Union[str, Path, None] = None) -> list[DataAnalysisRecipeProblem]:
     """The problems of `check_data_analysis_recipe_data`, alone: the problems of the data of a recipe (BLUEPRINT's Validate calls this; HOME's gate does not: it checks the structure, and the data when the recipe is chosen, `Bootloader.data_status`). The checks of the ids are
     not made here: they are warnings, and the opening of a recipe in HOME makes them once (`app/modules/id_check_run.py`)."""
-    return check_data_analysis_recipe_data(path, raw_data_dir, data_lookup, imports_dir, with_ids=False).problems
+    return check_data_analysis_recipe_data(path, imports_dir, with_ids=False, example_base=example_base).problems
 
 
-def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[str, Path],
-                           data_lookup: str = "data_analysis_recipe_paths",
-                           imports_dir: Union[str, Path, None] = None, with_ids: bool = True, session_files: Optional[dict] = None,
-                           session_only: bool = False) -> DataCheck:
+def check_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[str, Path, None] = None, with_ids: bool = True,
+                                    session_files: Optional[dict] = None, session_only: bool = False,
+                                    example_base: Union[str, Path, None] = None) -> DataCheck:
     """Read every dataset of the data analysis recipe and check its declared fields against the real columns, then make the three checks of the ids.
 
     `session_files` (S5): the per-session mapping of a view (`{table: session_data.SessionFile}`): the tables of an upload are checked in the copy the app kept,
-    exactly as that view reads them; without it every table is read at its usual place. `session_only` (W4b): the view reads this recipe ONLY from the session
-    (`DataOrchestrator.reads_only_session`): a table not in `session_files` has no file and is named as such (D-0968, D-0970), never read at the recipe's path.
+    exactly as that view reads them; without it (and without `session_only`) every table is read from the file the example-data file of the recipe lists (W5: the
+    recipe names no data file, D-0967). `session_only` (W4b): the view reads this recipe ONLY from the session (`DataOrchestrator.reads_only_session`): a table not
+    in `session_files` has no file and is named as such (D-0968, D-0970). `example_base`: the folder the paths of the example-data file are relative to (default:
+    the project root, the folder the app runs from).
 
     Unlike validate_data_analysis_recipe this reads the data files (issue #18). For each data schema it
     builds the dataset the way the app does (input contract, tier-1 wrangling) and reports:
@@ -600,7 +585,7 @@ def check_data_analysis_recipe_data(path: Union[str, Path], raw_data_dir: Union[
     except (Exception, SystemExit) as exc:
         return DataCheck([DataAnalysisRecipeProblem(name, "load", _load_error_text(captured.getvalue(), exc))])
 
-    orchestrator = DataOrchestrator(path.parent, Path(raw_data_dir), data_lookup=data_lookup, imports_dir=imports_dir)
+    orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir, example_base=example_base)
     if session_files:
         orchestrator.set_session_files(path.stem, session_files)
     if session_only:

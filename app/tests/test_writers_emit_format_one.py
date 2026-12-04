@@ -30,6 +30,7 @@ from blueprint_arch.new_recipe import new_recipe_draft
 from app.modules.audit_places import bake_place_steps
 from utils import action_names
 from utils.config_loader import ConfigManager
+from utils.example_data import example_data_file_of, example_data_text, read_example_data
 from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 from utils.recipe_loader import check_recipe_file, load_recipe
 
@@ -67,7 +68,7 @@ def project(tmp_path, monkeypatch):
 
 def judged(path: Path, catalogs: dict, profile: str = "run"):
     """The errors of the checker with every check switched on; fails the test if a registry check did not run."""
-    result = check_recipe_file(path, profile, catalogs=catalogs, roots=[Path.cwd()], base=Path.cwd())
+    result = check_recipe_file(path, profile, catalogs=catalogs)
     assert {"structure", "actions", "components"} <= result.coverage
     return [problem.text() for problem in result.errors]
 
@@ -75,11 +76,15 @@ def judged(path: Path, catalogs: dict, profile: str = "run"):
 def tiny_recipe() -> dict:
     """One table, one step, one join that publishes two columns, one plot: built with the factory only."""
     schemas = {"samples": minimal_schema(
-        "data/samples.tsv", {"sample_id": "String", "country": "String", "reads": "Int64"}, entity_key="sample_id",
-        tier1=[{"action": action_names.FILTER, "column": "reads", "op": "ge", "value": 15, "na": "remove"}])}
+        {"sample_id": "String", "country": "String", "reads": "Int64"}, entity_key="sample_id",
+        tier1=[{"action": action_names.FILTER, "column": "reads", "op": "ge", "value": 15, "na": "remove"}], label='samples')}
     joins = {"C": minimal_join(["samples"], [{"action": action_names.SELECT, "exprs": ["sample_id", "country"]}], label="Samples")}
     plots = {"tiny_plot": minimal_plot("C", {"x": "country"}, label="Samples per country")}
     return minimal_recipe("tiny", schemas=schemas, joins=joins, plots=plots)
+
+
+# W5 (D-0967): the recipe names no data file; its file is listed in its example-data file `tiny.data.yaml`, relative to the project folder
+TINY_DATA = {"samples": "data/samples.tsv"}
 
 
 def rows(frame):
@@ -89,11 +94,11 @@ def rows(frame):
 # -- 1. the factory
 
 def test_a_recipe_of_the_factory_passes_the_checker_loads_and_runs(project, catalogs):
-    path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+    path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
     assert judged(path, catalogs) == []
     assert validate_data_analysis_recipe(path) == []
-    assert validate_data_analysis_recipe_data(path, project / "data") == []
-    orchestrator = DataOrchestrator(project / "recipes", project / "data")
+    assert validate_data_analysis_recipe_data(path) == []
+    orchestrator = DataOrchestrator(project / "recipes")
     table = orchestrator.materialize_tier1("tiny", "C", project / "anchors" / "C.parquet")
     assert rows(table) == [{"sample_id": "s2", "country": "SE"}, {"sample_id": "s3", "country": "NO"}]
 
@@ -115,13 +120,15 @@ T3_OF_THE_PLOT = [
 
 def export_baked(project: Path, nodes: list) -> Path:
     """What the export does (export_handlers.py, "Mode 2 add-on"): load, bake the audit steps into their places, write as YAML into the bundle."""
-    source = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+    source = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
     raw = ConfigManager(str(source)).raw_config
     baked = bake_place_steps(raw, nodes, declared_plan_book(build_graph(raw)))
     bundle = project / "bundle" / "data_analysis_recipes_reproducibility"
     bundle.mkdir(parents=True)
     path = bundle / "tiny.yaml"
     path.write_text(yaml.safe_dump(baked, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    # the bundle carries no data file and the recipe names none (W5): the test lists the project's file next to it, to run it
+    example_data_file_of(path).write_text(example_data_text("tiny", TINY_DATA), encoding="utf-8")
     return path
 
 
@@ -140,7 +147,7 @@ def test_the_baked_recipe_gives_the_audited_table_when_it_is_run(project, catalo
     raw, problems = load_recipe(path)
     assert problems == []
     assert raw["analysis_groups"]["main"]["plots"]["tiny_plot"]["target_dataset"] == "C", "the join is not forked: the plot still reads it"
-    orchestrator = DataOrchestrator(path.parent, project / "data")
+    orchestrator = DataOrchestrator(path.parent)
     anchors = project / "anchors"
     assert rows(orchestrator.materialize_tier3("tiny", "tiny_plot", anchors)) == [{"sample_id": "s3"}]
     # the join the plot reads is still there and gives the table without the audit steps
@@ -185,24 +192,26 @@ def apply_plan(master: Path, plan: dict) -> None:
         target = Path(fragment["abs_path"])
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(fragment["content"], encoding="utf-8")
+    if plan.get("example_data"):      # W5: the branch of a table lists its data file in the example-data file of the template
+        Path(plan["example_data"]["abs_path"]).write_text(plan["example_data"]["content"], encoding="utf-8")
     master.write_text(plan["new_master_text"], encoding="utf-8")
 
 
 @pytest.mark.parametrize("node, role, new_id", [
     ("samples", "wrangling", "samples_b"), ("C", "join", "C_b"), ("tiny_plot", "plot_spec", "tiny_plot_b")])
 def test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data(project, catalogs, node, role, new_id):
-    path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+    path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
     apply_plan(path, generate_branch_plan(str(path), node, role, new_id))
     assert judged(path, catalogs) == []
     assert validate_data_analysis_recipe(path) == []
-    assert validate_data_analysis_recipe_data(path, project / "data") == []
+    assert validate_data_analysis_recipe_data(path) == []
     assert "output_fields" not in path.read_text(encoding="utf-8")
 
 
 def test_a_join_branch_runs_and_gives_the_table_of_its_base(project, catalogs):
-    path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+    path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
     apply_plan(path, generate_branch_plan(str(path), "C", "join", "C_b"))
-    orchestrator = DataOrchestrator(project / "recipes", project / "data")
+    orchestrator = DataOrchestrator(project / "recipes")
     table = orchestrator.materialize_tier1("tiny", "C_b", project / "anchors" / "C_b.parquet")
     assert [row["sample_id"] for row in rows(table)] == ["s2", "s3"]
     assert table.collect_schema().names() == ["sample_id", "country", "reads", "samples_not_in_original_data"]   # the table of its base, with the marker column of the completion of the ids
@@ -231,7 +240,7 @@ def test_the_script_writes_a_recipe_that_passes_the_checker_loads_and_reads_its_
     path = project / "recipes" / "scaffold.yaml"
     assert judged(path, catalogs) == []
     assert validate_data_analysis_recipe(path) == []
-    assert validate_data_analysis_recipe_data(path, project / "data") == []
+    assert validate_data_analysis_recipe_data(path) == []
     raw, problems = load_recipe(path)
     assert problems == []
     assert list(raw)[:5] == ["id", "spec_version", "data_engine", "plot_engine", "info"]
@@ -239,7 +248,9 @@ def test_the_script_writes_a_recipe_that_passes_the_checker_loads_and_reads_its_
     assert raw["data_schemas"]["samples"]["tier1"] == {"steps": []} and "wrangling" not in raw["data_schemas"]["samples"]
     assert raw["id"] == "scaffold" and raw["info"]["ui_label"]
     samples = raw["data_schemas"]["samples"]
-    assert samples["source"] == {"type": "local_tsv", "path": "data/samples.tsv"}
+    assert samples["source"] == {"type": "local_tsv"}, "W5: the recipe names no data file (D-0967)"
+    listed = read_example_data(example_data_file_of(path), "scaffold", None, base=project)
+    assert {t: e.text for t, e in listed.entries.items()} == {"samples": "data/samples.tsv", "metadata_schema": "data/meta.tsv"}, "the files are listed in its example-data file (D-1022)"
     assert samples["null_values"] == [] and samples["strip"] is False
     assert {name: field["type"] for name, field in samples["input_fields"].items()} == {
         "sample_id": "String", "country": "String", "reads": "Int64"}
@@ -269,7 +280,7 @@ def test_the_script_refuses_a_recipe_with_an_unknown_action_name_like_the_app_do
 def test_the_script_writes_no_old_word_in_any_file(project):
     assert run_script("--data_files", "data/samples.tsv", "--primary_key_data", "sample_id", "--out_file", "recipes/scaffold.yaml") == 0
     files = written_files(project / "recipes")
-    assert files == ["scaffold.yaml", "scaffold/samples_fields.yaml", "scaffold/samples_wrangling.yaml"]
+    assert files == ["scaffold.data.yaml", "scaffold.yaml", "scaffold/samples_fields.yaml", "scaffold/samples_wrangling.yaml"]
     for name in files:
         text = (project / "recipes" / name).read_text(encoding="utf-8")
         assert not [word for word in OLD_WORDS if word in text], name
@@ -292,7 +303,7 @@ def test_a_column_header_that_is_not_a_plain_name_keeps_its_original_name(projec
     fields = load_recipe(path)[0]["data_schemas"]["odd"]["input_fields"]
     assert fields["sample_id"] == {"type": "String", "original_name": "Sample ID", "ui_label": "Sample Id", "is_entity_id": True}
     assert fields["read_count_n"]["original_name"] == "Read-Count (n)"
-    assert validate_data_analysis_recipe_data(path, project / "data") == []
+    assert validate_data_analysis_recipe_data(path) == []
 
 
 def test_a_table_with_a_header_and_no_row_gives_a_valid_recipe(project, catalogs):
@@ -423,7 +434,7 @@ sf_script = _load_script("SF_create_data_analysis_recipe")
 def test_the_sf_script_writes_a_draft_recipe_that_passes_the_checker_in_profile_build(project, catalogs):
     sf_script.generate_data_analysis_recipe("data/samples.tsv", str(project / "recipes" / "sf_samples.yaml"))
     path = project / "recipes" / "sf_samples.yaml"
-    result = check_recipe_file(path, "build", catalogs=catalogs, roots=[Path.cwd()], base=Path.cwd())
+    result = check_recipe_file(path, "build", catalogs=catalogs)
     assert [problem.text() for problem in result.errors] == []
     raw, problems = load_recipe(path)
     assert problems == [] and raw["id"] == "sf_samples"

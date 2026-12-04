@@ -11,9 +11,9 @@ project_root = Path(__file__).resolve().parent.parent.parent.parent
 # STRICT BAN: sys.path.append / sys.path.insert are explicitly forbidden. Rely on pip install -e.
 
 try:
-    from ingestion.ingestor import DataIngestor
+    from ingestion.ingestor import ingest
 except ImportError as e:
-    print(f"❌ ERROR: [Ingestion Suite] Failed to load DataIngestor. {e}")
+    print(f"❌ ERROR: [Ingestion Suite] Failed to load the ingestion. {e}")
     sys.exit(1)
 
 
@@ -41,30 +41,24 @@ def run_suite(output_dir: Path):
     pl.DataFrame({"Raw_ID": [3, 4], "Value": [300, 400]}
                  ).write_parquet(test_parquet)
 
-    ingestor = DataIngestor(str(output_dir))
-
-    # Test Case 1: Legacy Discovery (TSV)
-    log("🧪 Test 1: Legacy Discovery (TSV)")
+    # Test Case 1: no discovery (W5, D-0968): a file that is not there is refused, nothing is looked for by the dataset id
+    log("🧪 Test 1: No discovery")
     try:
-        lf, path = ingestor.ingest("test_data", {})
-        df = lf.collect()
-        if len(df) == 2 and "Raw_ID" in df.columns:
-            log("🟢 PASSED: Loaded TSV via discovery")
-        else:
-            log(f"🔴 FAILED: Unexpected data {df.columns}")
+        ingest(output_dir / "absent.tsv", "test_data", {})
+        log("🔴 FAILED: a file that is not there was read")
     except Exception as e:
-        log(f"🔴 FAILED: {e}")
+        log(f"🟢 PASSED: refused ({e})")
 
     # Test Case 2: Explicit Source (TSV)
     log("🧪 Test 2: Explicit Source (TSV)")
     schema = {
-        "source": {"type": "local_tsv", "path": str(test_tsv)},
+        "source": {"type": "local_tsv"},
         "input_fields": {
             "id": {"original_name": "Raw_ID", "type": "numeric"}
         }
     }
     try:
-        lf, path = ingestor.ingest("explicit_test", schema)
+        lf = ingest(test_tsv, "explicit_test", schema)
         df = lf.collect()
         if "id" in df.columns and df["id"].dtype == pl.Float64:
             log("🟢 PASSED: Renamed and Cast (numeric)")
@@ -79,13 +73,13 @@ def run_suite(output_dir: Path):
     # Test Case 3: Explicit Source (Parquet)
     log("🧪 Test 3: Explicit Source (Parquet)")
     schema_pq = {
-        "source": {"type": "local_parquet", "path": str(test_parquet)},
+        "source": {"type": "local_parquet"},
         "input_fields": {
             "id": {"original_name": "Raw_ID", "type": "categorical"}
         }
     }
     try:
-        lf, path = ingestor.ingest("parquet_test", schema_pq)
+        lf = ingest(test_parquet, "parquet_test", schema_pq)
         df = lf.collect()
         if "id" in df.columns and (df["id"].dtype == pl.String or df["id"].dtype == pl.Categorical):
             log("🟢 PASSED: Loaded Parquet and Cast (categorical)")
@@ -102,7 +96,7 @@ def run_suite(output_dir: Path):
         }
     }
     try:
-        lf, path = ingestor.ingest("test_data", schema_ci)
+        lf = ingest(test_tsv, "test_data", schema_ci)
         df = lf.collect()
         if "val" in df.columns:
             log("🟢 PASSED: Case-insensitive match success")

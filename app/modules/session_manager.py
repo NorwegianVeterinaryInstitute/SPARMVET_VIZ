@@ -381,14 +381,14 @@ def files_now(orchestrator, recipe_id: str) -> dict:
 
 
 def data_source_of(orchestrator, recipe_id: str) -> str:
-    """Where the data files of `recipe_id` come from in this deployment (the source recorded for files opened, not uploaded): a recipe imported from a bundle, a deployment where a pipeline
-    delivers data by table name, else the place the recipe reads. Read from the orchestrator's own answers; one value for every table of the recipe."""
+    """Where the data files of `recipe_id` come from in this deployment (the source recorded for a file that carries no origin of its own): a recipe imported from a
+    bundle, a deployment whose pipeline hands its data in, else the example data of the template (W5: a recipe names no data file, D-0967; a session's copy always
+    carries its own origin, so this is said only of a file read where the view holds no copy). One value for every table of the recipe."""
     if orchestrator.import_data_dir(recipe_id) is not None:
         return sr.SOURCE_BUNDLE
-    # W6: a deployment that names a pipeline data file (every copy carries its own origin; this is the source of a file that has none), and the lookup by table name (W5 removes it)
-    if getattr(orchestrator, "pipeline_data", None) is not None or getattr(orchestrator, "discover_by_dataset_id", False):
+    if getattr(orchestrator, "pipeline_data", None) is not None:
         return sr.SOURCE_PIPELINE
-    return sr.SOURCE_RECIPE_PATH
+    return sr.SOURCE_EXAMPLE
 
 
 def _not_a_mapping_line(where: str, data) -> str:

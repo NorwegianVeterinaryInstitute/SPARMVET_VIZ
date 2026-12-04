@@ -39,7 +39,7 @@ def data_dir(tmp_path):
 
 def _start(tmp_path, monkeypatch, data_file: Path, **extra):
     dep, root = _deployment(tmp_path, **extra)
-    write_tiny(root / "data_analysis_recipes", tiny_recipe("late", data_path="./" + os.path.relpath(data_file, REPO)))   # recipe paths are relative to the project root
+    write_tiny(root / "data_analysis_recipes", tiny_recipe("late"), data_path="./" + os.path.relpath(data_file, REPO))   # example-data paths are relative to the project root
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     return Bootloader(), root
 
@@ -111,9 +111,9 @@ def test_a_value_that_does_not_take_its_declared_type_is_told_as_a_problem_of_th
     data = data_dir / "A.tsv"
     data.write_text("a\n1\nnot_a_number\n")
     dep, root = _deployment(tmp_path)
-    recipe = tiny_recipe("late", data_path="./" + os.path.relpath(data, REPO))
+    recipe = tiny_recipe("late")
     recipe["data_schemas"]["A"]["input_fields"]["a"]["type"] = "Int64"
-    write_tiny(root / "data_analysis_recipes", recipe)
+    write_tiny(root / "data_analysis_recipes", recipe, data_path="./" + os.path.relpath(data, REPO))
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
     assert "late" in b.available_data_analysis_recipes
@@ -174,7 +174,7 @@ def test_a_repaired_structure_and_missing_data_gives_a_listed_recipe_with_a_miss
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
     assert "late" in b.rejected_data_analysis_recipes
-    write_tiny(folder, tiny_recipe("late", data_path="./" + os.path.relpath(data_dir / "none" / "A.tsv", REPO)))
+    write_tiny(folder, tiny_recipe("late"), data_path="./" + os.path.relpath(data_dir / "none" / "A.tsv", REPO))
     assert b.recheck_changed_data_analysis_recipes() == ["late"]
     assert "late" in b.available_data_analysis_recipes and b.data_status("late").missing
     assert "late" not in b.rejected_data_analysis_recipes
@@ -256,7 +256,7 @@ def test_s11_unused_metadata_is_refused_by_home_gate_only(tmp_path, monkeypatch,
     from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
     dep, root = _deployment(tmp_path)
     folder = root / "data_analysis_recipes"
-    recipe = tiny_recipe("unused_meta", data_path="./" + os.path.relpath(TINY, REPO))
+    recipe = tiny_recipe("unused_meta")
     recipe["metadata_schema"] = copy.deepcopy(recipe["data_schemas"]["A"])
     recipe["metadata_schema"]["completion"] = {"marker": "metadata_not_in_original_data", "meaning": "no metadata for this entity"}
     path = write_tiny(folder, recipe)
@@ -271,9 +271,8 @@ def test_s11_unused_metadata_is_refused_by_home_gate_only(tmp_path, monkeypatch,
 def _two_table_recipe(data_a: Path, data_b: Path, joined: bool) -> dict:
     """A (text column a) and B (text columns a and b); with `joined`, a left join J of A with B on a, and the plot reads J."""
     from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema
-    rel = lambda p: "./" + os.path.relpath(p, REPO)
-    schemas = {"A": minimal_schema(rel(data_a), {"a": {"type": "String", "ui_label": "A"}}, label="A"),
-               "B": minimal_schema(rel(data_b), {"a": {"type": "String", "ui_label": "A"}, "b": {"type": "String", "ui_label": "B"}}, label="B")}
+    schemas = {"A": minimal_schema({"a": {"type": "String", "ui_label": "A"}}, label="A"),
+               "B": minimal_schema({"a": {"type": "String", "ui_label": "A"}, "b": {"type": "String", "ui_label": "B"}}, label="B")}
     for s in schemas.values():
         s["description"] = "One row per a."
     joins = {"J": minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["a"], "how": "left", "maintain_order": "left_right"}])} if joined else None
@@ -287,9 +286,11 @@ def _two_table_recipe(data_a: Path, data_b: Path, joined: bool) -> dict:
     return recipe
 
 
-def _start_two(tmp_path, monkeypatch, recipe):
+def _start_two(tmp_path, monkeypatch, recipe, data_a: Path, data_b: Path):
+    from utils.recipe_factory import write_recipe
     dep, root = _deployment(tmp_path)
-    write_tiny(root / "data_analysis_recipes", recipe)
+    rel = lambda p: "./" + os.path.relpath(p, REPO)      # example-data paths are relative to the project root
+    write_recipe(root / "data_analysis_recipes" / "late.yaml", recipe, data={"A": rel(data_a), "B": rel(data_b)})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     return Bootloader()
 
@@ -300,7 +301,7 @@ def test_an_empty_table_beside_a_full_one_is_warned_about_by_name_and_refuses_no
     a, b_file = data_dir / "A.tsv", data_dir / "B.tsv"
     a.write_text("a\nx\ny\n")
     b_file.write_text("a\tb\n")                                      # header, no row
-    b = _start_two(tmp_path, monkeypatch, _two_table_recipe(a, b_file, joined))
+    b = _start_two(tmp_path, monkeypatch, _two_table_recipe(a, b_file, joined), a, b_file)
     assert "late" in b.available_data_analysis_recipes
     status = b.data_status("late")
     assert status.usable and status.missing == () and status.wrong == ()

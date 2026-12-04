@@ -17,7 +17,7 @@ RENAMED_ENV_VARS = {
 RENAMED_DEPLOYMENT_KEYS = {
     "default_persona": "default_app_features",
     "default_manifest": "default_data_analysis_recipe",
-    "prefer_discovery": "data_lookup (by_dataset_id or data_analysis_recipe_paths)",
+    "prefer_discovery": "pipeline_data (the file a pipeline writes, listing the data file of each table)",
     "data_ingestion_enabled": "app_features_override: {data_ingestion_enabled: ...}",
 }
 
@@ -25,6 +25,9 @@ RENAMED_DEPLOYMENT_KEYS = {
 REMOVED_DEPLOYMENT_KEYS = {
     "deployment_name": "a deployment has no name key; the banner's ui_label is what the user sees. A description of the file may be written "
                        "as a comment at the top of it",
+    # W5 (D-0967, D-0968; PROVISIONAL words): neither a recipe's path nor the table id finds a data file any more
+    "data_lookup": "a recipe names no data file and nothing looks for one by the table id: a pipeline lists its data in the file named by "
+                   "pipeline_data, and a template's example data is in its example-data file (<template id>.data.yaml)",
 }
 
 # keys of the banner block (branding.banner) of a deployment file: old -> new (D-0411)

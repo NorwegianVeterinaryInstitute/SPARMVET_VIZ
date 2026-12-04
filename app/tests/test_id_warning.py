@@ -45,7 +45,7 @@ def run_of(tmp_path, tables, metadata=None, user=None):
 
 
 def demo_run(tmp_path):
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
     return quiet(run_id_checks, orchestrator, DEMO, loaded.raw, keys, tmp_path, WHEN, session_id=SID), keys

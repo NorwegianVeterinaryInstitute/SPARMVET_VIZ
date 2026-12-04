@@ -68,15 +68,22 @@ def _file(folder: Path, name: str, text: str) -> Path:
 
 
 class TinyView(DataOrchestrator):
-    """A view's real file lookup (the per-session mapping and the recipe's declared paths of `DataOrchestrator`) over a recipe of two tables, `amr` and `metadata_schema`,
-    whose declared paths are the `data_files` of `register_seed`. Only the recipe's list of tables is given here, so that no recipe file is needed."""
+    """A view's real file lookup (the per-session mapping of `DataOrchestrator`, and where there is no session the files the example-data file lists) over a recipe of
+    two tables, `amr` and `metadata_schema`, whose listed files are the `data_files` of `register_seed`. Only the recipe's list of tables and its listing are given
+    here, so that no recipe file is needed (W5: a recipe names no data file, D-0967)."""
 
     def __init__(self, files: dict, folder: Path):
-        super().__init__(folder, folder)
-        self._schemas = {t: {"source": {"type": "local_tsv", "path": f["path"]}} for t, f in files.items()}
+        from utils.example_data import ExampleEntry
+        super().__init__(folder)
+        self._schemas = {t: {"source": {"type": "local_tsv"}} for t in files}
+        self._listed = {t: ExampleEntry(t, f["path"], Path(f["path"])) for t, f in files.items()}
 
     def dataset_schemas(self, data_analysis_recipe_id):
         return dict(self._schemas)
+
+    def _example_entries(self, data_analysis_recipe_id):
+        from utils.example_data import ExampleEntry
+        return {t: (e if e.path.is_file() else ExampleEntry(t, e.text, e.path, "", "the file is not there")) for t, e in self._listed.items()}
 
 
 # -- a folder of copies --------------------------------------------------------------------------------------------------
@@ -120,7 +127,6 @@ def test_a_table_of_the_mapping_is_read_from_its_copy_and_the_others_from_their_
     view.set_session_files("tiny", {"amr": copy})
     got = view.get_source_files("tiny")
     assert got["amr"] == copy.path and got["metadata_schema"] == Path(files["metadata_schema"]["path"])
-    assert view.locate_dataset_file("tiny", "amr", view._schemas["amr"], session=False) == Path(files["amr"]["path"])     # the usual place
     assert view.session_files("other recipe") == {} and view.get_source_files("other recipe")["amr"] == Path(files["amr"]["path"])   # per recipe
     view.set_session_files("tiny", {})
     assert view.get_source_files("tiny")["amr"] == Path(files["amr"]["path"])
@@ -169,7 +175,7 @@ def demo_upload(tmp_path_factory):
     """The demo recipe and its real data; an upload of ResFinder without the rows of one sample, kept in the intake folder of a view."""
     root = tmp_path_factory.mktemp("demo_upload")
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
+    orch = DataOrchestrator(PIPELINES)
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     schema = orch.dataset_schemas(DEMO)["ResFinder"]
     own = orch.locate_dataset_file(DEMO, "ResFinder", schema)
@@ -200,7 +206,7 @@ def test_every_reader_reads_the_kept_copy_and_the_users_file_is_unchanged(demo_u
     from utils.audit_copy import start_audit
     d = demo_upload
     orch, victim, root = d["orch"], d["victim"], d["root"]
-    plain = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")      # a view with no upload: the recipe's own file
+    plain = DataOrchestrator(PIPELINES)      # a view with no upload: the recipe's own file
     assert d["own"].read_bytes() == d["own_bytes"]                                                   # the recipe's own file is never written
     assert orch.get_source_files(DEMO)["ResFinder"] == d["copy"].path                                # the export reads these paths  (MUTATION M1 fails here)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -250,9 +256,9 @@ def test_the_same_bytes_give_the_same_key_whether_they_are_read_from_a_copy_or_f
     d = demo_upload
     elsewhere = tmp_path / "elsewhere.tsv"
     shutil.copyfile(d["copy"].path, elsewhere)
-    other_view = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
+    other_view = DataOrchestrator(PIPELINES)
     other_view.set_session_files(DEMO, {"ResFinder": SessionFile(elsewhere, "data/elsewhere.tsv", d["copy"].sha256, "x.tsv")})
-    plain = DataOrchestrator(PIPELINES, ROOT / "testing" / "data")
+    plain = DataOrchestrator(PIPELINES)
     with contextlib.redirect_stdout(io.StringIO()):
         k_store = d["orch"].compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])
         k_else = other_view.compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])
@@ -268,15 +274,15 @@ def test_the_data_check_of_a_view_follows_its_mapping(tmp_path):
     w = World(tmp_path)
     assert not w.w.exists()                                    # the file of W is missing: the recipe waits for an upload
     path = w.recipes / "tiny.yaml"
-    without = check_data_analysis_recipe_data(path, w.raw, with_ids=False)
+    without = check_data_analysis_recipe_data(path, with_ids=False, example_base=w.data)
     assert any(p.table == "W" and p.kind == "missing_file" for p in without.problems)
     with contextlib.redirect_stdout(io.StringIO()):
         out = apply_import(w.orch, "tiny", [w.upload("W.tsv", "id\nw1\n", "W")], w.store)
     assert out.ok
-    with_upload = check_data_analysis_recipe_data(path, w.raw, with_ids=False, session_files=w.orch.session_files("tiny"))
+    with_upload = check_data_analysis_recipe_data(path, with_ids=False, session_files=w.orch.session_files("tiny"), example_base=w.data)
     assert not [p for p in with_upload.problems if p.table == "W"], with_upload.problems
     out.kept[0].path.unlink()                                  # the copy deleted by hand: told as a missing file, at the copy
-    gone = check_data_analysis_recipe_data(path, w.raw, with_ids=False, session_files=w.orch.session_files("tiny"))
+    gone = check_data_analysis_recipe_data(path, with_ids=False, session_files=w.orch.session_files("tiny"), example_base=w.data)
     assert any(p.table == "W" and p.kind == "missing_file" and p.file == str(out.kept[0].path) for p in gone.problems), gone.problems
 
 

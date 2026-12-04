@@ -62,13 +62,14 @@ _RecipeDumper.add_representer(Include, lambda dumper, data: dumper.represent_sca
 
 # -- the dictionary
 
-def minimal_schema(path: str, columns: Mapping[str, Union[str, Mapping[str, Any]]], *, label: Optional[str] = None,
+def minimal_schema(columns: Mapping[str, Union[str, Mapping[str, Any]]], *, label: Optional[str] = None,
                    entity_key: Optional[str] = None, null_values: Iterable[str] = (), strip: bool = False,
                    tier1: Iterable[dict] = (), tier2: Optional[Iterable[dict]] = None,
                    source_type: str = "local_tsv", table_id: Optional[str] = None, completion: Optional[Mapping[str, str]] = None) -> dict:
-    """One schema. `columns` maps a column to its Polars type name, or to its full field mapping.
+    """One schema. `columns` maps a column to its Polars type name, or to its full field mapping. The schema names no data file (W5, D-0967): its
+    source holds only the type; the file is named in the example-data file of the recipe (`write_recipe(..., data=...)`, D-1022).
 
-    `label` is the file name without its ending unless given. `null_values` and `strip` are written as given: by
+    `label` is `table_id` (else "table") unless given. `null_values` and `strip` are written as given: by
     default no text means "missing" and no whitespace is stripped (the file is read as it is).
 
     A schema with an entity id (`entity_key`, or a field that is written with `is_entity_id: true`) takes part in the completion of the ids and states what an added line means (`completion`, D-0574): the default block is
@@ -83,8 +84,8 @@ def minimal_schema(path: str, columns: Mapping[str, Union[str, Mapping[str, Any]
             raise ValueError(f"entity_key {entity_key!r} is not one of the columns {list(fields)}")
         fields[entity_key]["is_entity_id"] = True
     schema: Dict[str, Any] = {
-        "ui_label": label if label is not None else Path(path).stem,
-        "source": {"type": source_type, "path": str(path)},
+        "ui_label": label if label is not None else (table_id or "table"),
+        "source": {"type": source_type},
         "null_values": list(null_values),
         "strip": strip,
         "input_fields": fields,
@@ -142,7 +143,7 @@ def minimal_recipe(recipe_id: str = "minimal", *, label: Optional[str] = None,
 
     - `recipe_id`: the id; the file must be named `<recipe_id>.yaml` (`write_recipe` checks it).
     - `schemas`: schema id -> schema (see `minimal_schema`). Without it: one schema `table` with the columns
-      `sample_id` (String, the entity key) and `value` (Float64), read from `data/table.tsv`.
+      `sample_id` (String, the entity key) and `value` (Float64). No schema names its data file (D-0967): give the files to `write_recipe(data=...)`.
     - `joins`: join id -> join (see `minimal_join`). Without it the key `joins` is absent.
     - `steps`: the tier 1 steps of the only schema. With several schemas it is refused: say the place with
       `minimal_schema(tier1=...)` or `minimal_join`.
@@ -151,7 +152,7 @@ def minimal_recipe(recipe_id: str = "minimal", *, label: Optional[str] = None,
       `plots={}` writes `analysis_groups: {}`: a draft, valid in profile `build` only.
     """
     if schemas is None:
-        schemas = {_DEFAULT_SCHEMA_ID: minimal_schema(f"data/{_DEFAULT_SCHEMA_ID}.tsv", _DEFAULT_COLUMNS, entity_key="sample_id")}
+        schemas = {_DEFAULT_SCHEMA_ID: minimal_schema(_DEFAULT_COLUMNS, entity_key="sample_id", label=_DEFAULT_SCHEMA_ID)}
     schemas = copy.deepcopy(dict(schemas))
     joins = copy.deepcopy(dict(joins)) if joins is not None else None
     if steps is not None:
@@ -210,13 +211,21 @@ def recipe_text(value: Any, comment: Optional[str] = None) -> str:
     return head + yaml.dump(value, Dumper=_RecipeDumper, sort_keys=False, default_flow_style=False, allow_unicode=True)
 
 
-def write_recipe(path: Union[str, Path], recipe: Mapping[str, Any], comment: Optional[str] = None) -> Path:
-    """Write a recipe file. The id of a recipe is its file name (spec section 4): another id is refused, nothing is written."""
+def write_recipe(path: Union[str, Path], recipe: Mapping[str, Any], comment: Optional[str] = None, *,
+                 data: Optional[Mapping[str, Union[str, Path]]] = None) -> Path:
+    """Write a recipe file. The id of a recipe is its file name (spec section 4): another id is refused, nothing is written.
+
+    `data` ({table: data file, as the example-data file writes it: relative to the folder the reader resolves it against, the project root by default}): also
+    write the example-data file of the recipe, `<id>.data.yaml` next to it (W5: the recipe names no data file, D-0967, D-1022)."""
     path = Path(path)
     if not isinstance(recipe, Mapping) or recipe.get("id") != path.stem:
         found = recipe.get("id") if isinstance(recipe, Mapping) else None
         raise ValueError(f"the recipe id is {found!r} but the file is {path.stem!r}: the id of a recipe is its file name without .yaml")
-    return _write(path, recipe_text(dict(recipe), comment))
+    written = _write(path, recipe_text(dict(recipe), comment))
+    if data is not None:
+        from utils.example_data import example_data_file_of, example_data_text
+        _write(example_data_file_of(path), example_data_text(str(recipe["id"]), {table: str(file) for table, file in data.items()}))
+    return written
 
 
 def write_fragment(path: Union[str, Path], value: Union[Mapping, list], comment: Optional[str] = None) -> Path:

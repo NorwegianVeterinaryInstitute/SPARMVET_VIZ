@@ -26,11 +26,11 @@ JOIN_STEP = {"action": "polars_join", "right_ingredient": "B", "on": ["sample_id
 
 def two_tables(shared_column: bool):
     """Two tables that share `sample_id` (the join key) and, when `shared_column`, also `v` (not a key)."""
-    a = minimal_schema("data/a.tsv", {"sample_id": "String", "v": "Float64"}, entity_key="sample_id")
+    a = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label='a')
     b_columns = {"sample_id": "String", "w": "Float64"}
     if shared_column:
         b_columns["v"] = "Float64"
-    b = minimal_schema("data/b.tsv", b_columns)
+    b = minimal_schema(b_columns, label='b')
     return minimal_recipe("r", schemas={"A": a, "B": b}, joins={"AB": minimal_join(["A", "B"], [JOIN_STEP])},
                           plots={"p": minimal_plot("AB", {"x": "sample_id"})})
 

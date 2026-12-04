@@ -41,8 +41,8 @@ CATALOGS = checker_catalogs()
 
 def recipe() -> dict:
     """A, B (joined on `sample_id`, J) and a plot on J; A has `v` (Float64), B has `w` (Int64) and `g` (String, not a key)."""
-    a = minimal_schema("data/A.tsv", {"sample_id": "String", "v": "Float64"}, entity_key="sample_id")
-    b = minimal_schema("data/B.tsv", {"sample_id": "String", "w": "Int64", "g": "String"}, entity_key="sample_id")
+    a = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label='A')
+    b = minimal_schema({"sample_id": "String", "w": "Int64", "g": "String"}, entity_key="sample_id", label='B')
     j = minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}])
     plots = {"p": {"ui_label": "P", "target_dataset": "J", "mapping": {"x": "sample_id"}, "layers": [{"name": "geom_bar"}]}}
     return minimal_recipe("r", schemas={"A": a, "B": b}, joins={"J": j}, plots=plots)
@@ -148,7 +148,7 @@ def test_the_same_key_dropped_after_the_join_that_reads_it_is_allowed(place):
 def test_the_declared_key_of_a_table_that_no_join_uses_is_not_refused_for_being_declared_PROVISIONAL():
     """ADAPTED (D-0358, D-0297): D-0297 names JOIN keys, D-0358 says by place, so the declared key of a table is no reason to refuse (the walk records it as information)."""
     raw = recipe()
-    raw["data_schemas"]["C"] = minimal_schema("data/C.tsv", {"cid": "String", "x": "Float64"}, entity_key="cid")
+    raw["data_schemas"]["C"] = minimal_schema({"cid": "String", "x": "Float64"}, entity_key="cid", label='C')
     assert "cid" not in join_keys.recipe_join_keys(raw)
     audit = start_audit(raw, AUD)
     add_step(audit, "T1:C", {"action": "polars_drop", "columns": ["cid"]}, "why")

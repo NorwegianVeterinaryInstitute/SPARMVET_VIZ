@@ -14,11 +14,9 @@
 # has it); the owner moves her finished recipe (cgMLST) there herself.
 #
 # PROVISIONAL choices (an agent's, not decided by the owner):
-#   - raw_data: testing/data/, the same as local.yaml, so that the shipped recipes keep loading.
-#     HAZARD until the store by hash is built: Data Import overwrites the data file at the recipe's
-#     own source.path, so an upload onto a shipped recipe overwrites repository test data. The
-#     owner's own recipe can declare its data path under USER_DIRECTORY/... (its source.path) so
-#     that its uploads land in the user directory.
+#   - raw_data: testing/data/, the same as local.yaml (W5: nothing reads it any more; a recipe
+#     names no data file, its example data is in its example-data file, an upload is kept in the
+#     session's own folder and never written over a file of the repository).
 #
 # NOT BUILT yet (decided, but the key does not exist and the loader would not read it):
 #   - the place that receives the browser upload, declared by the deployment, and the browser

@@ -24,7 +24,7 @@ STAGED_FILES = {name: Path(__file__).parent / "recipes" / f"{new_id}.yaml" for n
 
 def _without_location(table: dict) -> dict:
     table = copy.deepcopy(table)
-    table["source"].pop("path")
+    table["source"].pop("path", None)      # W5: a recipe names no data file; the location is in the example-data file
     table.pop("null_values", None)
     return table
 

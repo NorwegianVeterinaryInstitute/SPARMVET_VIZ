@@ -1,8 +1,10 @@
 """The example-data file of a template (`utils.example_data`; D-1022, D-0967): its name, its pairing by id, its paths checked as a recipe's development path (PA01, PA02),
 and its writer. Every problem is a plain sentence; reading never raises for the content of the file."""
+import pytest
 from pathlib import Path
 
-from utils.example_data import (EXAMPLE_DATA_SUFFIX, example_data_file_of, example_data_text, is_example_data_file, read_example_data)
+from utils.example_data import (EXAMPLE_DATA_SUFFIX, example_data_file_of, example_data_text, is_example_data_file, read_example_data,
+                                with_table_added)
 
 
 def _write(folder: Path, text: str, name: str = "tpl.data.yaml") -> Path:
@@ -62,3 +64,22 @@ def test_a_missing_file_a_table_the_template_lacks_and_a_broken_file_are_named(t
     assert "is not there" in example.entries["a"].problem and "'z', which the template does not have" in example.problems[0]
     for text, words in (("[1, 2]", "does not hold a mapping"), ("recipe_id: tpl\n", "no 'tables' mapping"), ("recipe_id: [unclosed\n", "cannot be read")):
         assert words in read_example_data(_write(tmp_path, text), "tpl", ["a"]).problems[0]
+
+
+def test_a_table_added_keeps_every_line_and_lists_the_same_file(tmp_path):
+    """W5: a BLUEPRINT branch of a table reads its base's file; the example-data file gets one more entry, and its own lines (comments too) stay as written."""
+    text = "# my note\n" + example_data_text("tpl", {"a": "data/a.tsv"}, {"a": "the a file"})
+    new = with_table_added(text, "a_b", "data/a.tsv", comment="the same file as a")
+    assert new.startswith(text) and "# my note" in new
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "a.tsv").write_text("x\n1\n", encoding="utf-8")
+    read = read_example_data(_write(tmp_path, new), "tpl", ["a", "a_b"], base=tmp_path)
+    assert read.entries["a_b"].path == read.entries["a"].path and read.entries["a_b"].usable and not read.problems
+    with pytest.raises(ValueError, match="already lists"):
+        with_table_added(new, "a", "data/a.tsv")
+    with pytest.raises(ValueError, match="not an example-data file"):
+        with_table_added("tables: {}\n", "a", "data/a.tsv")
+    # `tables` not the last key: written again in the standard form (no entry lost)
+    odd = "tables:\n  a:\n    path: data/a.tsv\nrecipe_id: tpl\n"
+    again = with_table_added(odd, "b", "data/a.tsv")
+    assert set(read_example_data(_write(tmp_path, again), "tpl", ["a", "b"], base=tmp_path).entries) == {"a", "b"}

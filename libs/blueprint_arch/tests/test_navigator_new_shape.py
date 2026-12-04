@@ -26,9 +26,9 @@ STEP = {"action": "polars_select", "exprs": ["sample_id"]}
 def recipe_path(tmp_path):
     """samples: fields file, tier1 file, tier2 file (plotted directly by `direct`); reads: all inline; join C: tier1 file;
     `per_year` is written inline, `per_country` is a whole entry in its own file."""
-    samples = minimal_schema("data/samples.tsv", {"sample_id": "String", "year": "Int64", "country": "String"},
+    samples = minimal_schema({"sample_id": "String", "year": "Int64", "country": "String"},
                              entity_key="sample_id", label="Samples")
-    reads = minimal_schema("data/reads.tsv", {"sample_id": "String", "reads": "Int64"}, label="Reads")
+    reads = minimal_schema({"sample_id": "String", "reads": "Int64"}, label="Reads")
     samples["input_fields"] = Include("tiny/fields/samples.yaml")
     samples["tier1"] = Include("tiny/wrangling/samples_t1.yaml")
     samples["tier2"] = Include("tiny/wrangling/samples_t2.yaml")
@@ -42,7 +42,7 @@ def recipe_path(tmp_path):
     recipe = minimal_recipe("tiny", schemas={"samples": samples, "reads": reads}, joins={"C": join}, plots=plots)
     base = tmp_path / "tiny"
     write_fragment(base / "fields" / "samples.yaml", minimal_schema(
-        "x", {"sample_id": "String", "year": "Int64", "country": "String"}, entity_key="sample_id")["input_fields"])
+        {"sample_id": "String", "year": "Int64", "country": "String"}, entity_key="sample_id", label='x')["input_fields"])
     write_fragment(base / "wrangling" / "samples_t1.yaml", {"steps": [dict(STEP)]})
     write_fragment(base / "wrangling" / "samples_t2.yaml", {"data_engine": "python-polars", "steps": [dict(STEP)]})
     write_fragment(base / "join" / "C_t1.yaml", {"steps": [dict(STEP)]})
@@ -229,7 +229,7 @@ def test_a_plot_without_a_target_gets_the_warning_node():
 
 def test_the_lineage_names_the_tier_one_of_a_table_never_its_tier_two_file(tmp_path):
     """Tier 1 written in the recipe and tier 2 in a file: the file is the tier 2, so the lineage node of the table is its id."""
-    table = minimal_schema("data/t.tsv", {"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label="T")
+    table = minimal_schema({"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label="T")
     table["tier2"] = Include("tiny/t_t2.yaml")
     write_fragment(tmp_path / "tiny" / "t_t2.yaml", {"steps": [dict(STEP)]})
     recipe = minimal_recipe("tiny", schemas={"t": table}, plots={"p": minimal_plot("t", {"x": "year"}, label="P")})

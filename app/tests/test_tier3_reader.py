@@ -69,7 +69,7 @@ class Tier3World:
         self.data_file = self.data_dir / "T.tsv"
         self.write_data(DATA)
         self.write(tier2=tier2, tier3=tier3, tier3_engine=tier3_engine, plot_engine_on_entry=plot_engine_on_entry)
-        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, self.data_dir)
+        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=self.data_dir)      # W5: the file is named in the example-data file
 
     def write_data(self, text: str) -> None:
         self.data_file.write_text(text)
@@ -80,13 +80,14 @@ class Tier3World:
         engine_line = f"          data_engine: {tier3_engine}\n" if tier3_engine else ""
         plot_engine_line = f"        plot_engine: {plot_engine_on_entry}\n" if plot_engine_on_entry else ""
         tier3_text = f"        tier3:\n{engine_line}          steps: {json.dumps(list(tier3))}\n" if tier3 is not None else ""
+        (self.data_analysis_recipes_dir / "tiny.data.yaml").write_text(f"recipe_id: tiny\ntables:\n  T: {{path: {self.data_file.name}}}\n")
         (self.data_analysis_recipes_dir / "tiny.yaml").write_text(f"""id: tiny
 info: {{ui_label: Tiny}}
 data_engine: python-polars
 plot_engine: {recipe_plot_engine}
 data_schemas:
   T:
-    source: {{type: local_tsv, path: {self.data_file}}}
+    source: {{type: local_tsv}}
     null_values: []
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
@@ -331,7 +332,9 @@ def test_every_plot_of_every_shipped_recipe_has_the_key_of_its_table_unless_it_h
     if load_raw(path) is None:
         pytest.skip("an empty file holds no recipe")
     loaded = load_data_analysis_recipe(path)
-    keys = data_analysis_recipe_keys(loaded, {})
+    # every table has a file (D-0970): a stand-in hash for each, since this is about the shape of the keys, not the data
+    tables = [*(loaded.raw.get("data_schemas") or {}), *(loaded.raw.get("additional_datasets_schemas") or {}), *(["metadata_schema"] if loaded.raw.get("metadata_schema") else [])]
+    keys = data_analysis_recipe_keys(loaded, {table: "h" for table in tables})
     for plot_id, entry in plot_entries(loaded.raw).items():
         # the staged copies of the equality check (`<recipe>_dirty`, `_emptied`, `_dirty_no_null_text`) hold the same plots: they are read as the recipe they copy
         recipe = Path(path).stem.removesuffix("_no_null_text").removesuffix("_dirty").removesuffix("_emptied")

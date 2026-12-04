@@ -53,7 +53,7 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = json.loads((ROOT / "app" / "tests" / "golden" / "baseline.json").read_text(encoding="utf-8"))
-RECIPES, RAW = ROOT / BASELINE["recipes_dir"], ROOT / BASELINE["raw_data"]
+RECIPES = ROOT / BASELINE["recipes_dir"]      # W5: the data files are in the example-data files, relative to the project root
 DEMO = "1_test_data_ST22_dummy"
 # the five places the names-only gate allowed (review 3, finding F2): a source whose own tier 1 holds a step the walk does not read
 FIVE = [(DEMO, "T1:Summary", "sample_id"), (DEMO, "T1:MLST", "sample_id"), (DEMO, "T1:VirulenceFinder", "sample_id"), (DEMO, "T1:VirulenceFinder", "VF_gene"),
@@ -68,7 +68,7 @@ def _fresh_cache():
 
 
 def shipped(recipe_id):
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES)
     loaded = load_data_analysis_recipe(RECIPES / f"{recipe_id}.yaml")
     graph = build_graph(loaded.raw)
     return orch, loaded, graph, compose_plan_book(orch, recipe_id, loaded, graph)
@@ -404,7 +404,7 @@ def test_the_engines_own_check_of_a_copy_carries_the_plan_and_refuses_the_five(t
 
 
 def test_the_audit_run_composes_the_plan_of_the_original_and_refuses_the_five_before_building(tmp_path):
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES)
     loaded = load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml")
     hand_made = audit_recipe_with(loaded, "T1:MLST", "sample_id")
     with pytest.raises(AuditRunError, match="read as a join key"):

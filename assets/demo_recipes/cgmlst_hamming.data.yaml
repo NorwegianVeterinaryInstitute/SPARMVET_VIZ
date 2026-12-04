@@ -1,0 +1,8 @@
+# Example data of the data analysis template cgmlst_hamming (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
+# chooses to continue on the example data. Paths are relative to the project root.
+recipe_id: cgmlst_hamming
+tables:
+  hamming:
+    path: ./USER_DIRECTORY/demo_data/converted/small/2026-11-27_Streptococcus_uberis_hamming_distance.tsv
+  additional_information:
+    path: ./USER_DIRECTORY/demo_data/converted/small/2026-11-27_Streptococcus_uberis_additional_information.tsv

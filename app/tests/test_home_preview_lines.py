@@ -256,6 +256,9 @@ def _second_recipe(world):
     """The same recipe under another id (and so another file set): what the user opens with a switch of recipe."""
     text = (world.data_analysis_recipes_dir / "tiny.yaml").read_text().replace("id: tiny\n", "id: tiny2\n", 1)
     (world.data_analysis_recipes_dir / "tiny2.yaml").write_text(text)
+    # its example-data file: the same files (W5: a recipe names no data file; the files are listed next to it, paired by the id)
+    listing = (world.data_analysis_recipes_dir / "tiny.data.yaml").read_text().replace("recipe_id: tiny\n", "recipe_id: tiny2\n", 1)
+    (world.data_analysis_recipes_dir / "tiny2.data.yaml").write_text(listing)
     clear_data_analysis_recipe_cache()
 
 

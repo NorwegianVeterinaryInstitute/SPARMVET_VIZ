@@ -51,10 +51,10 @@ class Two:
         (self.data / "r1.tsv").write_text("sample_id\tv\ns1\t1\ns2\t2\ns3\t500\n")
         (self.data / "r2.tsv").write_text("sample_id\tv\ns7\t7\ns8\t800\n")
         for rid, plot_id, step in zip(self.ids, plot_ids, steps):
-            schema = minimal_schema(str(self.data / f"{rid}.tsv"), {"sample_id": "String", "v": "Float64"}, entity_key="sample_id")
+            schema = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label=Path(str(self.data / f"{rid}.tsv")).stem)
             plot = minimal_plot("A", {"x": "sample_id"}, tier3=list(step))
-            write_recipe(self.recipes / f"{rid}.yaml", minimal_recipe(rid, schemas={"A": schema}, plots={plot_id: plot}))
-        self.orch = DataOrchestrator(self.recipes, self.data)
+            write_recipe(self.recipes / f"{rid}.yaml", minimal_recipe(rid, schemas={"A": schema}, plots={plot_id: plot}), data={"A": f"{rid}.tsv"})
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data)
 
     def table(self, rid: str, plot_id: str = "p"):
         with contextlib.redirect_stdout(io.StringIO()):

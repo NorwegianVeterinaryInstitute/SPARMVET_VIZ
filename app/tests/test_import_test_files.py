@@ -13,7 +13,7 @@ import polars as pl
 import pytest
 
 from ingestion.declared import apply_declared
-from ingestion.ingestor import DataIngestor, ingest_file
+from ingestion.ingestor import ingest_file
 from utils.config_loader import ConfigManager
 
 ROOT = Path(__file__).resolve().parents[2]

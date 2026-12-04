@@ -83,7 +83,7 @@ def world(tmp_path):
 
 def _view(world) -> DataOrchestrator:
     """A view of HOME as `server.py` makes it (the opener of the session's copy, an intake folder of its own), reading the example data under `world.base`."""
-    view = DataOrchestrator(world.recipes, ROOT / "testing" / "data", copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir())
+    view = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir())
     view.example_base = world.base
     return view
 
@@ -102,7 +102,7 @@ def _status(view: DataOrchestrator):
     """HOME's data status of the demo as this view runs it (`recipe_gate_handlers.view_data_status`, without the bootloader's gate of the template list)."""
     if view.example_offer(DEMO):
         return None
-    check = check_data_analysis_recipe_data(view.recipe_file(DEMO), ROOT / "testing" / "data", with_ids=False, session_files=view.session_files(DEMO) or None,
+    check = check_data_analysis_recipe_data(view.recipe_file(DEMO), with_ids=False, session_files=view.session_files(DEMO) or None,
                                             session_only=view.reads_only_session(DEMO))
     return data_status_of(check)
 
@@ -123,7 +123,8 @@ def test_the_example_data_file_is_found_by_the_template_id_and_paired_by_its_rec
     assert view.example_data_of(DEMO).found and set(view.example_data_of(DEMO).entries) == set(world.entries)
     # another template's example-data file in the same folder is not this template's (MUTATION N6 fails here)
     (world.recipes / f"{DEMO}.data.yaml").rename(world.recipes / "other_template.data.yaml")
-    assert not view.example_data_file(DEMO).is_file() and not view.reads_only_session(DEMO) and not view.example_offer(DEMO)
+    # W5: every template of HOME is read only from the session (a recipe names no data file): with no example-data file nothing is offered and nothing is read
+    assert not view.example_data_file(DEMO).is_file() and view.reads_only_session(DEMO) and not view.example_offer(DEMO)
     # a file named for the template but holding another recipe_id is refused in plain words: nothing is offered
     text = (world.recipes / "other_template.data.yaml").read_text(encoding="utf-8").replace(f"recipe_id: {DEMO}", "recipe_id: other_template")
     (world.recipes / f"{DEMO}.data.yaml").write_text(text, encoding="utf-8")
@@ -143,8 +144,8 @@ def test_nothing_runs_on_the_example_data_before_the_answer(world):
     view = _view(world)
     assert view.reads_only_session(DEMO) and view.example_offer(DEMO)
     from app.modules.cache_keys import load_data_analysis_recipe
-    template_path = Path(DataOrchestrator._schemas_of(load_data_analysis_recipe(world.recipes / f"{DEMO}.yaml").raw)[TABLE]["source"]["path"])
-    assert (ROOT / template_path).is_file(), "the template still names its data path (slice W5 removes it), and that file is there"
+    assert "path" not in DataOrchestrator._schemas_of(load_data_analysis_recipe(world.recipes / f"{DEMO}.yaml").raw)[TABLE]["source"], "W5: a template names no data file"
+    assert world.entries[TABLE].path.is_file(), "the file the example-data file lists is there, and is not read before the answer"
     assert view.get_source_files(DEMO) == {}, "no table has a file before the answer: the recipe's own path is not read in its place"      # MUTATION N1 fails here
     with pytest.raises(IngestionError, match=NO_SESSION_FILE_WORDS):
         view.read_source(DEMO, TABLE)
@@ -223,7 +224,6 @@ def _boot(world):
     boot.deployment_config = {}
     boot._all_data_analysis_recipes = {DEMO: str(template)}
     boot.available_data_analysis_recipes = {DEMO: str(template)}
-    boot.data_lookup = "data_analysis_recipe_paths"
     boot.get_location = lambda key: ROOT / "testing" / "data" if key == "raw_data" else template.parent
     boot.get_imports_dir = lambda: None
     return boot
@@ -307,14 +307,14 @@ def test_a_table_the_example_data_does_not_list_waits_named(world):
 # -- deployments --------------------------------------------------------------------------------------------------------------
 
 def test_a_pipeline_deployment_does_not_offer_the_example_data(world):
-    view = DataOrchestrator(world.recipes, ROOT / "testing" / "data", data_lookup="by_dataset_id", copy_opener=rc.CopyOpener(world.manager),
-                            intake_dir=world.manager.new_intake_dir())
-    assert not view.reads_only_session(DEMO) and not view.example_offer(DEMO)
+    view = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(world.manager),
+                            intake_dir=world.manager.new_intake_dir(), pipeline_data=world.tmp / "pipeline_data.yaml")
+    assert view.reads_only_session(DEMO) and not view.example_offer(DEMO)
 
 
-def test_a_context_with_no_sessions_reads_the_recipe_paths_as_before(world):
-    """A script or a test of the engine (no copy opener) reads the recipe's `source.path` until slice W5 removes it."""
-    view = DataOrchestrator(world.recipes, ROOT / "testing" / "data")
+def test_a_context_with_no_sessions_reads_the_files_the_example_data_file_lists(world):
+    """A script or a test of the engine (no copy opener) reads the files the example-data file lists (W5: a recipe names no data file, D-0967)."""
+    view = DataOrchestrator(world.recipes)
     assert not view.reads_only_session(DEMO) and _rows(view, TABLE) > 0
 
 
@@ -323,12 +323,10 @@ def test_a_context_with_no_sessions_reads_the_recipe_paths_as_before(world):
 SHIPPED = sorted(p for folder in (RECIPES, RECIPES / "retest") for p in folder.glob("*.data.yaml"))
 
 
-def test_every_shipped_template_that_names_data_has_its_example_data_file():
-    from assets.scripts.make_example_data_files import entries_of
+def test_every_shipped_template_has_its_example_data_file():
     for folder in (RECIPES, RECIPES / "retest"):
         for template in find_data_analysis_recipes(folder):
-            if entries_of(template):
-                assert example_data_file_of(template).is_file(), f"{template.name} names data files and has no example-data file"
+            assert example_data_file_of(template).is_file(), f"{template.name} has no example-data file: its data is named nowhere (W5)"
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)
@@ -340,5 +338,5 @@ def test_every_shipped_example_data_file_names_every_table_of_its_template_with_
     example = read_example_data(path, template.stem, tables, base=ROOT)
     assert example.found and not example.problems and not example.unlisted, (example.problems, example.unlisted)
     assert all(e.usable for e in example.entries.values()), {t: e.problem for t, e in example.entries.items() if not e.usable}
-    for table, entry in example.entries.items():
-        assert entry.text == str(raw_source := (DataOrchestrator._schemas_of(raw)[table]["source"]["path"])), (table, raw_source)
+    for table in example.entries:
+        assert "path" not in DataOrchestrator._schemas_of(raw)[table]["source"], f"{template.name}: {table} still names a data file (W5)"

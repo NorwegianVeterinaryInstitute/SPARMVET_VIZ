@@ -105,18 +105,21 @@ def test_the_check_finds_an_inner_join_with_the_metadata_again():
 
 def test_the_two_qa_tables_made_from_the_metadata_are_data_schemas_on_its_file():
     raw = raw_of(PIPELINES / f"{DEMO}.yaml")
-    meta_path = raw[METADATA]["source"]["path"]
+    # W5 (D-0967): the files are named in the example-data file of the template; the two QA tables list the metadata's file
+    from utils.example_data import example_data_file_of, read_example_data
+    listed = {t: e.text for t, e in read_example_data(example_data_file_of(PIPELINES / f"{DEMO}.yaml"), DEMO, None, base=ROOT).entries.items()}
+    meta_path = listed[METADATA]
     for name in ("QA_year_types", "QA_aggregated_no_key"):
         assert name not in raw["joins"]
         schema = raw["data_schemas"][name]
-        assert schema["source"]["path"] == meta_path
+        assert listed[name] == meta_path
         assert schema["completion"]["marker"] == f"{name}_not_in_original_data"
     targets = {p["target_dataset"] for g in raw["analysis_groups"].values() for p in g["plots"].values()}
     assert {"QA_year_types", "QA_aggregated_no_key"} <= targets
 
 
 def test_the_two_qa_tables_are_what_they_were_with_the_new_marker(tmp_path):
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO)
     work = tmp_path
     year = quiet(orchestrator.materialize_tier1, DEMO, "QA_year_types", work / "t_year.parquet", keys=keys).collect()
@@ -139,7 +142,7 @@ def test_virulencefinder_is_a_data_schema_with_a_completion_block():
                                                    "VirulenceFinder", "QA_year_types", "QA_aggregated_no_key"]),
                                            ("figshare_integration", ["metadata_schema", "fg_phenotypes", "fg_genotypes"])])
 def test_the_entity_id_is_declared_and_each_table_has_its_marker(recipe, tables):
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     raw = raw_of(PIPELINES / f"{recipe}.yaml")
     report = quiet(orchestrator.id_report, recipe, raw)
     assert sorted(t.table for t in report.tables) == sorted(tables) and report.check3_ok
@@ -152,7 +155,7 @@ def test_the_entity_id_is_declared_and_each_table_has_its_marker(recipe, tables)
 # -- the rewritten joined tables: the same entities and the same rows ----------------------------------
 
 def built(work, recipe, collection, tier=1):
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, recipe)
     path = work / f"t_{recipe}_{collection}.parquet"
     t1 = quiet(orchestrator.materialize_tier1, recipe, collection, path, keys=keys).collect()
@@ -207,7 +210,7 @@ def test_every_shipped_recipe_passes_the_recipe_check(path):
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
 def test_every_shipped_pipeline_recipe_passes_the_data_check(path):
-    check = quiet(check_data_analysis_recipe_data, path, ROOT, "data_analysis_recipe_paths", None)
+    check = quiet(check_data_analysis_recipe_data, path, None)
     assert check.problems == [] and check.ids_error is None
 
 

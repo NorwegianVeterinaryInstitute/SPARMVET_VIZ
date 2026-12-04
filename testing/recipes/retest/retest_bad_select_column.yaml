@@ -16,7 +16,6 @@ data_schemas:
     ui_label: "Genes"
     source:
       type: local_tsv
-      path: ./testing/data/retest/genes.tsv
     null_values: []
     strip: true
     completion:

@@ -13,7 +13,6 @@ data_schemas:
     description: "One row per synthetic record (species, collection date, antibiotic class, value); generated to test speed, not real isolates."
     source:
       type: local_tsv
-      path: testing/data/STRESS/STRESS_data.tsv
     null_values: []
     strip: true
     completion:

@@ -90,14 +90,15 @@ def plot_summary(plot_spec: dict) -> str:
     return f"Drawn with {geom}; {pairs}." if pairs else f"Drawn with {geom}."
 
 
-def example_recipe(*, example_id: str, label: str, data_path: str, fields: Dict[str, dict], taxonomy: Dict[str, str],
+def example_recipe(*, example_id: str, label: str, fields: Dict[str, dict], taxonomy: Dict[str, str],
                    plot_id: str, plot_spec: dict, description: str = "", data_description: str = "",
                    plot_description: str = "", submission_date: Optional[str] = None,
                    contact: str = "", source_url: str = "",
                    tier1: Optional[list] = None, tier2: Optional[list] = None, tier3: Optional[list] = None) -> dict:
     """The standard recipe of one gallery example (spec section 9): one schema, one group, one plot.
 
-    `taxonomy` holds the five typed axes; `geom` is not written (it is read from the layers). The steps of the example
+    The recipe names no data file (W5, D-0967): the data of an example is its bundle's own `example_data.tsv` (rules_gallery_standards.md section 1),
+    which the Gallery reads by that rule. `taxonomy` holds the five typed axes; `geom` is not written (it is read from the layers). The steps of the example
     go where the format puts them: `tier1` and `tier2` in the schema, `tier3` on the plot entry, each as a mapping with `steps`.
     """
     typed = spec()["gallery"]["axes"]
@@ -114,7 +115,7 @@ def example_recipe(*, example_id: str, label: str, data_path: str, fields: Dict[
     if data_description:
         schema["description"] = data_description
     schema.update({
-        "source": {"type": "local_tsv", "path": data_path},
+        "source": {"type": "local_tsv"},
         "null_values": [],
         "strip": True,
         "input_fields": {column: dict(definition) for column, definition in fields.items()},

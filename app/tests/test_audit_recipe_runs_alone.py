@@ -20,6 +20,7 @@ import copy
 import polars as pl
 import pytest
 import yaml
+from pathlib import Path
 
 from app.modules.audit_places import audit_recipe_of
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, tier2_steps
@@ -78,6 +79,12 @@ def home_audited(world, nodes):
     return originals, shown
 
 
+def _list_the_demo_data(folder: Path, recipe_id: str) -> None:
+    """W5 (D-0967): the audit recipe names no data file; to run it alone its files are listed next to it (here the demo's example data)."""
+    listing = (Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml").read_text(encoding="utf-8")
+    (folder / f"{recipe_id}.data.yaml").write_text(listing.replace(f"recipe_id: {RECIPE_ID}\n", f"recipe_id: {recipe_id}\n", 1), encoding="utf-8")
+
+
 def test_the_audit_recipe_run_alone_gives_every_audited_table_and_plot_table(world, tmp_path):
     nodes = three_tiers(world)
     originals, shown = home_audited(world, nodes)
@@ -85,8 +92,9 @@ def test_the_audit_recipe_run_alone_gives_every_audited_table_and_plot_table(wor
     folder.mkdir()
     recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-11-24", world.plans)
     (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    _list_the_demo_data(folder, recipe["id"])
     clear_data_analysis_recipe_cache()
-    alone = tables_and_plots(DataOrchestrator(folder, RAW), recipe["id"], recipe, tmp_path / "alone")
+    alone = tables_and_plots(DataOrchestrator(folder), recipe["id"], recipe, tmp_path / "alone")
     assert alone.keys() == shown.keys() and len(alone) > 40, len(alone)
     for key, frame in shown.items():
         assert alone[key].columns == frame.columns and alone[key].equals(frame), key
@@ -101,7 +109,8 @@ def test_the_audit_recipe_passes_the_recipe_check_and_the_data_check_and_its_id_
     path.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     assert recipe["id"] == f"{RECIPE_ID}_audit" and recipe["id"] == path.stem and recipe["id"] != RECIPE_ID
     assert validate_data_analysis_recipe(path) == []
-    assert validate_data_analysis_recipe_data(path, RAW) == []
+    _list_the_demo_data(tmp_path, recipe["id"])
+    assert validate_data_analysis_recipe_data(path) == []
     clear_data_analysis_recipe_cache()
 
 

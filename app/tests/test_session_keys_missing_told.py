@@ -32,6 +32,7 @@ from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import World
 from app.tests.test_session_unreadable_files_told import _save
 from app.tests.register_seed import seed_session
+from app.tests.listed_data import take_example
 
 
 
@@ -72,6 +73,9 @@ class Home:
         self.manager = SessionManager(tmp_path / "user")
         from app.modules.recipe_copy import CopyOpener
         self.orchestrator.copy_opener = CopyOpener(self.manager)      # W2: as `server.py` makes HOME's orchestrator, every read is the session's flat copy of the template
+        # W5: HOME reads only the session; the view starts on the example data of the template ("Continue", W4b)
+        self.orchestrator.intake_dir = self.manager.new_intake_dir()
+        take_example(self.orchestrator, "tiny")
         self.home_state = reactive.Value({})
         self.log = reactive.Value([])
         home_theater.define_server(

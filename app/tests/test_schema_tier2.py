@@ -20,6 +20,7 @@ import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, tier1_material, tier2_key, tier2_steps
 from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+from app.tests.listed_data import list_data
 from app.modules.orchestrator import TIER2_KEY_META, DataOrchestrator, tier2_path_for
 from app.modules.view_badge import has_tier2_steps
 from utils.config_loader import ConfigManager
@@ -45,7 +46,7 @@ class SchemaWorld:
         self.data_file = self.data_dir / "T.tsv"
         self.data_file.write_text("sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\n")
         self.write(tier2=[KEEP_A])
-        self.orch = DataOrchestrator(self.recipes, self.data_dir)
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data_dir)
 
     def write(self, *, tier2, plot_t=True) -> None:
         frag = self.recipes / "tiny" / "wrangling"
@@ -94,6 +95,7 @@ analysis_groups:
           - name: geom_bar
             params: {{}}
 """)
+        list_data(entry, base=self.data_dir)      # W5 (D-0967): the file is listed in the example-data file
         for f in (entry, tier2_file):
             st = os.stat(f)
             os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
@@ -206,8 +208,8 @@ def test_the_tier1_material_holds_no_schema_tier2(world):
 # -- the load gate: a tier-2 list that is run nowhere is an error ----------------------------------
 
 def _gate_recipe(tmp_path: Path, *, plot_schema: bool) -> Path:
-    schema = minimal_schema("data/T.tsv", {"sample_id": "String", "group": "String"}, entity_key="sample_id",
-                            tier2=[KEEP_A])
+    schema = minimal_schema({"sample_id": "String", "group": "String"}, entity_key="sample_id",
+                            tier2=[KEEP_A], label='T')
     schema["description"] = "one row per sample"
     join = minimal_join(["T"], [])
     join["description"] = "the samples"
@@ -229,7 +231,7 @@ def test_home_accepts_a_tier2_on_a_schema_that_a_plot_reads(tmp_path):
 
 
 def test_home_refuses_a_join_tier2_that_no_plot_reads(tmp_path):
-    schema = minimal_schema("data/T.tsv", {"sample_id": "String", "group": "String"}, entity_key="sample_id")
+    schema = minimal_schema({"sample_id": "String", "group": "String"}, entity_key="sample_id", label='T')
     schema["description"] = "one row per sample"
     join = minimal_join(["T"], [])
     join["description"] = "the samples"

@@ -35,7 +35,7 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = json.loads((ROOT / "app" / "tests" / "golden" / "baseline.json").read_text(encoding="utf-8"))
-RECIPES, RAW = ROOT / BASELINE["recipes_dir"], ROOT / BASELINE["raw_data"]
+RECIPES = ROOT / BASELINE["recipes_dir"]      # W5: the data files are in the example-data files, relative to the project root
 
 
 def _golden():
@@ -55,7 +55,7 @@ class Walk:
         clear_data_analysis_recipe_cache()
         self.recipe_id = recipe_id
         self.anchors = anchors
-        self.orch = DataOrchestrator(RECIPES, RAW)
+        self.orch = DataOrchestrator(RECIPES)
         self.loaded = load_data_analysis_recipe(RECIPES / f"{recipe_id}.yaml")
         self.graph = build_graph(self.loaded.raw)
         self.plans = compose_plan_book(self.orch, recipe_id, self.loaded, self.graph)

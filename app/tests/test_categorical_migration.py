@@ -26,6 +26,7 @@ matplotlib.use("Agg")
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache  # noqa: E402
 from app.modules.orchestrator import DataOrchestrator  # noqa: E402
+from app.tests.listed_data import copy_template  # noqa: E402
 from utils.config_loader import ConfigManager  # noqa: E402
 from viz_factory.viz_factory import VizFactory  # noqa: E402
 
@@ -74,7 +75,7 @@ def _render(recipe_id, plot_id, base=None):
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             raw = ConfigManager(str(rdir / f"{recipe_id}.yaml")).raw_config
-            orch = DataOrchestrator(rdir, RAW)
+            orch = DataOrchestrator(rdir, example_base=ROOT)
             keys = orch.compute_data_analysis_recipe_keys(recipe_id)
             if (recipe_id, plot_id) in PLOTS_RECORDED_AT_TIER_3:
                 lf = orch.materialize_tier3(recipe_id, plot_id, work, keys=keys)
@@ -174,7 +175,7 @@ CONTENT_CHANGED_BY_THE_COMPLETION = {
 
 def test_every_table_has_the_content_it_had_before():
     """Rows, column names and the content hash of T1, T2 and every plotted table; the type text is not compared. The tables the completion of the ids changed are listed, no more."""
-    found = gb.build(PIPELINES, RAW, sorted(CONTENT_BEFORE), True)["recipes"]
+    found = gb.build(PIPELINES, ROOT, sorted(CONTENT_BEFORE), True)["recipes"]      # W5: the files are listed in the example-data files, relative to the project root
     problems = []
     for recipe_id, kinds in CONTENT_BEFORE.items():
         for kind, tables in kinds.items():
@@ -208,8 +209,7 @@ def _figshare_copy_with_categories(categories, tmp_path):
     pipelines = tmp_path / "pipelines"
     pipelines.mkdir()
     src = PIPELINES
-    shutil.copy(src / "figshare_integration.yaml", pipelines)
-    shutil.copytree(src / "figshare_integration", pipelines / "figshare_integration")
+    copy_template(src, pipelines, "figshare_integration")      # with its example-data file (W5), relative to the project root
     path = pipelines / "figshare_integration" / "input_fields" / FG.name
     text = path.read_text()
     new = re.sub(r"categories: \[.*\]", f"categories: [{', '.join(categories)}]", text)
@@ -289,7 +289,7 @@ def test_the_stress_value_is_numeric_downstream():
     work = Path(tempfile.mkdtemp(prefix="catmig_"))
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            orch = DataOrchestrator(rdir, RAW)
+            orch = DataOrchestrator(rdir, example_base=ROOT)
             keys = orch.compute_data_analysis_recipe_keys("stress_test_master")
             t1 = orch.materialize_tier1("stress_test_master", "Master_Collection", work / "a.parquet", keys=keys).collect()
         assert t1.schema["value"] == pl.Float64

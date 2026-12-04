@@ -12,7 +12,6 @@ data_schemas:
   polars_join:
     source:
       type: local_tsv
-      path: libs/transformer/tests/data/polars_join_test.tsv
     null_values: ['']
     strip: false
     input_fields:
@@ -38,7 +37,6 @@ data_schemas:
   polars_join_right:
     source:
       type: local_tsv
-      path: libs/transformer/tests/data/polars_join_test_right.tsv
     null_values: ['']
     strip: false
     input_fields:

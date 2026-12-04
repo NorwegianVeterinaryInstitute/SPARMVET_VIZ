@@ -15,7 +15,7 @@ data_schemas:
     ui_label: Example data
     description: >-
       The data of this example: 5 rows and 2 columns (amr_class, mean_resistance).
-    source: {type: local_tsv, path: ./assets/gallery_data/bar_horizontal/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

@@ -15,14 +15,14 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/ingestion/tests/test_strict_
 """
 import pytest
 
-from ingestion.ingestor import DataIngestor
+from ingestion.ingestor import ingest as ingest_declared
 from utils.errors import IngestionError
 
 
 def schema(path, **fields):
     """A schema in format 1: every field has a Polars type, and the missing-value keys are written (no default)."""
     fixed = {slug: {"type": "String", **{k: ("Float64" if v == "numeric" else v) for k, v in (field or {}).items()}} for slug, field in fields.items()}
-    return {"source": {"type": "local_tsv", "path": str(path)}, "null_values": [], "strip": False, "input_fields": fixed}
+    return {"source": {"type": "local_tsv"}, "null_values": [], "strip": False, "input_fields": fixed}
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def tsv(tmp_path):
 
 
 def ingest(tmp_path, tsv, **fields):
-    lf, _ = DataIngestor(str(tmp_path)).ingest("S", schema(tsv, **fields))
+    lf = ingest_declared(tsv, "S", schema(tsv, **fields))
     return lf.collect()
 
 
@@ -68,5 +68,5 @@ def test_original_name_matches_exactly_not_ignoring_case(tmp_path, tsv):
 def test_an_undeclared_column_with_the_slug_of_a_renamed_one_does_not_break_the_rename(tmp_path):
     f = tmp_path / "T.tsv"
     f.write_text("Sample ID\tsample_id\ns1\tzzz\n")
-    lf, _ = DataIngestor(str(tmp_path)).ingest("T", schema(f, sample_id={"original_name": "Sample ID"}))
+    lf = ingest_declared(f, "T", schema(f, sample_id={"original_name": "Sample ID"}))
     assert lf.collect()["sample_id"].to_list() == ["s1"]

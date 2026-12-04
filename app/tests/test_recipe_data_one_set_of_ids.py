@@ -78,8 +78,19 @@ def id_column_of(table):
     return None
 
 
-def tables_of(raw, root=ROOT, redirect=None):
-    """{table name: (path, id column)} for the datasets of a recipe that have a readable file and a sample id.
+def listed_paths(recipe_file):
+    """{table: path as written} of the example-data file of a recipe (W5: the recipe names no data file, D-0967; its files are listed in `<id>.data.yaml`, D-1022)."""
+    from utils.example_data import example_data_file_of
+    import yaml
+    listing = example_data_file_of(Path(recipe_file))
+    if not listing.is_file():
+        return {}
+    tables = (yaml.safe_load(listing.read_text(encoding="utf-8")) or {}).get("tables") or {}
+    return {t: str(e["path"]) for t, e in tables.items() if isinstance(e, dict) and e.get("path")}
+
+
+def tables_of(raw, listed, root=ROOT, redirect=None):
+    """{table name: (path, id column)} for the datasets of a recipe that have a readable file and a sample id. `listed` is {table: path} of its example-data file.
 
     `redirect` maps a file name to another path (used to run the checker on a broken copy).
     """
@@ -88,7 +99,7 @@ def tables_of(raw, root=ROOT, redirect=None):
     if raw.get("metadata_schema"):
         sections.append(("metadata_schema", raw["metadata_schema"]))
     for name, table in sections:
-        source = (table.get("source") or {}).get("path")
+        source = listed.get(name)
         column = id_column_of(table)
         if not source or column is None:
             continue
@@ -155,7 +166,7 @@ def _shipped_recipes_with_several_id_tables():
                 raw = _load(recipe_file)
             except BaseException:  # noqa: BLE001 - a recipe that is broken on purpose is not a sample data set
                 continue
-            tables = tables_of(raw)
+            tables = tables_of(raw, listed_paths(recipe_file))
             if len(tables) >= 2:
                 checked[raw["id"]] = tables
     return checked
@@ -200,8 +211,8 @@ def _demo_copy(tmp_path):
 
 
 def _demo_problems(redirect):
-    raw = _load(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml")
-    return problems_of("1_test_data_ST22_dummy", tables_of(raw, redirect=redirect), "metadata_schema")
+    recipe_file = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
+    return problems_of("1_test_data_ST22_dummy", tables_of(_load(recipe_file), listed_paths(recipe_file), redirect=redirect), "metadata_schema")
 
 
 def test_the_unbroken_copy_passes(tmp_path):

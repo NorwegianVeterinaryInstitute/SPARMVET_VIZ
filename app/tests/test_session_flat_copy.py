@@ -36,6 +36,7 @@ from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
 from app.modules.flat_recipe import flat_recipe_of
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.listed_data import copy_template, take_example
 from app.modules.session_manager import SessionManager, files_now
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,10 +55,7 @@ def _fresh_cache():
 
 
 def _template(folder: Path) -> Path:
-    folder.mkdir(parents=True, exist_ok=True)
-    shutil.copy(RECIPES / f"{DEMO}.yaml", folder / f"{DEMO}.yaml")
-    shutil.copytree(RECIPES / DEMO, folder / DEMO, dirs_exist_ok=True)
-    return folder / f"{DEMO}.yaml"
+    return copy_template(RECIPES, folder, DEMO)
 
 
 def _edit_template(path: Path, n: int = 3) -> None:
@@ -70,8 +68,11 @@ def _edit_template(path: Path, n: int = 3) -> None:
 
 
 def _view(recipes: Path, manager: SessionManager) -> DataOrchestrator:
-    """A view of HOME: an orchestrator with the opener of the session's copy (as `server.py` makes it)."""
-    return DataOrchestrator(recipes, RAW, copy_opener=rc.CopyOpener(manager))
+    """A view of HOME: an orchestrator with the opener of the session's copy (as `server.py` makes it), on the example data of the template ("Continue", W4b; W5: the
+    recipe names no data file)."""
+    view = DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir(), example_base=ROOT)
+    take_example(view, DEMO)
+    return view
 
 
 def _sync(view: DataOrchestrator, manager: SessionManager) -> dict:
@@ -120,7 +121,7 @@ def test_the_same_template_gives_the_same_copy_text_and_one_file_per_session_nam
 # -- (c) the same keys, nothing rebuilt ---------------------------------------------------------------------------------------
 
 def test_the_flat_copy_gives_the_same_table_keys_and_rebuilds_nothing(world):
-    plain = DataOrchestrator(world.recipes, RAW)                                                    # the template, no session
+    plain = DataOrchestrator(world.recipes)                                                    # the template, no session
     view = _view(world.recipes, world.manager)
     assert view.recipe_file(DEMO) != world.template
     hashes = dataset_file_hashes(plain.get_source_files(DEMO))
@@ -146,7 +147,7 @@ def test_a_session_opened_from_a_template_that_is_then_edited_keeps_its_rows_and
     rows_before = _rows(first, world.anchors)
     plot_key_before = first.compute_data_analysis_recipe_keys(DEMO).plot_key_of(PLOT_NOT_TOUCHED)
     _edit_template(world.template)
-    edited_rows = _rows(DataOrchestrator(world.recipes, RAW), world.tmp / "plain_tables")
+    edited_rows = _rows(DataOrchestrator(world.recipes), world.tmp / "plain_tables")
     assert edited_rows.height < rows_before.height, "the edit of the template changes the rows of the template"
     second = _view(world.recipes, world.manager)                                                    # a new view: the same template on the same data
     assert second.recipe_file(DEMO) != world.template                                              # MUTATION M1 fails here
@@ -198,7 +199,7 @@ def test_two_sessions_of_one_template_keep_their_own_copies_and_rows(world):
     rows_a = _rows(view_a, world.anchors, "Quality_metrics")
     _edit_template(world.template, n=2)
     view_b = _view(world.recipes, world.manager)
-    view_b.set_session_files(DEMO, _other_main_data(world))
+    view_b.set_session_files(DEMO, {**view_b.session_files(DEMO), **_other_main_data(world)})      # the other tables stay the example data
     session_b = _sync(view_b, world.manager)
     assert session_b["session_id"] != session_a["session_id"], "other main data is another session (D-0999)"
     assert sr.copy_record(session_b)["content_sha256"] != sr.copy_record(session_a)["content_sha256"], "the new session starts from the template as it is now (D-1006)"
@@ -207,7 +208,7 @@ def test_two_sessions_of_one_template_keep_their_own_copies_and_rows(world):
     assert _rows(view_a, world.anchors, "Quality_metrics").equals(rows_a), "back to the first session: its rows, not the second's"
     assert _rows(view_b, world.anchors, "Quality_metrics").equals(rows_b)
     # the first view now reads the second session's data: its run follows that session (the mapping changed, the run is opened again)
-    view_a.set_session_files(DEMO, _other_main_data(world))
+    view_a.set_session_files(DEMO, {**view_a.session_files(DEMO), **_other_main_data(world)})
     assert view_a.recipe_run(DEMO).session_id == session_b["session_id"]                           # MUTATION M5 fails here
 
 
@@ -217,9 +218,13 @@ def test_a_metadata_only_change_keeps_the_session_and_its_copy(world):
     meta = view.locate_dataset_file(DEMO, "metadata_schema", load_data_analysis_recipe(view.recipe_file(DEMO)).raw["metadata_schema"])
     up = world.tmp / "meta" / "meta.tsv"
     up.parent.mkdir(parents=True)
-    up.write_text(meta.read_text(encoding="utf-8") + "", encoding="utf-8")
+    text = meta.read_text(encoding="utf-8")
+    # other bytes, the same table (W5: the view already reads a copy of the metadata; the same bytes read from another place are the same data, W4a)
+    up.write_text(text.rstrip("\n") if text.endswith("\n") else text + "\n", encoding="utf-8")
     stored, _ = session_data.put(world.manager.new_intake_dir(), up, up.name, ".tsv")
-    view.set_session_files(DEMO, {"metadata_schema": stored})
+    held = view.session_files(DEMO)
+    # as Data Import does: every table that reads the metadata file (the same bytes, D-0969, D-1018) reads the upload
+    view.set_session_files(DEMO, {**held, **{t: stored for t, f in held.items() if f.sha256 == held["metadata_schema"].sha256}})
     assert view.recipe_run(DEMO).session_id == register["session_id"]
 
 
@@ -233,7 +238,6 @@ def _boot(path: Path):
     boot.deployment_config = {}
     boot._all_data_analysis_recipes = {DEMO: str(path)}
     boot.available_data_analysis_recipes = {DEMO: str(path)}
-    boot.data_lookup = "data_analysis_recipe_paths"
     boot.get_location = lambda key: RAW if key == "raw_data" else path.parent
     boot.get_imports_dir = lambda: None
     return boot

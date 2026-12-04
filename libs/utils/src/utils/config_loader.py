@@ -223,7 +223,7 @@ class ConfigManager:
                         location=f"data_schemas.{schema_id} in {yaml_path}",
                         fix=(
                             f"Ensure 'data_schemas.{schema_id}' is a YAML mapping with at least "
-                            f"a 'source:' block containing a 'path:' key."
+                            f"a 'source:' block with its 'type:' (local_tsv or local_parquet)."
                         ),
                         who="developer",
                         reference=_REF,
@@ -234,8 +234,8 @@ class ConfigManager:
                         problem=f"data_schemas.{schema_id} is missing the required 'source:' block.",
                         location=f"data_schemas.{schema_id}.source in {yaml_path}",
                         fix=(
-                            f"Add a 'source:' block to 'data_schemas.{schema_id}' with at least "
-                            f"a 'path:' key pointing to the input TSV/CSV file."
+                            f"Add a 'source:' block with its 'type:' (local_tsv or local_parquet) to 'data_schemas.{schema_id}'; "
+                            f"the data file is named in the example-data file of the template, never in the recipe."
                         ),
                         who="developer",
                         reference=_REF,

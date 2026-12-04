@@ -20,7 +20,6 @@ data_schemas:
     description: AMR gene detection (Gene detection)
     source:
       type: local_tsv
-      path: app/tests/equality/data/dirty/test_data_ResFinder_20260307_105756.tsv
     null_values: []
     strip: true
     completion:
@@ -141,7 +140,6 @@ data_schemas:
     description: Plasmid detection (Gene detection)
     source:
       type: local_tsv
-      path: app/tests/equality/data/dirty/test_data_PlasmidFinder_20260307_105756.tsv
     null_values: []
     strip: true
     completion:
@@ -251,7 +249,6 @@ additional_datasets_schemas:
     comment: 'Source of the categories of each row: config/references/amr_phenotypes/README.md. The multi-resistance rule (at least 3 categories, Magiorakos 2012) is in the join ResFinder_with_metadata.'
     source:
       type: local_tsv
-      path: ./config/references/amr_phenotypes/test_amr_categories_phenotype.tsv
     null_values: []
     strip: true
     input_fields:
@@ -274,7 +271,6 @@ metadata_schema:
   description: Metadata (Metadata)
   source:
     type: local_tsv
-    path: app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv
   null_values: []
   strip: true
   completion:

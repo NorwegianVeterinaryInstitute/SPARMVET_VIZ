@@ -36,9 +36,9 @@ def write_master(folder: Path, recipe: dict) -> Path:
 
 def recipe_with_a_join() -> dict:
     schemas = {
-        "samples": minimal_schema("data/samples.tsv", {"sample_id": "String", "year": "Int64"}, entity_key="sample_id",
+        "samples": minimal_schema({"sample_id": "String", "year": "Int64"}, entity_key="sample_id",
                                   label="Samples", null_values=["", "NA"], strip=True),
-        "reads": minimal_schema("data/reads.tsv", {"sample_id": "String", "reads": "Int64"}, label="Reads"),
+        "reads": minimal_schema({"sample_id": "String", "reads": "Int64"}, label="Reads"),
     }
     plots = {"per_year": minimal_plot("C", {"x": "year"}, label="Samples per year")}
     return minimal_recipe("tiny", schemas=schemas, joins={"C": minimal_join(["samples", "reads"], [], label="Combined")}, plots=plots)

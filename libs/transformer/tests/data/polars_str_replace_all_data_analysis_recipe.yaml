@@ -11,7 +11,6 @@ info:
     a default.
 source:
   type: local_tsv
-  path: libs/transformer/tests/data/polars_str_replace_all_test.tsv
 null_values: ['']
 strip: false
 input_fields:

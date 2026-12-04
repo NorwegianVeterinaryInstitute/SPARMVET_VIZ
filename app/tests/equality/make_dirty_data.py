@@ -251,13 +251,20 @@ def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_
     staged["metadata_schema"] = copy.deepcopy(raw["metadata_schema"])
     staged["joins"] = {name: copy.deepcopy(raw["joins"][name]) for name in KEEP_JOINS}
     staged["analysis_groups"] = {name: copy.deepcopy(raw["analysis_groups"][name]) for name in KEEP_GROUPS}
-    for table in (*staged["data_schemas"].values(), staged["metadata_schema"]):
+    # W5 (D-0967, D-1022): a recipe names no data file; the files are listed in the example-data file next to it. The staged copy lists the staged data
+    from utils.example_data import example_data_file_of, example_data_text, read_example_data
+    shipped_files = {t: e.text for t, e in read_example_data(example_data_file_of(shipped), RECIPE_ID, None, base=repo).entries.items()}
+    listed = {}
+    for name, table in (*staged["data_schemas"].items(), ("metadata_schema", staged["metadata_schema"])):
         old = SOURCE_DIR + "/"
-        assert table["source"]["path"].lstrip("./").startswith(old), table["source"]["path"]
-        table["source"]["path"] = rel_data + "/" + Path(table["source"]["path"]).name
+        assert shipped_files[name].lstrip("./").startswith(old), shipped_files[name]
+        listed[name] = rel_data + "/" + Path(shipped_files[name]).name
         table["null_values"] = list(null_values)
+    for name in staged["additional_datasets_schemas"]:
+        listed[name] = shipped_files[name]
     target = out_dir / "recipes"
     target.mkdir(parents=True, exist_ok=True)
+    example_data_file_of(target / f"{new_id}.yaml").write_text(example_data_text(new_id, listed), encoding="utf-8")
     header = (f"# STAGED COPY of the demo recipe {RECIPE_ID}.yaml (EQUALITY-CHECK-1): reads app/tests/equality/data/{data_folder}; null_values is {null_values}.\n"
               "# Only the tables, joins and plots the equality check covers; every step is the shipped one (fragments written in).\n"
               "# Made by app/tests/equality/make_dirty_data.py. Do not edit by hand.\n")

@@ -213,7 +213,8 @@ def new_session_question(session_manager, session_id: str, session_files: Mappin
     for step in steps:
         words = place_words(str(step.get("place") or "")) if step.get("place") else "an unknown place"
         where[words] = where.get(words, 0) + 1
-    names = sorted({str(f.original_name or Path(f.rel).name) for f in (session_files or {}).values()})
+    # only the files the user UPLOADED are named as such: the example data of the template (W4b; every session starts from it since W5) is copied too and is not an upload
+    names = sorted({str(f.original_name or Path(f.rel).name) for f in (session_files or {}).values() if getattr(f, "origin", "uploaded") == "uploaded"})
     return NewSessionQuestion(session_id=session_id, label=label or session_id, steps=len(steps), where=tuple(where.items()), kept_uploads=tuple(names))
 
 

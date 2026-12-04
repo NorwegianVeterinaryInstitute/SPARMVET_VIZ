@@ -60,6 +60,7 @@ def test_delete_cancel_keeps_the_session_and_confirm_removes_it(page: Page, shin
         assert not (sm.root / key).exists(), "the confirmed delete left the folder"
         assert (sm.root / other).exists(), "the other session was touched"
     finally:
+        page.close()   # no page is open while the sessions are removed: an open page makes the app write a new register for the open recipe at once
         # also the session the app made for the open recipe on its real data while this test ran (the next test file of the process seeds its own)
         for k in {s["session_id"] for s in sm.list_all_sessions()} - before | {key, other}:
             sm.delete_session(k)

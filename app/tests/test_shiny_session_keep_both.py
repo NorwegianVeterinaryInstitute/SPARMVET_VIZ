@@ -27,6 +27,9 @@ from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_ana
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 
 
+pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # shared per-test fixture of conftest.py: a leftover session of the open recipe makes the app refuse to run
+
+
 def _as_other_main_data(zip_bytes: bytes) -> bytes:
     """The same session zip with another main data hash in its register: it has the key of the stored session but is NOT the same register (same recipe and same main data is refused, D-0743)."""
     import io

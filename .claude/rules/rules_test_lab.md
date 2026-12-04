@@ -129,7 +129,7 @@ The Data analysis recipe Bootstrapper generates **boilerplate only**.
 |---|---|---|
 | `id:` / `info:` block | Yes | `id:` equals the file name (ADR-092); no `type:` key |
 | `data_schemas:` entries | Yes | One per uploaded file |
-| `source: type:` and `source: path:` | Yes | |
+| `source: type:` | Yes | The recipe names no data file (W5, D-0967): the uploaded files are listed in the example-data file `<id>.data.yaml` next to the recipe (D-1022) |
 | `input_fields:` with inferred types | Yes | From TSV headers + sampling |
 | `tier1:` (an `!include` of a file that holds `steps`; a tier is its own key) | Yes | Empty `steps` stub only; no `tier2` (an absent tier 2 means T2 equals T1) (D-0250; built, `bootstrapper.py:93, 115`) |
 | `output_fields` | No | Removed from the format (D-0034); the published columns are a last `polars_select` step |

@@ -2,14 +2,13 @@
 # Description of this deployment, written by the names pass; the app does not read it.
 # Default recipe: 1_test_data_ST22_dummy
 # SPARMVET Pipeline Test Deployment
-# Simulates production behaviour: the data is handed to the app by a pipeline, not read from
-# the source.path entries of the data analysis recipe.
+# Simulates production behaviour: the data is handed to the app by a pipeline (a recipe names no
+# data file, slice W5).
 #
 # pipeline_data (slice W6; D-0974, D-0976, D-1007): the file the pipeline writes, of the same form
 # as a template's example-data file (recipe_id, per table the file). HOME copies every file it
 # lists into a session, with no question; the environment variable SPARMVET_PIPELINE_DATA
-# overrides this setting for one run. It replaces data_lookup: by_dataset_id (the lookup of
-# <table id>.tsv in raw_data), which this deployment used before W6.
+# overrides this setting for one run. It replaced data_lookup: by_dataset_id (removed in W5).
 #
 # Use with pipeline-static or pipeline-exploration-simple app features:
 #   SPARMVET_DEPLOYMENT=$ROOT/testing/deployments/pipeline_test.yaml \

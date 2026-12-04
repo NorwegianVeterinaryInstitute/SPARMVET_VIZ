@@ -6,7 +6,7 @@ information). Built by agents from Eve's first thoughts and the checks on the re
 PROVISIONAL: this folder is deliberately NOT under `config/data_analysis_recipes/`, because the data paths in the recipe
 point into `USER_DIRECTORY/demo_data/` (git-ignored, D-0882) and `app/tests/test_every_recipe_follows_the_spec.py` would fail
 on a machine without that folder. To run it, point a deployment's `locations.data_analysis_recipes` at this folder.
-The path of the small set is written in the recipe; for the large set only the two file names under `source.path` change.
+The paths of the small set are listed in its example-data file `cgmlst_hamming.data.yaml` (W5: a recipe names no data file); for the large set only the two file names there change.
 
 ## Start the app on this recipe
 
@@ -20,5 +20,5 @@ Full app, default look (developer app features, recipe selector visible):
 
     PYTHONPATH=. SPARMVET_DEPLOYMENT=assets/demo_recipes/deployments/cgmlst_full_default.yaml ./.venv/bin/shiny run app/src/main.py --port 8012
 
-The data is read from `USER_DIRECTORY/demo_data/converted/small/`. For the large set, change the two file names under `source.path` in `cgmlst_hamming.yaml`.
+The data is read from `USER_DIRECTORY/demo_data/converted/small/`. For the large set, change the two file names in `cgmlst_hamming.data.yaml`.
 The branded one uses `demo-vetinst` (static: interactivity off, selector hidden) because it is the shipped static features file the VetInst demo already uses.

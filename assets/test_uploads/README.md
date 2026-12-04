@@ -8,7 +8,7 @@ for data by name, and these files must never be found by that search.
 
 ## Before you start
 
-A **successful** import writes nothing at the recipe's data file (`source.path`, in `testing/data/1_test_data_ST22_dummy/`) and never
+A **successful** import writes nothing at the template's example data (listed in `testing/recipes/1_test_data_ST22_dummy.data.yaml`, in `testing/data/1_test_data_ST22_dummy/`) and never
 changes your own file: the session keeps its own copy of each uploaded file in its folder (`SPARMVET-VIZ_APP/sessions/<id>/data/`, in the
 user data folder of the deployment) and reads that copy. So the tracked test data needs no restoring. To start again, delete the
 session in the Session Management panel (its folder, with its copies, is deleted).

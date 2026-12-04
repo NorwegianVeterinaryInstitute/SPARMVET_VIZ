@@ -29,6 +29,7 @@ def test_delete_cancel_keeps_the_session_and_confirm_removes_it(page: Page, shin
     from app.modules.session_manager import SessionManager, session_input_id_part
     from app.src.bootloader import bootloader
     sm = SessionManager(bootloader.get_location("user_data"))
+    before = {s["session_id"] for s in sm.list_all_sessions()}
     key = _seed(sm, LABEL, with_step=False)
     other = _seed(sm, LABEL + "_other", with_step=False, other_data=True, tmp_path=tmp_path)      # W2: one session per template and data (D-0999); two on the same data is an error state that runs nothing
     safe = session_input_id_part(key)
@@ -59,5 +60,6 @@ def test_delete_cancel_keeps_the_session_and_confirm_removes_it(page: Page, shin
         assert not (sm.root / key).exists(), "the confirmed delete left the folder"
         assert (sm.root / other).exists(), "the other session was touched"
     finally:
-        for k in (key, other):
+        # also the session the app made for the open recipe on its real data while this test ran (the next test file of the process seeds its own)
+        for k in {s["session_id"] for s in sm.list_all_sessions()} - before | {key, other}:
             sm.delete_session(k)

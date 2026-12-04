@@ -38,6 +38,23 @@ def _cleanup(sm, before: set) -> None:
         shutil.rmtree(sm.root / sid, ignore_errors=True)
 
 
+@pytest.fixture(autouse=True)
+def _own_sessions():
+    """Start each test with no stored session: a session is one template on one main data, and a second one of the demo template (made by an earlier
+    test file of the same process, for example when the app opens the demo recipe) makes the app refuse to run both (D-0999). The folder is the test
+    process's own (`tmpAI/browser_state/<worker>/user`, `conftest._own_state_deployment`)."""
+    if _LAUNCH_APP_FEATURES in _INTERACTIVE_APP_FEATURES:
+        sm = _manager()
+        for s in sm.list_all_sessions():
+            shutil.rmtree(sm.root / s["session_id"], ignore_errors=True)
+    yield
+
+
+def _wait_for_group(page: Page, group: str) -> None:
+    """Wait until a group tab with this name is drawn (the notice and the tabs are separate outputs: the notice may be there a moment before the tabs)."""
+    page.wait_for_function("(g) => [...document.querySelectorAll('#home_groups_nav .nav-link')].some(e => e.textContent.includes(g))", arg=group, timeout=60_000)
+
+
 def _manager():
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
@@ -60,6 +77,7 @@ def test_the_notice_and_keep_my_copy(page: Page, shiny_app: ShinyAppProc, tmp_pa
         expect(page.locator("#template_keep")).to_have_text("Keep my copy")
         expect(page.locator("#template_new_session")).to_have_text("Start a new session on the new template")
         assert page.locator("#home_template_notice button").count() == 2, "two buttons and no update button (D-0958)"
+        _wait_for_group(page, COPY_GROUP)
         assert any(COPY_GROUP in t for t in _group_tabs(page)), "meanwhile the session runs its own copy"
         register_before = sm.read_register(sid)
         page.locator("#template_keep").click()
@@ -67,6 +85,7 @@ def test_the_notice_and_keep_my_copy(page: Page, shiny_app: ShinyAppProc, tmp_pa
         after = sm.read_register(sid)
         assert [e["kind"] for e in after["events"]][-1] == sr.EVENT_TEMPLATE_KEPT and len(after["events"]) == len(register_before["events"]) + 1
         assert {k for k in set(after) | set(register_before) if after.get(k) != register_before.get(k)} == {"events", "revision", "last_used"}
+        _wait_for_group(page, COPY_GROUP)
         assert any(COPY_GROUP in t for t in _group_tabs(page)), "keeping changes what the session shows by nothing"
         # a new page: still not asked again (the answer is in the register)
         _open_app(page, shiny_app.url)
@@ -101,6 +120,7 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         _wait_shiny(page)
         assert register_file.read_bytes() == bytes_before and (sm.root / sid).is_dir(), "Cancel changes nothing"
         expect(page.locator("#home_template_notice")).to_be_visible()
+        _wait_for_group(page, COPY_GROUP)
         assert any(COPY_GROUP in t for t in _group_tabs(page))
         # Yes
         page.locator("#template_new_session").click()

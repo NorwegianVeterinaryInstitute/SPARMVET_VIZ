@@ -54,7 +54,7 @@ import polars as pl
 from shiny.types import SilentException
 from shiny import reactive, render, ui
 from shiny.session import session_context
-from app.handlers.recipe_gate_handlers import COPY_PROBLEM, TEMPLATE_PROBLEM, view_data_status
+from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
@@ -1410,9 +1410,7 @@ def define_server(input, output, session, *,
         _data = view_data_status(bootloader, orchestrator, _open_recipe)      # W2: the session's copy of the template and the data this view reads (D-1002)
         if not _data.usable:
             return ui.div(
-                ui.tags.h5("This data analysis recipe is not available: the template cannot be read" if any(o.startswith(TEMPLATE_PROBLEM) for o in _data.other)
-                           else "This session cannot run: its copy of the template cannot be used" if any(o.startswith(COPY_PROBLEM) for o in _data.other)
-                           else "This data analysis recipe has no usable data yet", class_="mb-2"),
+                ui.tags.h5(unusable_heading(_data.other), class_="mb-2"),
                 ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe)), id="home_recipe_waiting_data"),
                 class_="alert alert-info m-3",
             )
@@ -3401,6 +3399,7 @@ def define_server(input, output, session, *,
         data_refresh_trigger=data_refresh_trigger,
         recipe_run_version=recipe_run_version,
         home_visits=_home_visits.get,
+        drop_steps_set_aside=lambda ids: [_steps_set_aside.pop(i, None) for i in ids],
     )
 
     # S7: the result of the last metadata update of the session (the check of the file, then the steps applied again), shared by Data Import and the effect of the update

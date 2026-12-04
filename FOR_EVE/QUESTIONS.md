@@ -110,6 +110,41 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
 
 @eve:
 
+**Item 76. Pipeline data file: what are its file paths relative to? (not blocking, after the demo)**
+
+- **Why you.** A real pipeline (Galaxy) writes its files outside the project. Today the app cannot name them.
+- **What.** The pipeline data file (W6) lists the path of each table. Built: the paths are relative to the project root, as for the example data (PROVISIONAL). Absolute paths are refused today (check PA01).
+- **Options.**
+  a. Project root (as built).
+  b. The folder of the pipeline file.
+  c. Absolute paths allowed in a pipeline file.
+- **Recommendation.** a. for the demo; decide in the Galaxy study (your D-0976 puts the location in the Galaxy study after the demo).
+
+@eve:
+
+**Item 77. Example data and pipeline data behave differently when one file has a problem (not blocking, after the demo)**
+
+- **Why you.** Two kinds of data file now refuse in two ways, and that is not the same rule.
+- **What.** Example data (W4b): the usable files are imported, and the missing ones are named; each table waits for its file. Pipeline data (W6): if anything is wrong (a file missing, a table not listed, a file for another recipe), nothing is imported and every reason is named.
+- **Options.**
+  a. Keep the two: a pipeline runs automatically, so all or none is safer; a person can complete example data by hand.
+  b. Both all or none.
+  c. Both partial.
+- **Recommendation.** a.
+
+@eve:
+
+**Item 78. Two tables share the metadata's file: the register names the metadata's path (not blocking, after the demo)**
+
+- **Why you.** In the session register and in the export, two tables (the two QA tables in the pipeline test) show the metadata's file path, not the path the pipeline file lists for them.
+- **What.** The data are the same bytes, and D-1018 keeps one copy, so no result changes. Only the information of which listed path fed each table is lost.
+- **Options.**
+  a. Keep as is, and say it in the known limits (`.claude/design/current_limits.md`).
+  b. Record each table's own listed path beside the shared copy.
+- **Recommendation.** b, after the demo. The line in `current_limits.md` is added now.
+
+@eve:
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.

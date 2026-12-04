@@ -15,7 +15,7 @@ data_schemas:
     ui_label: Example data
     description: >-
       The data of this example: 60 rows and 2 columns (log_mic_drug_a, log_mic_drug_b).
-    source: {type: local_tsv, path: ./assets/gallery_data/density_2d_bin/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

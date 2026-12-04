@@ -15,7 +15,7 @@ data_schemas:
     ui_label: Example data
     description: >-
       The data of this example: 25 rows and 3 columns (species, amr_class, count).
-    source: {type: local_tsv, path: ./assets/gallery_data/proportion_bar/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

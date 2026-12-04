@@ -23,7 +23,6 @@ data_schemas:
       in every row of both sets). typed_alleles_pair is not used in a figure: its definition is unknown.
     source:
       type: local_tsv
-      path: ./USER_DIRECTORY/demo_data/converted/small/2026-11-27_Streptococcus_uberis_hamming_distance.tsv
     null_values: []
     strip: true
     input_fields:
@@ -86,7 +85,6 @@ additional_datasets_schemas:
       isolate id. It is attached to every row of the hamming table in tier 1.
     source:
       type: local_tsv
-      path: ./USER_DIRECTORY/demo_data/converted/small/2026-11-27_Streptococcus_uberis_additional_information.tsv
     null_values: []
     strip: true
     input_fields:

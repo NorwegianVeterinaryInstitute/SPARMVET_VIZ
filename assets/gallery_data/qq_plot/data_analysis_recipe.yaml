@@ -15,7 +15,7 @@ data_schemas:
     ui_label: Example data
     description: >-
       The data of this example: 30 rows and 3 columns (species, mic_value, log_mic).
-    source: {type: local_tsv, path: ./assets/gallery_data/qq_plot/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

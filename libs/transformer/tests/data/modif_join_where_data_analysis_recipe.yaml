@@ -12,7 +12,6 @@ data_schemas:
   modif_join_where:
     source:
       type: local_tsv
-      path: libs/transformer/tests/data/modif_join_where_test.tsv
     null_values: ['']
     strip: false
     input_fields:
@@ -32,7 +31,6 @@ data_schemas:
   modif_join_where_right:
     source:
       type: local_tsv
-      path: libs/transformer/tests/data/modif_join_where_test_right.tsv
     null_values: ['']
     strip: false
     input_fields:

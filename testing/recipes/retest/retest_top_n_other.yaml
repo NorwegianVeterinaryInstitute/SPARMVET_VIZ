@@ -16,7 +16,6 @@ data_schemas:
     ui_label: "Variants"
     source:
       type: local_tsv
-      path: ./testing/data/retest/variants.tsv
     null_values: []
     strip: true
     completion:

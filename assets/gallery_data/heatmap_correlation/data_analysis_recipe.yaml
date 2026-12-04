@@ -15,7 +15,7 @@ data_schemas:
     ui_label: Example data
     description: >-
       The data of this example: 16 rows and 4 columns (id, var1, var2, correlation).
-    source: {type: local_tsv, path: ./assets/gallery_data/heatmap_correlation/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

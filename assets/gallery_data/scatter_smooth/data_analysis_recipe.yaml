@@ -15,7 +15,7 @@ data_schemas:
     ui_label: Example data
     description: >-
       The data of this example: 27 rows and 3 columns (species, year, resistance_rate).
-    source: {type: local_tsv, path: ./assets/gallery_data/scatter_smooth/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

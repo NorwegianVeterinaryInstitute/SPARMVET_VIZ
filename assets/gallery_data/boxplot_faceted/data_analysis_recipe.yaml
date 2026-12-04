@@ -14,7 +14,7 @@ data_schemas:
     ui_label: Example data
     description: >-
       The data of this example: 320 rows and 4 columns (id, amr_class, mic_value, species).
-    source: {type: local_tsv, path: ./assets/gallery_data/boxplot_faceted/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

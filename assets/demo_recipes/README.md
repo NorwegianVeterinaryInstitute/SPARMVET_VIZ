@@ -22,3 +22,5 @@ Full app, default look (developer app features, recipe selector visible):
 
 The data is read from `USER_DIRECTORY/demo_data/converted/small/`. For the large set, change the two file names in `cgmlst_hamming.data.yaml`.
 The branded one uses `demo-vetinst` (static: interactivity off, selector hidden) because it is the shipped static features file the VetInst demo already uses.
+
+Moving a recipe (for example `cgmlst_hamming.yaml` into `testing/recipes/`) moves its example-data file `<id>.data.yaml` with it: without that file the recipe has no data.

@@ -40,7 +40,7 @@ data_engine: python-polars
 plot_engine: python-plotnine
 data_schemas:
   T:
-    source: {{type: local_tsv, path: {data_path}}}
+    source: {{type: local_tsv}}
     null_values: []
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
@@ -244,14 +244,36 @@ def test_the_data_of_an_import_is_stored_by_dataset_id_in_its_own_folder(tmp_pat
     assert (data_dir / "T.tsv").read_text().startswith("sample_id\tgroup")
 
 
-def test_the_recipe_path_is_not_touched_and_nothing_is_written_to_raw_data(tmp_path):
-    zb, _run, orig = _build_bundle(tmp_path)
-    original_path = yaml.safe_load(orig.read_text())["data_schemas"]["T"]["source"]["path"]
+def test_the_imported_recipe_holds_no_data_path_and_nothing_is_written_to_raw_data(tmp_path):
+    zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
     written = yaml.safe_load(result.imported_recipe_path.read_text())
-    assert str(written["data_schemas"]["T"]["source"]["path"]) == str(original_path)
+    assert "path" not in written["data_schemas"]["T"]["source"]
     assert list((tmp_path / "raw_data").iterdir()) == []
+
+
+def _with_old_path(zb: bytes, where: str = "data_schemas") -> bytes:
+    """The same bundle, its recipe as an app before W5 wrote it: the table names a data file."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(zb)) as zf, zipfile.ZipFile(buf, "w") as out:
+        for n in zf.namelist():
+            data = zf.read(n)
+            if "/data_analysis_recipes_reproducibility/" in n:
+                recipe = yaml.safe_load(data)
+                recipe[where]["T"]["source"]["path"] = "/old/machine/T.tsv"
+                data = yaml.safe_dump(recipe, sort_keys=False).encode()
+            out.writestr(n, data)
+    return buf.getvalue()
+
+
+def test_a_bundle_whose_recipe_names_a_data_file_is_refused_and_nothing_is_written(tmp_path):
+    zb, _run, _orig = _build_bundle(tmp_path)
+    bl = _fresh_bootloader(tmp_path)
+    with pytest.raises(BundleImportError, match="older version of the app.*Nothing was imported"):
+        import_bundle(_with_old_path(zb), bootloader=bl)
+    assert _tree(tmp_path / "user_data") == set()
+    assert list((tmp_path / "recipes").iterdir()) == []
 
 
 def test_the_orchestrator_reads_the_rows_of_the_import_not_the_exporting_machines_file(tmp_path):

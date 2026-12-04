@@ -59,8 +59,8 @@ data_schemas:
   Summary:
     ui_label: Summary
     source:
-      type: local_tsv
-      path: ./assets/test_data/my_data_analysis_recipe/Summary.tsv
+      type: local_tsv       # no path: the file is listed in <recipe id>.data.yaml
+      # (tables: Summary: path: ./assets/test_data/my_data_analysis_recipe/Summary.tsv)
     null_values: []
     strip: true
     input_fields:

@@ -135,7 +135,7 @@ Runs every pipeline data analysis recipe in `testing/recipes/` through `debug_as
 |---|---|---|
 | `ColumnNotFoundError` | Step references a column before it is created | Check step ordering relative to the join that creates the column |
 | "The join key types differ" (build stops) | Join keys have different declared types; nothing is cast automatically | Declare the same type in `input_fields` of both tables. A `polars_cast` step before the join changes only the left table |
-| `FileNotFoundError` | Source file path wrong | Check `source: path:` in `data_schemas` |
+| `FileNotFoundError` | Source file not found | Check the path listed for the table in the example-data file `<recipe id>.data.yaml` (a recipe holds no data path) |
 | Column missing from TSV output | Column not in the join's last `polars_select` step | Add it to the `exprs` of that step |
 
 ---

@@ -602,8 +602,7 @@ data_schemas:
   my_amr_data:
     ui_label: "amr data"
     source:
-      type: local_tsv
-      path: assets/test_data/amr_results.tsv
+      type: local_tsv               # how the file is read; the recipe names no data file (the files are listed in <recipe id>.data.yaml)
     null_values: []
     strip: true
     input_fields: ...
@@ -618,7 +617,7 @@ data_schemas:
 **Problem:** `data_schemas.<schema_id>` must be a mapping, got `<type>`.
 
 **Fix:** Ensure each entry under `data_schemas:` is a YAML mapping (dict) with at
-least a `source:` block containing a `path:` key.
+least a `source:` block with its `type:` key (a recipe holds no data path; the data files of a template are listed in its example-data file `<recipe id>.data.yaml`).
 
 **Source:** `libs/utils/src/utils/config_loader.py`.
 
@@ -634,8 +633,7 @@ least a `source:` block containing a `path:` key.
 data_schemas:
   my_schema:
     source:
-      type: local_tsv
-      path: assets/test_data/my_data.tsv
+      type: local_tsv           # no path: the data file is listed in <recipe id>.data.yaml
 ```
 
 The file is always read as a tab-separated file; `source` accepts only `type` and `path` (check S05).

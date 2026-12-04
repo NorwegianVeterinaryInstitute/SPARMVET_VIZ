@@ -102,6 +102,19 @@ def read_effective_run(zip_bytes: bytes) -> dict:
         return yaml.safe_load(zf.read(name).decode())
 
 
+def _recipe_names_a_data_file(recipe: Any) -> bool:
+    """True when a table of the recipe still holds `source.path` (a recipe made before W5, D-0967)."""
+    if not isinstance(recipe, dict):
+        return False
+    tables: list[Any] = []
+    for key in ("data_schemas", "additional_datasets_schemas"):
+        block = recipe.get(key)
+        if isinstance(block, dict):
+            tables.extend(block.values())
+    tables.append(recipe.get("metadata_schema"))
+    return any(isinstance(t, dict) and isinstance(t.get("source"), dict) and "path" in t["source"] for t in tables)
+
+
 def _data_detail(read: set[str], named: set[str], carried: set[str]) -> str:
     detail = "Hash of the files the imported recipe reads, taken from this bundle's data_reproducibility/ folder."
     missing = sorted(named - read)
@@ -251,6 +264,11 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
             )
         frozen_recipe = yaml.safe_load(zf.read(recipe_name).decode())
         original_recipe_id = Path(recipe_name).stem
+        if _recipe_names_a_data_file(frozen_recipe):
+            # W5 (D-0967): a recipe names no data file; an older bundle is not converted (what the path would become is not decided)
+            raise BundleImportError(
+                "This bundle was made by an older version of the app: its recipe names a data file. "
+                "It cannot be imported. Nothing was imported.")
 
         data_names: dict[str, str] = {}
         for n in names:

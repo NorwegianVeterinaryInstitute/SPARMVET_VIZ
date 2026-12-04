@@ -15,6 +15,8 @@ after W5 compares everything except the part `rC` of a key (the definition of a 
 text changed: its `source` lost its `path`) and the part `E` (the engine versions, which move with an upgrade, not with W5). A key that
 holds "NOFILE" is refused (D-0970). Every table must have a file, so the baseline holds none.
 
+The baseline was made with commit 6eebaadd, whose script read `source.path`; that version does not run on dev (it builds `DataOrchestrator(folder)` without the data folder), so regenerate the baseline only with a script of the new form.
+
 The content hash depends on the Polars version (recorded): regenerate when Polars changes and say why in the commit.
 
 Usage (from the project root; the data paths are relative to it):

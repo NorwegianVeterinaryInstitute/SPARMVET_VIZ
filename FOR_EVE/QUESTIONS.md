@@ -167,7 +167,9 @@ Agent explanation (not her words; the data are right):
 - The only thing lost is a label: the register says the two QA tables came from the metadata's file name, while the pipeline file listed them under their own file name (for example `QA_year_types.tsv`).
 - So someone who reads the register later cannot see which listed file fed those tables.
 - Options: a. keep as is, and say it in the known limits; b. record each table's own listed path beside the shared copy.
-@eve:
+@eve: b
+
+Recorded: D-1056 (2026-12-04).
 
 **Item 79. The exported audit recipe names no data file now (not blocking, after the demo)**
 

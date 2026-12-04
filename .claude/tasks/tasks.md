@@ -1366,8 +1366,9 @@ Deferred by the owner to her own testing (2026-11-20 evening; no ledger line):
 - [ ] **AFTER-DEMO: BUNDLE-IMPORT-AS-SESSION** `[opus/high]` (item 81, D-1053): an imported bundle becomes its own session; its data is copied into a session folder like an upload (D-1034). Today it stays in the bundle's import folder.
 - [ ] **AFTER-DEMO: IDENTICAL-FILES-EXACT-CHECK** `[sonnet/low]` (item 82, D-1054): verify that two data files count as one only when the full content hash is equal (not a partial hash, not the size or the name). Add a test that two files with equal first bytes but different content stay apart, if it is missing.
 - [ ] **AFTER-DEMO: RAW-DATA-KEY-REMOVE** `[sonnet/low]` (item 83, D-1055): remove the `raw_data` location key; a deployment file that still has it is refused with a plain line (as the other removed keys are). Test the refusal.
+- [ ] **REGISTER-OWN-LISTED-PATH** `[sonnet/medium]` (D-1056): the register records each table's own listed path, also when tables share one copy of identical bytes; the export shows it; a test with the pipeline_test QA tables.
 - [ ] **AFTER-DEMO: PIPELINE-PATHS-GALAXY** (item 76, D-1048, note only): the pipeline data file paths stay relative to the project root for the demo. The Galaxy study after the demo will likely choose absolute paths (option c); no build now.
-- Item 78 (NOT-STATED, D-1050) has no task: it stays open in `FOR_EVE/QUESTIONS.md`; the coordinator explains the point again.
+- Item 78 (D-1050 NOT-STATED, answered "b" and recorded D-1056): its task is REGISTER-OWN-LISTED-PATH (D-1056), above.
 
 ## Earlier top block (kept as history; replaced on 2026-11-26)
 

@@ -538,11 +538,11 @@ def _file_problem_kind(orchestrator, recipe_id: str, ds_id: str, spec: dict) -> 
     try:
         located = orchestrator.locate_dataset_file(recipe_id, ds_id, spec)
     except StoredFileMissing as gone:
-        return "missing_file", user_file_name(orchestrator.session_files(recipe_id), ds_id, gone.stored.path)      # S5: the copy the app kept is gone (deleted outside the app)
+        return "missing_file", str(gone.stored.path)      # S5: the copy the app kept is gone (deleted outside the app)
     except Exception:
         return "wrong_file", None
     if located is not None:
-        return "wrong_file", user_file_name(orchestrator.session_files(recipe_id), ds_id, located)      # the user's own file name, never the hash name of the copy
+        return "wrong_file", user_file_name(orchestrator.session_files(recipe_id), ds_id, located, str(located))      # the user's own file name, never the hash name of the copy
     if orchestrator.reads_only_session(recipe_id):
         return "missing_file", None      # W4b, W5: the table has no file in the session; no path is where it is expected (D-0968)
     entry = orchestrator._example_entries(recipe_id).get(ds_id)

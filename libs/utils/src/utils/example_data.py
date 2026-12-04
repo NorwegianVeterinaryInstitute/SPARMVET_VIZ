@@ -2,8 +2,10 @@
 
 What a HOME user needs: a template is method only; the data a template can be tried on is named in a separate file next to it, `<template id>.data.yaml`, paired with
 the template by the id it holds (`recipe_id`), never by the file name alone (D-0967). It lists, for each table of the template, the data file (a path relative to the
-project root, as a recipe's `source.path` is) and an optional comment that says where the file came from. A pipeline writes the same kind of file (D-0976, slice W6).
-When a session is made on this example data, every listed file is COPIED into the session's own folder and the session reads only its copies (D-0966, D-1034).
+project root) and an optional comment that says where the file came from. A pipeline writes the same kind of file (D-0976, slice W6). Since slice W5 the recipe itself
+names no data file (D-0967): this file is the only place a template's data is named. When a session is made on this example data, every listed file is COPIED into the
+session's own folder and the session reads only its copies (D-0966, D-1034); where there are no sessions (a script, a test of the engine) the engine reads the listed
+files themselves (`DataOrchestrator.locate_dataset_file`; PROVISIONAL reading, W5).
 
 The file:
 
@@ -13,8 +15,8 @@ The file:
         path: ./testing/data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv
         comment: optional, where the file came from
 
-The path checks of a recipe's development path (PA01: no absolute path, no parent folder, no home folder, no URL; PA02 containment when the caller gives roots) apply to
-every path listed here (D-1022: they move to this file; the recipe's `source.path` itself is removed in slice W5).
+The path checks (PA01: no absolute path, no parent folder, no home folder, no URL; PA02 containment when the caller gives roots) apply to every path listed here
+(D-1022: they moved to this file; a recipe that names a path is refused, S05, slice W5).
 
 PROVISIONAL (the builder's, the owner has not seen them): the key `tables`, the per-table keys `path` and `comment`, every sentence below. A listed table the template does
 not have, a path that fails its check, or a file that is not there is named and nothing is imported for that table (D-0764); the rest of the file is used.
@@ -88,8 +90,8 @@ def _plain(value) -> str:
 def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[Iterable[str]] = None, *, base: Union[str, Path] = ".",
                       roots: Optional[Iterable[Union[str, Path]]] = None, what: str = "example-data file", none_offered: str = "no example data is offered") -> ExampleData:
     """Read the example-data file `file` of the template `recipe_id`. `tables`: the tables of the template (data, metadata, additional), so that a listed table the template
-    does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder the paths are relative to (the project root, as for a
-    recipe's `source.path`). `roots`: PA02, the folders the deployment allows (None: no containment asked). Never raises for the content of the file: every problem is a
+    does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder the paths are relative to (the project root).
+    `roots`: PA02, the folders the deployment allows (None: no containment asked). Never raises for the content of the file: every problem is a
     plain sentence (PROVISIONAL words). `what` and `none_offered` name the file and what follows from a problem of the whole file in those sentences: a pipeline's handoff (W6,
     D-0976) is the same kind of file, read here with its own words ("pipeline data file", "nothing is imported")."""
     file = Path(file)

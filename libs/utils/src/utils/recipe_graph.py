@@ -70,7 +70,7 @@ If deleted: nothing runs yet; the rebuild of those callers needs it.
 import heapq
 import re
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from utils import action_names, join_keys, recipe_tiers, step_effects, ui_schema
 from utils.plot_text_check import FACET_PARAMETERS, facet_variable_problems, facet_variables
@@ -256,30 +256,24 @@ class RecipeGraph:
         found = [n for n in self.lineage_back(node_id) if self._nodes[n].kind == "DS"]
         return ([node_id] if node.kind == "DS" else []) + found
 
-    def same_t1_definition(self, table_a: str, table_b: str) -> bool:
-        """True when two tables have the same definition up to their tier 1, as the TEXT of the recipe: for schemas the same source,
+    def same_t1_definition(self, table_a: str, table_b: str, file_hashes: Optional[Mapping[str, str]] = None) -> bool:
+        """True when two tables have the same definition up to their tier 1, as the TEXT of the recipe: for schemas the same source type,
         null values, strip, `input_fields` and tier 1; for joins the same ingredients in the same order and the same tier 1. A schema
         and a join are never the same. Labels, descriptions, comments and the tier 2 are not part of it. KeyError for an id that is not
         a table.
 
-        Two DIFFERENT schema ids are the same only when both carry an explicit source path (`source` with a type and a `path`) and the
-        paths are equal: the engine often finds the file by the table id, so equal text without a path may read two files.
-        The answer is about the recipe text only. It says nothing about the content of the files, and it must never be used alone to
-        share a stored table: the data hash decides that (D-0025)."""
+        Two DIFFERENT schema ids read the same file only when `file_hashes` ({table: SHA-256 of the content of the file the session reads for it}, the files as
+        imported into the session) gives both a hash and the hashes are equal (D-0969: identity by the content of the imported files, never by a path; the
+        recipe names no path, D-0967). Without `file_hashes`, or when one of them has no file, two schema ids are never the same. The answer must never be used
+        alone to share a stored table: the key decides that (D-0025)."""
         for table in (table_a, table_b):
             if table not in self._bodies:
                 raise KeyError(f"no table {table!r} in the recipe")
         if table_a != table_b and self._nodes[f"T1:{table_a}"].collection_kind == "schema" == self._nodes[f"T1:{table_b}"].collection_kind:
-            path_a, path_b = self._explicit_path(table_a), self._explicit_path(table_b)
-            if path_a is None or path_a != path_b:
+            hashes = file_hashes or {}
+            if not hashes.get(table_a) or hashes.get(table_a) != hashes.get(table_b):
                 return False
         return self._definition(table_a) == self._definition(table_b)
-
-    def _explicit_path(self, table: str) -> Optional[str]:
-        source = self._bodies[table].get("source")
-        if isinstance(source, dict) and source.get("type") and isinstance(source.get("path"), str) and source["path"]:
-            return source["path"]
-        return None
 
     def _definition(self, table: str) -> Tuple[Any, ...]:
         body = self._bodies[table]

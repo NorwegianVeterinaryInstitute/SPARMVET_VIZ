@@ -23,8 +23,9 @@ elements:
   schema:
     required: [ui_label, source, null_values, strip, input_fields, tier1]
     optional: [description, comment, tier2, completion]
+  # W5 (D-0967, D-1000): a recipe names no data file; the source says only how the file is read. A `path` is refused (S05).
   source:
-    required: [type, path]
+    required: [type]
     optional: []
     types: [local_tsv, local_parquet]
   field:

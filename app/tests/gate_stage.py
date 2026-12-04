@@ -77,12 +77,16 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
     text = text.replace(f"{SOURCE}/", f"{STAGE}/")
     text = text.replace(f"id: {SOURCE}", f"id: {STAGE}", 1).replace(f"ui_label: {LABEL_OF_SOURCE}", f"ui_label: {LABEL}", 1)
     (recipes / f"{STAGE}.yaml").write_text(text)
+    # W5 (D-0967): the recipe names no data file; its example-data file lists the staged data, relative to the project root
+    listing = (PIPELINES / f"{SOURCE}.data.yaml").read_text().replace(f"./testing/data/{SOURCE}/", f"{rel_data}/{STAGE}/")
+    (recipes / f"{STAGE}.data.yaml").write_text(listing.replace(f"recipe_id: {SOURCE}\n", f"recipe_id: {STAGE}\n", 1))
     if not blueprint:
         # a second, healthy recipe: when the open one is dropped by the gate, HOME shows another (the shipped folder has many)
         shutil.copytree(PIPELINES / SOURCE, recipes / OTHER)
-        other = (PIPELINES / f"{SOURCE}.yaml").read_text().replace(f"./testing/data/{SOURCE}/", f"{rel_data}/{STAGE}/")
+        other = (PIPELINES / f"{SOURCE}.yaml").read_text()
         other = other.replace(f"{SOURCE}/", f"{OTHER}/").replace(f"id: {SOURCE}", f"id: {OTHER}", 1)
         (recipes / f"{OTHER}.yaml").write_text(other)
+        (recipes / f"{OTHER}.data.yaml").write_text(listing.replace(f"recipe_id: {SOURCE}\n", f"recipe_id: {OTHER}\n", 1))
     FRAGMENT = recipes / STAGE / "wrangling" / "MLST_wrangling.yaml"
     locations = {"raw_data": str(data), "data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
@@ -94,7 +98,7 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
     return deployment
 
 
-_OWNED = re.compile(rf"^{STAGE_PREFIX}_p(\d+)_[0-9a-f]+(\.yaml)?$")
+_OWNED = re.compile(rf"^{STAGE_PREFIX}_p(\d+)_[0-9a-f]+(\.data)?(\.yaml)?$")      # the recipe, its folder and its example-data file (W5)
 
 
 def remove_path(path: Path) -> None:
@@ -140,6 +144,7 @@ def unstage_recipes():
     """Remove this process's staged recipe from the shipped recipe folder (only the Blueprint mode puts one there)."""
     shutil.rmtree(STAGE_DIR / STAGE, ignore_errors=True)
     (STAGE_DIR / f"{STAGE}.yaml").unlink(missing_ok=True)
+    (STAGE_DIR / f"{STAGE}.data.yaml").unlink(missing_ok=True)      # its example-data file (W5)
 
 
 def unstage():

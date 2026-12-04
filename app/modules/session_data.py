@@ -72,6 +72,16 @@ class SessionFile:
     original_path: str = ""
 
 
+def user_file_name(files: Mapping[str, SessionFile] | None, table: str | None, path) -> str:
+    """The name of a data file as the USER knows it, for a message: the name the file had when it came in (`original_name`) when `path` is the copy the session holds for
+    `table`, else the plain name of `path`. A copy is named by its hash (`data/<hash><suffix>`), a name nobody saw; the one helper every message about a data file uses
+    (the data check, the read, the Data Import check). PROVISIONAL (the builder's)."""
+    stored = (files or {}).get(table or "")
+    if stored is not None and stored.original_name and Path(str(stored.path)) == Path(str(path)):
+        return stored.original_name
+    return Path(str(path)).name
+
+
 def sha256_of(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as handle:

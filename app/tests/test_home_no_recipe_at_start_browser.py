@@ -147,8 +147,9 @@ def test_a_recipe_without_its_data_names_the_missing_file_and_opens_only_when_th
             page.select_option(SELECTOR, "late_data")
             waiting = page.locator("#home_recipe_waiting_data")
             expect(waiting).to_be_visible(timeout=30_000)
-            expect(waiting).to_contain_text("A.tsv")                                    # which file
-            expect(waiting).to_contain_text("is not there")
+            expect(waiting).to_contain_text("The table 'A'")                            # which table (W4b: a template reads only the session; it names no file place)
+            expect(waiting).to_contain_text("has no data file in this session yet")     # what is missing
+            expect(waiting).to_contain_text("Upload a file for each in the Data Import panel")   # the way out
             expect(waiting).not_to_contain_text("by itself")
             assert _tables_built(user) == []
             shutil.copy(REPO / "testing" / "data" / "tiny" / "A.tsv", data)            # the data appears: no poll, nothing happens by itself

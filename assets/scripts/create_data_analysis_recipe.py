@@ -88,7 +88,7 @@ def project_path(path: Path) -> str:
                       "the project root: copy the file inside the project and run the script from the project root.")
 
 
-def data_files_of(data_files: Sequence[Path], metadata_file: Optional[Path]) -> Dict[str, str]:
+def listed_files_of(data_files: Sequence[Path], metadata_file: Optional[Path]) -> Dict[str, str]:
     """{table id: path relative to the project root} of the files the recipe was made from: its example-data file (`<id>.data.yaml`, D-1022; W5: the
     recipe names no data file, D-0967)."""
     listed = {table_id_of(path): project_path(path) for path in data_files}
@@ -229,7 +229,7 @@ def create(out_file: Path, data_files: Sequence[Path], key_columns: Sequence[str
     if existing:
         raise Refused("These files already exist and are not replaced: " + ", ".join(str(p) for p in existing)
                       + ". Choose another --out_file, or remove them first.")
-    data = data_files_of(data_files, metadata_file)
+    data = listed_files_of(data_files, metadata_file)
     for path, content in fragments.items():
         write_fragment(path, content, comment=WRANGLING_COMMENT if path.name.endswith("_wrangling.yaml") else None)
     return write_recipe(out_file, recipe, data=data)

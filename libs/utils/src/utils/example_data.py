@@ -146,8 +146,8 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
 
 
 def example_data_text(recipe_id: str, entries: dict, comments: Optional[dict] = None) -> str:
-    """The text of an example-data file for `recipe_id` with `entries` {table: path as written} (the writer of `assets/scripts/make_example_data_files.py`; a pipeline writes
-    the same form, W6). The tables keep the order given."""
+    """The text of an example-data file for `recipe_id` with `entries` {table: path as written} (the writer of `assets/scripts/move_data_paths.py` and of the writers of a new
+    template, W5; a pipeline writes the same form, W6). The tables keep the order given."""
     comments = comments or {}
     lines = [f"# Example data of the data analysis template {recipe_id} (D-1022). Not a recipe: HOME copies each file listed here into a session when the user",
              "# chooses to continue on the example data. Paths are relative to the project root.",
@@ -158,3 +158,27 @@ def example_data_text(recipe_id: str, entries: dict, comments: Optional[dict] = 
         if comments.get(table):
             lines.append("    " + yaml.safe_dump({"comment": str(comments[table])}, sort_keys=False, width=10_000).rstrip())
     return "\n".join(lines) + "\n"
+
+
+def with_table_added(text: str, table: str, path_text: str, comment: Optional[str] = None) -> str:
+    """The text of an example-data file with one more table listed (W5: a BLUEPRINT branch of a table reads the same file as its base, D-0967). The entry is appended
+    under `tables` and every line of the file is kept as written (its comments too); when the text cannot be appended to (`tables` is not the last key), it is written
+    again in the standard form. Raises ValueError when the table is already listed or the text is not an example-data file."""
+    raw = yaml.safe_load(text) or {}
+    if not isinstance(raw, dict) or not isinstance(raw.get("tables"), dict) or not raw.get("recipe_id"):
+        raise ValueError("this is not an example-data file (it needs recipe_id and tables)")
+    if table in raw["tables"]:
+        raise ValueError(f"the example-data file already lists the table {table!r}")
+    entry = [f"  {table}:", "    " + yaml.safe_dump({"path": str(path_text)}, sort_keys=False, width=10_000).rstrip()]
+    if comment:
+        entry.append("    " + yaml.safe_dump({"comment": str(comment)}, sort_keys=False, width=10_000).rstrip())
+    appended = text.rstrip("\n") + "\n" + "\n".join(entry) + "\n"
+    try:
+        parsed = yaml.safe_load(appended) or {}
+    except yaml.YAMLError:
+        parsed = {}
+    if isinstance(parsed, dict) and list((parsed.get("tables") or {})) == [*raw["tables"], table] and {k: v for k, v in parsed.items() if k != "tables"} == {k: v for k, v in raw.items() if k != "tables"}:
+        return appended
+    entries = {t: (body or {}).get("path") for t, body in raw["tables"].items() if isinstance(body, dict)}
+    comments = {t: (body or {}).get("comment") for t, body in raw["tables"].items() if isinstance(body, dict) and body.get("comment")}
+    return example_data_text(str(raw["recipe_id"]), {**entries, table: path_text}, {**comments, **({table: comment} if comment else {})})

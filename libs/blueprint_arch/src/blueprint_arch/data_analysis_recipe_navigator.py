@@ -76,6 +76,7 @@ from typing import Any, Optional
 
 import yaml
 
+from utils.example_data import example_data_file_of, with_table_added
 from utils.recipe_graph import GraphProblem, RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import load_recipe
 from utils.recipe_tiers import METADATA_SCHEMA, SCHEMA_SECTIONS
@@ -1034,7 +1035,7 @@ def generate_branch_plan(
         if new_master is None:
             return _branch_error(f"Could not locate '{section}:' in the data analysis recipe.")
 
-        return {
+        plan = {
             "ok": True, "error": "",
             "summary": (f"Branched {schema_id} -> {new_id}: shares source + "
                         "input_fields; new empty tier 1."),
@@ -1044,6 +1045,20 @@ def generate_branch_plan(
                  "content": _EMPTY_TIER},
             ],
         }
+        # W5 (D-0967): the recipe names no data file; the template's example-data file (`<id>.data.yaml`, D-1022) lists the file of each table. The branch reads
+        # the same file as its base, so the plan lists it there too (PROVISIONAL, the builder's reading). A file that does not list the base is left as it is.
+        listing = example_data_file_of(mp)
+        if listing.is_file():
+            try:
+                listing_text = listing.read_text(encoding="utf-8")
+                base_entry = ((yaml.safe_load(listing_text) or {}).get("tables") or {}).get(schema_id)
+                if isinstance(base_entry, dict) and base_entry.get("path"):
+                    plan["example_data"] = {"abs_path": str(listing), "content": with_table_added(
+                        listing_text, new_id, str(base_entry["path"]), comment=f"the same file as {schema_id} (a branch made in BLUEPRINT)")}
+                    plan["summary"] += f" Its data file is listed in {listing.name}."
+            except (OSError, ValueError, yaml.YAMLError) as exc:
+                return _branch_error(f"Cannot list the branch in the example-data file {listing.name}: {exc}")
+        return plan
 
     # ── join / assembly branch ──────────────────────────────────────────────
     if role == "join":

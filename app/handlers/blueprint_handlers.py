@@ -1513,17 +1513,28 @@ def define_server(input, output, session, *,
                 return False, f"Branch would produce invalid YAML: {msg}"
 
             created: list[Path] = []
+            # W5: a branch of a table also lists its data file in the template's example-data file (the plan's `example_data`); the file is put back on a failure
+            listing = plan.get("example_data")
+            listing_before = None
             try:
                 for frag in plan["fragments"]:
                     fp = Path(frag["abs_path"])
                     fp.parent.mkdir(parents=True, exist_ok=True)
                     fp.write_text(frag["content"], encoding="utf-8")
                     created.append(fp)
+                if listing:
+                    listing_before = Path(listing["abs_path"]).read_text(encoding="utf-8")
+                    Path(listing["abs_path"]).write_text(listing["content"], encoding="utf-8")
                 Path(master_path).write_text(plan["new_master_text"], encoding="utf-8")
             except OSError as exc:
                 for fp in created:
                     try:
                         fp.unlink()
+                    except OSError:
+                        pass
+                if listing and listing_before is not None:
+                    try:
+                        Path(listing["abs_path"]).write_text(listing_before, encoding="utf-8")
                     except OSError:
                         pass
                 return False, f"Write failed: {exc}"

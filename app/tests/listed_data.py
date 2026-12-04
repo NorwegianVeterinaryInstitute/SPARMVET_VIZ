@@ -39,3 +39,53 @@ def list_data(recipe_file, base=None) -> Path:
     recipe_file.write_text(mover.without_paths(text), encoding="utf-8")
     example_data_file_of(recipe_file).write_text(example_data_text(str(raw.get("id") or recipe_file.stem), listed), encoding="utf-8")
     return base
+
+
+def copy_template(source_dir, folder, recipe_id: str) -> Path:
+    """Copy a shipped template into `folder` as a test's recipe folder: its file, its folder of included files and its example-data file (W5: the template's data is
+    listed there, relative to the project root). Returns the path of the copied recipe file."""
+    import shutil
+    from utils.example_data import example_data_file_of
+    source_dir, folder = Path(source_dir), Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(source_dir / f"{recipe_id}.yaml", folder / f"{recipe_id}.yaml")
+    if (source_dir / recipe_id).is_dir():
+        shutil.copytree(source_dir / recipe_id, folder / recipe_id, dirs_exist_ok=True)
+    listing = example_data_file_of(source_dir / f"{recipe_id}.yaml")
+    if listing.is_file():
+        shutil.copy(listing, folder / listing.name)
+    return folder / f"{recipe_id}.yaml"
+
+
+def take_example(view, recipe_id: str) -> dict:
+    """What "Continue" does in HOME (W4b): the view copies the example data of the template into its intake folder and reads those copies. A view of HOME reads only the
+    session (W5: the recipe names no data file); a test of a session starts from its example data this way. Returns {table: SessionFile}."""
+    import contextlib
+    import io
+    from app.modules.example_data_use import take_example_data
+    with contextlib.redirect_stdout(io.StringIO()):
+        taken = take_example_data(view, recipe_id)
+    assert taken.imported and not taken.not_imported and not taken.problems, (taken.not_imported, taken.problems)
+    return taken.imported
+
+
+def relist(recipe_file, base, replace: dict, source_base=None) -> Path:
+    """Give one or more tables of a copied template other data files (W5: the data is named in the example-data file, never in the recipe). Every file the
+    example-data file lists (relative to `source_base`, default the project root) is copied under `base` at the same relative path, the files of `replace`
+    ({table: file}) are copied in their place, and the example-data file is written again relative to `base`. Returns `base` (the `example_base` of the test)."""
+    import shutil
+    from utils.example_data import example_data_file_of, example_data_text, read_example_data
+    recipe_file, base = Path(recipe_file), Path(base)
+    listing = example_data_file_of(recipe_file)
+    rid = str((yaml.safe_load(listing.read_text(encoding="utf-8")) or {}).get("recipe_id"))
+    read = read_example_data(listing, rid, None, base=source_base or ROOT)
+    listed = {}
+    for table, entry in read.entries.items():
+        rel = Path(entry.text[2:] if entry.text.startswith("./") else entry.text)
+        target = base / (Path("replaced") / table / Path(replace[table]).name if table in replace else rel)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            shutil.copy(replace.get(table, entry.path), target)
+        listed[table] = str(target.relative_to(base))
+    listing.write_text(example_data_text(rid, listed), encoding="utf-8")
+    return base

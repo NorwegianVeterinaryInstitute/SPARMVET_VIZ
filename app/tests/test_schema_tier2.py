@@ -20,6 +20,7 @@ import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, tier1_material, tier2_key, tier2_steps
 from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+from app.tests.listed_data import list_data
 from app.modules.orchestrator import TIER2_KEY_META, DataOrchestrator, tier2_path_for
 from app.modules.view_badge import has_tier2_steps
 from utils.config_loader import ConfigManager
@@ -45,7 +46,7 @@ class SchemaWorld:
         self.data_file = self.data_dir / "T.tsv"
         self.data_file.write_text("sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\n")
         self.write(tier2=[KEEP_A])
-        self.orch = DataOrchestrator(self.recipes)
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data_dir)
 
     def write(self, *, tier2, plot_t=True) -> None:
         frag = self.recipes / "tiny" / "wrangling"
@@ -94,6 +95,7 @@ analysis_groups:
           - name: geom_bar
             params: {{}}
 """)
+        list_data(entry, base=self.data_dir)      # W5 (D-0967): the file is listed in the example-data file
         for f in (entry, tier2_file):
             st = os.stat(f)
             os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))

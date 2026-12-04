@@ -11,6 +11,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_orchestrator_fails
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from app.tests.listed_data import list_data
 from app.tests.test_cache_chain import World, bump
 
 
@@ -121,6 +122,7 @@ analysis_groups:
           - name: geom_bar
             params: {{}}
 """)
+    list_data(entry, base=world.data_dir)      # W5 (D-0967): the files are listed in the example-data file
     bump(entry)
     return world
 

@@ -234,8 +234,8 @@ def test_the_stored_tables_equal_what_the_old_way_gives(tmp_path):
 def test_every_shipped_recipe_opens_and_its_stored_tables_are_the_golden_tables(tmp_path, recipe_id):
     """The opening of a shipped recipe builds every table and draws every plot (the real plot engine); each stored file has the record the golden baseline
     holds for that table (rows, columns, content hash), and a collection with no tier-2 steps has no Tier 2 file."""
-    recipes_dir, raw_data = ROOT / BASELINE["recipes_dir"], ROOT / BASELINE["raw_data"]
-    orchestrator = DataOrchestrator(recipes_dir)
+    recipes_dir = ROOT / BASELINE["recipes_dir"]
+    orchestrator = DataOrchestrator(recipes_dir, example_base=ROOT)
     raw = load_data_analysis_recipe(recipes_dir / f"{recipe_id}.yaml").raw
     keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
     anchors = tmp_path / "anchors"
@@ -414,7 +414,9 @@ def _with_an_unused_source(world):
     (world.data_dir / "U.tsv").write_text("k\nx\ny\n")
     path = world.data_analysis_recipes_dir / "tiny.yaml"
     text = path.read_text()
-    unused = (f"  U:\n    source: {{type: local_tsv, path: {world.data_dir / 'U.tsv'}}}\n    null_values: []\n    strip: false\n"
+    listing = world.data_analysis_recipes_dir / "tiny.data.yaml"      # W5: U's file is listed in the example-data file, the recipe names none
+    listing.write_text(listing.read_text() + "  U: {path: U.tsv}\n")
+    unused = ("  U:\n    source: {type: local_tsv}\n    null_values: []\n    strip: false\n"
               "    input_fields:\n      k: {original_name: k, type: String, ui_label: K}\n    tier1: {steps: []}\n")
     assert "joins:\n" in text
     path.write_text(text.replace("joins:\n", unused + "joins:\n", 1))

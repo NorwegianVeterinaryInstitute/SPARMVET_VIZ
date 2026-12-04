@@ -44,7 +44,16 @@ def _reasons(path):
 
 
 def _change_data(home):
-    home.world.data_file.write_text(home.world.data_file.read_text() + "z\t9\n")
+    """Other main data in the view, as a Data Import gives it (W5: the view reads only the session's copies, so a file changed at its place outside the app changes
+    nothing the view reads): the data file with one more line, copied in and read by its table."""
+    from app.modules import session_data
+    held = home.orchestrator.session_files("tiny")
+    table = next(t for t, f in held.items() if f.sha256 == session_data.sha256_of(home.world.data_file))
+    up = home.world.root / "upload" / f"changed_{len(list((home.world.root / 'upload').glob('*'))) if (home.world.root / 'upload').is_dir() else 0}.tsv"
+    up.parent.mkdir(parents=True, exist_ok=True)
+    up.write_text(home.world.data_file.read_text() + "z\t9\n")
+    stored, _ = session_data.put(home.orchestrator.intake_dir, up, up.name, ".tsv")
+    home.orchestrator.set_session_files("tiny", {**held, table: stored})
 
 
 def test_steps_do_not_follow_a_change_of_the_data_file(tmp_path, monkeypatch):
@@ -84,12 +93,12 @@ def test_the_steps_of_the_earlier_data_come_back_when_that_data_is_loaded_again(
     home = Home(tmp_path, monkeypatch)
     home.sync()
     first = _state(home)["session_id"]
-    original = home.world.data_file.read_text()
+    original = home.orchestrator.session_files("tiny")
     _put_steps(home, "made on the first data")
     _change_data(home)
     home.sync()
     assert _state(home)["audit_pipeline"] == []
-    home.world.data_file.write_text(original)       # the first data are loaded again
+    home.orchestrator.set_session_files("tiny", original)       # the first data are loaded again (the first session's own copies)
     home.sync()
     state = _state(home)
     assert state["session_id"] == first and [n["reason"] for n in state["audit_pipeline"]] == ["made on the first data"]

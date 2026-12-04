@@ -49,6 +49,7 @@ from app.modules import session_register as sr
 from app.modules import template_notice as tn
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.listed_data import copy_template, take_example
 from app.modules.session_data import session_intake
 from app.modules.session_manager import SessionManager, data_source_of, files_now
 from app.src.bootloader import bootloader
@@ -68,10 +69,7 @@ def _fresh_cache():
 
 
 def _template(folder: Path) -> Path:
-    folder.mkdir(parents=True, exist_ok=True)
-    shutil.copy(RECIPES / f"{DEMO}.yaml", folder / f"{DEMO}.yaml")
-    shutil.copytree(RECIPES / DEMO, folder / DEMO, dirs_exist_ok=True)
-    return folder / f"{DEMO}.yaml"
+    return copy_template(RECIPES, folder, DEMO)
 
 
 def _edit_template(path: Path, n: int = 3) -> None:
@@ -88,7 +86,10 @@ def _passes(_path: str) -> list:
 
 
 def _view(recipes: Path, manager: SessionManager) -> DataOrchestrator:
-    return DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir())
+    """A view of HOME on the example data of the template ("Continue", W4b; W5: the recipe names no data file)."""
+    view = DataOrchestrator(recipes, copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir(), example_base=ROOT)
+    take_example(view, DEMO)
+    return view
 
 
 def _sync(view: DataOrchestrator, manager: SessionManager) -> dict:
@@ -323,7 +324,12 @@ def _upload_metadata(world) -> dict:
 def _on_upload(world, mapping: dict) -> dict:
     """A session whose view read an upload: the view's mapping set, the register made as HOME's sync makes it. Replaces the world's own session."""
     shutil.rmtree(world.manager.root / world.sid)
-    world.view.set_session_files(DEMO, mapping)
+    world.view.set_session_files(DEMO, None)
+    take_example(world.view, DEMO)      # the other tables: the example data of the template, copied again (W5: the recipe names no data file)
+    held = world.view.session_files(DEMO)
+    if "metadata_schema" in mapping:    # as Data Import does: every table that reads the metadata file (the same bytes, D-0969, D-1018) reads the upload
+        mapping = {**mapping, **{t: mapping["metadata_schema"] for t, f in held.items() if t != "metadata_schema" and f.sha256 == held["metadata_schema"].sha256}}
+    world.view.set_session_files(DEMO, {**held, **mapping})
     register = _sync(world.view, world.manager)
     assert world.view.recipe_run(DEMO).session_id == register["session_id"]
     return register
@@ -372,7 +378,7 @@ def test_a_metadata_upload_stays_at_its_version(world):
     assert current["stored"] is True and current["copy_path"] == meta.rel and current["sha256"] == meta.sha256 and current["original_name"] == "metadata_mine.tsv"
     assert (world.manager.folder_of(new["session_id"]) / current["copy_path"]).is_file(), "in the new session's own folder (D-1036 point 1)"
     assert new["main_data"]["data_hash"] == old["main_data"]["data_hash"] and new["session_id"] != old["session_id"]
-    assert not all(f.get("stored") for f in new["main_data"]["files"].values()), "the main data was never an upload: still read at the recipe's place"
+    assert {f.get("source") for f in new["main_data"]["files"].values()} == {sr.SOURCE_EXAMPLE}, "the main data was never an upload: still the example data of the template"
 
 
 def test_an_upload_shared_with_another_session_stays(world):
@@ -403,7 +409,7 @@ def test_the_question_says_the_data_stays_the_same(world):
     text = " ".join(tn.question_lines(question))
     assert "The data stays the same" in text and "Quality_metrics_small.tsv" in text and "the app keeps their copies" in text           # MUTATION M12 fails here
     contents = world.manager.session_contents([old["session_id"]])
-    assert contents.files == 1 and contents.template, "the folder holds the upload and the old template copy; the upload is handed over before the folder is deleted"
+    assert contents.files >= 1 and contents.template, "the folder holds the upload (and the copies of the example data) and the old template copy; they are handed over before the folder is deleted"
     assert _tree(folder) == tree, "asking changes nothing"
     plain = tn.new_session_question(world.manager, old["session_id"])
     assert plain.kept_uploads == () and "including the files you uploaded" not in " ".join(tn.question_lines(plain))

@@ -35,6 +35,7 @@ through the audit copy (demo step 7): the steps are nodes written at the place `
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_step_order.py -q
 """
 import copy
+import shutil
 from pathlib import Path
 
 import polars as pl
@@ -145,7 +146,8 @@ def run(tmp_path_factory):
         folder = tmp_path_factory.mktemp("recipe")
         (folder / f"{RECIPE_ID}.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))
         clear_data_analysis_recipe_cache()
-        orchestrator = DataOrchestrator(folder)
+        shutil.copy(RECIPES_DIR / f"{RECIPE_ID}.data.yaml", folder)      # W5: the files are listed in the example-data file, relative to the project root
+        orchestrator = DataOrchestrator(folder, example_base=ROOT)
         keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
         anchor = folder / f"{collection}.parquet"
         tier1 = orchestrator.materialize_tier1(RECIPE_ID, collection, anchor, keys=keys).collect()
@@ -163,7 +165,8 @@ def run_plot(tmp_path_factory):
         cfg.pop("plots", None)
         (folder / f"{RECIPE_ID}.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))
         clear_data_analysis_recipe_cache()
-        orchestrator = DataOrchestrator(folder)
+        shutil.copy(RECIPES_DIR / f"{RECIPE_ID}.data.yaml", folder)      # W5: the files are listed in the example-data file, relative to the project root
+        orchestrator = DataOrchestrator(folder, example_base=ROOT)
         keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
         return orchestrator.materialize_tier3(RECIPE_ID, plot_id, folder, keys=keys).collect()
     return _run_plot

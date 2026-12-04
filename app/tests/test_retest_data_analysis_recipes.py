@@ -51,11 +51,11 @@ def t2(data_analysis_recipe, join, tmp_path):
     return o.materialize_tier2(data_analysis_recipe, join, tmp_path / f"{join}.parquet", keys=o.compute_data_analysis_recipe_keys(data_analysis_recipe))
 
 
-def edited_copy(tmp_path, data_analysis_recipe, edit):
-    """A copy of the retest recipes in which one recipe is edited; the shipped files are not touched."""
+def edited_copy(tmp_path, data_analysis_recipe, edit, file_name=None):
+    """A copy of the retest recipes in which one recipe (or the file `file_name` of it, such as its example-data file) is edited; the shipped files are not touched."""
     copy = tmp_path / "retest"
     shutil.copytree(DATA_ANALYSIS_RECIPES, copy)
-    entry = copy / f"{data_analysis_recipe}.yaml"
+    entry = copy / (file_name or f"{data_analysis_recipe}.yaml")
     entry.write_text(edit(entry.read_text(encoding="utf-8")), encoding="utf-8")
     return copy
 
@@ -163,7 +163,7 @@ def test_a_renamed_header_fails_the_build_and_names_the_dataset_and_the_column(t
 
 def test_rt30_edit_makes_the_recipe_pass_the_data_check(tmp_path):
     assert validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_broken_header.yaml") != []
-    copy = edited_copy(tmp_path, "retest_broken_header", walkthrough.with_header_fixed)
+    copy = edited_copy(tmp_path, "retest_broken_header", walkthrough.with_header_fixed, "retest_broken_header.data.yaml")      # W5: the path is in its example-data file
     assert validate_data_analysis_recipe_data(copy / "retest_broken_header.yaml") == []
 
 

@@ -34,6 +34,7 @@ from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, check_candidates
 from app.modules.session_data import session_intake
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.listed_data import list_data
 from app.modules.session_manager import SessionManager, files_now, make_audit_step
 
 RECIPE = """id: tiny
@@ -108,7 +109,8 @@ class World:
         self.u.write_text(U_OWN)
         self.m.write_text(M_OWN)
         (self.recipes / "tiny.yaml").write_text(RECIPE.format(t_path=self.t, u_path=self.u, m_path=self.m))
-        self.orch = DataOrchestrator(self.recipes)
+        list_data(self.recipes / "tiny.yaml", base=self.data)      # W5 (D-0967): the files are listed in the example-data file
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data)
         self.manager = SessionManager(root / "user")
         self.store = self.manager.new_intake_dir()      # W4a: the intake folder of the view, where an Apply keeps its copies (the name `store` kept for the tests)
         self.orch.intake_dir = self.store

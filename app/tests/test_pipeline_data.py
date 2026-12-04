@@ -186,7 +186,7 @@ def test_pipeline_test_opens_on_the_data_its_file_hands_with_no_lookup_by_table_
                             copy_opener=rc.CopyOpener(manager), intake_dir=manager.new_intake_dir(), pipeline_data=handoff)
     view.example_base = ROOT
     recipe = config["default_data_analysis_recipe"]
-    assert not view.discover_by_dataset_id and not view.example_offer(recipe), "no lookup by table name, no example-data question"
+    assert not hasattr(view, "discover_by_dataset_id") and not view.example_offer(recipe), "no lookup by table name (W5), no example-data question"
     taken = pd.take_pipeline_data(view, manager, recipe)
     assert not taken.refused and set(taken.imported) == set(listed.entries)
     register = manager.ensure_register(recipe, files_now(view, recipe), copy=view.recipe_run(recipe), source=data_source_of(view, recipe),

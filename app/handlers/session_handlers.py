@@ -155,6 +155,19 @@ def define_session_server(input, output, session, *,
             if _panel_inputs.get() != (key, applies):
                 _panel_inputs.set((key, applies))
 
+    # The click boxes exist for the cards drawn: the effect that reads them must run again when the SET of cards changes (a session made or imported
+    # while the page is open), and not when its own action writes state (R1 to R3). The set is copied into a value of its own, written only when it differs.
+    _cards_shown = reactive.Value(())
+
+    @reactive.Effect
+    def _sync_cards_shown():
+        _panel_inputs.get()
+        _session_list_version.get()
+        ids = tuple(s["session_id"] for s in session_manager.scan_sessions()[0]) if session_manager is not None else ()
+        with reactive.isolate():
+            if _cards_shown.get() != ids:
+                _cards_shown.set(ids)
+
     def _groups_open(existing: list):
         """The groups of the session list that are open when the panel is drawn: the ones the user has open (the accordion's own answer, read isolated: a click on a group must not draw the panel
         again, section 14 R4), so that a redraw of the panel (the session id arrives, HOME returns from another user space) does not close what she opened (D-0502 for this panel). `None` until
@@ -491,8 +504,7 @@ def define_session_server(input, output, session, *,
             return
         # Same dependencies as the panel that draws the cards (R1: read only): a session made, imported or deleted while the page is open
         # draws a new card, and its click boxes must be read. A click already handled is not handled again: `_is_new_click` keeps the last count.
-        _panel_inputs.get()
-        _session_list_version.get()
+        _cards_shown.get()
         sessions = session_manager.list_all_sessions()
         id_parts = session_input_id_parts([s["session_id"] for s in sessions])
         for s in sessions:

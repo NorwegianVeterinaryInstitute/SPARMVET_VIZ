@@ -36,6 +36,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 
+from app.handlers.recipe_gate_handlers import view_data_status
 from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
 from app.modules.data_import_check import Candidate, apply_import, check_candidates, refresh_replaced
@@ -358,6 +359,8 @@ def define_data_import_server(input, output, session, *,
         # The check is the ingestion's own read of each file, for its dataset (app/modules/data_import_check.py); every file is checked before any is kept.
         # W4a (D-1034): an accepted file is COPIED into the view's intake folder and this view reads it from there; HOME's sync copies it into the session's own folder. The recipe's
         # own file is never written (D-0720).
+        # read BEFORE the copies are made: only a recipe that was waiting for its files is opened again after the upload (a metadata update of an open recipe is not a new run)
+        was_waiting = not view_data_status(bootloader, orchestrator, data_analysis_recipe_id).usable
         outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, orchestrator.intake_dir, verdicts)
         verdicts = outcome.verdicts
         updated = [dict(entry, ds_id=v.ds_id, error=v.error) for entry, v in zip(pending, verdicts)]
@@ -380,7 +383,7 @@ def define_data_import_server(input, output, session, *,
         # Every table that now reads a kept copy is refreshed; HOME's sync reads the per-session mapping and records the upload in the session (S4, S5)
         if refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset) and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-        if recipe_run_version is not None:
+        if recipe_run_version is not None and was_waiting:
             # A recipe that waited for its files ("Replace it", then an upload) has its data now: HOME reads the session's copy and opens it again, as after "Continue" (W4b)
             recipe_run_version.set(recipe_run_version.get() + 1)
 

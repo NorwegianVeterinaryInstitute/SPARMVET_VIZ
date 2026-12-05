@@ -239,13 +239,16 @@ class Panel:
         monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(
             get_default_data_analysis_recipe=lambda: "tiny", get_app_folder=lambda name: world.root / "user" / "SPARMVET-VIZ_APP" / name,
             set_cached_asset=lambda *a, **k: None))
+        self.usable = True      # what `view_data_status` says before the Apply: a recipe that waits for its files is not usable
+        monkeypatch.setattr(handlers, "view_data_status", lambda *a: SimpleNamespace(usable=self.usable))
+        self.run_version = reactive.Value(0)
         self.values = {"data_import_multi_upload": None, "data_import_apply": None, "data_import_new_session_yes": None}
         self.home_state = reactive.Value({"session_id": sid})
         self.trigger = reactive.Value(0)
         handlers.define_data_import_server(
             FakeInput(self.values), lambda fn: fn, SimpleNamespace(), orchestrator=world.orch, active_cfg=lambda: None,
             safe_input=lambda i, k, d: self.values.get(k, d), data_refresh_trigger=self.trigger, notification_log=reactive.Value([]),
-            home_state=self.home_state, session_manager=world.manager)
+            home_state=self.home_state, session_manager=world.manager, recipe_run_version=self.run_version)
 
     def run(self, name):
         with reactive.isolate(), contextlib.redirect_stdout(io.StringIO()):
@@ -364,6 +367,29 @@ def test_a_metadata_only_upload_is_applied_at_once_as_before_with_no_dialog(worl
     panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
     panel.apply()
     assert panel.modals == [] and len(world.stored()) == 1 and any("1 file(s) imported and kept by the app" in t for t in panel.texts)
+
+
+def _run_version(panel) -> int:
+    with reactive.isolate():
+        return panel.run_version.get()
+
+
+def test_an_apply_on_a_usable_recipe_does_not_open_it_again(world, monkeypatch):
+    """A metadata update of an open recipe is not a new run: recipe_run_version stays (D-0715 keeps the view; the run is for a recipe that waited for its files)."""
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert len(world.stored()) == 1 and _run_version(panel) == 0
+
+
+def test_an_apply_on_a_recipe_that_waited_for_its_files_opens_it(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.usable = False
+    panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert len(world.stored()) == 1 and _run_version(panel) == 1
 
 
 def test_main_data_equal_to_the_current_session_is_applied_at_once_with_no_dialog(world, monkeypatch):

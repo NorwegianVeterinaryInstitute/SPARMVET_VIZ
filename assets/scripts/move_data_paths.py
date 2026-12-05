@@ -25,7 +25,7 @@ from pathlib import Path
 
 import yaml
 
-DEFAULT_ROOTS = ("testing/recipes", "assets/demo_recipes", "assets/gallery_data", "libs/transformer/tests/data",
+DEFAULT_ROOTS = ("testing/recipes", "assets/gallery_data", "libs/transformer/tests/data",
                  "app/tests/equality/recipes", "app/tests/fixtures")
 SOURCE_TYPES = ("local_tsv", "local_parquet")
 GALLERY_RECIPE = "data_analysis_recipe.yaml"

@@ -36,7 +36,7 @@ from pathlib import Path
 import polars as pl
 
 ROOT = Path(__file__).resolve().parents[2]
-# assets/demo_recipes is left out: its data is in USER_DIRECTORY/ (git-ignored, data of colleagues, D-0882), so it is not on every machine.
+# the demo recipes were removed from the repository; the cgMLST recipe now lives in testing/recipes (D-0882: USER_DIRECTORY data is not in git)
 TEMPLATE_FOLDERS = ("testing/recipes", "testing/recipes/retest")
 GALLERY = "assets/gallery_data"
 from utils import action_names  # noqa: E402 - the names of the join actions are read from the one list (stage 0, D-0458)

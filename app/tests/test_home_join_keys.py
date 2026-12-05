@@ -65,7 +65,7 @@ def test_the_trial_asks_the_rule_with_the_place_of_the_open_plot_and_follows_its
     def answer(self, place, columns):
         asked.append((place, list(columns)))
         return "STAND-IN refusal"
-    monkeypatch.setattr(key_drop.DropGate, "problem", answer)
+    monkeypatch.setattr(key_drop.DropGate, "plain_refusal", answer)
     world = drop(monkeypatch, ["year", "source"])
     assert asked == [(PLACE, ["sample_id", "Gene_name", "VF_gene"])]
     assert _nodes_of(world) == [] and world.notes[-1] == "STAND-IN refusal Nothing was tried."

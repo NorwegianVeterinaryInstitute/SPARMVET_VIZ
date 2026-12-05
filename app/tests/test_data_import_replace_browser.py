@@ -116,15 +116,23 @@ def test_after_continue_an_upload_replaces_the_example_data_in_the_file_list(pag
     files = page.locator("#data_import_files_ui")
     expect(files).to_contain_text("example data of the template", timeout=30_000)
 
-    page.set_input_files("#data_import_multi_upload", str(other))
-    page.wait_for_selector("#data_import_assign_0", timeout=30_000)
+    # two tables, as in the rehearsal: a main table of other content and a look-up table (one row less)
+    look = ROOT / _listed()[LOOKUP].text
+    look_lines = look.read_text().splitlines(keepends=True)
+    other2 = tmp_path / "APEC_one_row_less.tsv"
+    other2.write_text("".join(look_lines[:-1]))
+    page.set_input_files("#data_import_multi_upload", [str(other), str(other2)])
+    page.wait_for_selector("#data_import_assign_1", timeout=30_000)
     page.select_option("#data_import_assign_0", table)
+    page.select_option("#data_import_assign_1", LOOKUP)
     _wait_shiny(page)
     page.locator("#data_import_apply").click()
     expect(page.locator(".modal-content")).to_contain_text("This starts a new session", timeout=60_000)
     page.locator("#data_import_confirm_new_session").click()
     expect(page.locator("body")).to_contain_text("file(s) imported and kept by the app", timeout=60_000)
     _wait_shiny(page, OPENING_WAIT_MS)
-    row = files.locator("div", has_text=f"{table}: ").last
     expect(files).to_contain_text("your upload 'ResFinder_one_row_less.tsv', kept by the app", timeout=60_000)
-    assert "example data of the template" not in files.locator(f"div:has(> small:text-is('{table}: '))").first.inner_text()
+    expect(files).to_contain_text("your upload 'APEC_one_row_less.tsv', kept by the app")
+    for name in (table, LOOKUP):      # the lines of the two uploaded tables no longer say example data
+        line = files.locator(f"div:has(> small:text-is('{name}: '))").first.inner_text()
+        assert "example data of the template" not in line, line

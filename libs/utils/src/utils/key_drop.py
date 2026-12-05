@@ -139,7 +139,8 @@ class DropGate:
             return self._refusal_sentence(place, parts)
         unsure = [f for f in every if f.uncertain]
         if unsure:
-            return self._refusal_sentence(place, [(f.column, "cannot YET be followed to the end by the app: " + self._plain_why_not_followed(f)) for f in unsure])
+            said = self._refusal_sentence(place, [(f.column, "cannot YET be followed to the end by the app: " + self._plain_why_not_followed(f)) for f in unsure])
+            return said + self._plain_suggestion(place, unsure)
         parts = []
         for facts in every:
             read = [c for c in self._index.drop_consequences(place, facts.column) if c.code in LATER_USE_CODES]
@@ -156,6 +157,19 @@ class DropGate:
                 said.append("needed by a later step, which would fail without it")
             parts.append((facts.column, "is " + " and ".join(said)))
         return self._refusal_sentence(place, parts) if parts else None
+
+    def _plain_suggestion(self, place: str, unsure: Sequence[DropFacts]) -> str:
+        """D-0460: the one extra sentence "Suggestion: ..." with where the drop CAN be written, from `ways_out` (only the own tables of plots, where nothing is built after); empty when no column has a
+        place (the long text then says the app finds none; here nothing is promised and nothing is added). The same advice and scope as the long text, in the names the user sees."""
+        advice = []
+        for facts in unsure:
+            ways = self.ways_out(place, facts.column)
+            if not ways:
+                continue
+            shown = ", ".join(f"the plot {self._node_name(p)}" + (f" (the column is called {n!r} there)" if n != facts.column else "") for p, n in ways[:3])
+            more = f" and {len(ways) - 3} more" if len(ways) > 3 else ""
+            advice.append(f"for {facts.column!r} write the drop at the table of a plot instead, for example {shown}{more}")
+        return f" Suggestion: {'; '.join(advice)}. {SCOPE_CLAUSE}" if advice else ""
 
     def _node_name(self, node: str) -> str:
         """The name the user sees for a node id (`T1:ResFinder`, `T3:amr_heatmap`): the recipe's own label, without the tier tag."""

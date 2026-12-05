@@ -95,3 +95,40 @@ def test_a_column_nothing_reads_is_not_refused_and_a_non_list_is_not_judged(worl
     assert world.gate.plain_refusal("T1:ResFinder", "sample_id") is None
     assert world.gate.plain_refusal("T1:ResFinder", []) is None
     assert world.gate.plain_refusal("T1:no_such_table", ["x"]) is None
+
+
+# ---- D-0460: the suggestion of where the drop could be written stays, as one plain sentence, only when a place exists -------------
+
+def _uncertain_world(tmp_path, kind):
+    from app.tests.test_uncertain_drop_engine import B, NUMBERS, T, TOTAL, plot, unpivot, world as make_world
+    if kind == "melted":       # `a` is melted by the unpivot of the tier 2: no place can show that a drop works
+        return make_world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [unpivot(["a", "b"], ["sample_id", "c"])]}, "B": {}}, {}, {"Q": plot("T")})
+    return make_world(tmp_path, {"T": NUMBERS, "B": B}, {"T": {"tier1": [], "tier2": [TOTAL]}, "B": {}}, {},
+                      {"P": plot("T"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
+
+
+def test_the_suggestion_of_where_the_drop_can_be_written_is_one_plain_sentence_when_a_place_exists(tmp_path):
+    """`q2` is refused at T1:T (the unpivot of plot R is not read) but survives at the table of plot P: the short refusal names that plot as the place and says the scope.
+    MUTATION S1: `_plain_suggestion` returns "" -> this fails."""
+    w = _uncertain_world(tmp_path, "q2")
+    gate = key_drop.DropGate(w.original.raw, w.plans)
+    assert gate.ways_out("T1:T", "q2") == (("T3:P", "q2"),)
+    said = gate.plain_refusal("T1:T", ["q2"])
+    assert said.startswith("Cannot drop 'q2' at T (Table, T1): it cannot YET be followed to the end by the app: ")
+    assert said.count("Suggestion:") == 1 and " Suggestion: for 'q2' write the drop at the table of a plot instead, for example the plot P." in said
+    assert said.endswith("A drop written there removes the column for that plot only; the column stays in the other tables and plots.")
+    assert not NODE_ID.search(said) and "T3:R" not in said and "the plot R" not in said, said
+
+
+def test_no_suggestion_is_added_when_no_place_exists(tmp_path):
+    """`a` is melted: the app finds no place it can show, so it promises nothing and adds no sentence (the short form says only why it is refused)."""
+    w = _uncertain_world(tmp_path, "melted")
+    gate = key_drop.DropGate(w.original.raw, w.plans)
+    assert gate.ways_out("T1:T", "a") == ()
+    said = gate.plain_refusal("T1:T", ["a"])
+    assert said.startswith("Cannot drop 'a' at T (Table, T1): it cannot YET be followed") and "Suggestion:" not in said and said.endswith(".")
+
+
+def test_a_refusal_that_is_a_join_key_or_a_later_use_carries_no_suggestion(world):
+    for column in ("sample_id", "gene"):
+        assert "Suggestion:" not in world.gate.plain_refusal("T1:ResFinder", [column])

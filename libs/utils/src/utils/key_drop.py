@@ -33,9 +33,9 @@ Consumed by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_che
 If deleted: no caller can refuse the drop of a key column by place.
 
 # @deps
-# provides: function:DropGate.ways_out, function:key_drop_problem, function:drop_facts, function:key_drop_sentence, function:key_drop_unfollowed_sentence, function:place_of_steps_path, class:DropGate
-# consumes: libs/utils/src/utils/lineage_walk.py (LineageIndex.drop_facts), libs/utils/src/utils/lineage_sentences.py (join_phrase), libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_tiers.py (without_audit_steps)
-# consumed_by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_check.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, libs/utils/tests/test_key_drop.py
+# provides: function:DropGate.ways_out, function:DropGate.plain_refusal, function:key_drop_problem, function:drop_facts, function:key_drop_sentence, function:key_drop_unfollowed_sentence, function:place_of_steps_path, class:DropGate
+# consumes: libs/utils/src/utils/display_names.py (shown_names), libs/utils/src/utils/lineage_walk.py (LineageIndex.drop_facts), libs/utils/src/utils/lineage_sentences.py (join_phrase), libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_tiers.py (without_audit_steps)
+# consumed_by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_check.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/handlers/trial_handlers.py (plain_refusal), libs/utils/tests/test_key_drop.py
 # doc: .claude/knowledge/decision_ledger.md (D-0358, D-0297, D-0322, D-0448, D-0460, D-0454, D-0450, D-0452), .claude/design/home_audit_steps.md
 # @end_deps
 """
@@ -45,6 +45,7 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 from utils import recipe_tiers
 from utils.declared_plans import declared_plan_book
+from utils.display_names import PLOT, TABLE, kind_tag, short_tag, shown_name, shown_names
 from utils.lineage_records import (
     BUILD_FAILS, CLASH_NO_LONGER, Consequence, DropFacts, JOIN_NOT_YET_FOLLOWED, KeyNeed, PLAN_FAILED, PLOT_USES_COLUMN, STEP_NOT_READ, STEP_NAMES_COLUMN)
 from utils.lineage_sentences import join_phrase
@@ -67,6 +68,7 @@ class DropGate:
         self._index: Optional[LineageIndex] = None
         self._with_plan = plans is not None
         self._plot_targets = recipe_tiers.plot_targets(raw) if isinstance(raw, dict) else set()
+        self._shown = shown_names(raw) if isinstance(raw, dict) else {}
         try:
             self.graph = build_graph(recipe_tiers.without_audit_steps(raw) if isinstance(raw, dict) else raw)
         except (RecipeGraphError, KeyError, TypeError, AttributeError) as error:
@@ -123,6 +125,80 @@ class DropGate:
         return ("Cannot drop " + " and ".join(said) + ". A column that a later step or a plot reads cannot be dropped through the audit: the step or the plot would fail or draw something else. "
                 "Choose another place, after the step and the plot that read it, or drop it in the recipe itself.")
 
+    def plain_refusal(self, place: str, columns: Any) -> Optional[str]:
+        """None, or ONE short plain sentence for the user who tried the drop (the walk of Eve's demo, 2026-12-05, finding 7): the columns as they are called in the table, the place and the
+        table, plot and step NAMES the user sees (never a node id such as `T1:J` or a number of a step), and the reason in a few words. It is the same decision as `problem` and then `later_use_problem`
+        (a join key, a column the app cannot follow, a later step or plot that reads it): the rules of refusal are not changed, only the words; the long sentences stay for the checker, the audit
+        copy and the restore. A certain join need is said first and alone, then a drop the app cannot follow, then a later use (the order of the two methods). PROVISIONAL wording."""
+        if self._index is None or not isinstance(columns, list):
+            return None
+        every = [f for f in (self.facts(place, c) for c in columns if isinstance(c, str)) if f is not None]
+        refused = [f for f in every if f.refused]
+        if refused:
+            parts = [(f.column, "is the key of a later join (" + _listed(self._node_name(n.step.node) for n in f.needs if n.certain) + ")") for f in refused]
+            return self._refusal_sentence(place, parts)
+        unsure = [f for f in every if f.uncertain]
+        if unsure:
+            said = self._refusal_sentence(place, [(f.column, "cannot YET be followed to the end by the app: " + self._plain_why_not_followed(f)) for f in unsure])
+            return said + self._plain_suggestion(place, unsure)
+        parts = []
+        for facts in every:
+            read = [c for c in self._index.drop_consequences(place, facts.column) if c.code in LATER_USE_CODES]
+            if not read:
+                continue
+            steps = list(dict.fromkeys(self._node_name(c.step.node) for c in read if c.code == STEP_NAMES_COLUMN and c.step is not None))
+            plots = list(dict.fromkeys(shown_name(self._shown, PLOT, str(c.get("plot"))) for c in read if c.code == PLOT_USES_COLUMN))
+            said = []
+            if steps:
+                said.append("read by a later step (" + _listed(steps) + ")")
+            if plots:
+                said.append("drawn by " + ("the plot " if len(plots) == 1 else "the plots ") + _listed(plots))
+            if not said:
+                said.append("needed by a later step, which would fail without it")
+            parts.append((facts.column, "is " + " and ".join(said)))
+        return self._refusal_sentence(place, parts) if parts else None
+
+    def _plain_suggestion(self, place: str, unsure: Sequence[DropFacts]) -> str:
+        """D-0460: the one extra sentence "Suggestion: ..." with where the drop CAN be written, from `ways_out` (only the own tables of plots, where nothing is built after); empty when no column has a
+        place (the long text then says the app finds none; here nothing is promised and nothing is added). The same advice and scope as the long text, in the names the user sees."""
+        advice = []
+        for facts in unsure:
+            ways = self.ways_out(place, facts.column)
+            if not ways:
+                continue
+            shown = ", ".join(f"the plot {self._node_name(p)}" + (f" (the column is called {n!r} there)" if n != facts.column else "") for p, n in ways[:3])
+            more = f" and {len(ways) - 3} more" if len(ways) > 3 else ""
+            advice.append(f"for {facts.column!r} write the drop at the table of a plot instead, for example {shown}{more}")
+        return f" Suggestion: {'; '.join(advice)}. {SCOPE_CLAUSE}" if advice else ""
+
+    def _node_name(self, node: str) -> str:
+        """The name the user sees for a node id (`T1:ResFinder`, `T3:amr_heatmap`): the recipe's own label, without the tier tag."""
+        _tier, _, ident = str(node).partition(":")
+        return shown_name(self._shown, PLOT if str(node).startswith("T3:") else TABLE, ident)
+
+    def _refusal_sentence(self, place: str, parts: List[Tuple[str, str]]) -> str:
+        tier = place[1] if len(place) > 1 and place[1].isdigit() else "1"
+        where = f"{self._node_name(place)} ({kind_tag(place.startswith('T3:'))}, {short_tag(int(tier))})"
+        names = ", ".join(repr(c) for c, _ in parts)
+        if len(parts) == 1:
+            return f"Cannot drop {names} at {where}: it {parts[0][1]}."
+        return f"Cannot drop {names} at {where}: " + "; ".join(f"{c!r} {why}" for c, why in parts) + "."
+
+    def _plain_why_not_followed(self, facts: DropFacts) -> str:
+        """Why the walk cannot follow the column, in a few words and without a node id or a step number."""
+        said: List[str] = []
+        for reason in facts.unfollowed:
+            if reason.code == JOIN_NOT_YET_FOLLOWED:
+                said.append(f"it goes through a {reason.get('kind', 'join')} join, which the app does not follow")
+            elif reason.code == STEP_NOT_READ:
+                said.append(f"it reaches a step the app cannot read ({reason.get('action', 'unknown action')})")
+            elif reason.code == PLAN_FAILED:
+                said.append(f"the app could not work out the columns of {self._node_name(str(reason.get('node', facts.place)))}")
+            else:
+                said.append("the app could not follow it")
+        said += [f"a join in {self._node_name(n.step.node)} may read it as a key" for n in facts.needs if not n.certain]
+        return "; ".join(dict.fromkeys(said)) or "the app could not follow it"
+
     def ways_out(self, place: str, column: str) -> Tuple[Tuple[str, str], ...]:
         """The ONLY places the app can show that a drop works (D-0460, D-0450; PROVISIONAL): the own tables of plots built from `place`, `(place, the name of the column there)`. Nothing is
         built after a plot, so a drop there cannot break a later step or formula (the app never reads formulas, D-0356); so no T1 or T2 place is ever offered. Needs the engine's plan
@@ -139,6 +215,14 @@ class DropGate:
                 continue
             places.append((nid, name))
         return tuple(places)
+
+
+def _listed(names: Any, limit: int = 2) -> str:
+    """The names (distinct, in order): the first `limit`, then "and N more"."""
+    found = list(dict.fromkeys(names))
+    if len(found) <= limit:
+        return " and ".join(found)
+    return f"{', '.join(found[:limit])} and {len(found) - limit} more"
 
 
 def drop_facts(raw: Any, place: str, column: str, plans: Optional[PlanBook] = None) -> Optional[DropFacts]:

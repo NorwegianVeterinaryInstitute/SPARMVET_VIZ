@@ -39,6 +39,7 @@ PLOT_STEPS_NOTE_NO_TIER2 = "T3 = T2 = T1 plus this plot's own steps of the recip
 SOURCE_NOTE = "as read from its file, before any recipe step"
 # PROVISIONAL words (D-0622): the T1 and T2 views in Audit mode
 AUDITED_VIEW_NOTE = "the table after the audit steps that reach it; the original is unchanged"
+TRIAL_LABEL = "TRIAL, not applied"
 ORIGINAL_VIEW_NOTE = "no audit step changes this table: this is the original"
 AUDITED_TABLE_NOTE = "the table the audited plot is drawn from: T3 plus {n} audited step(s)"
 
@@ -96,7 +97,7 @@ def has_plot_steps(raw_config: dict, plot_id: Optional[str]) -> bool:
 
 def view_badge(view: str, has_tier2: bool, plot_has_steps: bool, preview_filters: int = 0, *, mode: str = "exploration",
                audited_steps: int = 0, source_table: Optional[str] = None, total_rows: Optional[int] = None, all_rows: bool = False,
-               hidden_columns: int = 0, audit_view: Optional[bool] = None) -> ViewBadge:
+               hidden_columns: int = 0, audit_view: Optional[bool] = None, trial_words: Optional[str] = None) -> ViewBadge:
     """The badge of the data table.
 
     view            "SRC" (Source), "T1", "T2" or "T3"
@@ -109,7 +110,15 @@ def view_badge(view: str, has_tier2: bool, plot_has_steps: bool, preview_filters
     total_rows      rows of exactly the table the grid is cut from (None: unknown, no sentence); all_rows: the "All rows" switch (D-0488)
     hidden_columns  columns the column chooser hides from the grid (D-0488)
     audit_view      T1 or T2 in Audit mode (D-0622): True when the view shows the AUDITED table, False when it shows the original because no audit step changes this table; None otherwise
+    trial_words     the words of a TRIAL (the step being tried, not applied) when the table shown IS the trial: the label is "TRIAL, not applied" and the note is these words, never "original" or "audited"
+                    (walk 2026-12-05, finding 7: the note said "this is the original" beside the rows of the trial); None otherwise
     """
+    if trial_words:
+        notes = [trial_words]
+        for extra in (row_count_note(total_rows, all_rows), hidden_columns_note(hidden_columns, mode == "audit")):
+            if extra:
+                notes.append(extra)
+        return ViewBadge(view=view, label=TRIAL_LABEL, notes=tuple(notes), tone="trial")
     audited_mode_t3 = mode == "audit" and view == "T3"
     audited = audited_mode_t3 and audited_steps > 0
     label = f"Viewing: {SOURCE_LABELS.get(view, view)}" + (" (audited)" if audited else "")

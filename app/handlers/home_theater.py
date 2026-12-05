@@ -1,4 +1,4 @@
-# engine: python-plotnine+python-polars (the HOME handlers; draws placeholder figures with matplotlib itself and holds Polars tables)
+# engine: python-polars (the HOME handlers; holds Polars tables; its error pictures are made by the plot factory)
 """app/handlers/home_theater.py
 Home Theater Shiny wiring (ADR-043 / ADR-044 / ADR-045).
 
@@ -64,6 +64,7 @@ from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice, notice_after_data_change
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
 from app.modules.orchestrator import InputsChanged, plot_read_error_text, tier1_path_for
+from app.modules.plot_error_figure import error_figure, readable_error
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, has_plot_steps, has_tier2_steps, plot_badge, view_badge
 from app.modules.opening_build import opening_signature, plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
@@ -72,7 +73,6 @@ from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
 from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
 from app.modules import audit_try
-from dataclasses import replace as _dc_replace
 from app.modules.source_view import BAND_LINE, source_name
 from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, plot_area_title, table_shown_lines
 from app.modules.lineage_view import line_text
@@ -279,13 +279,7 @@ def define_server(input, output, session, *,
     # @render.plot slot. Handlers read active_cfg() at render time, not init time.
     _all_group_plot_ids = _collect_all_group_plot_ids(bootloader)
 
-    # ── Data analysis recipe load notification: fires on startup and on every switch of data analysis recipe ─
-    @reactive.Effect
-    @reactive.event(input.data_analysis_recipe_id)
-    def _notify_data_analysis_recipe_loaded():
-        proj = safe_input(input, "data_analysis_recipe_id", "")
-        if proj:
-            _notify(f"📂 Data analysis recipe '{proj}' loaded — plots are ready.", type="message", duration=5)
+    # The toast that says the recipe is loaded is told by the opening itself, after it, and only when it found nothing (opening_handlers.py; demo walk 2026-12-05, findings 1 and 4).
 
     # Track selected data analysis recipe across sidebar nav switches (data_analysis_recipe_id input is
     # absent from DOM while Gallery/Blueprint is active; without this, returning
@@ -950,13 +944,7 @@ def define_server(input, output, session, *,
             except AUDIT_ERRORS as e:
                 # a step that cannot run is shown in the plot's place and in the Alerts panel, never skipped (D-0102)
                 _report_plot_exception(e, "T3Audit", f"audit steps of plot '{p_id}'")
-                import matplotlib.pyplot as plt
-                import textwrap
-                fig, ax = plt.subplots()
-                ax.text(0.5, 0.5, "\n".join(textwrap.fill(line, 70) for line in f"Audit step error:\n{e}".splitlines()),
-                        ha="center", va="center", transform=ax.transAxes, color="#d62828", fontsize=8)
-                ax.axis("off")
-                return fig
+                return error_figure("Audit step error", readable_error(e))
             except Exception as e:
                 # ADR-094: data materialization (ingestion/assembly) failures get the same
                 # session_processing_issues capture the VizFactory render path already has
@@ -966,12 +954,7 @@ def define_server(input, output, session, *,
                 # kwarg, PIPELINE-ERROR-WIRE-2) when the exception has one; falls back to the
                 # exception's own message otherwise — same as before this change.
                 _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{p_id}')")
-                import matplotlib.pyplot as plt
-                fig, ax = plt.subplots()
-                ax.text(0.5, 0.5, f"Data error: {e}", ha="center", va="center",
-                        transform=ax.transAxes, color="red", fontsize=9)
-                ax.axis("off")
-                return fig
+                return error_figure("Data error", readable_error(e))
 
             # VIZFAC-T3-OVERRIDE-1: Extract L5 aesthetic_override from home_state (the Reshuffle pin among them). D-0341: only the audited plot of
             # Audit mode carries it; the Exploration plot is the recipe's plot and equals the "Original" pane of Compare, whatever is stored.
@@ -997,13 +980,7 @@ def define_server(input, output, session, *,
                     on_error=_report_draw_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_draw_error(e)
-                import matplotlib.pyplot as plt
-                fig, ax = plt.subplots()
-                ax.text(0.5, 0.5, f"Render error:\n{plot_read_error_text(cfg.raw_config, p_id, e)}", ha="center", va="center",
-                        transform=ax.transAxes, color="red", fontsize=9,
-                        wrap=True)
-                ax.axis("off")
-                return fig
+                return error_figure("Render error", readable_error(plot_read_error_text(cfg.raw_config, p_id, e)))
 
         return _group_plot_handler
 
@@ -1048,12 +1025,7 @@ def define_server(input, output, session, *,
                 # capture at all) — the comparison-mode twin of _group_plot_handler's
                 # already-fixed first except block, previously missed.
                 _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{p_id}', mode='cmp_base')")
-                import matplotlib.pyplot as plt
-                fig, ax = plt.subplots()
-                ax.text(0.5, 0.5, f"Data error: {e}", ha="center", va="center",
-                        transform=ax.transAxes, color="red", fontsize=9)
-                ax.axis("off")
-                return fig
+                return error_figure("Data error", readable_error(e))
 
             # SEED-HOLDS-1: the original pane draws with the same seeds as the audited plot (recipe numbers, the factory's
             # seed); an audit pin is a change the user made and is not applied here.
@@ -1066,12 +1038,7 @@ def define_server(input, output, session, *,
                                         on_error=_report_cmp_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_cmp_error(e)
-                import matplotlib.pyplot as plt
-                fig, ax = plt.subplots()
-                ax.text(0.5, 0.5, f"Render error:\n{plot_read_error_text(cfg.raw_config, p_id, e)}", ha="center", va="center",
-                        transform=ax.transAxes, color="red", fontsize=9, wrap=True)
-                ax.axis("off")
-                return fig
+                return error_figure("Render error", readable_error(plot_read_error_text(cfg.raw_config, p_id, e)))
 
         return _cmp_baseline_handler
 
@@ -2459,10 +2426,9 @@ def define_server(input, output, session, *,
         badge = view_badge(view, has_t2, has_plot_own_steps, len(_applied_for_view()),
                            mode="audit" if _in_audit() else "exploration", audited_steps=audit_steps,
                            source_table=table, total_rows=total_rows, all_rows=bool(safe_input(input, "preview_all_rows", False)),
-                           hidden_columns=hidden, audit_view=audit_state if _in_audit() else _audit_view_state(spec, view))
-        if tried_here:
-            # FLOW-1: the table shown is the TRIAL (the step being tried, not applied): the badge says so in its label, in the amber of the audited tables with a dashed frame (the label is the signal, not the colour)
-            badge = _dc_replace(badge, label="TRIAL, not applied", tone="trial")
+                           hidden_columns=hidden, audit_view=audit_state if _in_audit() else _audit_view_state(spec, view),
+                           # FLOW-1: the table shown is the TRIAL (the step being tried, not applied): the badge says so in its label and its note, in the amber of the audited tables with a dashed frame (the label is the signal, not the colour)
+                           trial_words=audit_try.TRIAL_WORDS if tried_here else None)
         return _badge_ui(badge)
 
     @output

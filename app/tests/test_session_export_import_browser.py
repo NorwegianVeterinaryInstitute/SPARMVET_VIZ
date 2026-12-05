@@ -72,9 +72,8 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
         assert recorded["session_id"] == sid
         assert recorded["recipe_copy"]["copy_path"] in {n[len(sid) + 1:] for n in names}, "the session's copy of its template is not in the zip"
 
-        # WHY a reload: a card of a session made while the page is open does not react to Delete or Restore (BUG-SESSION-CARD-DEAD below), so the page is loaded again and
-        # reads the sessions that exist. Another recipe is then opened, so that deleting the demo's session does not make the app write a new register for the demo recipe.
-        page.reload()
+        # the card of the session made in this same page is used as it is (BUG-SESSION-CARD-DEAD fixed: no reload). Another recipe is then opened, so that deleting
+        # the demo's session does not make the app write a new register for the demo recipe.
         _load_data_analysis_recipe(page, shiny_app.url)
         page.evaluate(_RECORD_NOTICES)
         _choose_recipe(page, OTHER)
@@ -117,9 +116,6 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")
-@pytest.mark.xfail(strict=True, reason="BUG-SESSION-CARD-DEAD: app/handlers/session_handlers.py `_handle_session_actions` (about line 487) reads the Delete, Restore and label boxes of the sessions "
-                   "that exist when it runs and has no dependency on the session list or on `_panel_inputs`; the session the app makes for the open recipe after it ran has a card whose "
-                   "Delete and Restore do nothing until the page is loaded again. Adding `_panel_inputs.get()` at its start made this test pass (checked 2026-12-05).")
 def test_a_session_made_while_the_page_is_open_can_be_deleted_from_its_card(page: Page, shiny_app: ShinyAppProc):
     from app.modules.session_manager import SessionManager, session_input_id_part
     from app.modules.session_register import registers_of_recipe

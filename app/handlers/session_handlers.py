@@ -489,6 +489,10 @@ def define_session_server(input, output, session, *,
     def _handle_session_actions():
         if session_manager is None or home_state is None:
             return
+        # Same dependencies as the panel that draws the cards (R1: read only): a session made, imported or deleted while the page is open
+        # draws a new card, and its click boxes must be read. A click already handled is not handled again: `_is_new_click` keeps the last count.
+        _panel_inputs.get()
+        _session_list_version.get()
         sessions = session_manager.list_all_sessions()
         id_parts = session_input_id_parts([s["session_id"] for s in sessions])
         for s in sessions:

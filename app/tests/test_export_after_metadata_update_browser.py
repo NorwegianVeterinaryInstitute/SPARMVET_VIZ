@@ -62,10 +62,6 @@ def test_the_export_after_a_metadata_update_holds_the_step_measured_on_the_new_m
         step = make_audit_step("filter_row", {"column": "country", "op": "in", "value": ["Norway"], "dtype": "String", "na": "remove"}, REASON, place="T1:QA_year_types")
         sm.write_t3_ghost(sid, [step], {}, recipe_sha256=register["data_analysis_recipe_sha256"])
 
-        # WHY a reload: the card of a session made while the page is open does not react (BUG-SESSION-CARD-DEAD, see test_session_export_import_browser.py)
-        page.reload()
-        _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
         page.locator("#nav_accordion").get_by_text("Session Management").first.click()
         _wait_shiny(page)
         safe = session_input_id_part(sid)

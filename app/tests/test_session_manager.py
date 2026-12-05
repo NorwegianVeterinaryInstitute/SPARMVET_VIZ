@@ -293,6 +293,37 @@ def test_delete_session(sm, tmp_path):
     assert not (sm.root / sid).exists()
 
 
+def test_delete_session_removes_the_audit_log_of_that_session_only(sm, tmp_path, tmp_location):
+    """D-0683: the audit log goes with its session (session_manager.py delete_session). MUTATION: drop the `delete_for_session` call and this fails."""
+    from app.modules import audit_log_use
+    from app.modules.audit_log import log_path
+    from app.modules.app_root import app_folder
+    sid = seed_session(sm, tmp_path / "d1")
+    other = seed_session(sm, tmp_path / "d2", files=data_files(tmp_path / "d2", main="sample_id\tgene\nS2\tmecA\n"))
+    for s in (sid, other):
+        assert audit_log_use.record_restored(tmp_location, {"session_id": s}, "r", 0) is None
+    folder = app_folder(tmp_location, "audit_logs")
+    assert log_path(folder, sid).is_file() and log_path(folder, other).is_file()
+    sm.delete_session(sid)
+    assert not log_path(folder, sid).exists(), "the log of the deleted session is still there"
+    assert log_path(folder, other).is_file(), "the log of another session was deleted"
+
+
+def test_a_restore_writes_the_session_restored_record(tmp_location):
+    """`record_restored` writes one `session_restored` record with the session and the steps in force. MUTATION: make it return before `append` and this fails."""
+    from app.modules import audit_log_use
+    from app.modules.audit_log import EVENT_RESTORED, AuditLog, log_path
+    from app.modules.app_root import app_folder
+    state = {"session_id": "s_20261205T100000_abcdef"}
+    assert audit_log_use.record_restored(tmp_location, state, "r", 3) is None
+    records = AuditLog(log_path(app_folder(tmp_location, "audit_logs"), state["session_id"])).read()
+    restored = [r for r in records if r["event"] == EVENT_RESTORED]
+    assert len(restored) == 1
+    assert "3" in str(restored[0]) and state["session_id"] in str(restored[0])
+    # no session yet: nothing is written, nothing raised
+    assert audit_log_use.record_restored(tmp_location, {}, "r", 3) is None
+
+
 # ---------------------------------------------------------------------------
 # HOM-54: delete_all_sessions
 # ---------------------------------------------------------------------------

@@ -21,7 +21,8 @@ CATALOGS = checker_catalogs()
 
 def test_there_are_recipes_to_check():
     # exact count: 12 (8 once the four old templates were removed, D-0876) since the three recipes of the ST22 consolidation were dropped (RECIPES-CONSOLIDATE-ST22, 2026-11-29)
-    assert len(RECIPES) == 8
+    # 9 since cgmlst_hamming (a recipe of the demo, listed in the demo deployment) was moved from assets/demo_recipes into testing/recipes (233e8063)
+    assert len(RECIPES) == 9
 
 
 @pytest.mark.parametrize("path", RECIPES, ids=[f"{p.parent.name}/{p.stem}" for p in RECIPES])
@@ -60,7 +61,8 @@ def _missing_descriptions(path):
 
 def test_there_are_pipelines_to_check():
     # 4 pipelines since 2_..., demo_abromics and 1_Abromics were dropped into 1_test_data_ST22_dummy (2026-11-29)
-    assert len(PIPELINES) == 4
+    # 5 since cgmlst_hamming (a pipeline of the demo) joined testing/recipes (233e8063)
+    assert len(PIPELINES) == 5
 
 
 @pytest.mark.parametrize("path", PIPELINES, ids=[p.stem for p in PIPELINES])

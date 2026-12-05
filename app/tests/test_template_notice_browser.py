@@ -99,6 +99,7 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         expect(page.locator("#home_template_notice")).to_be_visible(timeout=30_000)
         register_file = sm.root / sid / sr.REGISTER_FILE
         bytes_before = register_file.read_bytes()
+        data_hash_before = sm.read_register(sid)["main_data"]["data_hash"]
         # Cancel
         page.locator("#template_new_session").click()
         question = page.locator("#template_new_session_question")
@@ -127,5 +128,6 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         assert len(now) == 1 and now[0]["session_id"] != sid, "a new session of the template on these data"
         saves, _ = sm.scan_t3_ghosts(now[0]["session_id"])
         assert saves == [], "no audit steps in the new session"
+        assert sm.read_register(now[0]["session_id"])["main_data"]["data_hash"] == data_hash_before, "the new session is on the same data"
     finally:
         _cleanup(sm, before)

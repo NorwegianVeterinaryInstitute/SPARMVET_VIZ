@@ -3416,6 +3416,7 @@ def define_server(input, output, session, *,
         home_state=home_state,
         session_manager=session_manager,
         update_report=metadata_update_report,
+        recipe_run_version=recipe_run_version,
     )
 
 

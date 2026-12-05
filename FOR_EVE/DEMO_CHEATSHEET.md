@@ -16,18 +16,16 @@ All commands are written from the repository root of the main checkout, one term
 
 ### A1. The instances
 
-`PYTHONPATH=.` is part of every command. Each instance has its own port.
+Every command below already starts with `PYTHONPATH=.`: copy the whole cell. Each instance has its own port.
 
-| # | Port | What it is for | Command (after `PYTHONPATH=.`) | What you see at the top |
+| # | Port | What it is for | Command | What you see at the top |
 |---|---|---|---|---|
-| 1 | 8000 | **The full demo.** HOME and GALLERY, every audit function. The walk of block B uses it. | `SPARMVET_DEPLOYMENT=testing/deployments/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000` | No banner. Top left "Home" and "Gallery", then "Active: Workflow Developer (developer)". |
-| 2 | 8001 | **Static page with branding** (what the institute's users get). Fixed recipe, no selector, no mode, no export. | `SPARMVET_DEPLOYMENT=testing/deployments/demo-vetinst.yaml ./.venv/bin/shiny run app/src/main.py --port 8001` | Dark blue banner, logo "Veterinærinstituttet", title "AMR Surveillance — Overview", right "Norwegian Veterinary Institute". |
-| 3 | 8002 | **What a pipeline user sees (static).** The pipeline hands over the data; the user only looks. Default look. | `SPARMVET_DEPLOYMENT=testing/deployments/pipeline_test.yaml SPARMVET_APP_FEATURES=pipeline-static ./.venv/bin/shiny run app/src/main.py --port 8002` | No banner. "Active: Automated Pipeline - Static (pipeline-static)". Panels: Alerts, Info, Export / Import. |
-| 4 | 8003 | **What a pipeline user sees (simple exploration).** Same pipeline data, plus "Table to view" and Filters. | `SPARMVET_DEPLOYMENT=testing/deployments/pipeline_test.yaml SPARMVET_APP_FEATURES=pipeline-exploration-simple ./.venv/bin/shiny run app/src/main.py --port 8003` | No banner. Panels: Alerts, Info, Deployment, Filters. |
-| 5 | 8004 | **Web demo.** Exploration filters, no audit, no export, no selector. Brings little beyond instance 4: only a light green banner. Optional. | `SPARMVET_DEPLOYMENT=testing/deployments/web-demo.yaml ./.venv/bin/shiny run app/src/main.py --port 8004` | A light green banner with the small logo and no text. Panels: Alerts, Info, Deployment, Filters. |
-| 6 | 8005 | **Branded static, big data.** The figshare recipe (203,146 rows in the table). Optional. | `SPARMVET_DEPLOYMENT=testing/deployments/demo-vetinst-figshare.yaml ./.venv/bin/shiny run app/src/main.py --port 8005` | Same banner style, title "AMR Surveillance — Resistance Genes and Phenotypes". Plot tabs "Plot A Phenotype Bar", "Plot B Genotype Bar", "Plot C Resistance Class". |
-| 7 | 8011 | **cgMLST, branded static.** Only if tested on Saturday. | `SPARMVET_DEPLOYMENT=assets/demo_recipes/deployments/cgmlst_branded_static.yaml ./.venv/bin/shiny run app/src/main.py --port 8011` | Banner title "cgMLST Overview: Streptococcus uberis". Group "Typing QC" with "Isolates with missing alleles" and "Percent of alleles typed per isolate"; group "Hamming distances". |
-| 8 | 8012 | **cgMLST, full.** Developer features, default look. Only if tested on Saturday. | `SPARMVET_DEPLOYMENT=assets/demo_recipes/deployments/cgmlst_full_default.yaml ./.venv/bin/shiny run app/src/main.py --port 8012` | No banner; the same recipe with the Mode control "Exploration / Audit". |
+| 1 | 8000 | **The full demo.** HOME and GALLERY, every audit function. The walk of block B uses it. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000` | No banner. Top left "Home" and "Gallery", then "Active: Workflow Developer (developer)". |
+| 2 | 8001 | **Static page with branding example** Fixed recipe, no selector, no mode, no export. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/demo-vetinst.yaml ./.venv/bin/shiny run app/src/main.py --port 8001` | Dark blue banner, logo "Veterinærinstituttet", title "AMR Surveillance — Overview", right "Norwegian Veterinary Institute". |
+| 4 | 8003 | **UseCase: I explore to understand data - results do not change = simple exploration.** Same pipeline data, plus "Table to view" and Filters. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/pipeline_test.yaml SPARMVET_APP_FEATURES=pipeline-exploration-simple ./.venv/bin/shiny run app/src/main.py --port 8003` | No banner. Panels: Alerts, Info, Deployment, Filters. |
+| 5 | 8004 | **Web demo.** Exploration filters, no audit, no export, no selector. Brings little beyond instance 4: only a light green banner. Optional. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/web-demo.yaml ./.venv/bin/shiny run app/src/main.py --port 8004` | A light green banner with the small logo and no text. Panels: Alerts, Info, Deployment, Filters. |
+| 6 | 8005 | **Branded static, big data.** The figshare recipe (203,146 rows in the table). Optional. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/demo-vetinst-figshare.yaml ./.venv/bin/shiny run app/src/main.py --port 8005` | Same banner style, title "AMR Surveillance — Resistance Genes and Phenotypes". Plot tabs "Plot A Phenotype Bar", "Plot B Genotype Bar", "Plot C Resistance Class". |
+| 8 | 8012 | **cgMLST, full.** Developer features, default look. Only if tested on Saturday. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/cgmlst_full_default.yaml ./.venv/bin/shiny run app/src/main.py --port 8012` | No banner; the same recipe with the Mode control "Exploration / Audit". |
 
 URL for each: `http://127.0.0.1:<port>/`.
 
@@ -65,15 +63,9 @@ If you moved a folder away, a second `.before_demo` for the same name needs a ne
 - [ ] A changed metadata file for C3: `sed 's/Norway/Sweden/' testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv > /tmp/test_metadata_new.tsv`.
 - [ ] Notifications and chat off; your own bookmarks hidden.
 
-### A4. cgMLST in the full demo (only if you want it in instance 1)
+### A4. cgMLST in the full demo
 
-Instance 1 lists only `1_test_data_ST22_dummy` (key `listed_data_analysis_recipes`). To add the cgMLST recipe (verified on a scratch copy of the recipes folder):
-
-1. `cp assets/demo_recipes/cgmlst_hamming.yaml assets/demo_recipes/cgmlst_hamming.data.yaml testing/recipes/` (the recipe moves with its example-data file; without it the recipe has no data).
-2. In `testing/deployments/202612_demo_deployment.yaml` add the line `  - cgmlst_hamming` under `listed_data_analysis_recipes:`.
-3. Restart instance 1.
-
-Do not commit these two changes. Revert after the demo: `git checkout testing/deployments/202612_demo_deployment.yaml` and `rm testing/recipes/cgmlst_hamming.yaml testing/recipes/cgmlst_hamming.data.yaml`.
+Done. `cgmlst_hamming` (recipe and example-data file) is in `testing/recipes/` and listed in `testing/deployments/202612_demo_deployment.yaml`, so instance 1 offers it. Its own deployment (instance 8, port 8012) now also lives in `testing/deployments/`. `assets/demo_recipes/` no longer exists: one place for recipes, `testing/recipes/`.
 
 ---
 

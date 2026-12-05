@@ -70,7 +70,8 @@ def define_data_import_server(input, output, session, *,
                               notification_log=None,
                               home_state=None,
                               session_manager=None,
-                              update_report=None):
+                              update_report=None,
+                              recipe_run_version=None):
     """Register the Data Import panel render handler.
 
     Parameters
@@ -95,15 +96,17 @@ def define_data_import_server(input, output, session, *,
     # Pending upload state: list of {name, tmp_path, ds_id, error}
     _import_pending: reactive.Value[list] = reactive.Value([])
 
-    # ── Main panel UI (stable — refreshes only on data analysis recipe switch) ────────────
-
     @output
     @render.ui
-    def data_import_ui():
-        cfg = active_cfg()  # subscribe to data analysis recipe switches
+    def data_import_files_ui():
+        """The file each table is read from now. Redrawn when the data or the session changes: before, it was drawn once per recipe and still named the
+        example data after an upload that started a new session."""
+        active_cfg()
+        if data_refresh_trigger is not None:
+            data_refresh_trigger.get()
+        if home_state is not None:
+            home_state.get()
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
-        testing_mode = bootloader.get_testing_mode()
-        # ── Source-file listing ─────────────────────────────────────────────
         try:
             source_files = orchestrator.get_source_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
         except Exception:
@@ -137,6 +140,18 @@ def define_data_import_server(input, output, session, *,
                 "No source files resolved for this data analysis recipe.",
                 class_="text-muted px-2 d-block spv-text-meta",
             )
+        return files_block
+
+    # ── Main panel UI (stable — refreshes only on data analysis recipe switch) ────────────
+
+    @output
+    @render.ui
+    def data_import_ui():
+        cfg = active_cfg()  # subscribe to data analysis recipe switches
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        testing_mode = bootloader.get_testing_mode()
+        # The file list is an output of its own (it mounts no control, R4): it follows the session the view is on and the data it reads now
+        files_block = ui.output_ui("data_import_files_ui")
 
         if not testing_mode:
             return ui.div(
@@ -207,17 +222,17 @@ def define_data_import_server(input, output, session, *,
         if not pending:
             return ui.div()
 
-        cfg = active_cfg()
-        raw = cfg.raw_config
+        active_cfg()  # subscribe to recipe switches
+        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        # The tables come from the recipe the view runs (its schemas), not from active_cfg(): active_cfg() is an empty stand-in while a
+        # table has no file yet, which is exactly when the user needs to say which file is which table.
+        schemas = orchestrator.dataset_schemas(recipe_id) if recipe_id else {}
         # IMPORT-UI-1: limit choices to metadata schema only when full ingestion disabled
         if bootloader.is_enabled("data_ingestion_enabled"):
-            ds_ids = list(raw.get("data_schemas", {}).keys())
-            if "metadata_schema" in raw:
-                ds_ids = ["metadata_schema"] + ds_ids
-            ds_ids = sorted(set(ds_ids))
+            ds_ids = sorted(schemas)
         else:
             # Only metadata schema is replaceable via metadata_ingestion_enabled alone
-            ds_ids = ["metadata_schema"] if "metadata_schema" in raw else []
+            ds_ids = ["metadata_schema"] if "metadata_schema" in schemas else []
         ds_choices = {d: d for d in ds_ids}
 
         rows = []
@@ -365,6 +380,9 @@ def define_data_import_server(input, output, session, *,
         # Every table that now reads a kept copy is refreshed; HOME's sync reads the per-session mapping and records the upload in the session (S4, S5)
         if refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset) and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+        if recipe_run_version is not None:
+            # A recipe that waited for its files ("Replace it", then an upload) has its data now: HOME reads the session's copy and opens it again, as after "Continue" (W4b)
+            recipe_run_version.set(recipe_run_version.get() + 1)
 
         _import_pending.set([])
         # PROVISIONAL words (S5): what was kept, by name, and that the user's own files were not touched

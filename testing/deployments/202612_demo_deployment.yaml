@@ -37,6 +37,8 @@ default_app_features: "developer"
 # owner adds to testing/recipes/ for the demo must be added here too, or HOME does not offer it.
 listed_data_analysis_recipes:
   - 1_test_data_ST22_dummy
+  - figshare_integration
+  - cgmlst_hamming
 
 # Blueprint and Test Lab are not loaded at the demo (Eve, 2026-11-30): Blueprint is out of date (the
 # lineage mechanism changed) and is being rebuilt. The four flags go together: the editing flag and

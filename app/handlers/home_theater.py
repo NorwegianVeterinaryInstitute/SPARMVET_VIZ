@@ -72,7 +72,6 @@ from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
 from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
 from app.modules import audit_try
-from dataclasses import replace as _dc_replace
 from app.modules.source_view import BAND_LINE, source_name
 from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, plot_area_title, table_shown_lines
 from app.modules.lineage_view import line_text
@@ -2459,10 +2458,9 @@ def define_server(input, output, session, *,
         badge = view_badge(view, has_t2, has_plot_own_steps, len(_applied_for_view()),
                            mode="audit" if _in_audit() else "exploration", audited_steps=audit_steps,
                            source_table=table, total_rows=total_rows, all_rows=bool(safe_input(input, "preview_all_rows", False)),
-                           hidden_columns=hidden, audit_view=audit_state if _in_audit() else _audit_view_state(spec, view))
-        if tried_here:
-            # FLOW-1: the table shown is the TRIAL (the step being tried, not applied): the badge says so in its label, in the amber of the audited tables with a dashed frame (the label is the signal, not the colour)
-            badge = _dc_replace(badge, label="TRIAL, not applied", tone="trial")
+                           hidden_columns=hidden, audit_view=audit_state if _in_audit() else _audit_view_state(spec, view),
+                           # FLOW-1: the table shown is the TRIAL (the step being tried, not applied): the badge says so in its label and its note, in the amber of the audited tables with a dashed frame (the label is the signal, not the colour)
+                           trial_words=audit_try.TRIAL_WORDS if tried_here else None)
         return _badge_ui(badge)
 
     @output

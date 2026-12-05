@@ -84,3 +84,17 @@ def test_the_badge_says_whether_the_table_shown_is_audited_or_the_original():
     assert view_badge("T1", False, False, mode="exploration").label == "Viewing: T1", "Exploration: the original, said as before"
     assert view_badge("SRC", False, False, mode="audit", audit_view=None, source_table="X").label == "Viewing: Source"
     assert "T2=T1" in view_badge("T2", False, False, mode="audit", audit_view=True).notes, "the equality remark stays"
+
+
+def test_the_badge_of_a_trial_says_trial_and_never_that_the_table_is_the_original():
+    """Walk 2026-12-05, finding 7 (the ledger line of the trial: the item shown says TRIAL in words where the tried step changes it): the data of a trial is neither the original nor audited. The note
+    that said "no audit step changes this table: this is the original" stood beside 52 rows of the trial while the original has 57. MUTATION T1: `trial_words` ignored -> this fails."""
+    words = "TRIAL: Nothing applied, saved, nor exported."
+    for view in ("T1", "T2"):
+        badge = view_badge(view, True, False, mode="audit", audit_view=False, trial_words=words, total_rows=52)
+        assert badge.label == "TRIAL, not applied" and badge.tone == "trial", badge
+        assert words in badge.notes and "52 rows" in badge.notes, badge.notes
+        assert not any("original" in n or "audit step changes" in n for n in badge.notes), badge.notes
+    t3 = view_badge("T3", True, False, mode="audit", audited_steps=2, trial_words=words, total_rows=10)
+    assert t3.label == "TRIAL, not applied" and not any("audited step" in n or "T3=T2" in n for n in t3.notes), t3.notes
+    assert view_badge("T1", True, False, mode="audit", audit_view=False).label == "Viewing: T1, original", "without a trial the badge is as it was"

@@ -10,7 +10,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key and the apply count), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
+# provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
 # consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -142,18 +142,26 @@ def define_session_server(input, output, session, *,
     # state in the render drew the panel again on every write (a tab, a Show in Audit mode, a folded accordion) and closed the session group the person had opened. What the panel needs is
     # copied into a value of its own by an effect with an equality guard (section 14, R3): the session key, and the apply count (an Apply writes a save, so the count of saves changes);
     # the render reads only that value (R1).
-    _panel_inputs = reactive.Value(("", 0))
+    _panel_inputs = reactive.Value(("", 0, ""))
 
     @reactive.Effect
     def _sync_panel_inputs():
-        key, applies = "", 0
+        key, applies, metadata = "", 0, ""
         if home_state is not None:
             state = home_state.get()
             key = state.get("session_id") or ""
             applies = int(state.get("audit_saves_count", 0) or 0)
+            if key and session_manager is not None:
+                # the metadata version the card of the open session shows (`words_metadata_version`): HOME's provenance sync writes it into the register, then writes `home_state`
+                # (new data files), which runs this effect again; read here, after that write, it is the version of NOW. Without it the card kept "metadata m1" after an upload
+                # until some other change drew the panel (walk 2026-12-05, finding 9).
+                try:
+                    metadata = (session_manager.read_register(key) or {}).get("current_metadata_version") or ""
+                except Exception:      # noqa: BLE001 - the card is information; an unreadable register is told by the panel itself
+                    metadata = ""
         with reactive.isolate():
-            if _panel_inputs.get() != (key, applies):
-                _panel_inputs.set((key, applies))
+            if _panel_inputs.get() != (key, applies, metadata):
+                _panel_inputs.set((key, applies, metadata))
 
     # The click boxes exist for the cards drawn: the effect that reads them must run again when the SET of cards changes (a session made or imported
     # while the page is open), and not when its own action writes state (R1 to R3). The set is copied into a value of its own, written only when it differs.
@@ -209,7 +217,7 @@ def define_session_server(input, output, session, *,
 
         if home_visits is not None:
             home_visits()      # drawn again when HOME returns from another user space: the browser would give back the groups as this output last drew them (HOME-RETURN-STATE)
-        active_key, _applies = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
+        active_key, _applies, _metadata = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
 
         export_active_btn = (
             ui.download_button(

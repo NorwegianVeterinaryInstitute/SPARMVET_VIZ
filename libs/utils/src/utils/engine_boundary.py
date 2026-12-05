@@ -131,7 +131,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("app/modules/data_analysis_recipe_validator.py", _P, MIXED, "runs a plan on one row and catches Polars errors"),
     ("app/modules/opening_build.py", _GP, MIXED, "builds the tables as LazyFrames and closes the matplotlib figure of each drawing proof"),
     ("app/modules/gallery_examples.py", _GP, MIXED, "builds a gallery example as a LazyFrame and sets the matplotlib backend to draw it"),
-    ("app/handlers/home_theater.py", _GP, MIXED, "the HOME handlers; draws placeholder figures with matplotlib itself and holds Polars tables"),
+    ("app/handlers/home_theater.py", _P, MIXED, "the HOME handlers; holds Polars tables; its error pictures are made by the plot factory"),
     ("app/handlers/blueprint_handlers.py", _P, MIXED, "the BLUEPRINT handlers; catches Polars errors and scans stored tables"),
     ("assets/scripts/figshare_plot_integration.py", _GP, MIXED, "a script that draws with plotnine and pandas directly, outside the engine registry"),
     # -- table-library: Polars as the app's own table library ------------------------------------------------------------------------

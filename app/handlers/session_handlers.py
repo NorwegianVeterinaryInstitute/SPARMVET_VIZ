@@ -407,6 +407,9 @@ def define_session_server(input, output, session, *,
             _notify(f"❌ Import failed: {e}", type="error", duration=12)
             return
         _session_list_version.set(_session_list_version.get() + 1)
+        if data_refresh_trigger is not None:
+            # a session of the open template on exactly its example files is followed at once, with no question (`example_data_handlers._follow_existing`, which looks again when this moves)
+            data_refresh_trigger.set(data_refresh_trigger.get() + 1)
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
         _notify(f"✅ Session imported: {restored_key}" + (f" ({what})" if what else ""), type="message", duration=6)
 
@@ -951,6 +954,10 @@ def define_session_server(input, output, session, *,
             orchestrator.set_session_files(recipe_id, wanted)
             if run is not None:
                 orchestrator.set_recipe_run(recipe_id, run)      # W2: the new files forget the run; the restored session runs its own copy
+            if recipe_run_version is not None:
+                # `active_cfg` (and so every reader of the recipe) decides from these files whether the recipe is usable; it depends on this value and not on the files. A view
+                # that had no data (after the deletion of its session) must not keep the empty recipe it computed then (walk 2026-12-05, finding 5).
+                recipe_run_version.set(recipe_run_version.get() + 1)
             if data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
             names = ", ".join(f"{t}: '{f.original_name}'" for t, f in sorted(wanted.items())) or "the recipe's own files"

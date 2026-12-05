@@ -3357,7 +3357,7 @@ def define_server(input, output, session, *,
             id_run_state=id_run_state,
             home_state=home_state,
         )
-    define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, id_run_state=id_run_state)
+    define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, id_run_state=id_run_state, recipe_open=lambda: bool(active_cfg().raw_config))
 
     # ── Export pipeline (system_tools_ui + bundle + audit reports) ────────────
     # Moved to app/handlers/export_handlers.py (Phase 24-C, ADR-051).
@@ -3431,6 +3431,7 @@ def define_server(input, output, session, *,
         data_view=_view_for_handlers,
         audit_write_ok=_audit_write_ok,
         recipe_missing_words=lambda column: column_missing_words(active_cfg().raw_config, column),
+        recipe_open=lambda: bool(active_cfg().raw_config),
         home_visits=_home_visits.get,
         view_source_table=_view_source_table,
         current_view_key=_current_view_key,

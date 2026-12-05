@@ -33,15 +33,19 @@ def _click(input_id: str) -> str:
     return f"Shiny.setInputValue('{input_id}', Date.now(), {{priority: 'event'}});"
 
 
-def define_server(input, output, session, *, bootloader, safe_input, id_run_state):
+def define_server(input, output, session, *, bootloader, safe_input, id_run_state, recipe_open=None):
     """Registers the two outputs and the three clicks. `id_run_state`: HOME's `reactive.Value`, None or a dict
-    {signature, recipe_id, recipe_sha256, data_batch_hash, folder, run} written by the opening of a recipe."""
+    {signature, recipe_id, recipe_sha256, data_batch_hash, folder, run} written by the opening of a recipe. `recipe_open`: a callable, True while HOME has a usable recipe on data (the
+    view's `active_cfg` is not the empty stand-in): without data (the session of the view was deleted and the question of the example data is asked again, or a file is missing) the
+    warning and the line of the Export panel say nothing, so they never point to the log of a session that is gone (walk 2026-12-05, finding 5)."""
     read_version = reactive.Value(0)        # moves when a click was written, so the outputs read the log again
     reopened_for = reactive.Value(None)     # the signature whose warning the user opened again from the quiet line
     click_problem = reactive.Value(None)    # (signature, text) of a click that could not be written
 
     def _open_recipe_state():
         """The state of the recipe HOME shows now, or None (nothing opened yet, or the state belongs to another recipe)."""
+        if recipe_open is not None and not recipe_open():
+            return None
         state = id_run_state.get()
         if not state:
             return None

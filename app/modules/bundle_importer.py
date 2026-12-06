@@ -41,6 +41,7 @@ three-leg draft):
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import shutil
 import zipfile
@@ -126,10 +127,32 @@ def _data_detail(read: set[str], named: set[str], carried: set[str]) -> str:
     return detail
 
 
+def _recipe_compare(effective_run: dict, original_path: Path) -> tuple[str | None, str, str]:
+    """(recorded, actual, detail) of the recipe leg for the template found locally at `original_path`.
+
+    Since W2 a session runs its own flat copy of the template and the export records the hash of THAT copy (`recipe_run.copy_content_sha256`, the hash of the text of the flat file),
+    which is never the hash of the template's file set. The template is therefore flattened here with the same writer and its text hashed: the content is compared (comments, the layout
+    of the `!include` files and the template's own id do not count, D-0979). A bundle that did not run on a session's copy (`recipe_run.ran_on` is the recipe file) records the file-set hash
+    of the recipe file, and the file sets are compared as before."""
+    run = effective_run.get("recipe_run") if isinstance(effective_run, dict) else None
+    copy_hash = run.get("copy_content_sha256") if isinstance(run, dict) else None
+    if run and run.get("ran_on") == "the session's copy of the template" and copy_hash:
+        from app.modules.cache_keys import load_data_analysis_recipe
+        from app.modules.flat_recipe import flat_recipe_of, recipe_text
+        flat = flat_recipe_of(load_data_analysis_recipe(original_path).raw)
+        if run.get("recipe_id"):
+            flat["id"] = run["recipe_id"]
+        actual = hashlib.sha256(recipe_text(flat).encode("utf-8")).hexdigest()
+        return copy_hash, actual, ("The template found locally by id, flattened as the session's copy was (comments, the layout of its "
+                                   "included files and its id ignored), compared with the copy the figures ran on.")
+    return (effective_run.get("data_analysis_recipe_sha256"), SessionManager.compute_data_analysis_recipe_sha256(original_path),
+            "Compared against the original (untranslated) recipe found locally by id.")
+
+
 def _verify(
     effective_run: dict,
     local_data_batch_hash: str,
-    local_recipe_sha256: str | None,
+    local_recipe_sha256: tuple[str | None, str, str] | None,
     data_detail: str,
     recipe_problem: str | None = None,
 ) -> dict[str, LegResult]:
@@ -164,12 +187,12 @@ def _verify(
     )
 
     if local_recipe_sha256 is not None:
-        recorded_recipe = effective_run.get("data_analysis_recipe_sha256")
+        recorded_recipe, actual_recipe, recipe_detail = local_recipe_sha256
         legs["recipe"] = LegResult(
-            status="match" if local_recipe_sha256 == recorded_recipe else "mismatch",
+            status="match" if actual_recipe == recorded_recipe else "mismatch",
             recorded=recorded_recipe,
-            actual=local_recipe_sha256,
-            detail="Compared against the original (untranslated) recipe found locally by id.",
+            actual=actual_recipe,
+            detail=recipe_detail,
         )
     elif recipe_problem:
         # a local recipe with this id exists but could not be hashed: the leg is not checked, and the reason is the real one
@@ -371,13 +394,13 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
     # Recipe leg: only meaningful against the ORIGINAL recipe (not the frozen copy we
     # just wrote, which differs from it by design) — check whether the importing user
     # already has one locally under the same id (e.g. the same repo/recipe set).
-    local_recipe_sha256_original: str | None = None
+    local_recipe_sha256_original: tuple[str | None, str, str] | None = None
     recipe_problem: str | None = None
     original_path = None
     try:
         original_path = bootloader.available_data_analysis_recipes.get(original_recipe_id)
         if original_path:
-            local_recipe_sha256_original = sm.compute_data_analysis_recipe_sha256(Path(original_path))
+            local_recipe_sha256_original = _recipe_compare(effective_run, Path(original_path))
     except (Exception, SystemExit) as exc:
         # Already startup-vetted (ADR-094) in the normal case; guarded anyway in case the file changed on disk since then
         # (SystemExit: ConfigManager exits on a contradictory recipe). The leg is still "not checked", but the reason is

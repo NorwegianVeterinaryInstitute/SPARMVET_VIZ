@@ -29,6 +29,9 @@ def unusable_heading(other):
     """The heading HOME shows when the data of the open recipe is not usable; `other` is `DataStatus.other` (the problems that are not a file)."""
     if any(o.startswith(TEMPLATE_PROBLEM) for o in other):
         return "This data analysis recipe is not available: the template cannot be read"
+    from app.modules.template_notice import CHANGED_WAITING
+    if any(o.startswith(CHANGED_WAITING) for o in other):
+        return "The template of this session changed: choose in the notice"
     if any(o.startswith(COPY_PROBLEM) for o in other):
         return "This session cannot run: its copy of the template cannot be used"
     return "This data analysis recipe has no usable data yet"
@@ -158,7 +161,13 @@ def view_data_status(bootloader, orchestrator, recipe_id):
     if refused:
         # W6 (D-0764, D-0968): the pipeline's handoff was refused as a whole; every reason is named and nothing is read at a path in its place (`pipeline_data_handlers`)
         return DataStatus(other=(refused,))
+    from app.modules import template_notice as tn
     from app.modules.recipe_copy import TemplateUnreadable
+    # Eve, 2026-12-06: a template that changed since the session took its copy is neither run nor drawn before the user answers the notice ("Keep my copy" / "Start a new session")
+    _sessions = getattr(getattr(orchestrator, "copy_opener", None), "session_manager", None)
+    changed = tn.pending(_sessions, orchestrator, recipe_id, lambda path: bootloader.copy_gate(path))      # the gate is asked only when a session exists
+    if changed is not None:
+        return DataStatus(other=(f"{tn.CHANGED_WAITING} 'Keep my copy' (the session goes on with its own copy) or 'Start a new session on the new template'.",))
     try:
         path = orchestrator.run_path(recipe_id)
     except TemplateUnreadable as exc:      # no session copy exists yet and the template cannot be read: the template's fault (ADR-107, section 11a)
@@ -257,6 +266,12 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         """The notice goes when the user picks a recipe by hand (the selector changes away from the replacement)."""
         value = safe_input(input, "data_analysis_recipe_id", None)
         previous, _last_value[0] = _last_value[0], value
+        if orchestrator is not None and previous and value is not None and value != previous:
+            # D-1057 (Eve, 2026-12-06): choosing a template never loads earlier data by itself. The files this view read for the template it leaves are forgotten (D-1059, PROVISIONAL): coming
+            # back, its tables wait for data the user chooses (Data Import, or a Restore from the session list: a session is listed, never opened by itself, D-1058). `value is None`
+            # is the selector leaving the page (another user space), not a choice.
+            with reactive.isolate():
+                orchestrator.set_session_files(previous, None)
         with reactive.isolate():
             notice = _switched.get()
         after, announce = notice_after_pick(notice, previous, value, bootloader.available_data_analysis_recipes)

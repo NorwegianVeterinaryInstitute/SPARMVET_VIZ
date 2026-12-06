@@ -60,6 +60,9 @@ _PART_WORDS = {
 }
 
 
+CHANGED_WAITING = "the template changed since this session took its copy, so nothing is built or drawn until you choose in the notice:"      # how HOME's status of a waiting recipe starts (PROVISIONAL words)
+
+
 class NewSessionRefused(RuntimeError):
     """"Start a new session" cannot go on; the message is the plain reason and nothing was changed."""
 
@@ -125,7 +128,7 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
     parts: list[tuple[str, str]] = []
     label = run.label
     try:
-        fresh = rc.import_template(template_path, run.recipe_id)
+        fresh = rc.fresh_template(template_path, run.recipe_id)      # kept while no file of the template changed: HOME asks on every redraw
     except rc.CopyError as exc:
         fresh = None
         problems = [str(exc)]
@@ -154,6 +157,22 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
                           changed_on=changed_on(template_path), parts=tuple(parts), problems=tuple(problems))
 
 
+def pending(session_manager, orchestrator, recipe_id: str, gate: Callable[[str], Sequence[str]]) -> TemplateNotice | None:
+    """The notice of the template `recipe_id` NOW, or None: the ONE question "has the template changed since the session took its copy and has the user not answered yet?".
+
+    HOME builds and draws nothing from the recipe while this is not None (`recipe_gate_handlers.view_data_status`), so that the changed template is never run, built or drawn before the user chooses
+    "Keep my copy" or "Start a new session" (Eve, 2026-12-06). None also when there is no sessions folder, no session, or the session's copy cannot be used (the theater says why)."""
+    if session_manager is None or not getattr(session_manager, "writable", False) or not recipe_id:
+        return None
+    try:
+        run = orchestrator.recipe_run(recipe_id)
+        if run is None or not run.session_id:
+            return None
+        return check(run, rc.template_file(orchestrator, recipe_id), session_manager.read_register(run.session_id), gate)
+    except Exception:      # noqa: BLE001 - `CopyError` and an unreadable register: HOME's theater says why; this question only adds information
+        return None
+
+
 def notice_lines(notice: TemplateNotice) -> list[str]:
     """The plain sentences of the notice, one per line (PROVISIONAL words): the name, the day, the short difference, what the two buttons do, and the gate when it fails."""
     day = notice.changed_on or "an unknown day"
@@ -169,7 +188,7 @@ def notice_lines(notice: TemplateNotice) -> list[str]:
         lines.append("This session goes on with its own copy. 'Keep my copy' hides this notice until the template changes again.")
     else:
         lines.append("This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. "
-                     "'Start a new session on the new template' deletes this session first, and the new session starts without audit steps.")
+                     "'Start a new session on the new template' leaves this session as it is (it stays in the session list and can be restored) and starts a new session without audit steps and without data: you choose its data.")
     return lines
 
 
@@ -187,7 +206,7 @@ def keep_my_copy(session_manager, notice: TemplateNotice) -> dict | None:
 
 @dataclass(frozen=True)
 class NewSessionQuestion:
-    """What the question before "Start a new session" names: the session to delete and its audit steps (D-1028), and the uploaded files the new session goes on reading (they are not deleted)."""
+    """What the question before "Start a new session" names: the session that stays and its audit steps, and the uploaded files it keeps (they are not loaded into the new session)."""
     session_id: str
     label: str
     steps: int
@@ -219,18 +238,18 @@ def new_session_question(session_manager, session_id: str, session_files: Mappin
 
 
 def question_lines(question: NewSessionQuestion) -> list[str]:
-    """The sentences of the question (PROVISIONAL words; the reading that the data stays the same is the coordinator's reading of D-1028, to be confirmed by Eve): the session and its audit
-    steps and where they are written, what happens, and that the data stays the same."""
+    """The sentences of the question (PROVISIONAL words; D-1057, D-1058): the session and its audit
+    steps and where they are written, what happens, and that the new session starts with no data."""
     if question.steps:
         placed = "; ".join(f"{n} at {words}" for words, n in question.where)
         steps = f"It holds {question.steps} audit step{'s' if question.steps != 1 else ''}: {placed}."
     else:
         steps = "It holds no audit step."
-    data = "The data stays the same: the new session reads the same main data and the same metadata as this one"
+    data = "The new session starts with no data: you choose the files it runs on"
     if question.kept_uploads:
-        data += f", including the files you uploaded ({', '.join(question.kept_uploads)}); the app keeps their copies"
-    return [f"The app first deletes this session: {question.label}. It cannot be undone. {steps}",
-            "Then it starts a new session on the template as it is now, with no audit steps.",
+        data += f" (the files you uploaded to this session, {', '.join(question.kept_uploads)}, stay in it and are not loaded into the new one)"
+    return [f"This session stays as it is: {question.label}. It is not deleted and keeps its own copy of the old template, its data and its audit steps. {steps}",
+            "The app starts a new session on the template as it is now, with no audit steps. You can reopen the old session from the session list (Restore); it then runs on its own copy.",
             data + "."]
 
 
@@ -243,33 +262,23 @@ class NewSession:
 
 
 def start_new_session(session_manager, orchestrator, session_id: str, recipe_id: str, template_path: Path, gate: Callable[[str], Sequence[str]]) -> NewSession:
-    """The YES of the question (D-1028): delete the old session, then give the view the template as it is now. Raises `NewSessionRefused`, with nothing changed, when the view is no longer on
-    this session, when the template does not pass its gate (only "Keep my copy" is offered then), or when the sessions folder cannot be written.
+    """The YES of the question: the view LEAVES the old session and runs the template as it is now. Raises `NewSessionRefused`, with nothing changed, when the view is no longer on this session,
+    when the template does not pass its gate (only "Keep my copy" is offered then), or when the sessions folder cannot be written.
 
-    Order: (1) the checks; (2) W4a: the copies of the data the view reads from the old session's folder are copied into the view's intake folder and the view reads them
-    (`SessionManager.hand_over_to_intake`); a copy that cannot be made refuses, nothing deleted; (3) the deletion of the session (its folder with its copies, its audit log); (4) the view
-    forgets the run on the deleted copy; (5) the next read opens the template as it is now (`orchestrator.recipe_run`: no session of it on these data exists any more, so the opener imports it
-    fresh). The audit steps of the old session are not in the new one: they are gone with the old session.
-
-    The DATA does not change (PROVISIONAL, a coordinator reading of D-1028: "only the template changes"; item 73): the uploaded main data and the current metadata version the view reads are
-    handed over BEFORE the old folder is deleted, so HOME's sync makes the new session on the same files and copies them into the new session's folder (D-1034: each session holds its own
-    copies). The old session's other copies (its copy of the old template, earlier metadata versions) are deleted with its folder."""
+    Eve, 2026-12-06 (option a, replacing D-1028): the OLD SESSION IS NOT DELETED. It stays on disk byte for byte (register, saves, its copy of the old template, its data, its audit log), is
+    listed in the session list and can be restored: it then runs on its own copy. What changes is the view: (1) it forgets the run on the old session's copy; (2) it forgets every file it read
+    for this recipe (D-1057, D-1058: the new session runs on data the user chooses, never earlier data); (3) the next read opens the template as it is now (`orchestrator.recipe_run`: no
+    files, so no session is found and the opener imports the template fresh). The new session's register is written by HOME's sync when the user has chosen data.
+    OPEN (reported to Eve): when the user chooses the very files of the old session, D-0999 (one session per recipe and exact data) finds the OLD session again, and the notice comes back."""
     if not getattr(session_manager, "writable", False):
         raise NewSessionRefused(session_manager.not_writable_text())
     run = orchestrator.recipe_run(recipe_id)
     if run is None or run.session_id != session_id:
-        raise NewSessionRefused("this view is no longer on that session, so nothing was deleted")
+        raise NewSessionRefused("this view is no longer on that session, so nothing was changed")
     problems = list(gate(str(template_path)))
     if problems:
-        raise NewSessionRefused(f"the changed template no longer passes its checks ({problems[0]}), so nothing was deleted; only 'Keep my copy' is possible")
-    # the new session is on the SAME data (a coordinator reading of D-1028, PROVISIONAL, item 73): the copies the view reads are handed over before the old folder is deleted (W4a)
-    before = orchestrator.session_files(recipe_id)
-    try:
-        session_manager.hand_over_to_intake(orchestrator, recipe_id)
-    except OSError as exc:
-        orchestrator.set_session_files(recipe_id, before)
-        raise NewSessionRefused(f"the data this view reads could not be kept for the new session ({exc}), so nothing was deleted") from exc
-    removed = session_manager.delete_session(session_id)
+        raise NewSessionRefused(f"the changed template no longer passes its checks ({problems[0]}), so nothing was changed; only 'Keep my copy' is possible")
+    changed = [recipe_id] if orchestrator.session_files(recipe_id) else []
     orchestrator.forget_runs_of({session_id})
-    changed = orchestrator.forget_copies_in([session_manager.folder_of(session_id)])
-    return NewSession(removed=removed, data_changed=tuple(changed), run=orchestrator.recipe_run(recipe_id))
+    orchestrator.set_session_files(recipe_id, None)
+    return NewSession(removed=None, data_changed=tuple(changed), run=orchestrator.recipe_run(recipe_id))

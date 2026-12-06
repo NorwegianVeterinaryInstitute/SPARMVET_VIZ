@@ -100,6 +100,36 @@ def import_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
     return FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)))
 
 
+_FRESH: dict = {}      # {(template path, recipe id): (((file, mtime_ns, size), ...), FlatCopy)}: see `fresh_template`
+
+
+def _stat_of(path) -> tuple:
+    try:
+        st = os.stat(path)
+        return (str(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (str(path), None, None)
+
+
+def fresh_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
+    """`import_template`, kept while no file the template is made of changed (its own file and every file it includes, compared by modification time and size). HOME asks whether the
+    template changed every time it decides what to show (`template_notice.pending`), and a flattening costs up to 0.15 s: a repeat of the same files costs a few `stat` calls. A template that
+    cannot be read is never kept (it raises `TemplateUnreadable` every time)."""
+    path = Path(path)
+    key = (str(path), recipe_id or path.stem)
+    hit = _FRESH.get(key)
+    if hit is not None and all(_stat_of(f[0]) == f for f in hit[0]):
+        return hit[1]
+    try:
+        loaded = load_data_analysis_recipe(path)
+    except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
+        _FRESH.pop(key, None)
+        raise TemplateUnreadable(f"the template {path.name} cannot be read now ({exc})") from exc
+    flat = FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)))
+    _FRESH[key] = (tuple(_stat_of(f) for f in {str(path), *map(str, loaded.files)}), flat)
+    return flat
+
+
 def template_file(orchestrator, recipe_id: str) -> Path:
     """The template on disk of a recipe, for the notice of a changed template to compare with the session's copy (W7). Here, with the opener, because only `recipe_copy` may ask the orchestrator for the
     template (`test_recipe_file_authority.py`)."""

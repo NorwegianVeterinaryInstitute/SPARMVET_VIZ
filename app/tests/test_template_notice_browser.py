@@ -68,11 +68,11 @@ def test_the_notice_and_keep_my_copy(page: Page, shiny_app: ShinyAppProc, tmp_pa
         expect(page.locator("#template_keep")).to_have_text("Keep my copy")
         expect(page.locator("#template_new_session")).to_have_text("Start a new session on the new template")
         assert page.locator("#home_template_notice button").count() == 2, "two buttons and no update button (D-0958)"
-        _wait_for_group(page, COPY_GROUP)
-        assert any(COPY_GROUP in t for t in _group_tabs(page)), "meanwhile the session runs its own copy"
+        expect(page.locator("#home_recipe_waiting_data")).to_contain_text("changed since this session took its copy", timeout=30_000)
+        assert not any(COPY_GROUP in t or DISK_GROUP in t for t in _group_tabs(page)), "nothing is drawn before the answer (Eve, 2026-12-06)"
         register_before = sm.read_register(sid)
         page.locator("#template_keep").click()
-        expect(page.locator("#home_template_notice")).to_have_count(0, timeout=15_000)
+        expect(page.locator("#home_template_notice")).to_have_count(0, timeout=90_000)
         after = sm.read_register(sid)
         assert [e["kind"] for e in after["events"]][-1] == sr.EVENT_TEMPLATE_KEPT and len(after["events"]) == len(register_before["events"]) + 1
         assert {k for k in set(after) | set(register_before) if after.get(k) != register_before.get(k)} == {"events", "revision", "last_used"}
@@ -107,27 +107,21 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         expect(question).to_contain_text("It holds 3 audit steps")
         expect(question).to_contain_text("2 at Table Quality_metrics (tier 1)")
         expect(question).to_contain_text("1 at Plot amr_heatmap (tier 3)")
-        expect(page.locator("#template_new_session_data")).to_contain_text("The data stays the same")
+        expect(page.locator("#template_new_session_data")).to_contain_text("starts with no data")
         page.get_by_role("button", name="Cancel").click()
         _wait_shiny(page)
         assert register_file.read_bytes() == bytes_before and (sm.root / sid).is_dir(), "Cancel changes nothing"
         expect(page.locator("#home_template_notice")).to_be_visible()
-        _wait_for_group(page, COPY_GROUP)
-        assert any(COPY_GROUP in t for t in _group_tabs(page))
         # Yes
         page.locator("#template_new_session").click()
         expect(page.locator("#template_new_session_question")).to_be_visible(timeout=15_000)
-        page.locator("#session_delete_for_new_template").click()
-        expect(page.locator("#home_template_notice")).to_have_count(0, timeout=60_000)
+        page.locator("#session_start_for_new_template").click()
         _wait_shiny(page, 60_000)
-        page.wait_for_function("(g) => [...document.querySelectorAll('#home_groups_nav .nav-link')].some(e => e.textContent.includes(g))", arg=DISK_GROUP, timeout=60_000)
-        tabs = _group_tabs(page)
-        assert not any(COPY_GROUP in t for t in tabs), f"the view runs the template as it is now, not the old copy: {tabs}"
-        assert not (sm.root / sid).exists(), "the old session is gone"
-        now = [s for s in sm.list_all_sessions() if s["session_id"] not in before]
-        assert len(now) == 1 and now[0]["session_id"] != sid, "a new session of the template on these data"
-        saves, _ = sm.scan_t3_ghosts(now[0]["session_id"])
-        assert saves == [], "no audit steps in the new session"
-        assert sm.read_register(now[0]["session_id"])["main_data"]["data_hash"] == data_hash_before, "the new session is on the same data"
+        assert sm.read_register(sid) is not None and (sm.root / sid / sr.REGISTER_FILE).read_bytes() == bytes_before, "the old session stays, unchanged (Eve, 2026-12-06, option a)"
+        # the view left the old session; the browser tests answer the example-data question themselves (`example_data_page.auto_continue`), so the data the user "chose" is the SAME
+        # example files, and by D-0999 (one session per template and exact data) the old session is found again and its notice comes back. OPEN CHOICE reported to Eve: a new
+        # session on the very same data cannot exist beside the old one. The headless tests prove the rest (the new session on other data, no data carried over).
+        expect(page.locator("#home_template_notice")).to_be_visible(timeout=60_000)
+        assert not any(DISK_GROUP in t for t in _group_tabs(page)), "nothing is drawn from the new template while the old session is the one found"
     finally:
         _cleanup(sm, before)

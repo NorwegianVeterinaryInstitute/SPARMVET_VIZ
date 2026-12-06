@@ -19,9 +19,9 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import set_view
+from app.tests.browser_view import set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _wait_session_groups_open, _load_data_analysis_recipe, _navigate_to_mlst_plot,
+from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _wait_session_groups_open, _open_app, _choose_recipe, _navigate_to_mlst_plot,
                                         _open_filters_panel, _wait_for_fb_col_option, _choose_fb_op, _wait_shiny)
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -29,6 +29,33 @@ SAVED_REASON = "seeded step of the saved session"
 
 
 OPEN_RECIPE = "1_test_data_ST22_dummy"   # the recipe the browser opens (`_load_data_analysis_recipe`)
+
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of the template and opens none; this module clicks the one it wants (the harness would click the first, maybe a refused one)
+
+
+def _load_data_analysis_recipe(page: Page, base_url: str, continue_label: str | None = None) -> None:
+    """Choose the open recipe and open it the way a user does. With a session list: "Continue this session" of the row `continue_label`, or, with no label, "Start a new session"
+    (the example data question is answered by the harness). A session that holds audit steps opens in Audit mode, which draws no group tabs: the helper switches to Exploration so that
+    the tabs of the recipe are there for the test."""
+    qc = page.locator(".nav-link:has-text('Quality Control')")
+    if qc.count() > 0 and qc.is_visible():
+        _wait_shiny(page)
+        return
+    _open_app(page, base_url)
+    page.locator("#data_analysis_recipe_id").select_option(OPEN_RECIPE)
+    page.wait_for_function("() => document.querySelector('#home_session_list') || document.querySelector('#home_groups_nav .nav-link')", timeout=60_000)
+    if page.locator("#home_session_list").count():
+        if continue_label:
+            page.locator("#home_session_list .spv-session-list-row").filter(has_text=continue_label).locator(".spv-session-list-continue").click()
+        else:
+            page.locator("#session_list_new").click()
+    page.wait_for_function("() => document.querySelector('#home_groups_nav .nav-link') || document.querySelector('#home_mode input[value=audit]:checked')", timeout=120_000)
+    _wait_shiny(page, 120_000)
+    if page.locator("#home_mode input[value=audit]:checked").count():
+        set_mode(page, "exploration")
+    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=60_000)
+    _wait_shiny(page)
+
 OTHER_RECIPE = "restore_other_recipe"
 
 
@@ -48,6 +75,7 @@ def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_d
     kept = None
     if recipe_id == OPEN_RECIPE and not other_data:
         files = real_files(OPEN_RECIPE)
+        kept = dict(files)      # a real session holds a copy of every table it was made on (W4a), so "Continue this session" can open it
     else:
         own = Path(tmp_path) / f"{label}.tsv"
         own.parent.mkdir(parents=True, exist_ok=True)
@@ -156,7 +184,7 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
     key_empty = _seed(sm, "restore_once_empty", with_step=False, other_data=True, tmp_path=tmp_path)      # S1: one session per recipe and data; this one is on other data
     safe = lambda key: key   # noqa: E731
     try:
-        _load_data_analysis_recipe(page, shiny_app.url)
+        _load_data_analysis_recipe(page, shiny_app.url, continue_label="restore_once_saved")
         page.evaluate(_RECORD_NOTICES)
         _open_filters_panel(page)
         _navigate_to_mlst_plot(page)
@@ -174,11 +202,15 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         page.locator(saved_button).click()
         _notices(page, "1 restore of the session with a saved step", "Session restored", 1)
         _free(page, "1 restore of the session with a saved step")
+        # "Continue this session" (the helper above) already loaded this session's ghost, so this second Restore finds the same save and does not open Audit mode again (the effect
+        # `_open_audit_mode_after_restore` acts on a NEW save); the user is back in Exploration in the helper, so the test goes to Audit mode by hand. Opening Audit mode by a first restore
+        # is covered by `test_continue_after_reload_browser.py`.
+        set_mode(page, "audit")
         _wait_reasons(page, "1 the saved step is in the audit panel", [SAVED_REASON])
         # P-B5 (PROVISIONAL): a restored session that holds audit steps opens Audit mode, where the audited plot those steps were made for is shown
         expect(page.locator("#home_mode input[value=audit]")).to_be_checked(timeout=10_000)
         # slice 3a (PROVISIONAL): the band says that the restored steps are applied
-        expect(page.locator("#shown_band_ui")).to_contain_text("Restored session: 1 audit step is applied.", timeout=15_000)
+        expect(page.locator("#shown_band_ui")).to_contain_text("Audited", timeout=15_000)      # the "Restored session" line belongs to the first load (the Continue of the helper)
         # slice 3b (PROVISIONAL): Audit mode has no plot tabs; the plot area holds the plot of the tab Exploration had (nothing shown yet), where the saved step was made
         expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot shown: MLST Bar", timeout=15_000)
         expect(page.locator("#home_groups_nav")).to_have_count(0)

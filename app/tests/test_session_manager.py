@@ -165,6 +165,23 @@ def test_the_session_found_keeps_its_own_copy_of_the_template(sm, tmp_path):
     assert sm.read_register(one["session_id"]) == one
 
 
+def test_a_comment_only_edit_of_the_template_finds_the_same_session(sm, tmp_path):
+    """D-0979, D-1062: the flat copy is the parsed recipe written again, so a comment never reaches its content hash: a comment-only edit of the template on the same data is the SAME session (no new session)."""
+    from app.modules.recipe_copy import import_template
+    body = Path("assets/gallery_data/bar_simple/data_analysis_recipe.yaml").read_text()
+    tpl = tmp_path / "my_template.yaml"
+    tpl.write_text(body)
+    files = data_files(tmp_path / "d1")
+    one_copy = import_template(tpl)
+    one = sm.ensure_register("my_template", files, copy=one_copy)
+    tpl.write_text("# a new comment\n" + body.replace("\n", "  # and another\n", 3))
+    two_copy = import_template(tpl)
+    assert two_copy.content_sha256 == one_copy.content_sha256
+    two = sm.ensure_register("my_template", files, copy=two_copy)
+    assert two["session_id"] == one["session_id"] and len(sm.list_all_sessions()) == 1
+    assert sm.find_session("my_template", files, two_copy.content_sha256)["session_id"] == one["session_id"]
+
+
 def test_session_dir_created(sm):
     d = sm.session_dir("s_20261128T100215_4f9c1a")
     assert d.exists()

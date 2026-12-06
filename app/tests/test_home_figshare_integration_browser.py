@@ -54,9 +54,10 @@ def test_figshare_integration_opens_from_the_selector_with_its_plots_and_audit_s
     assert page.locator("#home_recipe_waiting_data").count() == 0 and page.locator("#home_no_recipe_chosen").count() == 0
     assert page.locator("#shiny-notification-panel .shiny-notification-error").count() == 0
     # Audit mode: the lineage panel lists every node of the recipe
-    set_mode(page, "audit")
+    # large join (203,146 rows) and a slow render: entering Audit mode takes 10 to 30 s here
+    set_mode(page, "audit", wait_timeout=60_000)
     _open_panel(page)
-    wait_shiny(page)
+    wait_shiny(page, 60_000)
     lines = page.locator("#lineage_root .spv-lin-line")
     assert lines.count() == _expected_lineage_lines() > 3, (lines.count(), _expected_lineage_lines())
     text = page.locator("#lineage_root").inner_text()

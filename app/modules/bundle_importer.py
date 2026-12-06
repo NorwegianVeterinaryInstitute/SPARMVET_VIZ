@@ -137,9 +137,9 @@ def _recipe_compare(effective_run: dict, original_path: Path) -> tuple[str | Non
     run = effective_run.get("recipe_run") if isinstance(effective_run, dict) else None
     copy_hash = run.get("copy_content_sha256") if isinstance(run, dict) else None
     if run and run.get("ran_on") == "the session's copy of the template" and copy_hash:
-        from app.modules.cache_keys import load_data_analysis_recipe
-        from app.modules.flat_recipe import flat_recipe_of, recipe_text
-        flat = flat_recipe_of(load_data_analysis_recipe(original_path).raw)
+        from app.modules.flat_recipe import recipe_text
+        from app.modules.recipe_copy import import_template      # the one reader of a template on disk (test_recipe_file_authority.py)
+        flat = import_template(original_path, run.get("recipe_id")).raw
         if run.get("recipe_id"):
             flat["id"] = run["recipe_id"]
         actual = hashlib.sha256(recipe_text(flat).encode("utf-8")).hexdigest()

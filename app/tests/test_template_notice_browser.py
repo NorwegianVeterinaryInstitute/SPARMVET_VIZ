@@ -39,6 +39,7 @@ def _cleanup(sm, before: set) -> None:
         shutil.rmtree(sm.root / sid, ignore_errors=True)
 
 
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of a template and opens none by itself; this module clicks the list by hand (example_data_page.py)
 pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # shared per-test fixture of conftest.py (a session is one template on one main data, D-0999)
 
 
@@ -58,6 +59,12 @@ def _restore_old(page: Page, sid: str) -> None:
     _wait_shiny(page, 60_000)
 
 
+def _start_new(page: Page) -> None:
+    """D-1058: the older session of the template is LISTED and nothing opens by itself; the user starts a new session (the example data question, answered "Continue" by the page, follows)."""
+    expect(page.locator("#home_session_list")).to_be_visible(timeout=60_000)
+    page.locator("#session_list_new").click()
+
+
 def _manager():
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
@@ -73,6 +80,7 @@ def test_the_notice_and_keep_my_copy(page: Page, shiny_app: ShinyAppProc, tmp_pa
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
+        _start_new(page)
         _wait_for_group(page, DISK_GROUP)
         assert page.locator("#home_template_notice").count() == 0, "D-1062: the template as it is now opens its own new session; the older one is not found for it"
         _restore_old(page, sid)
@@ -112,6 +120,7 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
+        _start_new(page)
         _wait_for_group(page, DISK_GROUP)
         _restore_old(page, sid)
         expect(page.locator("#home_template_notice")).to_be_visible(timeout=30_000)

@@ -242,6 +242,7 @@ class DataOrchestrator:
         # example data the user answered "Replace it" for in this view (the notice is not shown again until another template is chosen).
         self.session_only: set[str] = set()
         self._example_declined: set[str] = set()
+        self._new_session_chosen: set[str] = set()      # D-1058: the templates for which the user chose "Start a new session with data I choose" (see `choose_new_session`)
         # the folder the paths of an example-data file are relative to: the project root (the app runs from it); a test or a script on data elsewhere names its own
         self.example_base = Path(example_base) if example_base is not None else Path(".")
         # W5 (D-0967, D-1022): where there are no sessions, the files a recipe is read from are those its example-data file lists, read again when the file changes
@@ -370,6 +371,18 @@ class DataOrchestrator:
     def decline_example(self, data_analysis_recipe_id: str) -> None:
         """"Replace it": this view does not offer the example data of the template again until another template is chosen (`forget_declined`). PROVISIONAL (the builder's)."""
         self._example_declined.add(data_analysis_recipe_id)
+
+    def choose_new_session(self, data_analysis_recipe_id: str) -> None:
+        """D-1058: the user chose "Start a new session with data I choose" for this template: the list of its sessions is not shown again until another template is chosen (`forget_chosen`).
+        PROVISIONAL (the builder's): the choice is not saved."""
+        self._new_session_chosen.add(data_analysis_recipe_id)
+
+    def new_session_chosen(self, data_analysis_recipe_id: str | None) -> bool:
+        return bool(data_analysis_recipe_id) and data_analysis_recipe_id in self._new_session_chosen
+
+    def forget_chosen(self, keep: str | None = None) -> None:
+        """The choice "start a new session" holds only while its template stays chosen (D-1059): every template but `keep` is asked again."""
+        self._new_session_chosen = {r for r in self._new_session_chosen if r == keep}
 
     def forget_declined(self, keep: str | None = None) -> None:
         """Offer the example data again for every template but `keep` (the one now chosen): an answer "Replace it" holds while its template stays chosen."""

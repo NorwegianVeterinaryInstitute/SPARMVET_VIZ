@@ -23,6 +23,7 @@ from playwright.sync_api import Page, expect
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
 
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of a template and opens none by itself; this module clicks the list by hand (example_data_page.py)
 RECIPE = "cgmlst_hamming"
 OLD, NEW = "Typing QC", "Typing Checks"
 HAMMING = "2026-11-27_Streptococcus_uberis_hamming_distance.tsv"

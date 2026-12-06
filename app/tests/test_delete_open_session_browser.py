@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/handlers/session_handlers.py (_handle_delete_one_confirmed, _finish_import, _restore_session), app/handlers/id_warning_handlers.py, app/handlers/audit_stack.py,
-#           app/handlers/filter_and_audit_handlers.py (_active_frame), app/handlers/example_data_handlers.py (the question, _follow_existing)
+#           app/handlers/filter_and_audit_handlers.py (_active_frame), app/handlers/example_data_handlers.py (the question)
 # @end_deps
 
 What the design expects (stated before the run, D-0561; ui_implementation_contract.md section 12d, section 14):

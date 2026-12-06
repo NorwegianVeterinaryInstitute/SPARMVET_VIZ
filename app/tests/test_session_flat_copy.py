@@ -149,7 +149,13 @@ def test_a_session_opened_from_a_template_that_is_then_edited_keeps_its_rows_and
     _edit_template(world.template)
     edited_rows = _rows(DataOrchestrator(world.recipes), world.tmp / "plain_tables")
     assert edited_rows.height < rows_before.height, "the edit of the template changes the rows of the template"
-    second = _view(world.recipes, world.manager)                                                    # a new view: the same template on the same data
+    fresh = _view(world.recipes, world.manager)                                                     # a new view: the EDITED template on the same data
+    assert fresh.recipe_run(DEMO).session_id == "", "D-1062: another template content on the same data is NOT the old session (it gets a new one when it is synced)"
+    assert fresh.recipe_run(DEMO).content_sha256 != record["content_sha256"]
+    # the old session is reached as Restore / "Continue this session" reach it: its own kept copy is the run of the view (D-1060, D-1061)
+    second = _view(world.recipes, world.manager)
+    folder = world.manager.folder_of(register["session_id"])
+    second.set_recipe_run(DEMO, rc.run_on_session(folder, rc.read_kept(folder, record), record, register["session_id"]))
     assert second.recipe_file(DEMO) != world.template                                              # MUTATION M1 fails here
     assert second.recipe_run(DEMO).session_id == register["session_id"]
     assert second.recipe_run(DEMO).content_sha256 == record["content_sha256"]                       # MUTATION M2 fails here

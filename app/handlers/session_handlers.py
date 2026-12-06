@@ -416,7 +416,7 @@ def define_session_server(input, output, session, *,
             return
         _session_list_version.set(_session_list_version.get() + 1)
         if data_refresh_trigger is not None:
-            # a session of the open template on exactly its example files is followed at once, with no question (`example_data_handlers._follow_existing`, which looks again when this moves)
+            # the sessions list of the open template (`session_list_handlers`) looks again when this moves
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
         _notify(f"✅ Session imported: {restored_key}" + (f" ({what})" if what else ""), type="message", duration=6)
@@ -505,6 +505,27 @@ def define_session_server(input, output, session, *,
                 f"The {action} control of the session {session_id[:24]} could not be read",
                 "reload the page (F5); the session screen does not respond until the control can be read", exc))
             return _NOT_READ
+
+    # D-1058: "Continue this session" of the list of the chosen template (`session_list_handlers`) is THE Restore of the session panel, with no logic of its own: the session's data, its copy of
+    # its template, its audit. One click is one input with the template id, the session id and a time stamp (priority event): a click bound to a template that is no longer chosen is refused.
+    _list_handled = {"at": None}
+
+    @reactive.Effect
+    @reactive.event(lambda: safe_input(input, "session_list_choice", None) if safe_input is not None else None, ignore_none=True)
+    def _continue_from_list():
+        answer = safe_input(input, "session_list_choice", None) or {}
+        if not isinstance(answer, dict) or answer.get("action") != "continue" or answer.get("at") == _list_handled["at"]:
+            return
+        _list_handled["at"] = answer.get("at")
+        with reactive.isolate():
+            if session_manager is None or answer.get("recipe") != _open_recipe_id() or not answer.get("session"):
+                _notify("That list was for another template; nothing was restored.", type="warning", duration=8)
+                return
+            try:
+                _restore_session(str(answer["session"]))
+            except Exception as exc:
+                _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
+                               "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session Management panel", exc), type="error", duration=10)
 
     # Session restore + delete handlers are registered dynamically per session.
     # Because Shiny requires input IDs to be registered at render time, we use

@@ -7,7 +7,7 @@ What the design expects (stated before the run, D-0561):
   still no session;
 - the empty choice, then the template again: the question is asked again; "Continue": the plots appear, and ONE session is made whose register records, for every table, the
   origin kind "example" and the original path the example-data file lists, with the session's own copy;
-- a new page on the same template: no question (the session on these example files exists and is followed), the plots appear.
+- a new page on the same template: the session on these example files is listed, nothing is loaded and no question is asked; "Continue this session" shows the plots (D-1058).
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_example_data_browser.py -q
 """
@@ -78,11 +78,15 @@ def test_the_question_replace_it_and_continue(page: Page, shiny_app: ShinyAppPro
         assert rec["source"] == "example" and rec["original_path"] == listed[table].text and rec["stored"] and rec["copy_path"].startswith("data/"), (table, rec)
 
 
-def test_a_new_page_follows_the_session_on_these_example_files_without_asking(browser, shiny_app: ShinyAppProc):
+def test_a_new_page_lists_the_session_on_these_example_files_and_opens_it_only_on_continue(browser, shiny_app: ShinyAppProc):
     other = browser.new_page()
     try:
         _open_app(other, shiny_app.url)
         _choose_recipe(other, RECIPE)
+        # D-1058: the session on these example files is LISTED, never opened by itself; the example question waits behind the list
+        expect(other.locator("#home_session_list")).to_be_visible(timeout=OPENING_WAIT_MS)
+        assert other.locator(GROUP).count() == 0 and other.locator(QUESTION).count() == 0
+        other.locator("#home_session_list .spv-session-list-continue").first.click()
         other.wait_for_selector(GROUP, timeout=OPENING_WAIT_MS)
         assert other.locator(QUESTION).count() == 0, "the first run on this example data has happened: no question"
         assert len(_sessions()) == 1

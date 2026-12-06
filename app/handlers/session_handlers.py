@@ -561,6 +561,9 @@ def define_session_server(input, output, session, *,
                 try:
                     if new_label != session_manager.get_session_label(sk):
                         session_manager.set_session_label(sk, new_label)
+                        # A plain confirmation (PROVISIONAL words): the name is saved on Enter or when the box is left, and nothing else on the card shows it.
+                        with reactive.isolate():
+                            _notify("Name saved." if new_label else "Name removed.", type="message", duration=4)
                 except Exception as exc:
                     _tell_once("label", sk, new_label, notice(
                         f"The label of the session {sk[:24]} could not be saved",

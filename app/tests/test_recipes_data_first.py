@@ -24,6 +24,7 @@ import os
 from pathlib import Path
 
 import polars as pl
+from app.tests.example_data_templates import has_example_data
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
@@ -208,7 +209,7 @@ def test_every_shipped_recipe_passes_the_recipe_check(path):
     assert problems == [], "\n".join(str(p) for p in problems)
 
 
-@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", [p for p in SHIPPED if has_example_data(p)], ids=lambda p: p.stem)      # no example data, no data to check (D-1022)
 def test_every_shipped_pipeline_recipe_passes_the_data_check(path):
     check = quiet(check_data_analysis_recipe_data, path, None)
     assert check.problems == [] and check.ids_error is None

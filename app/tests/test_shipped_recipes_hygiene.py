@@ -9,6 +9,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_shipped_recipes_hy
 """
 from pathlib import Path
 
+from app.tests.example_data_templates import has_example_data
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
@@ -52,7 +53,7 @@ def test_plot_specs_have_no_silently_ignored_keys(recipe_id):
     )
 
 
-@pytest.mark.parametrize("recipe_id", RECIPE_IDS)
+@pytest.mark.parametrize("recipe_id", [r for r in RECIPE_IDS if has_example_data(RECIPES_DIR / f"{r}.yaml")])      # no example data, no data to build (D-1022)
 def test_every_data_schema_builds(recipe_id):
     """Execute the tier-1 wrangling of every data schema, not only read its column names."""
     clear_data_analysis_recipe_cache()

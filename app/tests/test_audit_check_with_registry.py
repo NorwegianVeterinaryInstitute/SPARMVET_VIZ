@@ -215,6 +215,7 @@ SHIPPED_JOIN_KEYS = {
     # `_drug_key` and `phenotype_key` are the two sides of the look-up of the antimicrobial category in ResFinder_with_metadata (the drug name in lower case); the first is dropped after the join
     "1_test_data_ST22_dummy.yaml": ["Gene_name", "VF_gene", "_drug_key", "phenotype_key", "sample_id"],
     "figshare_integration.yaml": ["sample_id"],
+    "cgmlst_hamming.yaml": ["k"],
 }
 
 

@@ -45,6 +45,7 @@ from app.modules.orchestrator import DataOrchestrator
 from utils.errors import IngestionError
 from app.modules.session_data import session_intake
 from app.modules.session_manager import SessionManager, data_source_of, files_now, session_data_refusal
+from app.tests.example_data_templates import TEMPLATES_WITHOUT_EXAMPLE_DATA
 from utils.example_data import example_data_file_of, read_example_data
 from utils.id_completion import METADATA_ID
 
@@ -323,10 +324,14 @@ def test_a_context_with_no_sessions_reads_the_files_the_example_data_file_lists(
 SHIPPED = sorted(p for folder in (RECIPES, RECIPES / "retest") for p in folder.glob("*.data.yaml"))
 
 
-def test_every_shipped_template_has_its_example_data_file():
+def test_every_shipped_template_has_its_example_data_file_except_the_pinned_ones():
+    """An example-data file is optional (D-1022); the templates without one are exactly the pinned set (cgMLST: its files are uploaded from the start, Eve 2026-12-06)."""
+    without = set()
     for folder in (RECIPES, RECIPES / "retest"):
         for template in find_data_analysis_recipes(folder):
-            assert example_data_file_of(template).is_file(), f"{template.name} has no example-data file: its data is named nowhere (W5)"
+            if not example_data_file_of(template).is_file():
+                without.add(template.stem)
+    assert without == set(TEMPLATES_WITHOUT_EXAMPLE_DATA), without ^ set(TEMPLATES_WITHOUT_EXAMPLE_DATA)
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)

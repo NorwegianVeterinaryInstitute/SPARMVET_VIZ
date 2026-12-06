@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 
 import polars as pl
+from app.tests.example_data_templates import has_example_data
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
@@ -43,7 +44,7 @@ EXPECTED_NOT_TO_DRAW: dict[str, str] = {}
 
 
 def _shipped():
-    return SHIPPED
+    return [r for r in SHIPPED if has_example_data(RECIPES / f"{r}.yaml")]      # no example data, no source table to read (D-1022)
 
 
 # -- the shipped recipes -----------------------------------------------------------------------

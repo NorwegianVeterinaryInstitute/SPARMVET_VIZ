@@ -17,6 +17,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_every_recipe_follo
 import shutil
 from pathlib import Path
 
+from app.tests.example_data_templates import has_example_data
 import pytest
 import yaml
 
@@ -173,7 +174,7 @@ def excuse_verdict(errors, excused: bool):
 
 FOLDERS = recipe_folders()
 RECIPE_FILES = [p for folder in FOLDERS for p in find_data_analysis_recipes(folder)]
-CASES = [(p, check) for p in RECIPE_FILES for check in CHECKS]
+CASES = [(p, check) for p in RECIPE_FILES for check in CHECKS if check != "data_check" or has_example_data(p)]      # a template with no example data names no data to check (D-1022)
 REFUSALS = declared_refusals()
 GALLERY_RECIPES = sorted(GALLERY.glob(f"*/{GALLERY_RECIPE}"))
 

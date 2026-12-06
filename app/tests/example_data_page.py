@@ -45,7 +45,13 @@ CONTINUE_SCRIPT = """
 def auto_continue(page_or_context, sessions: bool = True) -> None:
     """The page (or browser context) answers "Continue" to the example-data question whenever it is drawn, and (`sessions`) "Continue this session" on the first session of the list of the
     sessions of a template (D-1058: HOME lists them and opens none by itself; a test that is not about the list continues the first one, as the app used to follow it)."""
-    page_or_context.add_init_script(CONTINUE_SCRIPT.replace("click(); }\n  };", "click(); }\n" + (_LIST_CLICK if sessions else "") + "  };", 1) if sessions else CONTINUE_SCRIPT)
+    script = CONTINUE_SCRIPT
+    if sessions:
+        anchor = "click(); }\n  };"
+        if anchor not in CONTINUE_SCRIPT:
+            raise RuntimeError("example_data_page.auto_continue: the text of CONTINUE_SCRIPT changed, so the click on the session list cannot be added; update the anchor here")
+        script = CONTINUE_SCRIPT.replace(anchor, "click(); }\n" + _LIST_CLICK + "  };", 1)
+    page_or_context.add_init_script(script)
 
 
 def answer(page: Page, which: str = "continue", timeout: int = 60_000) -> None:

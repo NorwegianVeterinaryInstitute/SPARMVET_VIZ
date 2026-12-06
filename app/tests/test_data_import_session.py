@@ -448,3 +448,21 @@ def test_the_ui_gives_the_two_ways_out_and_the_yes_is_its_own_click(world, monke
     html = panel.modals[0]
     assert dis.CANCEL_LABEL in html and dis.CONFIRM_LABEL in html and "data_import_new_session_yes" in html and "priority" in html
     json.dumps(html)
+
+
+def test_the_dialog_reopens_only_the_session_of_the_template_content_the_view_runs(world):
+    """D-1062: two sessions on the same other data, one for each template content; the dialog names the one of the content the view runs (or none for a content that has no session)."""
+    from app.modules import session_register as sr
+    first = world.open_session()
+    out = _apply_directly(world, world.upload("T.tsv", T_OTHER, "T"))
+    assert out.ok
+    second = world.open_session(prefer=first["session_id"])
+
+    def other_content(reg):
+        reg["recipe_copy"] = {**(reg.get("recipe_copy") or {}), "content_sha256": "c" * 64}
+    sr.update_register(world.manager.root / second["session_id"], other_content)
+    world.orch.set_session_files("tiny", {})
+    verdicts = check_candidates(world.orch, "tiny", [world.upload("again.tsv", T_OTHER, "T")])
+    for content, expected in ((sr.copy_content_of(world.manager.read_register(second["session_id"])), second["session_id"]), ("d" * 64, None)):
+        impact = dis.import_impact(world.files(), verdicts, dis.hashes_of_uploads(verdicts), recipe_id="tiny", sessions_root=world.manager.root, content_sha256=content)
+        assert (impact.reopens or {}).get("session_id") == expected

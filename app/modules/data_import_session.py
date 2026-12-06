@@ -66,12 +66,13 @@ def hashes_of_uploads(verdicts: Iterable) -> dict[Path, str]:
 
 
 def import_impact(current_files: Mapping | None, verdicts: Iterable, upload_hashes: Mapping[Path, str], *, recipe_id: str,
-                  sessions_root: Path | None = None, earlier_label: str = "") -> ImportImpact:
+                  sessions_root: Path | None = None, earlier_label: str = "", content_sha256: str | None = None) -> ImportImpact:
     """What the Apply of these (accepted) verdicts does to the session.
 
     `current_files` is `{table: {"sha256": ...}}` of the files the view reads now (`session_manager.files_now`), or None when they could not be read. The files after the Apply are the
     current ones with every table of each verdict (the assigned table and the tables that share its usual file) replaced by the upload. The main data change when the hash of the main
     files after differs from the one before (`session_register.main_data_hash_of`, the very function the register is looked up with), so a file of the same bytes changes nothing.
+    `content_sha256` (D-1062) is the content of the template the view runs: the session the dialog says it reopens is the one of THIS template content on the new data (None: not asked).
     A view that reads no main file yet (a recipe that waited for its data) has no earlier session: nothing is asked.
     """
     verdicts = [v for v in verdicts if v.ok]
@@ -98,7 +99,7 @@ def import_impact(current_files: Mapping | None, verdicts: Iterable, upload_hash
     reopened = None
     skipped: list = []
     if sessions_root is not None:
-        found = sr.find_registers(Path(sessions_root), recipe_id, new_hash, skipped)
+        found = sr.find_registers(Path(sessions_root), recipe_id, new_hash, skipped, content_sha256=content_sha256)
         reopened = found[0] if found else None
     return ImportImpact(new_session=True, changed=tuple(sorted(changed)), metadata_too=metadata_too, reopens=reopened, earlier_label=earlier_label,
                         new_main_hash=new_hash, skipped=tuple(s.get("session_id", "") for s in skipped))

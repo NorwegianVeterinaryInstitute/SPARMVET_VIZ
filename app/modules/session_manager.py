@@ -1037,7 +1037,7 @@ class SessionManager:
         data_hash = (zipped.get("main_data") or {}).get("data_hash")
         if not recipe_id or not data_hash:
             return None
-        found = sr.find_registers(self.root, recipe_id, data_hash)
+        found = sr.find_registers(self.root, recipe_id, data_hash, content_sha256=sr.copy_content_of(zipped) or "")      # D-1062: the same template content too; a zip with no recorded content equals none
         return found[0] if found else None
 
     # ------------------------------------------------------------------

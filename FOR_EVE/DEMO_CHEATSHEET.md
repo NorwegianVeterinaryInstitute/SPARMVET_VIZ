@@ -22,11 +22,16 @@
     - The allocated time to do visualisation:
       - Different apps (eg. shiny) would mean adapting to each case at the end of the project (we could do one or 2 but not 6-7) - would be a lot for galaxy administrators - would not be reusable.
 - We do science: we need transparency - reproducibility - reliability ...
+- Different types of users:
+  - Some users are datascientists - they can do the code - they can decide of good practices
+  - Some users read the results - they might want to remove poor quality data from the results or verify some information - but they are not data scientists. We need to ensure that they can work independently with some guidances and simple guidelines. Those user might want to be able to use the results in official reports for the authorities.
+    - Usage cases might differe: at the end of pipeline VS as stand-alone. 
 
 ### The idea
 - One app that allow to implement different visualisation, combine results from different pipelines, providing the results each species group wants - discarding results they do not want (incl. results from poor samples)
 - An app where decisions on what data is used for is delayed
 - One app to allow visualize every results you produced without having to ask administrators to install and update many times
+- And app that allows role separation of the users - and gated functionality (different roles, different usages).
 
 ### Problems with this idea
 - It means a software / complex app - not a single shiny adapted to each specific case 
@@ -84,24 +89,14 @@ Table 1: Gated features
 ### Demo launch 
 > Eve's cheatcheat
 
-- [ ] Remove `USER_DIRECTORY/SPARMVET-VIZ_APP` before launch = Clean state
-- [ ] 
+- [ ] Remove `USER_DIRECTORY/SPARMVET-VIZ_APP` before launch = **Clean state**
+- [ ] Browser check zoom (set at 100%)
 
-- Paths: 
-  - `USER_DIRECTORY/` - user data - savings done by the app
-  - `testing/` -  
+The app builds the folder again at start.
 
-Sessions made before this week cannot be opened (the app refuses them; their card offers Delete). Use `mv`, so nothing is lost.
-
-| Instance | Folder to move away | Command (repository root) |
-|---|---|---|
-| 3 | `` | `mv USER_DIRECTORY/SPARMVET-VIZ_APP USER_DIRECTORY/SPARMVET-VIZ_APP.before_demo` |
-| 1 | `tmp/DEMO` | `mv tmp/DEMO tmp/DEMO.before_demo` |
-| 2 | `tmp/pipeline_test` | `mv tmp/pipeline_test tmp/pipeline_test.before_demo` |
-
-The app builds the folder again at start. If you moved a folder away before, a second `.before_demo` for the same name needs a new name.
-
-
+- Paths for the demo: 
+  - `USER_DIRECTORY/` - user data + will contain directories for the app (eg. sessions). All three instances save into `USER_DIRECTORY/SPARMVET-VIZ_APP/`, so they share sessions (the same recipe on the same data reopens the same session)
+  - `testing/recipes/` -  recipes for the demo with associated default "test data" 
 
 
 We perform the demo with 3 different configuration - features - instances. 
@@ -111,62 +106,96 @@ We perform the demo with 3 different configuration - features - instances.
 
 Table 2: Launch shortcut
 
-
 | # | Port | What it is for | Command | What you see at the top |
 |---|---|---|---|---|
-| 1 | 8001 | **Branding example, big data.** The figshare recipe (203,146 rows in the table). Fixed recipe, no selector, no mode, no export. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/demo-vetinst-figshare.yaml ./.venv/bin/shiny run app/src/main.py --port 8001` | Dark blue banner, logo "Veterinærinstituttet", title "AMR Surveillance — Resistance Genes and Phenotypes", right "Norwegian Veterinary Institute". Plot tabs "Plot A Phenotype Bar", "Plot B Genotype Bar", "Plot C Resistance Class". |
-| 2 | 8002 | **Simple exploration.** I explore to understand the data; results do not change. Pipeline data, plus "Table to view" and Filters. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/pipeline_test.yaml SPARMVET_APP_FEATURES=pipeline-exploration-simple ./.venv/bin/shiny run app/src/main.py --port 8002` | No banner. Panels: Alerts, Info, Deployment, Filters. |
-| 3 | 8003 | **Full developer.** HOME and GALLERY, every audit function. The walk of block B uses it: cgMLST first, then the more complex recipe `1_test_data_ST22_dummy`. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8003` | No banner. Top left "Home" and "Gallery", then "Active: Workflow Developer (developer)". The recipe list holds `1_test_data_ST22_dummy`, `figshare_integration`, `cgmlst_hamming`. |
+| 1 | 8001 | **Branding example, big data.** The figshare recipe (203,146 rows in the table). Fixed recipe, no selector, no mode, no export. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/demo-vetinst-figshare.yaml ./.venv/bin/shiny run app/src/main.py --port 8001` | banner, logo, title, show info/deployement. 2 Plot tabs |
+| 2 | 8002 | **Simple exploration.**  to understand the data; results do not change. Pipeline data, plus "Table to view" and Filters. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/pipeline_test.yaml SPARMVET_APP_FEATURES=pipeline-exploration-simple ./.venv/bin/shiny run app/src/main.py --port 8002` | Panels: Alerts, Info, Deployment, Filters. |
+| 3 | 8003 | **Full developer.** HOME and GALLERY, every audit function. | `PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8003` | No banner. Top left "Home" and "Gallery", then "Active: Workflow Developer (developer)". The recipe list holds `1_test_data_ST22_dummy`, `figshare_integration`, `cgmlst_hamming`. |
 
 URL for each: `http://127.0.0.1:<port>/`.
+
+> Please Camilla and other - ensure I do not forget to show anything - interrupt and ask questions!
+
+
+#TODO : review timeline according to my walk ... 
+| Minutes | Block |
+|---|---|
+| 0:00 to 1:00 | B0 Why this app |
+| 1:00 to 5:00 | B1 One app, different settings (the three instances) |
+| 12:00 to 16:00 | B4 Exploration: filters that never change a plot |
+| 5:00 to 8:00 | B2 A simple recipe: cgMLST |
+| 8:00 to 12:00 | B3 A more complex recipe: the app reacts |
+| 16:00 to 23:00 | B5 Audit: a step with a reason |
+| 23:00 to 26:00 | B6 Sessions: your work is kept |
+| 26:00 to 29:00 | B7 Export: someone else can redo it |
+| 29:00 to 30:00 | B8 Close |
+
+
+
+- [ ] The walk of block 3: Load (2 first fast - just show case)
+  - [ ] Explain choice of simple Exploration: Avoid recomputing - can be heavy and allow exploration without modification ensure you can check the data...(This might be improved if good solution found - at the end)
+  - [ ] cgMLST first - explanations different elements - why the dialogues - errors ...
+      - [ ] Small dataset 
+        - [ ] choose `cgmlst_hamming`: it has NO example data, so nothing loads and the tables wait ("has no data file in this session yet"); no "Replace it / Continue" question here
+        - [ ] show how to upload data: Data Import, the 2 small files from `USER_DIRECTORY/demo_data/converted/small/`, assign `hamming_distance` to `hamming` and `additional_information` to `additional_information`, "Validate & Apply" (new session)
+        - [ ] show the plots (coloured; no red points on the small data) and tables 
+      - [ ] Explain the tiers (somewhat arbitrary separation)
+      - [ ] Show lineage map and simple audit
+      - [ ] **Show import of new data (the large dataset)**: the 2 files of `USER_DIRECTORY/demo_data/converted/large/`; the app asks "This starts a new session" (other main data); the close pairs are red
+      - [ ] Choose the template again: the list of its sessions ("Continue this session" / "Start a new session with data I choose"); nothing loads by itself
+  - [ ] Show rebuild when using more complex recipe `1_test_data_ST22_dummy`.
+    - [ ] Show how it goes ... navigation groups ... plots
+    - [ ] Show audit step
+  - [ ] Session and export: continue the session (Audit mode again), export a bundle (it can take 60 to 85 seconds with no progress bar: say it aloud)
+  - [ ] Gallery (top left "Gallery"): show it at the end of the 30 minutes, or in the details (C1)
+
+
+<!-- 
+### Eventually 
+
+- [ ] The export of the audit walk made on Sunday, kept on the desktop (zip and unzipped folder). See E.
+- [ ] A bad file for the refusal demo (C2): `printf 'sample_id\tfoo\nx1\t1\n' > /tmp/bad.tsv`.
+- [ ] A changed metadata file for C3: `sed 's/Norway/Sweden/' testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv > /tmp/test_metadata_new.tsv`.
+- [ ] Notifications and chat off; your own bookmarks hidden.
+--> 
 
 <!-- Notes, all seen in the check:
 
 - The deployment path may be relative (the docs say absolute; relative works from the repository root).
 - The first start prints `[Bootloader] Deployment resolved ...` and `[Bootloader] App features: ...`. If the app features name is not the one in the table, stop.
-- **The question "Replace it / Continue".** The first time a template with example data opens on a clean folder, HOME shows: "This session uses example data from the template. It is not your own data. Replace it or continue." Press **Continue**. On instance 1 (no Data Import panel) the page says "This deployment has no Data Import panel, so the example data cannot be replaced here." and only "Continue" is offered. Instance 2 (pipeline) does not ask: the pipeline handed the data.
+- **The question "Replace it / Continue".** The first time a template with example data opens on a clean folder, HOME shows: "This session uses example data from the template. It is not your own data. Replace it or continue." Press **Continue**. On instance 1 (no Data Import panel) the page says "This deployment has no Data Import panel, so the example data cannot be replaced here." and only "Continue" is offered. Instance 2 (pipeline) does not ask: the pipeline handed the data. `cgmlst_hamming` has no example data: choosing it loads nothing and does not ask; you upload its files in Data Import.
 - **The red block "Check the ids before you use these results."** It appears for the ST22 demo recipe. It is deliberate: the demo data lack 4 ResFinder entities and 1 PlasmidFinder entity. The app tells, it does not decide. Press "I have read this" (then it shrinks to "Id warnings read on <date>. Show again").
-- **All three instances now save into `USER_DIRECTORY/SPARMVET-VIZ_APP/`, so they share sessions.** The same recipe on the same data reopens the same session, so "Replace it / Continue" is asked once per recipe. Move that folder away to get a clean state.
+- **All instances save into `USER_DIRECTORY/SPARMVET-VIZ_APP/`** (the three deployment files say `user_data: "USER_DIRECTORY/"`), so they share their sessions. The same recipe on the same data reopens the same session. When a template has sessions, choosing it shows their list and loads nothing by itself.
 - The first opening of a recipe builds all its tables and draws every plot once. Wait for it before you say anything (about 20 to 60 seconds in the check; the progress line "tables 12 of 24, plots 5 of 17" is the design, **not checked**).
-- **Replace it, then upload (fixed 2026-12-05, tested in a scratch run, not yet in the test suite).** After "Replace it" the Data Import list offers every table of the recipe, and the recipe opens when you press Validate & Apply.
+- **Replace it, then upload (fixed, commit 233e8063, on `dev`).** After "Replace it" the Data Import list offers every table of the recipe, and the recipe opens when you press Validate & Apply.
 
 --> 
 
-### A2. Start from a clean state
+
+## BAD: OVERHEAD - THE REPO IS A MESS AND ITS TOO MUCH CODE to review !!
+
+- Discussion at the end ... We do not spoil the whole presentation !
+-  **Another round in my: "fail and improve until you succed!**"  
+ 
+
+![Bad but it works](./code_sparrow.png)
+
+This is the worse problem - there are other limits (can look at the end of the pdf)
+
+**The report on this overhead (to open in the browser):** `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/_SPARMVET_VIZ_BASELINE/discussion/report/report.html` (finished 2026-12-06). If it changes, render it again: `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/_SPARMVET_VIZ_BASELINE/discussion/report/render.sh`.
+
+**The report of an export** (a different report: the audit report of a bundle): in the Export panel the choice "Report format" is HTML (default), PDF or DOCX. The bundle then holds `report.html` (open it in the browser) or `report.pdf`; `report.qmd` is always there. To make the PDF later: in the unzipped bundle run `quarto render report.qmd --to pdf` (the layout file `report_pdf_layout.lua` is beside it; long hashes now break at the page edge, fixed 2026-12-06).
+
+----
+
+# Demo 
+## B. The 30 minutes of essentials 
+
+Note: I have one colleague helping me not to forget and direct the demo - she will control I do not forget any important thing on the check list -> so we can make sub-checklist to factilate her work. 
+
+The detail of how the demo proceeds (what to click and say, block by block; it follows the order of your timeline and your walk checklist above):
 
 
-### A3. Checklist
-
-- [ ] On branch `dev`, clean (`git status`). Instances 1 to 3 up and each open once (Continue pressed, red block read).
-- [ ] Browser: one window, one tab for each instance, labelled with its port. Checked at a window of 1600 x 1000 pixels; the layout at other sizes is **not checked**. Zoom 100% (**not checked** at other zooms).
-- [ ] Data files present: `testing/data/1_test_data_ST22_dummy/` (11 tsv files and `Virulence_genes_APEC/`), `config/references/amr_phenotypes/test_amr_categories_phenotype.tsv`, `testing/data/by_dataset_id/` (the pipeline's files), `libs/transformer/tests/data/fg_*.tsv` (figshare).
-- [ ] cgMLST data: `USER_DIRECTORY/demo_data/converted/small/` and `.../large/` present (both seen present on 2026-12-04).
-- [ ] The export of the audit walk made on Sunday, kept on the desktop (zip and unzipped folder). See E.
-- [ ] A bad file for the refusal demo (C2): `printf 'sample_id\tfoo\nx1\t1\n' > /tmp/bad.tsv`.
-- [ ] A changed metadata file for C3: `sed 's/Norway/Sweden/' testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv > /tmp/test_metadata_new.tsv`.
-- [ ] Notifications and chat off; your own bookmarks hidden.
-
-Where the recipes are: one place, `testing/recipes/` (the cgMLST recipe `cgmlst_hamming` and its example-data file are there too).
-
----
-
-## B. The 30 minutes of essentials
-
-The story for scientists: *one app, many settings; you choose a recipe and its data; you look; you adjust with a written reason; the app keeps your work; the export lets someone else redo it.*
-
-The walk uses instance 3 (port 8003): first the simple recipe `cgmlst_hamming`, then the more complex `1_test_data_ST22_dummy` (dummy data, 42 samples: say it aloud, and that no group can be compared with them).
-
-| Minutes | Block |
-|---|---|
-| 0:00 to 1:00 | B0 Why this app |
-| 1:00 to 5:00 | B1 One app, different settings (the three instances) |
-| 5:00 to 8:00 | B2 A simple recipe: cgMLST |
-| 8:00 to 12:00 | B3 A more complex recipe: the app reacts |
-| 12:00 to 16:00 | B4 Exploration: filters that never change a plot |
-| 16:00 to 23:00 | B5 Audit: a step with a reason |
-| 23:00 to 26:00 | B6 Sessions: your work is kept |
-| 26:00 to 29:00 | B7 Export: someone else can redo it |
-| 29:00 to 30:00 | B8 Close |
 
 ### B0 Why this app (1 min, no clicks)
 
@@ -187,15 +216,15 @@ Say: "One installed app. The people who run it decide what each user can do; the
 On instance 3:
 
 1. Left panel "Data analysis templates": the list says "Choose a data analysis template". Pick `cgmlst_hamming`.
-2. The page asks: "This session uses example data from the template. It is not your own data. Replace it or continue." Say: "A template holds the method. The example data are named in a separate file. Your own data would go in with 'Replace it'. Nothing is built before you answer." Press **Continue**. Wait for the plots.
-3. Group "Typing QC": plot "Isolates with missing alleles" (title "Number of isolates per category of missing alleles", note "Counts only; the categories are not a standard."; small set: bars 2 and 1, categories 11-20 and 21-30). Group "Hamming distances". The small set has 3 isolates.
-4. Say: "The same recipe on another dataset: no new app, no new script" and, if time allows, do C6 (the larger dataset).
+2. Nothing loads. This recipe has no example data, so the tables wait and the page names each table: "has no data file in this session yet". There is no "Replace it or continue" question. Say: "A template holds the method. The data are yours: you bring them." Open the left panel "Data Import", "Browse...", choose the two files in `USER_DIRECTORY/demo_data/converted/small/` (`..._Streptococcus_uberis_hamming_distance.tsv` and `..._Streptococcus_uberis_additional_information.tsv`). Assign the hamming file to `hamming` and the other to `additional_information`. Press "Validate & Apply". One result line names both files ("2 file(s) imported and kept by the app"). Wait for the plots.
+3. Group "Typing QC": plot "Isolates with missing alleles" (title "Number of isolates per category of missing alleles", note "Counts only; the categories are not a standard."; small set: bars 2 and 1, categories 11-20 and 21-30), plot "Percent of alleles typed per isolate". Group "Hamming distances". The small set has 3 isolates; the points are blue (no pair at 7 or less).
+4. Say: "The same recipe on another dataset: no new app, no new script" and, if time allows, do C6 (the larger dataset: other main data, a new session, red points for the close pairs).
 
 **Message:** a recipe is the method; the data are yours; a recipe is reusable.
 
 ### B3 A more complex recipe: the app reacts (4 min)
 
-1. In the list "Data analysis template" pick `1_test_data_ST22_dummy`. Another session opens: the question "Replace it / Continue" again; press **Continue**. Wait for the plots (more tables and plots to build, so it takes longer than cgMLST).
+1. In the list "Data analysis template" pick `1_test_data_ST22_dummy`. This template has example data and no session yet, so the page asks "Replace it / Continue"; press **Continue** (if the template already has a session, the list of its sessions comes instead, see B6). Wait for the plots (more tables and plots to build, so it takes longer than cgMLST).
 2. The line "This session runs on its copy of the template 'ST22 Dummy Dataset' (taken <date>). An edit of the template file does not change this session's tables, plots or export." Say: "Your session keeps its own copy of the recipe."
 3. The red block: say "The app checks the ids across the tables, tells you, and never repairs." Press "I have read this".
 4. Title row "ST22 Dummy Dataset" with the Mode control. Group tabs: "📊 Quality Control", "AMR Profiling Insight", "Plasmid Dynamics", "❓ Curiosity plots", "💊 AMR and ☠️ Virulence", "🐱 Cat". Plot tabs inside: "QC Reads Horizontal Barplot", "Assembly Quality Dotplot".
@@ -238,17 +267,19 @@ Checked on 2026-12-04 (5 of 57, 57 to 52, 42 unchanged).
 
 ### B6 Sessions: your work is kept (3 min)
 
-1. Left panel "Session Management": a card "1_test_data_ST22_dummy" with the data files and dates, "metadata m1: ...", and "Audit of ST22 Dummy Dataset: ...: 1 step(s), saved 1 time(s)". Buttons "Restore", "Delete Session", "Export Active Session (.zip)". The cgMLST session is a second card.
-2. Press F5 (reload). The recipe is not chosen yet. Choose `1_test_data_ST22_dummy` again (no question this time). The step is not on screen yet. Open "Session Management" and press **Restore**. The band says "Restored session: 1 audit step is applied." and the Mode is Audit.
+1. Left panel "Session Management": a card "1_test_data_ST22_dummy" with the data files and dates, "metadata m1: ...", and "Audit of ST22 Dummy Dataset: ...: 1 step(s), saved 1 time(s)". Buttons "Restore", "Delete Session", "Export Active Session (.zip)". The cgMLST sessions are more cards. A session name can be edited; the app says "Name saved."
+2. Press F5 (reload). The recipe is not chosen yet. Choose `1_test_data_ST22_dummy` again. Nothing loads by itself: the page shows the list "Sessions of this template" with one line for each session (its data, its metadata, "Audit steps: 1", "Last used") and the buttons "Continue this session" and "Start a new session with data I choose". Press **Continue this session**. The session loads with its own data and its own copy of the recipe. The band says "Restored session: 1 audit step is applied." and the Mode is Audit (a session with audit steps reopens in Audit mode).
 
-Say: "A session is a folder: the recipe copy, the data copies, your steps. Nothing is lost on reload. A session made on other data is another session."
+Say: "A session is a folder: the recipe copy, the data copies, your steps. Nothing is lost on reload, and the app never opens a session by itself: you choose. A session made on other data is another session."
 **Message:** your work is saved with the recipe and the data it was made on.
 
 ### B7 Export: someone else can redo it (3 min)
 
-1. Left panel "Export / Import". Type a name in "Bundle label / name". Optional: tick "Also include a reproducibility/reimport bundle". Press **💾 Export Bundle** and wait for the download (the time was not measured).
+1. Left panel "Export / Import". Type a name in "Bundle label / name". Optional: tick "Also include a reproducibility/reimport bundle". Choose the "Report format" (HTML is the default). Press **💾 Export Bundle** and wait for the download: it can take 60 to 85 seconds with no progress bar. Say so aloud ("it builds every plot and the report; I will talk meanwhile").
 2. Open the zip (`YYYYMMDD_HHMMSS_<name>_results.zip`). Say what is inside (seen on 2026-12-04): `plots/` (one picture each), `<table>/T1_data.tsv` and, where your step changed the table, `T1_data_audited.tsv`; `audit_steps.yaml` (your step with its reason and "user_verified"); `audit_recipe/1_test_data_ST22_dummy_audit.yaml` (the recipe with your step written in); `audit_log.md` and `audit_log.jsonl`; `id_log.yaml`; `effective_run.yaml`; `README.txt`; `report.qmd` and `report.html`.
 3. Open `README.txt`: it records the software versions (app, python, polars, plotnine), the git commit and the recipe copy the figures ran on. Say: "Same data, same recipe, same versions: the same result."
+
+4. Re-import: the Export / Import panel can import a bundle made with "Also include a reproducibility/reimport bundle". A re-imported bundle (exported with the reproducibility part ticked) becomes its own session, listed in Session Management, with the message "Imported as a session of '<recipe>': see Session Management" (and " or choose the template to continue it." when the template is in the deployment). A bundle exported without the reproducibility part is refused with a plain sentence ("This bundle has no reproducibility recipe and no data ..."); it is never turned into a template.
 
 **Message:** the export holds the result and what you changed and why. Exploration is never exported.
 
@@ -261,6 +292,8 @@ Say: "A session is a folder: the recipe copy, the data copies, your steps. Nothi
 ## C. The 15 minutes of details (pick what the room asks for)
 
 Each topic is 2 to 4 minutes. Pick from the menu; do not do all.
+
+The Gallery is in your walk checklist above (at the end of the 30 minutes, or in the details). 30 minutes will not show every detail: C1 to C6 are a menu.
 
 | # | Topic | Instance | Minutes |
 |---|---|---|---|
@@ -302,17 +335,18 @@ Say: "The pipeline user never uploads anything."
 
 Safe way to show it live (checked on a scratch copy of the recipes folder, same flow):
 1. In `testing/recipes/1_test_data_ST22_dummy.yaml` change `version: '1.8'` to `version: '1.9'`.
-2. F5, choose the template again.
-3. An amber notice: "The template 'ST22 Dummy Dataset' has changed since this session took its copy (the template file was last changed on <date>). Parts that differ: the recipe's info (info). This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. 'Start a new session on the new template' deletes this session first, and the new session starts without audit steps." Buttons "Keep my copy" and "Start a new session on the new template".
-4. Afterwards: `git checkout testing/recipes/1_test_data_ST22_dummy.yaml`.
+2. F5, choose the template: the list marks the older session; press "Continue this session"; the notice comes first, after that.
+3. An amber notice: "The template 'ST22 Dummy Dataset' has changed since this session took its copy (the template file was last changed on <date>). Parts that differ: the recipe's info (info). This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. 'Start a new session on the new template' leaves this session as it is (it stays in the session list and can be restored) and starts a new session without audit steps and without data: you choose its data." Buttons "Keep my copy" and "Start a new session on the new template".
+4. "Keep my copy" continues the old session. "Start a new session" keeps the old session in the list; it asks first and names what the old session holds.
+5. Afterwards: `git checkout testing/recipes/1_test_data_ST22_dummy.yaml`.
 
-Say: "The session does not change by itself. You choose."
+Say: "The session does not change by itself. You choose, and nothing is deleted."
 **Message:** nothing changes your work behind your back.
 
 ### C6 cgMLST: the larger dataset
 
-On instance 3, in the `cgmlst_hamming` session. "Data Import", choose `USER_DIRECTORY/demo_data/converted/large/2026-11-27_Streptococcus_dysgalactiae_hamming_distance.tsv`, assign `hamming`, "✅ Validate & Apply". The page asks "This starts a new session": "These files are other main data than the session you are on ... This starts a new session on the original recipe. Your audit stays in the session '...'". Press "Apply: start a new session" (or "Cancel: change nothing"). The preview then shows 3 rows of categories (large set).
-The list in Data Import now offers both tables of this recipe (`hamming` and `additional_information`; fixed 2026-12-05, **check once on the day**): upload and assign both files for the large set.
+On instance 3, in the `cgmlst_hamming` session on the small data (B2). "Data Import", choose both files of `USER_DIRECTORY/demo_data/converted/large/` (`..._Streptococcus_dysgalactiae_hamming_distance.tsv` and `..._additional_information.tsv`), assign them to `hamming` and `additional_information`, "Validate & Apply". The page asks "This starts a new session": "These files are other main data than the session you are on ... This starts a new session on the original recipe. Your audit stays in the session '...'". Press "Apply: start a new session" (or "Cancel: change nothing"). One new result line names the two large files. The plots are drawn from the large data and the close pairs (Hamming distance 7 or less) are red.
+Choosing the template again shows both sessions in the list (small and large data); each "Continue this session" loads its own data.
 Say: "The same recipe on another dataset. No new app, no new script."
 **Message:** a recipe is reusable.
 
@@ -347,26 +381,27 @@ Short answers. Say "I do not know yet" when it is so.
 
 | Problem | What to do |
 |---|---|
-| An instance does not answer | Look at its terminal for a line starting `ERROR` or `Traceback`. Ctrl+C, run the same command again (the commands are in A1). A busy port: `ss -ltnp \| grep :8003` shows the process; `kill <PID>` (**not run**). Or pick another port. |
-| The first opening is slow | Wait for it. Talk about "Why this app" meanwhile. A second instance already open (section A3) is the fall-back. |
-| The audit walk fails | Say what happened. Show instance 2 (simple exploration), the exploration filter (B4), and the **export you made on Sunday** (zip and README, section A3). |
+| An instance does not answer | Look at its terminal for a line starting `ERROR` or `Traceback`. Ctrl+C, run the same command again (the commands are in Table 2, "Launch shortcut"). A busy port: `ss -ltnp \| grep :8003` shows the process; `kill <PID>` (**not run**). Or pick another port. |
+| The first opening is slow | Wait for it. Talk about "Why this app" meanwhile. Another instance already open (Table 2) is the fall-back. |
+| The audit walk fails | Say what happened. Show instance 2 (simple exploration), the exploration filter (B4), and the **export you made on Sunday** (zip and README, kept on the desktop). |
 | The red id block gets in the way | Press "I have read this". |
-| A wrong state (a leftover session) | Stop the instance, move the folder (A2), start again. Sessions can also be deleted in "Session Management" ("Delete Session"). |
-| The question "Replace it / Continue" does not appear | A session of the folder already exists: the page opens at once. That is normal. |
-| After "Replace it" and an upload the page stays on "Opening the data analysis recipe ..." | Fixed on 2026-12-05 (not yet in the committed code of `dev` when this was written). If it happens: F5, choose the recipe again. |
+| A wrong state (a leftover session) | Stop the instance, remove `USER_DIRECTORY/SPARMVET-VIZ_APP` (clean state, see "Demo launch"), start again. Sessions can also be deleted in "Session Management" ("Delete Session"). |
+| The question "Replace it / Continue" does not appear | Normal in three cases: `cgmlst_hamming` has no example data (the tables wait, you upload); the template already has a session (you get the list of its sessions instead); instance 2 (the pipeline handed the data). |
+| After an upload the page stays on "Opening the data analysis recipe ..." | Fixed (commit 233e8063, on `dev`, "a recipe waiting for its files opens after the upload"). If it happens anyway: F5, choose the recipe again. |
 | You lose the thread | Go back to the message of the block (they are listed in B). |
 
-Restart commands: section A1. Clean state: section A2.
+Restart commands: Table 2 ("Launch shortcut"). Clean state: "Demo launch" (remove `USER_DIRECTORY/SPARMVET-VIZ_APP`).
 
 ---
 
 ## F. Known limits (to be worked on after this demo)
+We made the little report (the pie report, path above) for this too. You will not go into this detail now: the first problem is to make the app efficient and low overhead so it can one day be deployed; the report is a good starter for discussion. The list below stays as more detail.
+Note those limits must be revised because we have fixed small things now ! 
 
 Data
 - The id checks read one id column per table: pair tables (two isolates per row, as in cgMLST) are not checked on the second column
 - A plot of more than 1,000,000 rows only warns; heatmaps of pair tables are slow
 - Only tab-separated files can be imported (csv and Excel: convert first)
-
 Audit
 - A step is a row filter, a column drop or a removal by key; nothing else
 - A step is written at one place (a table or a plot's Result data) and removed at that place: no "all plots" shortcut
@@ -376,9 +411,10 @@ Audit
 - The export does not hold the original recipe beside the audit recipe
 
 Sessions
-- After a reload your steps are not on screen: press Restore in "Session Management"
+- After a reload your steps are not on screen: choose the template and press "Continue this session" (or "Restore" in "Session Management")
 - New main data starts a new session; the audit steps stay with the old data
 - A session saved with another app or library version cannot be reopened; sessions made before this week are refused
+- A bundle exported without the reproducibility part cannot be imported (refused in words); with it, the import makes its own session
 
 Recipes and platform
 - Recipes are written by hand in YAML; Blueprint and Test Lab are being revised and are not shown
@@ -388,10 +424,5 @@ Recipes and platform
 - No login: one user folder for one deployment
 
 
-## BAD: OVERHEAD - THE REPO IS A MESS AND ITS TOO MUCH CODE to review !!
 
-![Bad but it works](./code_sparrow.png)
-
-- Discussion at the end ... We do not spoil the whole presentation !
--  **Another round in my: "fail and improve until you succed!**"  
 -  

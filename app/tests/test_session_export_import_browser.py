@@ -20,7 +20,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _free, _notices, _show_card
-from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _load_data_analysis_recipe, _navigate_to_mlst_plot, _wait_shiny
+from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _load_data_analysis_recipe, _open_app, _wait_shiny
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 DEMO = "1_test_data_ST22_dummy"
@@ -98,18 +98,18 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
         assert back == sorted(n for n in names if not n.endswith("/")), "the imported folder is not the exported one"
         assert "imported" in [e["kind"] for e in sm.read_register(sid)["events"]]
 
-        # the demo recipe on a fresh page uses the imported session (no second register), and its Restore brings the step back
+        # the demo recipe on a fresh page: HOME lists the imported session and opens none by itself (D-1058); the page fixture clicks "Continue this session" (`auto_continue`), which is the
+        # Restore of the panel. The session holds an audit step, so it opens in Audit mode (no plot tabs there): the step is back and no second session was made.
         page.reload()
-        _load_data_analysis_recipe(page, shiny_app.url)
+        _open_app(page, shiny_app.url)
+        _choose_recipe(page, DEMO)
         page.evaluate(_RECORD_NOTICES)
+        expect(page.locator("text=Path of the data").first).to_be_visible(timeout=90_000)
+        _wait_shiny(page)
         assert [r["session_id"] for r in registers_of_recipe(sm.root, DEMO)] == [sid], "the app made a second session of the demo recipe instead of using the imported one"
-        _navigate_to_mlst_plot(page)
-        _open_session_panel(page)
-        _show_card(page, "demo", f"#session_restore_{safe}")
-        page.locator(f"#session_restore_{safe}").click()
-        _notices(page, "restore of the imported session", "Session restored", 1)
-        _free(page, "restore of the imported session")
-        expect(page.locator("#audit_nodes_tier3 .spv-audit-reason").filter(has_text=REASON)).to_have_count(1, timeout=30_000)
+        # the step is back: the restored session applied it again and said so (the right panel lists steps only for an item shown, and nothing is shown yet)
+        expect(page.locator("body")).to_contain_text("1 audit step(s) applied again", timeout=60_000)
+        expect(page.locator("body")).to_contain_text("year > 1900")
     finally:
         for r in registers_of_recipe(sm.root, DEMO) + registers_of_recipe(sm.root, OTHER):
             sm.delete_session(r["session_id"])

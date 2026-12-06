@@ -2,9 +2,9 @@
 
 # @deps
 # provides: function:import_bundle, function:read_effective_run, class:ImportResult, class:LegResult, class:BundleImportError
-# consumes: app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/cache_keys.py (engine_fingerprint), app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe, ADR-077), app/modules/session_manager.py (SessionManager), app/modules/orchestrator.py (DataOrchestrator.get_source_files — the file read is the file hashed), app/src/bootloader.py (get_imports_dir), app/modules/session_register.py (SOURCE_BUNDLE, EVENT_DATA_KEPT: S4, the source and the event of an imported bundle's data)
+# consumes: app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/cache_keys.py (engine_fingerprint), app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe, ADR-077), app/modules/session_manager.py (SessionManager), app/modules/recipe_copy.py (import_template: the session's flat copy of the bundle's recipe), app/modules/session_register.py (SOURCE_BUNDLE, EVENT_BUNDLE_IMPORTED: the source and the event of an imported bundle)
 # consumed_by: app/handlers/export_handlers.py (define_export_server — Import control in the Export panel), app/tests/test_bundle_importer.py
-# note: the import makes the register of the imported recipe on the bundle's data (SessionManager.ensure_register, S1)
+# note: the import makes a SESSION of the bundle's template on the bundle's data (SessionManager.ensure_register, D-1053); no recipe file is written
 # doc: .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/reproducible_export_design.md
 # @end_deps
 
@@ -13,13 +13,9 @@ Import a reproducibility/reimport bundle (ADR-097, #48/REPRO-IMPORT-1).
 Two-Category Law (ADR-045): Pure Python — no Shiny imports. Safe to use from tests,
 CLI scripts, and server code.
 
-File-based only (ADR-093): this writes a new recipe file into the recipes directory,
-the data files of the bundle into a folder of their own (`<app folder>/imports/<recipe id>/data/<dataset id>.<ext>`,
-found there by dataset id like production data, IMPORT-PATH-1: the recipe's own paths are not touched) and a new
-session under sessions/ — it never injects bundle content into a live
-wrangle_studio/home_state object. The imported recipe only becomes selectable after the
-app is reloaded (Bootloader resolves available_data_analysis_recipes once per process,
-ADR-094) — Import is honest about that rather than pretending to update it live.
+D-1053, D-0435: an imported bundle becomes its OWN SESSION (a folder under sessions/, made the way an upload makes one): the session holds the bundle's
+recipe as its own flat copy and the bundle's data files as its own copies. Nothing is written into the templates folder the app lists and no other folder is made.
+The session is a session of the template the bundle was made from (same id); it never injects bundle content into a live wrangle_studio/home_state object.
 
 Verification is part of import, not a separate step (design doc §4E), and is always
 non-blocking: every leg is reported match/mismatch/not_checked, a mismatch never refuses
@@ -46,7 +42,6 @@ import io
 import shutil
 import zipfile
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -55,9 +50,8 @@ import yaml
 from app.modules.cache_keys import dataset_file_hashes, engine_fingerprint
 from app.modules.data_analysis_recipe_validator import engine_load_problems
 from app.modules.error_notice import notice
-from app.modules.orchestrator import IMPORT_DATA_FOLDER, DataOrchestrator
 from app.modules.session_manager import SessionImportLimits, SessionImportRefused, SessionManager, check_zip_limits
-from app.modules.session_register import EVENT_BUNDLE_IMPORTED, EVENT_DATA_KEPT, SOURCE_BUNDLE
+from app.modules.session_register import EVENT_BUNDLE_IMPORTED, SOURCE_BUNDLE
 
 
 class BundleImportError(ValueError):
@@ -74,11 +68,12 @@ class LegResult:
 
 @dataclass
 class ImportResult:
-    recipe_id: str
-    imported_recipe_path: Path
+    recipe_id: str                  # the id of the template the bundle was made from: the session is a session of that template (D-1053)
     session_id: str
     legs: dict[str, LegResult]
-    problems: list[str] = field(default_factory=list)    # what could not be checked because of an error, in plain words (D-0050)
+    problems: list[str] = field(default_factory=list)
+    created: bool = True            # False when a session of this very recipe copy on these very files already existed: it is used, none is made
+    template_listed: bool = False   # whether a template with this id is in this deployment's list    # what could not be checked because of an error, in plain words (D-0050)
 
 
 def _find_in_zip(names: list[str], suffix: str) -> str | None:
@@ -114,6 +109,19 @@ def _recipe_names_a_data_file(recipe: Any) -> bool:
             tables.extend(block.values())
     tables.append(recipe.get("metadata_schema"))
     return any(isinstance(t, dict) and isinstance(t.get("source"), dict) and "path" in t["source"] for t in tables)
+
+
+def _tables_of(recipe: Any) -> set[str]:
+    """The table ids a recipe names (its data tables, its additional tables and the metadata): the files of the bundle that it reads."""
+    tables: set[str] = set()
+    if isinstance(recipe, dict):
+        for key in ("data_schemas", "additional_datasets_schemas"):
+            block = recipe.get(key)
+            if isinstance(block, dict):
+                tables.update(block)
+        if recipe.get("metadata_schema"):
+            tables.add("metadata_schema")
+    return tables
 
 
 def _data_detail(read: set[str], named: set[str], carried: set[str]) -> str:
@@ -279,11 +287,9 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
         )
         if not recipe_name:
             raise BundleImportError(
-                "This bundle has no reproducibility recipe "
-                "(data_analysis_recipes_reproducibility/) — it was exported without "
-                "'Also include a reproducibility/reimport bundle' checked. There is "
-                "nothing here that can be re-run; use effective_run.yaml to verify "
-                "instead (see Understanding Your Export)."
+                "This bundle has no reproducibility recipe and no data (it was exported without the Reproducibility box ticked), so a session cannot be made from it and nothing was "
+                "imported. Export again with 'Also include a reproducibility/reimport bundle' ticked and import that bundle; effective_run.yaml of this bundle can still be used "
+                "to verify a result by hand (see Understanding Your Export)."
             )
         frozen_recipe = yaml.safe_load(zf.read(recipe_name).decode())
         original_recipe_id = Path(recipe_name).stem
@@ -306,89 +312,69 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
             data_names[ds_id] = n
         if not data_names:
             raise BundleImportError(
-                "This bundle's data_reproducibility/ folder is empty or missing — the "
-                "recipe copy exists but there is no data to run it against."
+                "This bundle's data_reproducibility/ folder is empty or missing: the recipe copy exists but there is no data, so a session cannot be made and nothing was "
+                "imported. Export again with the Reproducibility box ticked."
             )
 
-        recipes_dir = Path(bootloader.data_analysis_recipes_dir)
-        imports_dir = Path(bootloader.get_imports_dir())
-        # WHY the counter: two imports of one bundle in the same second must not share an id, a folder or a file.
-        now = datetime.now(timezone.utc)
-        base_id = f"{original_recipe_id}_imported_{now.strftime('%Y%m%dT%H%M%S')}"
-        imported_id, counter = base_id, 2
-        while (imports_dir / imported_id).exists() or (recipes_dir / f"{imported_id}.yaml").exists():
-            imported_id, counter = f"{base_id}_{counter}", counter + 1
+        data_bytes = {ds_id: zf.read(zname) for ds_id, zname in data_names.items()}
 
-        dest_data_dir = imports_dir / imported_id / IMPORT_DATA_FOLDER
-        dest_data_dir.mkdir(parents=True)
-        dest_recipe_path = recipes_dir / f"{imported_id}.yaml"
-        carried: set[str] = set()
-        for ds_id, zname in data_names.items():
-            (dest_data_dir / Path(zname).name).write_bytes(zf.read(zname))
-            carried.add(ds_id)
+    # W8 (D-0961, D-0962): a bundle made with other software is refused like a session zip; nothing is written
+    recorded = dict(effective_run.get("software_versions") or {})
+    exported = effective_run.get("session") if isinstance(effective_run.get("session"), dict) else {}
+    if exported.get("versions"):
+        recorded = dict(exported["versions"])
+    from app.modules.session_manager import session_version_refusal
+    refusal = session_version_refusal({"label": f"bundle of {original_recipe_id}", "versions": recorded}, None, "imported")
+    if refusal:
+        raise BundleImportError(refusal)
 
+    sm = SessionManager(Path(bootloader.get_location("user_data")))
+    if not sm.writable:
+        raise BundleImportError(f"The bundle was not imported and nothing was written. {sm.not_writable_text()}")
+
+    # D-1053, D-0435: the bundle becomes its OWN SESSION. Nothing is written into the templates folder the app lists, and no folder of imports is made:
+    # the data goes through a scratch folder into the session's own folder (`ensure_register`, the same way as an upload), and the scratch folder is removed.
+    from app.modules.recipe_copy import import_template
+    scratch = sm.new_intake_dir()
+    scratch.mkdir(parents=True)
     try:
-        # The recipe is written as the bundle carried it, only its id follows the file name (ADR-092). Its data paths
-        # are not touched: the data is found by dataset id in the folder of this import (DataOrchestrator).
-        frozen_recipe["id"] = imported_id
-        dest_recipe_path.write_text(
-            yaml.safe_dump(frozen_recipe, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
-
-        # Validate before trusting ConfigManager with it: ConfigManager.load() calls
-        # sys.exit(1) on a contradictory recipe (ADR-077) — fine at app startup, fatal if it
-        # reached a running Shiny process from Import's own call. engine_load_problems()
-        # is this project's own established safe wrapper (ADR-094's HOME load gate uses the
-        # same pattern) — it intercepts SystemExit and returns problems instead of exiting.
-        problems = engine_load_problems(dest_recipe_path)
+        frozen_recipe["id"] = original_recipe_id
+        recipe_file = scratch / f"{original_recipe_id}.yaml"
+        recipe_file.write_text(yaml.safe_dump(frozen_recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        # ConfigManager exits the process on a contradictory recipe (ADR-077): the safe probe turns that into problems (the way HOME's gate does)
+        problems = engine_load_problems(recipe_file)
         if problems:
             raise BundleImportError(
                 "The reproducibility recipe inside this bundle could not be loaded: "
                 + "; ".join(str(p) for p in problems)
             )
-    except BaseException:
-        # A refused import leaves nothing behind: no data folder, no recipe file.
-        shutil.rmtree(imports_dir / imported_id, ignore_errors=True)
-        dest_recipe_path.unlink(missing_ok=True)
-        raise
-
-    sm = SessionManager(Path(bootloader.get_location("user_data")))
-    if not sm.writable:
-        # PROVISIONAL wording: the import must not report a session record that was never stored.
-        shutil.rmtree(imports_dir / imported_id, ignore_errors=True)
-        dest_recipe_path.unlink(missing_ok=True)
-        raise BundleImportError(
-            f"The bundle was not imported and nothing was written. {sm.not_writable_text()}")
-    local_recipe_sha256_this = sm.compute_data_analysis_recipe_sha256(dest_recipe_path)
-    # The files the engine will read for this recipe, found by the one function that also reads them: the hash,
-    # the session key and the stored keys of the imported run cover exactly these.
-    orchestrator = DataOrchestrator(
-        recipes_dir, imports_dir=imports_dir,
-    )
-    source_files = orchestrator.get_source_files(imported_id)
-    named = set(orchestrator.dataset_schemas(imported_id))
-    data_batch_hash = sm.compute_data_batch_hash(source_files)
-    file_hashes = dataset_file_hashes(source_files)
-    try:
-        # W2 (D-0975): the recipe of the bundle, written as a template, is imported into the new session as its own flat copy (the same import as a template of the list)
-        from app.modules.recipe_copy import import_template
-        register = sm.ensure_register(
-            imported_id, {k: {"path": str(v), "sha256": file_hashes[k]} for k, v in source_files.items()}, copy=import_template(dest_recipe_path, imported_id), source=SOURCE_BUNDLE)
-        if sm.created_register:
-            # S4: the data of an import is kept by the app, in the folder of this import (it is written there at import); the register says so (W4a: not copied into the session folder; W5 decides)
-            sm.add_event(register["session_id"], EVENT_DATA_KEPT, place=f"imports folder: {imported_id}",
-                         detail=f"{len(source_files)} data file(s) carried by the bundle are kept in the folder of this import ({imported_id}); the user's own files were not touched")
-            # S10: the bundle says which session it was made from; the new register keeps that as an event (the register itself is new: it is another session, never the exporter's)
-            exported = effective_run.get("session") if isinstance(effective_run, dict) else None
-            if isinstance(exported, dict) and exported.get("session_id"):
+        flat = import_template(recipe_file, original_recipe_id)
+        named = _tables_of(frozen_recipe)
+        carried = set(data_bytes)
+        source_files: dict[str, Path] = {}
+        data_dir = scratch / "data"
+        data_dir.mkdir()
+        for ds_id, content in data_bytes.items():
+            path = data_dir / data_names[ds_id].rsplit("/", 1)[-1]
+            path.write_bytes(content)
+            if ds_id in named:
+                source_files[ds_id] = path
+        file_hashes = dataset_file_hashes(source_files)
+        data_batch_hash = sm.compute_data_batch_hash(source_files)
+        intake = {t: {"sha256": file_hashes[t], "original_name": p.name, "source": SOURCE_BUNDLE, "original_path": None, "path": str(p)} for t, p in source_files.items()}
+        try:
+            register = sm.ensure_register(original_recipe_id, {k: {"path": str(v), "sha256": file_hashes[k]} for k, v in source_files.items()}, copy=flat, source=SOURCE_BUNDLE, intake=intake)
+        except OSError as exc:
+            raise BundleImportError(f"The bundle was not imported: its session could not be written ({exc}). Nothing was imported.") from exc
+        created = bool(sm.created_register)
+        if created:
+            # S10: the bundle says which session it was made from; the new register keeps that as an event (it is another session, never the exporter's)
+            if exported.get("session_id"):
                 sm.add_event(register["session_id"], EVENT_BUNDLE_IMPORTED, exported_session_id=exported.get("session_id"), exported_audit_id=exported.get("audit_id"),
                              exported_metadata_version=exported.get("metadata_version"), exported_events=len(exported.get("events") or []),
                              detail=f"imported from a bundle made from session {exported.get('session_id')} (audit {exported.get('audit_id') or 'none'}, metadata {exported.get('metadata_version') or 'none'})")
-    except BaseException:
-        shutil.rmtree(imports_dir / imported_id, ignore_errors=True)
-        dest_recipe_path.unlink(missing_ok=True)
-        raise
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
     session_id = register["session_id"]
 
     # Recipe leg: only meaningful against the ORIGINAL recipe (not the frozen copy we
@@ -416,9 +402,10 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
                    _data_detail(set(source_files), named, carried), recipe_problem)
 
     return ImportResult(
-        recipe_id=imported_id,
-        imported_recipe_path=dest_recipe_path,
+        recipe_id=original_recipe_id,
         session_id=session_id,
         legs=legs,
         problems=[recipe_problem] if recipe_problem else [],
+        created=created,
+        template_listed=original_recipe_id in (bootloader.available_data_analysis_recipes or {}),
     )

@@ -20,11 +20,11 @@ from app.modules.orchestrator import DataOrchestrator
 from app.modules.cache_keys import load_data_analysis_recipe
 from ingestion.ingestor import ingest_file
 from app.tests.example_data_templates import has_example_data
+from app.tests.fresh_user_data import with_fresh_user_data
 from utils.example_data import example_data_file_of, read_example_data
 from utils.errors import IngestionError
 
 REPO = Path(__file__).resolve().parents[2]
-LOCAL_DEPLOYMENT = REPO / "testing" / "deployments" / "local.yaml"
 RECIPES_DIR = REPO / "testing" / "recipes"
 SHIPPED = [p for p in find_data_analysis_recipes(RECIPES_DIR) if has_example_data(p)]      # a template without example data names no data to read (D-1022)
 DEMO = "1_test_data_ST22_dummy"
@@ -33,12 +33,12 @@ DEMO = "1_test_data_ST22_dummy"
 
 
 @pytest.fixture(scope="module")
-def local():
+def local(tmp_path_factory):
     """The Bootloader on the local development deployment, started from the repository root, and an orchestrator built as server.py builds it."""
     mp = pytest.MonkeyPatch()
     for var in ("SPARMVET_APP_FEATURES", "SPARMVET_DATA_ANALYSIS_RECIPE"):
         mp.delenv(var, raising=False)
-    mp.setenv("SPARMVET_DEPLOYMENT", str(LOCAL_DEPLOYMENT))
+    mp.setenv("SPARMVET_DEPLOYMENT", with_fresh_user_data("testing/deployments/local.yaml", tmp_path_factory.mktemp("deployment")))
     mp.chdir(REPO)
     from app.src.bootloader import Bootloader
 

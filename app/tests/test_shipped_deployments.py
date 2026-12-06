@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from app.src.bootloader import Bootloader
+from app.tests.fresh_user_data import with_fresh_user_data
 
 REPO = Path(__file__).resolve().parents[2]
 # Tested by its own file: it names no default recipe and its user directory is not in a fresh clone (test_demo_deployment_file.py).
@@ -33,8 +34,9 @@ def test_deployment_files_were_found():
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: f"{p.parent.name}/{p.name}")
-def test_shipped_deployment_starts_with_no_other_setting(path, monkeypatch):
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(path))
+def test_shipped_deployment_starts_with_no_other_setting(path, monkeypatch, tmp_path):
+    # a copy with a fresh user_data: the shipped files save into USER_DIRECTORY/, which a test must never write to
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", with_fresh_user_data(str(path.relative_to(REPO)), tmp_path))
     if "default_app_features" not in yaml.safe_load(path.read_text()):
         # a deployment made for several app features (pipeline_test): name one, as a launch would
         monkeypatch.setenv("SPARMVET_APP_FEATURES", "pipeline-static")

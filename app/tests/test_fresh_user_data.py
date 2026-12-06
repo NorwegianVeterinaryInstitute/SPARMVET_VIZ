@@ -70,3 +70,37 @@ def test_the_gallery_file_builds_its_deployment_from_the_helper_copy():
     source = (REPO / "app" / "tests" / "test_shiny_gallery_left_out.py").read_text()
     assert 'with_fresh_user_data("testing/deployments/local.yaml"' in source
     assert "SPARMVET_DEPLOYMENT=str(dep_file)" in source and "dep_file.write_text(deployment)" in source
+
+
+STRICT_FILES = ["test_shipped_deployments", "test_deployment_branding", "test_agent_adapter_at_startup", "test_recipe_default_data"]
+
+
+def _deployment_values(name):
+    """Every expression given to SPARMVET_DEPLOYMENT in the module: `SPARMVET_DEPLOYMENT=x` or `setenv("SPARMVET_DEPLOYMENT", x)`."""
+    import ast
+    tree = ast.parse((REPO / "app" / "tests" / f"{name}.py").read_text())
+    values = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call):
+            values += [kw.value for kw in n.keywords if kw.arg == "SPARMVET_DEPLOYMENT"]
+            if len(n.args) == 2 and isinstance(n.args[0], ast.Constant) and n.args[0].value == "SPARMVET_DEPLOYMENT":
+                values.append(n.args[1])
+    return values
+
+
+@pytest.mark.parametrize("name", STRICT_FILES)
+def test_a_headless_file_that_boots_a_shipped_deployment_hands_over_a_fresh_copy(name):
+    """The shipped files save into USER_DIRECTORY/ (Eve's own folder): a Bootloader started on one as it is creates and sweeps folders there."""
+    import ast
+    values = _deployment_values(name)
+    assert values, f"{name} no longer sets SPARMVET_DEPLOYMENT: the guard does not look at anything"
+    for v in values:
+        assert isinstance(v, ast.Call) and getattr(v.func, "id", "") == "with_fresh_user_data", ast.unparse(v)
+
+
+def test_the_names_pass_file_never_hands_a_shipped_deployment_over_as_it_is():
+    import ast
+    values = _deployment_values("test_names_pass")
+    assert values
+    for v in values:   # a copy of the helper, or a deployment the test wrote itself; never a path under testing/deployments handed over as it is
+        assert (isinstance(v, ast.Call) and getattr(v.func, "id", "") == "with_fresh_user_data") or "testing/deployments" not in ast.unparse(v), ast.unparse(v)

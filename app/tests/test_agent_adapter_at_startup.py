@@ -11,6 +11,7 @@ import sys
 import textwrap
 from pathlib import Path
 
+from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.subprocess_env import app_env
 
 REPO = Path(__file__).resolve().parents[2]
@@ -33,16 +34,16 @@ CHILD = textwrap.dedent("""
 """)
 
 
-def _run(app_features):
-    env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=LOCAL)
+def _run(app_features, tmp_path):
+    env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=with_fresh_user_data(LOCAL, tmp_path))
     out = subprocess.run([sys.executable, "-c", CHILD], cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-1500:]
     return [line for line in out.stdout.splitlines() if line.startswith("AFTER_IMPORT")][-1]
 
 
-def test_developer_builds_the_adapter_once_when_the_app_is_imported():
-    assert _run("developer") == "AFTER_IMPORT ['claude_cli'] AFTER_USE ['claude_cli']"
+def test_developer_builds_the_adapter_once_when_the_app_is_imported(tmp_path):
+    assert _run("developer", tmp_path) == "AFTER_IMPORT ['claude_cli'] AFTER_USE ['claude_cli']"
 
 
-def test_an_app_features_without_the_agent_builds_none():
-    assert _run("standalone") == "AFTER_IMPORT [] AFTER_USE []"
+def test_an_app_features_without_the_agent_builds_none(tmp_path):
+    assert _run("standalone", tmp_path) == "AFTER_IMPORT [] AFTER_USE []"

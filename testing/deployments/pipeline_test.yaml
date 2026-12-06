@@ -29,7 +29,7 @@ locations:
 
   # Standard locations — same as local dev
   data_analysis_recipes: "testing/recipes/"
-  user_data: "tmp/pipeline_test/user/"
+  user_data: "USER_DIRECTORY/"
   gallery: "assets/gallery_data/"
 
 runtime:

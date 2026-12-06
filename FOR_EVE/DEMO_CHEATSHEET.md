@@ -117,7 +117,7 @@ URL for each: `http://127.0.0.1:<port>/`.
 > Please Camilla and other - ensure I do not forget to show anything - interrupt and ask questions!
 
 
-#TODO : review timeline according to my walk ... 
+@eve : review timeline according to my walk ... 
 | Minutes | Block |
 |---|---|
 | 0:00 to 1:00 | B0 Why this app |
@@ -145,6 +145,7 @@ URL for each: `http://127.0.0.1:<port>/`.
       - [ ] Show lineage map and simple audit
       - [ ] **Show import of new data (the large dataset)**: the 2 files of `USER_DIRECTORY/demo_data/converted/large/`; the app asks "This starts a new session" (other main data); the close pairs are red
       - [ ] Choose the template again: the list of its sessions ("Continue this session" / "Start a new session with data I choose"); nothing loads by itself
+      - [ ] Show eg in cgMLST that one sample has missing data and has effect of having cgMLST distance <7 ... this sample should be removed - we can not trus it -> example for audit 19098487_3_Stre_fasta
   - [ ] Show rebuild when using more complex recipe `1_test_data_ST22_dummy`.
     - [ ] Show how it goes ... navigation groups ... plots
     - [ ] Show audit step

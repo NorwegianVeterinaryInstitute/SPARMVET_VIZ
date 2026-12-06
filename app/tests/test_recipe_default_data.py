@@ -19,13 +19,14 @@ from app.modules.data_analysis_recipe_validator import find_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.cache_keys import load_data_analysis_recipe
 from ingestion.ingestor import ingest_file
+from app.tests.example_data_templates import has_example_data
 from utils.example_data import example_data_file_of, read_example_data
 from utils.errors import IngestionError
 
 REPO = Path(__file__).resolve().parents[2]
 LOCAL_DEPLOYMENT = REPO / "testing" / "deployments" / "local.yaml"
 RECIPES_DIR = REPO / "testing" / "recipes"
-SHIPPED = find_data_analysis_recipes(RECIPES_DIR)
+SHIPPED = [p for p in find_data_analysis_recipes(RECIPES_DIR) if has_example_data(p)]      # a template without example data names no data to read (D-1022)
 DEMO = "1_test_data_ST22_dummy"
 # Recipes that are broken on purpose are not in this folder (the retest recipes have their own folder and tests,
 # test_retest_data_analysis_recipes.py); a shipped recipe that the load gate rejects fails the per-recipe test below, with the gate's reason.

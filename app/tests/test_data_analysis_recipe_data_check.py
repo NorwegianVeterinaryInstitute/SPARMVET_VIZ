@@ -10,6 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_analysis_reci
 from pathlib import Path
 from textwrap import dedent
 
+from app.tests.example_data_templates import has_example_data
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_ANALYSIS_RECIPES_DIR = ROOT / "testing" / "recipes"
 
 
-@pytest.mark.parametrize("path", find_data_analysis_recipes(DATA_ANALYSIS_RECIPES_DIR), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [p for p in find_data_analysis_recipes(DATA_ANALYSIS_RECIPES_DIR) if has_example_data(p)], ids=lambda p: p.name)      # no example data, no data to check (D-1022)
 def test_shipped_data_analysis_recipes_declare_only_columns_their_datasets_have(path):
     problems = validate_data_analysis_recipe_data(path)
     assert problems == [], "\n".join(str(p) for p in problems)

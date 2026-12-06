@@ -54,8 +54,9 @@ def _golden():
 
 
 def template_ids(folder: Path) -> list[str]:
-    from utils.example_data import is_example_data_file
-    return sorted(p.stem for p in folder.glob("*.yaml") if not is_example_data_file(p))
+    from utils.example_data import example_data_file_of, is_example_data_file
+    # a template with no example-data file names no data: there are no rows and no data keys to record (D-1022)
+    return sorted(p.stem for p in folder.glob("*.yaml") if not is_example_data_file(p) and example_data_file_of(p).is_file())
 
 
 def joins_of(raw: dict) -> dict:

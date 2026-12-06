@@ -241,5 +241,9 @@ Tick when it has been SHOWN. Interrupt if something is missed. Detail of each bl
 - No login; one user folder per deployment
 - The lineage view does not follow some joins (anti, right, full, cross); it says so
 - Not proven on Galaxy; no statistics, maps or trees
+- Hosted free plan: session storage is lost on restart or redeploy; a config error can stop the app for all users (not yet fixed)
+- A hosted copy is public, and its data and memory limits on the free plan are not verified
+- Deployment needs extra files (a requirements file and an entry file) and one setting naming the deployment
+- Deployment limits and how to deploy: CONNECT_CLOUD_DEPLOY.md
 
 More detail (all blocks, questions, problems, all limits): `FOR_EVE/DEMO_DETAILS.md`.

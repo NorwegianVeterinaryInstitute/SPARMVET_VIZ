@@ -34,10 +34,10 @@ def open_plot(page: Page, plot_id: str, timeout: int = 60_000) -> None:
     wait_shiny(page, timeout)
 
 
-def set_mode(page: Page, mode: str) -> None:
+def set_mode(page: Page, mode: str, wait_timeout: int = 10_000) -> None:
     """Switch the HOME mode and wait for the SERVER to have taken it (the caption under the control changes with the mode). The click can land before the control is ready, or be undone by a redraw
     of the mode row (found in the first test of several files, always under load): so wait for the control, click, and when the state did not change, click once more; then say plainly if it still did not."""
-    wait_shiny(page)       # after a switch of user space the page is still drawing HOME again: a click made then can land on the old control
+    wait_shiny(page, wait_timeout)       # after a switch of user space the page is still drawing HOME again: a click made then can land on the old control
     radio = page.locator(f"#home_mode input[value={mode}]")
     expect(radio).to_be_attached(timeout=30_000)
     caption = page.locator("#mode_caption_ui")
@@ -51,11 +51,11 @@ def set_mode(page: Page, mode: str) -> None:
                 page.locator(f"#home_mode label:has(input[value={mode}])").first.click()       # the visible label: another way in when the input click was undone
         except Exception as exc:        # Playwright: "Clicking the checkbox did not change its state" (the mode row was drawn again under the click)
             last_error = exc
-        wait_shiny(page)
+        wait_shiny(page, wait_timeout)
         if radio.is_checked():
             break
         page.wait_for_timeout(1500 * (attempt + 1))        # the mode row is still being drawn again (entering or leaving Audit mode draws a lot): wait, then try again
-        wait_shiny(page)
+        wait_shiny(page, wait_timeout)
     else:
         raise AssertionError(f"The mode control did not change to {mode!r} after four clicks (last error: {last_error})")
     if was and caption.count():
@@ -63,7 +63,7 @@ def set_mode(page: Page, mode: str) -> None:
             page.wait_for_function("(was) => { const c = document.querySelector('#mode_caption_ui'); return !c || c.innerText !== was; }", arg=was, timeout=20_000)
         except Exception:
             pass       # the caption may be the same in both modes in some setups; the checked control below is the assertion
-    wait_shiny(page)
+    wait_shiny(page, wait_timeout)
     expect(radio).to_be_checked()
 
 

@@ -167,7 +167,7 @@ URL for each: `http://127.0.0.1:<port>/`.
 - **The red block "Check the ids before you use these results."** It appears for the ST22 demo recipe. It is deliberate: the demo data lack 4 ResFinder entities and 1 PlasmidFinder entity. The app tells, it does not decide. Press "I have read this" (then it shrinks to "Id warnings read on <date>. Show again").
 - **All instances save into `USER_DIRECTORY/SPARMVET-VIZ_APP/`** (the three deployment files say `user_data: "USER_DIRECTORY/"`), so they share their sessions. The same recipe on the same data reopens the same session. When a template has sessions, choosing it shows their list and loads nothing by itself.
 - The first opening of a recipe builds all its tables and draws every plot once. Wait for it before you say anything (about 20 to 60 seconds in the check; the progress line "tables 12 of 24, plots 5 of 17" is the design, **not checked**).
-- **Replace it, then upload (fixed 2026-12-05, tested in a scratch run, not yet in the test suite).** After "Replace it" the Data Import list offers every table of the recipe, and the recipe opens when you press Validate & Apply.
+- **Replace it, then upload (fixed, commit 233e8063, on `dev`).** After "Replace it" the Data Import list offers every table of the recipe, and the recipe opens when you press Validate & Apply.
 
 --> 
 
@@ -279,7 +279,7 @@ Say: "A session is a folder: the recipe copy, the data copies, your steps. Nothi
 2. Open the zip (`YYYYMMDD_HHMMSS_<name>_results.zip`). Say what is inside (seen on 2026-12-04): `plots/` (one picture each), `<table>/T1_data.tsv` and, where your step changed the table, `T1_data_audited.tsv`; `audit_steps.yaml` (your step with its reason and "user_verified"); `audit_recipe/1_test_data_ST22_dummy_audit.yaml` (the recipe with your step written in); `audit_log.md` and `audit_log.jsonl`; `id_log.yaml`; `effective_run.yaml`; `README.txt`; `report.qmd` and `report.html`.
 3. Open `README.txt`: it records the software versions (app, python, polars, plotnine), the git commit and the recipe copy the figures ran on. Say: "Same data, same recipe, same versions: the same result."
 
-4. Re-import: the Export / Import panel can import a bundle made with "Also include a reproducibility/reimport bundle". That a re-imported bundle gets its own session is only true after the import fix (branch `task/bundle-import-session`) is merged; until then show the zip and the README only.
+4. Re-import: the Export / Import panel can import a bundle made with "Also include a reproducibility/reimport bundle". A re-imported bundle (exported with the reproducibility part ticked) becomes its own session, listed in Session Management, with the message "Imported as a session of '<recipe>': see Session Management" (and " or choose the template to continue it." when the template is in the deployment). A bundle exported without the reproducibility part is refused with a plain sentence ("This bundle has no reproducibility recipe and no data ..."); it is never turned into a template.
 
 **Message:** the export holds the result and what you changed and why. Exploration is never exported.
 
@@ -335,7 +335,7 @@ Say: "The pipeline user never uploads anything."
 
 Safe way to show it live (checked on a scratch copy of the recipes folder, same flow):
 1. In `testing/recipes/1_test_data_ST22_dummy.yaml` change `version: '1.8'` to `version: '1.9'`.
-2. F5, choose the template. The notice comes first, before the list of sessions.
+2. F5, choose the template: the list marks the older session; press "Continue this session"; the notice comes first, after that.
 3. An amber notice: "The template 'ST22 Dummy Dataset' has changed since this session took its copy (the template file was last changed on <date>). Parts that differ: the recipe's info (info). This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. 'Start a new session on the new template' leaves this session as it is (it stays in the session list and can be restored) and starts a new session without audit steps and without data: you choose its data." Buttons "Keep my copy" and "Start a new session on the new template".
 4. "Keep my copy" continues the old session. "Start a new session" keeps the old session in the list; it asks first and names what the old session holds.
 5. Afterwards: `git checkout testing/recipes/1_test_data_ST22_dummy.yaml`.
@@ -415,6 +415,7 @@ Sessions
 - After a reload your steps are not on screen: choose the template and press "Continue this session" (or "Restore" in "Session Management")
 - New main data starts a new session; the audit steps stay with the old data
 - A session saved with another app or library version cannot be reopened; sessions made before this week are refused
+- A bundle exported without the reproducibility part cannot be imported (refused in words); with it, the import makes its own session
 
 Recipes and platform
 - Recipes are written by hand in YAML; Blueprint and Test Lab are being revised and are not shown

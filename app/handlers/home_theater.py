@@ -79,6 +79,7 @@ from app.modules.source_view import BAND_LINE, source_name
 from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, plot_area_title, table_shown_lines
 from app.modules.lineage_view import line_text
 from app.handlers.id_warning_handlers import define_server as define_id_warning_server
+from app.handlers.result_lines_handlers import define_result_lines_server
 from app.handlers.opening_handlers import define_server as define_opening_server, opening_cover_text, opening_waits
 from utils.missing_values import column_missing_words
 from utils.pipeline_error import capture_entry
@@ -241,6 +242,7 @@ def define_server(input, output, session, *,
 
     from app.modules.notification_utils import make_notifier
     _notify = make_notifier(notification_log)
+    _notify_data_changed = make_notifier(notification_log, "data_import", "changed")      # a consequence of a Data Import (or of a change outside the app): a part of that panel's result
 
     # How many tables were built and returned without being stored since the app started (inputs changed during the build). A table
     # returned and not stored has no file that carries a key for it, so the filter form cannot tell its rows from another table's
@@ -2180,7 +2182,7 @@ def define_server(input, output, session, *,
                 except Exception:
                     view_dbh = None
                 with reactive.isolate():
-                    _notify("⚠️ " + notice_after_data_change(view_dbh, new_dbh), type="warning", duration=12)
+                    _notify_data_changed("⚠️ " + notice_after_data_change(view_dbh, new_dbh), type="warning", duration=12)
             # The session of this recipe on this main data (S1, M727): found, or made; the folder is named by a stable id, never by a key made of hashes. Other main data is another session.
             # A change of the recipe hash or of the metadata file is recorded in the register; nothing else of it changes.
             new_session_id, register = "", None
@@ -3353,6 +3355,10 @@ def define_server(input, output, session, *,
             id_run_state=id_run_state,
             home_state=home_state,
         )
+    # The result lines of the panels (idle -> action -> ONE result -> idle): one effect removes them when the recipe or the mode changes, and raises `areas_epoch` for the result areas
+    # that stay on the page (`app/modules/result_lines.py`)
+    result_areas_epoch = reactive.Value(0)
+    define_result_lines_server(input, output, session, bootloader=bootloader, safe_input=safe_input, home_state=home_state, areas_epoch=result_areas_epoch)
     define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, id_run_state=id_run_state, recipe_open=lambda: bool(active_cfg().raw_config))
 
     # ── Export pipeline (system_tools_ui + bundle + audit reports) ────────────
@@ -3369,6 +3375,7 @@ def define_server(input, output, session, *,
         home_state=home_state,
         safe_input=safe_input,
         notification_log=notification_log,
+        areas_epoch=result_areas_epoch,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
         audited_plot_table=_audited_t3_lf,
@@ -3413,6 +3420,7 @@ def define_server(input, output, session, *,
         session_manager=session_manager,
         update_report=metadata_update_report,
         recipe_run_version=recipe_run_version,
+        areas_epoch=result_areas_epoch,
     )
 
 

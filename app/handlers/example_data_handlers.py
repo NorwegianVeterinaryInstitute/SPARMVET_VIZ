@@ -58,7 +58,7 @@ def notice_ui(recipe_id: str, example, can_replace: bool):
 
 
 def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, recipe_run_version, notification_log=None):
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "session")
     _handled = {"at": None}
 
     def _recipe_id():

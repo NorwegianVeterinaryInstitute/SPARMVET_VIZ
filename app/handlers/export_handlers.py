@@ -718,6 +718,7 @@ def define_export_server(input, output, session, *,
                          screen_view,
                          home_state, safe_input,
                          notification_log=None,
+                         areas_epoch=None,
                          session_processing_issues=None,
                          view_keys=None,
                          audited_plot_table=None,
@@ -745,7 +746,7 @@ def define_export_server(input, output, session, *,
     """
     from app.modules.notification_utils import make_notifier
     from app.modules.session_manager import SessionManager
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "export")
 
     # D-0288, D-0291, D-0296: the Export fields belong to the loaded recipe and its session (recipe plus data batch). They are
     # remembered here while the app runs, one set per session key, in memory only: nothing is written to disk, and a session
@@ -898,6 +899,8 @@ def define_export_server(input, output, session, *,
                     "export_bundle_download",
                     "💾 Export Bundle",
                     class_="btn-success btn-sm w-100 mt-1",
+                    # the start of an export is a new action of the panel: the result of the one before goes (result lines of the panels)
+                    onclick="Shiny.setInputValue('export_started', Date.now(), {priority: 'event'});",
                 ),
                 class_="mb-2 px-2",
                 style="font-size:0.8em;",
@@ -1002,8 +1005,22 @@ def define_export_server(input, output, session, *,
     # ── REPRO-IMPORT-1 (#48, ADR-097): import + per-leg verification ────────────
     _import_bundle_state = reactive.Value(None)   # ("error", str) | ("ok", ImportResult) | None
 
+    # Result lines of the panels (`app/modules/result_lines.py`): the report of an import belongs to the recipe, the mode and the session it was made in, and to the action
+    # before the next one: a change of those, or the start of an export, takes it away.
+    @reactive.Effect
+    def _forget_the_import_report():
+        if areas_epoch is not None:
+            areas_epoch.get()
+        _import_bundle_state.set(None)
+
+    @reactive.Effect
+    @reactive.event(lambda: safe_input(input, "export_started", None), ignore_none=True)
+    def _forget_the_import_report_at_an_export():
+        _import_bundle_state.set(None)
+
     @reactive.Effect
     @reactive.event(input.import_bundle_upload)
+    @_notify.as_one_result
     def _handle_import_bundle_upload():
         file_info = input.import_bundle_upload()
         if not file_info:

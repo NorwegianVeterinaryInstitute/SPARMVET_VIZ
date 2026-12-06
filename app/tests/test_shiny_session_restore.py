@@ -72,8 +72,10 @@ _RECORD_NOTICES = """() => {
   if (window.__seenNotices) return;
   window.__seenNotices = [];
   const note = (node) => {
-    if (node.nodeType === 1 && node.classList && node.classList.contains('shiny-notification')) {
-      setTimeout(() => window.__seenNotices.push(node.textContent), 0);   // the text is filled in after the node is added
+    // One entry for each time a notice is SHOWN. The text of a notice is put into its `.shiny-notification-content-text`; a panel's result line has a fixed id, so a new result
+    // REPLACES the text inside the notice that is already there (no new notification node is added): the entry is made when that text node is added.
+    if (node.nodeType === 1 && node.classList && node.classList.contains('shiny-notification-content-text')) {
+      window.__seenNotices.push(node.textContent);
     }
   };
   new MutationObserver((records) => records.forEach(r => r.addedNodes.forEach(note)))

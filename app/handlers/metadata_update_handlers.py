@@ -40,7 +40,7 @@ def define_metadata_update_server(input, output, session, *, home_state, session
     `tables_dir` is the folder of the original's stored tables, `trial_root` the trial folder (`audit_trial`); `save_session(state)` writes the session and returns a warning or None;
     `update_report` a reactive value shared with the Data Import panel; `place_name(place)` the name of a place as the lineage writes it; `condition_of(node)` the step in words."""
     from app.modules.notification_utils import make_notifier
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "data_import", "steps")
     _told = {"key": None}      # a run that could not be made is told once for the same session, metadata and steps
 
     def _version_of(session_id: str) -> str | None:
@@ -107,5 +107,5 @@ def define_metadata_update_server(input, output, session, *, home_state, session
             previous = update_report.get() if update_report is not None else None
             if update_report is not None:
                 base = previous if (previous and previous.get("sha256") == sha and previous.get("recipe") == recipe_id()) else {"recipe": recipe_id(), "sha256": sha, "file": None, "warnings": []}
-                update_report.set({**base, "version": version, "step_lines": lines, "set_aside": len(result.set_aside)})
+                update_report.set({**base, "session_id": session_id, "version": version, "step_lines": lines, "set_aside": len(result.set_aside)})
             _notify(("⚠️ " if result.set_aside else "") + " ".join(lines), type="warning" if result.set_aside else "message", duration=20)

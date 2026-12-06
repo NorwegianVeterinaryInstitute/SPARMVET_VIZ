@@ -102,7 +102,7 @@ def define_session_server(input, output, session, *,
         Raised when a Restore or a deletion changed which files this view reads, so that HOME looks at the data again.
     """
     from app.modules.notification_utils import make_notifier
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "session")
     # A render may not write a reactive value: what a render finds wrong goes through the plot issue reporter, as a plot's
     # error does (Processing issues table and Alerts panel, once, after the flush).
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
@@ -386,6 +386,7 @@ def define_session_server(input, output, session, *,
     # state, written only from the effects below and never read by a render (ui_implementation_contract.md section 14).
     _waiting_import: dict = {}
 
+    @_notify.as_one_result
     def _finish_import(on_exists: str | None, zip_bytes: bytes) -> None:
         from app.modules.session_manager import SessionIdExists, SessionSameRegister
         try:
@@ -671,6 +672,7 @@ def define_session_server(input, output, session, *,
 
     @reactive.Effect
     @reactive.event(input.session_delete_one_confirm)
+    @_notify.as_one_result
     def _handle_delete_one_confirmed():
         sk = _delete_asked.pop("sk", None)
         if session_manager is None or sk is None:
@@ -738,6 +740,7 @@ def define_session_server(input, output, session, *,
 
     @reactive.Effect
     @reactive.event(input.session_start_for_new_template)
+    @_notify.as_one_result
     def _start_new_session_on_template():
         sk, recipe_id = _new_session_asked.pop("sk", None), _new_session_asked.pop("recipe", None)
         ui.modal_remove()
@@ -794,6 +797,7 @@ def define_session_server(input, output, session, *,
 
     @reactive.Effect
     @reactive.event(input.session_delete_all_confirm)
+    @_notify.as_one_result
     def _handle_delete_all_confirmed():
         if session_manager is None:
             return
@@ -876,6 +880,7 @@ def define_session_server(input, output, session, *,
             _notify("⚠️ " + notice(f"The record of this Restore could not be written in session {session_id[:24]}",
                                    "check that the user data folder can be written; the Restore itself is not affected", exc), type="warning", duration=10)
 
+    @_notify.as_one_result
     def _restore_session(session_id: str) -> None:
         """Run T1/T2 restore + open T3 ghost picker notification."""
         if session_manager is None or home_state is None:

@@ -23,6 +23,7 @@ import yaml
 from app.modules import renamed_keys as rk
 from app.modules.recipe_banner import recipe_banner_title
 from app.src.bootloader import Bootloader
+from app.tests.fresh_user_data import with_fresh_user_data
 from utils.recipe_check import check_recipe
 
 REPO = Path(__file__).resolve().parents[2]
@@ -251,26 +252,26 @@ def test_no_banner_when_nothing_can_name_the_recipe():
 
 # -- the export writes the app features file as "ui_label (file name)" (D-0497) ---------------------------------------------------
 
-def test_the_export_text_for_web_demo_is_the_label_with_the_file_name(monkeypatch):
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(REPO / "testing/deployments/web-demo.yaml"))
+def test_the_export_text_for_web_demo_is_the_label_with_the_file_name(monkeypatch, tmp_path):
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", with_fresh_user_data("testing/deployments/web-demo.yaml", tmp_path))
     monkeypatch.delenv("SPARMVET_APP_FEATURES", raising=False)
     monkeypatch.chdir(REPO)
     b = Bootloader()
     assert b.app_features_label_with_id == "Web Demo (web-demo)" and b.app_features_id == "web-demo"
 
 
-def _boot_features(monkeypatch, features):
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(REPO / "testing/deployments/local.yaml"))
+def _boot_features(monkeypatch, features, tmp_path):
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", with_fresh_user_data("testing/deployments/local.yaml", tmp_path))
     monkeypatch.setenv("SPARMVET_APP_FEATURES", features)
     monkeypatch.setenv("SPARMVET_DATA_ANALYSIS_RECIPE", "1_test_data_ST22_dummy")
     monkeypatch.chdir(REPO)
     return Bootloader()
 
 
-def test_the_export_text_for_every_shipped_app_features_file(monkeypatch):
+def test_the_export_text_for_every_shipped_app_features_file(monkeypatch, tmp_path):
     for path in sorted((REPO / "config/app_features").glob("*.yaml")):
         label = yaml.safe_load(path.read_text())["ui_label"]
-        b = _boot_features(monkeypatch, path.stem)
+        b = _boot_features(monkeypatch, path.stem, tmp_path)
         assert b.app_features_label_with_id == f"{label} ({path.stem})", path.stem
 
 
@@ -280,7 +281,7 @@ def test_a_file_without_ui_label_is_written_by_its_file_name(tmp_path, monkeypat
     config.pop("ui_label")
     config.pop("workspaces", None)
     file.write_text(yaml.safe_dump(config))
-    b = _boot_features(monkeypatch, str(file))
+    b = _boot_features(monkeypatch, str(file), tmp_path)
     assert b.app_features_label_with_id == "my_features"      # an underscore in the file name is allowed (D-0483)
 
 

@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 from app.src.bootloader import Bootloader
+from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.deployment_branding_keys import banner_line, banner_logo, banner_title
 
 REPO = Path(__file__).resolve().parents[2]
@@ -33,8 +34,9 @@ def start_from_repo(monkeypatch):
     monkeypatch.chdir(REPO)
 
 
-def _boot(path, monkeypatch):
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(path))
+def _boot(path, monkeypatch, tmp_path):
+    # a copy with a fresh user_data: the shipped files save into USER_DIRECTORY/, which a test must never write to
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", with_fresh_user_data(str(Path(path).relative_to(REPO)), tmp_path))
     if "default_app_features" not in yaml.safe_load(path.read_text()):
         monkeypatch.setenv("SPARMVET_APP_FEATURES", "pipeline-static")
     return Bootloader()
@@ -45,11 +47,11 @@ def test_the_two_customized_deployments_are_among_the_shipped_ones():
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=_rel)
-def test_branding_the_bootloader_gives_equals_what_the_file_sets(path, monkeypatch):
+def test_branding_the_bootloader_gives_equals_what_the_file_sets(path, monkeypatch, tmp_path):
     file_data = yaml.safe_load(path.read_text())
     branding = file_data.get("branding") or {}
     banner = branding.get("banner") or {}
-    b = _boot(path, monkeypatch)
+    b = _boot(path, monkeypatch, tmp_path)
     assert b.get_ui_banner() == (banner or None)
     assert banner_title(b.get_ui_banner()) == banner_title(banner)
     assert banner_line(b.get_ui_banner()) == banner_line(banner)
@@ -65,15 +67,15 @@ def test_branding_the_bootloader_gives_equals_what_the_file_sets(path, monkeypat
 
 
 @pytest.mark.parametrize("path", [p for p in SHIPPED if _rel(p) not in CUSTOMIZED], ids=_rel)
-def test_the_other_deployments_have_the_defaults(path, monkeypatch):
-    b = _boot(path, monkeypatch)
+def test_the_other_deployments_have_the_defaults(path, monkeypatch, tmp_path):
+    b = _boot(path, monkeypatch, tmp_path)
     # no banner, the base stylesheet
     assert b.get_ui_banner() is None
     assert str(b.get_theme_css_path()) == DEFAULT_CSS
 
 
-def test_demo_vetinst_values_as_they_are_today(monkeypatch):
-    b = _boot(REPO / "testing/deployments/demo-vetinst.yaml", monkeypatch)
+def test_demo_vetinst_values_as_they_are_today(monkeypatch, tmp_path):
+    b = _boot(REPO / "testing/deployments/demo-vetinst.yaml", monkeypatch, tmp_path)
     assert banner_title(b.get_ui_banner()) == "AMR Surveillance — Overview"
     assert banner_line(b.get_ui_banner()) == "Norwegian Veterinary Institute"
     assert banner_logo(b.get_ui_banner()) == "testing/branding/logo-no.svg"
@@ -81,8 +83,8 @@ def test_demo_vetinst_values_as_they_are_today(monkeypatch):
     assert b.get_contact() == "amr-surveillance@vetinst.no"
 
 
-def test_web_demo_values_as_they_are_today(monkeypatch):
-    b = _boot(REPO / "testing/deployments/web-demo.yaml", monkeypatch)
+def test_web_demo_values_as_they_are_today(monkeypatch, tmp_path):
+    b = _boot(REPO / "testing/deployments/web-demo.yaml", monkeypatch, tmp_path)
     # the banner holds a logo and empty text
     assert banner_title(b.get_ui_banner()) == "" and banner_line(b.get_ui_banner()) == ""
     assert banner_logo(b.get_ui_banner()) == "testing/branding/logo-no.svg"

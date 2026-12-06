@@ -4,12 +4,12 @@
 provides: function:define_server, output:template_notice_ui
 consumes: app/modules/template_notice.py (check, notice_lines, keep_my_copy), app/modules/orchestrator.py (recipe_run); the template path through recipe_copy.template_file, app/modules/recipe_start.py (recipe_choice), app/modules/session_manager.py (read_register, add_event), app/src/bootloader.py (copy_gate); recipe_run_version (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
-doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999, D-1028)
+doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999 (as changed by D-1062), D-1028 (delete part replaced by D-1061))
 @end_deps
 
 When the template of the open recipe is not what the session's copy was taken from, HOME says so above the theater with two buttons. This file holds the notice and "Keep my copy" (one event in the
-register, nothing else changes). "Start a new session on the new template" asks first and deletes the old session: its question and its effects live in `session_handlers.py`, next to the other
-deletions of a session, and use the same `template_notice` logic.
+register, nothing else changes). "Start a new session on the new template" asks first and keeps the old session (D-1061): its question and its effects live in `session_handlers.py`, next to the other
+actions on a session, and use the same `template_notice` logic.
 
 Two-Category Law and the reactive rules (ui_implementation_contract.md section 14): the render only reads (R1); the effect that writes a click runs once per click (R3) and acts on the notice AS IT
 WAS SHOWN: when the template changed again since, nothing is recorded and the user is told (a choice is never recorded against a template the user has not seen). The output mounts two buttons but reads

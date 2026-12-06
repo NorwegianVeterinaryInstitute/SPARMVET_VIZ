@@ -13,7 +13,7 @@ missing, the file for another recipe, ...) imports nothing; HOME's theater names
 session (`home_theater._sync_session_provenance`), as after an upload.
 
 Reactive rules (ui_implementation_contract.md section 14): no render here; the effect writes only when what the view reads changed or the refusal changed (R3), so it never
-loops on its own refresh. It runs before the outputs of the same flush (priority), as the example data's `_follow_existing` does.
+loops on its own refresh. It runs before the outputs of the same flush (priority).
 """
 from __future__ import annotations
 

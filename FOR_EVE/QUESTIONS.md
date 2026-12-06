@@ -16,14 +16,6 @@ Items that block a branch, a slice, or work planned now. Each item says what it 
 
 No blocking item today. Item 72 is answered (2026-12-03, option a); see the answered index.
 
-**85. A new session on a changed template with the SAME data (blocks the demo flow "Start a new session").** Today one session exists per template and exact main data (D-0999). So after "Start a new session" on a changed template (D-1061), choosing the same data files finds the OLD session again: its notice comes back, and a second session on the same data cannot exist beside it. Options:
-- (a) A session is one template CONTENT plus one set of main data: a changed template with the same data gives a new session; the old session stays (D-1061). Changes D-0999 (one session per template id and data).
-- (b) Keep D-0999: the old session is found again; to start fresh the user must choose other data or delete the old session.
-- (c) "Start a new session" asks for a label, and two sessions of one template on the same data may exist side by side, told apart by the label.
-
-Recommendation: (a): it matches what you asked (a new session on the new template, the old one kept) and needs no extra question to the user. Until you answer, the build goes on with (a), marked PROVISIONAL.
-Ledger lines checked: D-0999, D-1006, D-1028, D-1057, D-1058, D-1060, D-1061.
-
 ## 2. Recipe for the demo
 
 About the demo recipe or the demo data.
@@ -106,6 +98,7 @@ One line each: what, the ledger number, the task or the place.
 One line per answer, newest first. Her words are in git and in the ledger.
 
 - 84: answered 2026-12-06 (clarification relayed by session sparmvet-viz-55): D-1060.
+- 85: answered 2026-12-06 (option a): D-1062.
 
 - 2026-12-04, items 76, 77, 79, 80, 81, 82, 83 (2026-12-06 processing: the ledger lines D-1048, D-1049, D-1051 to D-1055 and the tasks of the 2026-12-04 block of tasks.md): recorded. Items 73 and 74 were recorded earlier (D-1043 to D-1045) and removed on 2026-12-06. Items 75 and 78 were recorded (D-1047, D-1056) and removed on 2026-12-06; the verification of branch 2 is task PLOT-ID-BRANCH-VERIFY.
 

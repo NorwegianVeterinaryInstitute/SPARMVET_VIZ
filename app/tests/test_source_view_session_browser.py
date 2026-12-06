@@ -21,6 +21,7 @@ from app.tests.test_cgmlst_upload_start_browser import GROUP, HAMMING, INFO, REC
 from app.tests.test_home_no_recipe_at_start_browser import _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
 
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of a template and opens none by itself; this module clicks the list by hand (example_data_page.py)
 pytestmark = pytest.mark.skipif(not (SMALL / HAMMING).is_file() or not (SMALL / INFO).is_file(), reason="the owner's small cgMLST files are not on this machine")
 
 

@@ -143,10 +143,10 @@ def browser():
 def page(browser, request):
     """A page of the module. W4b: it answers "Continue" to the question asked before the first run on a template's example data (`example_data_page`), unless the module
     tests that question itself (`ANSWERS_THE_EXAMPLE_DATA_QUESTION = True`)."""
-    from app.tests.example_data_page import MODULE_FLAG, auto_continue
+    from app.tests.example_data_page import MODULE_FLAG, SESSION_LIST_FLAG, auto_continue
     page = browser.new_page()
     if not getattr(request.module, MODULE_FLAG, False):
-        auto_continue(page)
+        auto_continue(page, sessions=not getattr(request.module, SESSION_LIST_FLAG, False))
     yield page
     page.close()
 

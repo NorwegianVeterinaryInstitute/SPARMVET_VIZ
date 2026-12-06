@@ -10,8 +10,8 @@ doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.m
 While the view must ask (`DataOrchestrator.example_offer`: the template has an example-data file, the view holds no file of it yet, the user did not answer "Replace it"), the
 theater builds and reads nothing (`recipe_gate_handlers.view_data_status` says the data is not usable yet) and this output shows the question above it, with each table and the
 file the example data names for it. "Continue" copies the listed files into the session (`example_data_use.take_example_data`); "Replace it" opens the Data Import panel and
-the tables wait for their files (D-0764). When a session of this template on exactly these example files already exists, the view reads its copies at once and nothing is asked
-(the effect `_follow_existing`, run before the outputs of the same flush: priority).
+the tables wait for their files (D-0764). A session of this template is never followed by itself (D-1058): while sessions of the template are listed (`session_list_handlers`) the
+question waits; it is asked when the user starts a new session (the same files and template content find the same session, D-0999, D-1062).
 
 Reactive rules (ui_implementation_contract.md section 14): the render only reads (R1); it mounts the two buttons but reads no answer of them (R4); the answer is one input set
 by the buttons with the template id and a time stamp (`Shiny.setInputValue`, priority event), so a click is bound to the template it was shown for and a button drawn again does
@@ -25,6 +25,7 @@ import json
 from shiny import reactive, render, ui
 
 from app.modules import example_data_use as edu
+from app.modules import session_choice as sc
 from app.modules.notification_utils import make_notifier
 from app.modules.recipe_start import recipe_choice
 
@@ -70,24 +71,12 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
             recipe_run_version.set(recipe_run_version.get() + 1)
 
     @reactive.Effect(priority=100)
-    def _follow_existing():
-        """When the chosen template's example data already has its session (made on exactly these files), read that session's copies at once (no question: the first run on this
-        example data has happened). An answer "Replace it" holds only while its template stays chosen. Runs before the outputs of the same flush."""
+    def _forget_declined():
+        """An answer "Replace it" holds only while its template stays chosen. Runs before the outputs of the same flush."""
         recipe_id = _recipe_id()
-        data_refresh_trigger.get()
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return
         orchestrator.forget_declined(keep=recipe_id)
-        if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes or not orchestrator.example_offer(recipe_id):
-            return
-        try:
-            register = edu.example_session(orchestrator, session_manager, recipe_id)
-        except Exception:      # noqa: BLE001 - more than one session on this data: HOME's sync tells it plainly (D-0999); the question stays
-            return
-        if register is None:
-            return
-        edu.follow_example_session(orchestrator, session_manager, recipe_id, register)
-        _refresh()
 
     @output
     @render.ui
@@ -99,6 +88,8 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
             return ui.div()
         if not orchestrator.example_offer(recipe_id):
             return ui.div()
+        if sc.pending(session_manager, orchestrator, recipe_id, bootloader.is_enabled("session_management_enabled"))[0]:
+            return ui.div()      # D-1058: the sessions of the template are listed first; the question follows when the user starts a new session
         return notice_ui(recipe_id, orchestrator.example_data_of(recipe_id), bootloader.is_enabled("metadata_ingestion_enabled"))
 
     @reactive.Effect

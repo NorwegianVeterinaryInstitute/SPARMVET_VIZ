@@ -136,6 +136,14 @@ def template_file(orchestrator, recipe_id: str) -> Path:
     return orchestrator.recipe_disk_file(recipe_id)
 
 
+def template_content_sha256(orchestrator, recipe_id: str) -> str:
+    """The content hash of the template as it is now (comments ignored), for finding the session of THIS template content (D-1062); "" when the template cannot be read now ("" matches no session: the theater says why the template cannot be used)."""
+    try:
+        return fresh_template(template_file(orchestrator, recipe_id), recipe_id).content_sha256
+    except CopyError:
+        return ""
+
+
 def template_files(path: Path) -> tuple[str, ...]:
     """The files a template is made of (itself and every file it includes), as the loader read them: what the notice of a changed template dates (W7). Raises `CopyError` in plain words
     when the template cannot be loaded."""
@@ -294,7 +302,7 @@ class CopyOpener:
             described = {t: {"path": str(p), "sha256": hashes[t]} for t, p in files.items()}
             from app.modules.session_manager import DuplicateSessions
             try:
-                register = sm.find_session(recipe_id, described)       # read only; D-0999: the template and the exact set of main data files
+                register = sm.find_session(recipe_id, described, fresh.content_sha256)       # read only; D-0999, D-1062: this template content and the exact set of main data files
             except DuplicateSessions as exc:
                 raise SeveralSessions(str(exc)) from exc
         if register is not None:

@@ -269,7 +269,9 @@ def start_new_session(session_manager, orchestrator, session_id: str, recipe_id:
     listed in the session list and can be restored: it then runs on its own copy. What changes is the view: (1) it forgets the run on the old session's copy; (2) it forgets every file it read
     for this recipe (D-1057, D-1058: the new session runs on data the user chooses, never earlier data); (3) the next read opens the template as it is now (`orchestrator.recipe_run`: no
     files, so no session is found and the opener imports the template fresh). The new session's register is written by HOME's sync when the user has chosen data.
-    OPEN (reported to Eve): when the user chooses the very files of the old session, D-0999 (one session per recipe and exact data) finds the OLD session again, and the notice comes back."""
+    D-1062: a session is one template content plus one set of main data, so when the user chooses the very files of the old session the new template makes a NEW session beside it; the old
+    session is never found for the new template (`SessionManager.find_session`, `content_sha256`).
+    """
     if not getattr(session_manager, "writable", False):
         raise NewSessionRefused(session_manager.not_writable_text())
     run = orchestrator.recipe_run(recipe_id)

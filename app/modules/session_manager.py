@@ -529,12 +529,13 @@ class SessionManager:
         return (f"More than one session of the recipe {recipe_id} on this data is stored: {names}. The app does not choose between them, so none of them runs. "
                 "Delete the ones you do not need in the Session Management panel (the cards of these sessions show their session id).")
 
-    def find_session(self, recipe_id: str, files: dict) -> dict | None:
-        """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. Raises `DuplicateSessions` when more than one is stored (an error state, told
+    def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None) -> dict | None:
+        """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
+        with that content: a changed template on the same data is another session. Raises `DuplicateSessions` when more than one is stored (an error state, told
         plainly, never a choice made in silence). The opener of a session's copy asks it before anything is written (`recipe_copy.CopyOpener`)."""
         if not self.writable:
             return None
-        found = sr.find_registers(self.root, recipe_id, sr.main_data_hash_of(files))
+        found = sr.find_registers(self.root, recipe_id, sr.main_data_hash_of(files), content_sha256=content_sha256)
         if len(found) > 1:
             raise DuplicateSessions(self._duplicates_line(recipe_id, found))
         return found[0] if found else None
@@ -551,7 +552,7 @@ class SessionManager:
                         source: str | None = None, intake: dict | None = None) -> dict | None:
         """The register of this template on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
 
-        A session is the template on ONE exact set of main data files (M727, D-0999): the register is looked up by the recipe id and the hash of the main data, never by a content key;
+        A session is ONE template content on ONE exact set of main data files (M727, D-0999, D-1062): the register is looked up by the recipe id, the content hash of the copy (when `copy` is given) and the hash of the main data, never by a content key;
         other main data is another register and the earlier one is not touched. `prefer` is the id of the register the view is on: it is kept while it still matches (so a restored
         duplicate stays the open one). A change of the metadata file is recorded in the register (events), nothing else changes. None when the sessions folder cannot be written.
 
@@ -569,14 +570,16 @@ class SessionManager:
         if not self.writable:
             return None
         data_hash = sr.main_data_hash_of(files)
+        content = getattr(copy, "content_sha256", None)      # D-1062: with the copy of a template at hand the session is that template content on that data
         register = None
         if prefer and sr.valid_session_id(prefer):
             kept = sr.read_register(self.root / prefer)      # a damaged record of the open session raises: it is never replaced in silence by another session
-            if kept and kept.get("data_analysis_recipe_id") == recipe_id and (kept.get("main_data") or {}).get("data_hash") == data_hash:
+            if kept and kept.get("data_analysis_recipe_id") == recipe_id and (kept.get("main_data") or {}).get("data_hash") == data_hash \
+                    and (content is None or sr.copy_content_of(kept) == content):
                 register = kept
         if register is None:
             skipped: list = []
-            found = sr.find_registers(self.root, recipe_id, data_hash, skipped)
+            found = sr.find_registers(self.root, recipe_id, data_hash, skipped, content_sha256=content)
             self.skipped_registers = skipped      # the folders that were not used (unreadable, other format, copied by hand): the caller tells the user, never in silence
             if len(found) > 1:
                 # one session per recipe and main data (small point 3, D-0999): more than one is an error state, told plainly, never a choice made in silence

@@ -68,7 +68,7 @@ def app(tmp_path_factory):
         yield a
 
 
-def _upload(page: Page, app, drawn: bool = True) -> None:
+def _upload(page: Page, app, drawn: bool = True, tab: str = OLD) -> None:
     ups = app.tmp / "ups"
     ups.mkdir(exist_ok=True)
     for n in (HAMMING, INFO):
@@ -86,10 +86,30 @@ def _upload(page: Page, app, drawn: bool = True) -> None:
     page.locator("#data_import_apply").click()
     expect(page.locator("body")).to_contain_text("file(s) imported and kept by the app", timeout=120_000)
     if drawn:
-        page.wait_for_selector(f"#home_groups_nav .nav-link:has-text('{OLD}')", timeout=OPENING_WAIT_MS)
+        page.wait_for_selector(f"#home_groups_nav .nav-link:has-text('{tab}')", timeout=OPENING_WAIT_MS)
     else:      # the session found on these files runs a template that changed: the notice comes first
         page.wait_for_selector("#home_template_notice", timeout=OPENING_WAIT_MS)
     _wait_shiny(page, OPENING_WAIT_MS)
+
+
+def _session_with(app, label: str) -> str:
+    """The id of the session whose own copy of the template holds `ui_label: <label>`."""
+    root = app.user / "SPARMVET-VIZ_APP" / "sessions"
+    found = [d.name for d in sorted(root.glob("s_*")) if (d / f"{RECIPE}.yaml").is_file() and f"ui_label: {label}" in (d / f"{RECIPE}.yaml").read_text()]
+    # the label of the first version also stays in later copies (a plot keeps it): the oldest session holding it is the first version's
+    assert found, label
+    return found[0]
+
+
+def _restore(page: Page, sid: str) -> None:
+    """D-1062: the same files on a changed template are a NEW session; the older one is brought back with Restore in the session list, and its notice comes first."""
+    button = page.locator(f"button[id^='session_restore_'][id*='{sid}']")
+    if button.count() == 0 or not button.first.is_visible():
+        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        _wait_shiny(page)
+    expect(button).to_have_count(1, timeout=30_000)
+    button.first.click()
+    _wait_shiny(page, 60_000)
 
 
 def _scene(page: Page, app) -> None:
@@ -108,7 +128,9 @@ def _scene(page: Page, app) -> None:
     expect(page.locator("#home_recipe_waiting_data")).to_contain_text("has no data file in this session yet", timeout=60_000)
     assert page.locator("#home_template_notice").count() == 0, "no session is open: nothing to answer yet"
     assert OLD not in _tabs(page) and NEW not in _tabs(page)
-    _upload(page, app, drawn=False)      # the user chooses the same files: the session of this data and its copy are found
+    _upload(page, app, tab=NEW)      # the user chooses the same files: D-1062, the changed template is a NEW session on them (it draws the new template, no notice)
+    assert NEW in _tabs(page) and page.locator("#home_template_notice").count() == 0
+    _restore(page, _session_with(app, OLD))      # the older session comes back on its own copy: its notice comes first
 
 
 def _nothing_drawn(page: Page) -> None:
@@ -128,12 +150,12 @@ def test_changed_template_notice_first_nothing_drawn_then_keep_runs_the_copy(pag
     _wait_shiny(page, OPENING_WAIT_MS)
     assert NEW not in _tabs(page) and OLD in _tabs(page), "Keep: the plots and tables are the session's copy, never the changed template"
     assert page.locator(".shiny-output-error").count() == 0
-    # through another template and back, with the same files again: the answer is kept (nothing asked, the copy runs)
+    # through another template and back, with the same files again: the session of the changed template (D-1062) is found, nothing is asked
     _choose(page, "1_test_data_ST22_dummy")
     _choose(page, RECIPE)
-    _upload(page, app)
+    _upload(page, app, tab=NEW)
     assert page.locator("#home_template_notice").count() == 0
-    assert NEW not in _tabs(page) and OLD in _tabs(page)
+    assert NEW in _tabs(page) and OLD not in _tabs(page)
 
 
 def test_changed_template_start_new_session_runs_the_new_template_without_data(page: Page, app):
@@ -142,7 +164,9 @@ def test_changed_template_start_new_session_runs_the_new_template_without_data(p
     f.write_text(f.read_text().replace(f"ui_label: {NEW}", "ui_label: Typing Third", 1))
     _open_app(page, app.url)
     _choose(page, RECIPE)
-    _upload(page, app, drawn=False)      # the same two files: the app finds the session of this data and its copy
+    _upload(page, app, tab="Typing Third")      # the same two files: D-1062, a new session on the template as it is now (Third)
+    assert "Typing Third" in _tabs(page) and page.locator("#home_template_notice").count() == 0
+    _restore(page, _session_with(app, NEW))      # the session of the second version comes back on its own copy: its notice comes first
     expect(page.locator("#home_template_notice")).to_be_visible(timeout=30_000)
     _nothing_drawn(page)
     page.locator("#template_new_session").click()

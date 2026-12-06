@@ -389,9 +389,9 @@ def test_a_metadata_upload_is_not_carried_to_the_new_session(world):
     assert world.view.session_files(DEMO) == {}, "the metadata upload is not read by the new session"                   # MUTATION M10 fails here
     take_example(world.view, DEMO)
     new = _sync(world.view, world.manager)
-    # the session is identified by recipe + MAIN data (D-0999); the metadata is a version inside it, so the same main data finds the OLD session again. OPEN CHOICE reported to Eve: a new
-    # session on the very same main data cannot exist beside the old one.
-    assert new["session_id"] == old["session_id"]
+    # D-1062: a session is ONE template content plus ONE set of main data; the template changed, so the same main data is a NEW session and the old one stays (D-1061)
+    assert new["session_id"] != old["session_id"]
+    assert world.manager.folder_of(old["session_id"]).is_dir()
 
 
 def test_an_upload_shared_with_another_session_stays(world):
@@ -465,3 +465,72 @@ def test_a_template_that_is_not_run_by_any_session_has_no_pending_notice(world):
     assert tn.pending(None, world.view, DEMO, _passes) is None, "no sessions folder"
     fresh = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir(), example_base=ROOT)
     assert tn.pending(world.manager, fresh, "", _passes) is None, "no recipe chosen"
+
+
+# -- D-1062: a session is ONE template content plus ONE set of main data ----------------------------------------------------
+
+def _same_data_new_template_session(world, n: int = 3) -> dict:
+    """The template is edited and the view runs it fresh on the SAME example data as the old session: what HOME's sync does after "Start a new session" and the same files."""
+    _edit_template(world.template, n)
+    tn.start_new_session(world.manager, world.view, world.sid, DEMO, world.template, _passes)
+    take_example(world.view, DEMO)
+    return _sync(world.view, world.manager)
+
+
+def test_a_changed_template_on_the_same_data_is_a_new_session_and_the_old_one_is_never_chosen(world):
+    old_tree = _tree(world.manager.folder_of(world.sid))
+    new = _same_data_new_template_session(world)
+    assert new["session_id"] != world.sid, "D-1062: the same main data with another template content is another session"                  # fails without the change
+    assert sr.copy_content_of(new) != sr.copy_content_of(world.register)
+    assert _tree(world.manager.folder_of(world.sid)) == old_tree, "the old session is untouched"
+    assert {s["session_id"] for s in world.manager.list_all_sessions()} == {world.sid, new["session_id"]}
+    assert _home_status(world).usable, "the new session runs the template as it is: no notice"
+    # find_session: each content finds its own session, an unknown content finds none
+    files = files_now(world.view, DEMO)
+    assert world.manager.find_session(DEMO, files, sr.copy_content_of(new))["session_id"] == new["session_id"]
+    assert world.manager.find_session(DEMO, files, sr.copy_content_of(world.register))["session_id"] == world.sid
+    assert world.manager.find_session(DEMO, files, "0" * 64) is None
+    # `prefer` (the session the view was on) does not drag the new template into the old session
+    again = world.manager.ensure_register(DEMO, files, copy=world.view.recipe_run(DEMO), prefer=world.sid)
+    assert again["session_id"] == new["session_id"]
+
+
+def test_two_sessions_of_one_template_on_the_same_data_each_restore_on_their_own_copy(world):
+    old_copy = world.view.recipe_run(DEMO).content_sha256
+    new = _same_data_new_template_session(world)
+    for register in (world.manager.read_register(world.sid), new):
+        run = world.manager.run_of_session(register)
+        assert run.session_id == register["session_id"] and run.content_sha256 == sr.copy_content_of(register)
+    assert world.manager.run_of_session(world.manager.read_register(world.sid)).content_sha256 == old_copy
+    # a fresh view of the template as it is now opens the NEW session (not DuplicateSessions: the contents differ)
+    fresh = _view(world.recipes, world.manager)
+    assert fresh.recipe_run(DEMO).session_id == new["session_id"]
+
+
+def test_the_same_content_on_the_same_data_is_still_one_session(world):
+    again = _sync(_view(world.recipes, world.manager), world.manager)
+    assert again["session_id"] == world.sid and len(world.manager.list_all_sessions()) == 1
+    # two registers of one content and one data stay the error state
+    clone = world.manager.root / sr.new_session_id()
+    shutil.copytree(world.manager.folder_of(world.sid), clone)
+    reg = __import__("json").loads((clone / sr.REGISTER_FILE).read_text(encoding="utf-8"))
+    reg["session_id"] = clone.name
+    (clone / sr.REGISTER_FILE).write_text(__import__("json").dumps(reg), encoding="utf-8")
+    from app.modules.session_manager import DuplicateSessions
+    with pytest.raises(DuplicateSessions):
+        world.manager.find_session(DEMO, files_now(world.view, DEMO), sr.copy_content_of(world.register))
+
+
+def test_deleting_one_of_two_sessions_of_a_template_leaves_the_other(world):
+    new = _same_data_new_template_session(world)
+    shutil.rmtree(world.manager.folder_of(new["session_id"]))
+    assert [s["session_id"] for s in world.manager.list_all_sessions()] == [world.sid]
+    assert _tree(world.manager.folder_of(world.sid)), "the old session still holds its files"
+
+
+def test_a_metadata_update_keeps_the_session_of_the_template(world):
+    mapping = _upload_metadata(world)
+    held = world.view.session_files(DEMO)
+    world.view.set_session_files(DEMO, {**held, **{t: mapping["metadata_schema"] for t in ("metadata_schema",)}})
+    again = _sync(world.view, world.manager)
+    assert again["session_id"] == world.sid, "the metadata is a version inside the session: same template content, same main data"

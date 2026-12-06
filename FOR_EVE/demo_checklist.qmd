@@ -1,0 +1,104 @@
+---
+title: "SPARMVET VIZ demo, 7 December 2026"
+subtitle: "checklist for the colleague directing the demo"
+format:
+  pdf:
+    documentclass: scrartcl
+    papersize: a4
+    geometry:
+      - margin=2cm
+    colorlinks: true
+    fontsize: 11pt
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{enumitem}
+                \setmainfont{Carlito}
+        \newfontfamily\symfont{Noto Sans Symbols 2}
+        \newcommand{\bx}{{\symfont ☐}}
+        \setlist[itemize]{label={},leftmargin=0.5em,itemsep=2pt,topsep=3pt}
+---
+
+# Timeline (30 minutes)
+
+| Minutes | Block |
+|:----------------|:----------------------------------------------------|
+| 0:00 to 1:00 | Why this app |
+| 1:00 to 5:00 | The three instances: one app, different settings |
+| 5:00 to 9:00 | cgMLST, small data: choose the template, upload, plots and tables |
+| 9:00 to 10:00 | The tiers (T1, T2, T3) |
+| 10:00 to 13:00 | Lineage map and simple audit |
+| 13:00 to 16:00 | The large data as a new session, red close pairs |
+| 16:00 to 17:00 | The session list of the template |
+| 17:00 to 20:00 | The isolate with missing data as the audit example |
+| 20:00 to 24:00 | ST22 rebuild: groups, plots, its audit step |
+| 24:00 to 27:00 | Session and export |
+| 27:00 to 29:00 | Gallery |
+| 29:00 to 30:00 | Close |
+
+After the 30 minutes: details from a menu (15 minutes), questions (15 minutes).
+
+# The three instances
+
+| Port | What it shows |
+|:----|:------------------------------------------------------------|
+| 8001 | Branding example: own banner and logo, fixed recipe, big data (figshare), no mode, no export |
+| 8002 | Simple exploration: pipeline data, "Table to view" and Filters, results never change |
+| 8003 | Full developer: Home and Gallery, recipe list, import, sessions, audit, export |
+
+# Checklist
+
+Tick when it has been shown. Interrupt if something is missed.
+
+**Why and settings (0:00 to 5:00)**
+
+- `\bx`{=latex}\ \ Why this app: same figures every time, no silent change, dummy data
+- `\bx`{=latex}\ \ Three instances: branding (8001), simple exploration (8002), full developer (8003)
+- `\bx`{=latex}\ \ Exploration never changes a plot
+
+**cgMLST, small data (5:00 to 13:00)**
+
+- `\bx`{=latex}\ \ Template chosen; tables wait ("has no data file in this session yet"), no question
+- `\bx`{=latex}\ \ Upload of the 2 small files in Data Import, "Validate & Apply"
+- `\bx`{=latex}\ \ Plots and tables shown
+- `\bx`{=latex}\ \ The tiers explained
+- `\bx`{=latex}\ \ Lineage map shown (legend: square, circle, colours)
+- `\bx`{=latex}\ \ A simple audit step: Try, reason, Confirm and add
+
+**Large data and sessions (13:00 to 17:00)**
+
+- `\bx`{=latex}\ \ Large data upload: "This starts a new session"
+- `\bx`{=latex}\ \ Close pairs red
+- `\bx`{=latex}\ \ Template chosen again: list of its sessions, nothing loads by itself
+
+**Audit example (17:00 to 20:00)**
+
+- `\bx`{=latex}\ \ Isolate 19098487\_3\_Stre\_fasta: missing data makes it look close
+- `\bx`{=latex}\ \ Removed by an audit step with a written reason; the red points go
+
+**ST22 (20:00 to 24:00)**
+
+- `\bx`{=latex}\ \ Template rebuilt; "session keeps its own copy" line
+- `\bx`{=latex}\ \ Red id block ("I have read this"): the app tells, it does not decide
+- `\bx`{=latex}\ \ Groups, plots, "Table to view" T1, T2, T3
+- `\bx`{=latex}\ \ Audit step with a reason; Compare original and audited
+
+**Session, export, Gallery, close (24:00 to 30:00)**
+
+- `\bx`{=latex}\ \ Session continued (Audit mode again)
+- `\bx`{=latex}\ \ Export bundle (60 to 85 seconds, say it aloud); README with versions
+- `\bx`{=latex}\ \ Gallery shown
+- `\bx`{=latex}\ \ Close: bugs possible, known limits listed below, architecture meeting offered
+
+# If asked: main known limits
+
+\setlist[itemize]{label=\textbullet,itemsep=1pt,topsep=2pt}
+
+- Only tab-separated files can be imported (CSV and Excel: convert first)
+- A step is a row filter, a column drop or a removal by key; no colours or shapes
+- No user identity: initials are typed, not checked
+- Recipes are YAML written by hand; Blueprint and Test Lab are being revised
+- Recipe expressions run as code: use only recipes you trust
+- No login; one user folder per deployment
+- The lineage view does not follow some joins (anti, right, full, cross); it says so
+- Not proven on Galaxy; no statistics, maps or trees

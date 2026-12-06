@@ -56,7 +56,7 @@ def test_figshare_integration_opens_from_the_selector_with_its_plots_and_audit_s
     # Audit mode: the lineage panel lists every node of the recipe
     # large join (203,146 rows) and a slow render: entering Audit mode takes 10 to 30 s here
     set_mode(page, "audit", wait_timeout=60_000)
-    _open_panel(page)
+    _open_panel(page, wait_timeout=60_000)   # the 203,146-row join keeps Shiny busy for more than the default 10 s while the panel opens
     wait_shiny(page, 60_000)
     lines = page.locator("#lineage_root .spv-lin-line")
     assert lines.count() == _expected_lineage_lines() > 3, (lines.count(), _expected_lineage_lines())

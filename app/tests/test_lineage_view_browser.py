@@ -46,7 +46,7 @@ def _lineage_counts():
 N_NODES, N_GRAPHS = _lineage_counts()
 
 
-def _open_panel(page: Page) -> None:
+def _open_panel(page: Page, wait_timeout: int = 10_000) -> None:
     root = page.locator("#lineage_root")
     if root.count() == 0:
         set_mode(page, "audit")
@@ -54,7 +54,7 @@ def _open_panel(page: Page) -> None:
     if page.locator("#acc_lineage .accordion-collapse.show").count() == 0:
         page.locator("#acc_lineage .accordion-button").click()
     page.wait_for_selector("#lineage_root .spv-lin-line", timeout=30_000)
-    _wait_shiny(page)
+    _wait_shiny(page, wait_timeout)
 
 
 def _line(page: Page, node_id: str):

@@ -41,7 +41,7 @@ def test_a_local_recipe_that_cannot_be_read_is_not_reported_as_not_found(tmp_pat
     assert "no original recipe with this id was found" not in leg.detail, leg.detail
     assert "could not be read" in leg.detail and str(bad) in leg.detail and ". Suggestion:" in leg.detail, leg.detail
     assert len(result.problems) == 1 and ". Suggestion:" in result.problems[0], result.problems
-    assert result.session_id and result.imported_recipe_path.exists(), "the import itself still happened"
+    assert result.session_id and result.created, "the import itself still happened"
 
 
 def test_a_recipe_that_ends_the_process_is_also_told(tmp_path, monkeypatch):

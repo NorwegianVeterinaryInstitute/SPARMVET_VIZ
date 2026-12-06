@@ -43,7 +43,7 @@ def test_bundle_over_zip_limit_is_refused(tmp_path):
         import_bundle(zb, bootloader=_fresh_bootloader(tmp_path), limits=small)
     assert not list(tmp_path.rglob("*_imported_*"))     # nothing written
     result = import_bundle(zb, bootloader=_fresh_bootloader(tmp_path), limits=SessionImportLimits.default())   # the default accepts it
-    assert result.imported_recipe_path.exists()
+    assert result.session_id and result.created
 
 
 def _bomb(prefix: str = "") -> bytes:

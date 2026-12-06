@@ -67,25 +67,29 @@
 
 Table 1: Gated features 
 
-| What the user can do | 1. Branding example | 2. Simple exploration | 3. Full developer |
-|---|---|---|---|
-| Home:Choose the recipe in a list | no | no | yes |
-| Home:See plots and tables of a fixed recipe | yes | yes | yes |
-| Home:Explore: "Table to view" and filters (never change a plot) | no | yes | yes |
-| Home:Audit mode: try a step, add it with a reason, compare original / audited | no | no | yes |
-| Home:Sessions: save, restore, export and import a session | no | no | yes |
-| Home:Export bundle (plots, data, report, audit trail) | no | yes | yes |
-| Home:Data Import: upload your own files, replace example data | no | no | yes |
-| Home:Gallery: browse example plots | no | no | yes |
-| Blueprint: build and edit recipes (to revise) | no | no | yes |
-| Lab: helpers: create synthetic data, ID matching, recipe scaffolding (to revise) | no | no | yes |
-| UI (general): Own banner, logo, title (set by the deployment) | yes | no | no |
+| Panel | What the user can do | 1. Branding example | 2. Simple exploration | 3. Full developer |
+|---|---|---|---|---|
+| Home | Choose the recipe in a list | no | no | yes |
+| Home | See plots and tables of a fixed recipe | yes | yes | yes |
+| Home | Explore: "Table to view" and filters (never change a plot) | no | yes | yes |
+| Home | Audit mode: try a step, add it with a reason, compare original / audited | no | no | yes |
+| Home | Sessions: save, restore, export and import a session | no | no | yes |
+| Home | Export bundle (plots, data, report, audit trail) | no | yes | yes |
+| Home | Data Import: upload your own files, replace example data | no | no | yes |
+| Gallery | browse example plots | no | no | yes |
+| Blueprint | build and edit recipes (to revise) | no | no | yes |
+| Lab | helpers: create synthetic data, ID matching, recipe scaffolding (to revise) | no | no | yes |
+| UI (general) | Own banner, logo, title (set by the deployment) | yes | no | no |
 
 ### Demo launch 
 > Eve's cheatcheat
 
 - [ ] Remove `USER_DIRECTORY/SPARMVET-VIZ_APP` before launch = Clean state
 - [ ] 
+
+- Paths: 
+  - `USER_DIRECTORY/` - user data - savings done by the app
+  - `testing/` -  
 
 Sessions made before this week cannot be opened (the app refuses them; their card offers Delete). Use `mv`, so nothing is lost.
 
@@ -98,9 +102,7 @@ Sessions made before this week cannot be opened (the app refuses them; their car
 The app builds the folder again at start. If you moved a folder away before, a second `.before_demo` for the same name needs a new name.
 
 
-- Paths: 
-  - `USER_DIRECTORY/` - user data - savings done by the app
-  - ` ` 
+
 
 We perform the demo with 3 different configuration - features - instances. 
 - Show how the app can look different
@@ -124,7 +126,7 @@ URL for each: `http://127.0.0.1:<port>/`.
 - The first start prints `[Bootloader] Deployment resolved ...` and `[Bootloader] App features: ...`. If the app features name is not the one in the table, stop.
 - **The question "Replace it / Continue".** The first time a template with example data opens on a clean folder, HOME shows: "This session uses example data from the template. It is not your own data. Replace it or continue." Press **Continue**. On instance 1 (no Data Import panel) the page says "This deployment has no Data Import panel, so the example data cannot be replaced here." and only "Continue" is offered. Instance 2 (pipeline) does not ask: the pipeline handed the data.
 - **The red block "Check the ids before you use these results."** It appears for the ST22 demo recipe. It is deliberate: the demo data lack 4 ResFinder entities and 1 PlasmidFinder entity. The app tells, it does not decide. Press "I have read this" (then it shrinks to "Id warnings read on <date>. Show again").
-- **Instances that share a folder share their session.** Instance 1 uses `tmp/DEMO/user/`, instance 2 `tmp/pipeline_test/user/`, instance 3 `USER_DIRECTORY/`. The same recipe on the same data reopens the same session, so "Replace it / Continue" is asked once per folder and recipe.
+- **All three instances now save into `USER_DIRECTORY/SPARMVET-VIZ_APP/`, so they share sessions.** The same recipe on the same data reopens the same session, so "Replace it / Continue" is asked once per recipe. Move that folder away to get a clean state.
 - The first opening of a recipe builds all its tables and draws every plot once. Wait for it before you say anything (about 20 to 60 seconds in the check; the progress line "tables 12 of 24, plots 5 of 17" is the design, **not checked**).
 - **Replace it, then upload (fixed 2026-12-05, tested in a scratch run, not yet in the test suite).** After "Replace it" the Data Import list offers every table of the recipe, and the recipe opens when you press Validate & Apply.
 

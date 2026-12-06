@@ -147,6 +147,8 @@ PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests \
   $(./.venv/bin/python assets/scripts/list_browser_tests.py --headless-ignores) -n 4 -q
 ```
 
+**The 30-minute timer of the coordinator (Eve, 2026-12-06).** While several tests, reviews or builders are running, the coordinator session turns ON a recurring check-in every 30 minutes (Claude Code `CronCreate`, a minute that is not :00 or :30): it reads its progress note, checks which agents still run and which reports wait to be acted on, takes the next step, and gives Eve a two-line status. It turns the timer OFF (`CronDelete`) as soon as nothing runs and nothing is queued. The timer lives only in the session: a new session starts it again when it has tests to follow.
+
 **Browser tests before a merge and at night (Eve, 2026-11-29, ledger `D-0798`).** During a build only the tests of the changed files run. Before each merge the `reviewer` runs (1) the full headless suite above and (2) the browser files that a script selects for the change plus a fixed smoke set, in the checkout of the branch, one process at a time, under the `qa` app features:
 
 ```bash

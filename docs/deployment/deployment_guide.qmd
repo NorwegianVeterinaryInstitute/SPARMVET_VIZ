@@ -46,7 +46,7 @@ project_root: "/data/sparmvet/amr_pipeline/"
 locations:
   raw_data:      "inputs/"
   data_analysis_recipes:     "data_analysis_recipes/"
-  user_data: "sessions/"
+  user_data: "USER_DIRECTORY/"
   gallery:       "gallery/"
 
 runtime:
@@ -69,7 +69,7 @@ project_root: "/tmp/sparmvet_irida_cache/"
 locations:
   raw_data:      "inputs/"
   data_analysis_recipes:     "data_analysis_recipes/"
-  user_data: "sessions/"
+  user_data: "USER_DIRECTORY/"
   gallery:       "gallery/"
 
 irida:
@@ -220,7 +220,7 @@ Every deployment defines the same four locations. All paths are relative to `pro
 |---|---|---|
 | `raw_data` | Raw input files (TSV, Excel, VCF) before ingestion. A pipeline deployment does not find data here by name: it names its files in its `pipeline_data` file (section 3.1) | `inputs/` |
 | `data_analysis_recipes` | Pipeline YAML data analysis recipes and wrangling steps | `data_analysis_recipes/` |
-| `user_data` | The user's place. The app builds ONE folder in it, `SPARMVET-VIZ_APP` (sessions, stored tables, logs, imports) and writes nothing else | `sessions/` |
+| `user_data` | The user's place. The app builds ONE folder in it, `SPARMVET-VIZ_APP` (sessions, stored tables, logs) and writes nothing else. Every shipped deployment file uses `USER_DIRECTORY/` | `USER_DIRECTORY/` |
 | `gallery` | Pre-rendered gallery examples and YAML example clones | `gallery/` |
 
 `cache` and `user_data` are written by the app. The others are read-only from the app's perspective (the pipeline or admin populates them). Ensure filesystem permissions reflect this.

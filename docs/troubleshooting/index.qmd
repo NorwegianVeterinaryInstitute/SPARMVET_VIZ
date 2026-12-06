@@ -147,7 +147,7 @@ Reference: `testing/deployments/local.yaml`.
 locations:
   raw_data: data/raw
   data_analysis_recipes: testing/recipes
-  user_data: data/sessions
+  user_data: USER_DIRECTORY/
   gallery: assets/gallery_data
 ```
 

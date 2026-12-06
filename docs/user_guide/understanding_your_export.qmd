@@ -157,14 +157,14 @@ Every audited step is written into the recipe as a real recipe action, at the pl
 
 The same Export panel has an **Import** control for the other direction: receiving a reproducibility/reimport bundle (from a colleague, a reviewer, or your own past export) and checking whether it still reproduces.
 
-Upload the `.zip` there. It writes a new recipe and a new session — it never changes anything you currently have open — and reports, per field:
+Upload the `.zip` there. It creates its own session, listed in Session Management, and writes nothing into the folder of your recipe templates — it never changes anything you currently have open. A bundle that this app already holds as a session (the same recipe copy and the same data files) is not imported twice: the app says "This bundle is already a session here" and points to the Session Management panel. The import reports, per field:
 
 - **data** — always checkable: the data files inside the bundle are re-hashed and compared against the hash the bundle itself recorded.
 - **engine** — this machine's installed software versions and commit, compared against what the bundle recorded.
-- **recipe** — checked only if you already have the *original* (untranslated) recipe locally under the same name; otherwise reported as "not checked" rather than a false mismatch, because the bundle's own copy has your audited steps baked in and will never hash the same as the original by design.
+- **recipe** — checked only if the template with the same name is in this app: it is flattened the way the session's copy was (comments, the layout of its included files and its id do not count) and compared with the copy the figures ran on; otherwise reported as "not checked" rather than a false mismatch.
 - **t3_steps** — reported for reference; not independently re-derivable from a single bundle (compare it against another `effective_run.yaml` of the same session instead).
 
-A mismatch is never a reason the import is refused — every leg's status is shown, and you decide what it means. After importing, **reload the page (F5)** to see the new recipe in the Data analysis recipe selector; it does not appear immediately (recipes are only scanned once, when the app starts).
+A mismatch is never a reason the import is refused — every leg's status is shown, and you decide what it means. After importing, the app says "Imported as a session of '<template>': see Session Management". Open it there with **Restore**, or choose the template and press "Continue this session"; no reload is needed. If this app has no template of that name, the session is still in Session Management and runs on its own copy of the recipe.
 
 ---
 

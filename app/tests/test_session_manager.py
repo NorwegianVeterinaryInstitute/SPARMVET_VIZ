@@ -152,13 +152,17 @@ def test_a_new_metadata_file_is_a_new_version_of_the_same_session(sm, tmp_path):
 
 
 def test_the_session_found_keeps_its_own_copy_of_the_template(sm, tmp_path):
-    """W2 (D-0954, D-0975, D-0958): the copy of a session is made once; a later look with another copy of the template (the template was edited) finds the same session and records nothing."""
+    """W2 (D-0954, D-0975, D-0958) and D-1062: the copy of a session is made once and never changes. A look with the same content finds the same session and records
+    nothing; a template edited in content on the same data is ANOTHER session and the old one stays unchanged (D-1061)."""
     from app.modules.recipe_copy import FlatCopy
     files = data_files(tmp_path / "d1")
     one = sm.ensure_register("my_pipeline", files, copy=FlatCopy("my_pipeline", "id: my_pipeline\n"))
+    same = sm.ensure_register("my_pipeline", files, copy=FlatCopy("my_pipeline", "id: my_pipeline\n"))
+    assert same["session_id"] == one["session_id"] and same["recipe_copy"] == one["recipe_copy"] and same["revision"] == one["revision"]
+    assert "recipe_sha256_seen" not in same and not [e for e in same["events"] if e["kind"] == "recipe_change"]
     two = sm.ensure_register("my_pipeline", files, copy=FlatCopy("my_pipeline", "id: my_pipeline\ninfo: {ui_label: edited}\n"))
-    assert two["session_id"] == one["session_id"] and two["recipe_copy"] == one["recipe_copy"] and two["revision"] == one["revision"]
-    assert "recipe_sha256_seen" not in two and not [e for e in two["events"] if e["kind"] == "recipe_change"]
+    assert two["session_id"] != one["session_id"]
+    assert sm.read_register(one["session_id"]) == one
 
 
 def test_session_dir_created(sm):

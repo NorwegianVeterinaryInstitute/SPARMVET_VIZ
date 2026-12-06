@@ -82,6 +82,8 @@ def _assert_idle(page: Page, user_dir: Path, what: str, settle_s: int = 90) -> N
     and rewrites the register without end), and then they stay equal for 20 s more."""
     _wait_shiny(page, 120_000)
     previous = _activity(user_dir)
+    # a wrong folder would make every sample equal and the test pass without looking: the app has built tables and made its register by now
+    assert previous[0] > 0 and previous[2], f"nothing under {user_dir}: the test looks at the wrong folder ({previous})"
     deadline = time.time() + settle_s
     while True:
         page.wait_for_timeout(10_000)

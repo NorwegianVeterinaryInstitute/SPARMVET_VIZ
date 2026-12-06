@@ -1385,6 +1385,7 @@ Deferred by the owner to her own testing (2026-11-20 evening; no ledger line):
 - [ ] **METADATA-UPDATE-ID-CHECK-SKIPPED** `[sonnet/low]`: `data_import_check.py` lines 252 and 274 skip the metadata-update id check silently (return None) when the source files or the metadata part of the ids cannot be read; the file is then checked as an ordinary file. Make the skip say so, or refuse.
 - [x] **SESSION-SAME-DATA-IMPORT** (note, 2026-12-06): the question of a session on the same data and a changed template is answered by D-1062 (session = template content + main data); built on `task/template-change-notice` (803f77d3, 38821627), merged 21166120.
 - [ ] **NIGHTLY-BROWSER-RUN** `[sonnet/low]`: run the full browser list on `dev` after the demo (`assets/scripts/list_browser_tests.py --browser`, about 2 hours), as the nightly rule says (`rules_verification_testing.md` section 8).
+- [ ] **BUNDLE-IMPORT-WITHOUT-RECIPE** `[sonnet/medium]`: the bundle import sits in the Export panel, which HOME shows only once a recipe is chosen; the import itself makes a session of the bundle's own template (D-1053) and does not need the open recipe. Offer the import without a chosen recipe (for example in Session Management). Not decided: Eve to confirm where (2026-12-06: fine as it is for the demo).
 
 ## Earlier top block (kept as history; replaced on 2026-11-26)
 

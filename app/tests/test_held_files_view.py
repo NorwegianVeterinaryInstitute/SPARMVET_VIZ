@@ -4,6 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import polars as pl
+
 from app.modules.held_files_view import PREVIEW_ROWS, WAITING_LINE, held_file_blocks
 
 
@@ -24,6 +26,12 @@ class _Lazy:
 
     def collect(self):
         return self.frame
+
+    def head(self, n):
+        return _Lazy(self.frame.head(n))
+
+    def select(self, _expr):
+        return SimpleNamespace(collect=lambda: SimpleNamespace(item=lambda: self.frame.height))
 
 
 class _Orchestrator:
@@ -57,3 +65,15 @@ def test_a_held_file_is_read_a_missing_one_waits_and_a_broken_one_says_why():
 def test_no_file_held_gives_only_waiting_lines():
     blocks = held_file_blocks(_Orchestrator({}, {}), "r", ["x", "y"])
     assert [b.file_name for b in blocks] == [None, None] and all(b.problem == WAITING_LINE for b in blocks)
+
+
+def test_a_real_tsv_gives_eight_rows_and_the_true_count_through_the_lazy_reader(tmp_path):
+    tsv = tmp_path / "h.tsv"
+    tsv.write_text("a\tb\n" + "".join(f"{i}\t{i * 2}\n" for i in range(PREVIEW_ROWS + 22)))
+
+    class _Real(_Orchestrator):
+        def read_source(self, recipe_id, table):
+            return pl.scan_csv(tsv, separator="\t")
+
+    (block,) = held_file_blocks(_Real({"t": SimpleNamespace(path=tsv, original_name="h.tsv")}, {}), "r", ["t"])
+    assert block.total_rows == PREVIEW_ROWS + 22 and len(block.rows) == PREVIEW_ROWS and block.rows[0] == ("0", "0") and block.columns == ("a", "b")

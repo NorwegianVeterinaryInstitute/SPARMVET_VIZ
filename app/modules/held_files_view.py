@@ -1,3 +1,4 @@
+# engine: python-polars (counts the rows of a held file lazily, so that only the first rows are read)
 """The files a session holds for a recipe whose data is not complete yet (demo bug, Eve 2026-12-06; D-0310, D-0842, D-0970, D-0764; pure code, no Shiny).
 
 A recipe with one table that has its file and another that has none is not usable: HOME draws no theater, so no Source choice and no "Path of the data" exist. The file that IS
@@ -15,6 +16,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import List, Optional, Sequence
+
+import polars as pl
 
 PREVIEW_ROWS = 8
 WAITING_LINE = "Waiting for its file: upload it in Data Import."   # PROVISIONAL words (D-0970)
@@ -44,10 +47,11 @@ def held_file_blocks(orchestrator, recipe_id: str, tables: Sequence[str]) -> Lis
         name = user_file_name(held, table, stored.path)
         try:
             lf = orchestrator.read_source(recipe_id, table)
-            frame = lf.collect()
+            frame = lf.head(PREVIEW_ROWS).collect()
+            total = int(lf.select(pl.len()).collect().item())
             blocks.append(HeldFile(table, name, columns=tuple(frame.columns),
-                                   rows=tuple(tuple("" if v is None else str(v) for v in row) for row in frame.head(PREVIEW_ROWS).rows()),
-                                   total_rows=int(frame.height)))
+                                   rows=tuple(tuple("" if v is None else str(v) for v in row) for row in frame.rows()),
+                                   total_rows=total))
         except Exception as exc:      # noqa: BLE001 - the plain reason is the answer; the caller shows it in the file's place
             blocks.append(HeldFile(table, name, problem=str(exc)))
     return blocks

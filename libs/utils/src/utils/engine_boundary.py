@@ -124,6 +124,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_U + "polars_types.py", _P, MIXED, "the Polars dtype names a text file can hold, read from the installed Polars"),
     (_U + "recipe_check.py", _P, MIXED, "the recipe checker; holds a Polars type check and a Polars row-order rule"),
     (_V + "plot_config_resolver.py", _G, MIXED, "the plot settings cascade on plain dicts; it imports no plotnine and imports pandas only inside a function, for column type checks"),
+    ("app/modules/held_files_view.py", _P, MIXED, "counts the rows of a held file lazily with a Polars expression, so that only the first rows are read"),
     ("app/modules/orchestrator.py", _P, MIXED, "runs the tiers through the engine entry, types tables as LazyFrame and catches Polars errors"),
     ("app/modules/t3_audit_engine.py", _P, MIXED, "applies audit filters and drops with Polars casts and expressions"),
     ("app/modules/wrangle_studio.py", _P, MIXED, "reads stored tables with Polars and names Polars dtypes"),

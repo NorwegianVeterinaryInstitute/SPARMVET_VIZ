@@ -241,6 +241,8 @@ def define_server(input, output, session, *,
     @render.ui
     def audit_nodes_header_ui():
         cfg = active_cfg()
+        if not cfg.raw_config:
+            return ui.div()      # no usable recipe on data: the line would say "None" and a collection that is not there (walk 2026-12-05, finding 5)
         collection_id = _active_target_ds()
         return ui.div(
             ui.div(f"Data analysis recipe: {cfg.raw_config.get('id')}", class_="audit-node-tier2"),
@@ -274,6 +276,8 @@ def define_server(input, output, session, *,
                 ))
             return ui.div(*nodes)
 
+        if not active_cfg().raw_config:
+            return ui.div()      # no usable recipe on data (the session was deleted, or a file is missing): the plot kept in the state is not open, so no steps are listed for it
         # The cards are drawn again each time the panel comes back (the mode returns to Audit, the user space returns to HOME). These two reads are the only reason for the dependency.
         home_mode.get()
         try:

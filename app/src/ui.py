@@ -399,6 +399,7 @@ window.cyFit     = cyFit;
         (
             ui.div(
                 # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
+                ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
                 ui.output_ui("id_warning_ui"),
                 ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
                 ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
@@ -422,6 +423,7 @@ window.cyFit     = cyFit;
                 ),
                 # 2. Central Theater (Center)
                 ui.div(
+                    ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
                     ui.output_ui("id_warning_ui"),
                     ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
                     ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)

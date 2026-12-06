@@ -49,6 +49,7 @@ def test_the_question_replace_it_and_continue(page: Page, shiny_app: ShinyAppPro
     expect(question).to_contain_text("ResFinder: ./testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv")
     assert page.locator(GROUP).count() == 0, "nothing is built or shown before the answer"
     assert _sessions() == [], "no session is made before the answer"
+    assert page.locator(".shiny-notification").filter(has_text="plots are ready").count() == 0, "walk 2026-12-05, finding 4: no 'plots are ready' toast before the answer"
 
     answer(page, "replace")
     _wait_shiny(page, OPENING_WAIT_MS)
@@ -62,6 +63,7 @@ def test_the_question_replace_it_and_continue(page: Page, shiny_app: ShinyAppPro
     _choose_recipe(page, RECIPE)
     expect(question).to_be_visible(timeout=OPENING_WAIT_MS)
     answer(page, "continue")
+    expect(page.locator(".shiny-notification").filter(has_text="plots are ready")).to_have_count(1, timeout=OPENING_WAIT_MS)      # told after the opening that follows the answer
     page.wait_for_selector(GROUP, timeout=OPENING_WAIT_MS)
     _wait_shiny(page, OPENING_WAIT_MS)
     registers = _sessions()

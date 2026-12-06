@@ -165,8 +165,8 @@ def test_a_join_key_dropped_at_a_t1_place_is_refused_with_the_rule_sentence_and_
     assert "sample_id" in columns and "status" in columns
     harness = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(columns, ["sample_id"]), columns=columns, shown=RESFINDER, plans=world.plans)
     note = harness.notes[-1]
-    assert note.startswith("Cannot drop the column 'sample_id' at T1:ResFinder: it is read as a join key by step ")
-    assert "A join needs its key column" in note and note.endswith("Nothing was tried."), note
+    assert note.startswith("Cannot drop 'sample_id' at ResFinder (Table, T1): it is the key of a later join (")
+    assert note.endswith("Nothing was tried.") and "T1:" not in note and "step " not in note, note
     assert _nodes_of(harness) == [] and harness.trial.tried == [], "nothing was tried: no trial, the engine never ran"
     from app.tests.test_trial_panel_dependencies import _flush
     harness.live.set("preview_col_selector", _kept(columns, ["ResFinder_not_in_original_data"]))
@@ -185,7 +185,7 @@ def test_several_columns_next_to_a_join_key_are_refused_together_and_the_rule_de
     assert _nodes_of(harness) == [], "one refused column stops the whole step: it is one decision"
     at_t2 = names_at(world, "T2:ResFinder")
     later = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(at_t2, ["sample_id"]), columns=at_t2, shown="T2:ResFinder", plans=world.plans)
-    assert _nodes_of(later) == [] and "read as a join key" not in later.notes[-1] and "the plot 'amr_heatmap' draws 'sample_id'" in later.notes[-1], \
+    assert _nodes_of(later) == [] and "key of a later join" not in later.notes[-1] and "drawn by the plot AMR Heatmap" in later.notes[-1], \
         "by place (D-0358): no later join reads it at tier 2, so the join sentence is gone; a plot draws it, so D-0782 point b refuses it with the other sentence"
     clear = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(at_t2, ["overlap"]), columns=at_t2, shown="T2:ResFinder", plans=world.plans)
     assert _nodes_of(clear) == [("overlap", "T2:ResFinder")] and clear.notes[-1].startswith("The drop is tried"), "a column no later step or plot reads is tried"

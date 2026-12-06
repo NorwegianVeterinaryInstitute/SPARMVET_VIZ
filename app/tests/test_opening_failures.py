@@ -235,7 +235,7 @@ def test_a_stopped_opening_refuses_nothing_tells_the_page_and_a_later_session_op
     assert not opening.proven.has(opening_signature("tiny", world.keys())), "an opening that stopped is not remembered as proven"
     later = Opening(world, monkeypatch, proven=ProvenDrawings())
     later.run()
-    assert later.current()["status"] == "ready" and later.notes == [], "the machine is right: the same recipe opens"
+    assert later.current()["status"] == "ready" and later.notes == [("message", handlers.loaded_text("tiny"))], "the machine is right: the same recipe opens"
 
 
 def test_a_stop_with_a_recipe_problem_found_before_it_tells_both_and_refuses_nothing(tmp_path, monkeypatch):

@@ -132,7 +132,7 @@ def define_filter_audit_server(input, output, session, *,
                                 _resolve_active_spec, _resolve_active_lf,
                                 _spec_discrete_axes, _table_identity,
                                 notification_log=None,
-                                audit_write_ok=None, trial_alive=None, recipe_missing_words=None, home_visits=None):
+                                audit_write_ok=None, trial_alive=None, recipe_missing_words=None, recipe_open=None, home_visits=None):
     """Register the filter UI (the condition builder, Exploration's Apply, the button Try of Audit mode).
 
     Reactive deps (kwargs) — all shared with home_theater.define_server:
@@ -624,6 +624,8 @@ def define_filter_audit_server(input, output, session, *,
         """The table the filter in the form acts on: the table of the view shown for the active plot (D-0178; None when it cannot be built)."""
         subtab = active_home_subtab.get()
         p_id = subtab.removeprefix("subtab_") if subtab else None
+        if recipe_open is not None and not recipe_open():
+            return None      # HOME has no usable recipe on data (no file yet, D-0764): there is no table, and that is a state of the page and not a fault, so nothing is logged
         try:
             lf = _resolve_active_lf(_resolve_active_spec(p_id))
         except AUDIT_ERRORS:
@@ -666,6 +668,8 @@ def define_filter_audit_server(input, output, session, *,
         if not col:
             return ui.div()
         frame = _active_frame()
+        if frame is None and recipe_open is not None and not recipe_open():
+            return ui.div()      # no table to count in while HOME has no data: nothing to say, and no error to log
         if not column_is_in_frame(frame, col):
             # Found 2026-11-18 (switch check, finding 5): after a recipe or plot change `fb_col` still holds the previous table's
             # column for one round; the box is rebuilt from the new table and this output runs again with the right column.

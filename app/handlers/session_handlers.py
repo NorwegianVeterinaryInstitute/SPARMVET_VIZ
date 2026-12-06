@@ -10,7 +10,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key and the apply count), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
+# provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
 # consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -142,18 +142,39 @@ def define_session_server(input, output, session, *,
     # state in the render drew the panel again on every write (a tab, a Show in Audit mode, a folded accordion) and closed the session group the person had opened. What the panel needs is
     # copied into a value of its own by an effect with an equality guard (section 14, R3): the session key, and the apply count (an Apply writes a save, so the count of saves changes);
     # the render reads only that value (R1).
-    _panel_inputs = reactive.Value(("", 0))
+    _panel_inputs = reactive.Value(("", 0, ""))
 
     @reactive.Effect
     def _sync_panel_inputs():
-        key, applies = "", 0
+        key, applies, metadata = "", 0, ""
         if home_state is not None:
             state = home_state.get()
             key = state.get("session_id") or ""
             applies = int(state.get("audit_saves_count", 0) or 0)
+            if key and session_manager is not None:
+                # the metadata version the card of the open session shows (`words_metadata_version`): HOME's provenance sync writes it into the register, then writes `home_state`
+                # (new data files), which runs this effect again; read here, after that write, it is the version of NOW. Without it the card kept "metadata m1" after an upload
+                # until some other change drew the panel (walk 2026-12-05, finding 9).
+                try:
+                    metadata = (session_manager.read_register(key) or {}).get("current_metadata_version") or ""
+                except Exception:      # noqa: BLE001 - the card is information; an unreadable register is told by the panel itself
+                    metadata = ""
         with reactive.isolate():
-            if _panel_inputs.get() != (key, applies):
-                _panel_inputs.set((key, applies))
+            if _panel_inputs.get() != (key, applies, metadata):
+                _panel_inputs.set((key, applies, metadata))
+
+    # The click boxes exist for the cards drawn: the effect that reads them must run again when the SET of cards changes (a session made or imported
+    # while the page is open), and not when its own action writes state (R1 to R3). The set is copied into a value of its own, written only when it differs.
+    _cards_shown = reactive.Value(())
+
+    @reactive.Effect
+    def _sync_cards_shown():
+        _panel_inputs.get()
+        _session_list_version.get()
+        ids = tuple(s["session_id"] for s in session_manager.scan_sessions()[0]) if session_manager is not None else ()
+        with reactive.isolate():
+            if _cards_shown.get() != ids:
+                _cards_shown.set(ids)
 
     def _groups_open(existing: list):
         """The groups of the session list that are open when the panel is drawn: the ones the user has open (the accordion's own answer, read isolated: a click on a group must not draw the panel
@@ -196,7 +217,7 @@ def define_session_server(input, output, session, *,
 
         if home_visits is not None:
             home_visits()      # drawn again when HOME returns from another user space: the browser would give back the groups as this output last drew them (HOME-RETURN-STATE)
-        active_key, _applies = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
+        active_key, _applies, _metadata = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
 
         export_active_btn = (
             ui.download_button(
@@ -394,6 +415,9 @@ def define_session_server(input, output, session, *,
             _notify(f"❌ Import failed: {e}", type="error", duration=12)
             return
         _session_list_version.set(_session_list_version.get() + 1)
+        if data_refresh_trigger is not None:
+            # a session of the open template on exactly its example files is followed at once, with no question (`example_data_handlers._follow_existing`, which looks again when this moves)
+            data_refresh_trigger.set(data_refresh_trigger.get() + 1)
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
         _notify(f"✅ Session imported: {restored_key}" + (f" ({what})" if what else ""), type="message", duration=6)
 
@@ -489,6 +513,9 @@ def define_session_server(input, output, session, *,
     def _handle_session_actions():
         if session_manager is None or home_state is None:
             return
+        # Same dependencies as the panel that draws the cards (R1: read only): a session made, imported or deleted while the page is open
+        # draws a new card, and its click boxes must be read. A click already handled is not handled again: `_is_new_click` keeps the last count.
+        _cards_shown.get()
         sessions = session_manager.list_all_sessions()
         id_parts = session_input_id_parts([s["session_id"] for s in sessions])
         for s in sessions:
@@ -935,6 +962,10 @@ def define_session_server(input, output, session, *,
             orchestrator.set_session_files(recipe_id, wanted)
             if run is not None:
                 orchestrator.set_recipe_run(recipe_id, run)      # W2: the new files forget the run; the restored session runs its own copy
+            if recipe_run_version is not None:
+                # `active_cfg` (and so every reader of the recipe) decides from these files whether the recipe is usable; it depends on this value and not on the files. A view
+                # that had no data (after the deletion of its session) must not keep the empty recipe it computed then (walk 2026-12-05, finding 5).
+                recipe_run_version.set(recipe_run_version.get() + 1)
             if data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
             names = ", ".join(f"{t}: '{f.original_name}'" for t, f in sorted(wanted.items())) or "the recipe's own files"

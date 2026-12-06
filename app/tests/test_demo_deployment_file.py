@@ -16,6 +16,7 @@ from app.src.bootloader import Bootloader
 
 REPO = Path(__file__).resolve().parents[2]
 DEMO = REPO / "testing" / "deployments" / "202612_demo_deployment.yaml"
+LISTED = "listed_data_analysis_recipes:\n  - 1_test_data_ST22_dummy\n  - figshare_integration\n  - cgmlst_hamming\n"      # the list of the shipped demo deployment
 LOCATIONS = {"raw_data", "data_analysis_recipes", "user_data", "gallery"}
 
 
@@ -106,6 +107,9 @@ def test_a_recipe_without_its_data_is_listed_and_its_missing_files_are_named_wit
     for item in recipes.rglob("*.yaml"):
         item.write_text(item.read_text().replace("testing/data", "NO_SUCH_PLACE/data"))
     text = DEMO.read_text().replace('"testing/recipes/"', f'"{recipes}/"')
+    # only the one recipe is copied here, so only it is listed (the shipped list also names figshare_integration and cgmlst_hamming)
+    text = text.replace(LISTED, "listed_data_analysis_recipes:\n  - 1_test_data_ST22_dummy\n")
+    assert "cgmlst_hamming" not in text
     copy, _ = _copy_with_temp_places(tmp_path, text)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
     b = Bootloader()
@@ -140,13 +144,13 @@ def test_it_offers_the_demo_recipe_and_hides_the_recipes_made_only_for_tests(tmp
     copy, _ = _copy_with_temp_places(tmp_path)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
     b = Bootloader()
-    assert list(b.available_data_analysis_recipes) == ["1_test_data_ST22_dummy"]
-    assert not {"3_test_no_joins", "stress_test_master", "figshare_integration"} & set(b.discovered_data_analysis_recipes)
+    assert set(b.available_data_analysis_recipes) == {"1_test_data_ST22_dummy", "figshare_integration", "cgmlst_hamming"}      # Eve: the demo lists these three
+    assert not {"3_test_no_joins", "stress_test_master"} & set(b.available_data_analysis_recipes)
 
 
 def test_without_the_list_every_recipe_of_the_folder_is_offered(tmp_path, monkeypatch):
     """The test can fail: the same file without the key offers the test-only recipes again."""
-    text = DEMO.read_text().replace("listed_data_analysis_recipes:\n  - 1_test_data_ST22_dummy\n", "")
+    text = DEMO.read_text().replace(LISTED, "")
     assert "listed_data_analysis_recipes:" not in text
     copy, _ = _copy_with_temp_places(tmp_path, text)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))

@@ -279,7 +279,7 @@ def define_trial_server(input, output, session, *,
             except PlanComposerBug:
                 return                                                  # the plain notice was shown by `recipe_plans` (an error of the app): nothing is tried
             for place in places:
-                refusal = gate.problem(place, to_drop) or gate.later_use_problem(place, to_drop)      # a join key / a column the app cannot follow (D-0358, D-0460), then a later step or plot that reads it (D-0782 point b)
+                refusal = gate.plain_refusal(place, to_drop)      # a join key / a column the app cannot follow (D-0358, D-0460), then a later step or plot that reads it (D-0782 point b): one short sentence in the names the user sees (walk 2026-12-05, finding 7)
                 if refusal:
                     _notify(f"{refusal} Nothing was tried.", type="error", duration=10)
                     return

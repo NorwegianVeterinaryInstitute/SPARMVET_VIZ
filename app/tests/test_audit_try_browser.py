@@ -256,6 +256,11 @@ def test_try_at_a_table_shown_and_the_trial_followed_to_the_plots_it_reaches_and
     expect(panel).to_contain_text("AMR Heatmap")
     wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)
     expect(page.locator("#shown_band_ui")).to_contain_text(TRIAL_WORDS)
+    badge = page.locator("#home_data_preview_badge")
+    expect(badge).to_contain_text("TRIAL, not applied")
+    expect(badge).to_contain_text(TRIAL_WORDS)                                       # walk 2026-12-05, finding 7: the note says it is a trial ...
+    expect(badge).not_to_contain_text("this is the original")                        # ... and never that the table is the original while it shows the rows of the trial
+    expect(badge).not_to_contain_text("original")
     assert trial_files(), "a step at a table: the trial's tables are in the trial's own folder"
     page.locator(f"{PANEL} li", has_text="AMR Heatmap").locator("button", has_text="Show").click()      # another item shown while the trial exists: the plot built from the table
     wait_shiny(page)

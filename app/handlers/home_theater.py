@@ -63,6 +63,8 @@ from app.modules.recipe_banner import recipe_banner_title
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice, notice_after_data_change
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
+from app.modules.held_files_view import held_file_blocks
+from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text, tier1_path_for
 from app.modules.plot_error_figure import error_figure, readable_error
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, has_plot_steps, has_tier2_steps, plot_badge, view_badge
@@ -422,6 +424,31 @@ def define_server(input, output, session, *,
         if not p_id:
             raise KeyError("No plot is open, so no source table can be listed.")
         return source_tables_of_plot(_open_graph(), p_id)
+
+    def _held_files_ui(recipe_id: str):
+        """The files the session already holds, shown as read (read-only) while the recipe waits for the others (Eve, 2026-12-06; `held_files_view`). Never raises: a recipe or a file
+        that cannot be read is told in its place; with nothing to show the block is empty."""
+        try:
+            tables = [name for _node, name in source_entries(_open_graph())]
+            blocks = held_file_blocks(orchestrator, recipe_id, tables)
+        except Exception:      # noqa: BLE001 - the recipe cannot be drawn as a graph: the message above already says why nothing is shown
+            return ui.div()
+        if not any(b.file_name for b in blocks):
+            return ui.div()
+        parts = [ui.tags.h6("Files this session already holds (read-only, as read, before any step of the recipe)", class_="mt-3 mb-1")]
+        for b in blocks:
+            if b.file_name is None:
+                parts.append(ui.tags.p(f"{b.table}: {b.problem}", class_="small mb-1", id=f"held_file_{b.table}"))
+            elif b.problem:
+                parts.append(ui.tags.p(f"{b.table} ({b.file_name}): {b.problem}", class_="small mb-1", id=f"held_file_{b.table}"))
+            else:
+                head = ui.tags.tr(*[ui.tags.th(c, class_="pe-3") for c in b.columns])
+                body = [ui.tags.tr(*[ui.tags.td(v, class_="pe-3") for v in row]) for row in b.rows]
+                shown = f"first {len(b.rows)} of {b.total_rows} rows" if b.total_rows and b.total_rows > len(b.rows) else f"{b.total_rows} rows"
+                parts.append(ui.div(ui.tags.p(f"{b.table} ({b.file_name}), {shown}", class_="small fw-semibold mb-0"),
+                                    ui.div(ui.tags.table(ui.tags.thead(head), ui.tags.tbody(*body), class_="small"), style="overflow-x:auto;"),
+                                    id=f"held_file_{b.table}", class_="mb-2"))
+        return ui.div(*parts, id="home_held_files")
 
     def _open_graph():
         """The recipe graph of the open recipe (`utils.recipe_graph`), kept while the recipe file and id are the same. Raises what the load or the graph raises."""
@@ -1381,6 +1408,7 @@ def define_server(input, output, session, *,
             return ui.div(
                 ui.tags.h5(unusable_heading(_data.other), class_="mb-2"),
                 ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe)), id="home_recipe_waiting_data"),
+                _held_files_ui(_open_recipe),
                 class_="alert alert-info m-3",
             )
 

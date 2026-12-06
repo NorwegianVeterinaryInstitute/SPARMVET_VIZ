@@ -1,24 +1,27 @@
-# Handoff: active state (last update 2026-12-03)
+# Handoff: active state (last update 2026-12-06)
 
-## OPEN STATE 2026-12-04 (read this first; newest)
+## OPEN STATE 2026-12-06 evening (before the demo of 2026-12-07) (read this first; newest)
 
-- **W5 MERGED into `dev` at 78b5dc81 (2026-12-04):** recipes name no data file; the session build W1 to W8 is COMPLETE. Small HOME fixes merged 7a050d29; the template-notice test-order fix merged f06eb289.
-- **DONE:** the full test run on dev (instead of Sunday 2026-12-06, Eve's request): see the FINAL bullet below; demo Monday 2026-12-07. Sessions made on the build branches cannot be opened after W5: start fresh sessions for the demo.
-- **Records open after W5:** W5-RECORDS, CGMLST-AFTER-RECORD (tasks.md).
-- **W6 MERGED into `dev` at 37a19997 (2026-12-04):** the deployment names a pipeline data file `pipeline_data` (`SPARMVET_PIPELINE_DATA` overrides it); listed files are copied into the session with origin `pipeline`; all or none. Review: `tmpAI/reports/w6_review.md` (MERGE).
-- **Records still open after W6:** W6-RECORDS (DEC30 in `recipe_format_spec.md`, ADR-048 section 12, dependency index, UML) after W5; PIPELINE-PARTIAL-COPY-TEST (a copy that fails halfway in a pipeline import is not tested).
-- **For Eve, not blocking (after the demo unless she says otherwise):** FOR_EVE items 76 to 78 (pipeline file paths, all-or-none for pipeline data versus partial for example data, the QA tables' listed path).
-- **Full test run on dev 2026-12-04:** headless 15864 passed, 0 failed; browser 74 of 75 files run (report `tmpAI/reports/full_run_2026-12-04.md`).
-- **Failure fixed and merged e83ba02d:** data refusals now name the user's own file, not the hash name of the session copy; a stale test adapted.
-- **"Keep both" browser flake fixed and merged 29141341:** a leftover session from the file before; opt-in fixture `no_stored_sessions` in `app/tests/conftest.py`.
-- **FOR_EVE questions 75 to 83 answered:** recorded as D-1047 to D-1056.
-- **Parked branches deleted (three):** list in `logs/branches_deleted.md`.
-- **FINAL full run on dev 1dbd923d (2026-12-04 afternoon, instead of Sunday, Eve's request):** headless 15867 passed, 0 failed; browser 74 of 75 files OK, the one failure (test_export_ready_button.py::test_change_then_export_with_no_pause_holds_the_new_choices[0], download timeout under load) passed alone 18/18; no real failure. Report tmpAI/reports/full_run_final_2026-12-04.md. Next: the demo Monday 2026-12-07; Eve tests the cgMLST demo recipe from 2026-12-05.
+- **Merged into `dev` today (2026-12-06), Eve's OK; hashes from `tmpAI/coordinator/progress_2026-12-05.md` (UPDATE 17 to 62; a hash not listed there is in `git log`):**
+  - demo-fixes 14ac1856 (demo fixes after the rehearsal; cheat sheet kept at dev's version); cgmlst-upload-start 577569a6 (cgMLST: two files uploaded at the start, no example data); figshare-audit-timeout 466ee638 (wait 60 s for the figshare Audit switch); deployments-user-dir 7df7304d (six deployments: user_data `USER_DIRECTORY/`).
+  - bundle-reimport f6407601 (import of an export bundle; minor gaps in BUNDLE-IMPORT-GAPS); figshare-panel-wait e2f1b188 (test wait for the figshare lineage panel).
+  - exploration-apply dc90359a (Exploration Apply updates the preview; the view key read the hidden selector).
+  - template-change-notice 21166120 (the notice of a changed template, D-1060 to D-1062; D-1062 session = template content + main data).
+  - source-view-session b038241a (Source view for a partial upload; the waiting block shows the held files).
+  - session-label-kept (hash in git log; Eve OK: the label is kept, "Name saved.").
+  - session-list-on-choice (hash in git log; D-1058: the session list on template choice; Continue = Restore; older-version mark).
+  - dev-green (hash in git log; dev headless green: 16020 passed).
+  - report-pdf-layout aaf2c09a and cgmlst-walk aaf2c09a (one merge commit; the PDF layout of the export report; cgMLST walk and the result-line rule).
+  - bundle-import-session (hash in git log; D-1053: an imported bundle becomes its own session).
+  - cheatsheet (hash in git log; `FOR_EVE/DEMO_CHEATSHEET.md` is Eve's version with her comments done).
+  - restore-after-reload b314fd4c (merged, Eve OK; a test/harness problem, no app bug: Audit mode after Continue).
+- **Not pushed:** all of the above. Eve pushes `dev`.
+- **Waits for Eve:** nothing blocking the demo. Questions in `FOR_EVE/QUESTIONS.md`. Open decisions in `tasks.md`, section "From the demo rehearsal and the demo day, 2026-12-05 and 2026-12-06": DATA-CHANGED-LINE, PLOT-ID-RULE-CONFLICT (D-0771 against X5 and rules section 8).
+- **Pie report (outside the repo):** `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/_SPARMVET_VIZ_BASELINE/discussion/report/report.html` (round 4 done; Eve's review notes in `discussion/notes/`). The 64 CRAN packages and renv for it were installed; Eve kept them.
+- **Found, not done (tasks.md, section of 2026-12-06):** RESULT-LINES-REST, EXPORT-PROGRESS (the export blocks the app 60 to 85 s), RESTORE-TWICE-AUDIT, CGMLST-ISOLATE-TABLE (after the demo, D-1063), METADATA-UPDATE-ID-CHECK-SKIPPED, NIGHTLY-BROWSER-RUN (after the demo), BUNDLE-IMPORT-GAPS, TEMPLATE-NOTICE-DOCSTRING.
+- **Leftover processes:** agent Shiny apps from the worktrees of Dec 4 and Dec 5 are still running; the kill was refused by the classifier; Eve is told. `USER_DIRECTORY/` holds Eve's own app data (port 8002); no test writes there.
 
-## DONE 2026-12-04 (history; moved from the open state)
-
-- **In build 2026-12-04 (now done):** W5 `[opus/high]` on `task/w5-no-data-path` (worktree `.claude/worktrees/w5-no-data-path`; report `tmpAI/reports/w5_builder.md` there). Two small HOME fixes on `task/small-home-fixes` (HOME-TEMPLATE-HEADING-TEST, DELETE-OPEN-SESSION-STEPS; worktree `.claude/worktrees/small-home-fixes`; report `tmpAI/reports/small_home_fixes.md` there).
-- **The order was:** review and merge the small fixes first; then the W5 review and merge (both done, see the top). The full run on dev on Sunday 2026-12-06 is still open.
+## OPEN STATE 2026-12-04 (moved to `.claude/logs/handoffs/archive/handoff_archive_2026-12-04.md` on 2026-12-06)
 
 ## OPEN STATE 2026-12-03 (read this first; newest before 2026-12-04)
 

@@ -75,9 +75,9 @@ def combine(messages: list[tuple[str, str, float]]) -> tuple[list[str], str, flo
     """The ONE result line of an action that said several things: `(lines, type, duration)`.
 
     `messages` are `(text, type, duration)` in the order they were said. The lines keep that order; the type is the most serious one said (error, warning, success, message);
-    the duration is the longest, so that nothing is taken away sooner than it would have been alone. No message gives no line.
+    the duration is the longest (None, a notice that stays until it is closed, wins over a number), so that nothing is taken away sooner than it would have been alone. No message gives no line.
     """
     if not messages:
         return [], "message", 0
     kind = max((m[1] for m in messages), key=lambda t: _SEVERITY.get(t, 0))
-    return [m[0] for m in messages], kind, max(m[2] for m in messages)
+    return [m[0] for m in messages], kind, (None if any(m[2] is None for m in messages) else max(m[2] for m in messages))

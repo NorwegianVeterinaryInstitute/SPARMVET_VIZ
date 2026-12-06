@@ -73,6 +73,11 @@ def test_combine_keeps_the_order_the_most_serious_type_and_the_longest_duration(
     assert combine([("a", "message", 5), ("b", "error", 3)])[1] == "error"      # M2
 
 
+def test_a_sticky_duration_none_wins_over_a_number():
+    assert combine([("a", "message", 5), ("b", "message", None)])[2] is None
+    assert combine([("a", "message", None), ("b", "warning", 12)])[2] is None
+
+
 def test_combine_of_nothing_is_no_line():
     assert combine([]) == ([], "message", 0)
 

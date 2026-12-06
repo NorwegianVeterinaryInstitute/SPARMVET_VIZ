@@ -59,6 +59,7 @@ from utils.recipe_graph import build_graph
 from utils.engines import plot_engine_slot
 from app.modules.engine_record import engine_record, failed_plot_record
 from utils.fix_text import fix_label
+from app.modules.report_pdf_layout import REPORT_PDF_FILTER, REPORT_PDF_FILTER_NAME
 from app.modules.qmd_text import code as _qc, mermaid_label as _qm, plain as _qp, yaml_string as _qy
 from app.modules.plot_seeds import (
     bake_plot_seeds, export_seed_plan, seed_recipe_note, seed_sources_per_plot, seeds_added_to_recipe,
@@ -2076,6 +2077,13 @@ def define_export_server(input, output, session, *,
                 '    toc: true',
                 '    number-sections: true',
                 '    fontsize: 11pt',
+                '    geometry: margin=2cm',
+                '    filters: [report_pdf_layout.lua]',
+                '    include-in-header:',
+                '      text: |',
+                '        \\usepackage{etoolbox}',
+                '        \\AtBeginEnvironment{longtable}{\\footnotesize}',
+                '        \\setlength{\\emergencystretch}{3em}',
                 '  docx:',
                 '    toc: true',
                 '    number-sections: true',
@@ -2150,7 +2158,7 @@ def define_export_server(input, output, session, *,
                 "> they are the same analysis (ADR-097).",
                 "",
                 "| Hash | Value | Meaning |",
-                "|------|-------|---------|",
+                "|----|------------------------|---------------|",
                 *_dh_qmd_rows,
                 "",
                 "## About the data in this report",
@@ -2158,7 +2166,7 @@ def define_export_server(input, output, session, *,
                 "The data behind these results exists in up to three versions, called **tiers**:",
                 "",
                 "| Tier | What it is |",
-                "|------|------------|",
+                "|----|----------------|",
                 "| **T1 — Raw data** | The original assembled dataset exactly as it came out of the analysis pipeline. Nothing has been changed. This is what you find in the `data/` folder. |",
                 "| **T2 — Result** | T1 with the processing steps of the data analysis recipe (tier 2) applied. The figures show the Result. A T2 file is included only when the dataset has tier 2 steps; without them T2 equals T1. |",
                 "| **T3 — The table of a plot** | The table a plot is drawn from: the Result (T2) plus the plot's own tier-3 steps of the recipe, when it has some, plus the steps the analyst sent to audit, each with a reason (for example excluding a sample that failed QC). Only audited steps are exported: filters tried while exploring are never included. The table of a plot is saved as `T3_data_<plot>.tsv`; the sentence under each plot says whether it holds the recipe's own steps, the audit steps or both, and the audit steps are listed under *Audit steps*. |",
@@ -2268,7 +2276,7 @@ def define_export_server(input, output, session, *,
                 qmd_lines += ["## Audit steps", "",
                               "Each step below was written at the table or plot named; every table and plot built from that place is built again from it, and the figures and data files of this bundle are those.", "",
                               "| Step | Written at | Action | Details | Justification | Plots built from it |",
-                              "|------|------------|--------|---------|---------------|---------------------|"]
+                              "|--|--------|-------|---------------|---------------|--------|"]
                 for _i, _r in enumerate(_place_records, 1):
                     _details = _qp("; ".join(f"{k}={v}" for k, v in _r["params"].items())) if _r["params"] else "—"
                     _plots = _qp(", ".join(_r["plots"]) or "none")
@@ -2314,7 +2322,7 @@ def define_export_server(input, output, session, *,
                 qmd_lines.append("")
                 qmd_lines += [
                     "| Time | Component | Severity | Problem |",
-                    "|------|-----------|----------|---------|",
+                    "|-------|--------|-----|--------------------|",
                 ]
                 for _pe in _pe_entries:
                     _ts = _qp((_pe.get("timestamp") or "")[:19].replace("T", " "))
@@ -2366,7 +2374,7 @@ def define_export_server(input, output, session, *,
                     "### Lineage Step Summary",
                     "",
                     "| Type | Schema ID | Label | Path |",
-                    "|------|-----------|-------|------|",
+                    "|-----|---------|---------|-----------|",
                 ]
                 for _nd in sorted(
                     _lineage_nodes.values(),
@@ -2401,6 +2409,7 @@ def define_export_server(input, output, session, *,
 
             qmd_source = "\n".join(qmd_lines)
             zf.writestr(f"{bundle_dir}/report.qmd", qmd_source)
+            zf.writestr(f"{bundle_dir}/{REPORT_PDF_FILTER_NAME}", REPORT_PDF_FILTER)
 
             # ── Render report with Quarto ─────────────────────────────────
             import subprocess as _sp
@@ -2411,6 +2420,7 @@ def define_export_server(input, output, session, *,
                 report_tmp_path = Path(report_tmp)
                 qmd_tmp = report_tmp_path / "report.qmd"
                 qmd_tmp.write_text(qmd_source, encoding="utf-8")
+                (report_tmp_path / REPORT_PDF_FILTER_NAME).write_text(REPORT_PDF_FILTER, encoding="utf-8")
                 # Write Quarto-compatible plot copies to _render/ inside the temp dir.
                 # _render/ is separate from the user-facing plots/ in the zip so
                 # format conversions (e.g. SVG→PNG for PDF output) stay internal.

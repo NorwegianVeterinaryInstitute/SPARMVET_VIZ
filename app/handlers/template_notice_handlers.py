@@ -30,7 +30,7 @@ NEW_SESSION_ID = tn.NEW_SESSION_BUTTON
 
 
 def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, recipe_run_version, data_refresh_trigger=None, notification_log=None):
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "session")
     _notice_version = reactive.Value(0)      # raised when the register changed (Keep): the notice looks again
     _shown: dict = {"key": None}             # the key of the notice as it was last drawn: Keep acts on that one, never on a template the user has not seen
     _handled = {"keep": 0}

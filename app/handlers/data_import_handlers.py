@@ -72,7 +72,8 @@ def define_data_import_server(input, output, session, *,
                               home_state=None,
                               session_manager=None,
                               update_report=None,
-                              recipe_run_version=None):
+                              recipe_run_version=None,
+                              areas_epoch=None):
     """Register the Data Import panel render handler.
 
     Parameters
@@ -92,7 +93,7 @@ def define_data_import_server(input, output, session, *,
         (`metadata_update_handlers`) adds the steps applied again, re-measured or set aside; `data_import_result_ui` shows both.
     """
     from app.modules.notification_utils import make_notifier
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "data_import")
 
     # Pending upload state: list of {name, tmp_path, ds_id, error}
     _import_pending: reactive.Value[list] = reactive.Value([])
@@ -281,6 +282,10 @@ def define_data_import_server(input, output, session, *,
         # the result belongs to the recipe it was made for: another recipe open in this view shows none (its own session has its own updates)
         if report.get("recipe") and report["recipe"] != recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()):
             return ui.div()
+        # ... and to the session it was made in (a report made before its session had a name is read as the current one's)
+        here = (home_state.get().get("session_id") or "") if home_state is not None else ""
+        if report.get("session_id") and here and report["session_id"] != here:
+            return ui.div()
         title = f"Last metadata update: '{report['file']}'" if report.get("file") else "Last metadata change of this session"
         if report.get("version"):
             title += f" (metadata {report['version']})"
@@ -293,6 +298,30 @@ def define_data_import_server(input, output, session, *,
         for line in steps:
             lines.append(ui.div(line, class_="spv-audit-set-aside" if line.startswith("SET ASIDE") else ""))
         return ui.div(*lines, class_="spv-metadata-result", role="status", id="data_import_result")
+
+    # ── Result lines of the panel (`app/modules/result_lines.py`) ────────────
+    # The result of a metadata update belongs to the recipe, the mode and the session it was made in; a change of those takes it away. The files waiting for their table belong to
+    # the recipe they were chosen for: another recipe takes them (and their reasons) away.
+
+    @reactive.Effect
+    def _forget_the_result_of_the_update():
+        if areas_epoch is not None:
+            areas_epoch.get()
+        if update_report is not None:
+            with reactive.isolate():
+                if update_report.get() is not None:
+                    update_report.set(None)
+
+    _pending_recipe: dict = {"id": None}
+
+    @reactive.Effect
+    def _forget_the_waiting_files_at_a_recipe_change():
+        rid = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        before, _pending_recipe["id"] = _pending_recipe["id"], rid
+        if before is not None and before != rid:
+            with reactive.isolate():
+                if _import_pending.get():
+                    _import_pending.set([])
 
     # ── Reactive: capture uploaded files ────────────────────────────────────
 
@@ -356,6 +385,7 @@ def define_data_import_server(input, output, session, *,
             ),
         ))
 
+    @_notify.as_one_result
     def _finish(pending: list, candidates: list, verdicts: list | None) -> None:
         """Keep the files and make the view read them (the old Apply after the check); a refusal or a copy that cannot be made leaves everything as it was."""
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())

@@ -105,7 +105,7 @@ def define_trial_server(input, output, session, *,
       user_data()           the user's directory (the audit log of the session is written in its app folder, D-0748); None: no log is written
       initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
     """
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "audit")
     _counter = [0]                                      # the number of the last Try: the ids of the reason, the initials and the buttons of a trial carry it
     reason_text = reactive.Value("")                    # the reason typed so far (a draft kept across trials; cleared when the decision is complete or discarded)
     reason_ok = reactive.Value(False)                   # whether the draft can be added (not empty): the buttons' state (an equality-guarded copy, R3)

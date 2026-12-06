@@ -59,7 +59,7 @@ def list_ui(recipe_id: str, rows: list, not_openable: int):
 
 
 def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, notification_log=None):
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "session")
     _handled = {"at": None}
 
     def _recipe_id():

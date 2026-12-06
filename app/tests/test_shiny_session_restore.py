@@ -72,8 +72,14 @@ _RECORD_NOTICES = """() => {
   if (window.__seenNotices) return;
   window.__seenNotices = [];
   const note = (node) => {
-    if (node.nodeType === 1 && node.classList && node.classList.contains('shiny-notification')) {
-      setTimeout(() => window.__seenNotices.push(node.textContent), 0);   // the text is filled in after the node is added
+    // One entry for each time a notice is SHOWN, in both ways Shiny does it: a whole notification added with its text inside, or a notification already there (a panel's result
+    // line has a fixed id) whose text node is REPLACED. A notification added empty gets its text node a moment later: that one is recorded then, not twice.
+    if (node.nodeType !== 1 || !node.classList) return;
+    if (node.classList.contains('shiny-notification-content-text')) {
+      window.__seenNotices.push(node.textContent);
+    } else if (node.classList.contains('shiny-notification')) {
+      const text = node.querySelector('.shiny-notification-content-text');
+      if (text && text.textContent) window.__seenNotices.push(node.textContent);
     }
   };
   new MutationObserver((records) => records.forEach(r => r.addedNodes.forEach(note)))
@@ -302,3 +308,19 @@ def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(
         assert page.locator("#home_data_preview_badge").inner_text() == badge_before, "the table shown changed"
     finally:
         sm.delete_session(key)
+
+
+def test_the_notice_recorder_sees_a_whole_notification_and_a_replaced_text(page: Page):
+    """Control of `_RECORD_NOTICES`: a recorder that sees nothing would make every "no notice" assertion pass. Both ways Shiny shows a notice are recorded, once each."""
+    page.set_content("<body></body>")
+    page.evaluate(_RECORD_NOTICES)
+    step = lambda js: (page.evaluate(js), page.wait_for_timeout(150))      # noqa: E731 - Shiny does each of these in a task of its own
+    step("""() => { const w = document.createElement('div'); w.id = 'whole'; w.className = 'shiny-notification';
+      w.innerHTML = '<div class="shiny-notification-content"><div class="shiny-notification-content-text">whole one</div></div>'; document.body.appendChild(w); }""")
+    step("""() => { const e = document.createElement('div'); e.id = 'empty'; e.className = 'shiny-notification';
+      e.innerHTML = '<div class="shiny-notification-content"></div>'; document.body.appendChild(e); }""")
+    step("""() => { document.querySelector('#empty .shiny-notification-content').innerHTML = '<div class="shiny-notification-content-text">late one</div>'; }""")
+    step("""() => { document.querySelector('#whole .shiny-notification-content').innerHTML = '<div class="shiny-notification-content-text">replaced one</div>'; }""")
+    page.wait_for_timeout(300)
+    seen = page.evaluate("() => window.__seenNotices")
+    assert [sum(w in t for t in seen) for w in ("whole one", "late one", "replaced one")] == [1, 1, 1], seen

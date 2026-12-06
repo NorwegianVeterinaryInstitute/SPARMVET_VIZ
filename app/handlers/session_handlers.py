@@ -74,7 +74,7 @@ def define_session_server(input, output, session, *,
                           notification_log=None,
                           session_processing_issues=None,
                           recipe_raw=None, recipe_plans=None,
-                          orchestrator=None, data_refresh_trigger=None, recipe_run_version=None,
+                          orchestrator=None, data_refresh_trigger=None, recipe_run_version=None, session_list_version=None,
                           home_visits=None, drop_steps_set_aside=None):
     """Register session-management UI + import/restore/delete reactive handlers.
 
@@ -136,7 +136,7 @@ def define_session_server(input, output, session, *,
     # scan, so the panel never re-rendered until the page reloaded. Read (R1-safe, a
     # plain .get()) at the top of the render to create the dependency; bumped by the
     # delete and delete-all handlers below.
-    _session_list_version = reactive.Value(0)
+    _session_list_version = session_list_version if session_list_version is not None else reactive.Value(0)
 
     # HOME-SESSION-PANEL-REDRAWS-ON-ANY-STATE: the panel shows the session key of the open recipe and data and the saves counted per session; nothing else of `home_state`. Reading the whole
     # state in the render drew the panel again on every write (a tab, a Show in Audit mode, a folded accordion) and closed the session group the person had opened. What the panel needs is

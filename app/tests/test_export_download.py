@@ -151,13 +151,16 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
         for name in z.namelist():
             out.writestr(name, z.read(name))
     original_id = "1_test_data_ST22_dummy"
-    # WHY: the import writes the imported recipe into the bootloader's recipes folder; a copy in tmp keeps the tracked testing/recipes free of it
-    # while a parallel run globs that folder (TEST-ISOLATION-SHARED-FOLDERS). The bootloader here is the one of this process; the app of `loaded` is another process.
-    recipes_dir = tmp_path / "recipes"
-    shutil.copytree(Path(_bl.data_analysis_recipes_dir), recipes_dir)
-    monkeypatch.setattr(_bl, "data_analysis_recipes_dir", recipes_dir)
-    raw = Path(_bl.get_location("raw_data"))
+    # D-1053: the import makes a SESSION in the user folder of this process's bootloader (no recipe file is written); the re-run reads the session's own copy and data.
+    # The user folder is a scratch one, so the app of `loaded` (another process) and the tracked folders are not touched.
+    from app.modules.recipe_copy import CopyOpener
+    from app.modules.session_manager import SessionManager
+    recipes_dir = Path(_bl.data_analysis_recipes_dir)
+    before = sorted(p.name for p in recipes_dir.rglob("*"))
+    monkeypatch.setattr(_bl, "get_location", lambda key, _orig=_bl.get_location: tmp_path / "user" if key == "user_data" else _orig(key))
     result = import_bundle(buf.getvalue(), bootloader=_bl)
+    assert sorted(p.name for p in recipes_dir.rglob("*")) == before, "the import wrote into the templates folder"
+    assert result.recipe_id == original_id and result.created
     work = Path(__import__("tempfile").mkdtemp(prefix="rerun_t2_"))
     try:
         home_orch = DataOrchestrator(recipes_dir)
@@ -166,20 +169,19 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
                                               keys=home_keys) if home_orch.materialize_tier1(
             original_id, "ResFinder", work / "home.parquet", keys=home_keys) is not None else None
         home_df = home_t2.collect()
-        re_orch = DataOrchestrator(recipes_dir, imports_dir=Path(_bl.get_imports_dir()))
-        re_keys = re_orch.compute_data_analysis_recipe_keys(result.recipe_id)
-        re_orch.materialize_tier1(result.recipe_id, "ResFinder", work / "re.parquet", keys=re_keys)
-        re_df = re_orch.materialize_tier2(result.recipe_id, "ResFinder", work / "re.parquet", keys=re_keys).collect()
+        sm = SessionManager(tmp_path / "user")
+        register = sm.read_register(result.session_id)
+        re_orch = DataOrchestrator(recipes_dir, copy_opener=CopyOpener(sm), intake_dir=sm.new_intake_dir())
+        sm.follow_session_data(re_orch, original_id, register)
+        re_orch.set_recipe_run(original_id, sm.run_of_session(register))      # the order HOME's sync uses
+        re_keys = re_orch.compute_data_analysis_recipe_keys(original_id)
+        re_orch.materialize_tier1(original_id, "ResFinder", work / "re.parquet", keys=re_keys)
+        re_df = re_orch.materialize_tier2(original_id, "ResFinder", work / "re.parquet", keys=re_keys).collect()
         assert "total_gene_count" in home_df.columns
         assert re_df.columns == home_df.columns
         assert re_df.equals(home_df), "the re-run's tier-2 table differs from HOME's Result table"
     finally:
         shutil.rmtree(work, ignore_errors=True)
-        result.imported_recipe_path.unlink(missing_ok=True)
-        shutil.rmtree(_bl.get_imports_dir() / result.recipe_id, ignore_errors=True)
-        for p in (_bl.get_app_folder("sessions")).glob("*/session.json"):
-            if result.recipe_id in p.read_text():
-                shutil.rmtree(p.parent, ignore_errors=True)
 
 
 def test_the_bundle_has_no_audited_content_when_no_step_was_audited(loaded):
@@ -320,46 +322,26 @@ def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path, _app_has_its_ow
             out.writestr(name, z.read(name))
     bundle_path.write_bytes(buf.getvalue())
 
+    recipes_dir = Path(_app_has_its_own_recipes_folder)
+    before = sorted(p.name for p in recipes_dir.rglob("*"))
     loaded.locator("#import_bundle_upload").set_input_files(str(bundle_path))
     loaded.wait_for_function(
         "() => document.querySelector('#import_bundle_report') && "
-        "document.querySelector('#import_bundle_report').textContent.includes('Imported as')",
-        timeout=30_000,
+        "document.querySelector('#import_bundle_report').textContent.includes('Session Management')",
+        timeout=60_000,
     )
     _wait_shiny(loaded)
     report_text = loaded.locator("#import_bundle_report").inner_text()
-    recipe_id_match = re.search(r"Imported as '([^']+)'", report_text)
-    from app.src.bootloader import bootloader as _bl
-    raw_before = {str(p) for p in DATA_DIR.parent.rglob("*")}
-    try:
-        # inside the try so a missing leg still runs the clean-up below
-        for leg in ("data", "engine", "recipe", "t3 steps"):
-            expect(loaded.locator("#import_bundle_report")).to_contain_text(leg, ignore_case=True, timeout=15_000)
-        report_text = loaded.locator("#import_bundle_report").inner_text()
-        assert "Imported as" in report_text
-        for leg in ("data", "engine", "recipe", "t3 steps"):
-            assert leg in report_text.lower(), report_text
-        # IMPORT-PATH-1: the data of the import is stored by dataset id in the folder of its own import,
-        # the recipe's path is untouched, and nothing is written into the deployment's raw data.
-        recipe_id = recipe_id_match.group(1)
-        assert (_app_has_its_own_recipes_folder / f"{recipe_id}.yaml").is_file(), "the imported recipe is written into the app's own copy of the recipes folder"
-        assert not (Path("testing/recipes") / f"{recipe_id}.yaml").exists(), "and never into the tracked folder"
-        import_data = _bl.get_imports_dir() / recipe_id / "data"
-        assert import_data.is_dir() and any(import_data.glob("*.tsv")), import_data
-        assert {str(p) for p in DATA_DIR.parent.rglob("*")} == raw_before
-        # the importing user sees the data leg as match: the hash covers the files the recipe reads
-        assert re.search(r"data\s*:\s*match", report_text, re.IGNORECASE), report_text
-    finally:
-        # Import writes real files into the project's own recipes and user_data locations
-        # (not tmp_path) - clean up what this test created.
-        if recipe_id_match:
-            import shutil
-            recipe_id = recipe_id_match.group(1)
-            (_bl.data_analysis_recipes_dir / f"{recipe_id}.yaml").unlink(missing_ok=True)
-            shutil.rmtree(_bl.get_imports_dir() / recipe_id, ignore_errors=True)
-            for p in (_bl.get_app_folder("sessions")).glob("*/session.json"):
-                if recipe_id in p.read_text():
-                    shutil.rmtree(p.parent, ignore_errors=True)
+    for leg in ("data", "engine", "recipe", "t3 steps"):
+        assert leg in report_text.lower(), report_text
+    # D-1053: the result is a SESSION (here the exporting session itself: same recipe copy, same files, so none is made and the message says so);
+    # nothing is written into the recipes folder and no folder of imports is made
+    assert "Imported as a session" in report_text or "already a session" in report_text, report_text
+    assert "reload" not in report_text.lower() and "F5" not in report_text, report_text
+    assert sorted(p.name for p in recipes_dir.rglob("*")) == before, "the import wrote into the templates folder"
+    assert not list(recipes_dir.glob("*_imported_*")), "no recipe file of an import"
+    # the importing user sees the data leg as match: the hash covers the files the recipe reads
+    assert re.search(r"data\s*:\s*match", report_text, re.IGNORECASE), report_text
 
 
 def test_the_export_records_the_seed_the_recipe_writes_and_writes_it_into_the_reproducibility_recipe(loaded):

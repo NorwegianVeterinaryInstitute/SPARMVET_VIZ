@@ -45,13 +45,13 @@ def test_a_user_folder_that_cannot_be_written_refuses_the_import_and_removes_wha
     assert not (tmp_path / "recipes" / "imports").exists() or list((tmp_path / "recipes" / "imports").iterdir()) == []
 
 
-def test_a_session_record_that_cannot_be_made_removes_the_data_and_the_recipe_and_the_error_is_not_swallowed(tmp_path, monkeypatch):
+def test_a_session_record_that_cannot_be_made_leaves_nothing_and_says_so(tmp_path, monkeypatch):
     zb, _run, _orig = _build_bundle(tmp_path)
 
     def broken(self, *a, **k):
         raise OSError("disk full")
     monkeypatch.setattr(SessionManager, "ensure_register", broken)
-    with pytest.raises(OSError, match="disk full"):
+    with pytest.raises(BundleImportError, match="disk full"):
         import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
     _nothing_left(tmp_path)
     leftovers = [p for p in tmp_path.rglob("*") if p.is_file() and "imports" in p.parts and p.suffix in (".tsv", ".parquet", ".yaml")]

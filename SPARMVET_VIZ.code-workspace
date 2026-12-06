@@ -80,7 +80,7 @@
     "favorites.dataLocation": "${workspaceFolder}/.vscode/favorites",
     "workbench.editor.openSideBySideDirection": "right",
     "workbench.editor.closeEmptyGroups": false,
-    "workbench.colorTheme": "Theme Name Here"
+    "workbench.colorTheme": "Dark 2026"
   },
   "extensions": {
     "recommendations": [

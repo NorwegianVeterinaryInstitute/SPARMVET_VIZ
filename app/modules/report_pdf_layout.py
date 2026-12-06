@@ -6,6 +6,12 @@ character of a word of 20 or more characters (a hash, a key, a path) and in inli
 so a copied hash is the same hash. The front matter of the pdf format (in the export handler) also sets the margin, a smaller table size and the filter name below.
 """
 
+# @deps
+# provides: constant:REPORT_PDF_FILTER, constant:REPORT_PDF_FILTER_NAME
+# consumed_by: app/handlers/export_handlers.py, app/tests/test_report_pdf_layout.py
+# doc: .claude/rules/ui_implementation_contract.md#7
+# @end_deps
+
 REPORT_PDF_FILTER_NAME = "report_pdf_layout.lua"
 
 REPORT_PDF_FILTER = r'''-- Layout of the PDF form of the report: a long word may break after any character (text unchanged).

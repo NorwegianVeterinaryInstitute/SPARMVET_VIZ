@@ -130,6 +130,8 @@ URL for each: `http://127.0.0.1:<port>/`.
 | 26:00 to 29:00 | B7 Export: someone else can redo it |
 | 29:00 to 30:00 | B8 Close |
 
+**Demo order (Eve, test of 2026-12-06 evening).** Show the lineage first on cgMLST (a simple lineage). Then ST22 Anchor as the complex example, if there is time. Rule of thumb: the simpler the lineage, the easier the audit.
+
 
 
 - [ ] The walk of block 3: Load (2 first fast - just show case)
@@ -265,6 +267,22 @@ Say: "A condition keeps the rows that match it. Every step needs a reason. The a
 
 Checked on 2026-12-04 (5 of 57, 57 to 52, 42 unchanged).
 
+**How to choose the place of an audit step (Eve, 2026-12-06).**
+- Choose a place in "Path of the data". Everything in yellow (amber) is built again from it.
+- The column of the condition must exist at that place. A metadata column exists only after the metadata join: the tables marked "[+ meta]".
+- Go as far left as possible, while the yellow still covers only what the decision is about.
+- Check with Try first (rows removed per place, what the place reaches). Then "Confirm and add".
+- A look-up table is a poor place for an audit step.
+- ST22 Anchor (a joined table) reaches only its own T2 and its plots. The T1 of an original table reaches every analysis built from it.
+- Simple lineages are easier to audit. Think about the lineage when you build a recipe.
+
+**Removing one sample from several tables (Eve, 2026-12-06).**
+- "All original tables of this group" chooses all original tables of a group.
+- The condition must fit at each place: the column must exist there. The sample need not be there: "removes no row" at that place is fine. Confirm anyway, so the export does not flag a PARTIAL decision.
+- Tables without the id column (for example look-up tables) must be done one by one.
+- Choosing several, but not all, places of a group is not possible yet (task LINEAGE-CHOOSE-SOME).
+- Example tested by Eve: filter ST = 57 on ST22 Anchor, then check in Exploration: 2 samples with ST57.
+
 ### B6 Sessions: your work is kept (3 min)
 
 1. Left panel "Session Management": a card "1_test_data_ST22_dummy" with the data files and dates, "metadata m1: ...", and "Audit of ST22 Dummy Dataset: ...: 1 step(s), saved 1 time(s)". Buttons "Restore", "Delete Session", "Export Active Session (.zip)". The cgMLST sessions are more cards. A session name can be edited; the app says "Name saved."
@@ -346,6 +364,11 @@ Say: "The session does not change by itself. You choose, and nothing is deleted.
 ### C6 cgMLST: the larger dataset
 
 On instance 3, in the `cgmlst_hamming` session on the small data (B2). "Data Import", choose both files of `USER_DIRECTORY/demo_data/converted/large/` (`..._Streptococcus_dysgalactiae_hamming_distance.tsv` and `..._additional_information.tsv`), assign them to `hamming` and `additional_information`, "Validate & Apply". The page asks "This starts a new session": "These files are other main data than the session you are on ... This starts a new session on the original recipe. Your audit stays in the session '...'". Press "Apply: start a new session" (or "Cancel: change nothing"). One new result line names the two large files. The plots are drawn from the large data and the close pairs (Hamming distance 7 or less) are red.
+
+**The cgMLST result to show (checked by a scientist agent on the large data; report `tmpAI/panel/cgmlst_scatter/report.md`).**
+- In "Hamming distances": x = loci missing in either isolate of the pair; y = Hamming distance over loci called in both isolates; red = distance 7 or less.
+- 20 of 2,211 pairs are 7 or less. 11 are normal (17 to 21 loci missing). 9 all involve the isolate 19098487_3_Stre_fasta, which misses 210 of 372 loci (56 %). It is compared on about 160 loci, so it looks close. A low distance on few loci is not close relatedness.
+- Demo story: find the cluster on the right of the scatter. Remove that isolate with an audit step and the reason "56 % of loci missing". The pair table has two id columns, so the condition needs two rows: isolate1 none of X and isolate2 none of X. The 9 red points it caused disappear.
 Choosing the template again shows both sessions in the list (small and large data); each "Continue this session" loads its own data.
 Say: "The same recipe on another dataset. No new app, no new script."
 **Message:** a recipe is reusable.
@@ -402,6 +425,7 @@ Data
 - The id checks read one id column per table: pair tables (two isolates per row, as in cgMLST) are not checked on the second column
 - A plot of more than 1,000,000 rows only warns; heatmaps of pair tables are slow
 - Only tab-separated files can be imported (csv and Excel: convert first)
+- Sorting a column in the data preview sorts only the rows shown (100), unless "All rows" is on. Switch "All rows" on before sorting, to look at the extremes (Eve's observation, 2026-12-06)
 Audit
 - A step is a row filter, a column drop or a removal by key; nothing else
 - A step is written at one place (a table or a plot's Result data) and removed at that place: no "all plots" shortcut
@@ -409,6 +433,11 @@ Audit
 - No user identity: initials are typed, not checked
 - The lineage view does not follow some joins (anti, right, full, cross); it says so
 - The export does not hold the original recipe beside the audit recipe
+- Choosing several, but not all, places of a group is not possible yet (task LINEAGE-CHOOSE-SOME)
+- Lineage map (after the demo, tasks recorded, Eve's test of 2026-12-06):
+  - The columns are levels (steps from the files), not tiers. "Original tables" = the T1 of the original tables.
+  - The words "shown" and "*" can sit above or below a dot.
+  - The switch "Around my selection" keeps only the lineage of the chosen place.
 
 Sessions
 - After a reload your steps are not on screen: choose the template and press "Continue this session" (or "Restore" in "Session Management")

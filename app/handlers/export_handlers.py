@@ -725,6 +725,7 @@ def define_export_server(input, output, session, *,
                          audited_plot_table=None,
                          in_audit=None,
                          audit_run=None,
+                         session_list_version=None,
                          session_manager=None):
     """Register export-bundle + system-tools handlers.
 
@@ -1004,6 +1005,16 @@ def define_export_server(input, output, session, *,
                     "fields before you export.", type="warning", duration=10)
 
     # ── REPRO-IMPORT-1 (#48, ADR-097): import + per-leg verification ────────────
+    def _import_where(result) -> str:
+        """Where the result of an import went (D-1053; PROVISIONAL words): a session, never a template."""
+        if not result.created:
+            return (f"This bundle is already a session here (a session of '{result.recipe_id}' on the same recipe copy and the same data files): none was made. "
+                    "Find it in the Session Management panel.")
+        where = (f"Imported as a session of '{result.recipe_id}': see Session Management" + (" or choose the template to continue it." if result.template_listed else "."))
+        if not result.template_listed:
+            where += f" No template '{result.recipe_id}' is in this deployment: the session still runs on its own copy of the recipe (Restore in Session Management)."
+        return where
+
     _import_bundle_state = reactive.Value(None)   # ("error", str) | ("ok", ImportResult) | None
 
     # Result lines of the panels (`app/modules/result_lines.py`): the report of an import belongs to the recipe, the mode and the session it was made in, and to the action
@@ -1039,14 +1050,16 @@ def define_export_server(input, output, session, *,
             _notify(f"❌ Import failed unexpectedly: {e}", type="error", duration=10)
             return
         _import_bundle_state.set(("ok", result))
+        if session_list_version is not None:
+            session_list_version.set(session_list_version.get() + 1)      # D-1053: the imported session is in the Session Management panel now
         n_mismatch = sum(1 for leg in result.legs.values() if leg.status == "mismatch")
         problems = list(getattr(result, "problems", None) or [])
         _notify(
-            f"✅ Imported as '{result.recipe_id}'. "
+            f"✅ {_import_where(result)} "
             + (f"{n_mismatch} leg(s) mismatch — see the report below." if n_mismatch
                else "A leg could not be checked — see the next message." if problems
                else "All checked legs match.")
-            + " Reload the app (F5) to see it in the Data analysis recipe selector.",
+            ,
             type="warning" if (n_mismatch or problems) else "message", duration=12,
         )
         for problem in problems:
@@ -1083,7 +1096,7 @@ def define_export_server(input, output, session, *,
         ]
         return ui.div(
             ui.tags.small(
-                f"Imported as '{result.recipe_id}' — reload (F5) to see it in the selector.",
+                _import_where(result),
                 class_="d-block mb-1", style="font-weight:600;",
             ),
             *rows,

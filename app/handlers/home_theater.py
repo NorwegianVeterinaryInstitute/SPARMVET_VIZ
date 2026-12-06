@@ -3361,6 +3361,8 @@ def define_server(input, output, session, *,
     define_result_lines_server(input, output, session, bootloader=bootloader, safe_input=safe_input, home_state=home_state, areas_epoch=result_areas_epoch)
     define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, id_run_state=id_run_state, recipe_open=lambda: bool(active_cfg().raw_config))
 
+    _session_list_version = reactive.Value(0)      # one counter for the Session Management panel and the import of a bundle (D-1053)
+
     # ── Export pipeline (system_tools_ui + bundle + audit reports) ────────────
     # Moved to app/handlers/export_handlers.py (Phase 24-C, ADR-051).
     define_export_server(
@@ -3381,6 +3383,7 @@ def define_server(input, output, session, *,
         audited_plot_table=_audited_t3_lf,
         in_audit=_in_audit,
         audit_run=_audit_run_for_export,
+        session_list_version=_session_list_version,
         session_manager=session_manager,
     )
 
@@ -3390,6 +3393,7 @@ def define_server(input, output, session, *,
     # (Phase 24-B, ADR-051). Imported at module top.
     define_session_server(
         input, output, session,
+        session_list_version=_session_list_version,
         session_manager=session_manager,
         current_app_features=current_app_features,
         home_state=home_state,

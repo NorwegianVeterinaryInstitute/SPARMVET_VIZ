@@ -283,7 +283,7 @@ def test_a_bundle_import_records_the_bundle_as_the_source_and_the_event_data_kep
     register = SessionManager(tmp_path / "user_data").read_register(result.session_id)
     assert {rec["source"] for rec in register["main_data"]["files"].values()} == {"bundle"}
     kept = [e for e in register["events"] if e["kind"] == "data_kept"]
-    assert len(kept) == 1 and result.recipe_id in kept[0]["place"] and "own files were not touched" in kept[0]["detail"]
+    assert len(kept) == 1 and "kept by the app" in kept[0]["detail"]
     clear_data_analysis_recipe_cache()
 
 

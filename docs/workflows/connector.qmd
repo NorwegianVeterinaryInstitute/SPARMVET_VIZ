@@ -72,7 +72,7 @@ project_root: "/data/pipeline/amr/"    # absolute base; all locations resolve un
 locations:
   raw_data:      "inputs/"       # Location 1 — raw files (TSV, Excel, VCF); read-only
   data_analysis_recipes:     "data_analysis_recipes/"    # Location 2 — YAML data analysis recipes and step lists; read-only
-  user_data: "sessions/"     # Location 4 — exports, session saves, T3 artifacts; user-writable
+  user_data: "USER_DIRECTORY/"     # Location 4 — exports, session saves, T3 artifacts; user-writable
   gallery:       "gallery/"      # Location 5 — gallery assets; read-only
 ```
 
@@ -267,6 +267,6 @@ deployment_type: filesystem
 locations:
   raw_data: "testing/data/"
   data_analysis_recipes: "testing/recipes/"
-  user_data: "tmp/UI_TEST/user/"
+  user_data: "USER_DIRECTORY/"
   gallery: "assets/gallery_data/"
 ```

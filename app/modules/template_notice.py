@@ -1,8 +1,8 @@
-"""The notice that a template changed, and what its two buttons do (slice W7 of `.claude/design/session_workspace.md`; D-0954, D-0958, D-0979, D-0999, D-1028, D-1029).
+"""The notice that a template changed, and what its two buttons do (slice W7 of `.claude/design/session_workspace.md`; D-0954, D-0958, D-0979, D-0999 (as changed by D-1062), D-1028 (delete part replaced by D-1061), D-1029).
 
 What the HOME user needs: a session works on its own copy of its template (W2). When the template file is edited later, the session does not change, and the user is TOLD, once, with the
-choice the owner decided: "Keep my copy" (the session goes on as it is) or "Start a new session on the new template" (the old session is deleted first, the new one starts from the template as
-it is now, with no audit steps). There is no update button (D-0958).
+choice the owner decided: "Keep my copy" (the session goes on as it is) or "Start a new session on the new template" (the old session is KEPT, D-1061; the new one starts from the template as
+it is now, with no audit steps and no data carried over). There is no update button (D-0958).
 
 How it works:
 - `check` flattens the template now (the same one-file writer as the session's copy, `recipe_copy.import_template`) and compares its CONTENT HASH with the copy the view runs (D-0979). Equal:
@@ -12,8 +12,8 @@ How it works:
 - "Keep my copy" (`keep_my_copy`) writes ONE event into the session's register (`template_kept`, naming the template it was kept against): nothing else of the session changes. The notice is
   not shown again until the template changes again, because the event is compared with the template as it is now (`kept_key`); no second place holds the answer.
 - "Start a new session" (D-1028, the owner's development rule): `new_session_question` says what the old session holds (its audit steps: how many and where they are written) so that the
-  question can name them; only after a yes `start_new_session` deletes the old session, makes the view forget its run, and gives back the run of the template as it is now. The register of the
-  new session is written by HOME's sync (the same path as any new session, D-1006). A session of this template on these data is always the one the view is on (D-0999), so this is the rule's case.
+  question can name them; only after a yes `start_new_session` makes the view forget its run on the old session (which stays on disk, D-1061), and gives back the run of the template as it is now. The register of the
+  new session is written by HOME's sync (the same path as any new session, D-1006). A session is one template content plus main data (D-1062), so the same data under the changed template make a new session beside the old one.
   Cancel never reaches this module. Versioning of templates (D-1029) is built after the demo and is not here.
 
 PROVISIONAL (the builder's, the owner has not seen them): every sentence; that the day is the modification time of the template's files; that the difference is the list of top-level parts;
@@ -26,7 +26,7 @@ If deleted: a session cannot be told that its template changed.
 # provides: class:TemplateNotice, class:NewSessionQuestion, class:NewSession, exception:NewSessionRefused, function:check, function:differing_parts, function:changed_on, function:kept_key, function:keep_my_copy, function:new_session_question, function:start_new_session, function:notice_lines, function:question_lines
 # consumes: app/modules/recipe_copy.py (import_template, template_files, FlatCopy, CopyError), app/modules/session_register.py (EVENT_TEMPLATE_KEPT, add_event via the session manager), app/modules/audit_places.py (place_words), app/modules/timestamps.py
 # consumed_by: app/handlers/template_notice_handlers.py, app/handlers/session_handlers.py, app/tests/test_template_notice.py
-# doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999, D-1028, D-1029)
+# doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999 (as changed by D-1062), D-1028 (delete part replaced by D-1061), D-1029)
 # @end_deps
 """
 from __future__ import annotations

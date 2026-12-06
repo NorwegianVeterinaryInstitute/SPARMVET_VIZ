@@ -23,7 +23,7 @@ Mutation index (each was made once and the named test failed):
   M8 `start_new_session` does not check the gate                                          -> test_a_template_that_fails_its_gate_offers_only_keep_and_refuses_a_new_session
   M9 `can_start_new` is always True                                                       -> test_a_template_that_fails_its_gate_offers_only_keep_and_refuses_a_new_session
 
-  M10 `start_new_session` skips the hand-over to the intake (W4a)                              -> test_a_main_data_upload_stays_and_the_new_session_is_on_it, test_a_metadata_upload_stays_at_its_version
+  M10 `start_new_session` carries an upload of the old session over to the new one (D-1057)      -> test_a_main_data_upload_is_not_carried_to_the_new_session, test_a_metadata_upload_is_not_carried_to_the_new_session
   M11 the deletion also removes the same-hash copies of another session                        -> test_an_upload_shared_with_another_session_stays
   M13 `view_data_status` ignores the pending notice                                        -> test_a_changed_template_is_not_usable_until_the_answer
   M12 the question does not say the new session starts with no data                           -> test_the_question_says_the_new_session_starts_with_no_data

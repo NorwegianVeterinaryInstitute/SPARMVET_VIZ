@@ -57,9 +57,9 @@ pytestmark = pytest.mark.skipif(not all((DATA / d / n).is_file() for d, names in
                                 reason="the owner's small and large cgMLST files are not on this machine (USER_DIRECTORY/demo_data/converted)")
 
 
-@pytest.fixture(scope="module")
-def app(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("cgmlst_walk")
+def _make_app(tmp):
+    """One app on a scratch recipes folder and a FRESH user folder (never USER_DIRECTORY); a context manager."""
+    tmp.mkdir(parents=True, exist_ok=True)
     user, recipes = tmp / "user", tmp / "recipes"
     user.mkdir()
     shutil.copytree(REPO / "testing" / "recipes", recipes)
@@ -72,8 +72,13 @@ def app(tmp_path_factory):
     path.write_text(yaml.safe_dump(dep))
     a = _App(path, tmp)
     a.env["SPARMVET_APP_FEATURES"] = "developer"
-    with a:
-        a.user, a.tmp, a.recipes = user, tmp, recipes
+    a.user, a.tmp, a.recipes = user, tmp, recipes
+    return a
+
+
+@pytest.fixture(scope="module")
+def app(tmp_path_factory):
+    with _make_app(tmp_path_factory.mktemp("cgmlst_walk")) as a:
         yield a
 
 
@@ -293,18 +298,43 @@ def test_5_export_with_the_reproducibility_part_and_reimport_it(page: Page, app,
 
     page.locator("#export_include_reproducibility").uncheck(force=True)
     page.set_input_files("#import_bundle_upload", str(zpath))
-    _shows(page, "Imported as", timeout=120_000)
+    # the same app, the same data: the bundle IS a session already (decided behaviour, PROVISIONAL): none is made
+    _shows(page, "This bundle is already a session here", timeout=120_000)
     expect(page.locator("#import_bundle_report")).to_contain_text("recipe", timeout=30_000)
     report = page.locator("#import_bundle_report").inner_text()
     assert re.search(r"recipe\s*:\s*match", report), report
-    _one(page, "Imported as")
-    _gone(page, "The data of this session is loaded")
+    _one(page, "This bundle is already a session here")
+    _gone(page, "Imported as", "The data of this session is loaded")
+    assert len(_registers(app)) == 2, "no new session was made"
 
     # an Export result belongs to the recipe it was made for: another recipe takes the report away
     _choose(page, OTHER)
     assert page.locator("#import_bundle_report").inner_text().strip() == "", "the report of the import is gone when the recipe changes"
     _choose(page, RECIPE)
     assert page.locator("#import_bundle_report").inner_text().strip() == ""
+
+    # another machine (a second app, a fresh user folder): the same bundle becomes a session there, and it continues
+    with _make_app(tmp_path / "second") as app2:
+        ctx2 = page.context.browser.new_context(viewport=page.viewport_size)
+        page2 = ctx2.new_page()
+        try:
+            _open_app(page2, app2.url)
+            _choose(page2, RECIPE)
+            _open_panel(page2, "Export", "#import_bundle_upload")
+            page2.set_input_files("#import_bundle_upload", str(zpath))
+            _shows(page2, "Imported as a session of 'cgmlst_hamming'", timeout=120_000)
+            _one(page2, "Imported as a session of 'cgmlst_hamming'")
+            _gone(page2, "This bundle is already a session here")
+            assert len(_registers(app2)) == 1, "the bundle made one session in the second app"
+            _choose(page2, OTHER)
+            _choose(page2, RECIPE)
+            expect(page2.locator(LIST)).to_be_visible(timeout=60_000)
+            assert page2.locator(f"{LIST} .spv-session-list-row").count() == 1
+            page2.locator(f"{LIST} .spv-session-list-row .spv-session-list-continue").first.click()
+            _plot_tabs(page2, OLD)
+            _shoot_plots(page2, OLD, "imported")
+        finally:
+            ctx2.close()
 
 
 def test_6_deleting_a_session_removes_its_card_its_confirmation_and_every_line_about_it(page: Page, app):

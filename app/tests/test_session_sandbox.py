@@ -22,7 +22,7 @@ Mutation index (each was made once and the named test failed; see the report of 
   M6 `describe_files` records the ABSOLUTE path of the copy                              -> test_a_moved_session_folder_still_restores
   M7 `SESSION_FORMAT_VERSION` back to 9                                                   -> test_a_format_9_session_is_refused_with_one_plain_line
   M8 `keep` writes the template copy under the content hash (`<sha>.recipe.yaml`)         -> test_the_template_copy_is_one_file_named_by_the_template_id_and_runs
-  M9 `hand_over_to_intake` is skipped (the old folder is deleted with the data)           -> test_a_new_session_on_the_new_template_holds_copies_of_the_old_data
+  M9 `start_new_session` carries the old data over or deletes it                                      -> test_a_new_session_on_the_new_template_carries_no_data
   M10 `data_copies` counts each hash once (the old store's way)                            -> test_the_growth_warning_counts_the_session_folders
   H1 (W4b) `path_in` accepts any non-empty place (no check of `..`, `\\`, absolute)       -> test_a_zip_whose_register_names_a_copy_outside_its_folder_is_refused_with_nothing_written
 
@@ -358,7 +358,8 @@ def test_the_template_copy_is_one_file_named_by_the_template_id_and_runs(world):
 
 # -- W7: the new session holds copies of the old data -------------------------------------------------------------------------
 
-def test_a_new_session_on_the_new_template_holds_copies_of_the_old_data(world):
+def test_a_new_session_on_the_new_template_carries_no_data(world):
+    """Eve, 2026-12-06 (D-1057, D-1058): the old session stays; the new session runs on data the user chooses."""
     view = _view(world)
     up = _small(world, TABLE, 10)
     _upload(view, (TABLE, up))
@@ -367,14 +368,8 @@ def test_a_new_session_on_the_new_template_holds_copies_of_the_old_data(world):
     world.template.write_text(text.replace("info:", "info:\n  note_w4a_test: changed", 1), encoding="utf-8")
     clear_data_analysis_recipe_cache()
     started = tn.start_new_session(world.manager, view, old["session_id"], DEMO, world.template, lambda _p: [])
-    assert not world.manager.folder_of(old["session_id"]).exists() and started.data_changed == ()
-    assert view.session_files(DEMO)[TABLE].path.read_bytes() == up.read_bytes(), "the view still reads the same data"   # MUTATION M9 fails here
-    new = _sync(view, world.manager)
-    assert new["session_id"] != old["session_id"] and new["main_data"]["data_hash"] == old["main_data"]["data_hash"]
-    folder = world.manager.folder_of(new["session_id"])
-    rec = new["main_data"]["files"][TABLE]
-    assert rec["stored"] and (folder / rec["copy_path"]).read_bytes() == up.read_bytes(), "the new session holds its own copy of the old data"
-    assert sr.copy_record(new)["content_sha256"] != sr.copy_record(old)["content_sha256"], "on the template as it is now"
+    assert world.manager.folder_of(old["session_id"]).is_dir() and DEMO in started.data_changed, "the old session stays (Eve, 2026-12-06, option a)"
+    assert view.session_files(DEMO) == {}, "the view reads no file of the old session"
 
 
 # -- the growth warning counts the folders as they are -------------------------------------------------------------------------

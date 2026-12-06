@@ -83,10 +83,11 @@ def copy_listed(orchestrator, recipe_id: str, entries: dict, origin: str) -> dic
 def example_session(orchestrator, session_manager, recipe_id: str):
     """The register of the session of this template on exactly its example files as they are now (read only; D-0999), or None: no session yet, a listed file not usable
     (then no session can be on all of them), no sessions folder. Raises `DuplicateSessions` (an error state, told plainly)."""
-    return session_on_listing(session_manager, recipe_id, _example(orchestrator, recipe_id))
+    from app.modules import recipe_copy as rc
+    return session_on_listing(session_manager, recipe_id, _example(orchestrator, recipe_id), rc.template_content_sha256(orchestrator, recipe_id))
 
 
-def session_on_listing(session_manager, recipe_id: str, example):
+def session_on_listing(session_manager, recipe_id: str, example, content_sha256: str | None = None):
     """The register of the session of `recipe_id` on exactly the files `example` lists (an `utils.example_data.ExampleData`: the example data of the template, or a pipeline's
     handoff, W6), as they are now (read only; D-0999), or None: no session yet, a listed file not usable, no sessions folder. Raises `DuplicateSessions`."""
     if session_manager is None or not getattr(session_manager, "writable", False):
@@ -95,7 +96,7 @@ def session_on_listing(session_manager, recipe_id: str, example):
         return None
     from app.modules.cache_keys import dataset_file_hashes
     hashes = dataset_file_hashes({t: e.path for t, e in example.entries.items()})
-    register = session_manager.find_session(recipe_id, {t: {"path": str(e.path), "sha256": hashes[t]} for t, e in example.entries.items()})
+    register = session_manager.find_session(recipe_id, {t: {"path": str(e.path), "sha256": hashes[t]} for t, e in example.entries.items()}, content_sha256)
     if register is None or not holds_all_copies(register):
         return None      # a session that read the files at their place (made before W4b) is not followed: "Continue" copies them in, the same session (`note_stored`)
     return register

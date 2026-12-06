@@ -20,7 +20,6 @@ from __future__ import annotations
 
 from shiny import reactive, render, ui
 
-from app.modules import recipe_copy
 from app.modules import template_notice as tn
 from app.modules.notification_utils import make_notifier
 from app.modules.recipe_start import recipe_choice
@@ -41,19 +40,10 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
 
     def _current():
         """The notice of the open recipe now, or None (also when there is no session, no sessions folder, or the session's copy cannot be used: the theater says why)."""
-        if session_manager is None or not getattr(session_manager, "writable", False):
-            return None
         recipe_id = _recipe_id()
         if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
             return None
-        try:
-            run = orchestrator.recipe_run(recipe_id)
-            if run is None or not run.session_id:
-                return None
-            register = session_manager.read_register(run.session_id)
-            return tn.check(run, recipe_copy.template_file(orchestrator, recipe_id), register, bootloader.copy_gate)
-        except Exception:      # noqa: BLE001 - `CopyError` and an unreadable register: HOME's theater says why; this notice only adds information
-            return None
+        return tn.pending(session_manager, orchestrator, recipe_id, bootloader.copy_gate)
 
     @output
     @render.ui
@@ -99,3 +89,4 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
             _notify("This session keeps its own copy of the template. The notice comes back only if the template changes again." if event is not None
                     else "This session already keeps its own copy against this template.", type="message", duration=8)
             _notice_version.set(_notice_version.get() + 1)
+            recipe_run_version.set(recipe_run_version.get() + 1)      # the theater was withheld until the answer: it, the opening and `active_cfg` look again

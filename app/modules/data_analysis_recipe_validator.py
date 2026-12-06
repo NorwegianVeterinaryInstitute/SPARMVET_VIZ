@@ -775,6 +775,9 @@ def data_status_text(name: str, status: DataStatus, contact: Optional[str] = Non
     """What HOME says for a chosen recipe whose data is not usable: which files are missing and which are refused and why (PROVISIONAL words).
 
     It never says the recipe is refused or not available: the recipe is fine, the data is what is missing or wrong (D-0760, D-0763)."""
+    from app.modules.template_notice import CHANGED_WAITING      # local: the notice module reads sessions, which this module must not import at load
+    if status.other and all(o.startswith(CHANGED_WAITING) for o in status.other) and not status.missing and not status.wrong:
+        return f"The data analysis recipe '{name}' is chosen, but " + " ".join(status.other)
     parts = []
     if status.missing:
         if all(NO_SESSION_FILE_WORDS in text for text in status.missing):

@@ -21,7 +21,7 @@ Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader
 from __future__ import annotations
 
 # @deps
-# provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, hand_over_to_intake, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
+# provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
 # consumes: app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
@@ -529,12 +529,13 @@ class SessionManager:
         return (f"More than one session of the recipe {recipe_id} on this data is stored: {names}. The app does not choose between them, so none of them runs. "
                 "Delete the ones you do not need in the Session Management panel (the cards of these sessions show their session id).")
 
-    def find_session(self, recipe_id: str, files: dict) -> dict | None:
-        """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. Raises `DuplicateSessions` when more than one is stored (an error state, told
+    def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None) -> dict | None:
+        """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
+        with that content: a changed template on the same data is another session. Raises `DuplicateSessions` when more than one is stored (an error state, told
         plainly, never a choice made in silence). The opener of a session's copy asks it before anything is written (`recipe_copy.CopyOpener`)."""
         if not self.writable:
             return None
-        found = sr.find_registers(self.root, recipe_id, sr.main_data_hash_of(files))
+        found = sr.find_registers(self.root, recipe_id, sr.main_data_hash_of(files), content_sha256=content_sha256)
         if len(found) > 1:
             raise DuplicateSessions(self._duplicates_line(recipe_id, found))
         return found[0] if found else None
@@ -551,7 +552,7 @@ class SessionManager:
                         source: str | None = None, intake: dict | None = None) -> dict | None:
         """The register of this template on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
 
-        A session is the template on ONE exact set of main data files (M727, D-0999): the register is looked up by the recipe id and the hash of the main data, never by a content key;
+        A session is ONE template content on ONE exact set of main data files (M727, D-0999, D-1062): the register is looked up by the recipe id, the content hash of the copy (when `copy` is given) and the hash of the main data, never by a content key;
         other main data is another register and the earlier one is not touched. `prefer` is the id of the register the view is on: it is kept while it still matches (so a restored
         duplicate stays the open one). A change of the metadata file is recorded in the register (events), nothing else changes. None when the sessions folder cannot be written.
 
@@ -569,14 +570,16 @@ class SessionManager:
         if not self.writable:
             return None
         data_hash = sr.main_data_hash_of(files)
+        content = getattr(copy, "content_sha256", None)      # D-1062: with the copy of a template at hand the session is that template content on that data
         register = None
         if prefer and sr.valid_session_id(prefer):
             kept = sr.read_register(self.root / prefer)      # a damaged record of the open session raises: it is never replaced in silence by another session
-            if kept and kept.get("data_analysis_recipe_id") == recipe_id and (kept.get("main_data") or {}).get("data_hash") == data_hash:
+            if kept and kept.get("data_analysis_recipe_id") == recipe_id and (kept.get("main_data") or {}).get("data_hash") == data_hash \
+                    and (content is None or sr.copy_content_of(kept) == content):
                 register = kept
         if register is None:
             skipped: list = []
-            found = sr.find_registers(self.root, recipe_id, data_hash, skipped)
+            found = sr.find_registers(self.root, recipe_id, data_hash, skipped, content_sha256=content)
             self.skipped_registers = skipped      # the folders that were not used (unreadable, other format, copied by hand): the caller tells the user, never in silence
             if len(found) > 1:
                 # one session per recipe and main data (small point 3, D-0999): more than one is an error state, told plainly, never a choice made in silence
@@ -1034,7 +1037,7 @@ class SessionManager:
         data_hash = (zipped.get("main_data") or {}).get("data_hash")
         if not recipe_id or not data_hash:
             return None
-        found = sr.find_registers(self.root, recipe_id, data_hash)
+        found = sr.find_registers(self.root, recipe_id, data_hash, content_sha256=sr.copy_content_of(zipped) or "")      # D-1062: the same template content too; a zip with no recorded content equals none
         return found[0] if found else None
 
     # ------------------------------------------------------------------
@@ -1097,27 +1100,6 @@ class SessionManager:
         folder = self.folder_of(register["session_id"])
         record = sr.copy_record(register)
         return rc.run_on_session(folder, rc.read_kept(folder, record), record, register["session_id"])
-
-    def hand_over_to_intake(self, orchestrator, recipe_id: str) -> dict:
-        """W7 with W4a (a coordinator reading of D-1028, PROVISIONAL): "Start a new session on the new template" keeps the SAME data. Before the old session's folder is deleted, every copy
-        this view reads from it is copied into the view's intake folder and the view reads those, so the new session receives them (HOME's sync copies them into its folder). Returns the
-        new mapping. Raises OSError when a copy cannot be made: the caller deletes nothing then (the mapping is left as it was)."""
-        intake = getattr(orchestrator, "intake_dir", None)
-        current = orchestrator.session_files(recipe_id)
-        if not current:
-            return {}
-        if intake is None:
-            raise OSError("this view has no intake folder, so the data it reads cannot be kept for the new session")
-        made: dict[Path, session_data.SessionFile] = {}
-        handed = {}
-        for table, held in current.items():
-            if held.path not in made:
-                made[held.path], _ = session_data.put(intake, held.path, held.original_name, held.path.suffix, origin=held.origin, original_path=held.original_path)
-            handed[table] = made[held.path]
-        if any(h.sha256 != current[t].sha256 for t, h in handed.items()):
-            raise OSError("a copy this view reads is no longer the file it recorded, so it cannot be kept for the new session")
-        orchestrator.set_session_files(recipe_id, handed)
-        return handed
 
     def delete_all_sessions(self) -> int:
         """Delete every session — HOM-54 (Eve, 2026-11-08): faster test cleanup than

@@ -334,7 +334,12 @@ def define_data_import_server(input, output, session, *,
             hashes = dis.hashes_of_uploads(verdicts)
         except Exception:      # noqa: BLE001 - a kept copy that is gone, a file that cannot be read: told in the dialog, never guessed
             now, hashes = None, {}
-        return dis.import_impact(now, verdicts, hashes, recipe_id=recipe_id,
+        try:
+            run = orchestrator.recipe_run(recipe_id)      # D-1062: the session reopened is the one of the template content this view runs (no run: not asked)
+            content = run.content_sha256 if run is not None else None
+        except Exception:      # noqa: BLE001 - no usable copy: no session is named as reopened
+            content = ""
+        return dis.import_impact(now, verdicts, hashes, recipe_id=recipe_id, content_sha256=content,
                                  sessions_root=(session_manager.root if session_manager is not None else None), earlier_label=label)
 
     def _show_new_session_dialog(impact: "dis.ImportImpact") -> None:

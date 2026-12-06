@@ -492,13 +492,22 @@ def registers_of_recipe(root: Path, recipe_id: str, skipped: list | None = None)
     return found
 
 
-def find_registers(root: Path, recipe_id: str, main_data_hash: str, skipped: list | None = None) -> list[dict]:
+def copy_content_of(register: Mapping) -> str | None:
+    """The content hash of the register's own copy of its template (`recipe_copy.content_sha256`, comments ignored: D-0979), or None when the register records none."""
+    return ((register.get("recipe_copy") or {}).get("content_sha256")) or None
+
+
+def find_registers(root: Path, recipe_id: str, main_data_hash: str, skipped: list | None = None, content_sha256: str | None = None) -> list[dict]:
     """The registers under `root` (the sessions folder) of this recipe on this main data, the one touched last first.
+
+    D-1062: a session is ONE template content plus ONE set of main data. With `content_sha256` only the registers whose copy of the template has that content are handed out (a register that
+    records no content is not: it is never taken for the template as it is now). Without it the content is not asked (the session list, the callers that have no template at hand).
 
     A folder that cannot be read, that holds a file of another format or whose recorded id is not its folder name is never handed out. It is not skipped in silence: when `skipped` is a
     list, each one is added to it as `{"session_id": folder name, "reason": plain line}` so that the caller can tell the user (the session panel lists them too).
     """
-    return [r for r in registers_of_recipe(root, recipe_id, skipped) if (r.get("main_data") or {}).get("data_hash") == main_data_hash]
+    return [r for r in registers_of_recipe(root, recipe_id, skipped) if (r.get("main_data") or {}).get("data_hash") == main_data_hash
+            and (content_sha256 is None or copy_content_of(r) == content_sha256)]
 
 
 def found_on_disk(earlier: dict, now_files: Mapping) -> list[dict]:

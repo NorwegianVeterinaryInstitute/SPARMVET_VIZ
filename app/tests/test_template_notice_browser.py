@@ -17,6 +17,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.tests.browser_view import set_mode
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_session_copy_browser import _LAUNCH_APP_FEATURES, _an_older_version, _group_tabs, COPY_GROUP, DEMO, DISK_GROUP
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _open_app, _wait_shiny
@@ -29,7 +30,7 @@ def _seed_older(sm, tmp_path, label: str, steps: bool = False) -> str:
     if steps:
         nodes = [{"id": f"w7_{i}", "node_type": "filter_row", "place": place, "params": {"column": "x", "op": "eq", "value": 1}, "reason": "test", "active": True}
                  for i, place in enumerate(["T1:Quality_metrics", "T1:Quality_metrics", "T3:amr_heatmap"])]
-    return seed_register(sm, DEMO, real_files(DEMO), label=label, steps=nodes, template=_an_older_version(tmp_path / f"older_{label}"))
+    return seed_register(sm, DEMO, real_files(DEMO), label=label, steps=nodes, template=_an_older_version(tmp_path / f"older_{label}"), kept=real_files(DEMO))
 
 
 def _cleanup(sm, before: set) -> None:
@@ -46,6 +47,17 @@ def _wait_for_group(page: Page, group: str) -> None:
     page.wait_for_function("(g) => [...document.querySelectorAll('#home_groups_nav .nav-link')].some(e => e.textContent.includes(g))", arg=group, timeout=60_000)
 
 
+def _restore_old(page: Page, sid: str) -> None:
+    """D-1062: opening the template as it is now makes a NEW session beside the older one; the user brings the older session back with Restore in the session list, and its notice comes first."""
+    button = page.locator(f"button[id^='session_restore_'][id*='{sid}']")
+    if button.count() == 0 or not button.first.is_visible():
+        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        _wait_shiny(page)
+    expect(button).to_have_count(1, timeout=30_000)
+    button.first.click()
+    _wait_shiny(page, 60_000)
+
+
 def _manager():
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
@@ -57,10 +69,13 @@ def test_the_notice_and_keep_my_copy(page: Page, shiny_app: ShinyAppProc, tmp_pa
     from app.modules import session_register as sr
     sm = _manager()
     before = {s["session_id"] for s in sm.list_all_sessions()}
-    sid = _seed_older(sm, tmp_path, "w7_keep")
+    sid = _seed_older(sm, tmp_path, "w7_keep", steps=True)
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
+        _wait_for_group(page, DISK_GROUP)
+        assert page.locator("#home_template_notice").count() == 0, "D-1062: the template as it is now opens its own new session; the older one is not found for it"
+        _restore_old(page, sid)
         notice = page.locator("#home_template_notice")
         expect(notice).to_be_visible(timeout=30_000)
         expect(page.locator("#home_template_notice_words")).to_contain_text("has changed since this session took its copy")
@@ -68,14 +83,15 @@ def test_the_notice_and_keep_my_copy(page: Page, shiny_app: ShinyAppProc, tmp_pa
         expect(page.locator("#template_keep")).to_have_text("Keep my copy")
         expect(page.locator("#template_new_session")).to_have_text("Start a new session on the new template")
         assert page.locator("#home_template_notice button").count() == 2, "two buttons and no update button (D-0958)"
-        _wait_for_group(page, COPY_GROUP)
-        assert any(COPY_GROUP in t for t in _group_tabs(page)), "meanwhile the session runs its own copy"
+        expect(page.locator("#home_recipe_waiting_data")).to_contain_text("changed since this session took its copy", timeout=30_000)
+        assert not any(COPY_GROUP in t or DISK_GROUP in t for t in _group_tabs(page)), "nothing is drawn before the answer (Eve, 2026-12-06)"
         register_before = sm.read_register(sid)
         page.locator("#template_keep").click()
-        expect(page.locator("#home_template_notice")).to_have_count(0, timeout=15_000)
+        expect(page.locator("#home_template_notice")).to_have_count(0, timeout=90_000)
         after = sm.read_register(sid)
         assert [e["kind"] for e in after["events"]][-1] == sr.EVENT_TEMPLATE_KEPT and len(after["events"]) == len(register_before["events"]) + 1
         assert {k for k in set(after) | set(register_before) if after.get(k) != register_before.get(k)} == {"events", "revision", "last_used"}
+        set_mode(page, "exploration")      # a Restore with audit steps opens Audit mode, which has no group tabs
         _wait_for_group(page, COPY_GROUP)
         assert any(COPY_GROUP in t for t in _group_tabs(page)), "keeping changes what the session shows by nothing"
         # a new page: still not asked again (the answer is in the register)
@@ -96,6 +112,8 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
+        _wait_for_group(page, DISK_GROUP)
+        _restore_old(page, sid)
         expect(page.locator("#home_template_notice")).to_be_visible(timeout=30_000)
         register_file = sm.root / sid / sr.REGISTER_FILE
         bytes_before = register_file.read_bytes()
@@ -107,27 +125,25 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         expect(question).to_contain_text("It holds 3 audit steps")
         expect(question).to_contain_text("2 at Table Quality_metrics (tier 1)")
         expect(question).to_contain_text("1 at Plot amr_heatmap (tier 3)")
-        expect(page.locator("#template_new_session_data")).to_contain_text("The data stays the same")
+        expect(page.locator("#template_new_session_data")).to_contain_text("starts with no data")
         page.get_by_role("button", name="Cancel").click()
         _wait_shiny(page)
         assert register_file.read_bytes() == bytes_before and (sm.root / sid).is_dir(), "Cancel changes nothing"
         expect(page.locator("#home_template_notice")).to_be_visible()
-        _wait_for_group(page, COPY_GROUP)
-        assert any(COPY_GROUP in t for t in _group_tabs(page))
         # Yes
         page.locator("#template_new_session").click()
         expect(page.locator("#template_new_session_question")).to_be_visible(timeout=15_000)
-        page.locator("#session_delete_for_new_template").click()
-        expect(page.locator("#home_template_notice")).to_have_count(0, timeout=60_000)
+        page.locator("#session_start_for_new_template").click()
         _wait_shiny(page, 60_000)
-        page.wait_for_function("(g) => [...document.querySelectorAll('#home_groups_nav .nav-link')].some(e => e.textContent.includes(g))", arg=DISK_GROUP, timeout=60_000)
-        tabs = _group_tabs(page)
-        assert not any(COPY_GROUP in t for t in tabs), f"the view runs the template as it is now, not the old copy: {tabs}"
-        assert not (sm.root / sid).exists(), "the old session is gone"
-        now = [s for s in sm.list_all_sessions() if s["session_id"] not in before]
-        assert len(now) == 1 and now[0]["session_id"] != sid, "a new session of the template on these data"
-        saves, _ = sm.scan_t3_ghosts(now[0]["session_id"])
-        assert saves == [], "no audit steps in the new session"
-        assert sm.read_register(now[0]["session_id"])["main_data"]["data_hash"] == data_hash_before, "the new session is on the same data"
+        assert sm.read_register(sid) is not None and (sm.root / sid / sr.REGISTER_FILE).read_bytes() == bytes_before, "the old session stays, unchanged (Eve, 2026-12-06, option a)"
+        # the view left the old session; the browser tests answer the example-data question themselves (`example_data_page.auto_continue`), so the data the user "chose" is the SAME
+        # example files. D-1062: a session is one template content plus one set of main data, so this is a NEW session on the template as it is now, and the old session is never found for it
+        expect(page.locator("#home_template_notice")).to_have_count(0, timeout=60_000)
+        set_mode(page, "exploration")
+        _wait_for_group(page, DISK_GROUP)
+        assert any(DISK_GROUP in t for t in _group_tabs(page)), "the template as it is now is drawn, in a new session"
+        made = {s["session_id"] for s in sm.list_all_sessions()} - before
+        assert sid in made and len(made) == 2, "the old session stays and one new session was made beside it"
+        assert (sm.root / sid / sr.REGISTER_FILE).read_bytes() == bytes_before, "the old session is still byte-equal"
     finally:
         _cleanup(sm, before)

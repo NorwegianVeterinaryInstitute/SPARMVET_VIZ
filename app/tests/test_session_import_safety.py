@@ -433,3 +433,19 @@ def test_a_zip_with_saves_but_no_register_is_refused_and_nothing_is_written(tmp_
         with pytest.raises(SessionImportRefused, match="no session.json"):
             sm.import_session_zip(buf.getvalue(), limits=BIG, on_exists=mode)
     assert not sm.root.exists() or [p for p in sm.root.iterdir()] == [], "nothing was written"
+
+
+def test_a_zip_of_another_template_content_on_the_same_data_imports_beside_the_stored_session(sm):
+    """D-1062: a session is one template content plus one set of main data, so the zip of content C1 is not 'the same session' as a stored one of content C2 on the same data;
+    the same content is still refused (the test above)."""
+    from app.modules import session_register as sr
+    sm.import_session_zip(_session_zip("original"), limits=BIG)
+
+    def other_content(reg):
+        reg["recipe_copy"]["content_sha256"] = "c" * 64
+    sr.update_register(sm.root / KEY, other_content)
+    other_key = "s_20261128T120000_dddddd"
+    assert sm.import_session_zip(_session_zip("incoming", key=other_key), limits=BIG) == other_key
+    assert {s["session_id"] for s in sm.list_all_sessions()} == {KEY, other_key}
+    with pytest.raises(SessionSameRegister):      # the same content as the one just imported is the same session
+        sm.import_session_zip(_session_zip("again", key="s_20261128T130000_eeeeee"), limits=BIG)

@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 from app.modules import example_data_use as edu
+from app.modules import recipe_copy as rc
 from app.modules.session_register import SOURCE_PIPELINE
 
 PIPELINE_DATA_KEY = "pipeline_data"                 # the deployment setting (PROVISIONAL name)
@@ -99,7 +100,7 @@ def take_pipeline_data(orchestrator, session_manager, recipe_id: str) -> Pipelin
         orchestrator.set_pipeline_refusal(recipe_id, problems)
         return PipelineTaken(refused=tuple(problems))
     try:
-        register = edu.session_on_listing(session_manager, recipe_id, listing)
+        register = edu.session_on_listing(session_manager, recipe_id, listing, rc.template_content_sha256(orchestrator, recipe_id))
     except Exception:      # noqa: BLE001 - more than one session on this data (`DuplicateSessions`): HOME's sync tells it plainly; the files are copied in as for a new session
         register = None
     if register is not None:

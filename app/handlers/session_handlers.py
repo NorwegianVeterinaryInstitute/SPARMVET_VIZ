@@ -699,27 +699,21 @@ def define_session_server(input, output, session, *,
             _new_session_asked.update(sk=sk, recipe=recipe_id)
             mapping = orchestrator.session_files(recipe_id)
             question = template_notice.new_session_question(session_manager, sk, mapping)
-            try:
-                copies = session_manager.session_contents([sk])
-            except Exception:      # noqa: BLE001 - the list is information
-                copies = None
             lines = template_notice.question_lines(question)
             ui.modal_show(ui.modal(
                 ui.p(lines[0], id="template_new_session_question"),
                 ui.p(lines[1]),
                 ui.p(lines[2], id="template_new_session_data"),
-                ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),
-                _copies_block(copies, "the data files this view reads are copied into the new session first"),
                 title="Start a new session on the new template?",
                 easy_close=True,
                 footer=ui.TagList(
                     ui.modal_button("Cancel"),
-                    ui.input_action_button("session_delete_for_new_template", "Delete the old session and start the new one", class_="btn btn-sm"),
+                    ui.input_action_button("session_start_for_new_template", "Start the new session", class_="btn btn-sm"),
                 ),
             ))
 
     @reactive.Effect
-    @reactive.event(input.session_delete_for_new_template)
+    @reactive.event(input.session_start_for_new_template)
     def _start_new_session_on_template():
         sk, recipe_id = _new_session_asked.pop("sk", None), _new_session_asked.pop("recipe", None)
         ui.modal_remove()
@@ -728,24 +722,20 @@ def define_session_server(input, output, session, *,
         try:
             started = template_notice.start_new_session(session_manager, orchestrator, sk, recipe_id, recipe_copy.template_file(orchestrator, recipe_id), bootloader.copy_gate)
         except template_notice.NewSessionRefused as exc:
-            _notify(f"No new session was started and nothing was deleted: {exc}.", type="warning", duration=12)
+            _notify(f"No new session was started and nothing was changed: {exc}.", type="warning", duration=12)
             return
-        except Exception as exc:      # noqa: BLE001 - the deletion may be partly done: say what is known, never silent
-            _session_list_version.set(_session_list_version.get() + 1)
-            _forget_runs_of([sk])
-            _notify(notice(f"The old session {sk[:24]} could not be deleted, so no new session was started (part of it may be gone: look at the Session Management panel)",
-                           "close any program that uses the session folder, check that it can be written and choose again", exc), type="error", duration=12)
+        except Exception as exc:      # noqa: BLE001 - never silent
+            _notify(notice(f"No new session was started ({sk[:24]} is unchanged)", "check the Session Management panel and choose again", exc), type="error", duration=12)
             return
-        # the view holds the deleted session's steps in memory: they went with the session (the user said so in the question), so they are not "set aside for later" either
-        _clear_view_of([sk], tell=False)      # the question already said so
+        # the view holds the old session's steps in memory: they are saved in the session (every Add and removal writes a save), so leaving it loses nothing; a Restore brings them back
+        _clear_view_of([sk], tell=False)
         _session_list_version.set(_session_list_version.get() + 1)
         if recipe_run_version is not None:
             recipe_run_version.set(recipe_run_version.get() + 1)
         if started.data_changed and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-        _notify(f"The old session {sk[:24]} was deleted. A new session starts on the template as it is now, with no audit steps.", type="message", duration=8)
-        if started.data_changed:
-            _notify(f"This view read data of the deleted session ({', '.join(started.data_changed)}): it reads the recipe's own data again.", type="warning", duration=10)
+        _notify(f"The old session {sk[:24]} stays as it is (see the Session Management panel; Restore reopens it on its own copy of the old template). A new session starts on the template as it is now, "
+                "with no audit steps and no data: choose the data it runs on (Data Import).", type="message", duration=12)
 
     # HOM-54: confirm-before-destroy, same ui.modal/modal_button/modal_show/modal_remove
     # pattern as the propagation modal in filter_and_audit_handlers.py.

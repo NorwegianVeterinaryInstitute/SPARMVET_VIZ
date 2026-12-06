@@ -16,22 +16,6 @@ Items that block a branch, a slice, or work planned now. Each item says what it 
 
 No blocking item today. Item 72 is answered (2026-12-03, option a); see the answered index.
 
-**84. A changed template: what must happen to the session (blocks part 2 of the template/session bug fix).**
-
-You asked that a changed template forces a new session. This reconsiders D-0954 ("nothing is forced") and D-1044 (the notice kept for the demo). D-1028 says "Start a new session" deletes the old session first. Options:
-- (a) Forced new session on the new template, with the data you choose. The old session stays on disk, unchanged (you can still export it or delete it). No "Keep my copy". Nothing lost, nothing continued silently.
-- (b) Forced new session, and the old session is deleted after the question of D-1028. No "Keep my copy". Less clutter; the old audit is gone.
-- (c) "Keep my copy" stays, but nothing is built or drawn until you answer the notice.
-
-Recommendation: (a). Until you answer, the build goes on with (a), marked PROVISIONAL.
-
-Ledger lines checked: D-0954, D-0958, D-1006, D-1028, D-1044, D-0999.
-
-
-
- 
-
-
 ## 2. Recipe for the demo
 
 About the demo recipe or the demo data.
@@ -112,6 +96,8 @@ One line each: what, the ledger number, the task or the place.
 ## Answered index
 
 One line per answer, newest first. Her words are in git and in the ledger.
+
+- 84: answered 2026-12-06 (clarification relayed by session sparmvet-viz-55): D-1060.
 
 - 2026-12-04, items 76, 77, 79, 80, 81, 82, 83 (2026-12-06 processing: the ledger lines D-1048, D-1049, D-1051 to D-1055 and the tasks of the 2026-12-04 block of tasks.md): recorded. Items 73 and 74 were recorded earlier (D-1043 to D-1045) and removed on 2026-12-06. Items 75 and 78 were recorded (D-1047, D-1056) and removed on 2026-12-06; the verification of branch 2 is task PLOT-ID-BRANCH-VERIFY.
 

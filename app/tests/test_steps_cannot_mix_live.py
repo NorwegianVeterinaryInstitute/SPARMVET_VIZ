@@ -213,7 +213,11 @@ def test_more_than_one_session_of_the_same_recipe_and_data_is_an_error_told_plai
     sid = _state(first)["session_id"]
     from app.tests.register_seed import write_register
     reg = first.manager.read_register(sid)
-    write_register(first.manager, "s_20261128T100299_dddddd", {t: {"path": r["original_name"], "sha256": r["sha256"]} for t, r in reg["main_data"]["files"].items()}, recipe_id=reg["data_analysis_recipe_id"])
+    from app.modules import session_register as sr
+    other = write_register(first.manager, "s_20261128T100299_dddddd", {t: {"path": r["original_name"], "sha256": r["sha256"]} for t, r in reg["main_data"]["files"].items()}, recipe_id=reg["data_analysis_recipe_id"])
+    # D-1062: a session is one template CONTENT plus one set of main data, so the second register must hold the same content as the first to be "the same session"
+    other["recipe_copy"] = {**other["recipe_copy"], "content_sha256": reg["recipe_copy"]["content_sha256"]}
+    sr.write_register(first.manager.root / "s_20261128T100299_dddddd", other)
     again = Home(tmp_path, monkeypatch)
     again.sync()
     errors = again.texts("error")

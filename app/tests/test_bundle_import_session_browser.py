@@ -96,9 +96,6 @@ def test_export_import_makes_a_session_and_survives_a_restart(page: Page, world)
 
     with _start(tmp, user_b, recipes, "b") as app_b:
         _open_app(page, app_b.url)
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()      # opened first: it is redrawn live by the import
-        page.wait_for_selector("#session_management_ui", timeout=30_000)
-        expect(page.locator("#session_management_ui")).to_contain_text("No saved sessions", timeout=30_000)
         page.locator("#nav_accordion").get_by_text("Export").first.click()
         _wait_shiny(page)
         page.set_input_files("#import_bundle_upload", str(bundle_file))
@@ -111,7 +108,11 @@ def test_export_import_makes_a_session_and_survives_a_restart(page: Page, world)
         regs = _registers(app_b)
         assert len(regs) == 1
         assert all(f.get("copy_path") for f in regs[0]["main_data"]["files"].values()), "every data file is in its own session folder"
-        expect(page.locator("#session_management_ui")).to_contain_text(RECIPE, timeout=60_000)      # the panel of the import is redrawn at once
+        # the real order of the demo: the panel is opened for the first time AFTER the import. The header is clicked by its accordion button: the text "Session Management"
+        # is also in the message of the import above it, and a click on that text opens nothing (a first version of this test clicked it and saw a blank panel)
+        page.locator("#nav_accordion .accordion-button:has-text('Session Management')").first.click()
+        expect(page.locator("#session_management_ui")).to_contain_text(RECIPE, timeout=60_000)
+        expect(page.locator("#session_management_ui")).to_contain_text("hamming.tsv", timeout=30_000)      # the card of the new session shows its data
 
     with _start(tmp, user_b, recipes, "b2") as app2:      # restart on the same folders
         _open_app(page, app2.url)

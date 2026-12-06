@@ -402,7 +402,6 @@ Data
 - The id checks read one id column per table: pair tables (two isolates per row, as in cgMLST) are not checked on the second column
 - A plot of more than 1,000,000 rows only warns; heatmaps of pair tables are slow
 - Only tab-separated files can be imported (csv and Excel: convert first)
-I ha
 Audit
 - A step is a row filter, a column drop or a removal by key; nothing else
 - A step is written at one place (a table or a plot's Result data) and removed at that place: no "all plots" shortcut

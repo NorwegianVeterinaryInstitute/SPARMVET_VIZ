@@ -53,9 +53,12 @@ def selinux_label() -> str:
     return ":Z" if shutil.which("getenforce") and subprocess.run(["getenforce"], capture_output=True, text=True).stdout.strip() == "Enforcing" else ""
 
 
-def run_container(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict] = None) -> None:
-    """The command of the guide: published on 127.0.0.1 of this computer only, detached, named, removed when stopped."""
+def run_container(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict] = None, read_only: bool = False) -> None:
+    """The command of the guide: published on 127.0.0.1 of this computer only, detached, named, removed when stopped.
+    read_only: the file system of the image is read-only and only /tmp is writable (what Apptainer does with a .sif file), so that anything the app writes outside a mounted folder fails."""
     command = [engine, "run", "-d", "--rm", "--name", NAME, "-p", f"127.0.0.1:{port}:8000", *user_options(engine)]
+    if read_only:
+        command += ["--read-only", "--tmpfs", "/tmp"]
     for key, value in (env or {}).items():
         command += ["-e", f"{key}={value}"]
     for mount in mounts:
@@ -228,9 +231,9 @@ def check_not_root(engine: str) -> None:
         raise SmokeError(f"The container runs as user id '{out}' (root or unknown); it must not run as root.")
 
 
-def one_run(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict], label: str, timeout: float) -> str:
+def one_run(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict], label: str, timeout: float, read_only: bool = False) -> str:
     """Start, wait for the page and /docs, check the user; return the url. The caller stops the container."""
-    run_container(engine, image, port, mounts, env)
+    run_container(engine, image, port, mounts, env, read_only)
     url = f"http://127.0.0.1:{port}"
     wait_for_page(engine, url + "/", timeout)
     print(f"[{label}] page answers at {url}/")
@@ -248,7 +251,8 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--engine", choices=("podman", "docker"), default=None, help="default: podman if found, else docker")
     parser.add_argument("--port", type=int, default=8765, help="the host port to publish on 127.0.0.1 (default: %(default)s)")
     parser.add_argument("--timeout", type=float, default=300, help="seconds to wait for the page (default: %(default)s)")
-    parser.add_argument("--runs", default="1,2,3,4", help="which runs to make, for example 3,4 after a fix (run 2 needs run 1's session); default: %(default)s")
+    parser.add_argument("--runs", default=None, help="which runs to make, for example 3,4 after a fix (run 2 needs run 1's session); default: 1,2,3,4 (1,2,3 with --read-only)")
+    parser.add_argument("--read-only", action="store_true", help="run the image with a read-only file system and only /tmp writable (approximates Apptainer); run 4 (nothing mounted) is then not a default run, because the image cannot hold files")
     parser.add_argument("--no-browser-check", action="store_true", help="only request the page, the documentation and the files; do not open the recipe")
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -260,6 +264,7 @@ class Setup:
         self.engine = engine_of(args.engine)
         self.image, self.port, self.timeout = args.image, args.port, args.timeout
         self.browser = not args.no_browser_check
+        self.read_only = args.read_only
         self.work = args.work.resolve()
         label = selinux_label()
         self.label = label
@@ -268,7 +273,7 @@ class Setup:
         self.mounts = [f"{self.my_data}:/sparmvet/my_data{label}", f"{self.recipes}:/sparmvet/recipes{label}"]
 
     def start(self, mounts: List[str], label: str) -> str:
-        return one_run(self.engine, self.image, self.port, mounts, None, label, self.timeout)
+        return one_run(self.engine, self.image, self.port, mounts, None, label, self.timeout, self.read_only)
 
     def output(self) -> str:
         return logs(self.engine)
@@ -334,7 +339,7 @@ def run(args: argparse.Namespace) -> None:
         raise SmokeError(f"{c.work} is not empty: the smoke test starts from a fresh folder.")
     for folder in (c.my_data, c.recipes, c.settings, c.other_data, c.other_recipes):
         folder.mkdir(parents=True)
-    wanted = [part.strip() for part in args.runs.split(",")]
+    wanted = [part.strip() for part in (args.runs or ("1,2,3" if args.read_only else "1,2,3,4")).split(",")]
     unknown = [w for w in wanted if w not in RUNS]
     if unknown:
         raise SmokeError(f"--runs names {unknown}; the runs are 1, 2, 3, 4.")

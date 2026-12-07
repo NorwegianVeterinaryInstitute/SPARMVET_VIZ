@@ -24,13 +24,23 @@ Answered 2026-12-07: (a); the guide says the uv way needs the internet, otherwis
 
 **80. Exports also written to a server folder?** Today an export is a browser download only; on a server or Galaxy only what the tool writes to its outputs folder is kept. (a) Download only. (b) Also write every export to an exports folder automatically when one is set (settings or environment variable); the download stays. (c) A separate "save on the server" button. Recommendation: (b).
 
+Answered 2026-12-07: (b) (D-1095).
+
 **81. Environment variables and precedence.** Proposed names: SPARMVET_USER_DATA, SPARMVET_RECIPES_DIR, SPARMVET_RAW_DATA_DIR, SPARMVET_GALLERY_DIR, SPARMVET_EXPORT_DIR, SPARMVET_HOST, SPARMVET_PORT. (a) The environment variable wins over the settings file. (b) The settings file wins. Recommendation: (a), the usual rule for containers; the app prints at start where each value came from.
+
+Answered 2026-12-07: (a), SPARMVET_ names OK; first review which directories are really needed (D-1096).
 
 **82. Running under a sub-path behind a proxy** (https://server/some/path/). Today it breaks (for example the documentation link is fixed to /docs/). (a) Now. (b) Later, while the targets give the app its own address. Recommendation: (b), but make the documentation link relative now.
 
+Answered 2026-12-07: later, settled by 84; documentation link relative plus the online docs (D-1097).
+
 **83. Read-only recipes folder.** (a) Accept it: the demo recipes are not copied (one line says so), recipe uploads are switched off with a plain message, the Gallery index is written under the data folder. (b) Require a writable recipes folder. Recommendation: (a).
 
+Answered 2026-12-07: (b), writable; only HOME and GALLERY are used now (D-1098).
+
 **84. Galaxy mode.** Galaxy shows an interactive tool on its own sub-address (default, requires_domain) or under a path. Recommendation: the sub-address (no sub-path support needed, goes with 82 b); to be checked against how usegalaxy.eu runs interactive tools.
+
+Answered 2026-12-07: the sub-address (D-1099).
 
 ## 2. Recipe for the demo
 
@@ -214,7 +224,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: 80 to 84. Answered: 78, 79.
+2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: none. Answered: 78 to 84.
 2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
 
 Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.

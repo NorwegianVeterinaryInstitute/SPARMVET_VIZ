@@ -8,6 +8,9 @@ Four runs of the same image (a fresh folder under --work holds the host side of 
   2  same folders      a second container on the same folders: the session is listed (with its audit step) and can be continued
   3  settings mounted  a settings file that moves both folders (other_data/, other_recipes/): the session is written there, not in the first folders
   4  nothing mounted   the image on its own: it runs, and says that its data is lost when the container is removed
+Before the runs the image is started with a HOSTILE configuration (decoy polars, matplotlib and plotnine in a PYTHONPATH given with -e and in the user site-packages of its home,
+both mounted) and `--isolation-report` must show that every import-path entry and library is inside the image and the versions are those of uv.lock (D-1081, D-1083); in run 1 the
+files the running app has mapped (/proc/1/maps) hold nothing of the decoys, and the export made in the browser must hold a rendered report.html (Quarto is in the image, D-1082).
 Each run is checked for the banner (address, folders, whether they are kept), for the user (not root) and ends with the container stopped and removed.
 It cannot prove: Docker (only the engine it finds is tried), Docker Desktop on Windows or macOS, a registry, a company PC.
 
@@ -27,7 +30,8 @@ import time
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-from smoke_portable_release import GROUP, RECIPE, SmokeError, get       # the same recipe and page checks as the zip's smoke test (this script's folder is on the import path when it runs)
+from smoke_portable_release import (GROUP, RECIPE, SmokeError, check_nothing_external, check_vendor_files, export_and_check_report, get, isolation_problems,
+                                     local_only_page, locked_versions, make_decoys, read_isolation_report)      # the same recipe and page checks as the zip's smoke test (this script's folder is on the import path when it runs)
 
 NAME = "sparmvet-smoke"
 APP = "SPARMVET-VIZ_APP"
@@ -53,7 +57,7 @@ def selinux_label() -> str:
     return ":Z" if shutil.which("getenforce") and subprocess.run(["getenforce"], capture_output=True, text=True).stdout.strip() == "Enforcing" else ""
 
 
-def run_container(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict] = None, read_only: bool = False) -> None:
+def run_container(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict] = None, read_only: bool = False, extra: Iterable[str] = ()) -> None:
     """The command of the guide: published on 127.0.0.1 of this computer only, detached, named, removed when stopped.
     read_only: the file system of the image is read-only and only /tmp is writable (what Apptainer does with a .sif file), so that anything the app writes outside a mounted folder fails."""
     command = [engine, "run", "-d", "--rm", "--name", NAME, "-p", f"127.0.0.1:{port}:8000", *user_options(engine)]
@@ -63,10 +67,44 @@ def run_container(engine: str, image: str, port: int, mounts: List[str], env: Op
         command += ["-e", f"{key}={value}"]
     for mount in mounts:
         command += ["-v", mount]
-    command.append(image)
+    command += [*extra, image]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
         raise SmokeError(f"`{' '.join(command)}` failed:\n{result.stderr}")
+
+
+IMAGE_HOME = "/tmp/sparmvet-home"           # HOME in the image (Dockerfile)
+
+
+def hostile_mounts(decoys: dict, label: str) -> List[str]:
+    """What a hostile computer gives the container: a PYTHONPATH (-e) with decoy libraries, and decoy libraries in the user site-packages of the image's home (mounted read-only)."""
+    pythonpath, home = decoys["folders"][2], decoys["folders"][0]
+    options = "ro,Z" if label else "ro"
+    return ["-v", f"{pythonpath}:/hostile/pythonpath:{options}", "-e", "PYTHONPATH=/hostile/pythonpath",
+            "-v", f"{home / '.local'}:{IMAGE_HOME}/.local:{options}"]
+
+
+def isolation_run(c: "Setup", decoys: dict) -> None:
+    """The image started with the hostile configuration and `--isolation-report` (the same entry point as a real start): nothing of the computer may be on the import path."""
+    command = [c.engine, "run", "--rm", *user_options(c.engine), *hostile_mounts(decoys, c.label), c.image, "--isolation-report"]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    report = read_isolation_report(result.stdout + result.stderr)
+    problems = isolation_problems(report, ["/sparmvet", "/usr/local"], locked_versions(), [Path("/hostile"), Path(IMAGE_HOME) / ".local"])
+    if problems:
+        raise SmokeError("The image is not isolated from the computer:\n  " + "\n  ".join(problems))
+    print(f"[isolation] every import-path entry and library is inside the image, the versions are those of uv.lock, no decoy was imported (python {report['executable']}, flags {report['flags']})")
+
+
+def check_process_maps(engine: str) -> None:
+    """The running app (process 1 of the container): none of the files it has mapped may come from the hostile configuration."""
+    text = subprocess.run([engine, "exec", NAME, "sh", "-c", "cat /proc/1/maps"], capture_output=True, text=True).stdout
+    if not text:
+        raise SmokeError("Cannot read /proc/1/maps of the container, so the loaded libraries cannot be checked.")
+    outside = sorted({line.split()[-1] for line in text.splitlines() if line.split()[-1:] and line.split()[-1].startswith(("/hostile", f"{IMAGE_HOME}/.local", "/home"))})
+    if outside:
+        raise SmokeError(f"The running app has loaded files of the hostile computer: {outside[:5]}")
+    if "/usr/local/lib/python3.14/site-packages" not in text:
+        raise SmokeError("The running app has mapped no library of the image's site-packages (a wrong process was read).")
 
 
 def logs(engine: str) -> str:
@@ -122,13 +160,14 @@ def open_group(page) -> None:
         raise SmokeError("An output of the page shows an error: " + page.locator(".shiny-output-error").first.inner_text()[:300])
 
 
-def first_session_flow(url: str, audit: bool, screenshot: Path) -> None:
-    """A first visit: the demo recipe on its example data ("Continue"), the plot of the recipe that has an `identity` column, the Gallery and, with `audit`, one audit step with its reason."""
+def first_session_flow(url: str, audit: bool, screenshot: Path, export: bool = False) -> None:
+    """A first visit (in a browser that may talk to this computer only): the demo recipe on its example data ("Continue"), the plot of the recipe that has an `identity` column, the Gallery and,
+    with `audit`, one audit step with its reason; with `export`, the export and its rendered report.html (D-1082)."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            page = browser.new_page(viewport={"width": 1500, "height": 1000})
+            page = local_only_page(browser)
             choose_recipe(page, url)
             page.wait_for_selector("#example_data_continue", timeout=240_000)
             page.locator("#example_data_continue").click()
@@ -140,6 +179,9 @@ def first_session_flow(url: str, audit: bool, screenshot: Path) -> None:
             idle(page, 60_000)
             if audit:
                 add_audit_step(page)
+            if export:
+                export_and_check_report(page)
+            check_nothing_external(page)
         finally:
             browser.close()
 
@@ -231,9 +273,9 @@ def check_not_root(engine: str) -> None:
         raise SmokeError(f"The container runs as user id '{out}' (root or unknown); it must not run as root.")
 
 
-def one_run(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict], label: str, timeout: float, read_only: bool = False) -> str:
+def one_run(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict], label: str, timeout: float, read_only: bool = False, extra: Iterable[str] = ()) -> str:
     """Start, wait for the page and /docs, check the user; return the url. The caller stops the container."""
-    run_container(engine, image, port, mounts, env, read_only)
+    run_container(engine, image, port, mounts, env, read_only, extra)
     url = f"http://127.0.0.1:{port}"
     wait_for_page(engine, url + "/", timeout)
     print(f"[{label}] page answers at {url}/")
@@ -253,6 +295,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--timeout", type=float, default=300, help="seconds to wait for the page (default: %(default)s)")
     parser.add_argument("--runs", default=None, help="which runs to make, for example 3,4 after a fix (run 2 needs run 1's session); default: 1,2,3,4 (1,2,3 with --read-only)")
     parser.add_argument("--read-only", action="store_true", help="run the image with a read-only file system and only /tmp writable (approximates Apptainer); run 4 (nothing mounted) is then not a default run, because the image cannot hold files")
+    parser.add_argument("--skip-isolation", action="store_true", help="do not make the isolation run with the hostile configuration (only for a quick repeat of one run)")
     parser.add_argument("--no-browser-check", action="store_true", help="only request the page, the documentation and the files; do not open the recipe")
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -271,23 +314,28 @@ class Setup:
         self.my_data, self.recipes, self.settings = self.work / "my_data", self.work / "recipes", self.work / "settings"
         self.other_data, self.other_recipes = self.work / "other_data", self.work / "other_recipes"
         self.mounts = [f"{self.my_data}:/sparmvet/my_data{label}", f"{self.recipes}:/sparmvet/recipes{label}"]
+        self.decoys: dict = {}                 # made in run(), after the fresh-folder check
 
-    def start(self, mounts: List[str], label: str) -> str:
-        return one_run(self.engine, self.image, self.port, mounts, None, label, self.timeout, self.read_only)
+    def start(self, mounts: List[str], label: str, hostile: bool = False) -> str:
+        return one_run(self.engine, self.image, self.port, mounts, None, label, self.timeout, self.read_only, hostile_mounts(self.decoys, self.label) if hostile else ())
 
     def output(self) -> str:
         return logs(self.engine)
 
 
 def run_1_mounted(c: Setup) -> None:
-    url = c.start(c.mounts, "1 mounted")
+    url = c.start(c.mounts, "1 mounted", hostile=True)
+    check_vendor_files(url)
+    print("[1 mounted] Cytoscape and the other vendored scripts are served by the app")
+    check_process_maps(c.engine)
+    print("[1 mounted] the running app has loaded nothing from the hostile computer")
     check_banner(c.output(), "kept outside the container", "were missing in your recipes folder were added", "0.0.0.0:8000")
     if not (c.recipes / f"{RECIPE}.yaml").is_file():
         raise SmokeError(f"The empty recipes folder {c.recipes} was not filled with the demo recipes.")
     print("[1 mounted] the empty recipes folder was filled with the demo recipes")
     if c.browser:
-        first_session_flow(url, True, c.work / "smoke_home.png")
-        print("[1 mounted] the demo recipe opened on its example data, the Gallery opened, an audit step was added")
+        first_session_flow(url, True, c.work / "smoke_home.png", export=True)
+        print("[1 mounted] the demo recipe opened on its example data, the Gallery opened, an audit step was added, the export holds a rendered report.html")
     print(f"[1 mounted] stopped in {stop_container(c.engine):.0f} s")
     if c.browser:
         print(f"[1 mounted] the session is on the host, in the mounted folder: {check_files(c.my_data, True)}")
@@ -339,6 +387,9 @@ def run(args: argparse.Namespace) -> None:
         raise SmokeError(f"{c.work} is not empty: the smoke test starts from a fresh folder.")
     for folder in (c.my_data, c.recipes, c.settings, c.other_data, c.other_recipes):
         folder.mkdir(parents=True)
+    c.decoys = make_decoys(c.work / "_hostile_computer")
+    if not args.skip_isolation:
+        isolation_run(c, c.decoys)
     wanted = [part.strip() for part in (args.runs or ("1,2,3" if args.read_only else "1,2,3,4")).split(",")]
     unknown = [w for w in wanted if w not in RUNS]
     if unknown:

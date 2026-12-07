@@ -113,7 +113,7 @@ def test_the_container_settings_are_the_zip_settings_with_the_container_folders(
 def test_the_dockerfile_pins_its_base_by_digest_and_runs_as_a_user_who_is_not_root():
     assert re.search(r"^FROM python:3\.14-slim@sha256:[0-9a-f]{64}$", DOCKERFILE, re.M)
     assert re.search(r"^USER 10001:10001$", DOCKERFILE, re.M)
-    assert re.search(r'^ENTRYPOINT \["python", "/sparmvet/app/container_start\.py"\]$', DOCKERFILE, re.M)
+    assert re.search(r'^ENTRYPOINT \["python", "-I", "-X", "utf8", "-B", "-u", "/sparmvet/app/container_start\.py"\]$', DOCKERFILE, re.M), "python runs isolated (D-1081)"
     assert "--require-hashes" in DOCKERFILE and "--only-binary" in DOCKERFILE
 
 
@@ -409,13 +409,14 @@ def test_the_mount_points_in_the_docs_are_the_ones_of_the_dockerfile():
 
 def test_the_container_page_has_the_run_lines_of_every_way_once():
     page = CONTAINER_PAGE.read_text(encoding="utf-8")
-    lines = [l for l in page.splitlines() if l.startswith(("podman run", "docker run", "apptainer pull", "apptainer run"))]
-    assert len(lines) == len(set(lines)) and len(lines) == 7, lines                         # podman, docker rootless, docker, macOS, Windows, apptainer pull and run
+    lines = [l for l in page.splitlines() if l.startswith(("podman run", "docker run", "apptainer run"))]
+    assert len(lines) == len(set(lines)) and len(lines) == 6, lines                         # podman, docker rootless, docker, macOS, Windows, apptainer run (the conversion lines are `apptainer build`)
     joined = "\n".join(lines)
-    for needed in ("--userns=keep-id:uid=10001,gid=10001", ":Z\"", "--user 0:0", "--user \"$(id -u):$(id -g)\"", "${PWD}/my_data", "docker://ghcr.io/evezeyl/sparmvet-demo:latest", "--cleanenv", "--bind", "--host 127.0.0.1"):
+    for needed in ("--userns=keep-id:uid=10001,gid=10001", ":Z\"", "--user 0:0", "--user \"$(id -u):$(id -g)\"", "${PWD}/my_data", "--cleanenv", "--containall", "--bind", "--host 127.0.0.1"):
         assert needed in joined, needed
+    assert "apptainer build sparmvet.sif docker://ghcr.io/evezeyl/sparmvet-demo:latest" in page
     assert joined.count("-p 127.0.0.1:8000:8000") == 5, "every published port is on this computer only"
-    for words in ("Apptainer is not installed", "Not tested here", "linux/amd64", "Apple Silicon", "administrator rights", "my_data", "recipes"):
+    for words in ("Not tested here", "linux/amd64", "Apple Silicon", "administrator rights", "my_data", "recipes"):
         assert words in page, words
     assert "container.qmd" in (ROOT / "docs" / "_quarto.yml").read_text(encoding="utf-8") and "container.qmd" in (ROOT / "docs" / "deployment" / "portable_release.qmd").read_text(encoding="utf-8")
     assert "Run SPARMVET-VIZ in a container" in (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8"), "Way C points to the page"

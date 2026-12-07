@@ -3,6 +3,10 @@
 
 What it proves (the same steps a tester does): the zip unzips, the start script starts the app with nothing installed, the page answers, the documentation
 link target answers, the demo recipe opens on its example data (its plots appear), a session is written inside the unzipped folder, and the app stops.
+It also proves the isolation (D-1081, D-1083): the app is started with a HOSTILE computer (a PYTHONPATH and a user site-packages that hold decoy copies of polars, plotnine
+and matplotlib, and a home folder of their own) and `launch.py --isolation-report` must show that Python runs isolated, that every import-path entry and every library lies inside
+the release, that the installed versions are the ones of uv.lock, and that no decoy was loaded. Quarto (D-1082): an export made in the browser must hold report.html rendered by the Quarto of the release.
+Cytoscape and the other vendored scripts must be served by the app and the page must make no request to another computer.
 What it cannot prove: that a company's rules (AppLocker, antivirus, proxy) let the program run.
 
 Needs Playwright with Chromium in the Python that runs this script (`pip install playwright && playwright install chromium`) unless --no-browser-check is given.
@@ -15,16 +19,21 @@ from __future__ import annotations
 import argparse
 import os
 import signal
+import io
+import json
 import stat
 import subprocess
 import sys
 import time
+import tomllib
 import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Dict, Iterable, List, Optional
+from urllib.parse import urlparse
 
+ROOT = Path(__file__).resolve().parents[2]
 RECIPE = "1_test_data_ST22_dummy"
 GROUP = ".nav-link:has-text('Quality Control')"
 
@@ -50,15 +59,196 @@ def extract(zip_path: Path, work: Path) -> Path:
     return folders[0]
 
 
-def start_command(release: Path, port: int) -> list:
-    """The command a tester's double-click runs, with the options that keep the browser from opening and fix the port."""
-    flags = ["--no-browser", "--port", str(port)]
+def start_command(release: Path, port: int, extra: Iterable[str] = ()) -> list:
+    """The command a tester's double-click runs (the same Python flags and options as the start scripts), with the options that keep the browser from opening and fix the port."""
+    flags = ["--no-browser", "--port", str(port), *extra]
     windows = os.name == "nt"
     if (release / "python").is_dir():
-        # start.bat ends with `pause`, so the smoke test runs what it runs: the release's Python on launch.py (the same PYTHONUTF8 as the scripts)
+        # start.bat ends with `pause`, so the smoke test runs what it runs: the release's Python on launch.py. -I: no user site-packages, no PYTHONPATH of the computer
         exe = release / "python" / ("python.exe" if windows else "bin/python3")
-        return [str(exe), str(release / "launch.py"), *flags]
-    return ["uv", "run", "--frozen", "--no-dev", "python", "launch.py", *flags]
+        return [str(exe), "-I", "-X", "utf8", str(release / "launch.py"), *flags]
+    return ["uv", "run", "--frozen", "--no-dev", "python", "-I", "-X", "utf8", "launch.py", "--fetch-quarto", *flags]
+
+
+# ---- isolation (D-1081): a hostile computer, and what the report of the release must show -----------------------------------------------------------------------
+
+DECOY_LIBRARIES = ("polars", "plotnine", "matplotlib")
+
+
+def release_python_minor() -> str:
+    with open(ROOT / "release" / "profile.toml", "rb") as handle:
+        return str(tomllib.load(handle)["release"]["python"])
+
+
+def make_decoys(base: Path, minor: Optional[str] = None) -> Dict[str, object]:
+    """A hostile computer under `base`: a home folder whose user site-packages (the Linux and the Windows place) holds decoy `polars` and `matplotlib`, and a PYTHONPATH folder with a
+    decoy `plotnine`. A decoy writes the file `LOADED` in `base` when it is imported (when it can: inside a container that path does not exist) and then fails to import, so a leak is both visible and fatal.
+    Returns {env, marker, folders}: `env` is what to add to the environment of the app."""
+    minor = minor or release_python_minor()
+    base.mkdir(parents=True, exist_ok=True)
+    marker = base / "LOADED"
+    home, appdata, pythonpath = base / "home", base / "appdata", base / "pythonpath"
+    user_sites = [home / ".local" / "lib" / f"python{minor}" / "site-packages", appdata / "Python" / f"Python{minor.replace('.', '')}" / "site-packages"]
+    for folder, names in [(user_sites[0], ("polars", "matplotlib")), (user_sites[1], ("polars", "matplotlib")), (pythonpath, ("plotnine",))]:
+        for name in names:
+            (folder / name).mkdir(parents=True, exist_ok=True)
+            (folder / name / "__init__.py").write_text(f"try:\n    open({str(marker)!r}, 'a').write({name!r} + '\\n')\nexcept OSError:\n    pass\nraise ImportError('decoy {name} from the computer, not from the release')\n", encoding="utf-8")
+    env = {"HOME": str(home), "USERPROFILE": str(home), "APPDATA": str(appdata), "PYTHONPATH": str(pythonpath)}
+    return {"env": env, "marker": marker, "folders": [home, appdata, pythonpath]}
+
+
+def make_decoy_quarto(base: Path) -> dict:
+    """A Quarto of the computer that must NOT be used: a program `quarto` in a folder that is put FIRST on the PATH of the app. It writes the file QUARTO_DECOY_USED and fails.
+    The app puts the Quarto of the release before every other (launch.py), so the decoy is never run; the file is the proof (the CI runner installs a real Quarto to render the documentation,
+    and it must not be the one that renders the report). Returns {folder, marker}."""
+    folder = base / "fake_quarto_bin"
+    folder.mkdir(parents=True, exist_ok=True)
+    marker = base / "QUARTO_DECOY_USED"
+    script = folder / "quarto"
+    script.write_text(f"#!/bin/sh\necho used > '{marker}'\nexit 1\n", encoding="utf-8")
+    script.chmod(0o755)
+    (folder / "quarto.cmd").write_text(f"@echo used> \"{marker}\"\r\n@exit /b 1\r\n", encoding="utf-8")
+    return {"folder": folder, "marker": marker}
+
+
+def locked_versions() -> Dict[str, str]:
+    """{name: version} of the libraries of uv.lock for the app (what the build installs): `uv export` of the lock, the same call as the build."""
+    text = subprocess.run(["uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--no-header", "--project", str(ROOT)], capture_output=True, text=True, check=True).stdout
+    return parse_requirements(text)
+
+
+def parse_requirements(text: str) -> Dict[str, str]:
+    found: Dict[str, str] = {}
+    for line in text.splitlines():
+        if line and not line.startswith(("#", " ", "-")) and "==" in line:
+            name, rest = line.split("==", 1)
+            found[name.strip().lower().replace("_", "-")] = rest.split()[0].rstrip(";")
+    return found
+
+
+# libraries that must be loaded from the release; the first group is the release's own code
+RELEASE_OWN = ("app", "utils", "transformer", "viz_factory", "ingestion", "connector")
+MUST_IMPORT = (*RELEASE_OWN, "shiny", "polars", "plotnine", "matplotlib", "pandas", "numpy", "PIL", "yaml")
+BASE_EXTRAS = {"pip", "setuptools", "wheel", "sparmvet-viz"}      # what a Python or a uv environment holds besides the lock
+
+
+def _inside(path: str, roots: List[str]) -> bool:
+    here = os.path.normcase(os.path.realpath(path))
+    return any(here == r or here.startswith(r.rstrip(os.sep) + os.sep) for r in (os.path.normcase(os.path.realpath(root)) for root in roots))
+
+
+def isolation_problems(report: dict, roots: List[str], locked: Dict[str, str], decoy_folders: Iterable[Path] = (), marker: Optional[Path] = None) -> List[str]:
+    """What is wrong in the report of `launch.py --isolation-report`: an empty list means the release runs only on its own Python and libraries.
+    `roots` are the folders that may hold code (the release, the Python of the image); `locked` is uv.lock; `decoy_folders` and `marker` come from make_decoys."""
+    problems: List[str] = []
+    if not report["flags"]["isolated"]:
+        problems.append("Python did not run isolated (-I): the user site-packages and PYTHONPATH of the computer can reach the app.")
+    allowed = [*roots, report["prefix"], report["base_prefix"]]
+    for entry in report["sys_path"]:
+        if entry in ("", ".") or not _inside(entry, allowed):
+            problems.append(f"the import path has an entry outside the release: {entry!r}")
+    for entry in filter(None, report["pythonpath_env"].split(os.pathsep)):
+        if not _inside(entry, allowed):
+            problems.append(f"PYTHONPATH holds an entry outside the release: {entry!r}")
+    for folder in decoy_folders:
+        if any(str(folder) in entry for entry in report["sys_path"]):
+            problems.append(f"the decoy folder {folder} is on the import path")
+    for name, info in report["modules"].items():
+        if "file" in info and not _inside(info["file"], allowed):
+            problems.append(f"{name} is loaded from outside the release: {info['file']}")
+        if name in MUST_IMPORT and "error" in info:
+            problems.append(f"{name} cannot be imported from the release: {info['error']}")
+    if not report.get("quarto"):
+        problems.append("Quarto is not on the PATH of the app, so the export cannot render report.html")
+    elif not _inside(report["quarto"], allowed):
+        problems.append(f"the Quarto the app would run is not the one of the release: {report['quarto']}")
+    matched = 0
+    for name, version in locked.items():
+        have = report["distributions"].get(name)
+        if have is None:
+            continue
+        matched += 1
+        if have != version:
+            problems.append(f"{name} {have} is installed, uv.lock says {version}")
+    if locked and matched < 30:
+        problems.append(f"only {matched} of the locked libraries were found installed: the release does not hold the locked set")
+    extras = sorted(set(report["distributions"]) - set(locked) - BASE_EXTRAS)
+    if extras:
+        problems.append(f"installed libraries that uv.lock does not list: {extras}")
+    if marker is not None and marker.exists():
+        problems.append(f"a decoy library of the computer was imported: {marker.read_text(encoding='utf-8').split()}")
+    return problems
+
+
+def read_isolation_report(output: str) -> dict:
+    for line in output.splitlines():
+        if line.startswith("ISOLATION_REPORT "):
+            return json.loads(line.split(" ", 1)[1])
+    raise SmokeError("`--isolation-report` printed no ISOLATION_REPORT line:\n" + "\n".join(output.splitlines()[-15:]))
+
+
+# ---- what the page loads and the report of an export ---------------------------------------------------------------------------------------------------------
+
+VENDOR_FILES = ("cytoscape.min.js", "dagre.min.js", "cytoscape-dagre.js", "bootstrap-icons.css")
+
+
+def check_vendor_files(url: str) -> None:
+    """The vendored scripts (Cytoscape and its helpers, the icons) are served by the app itself: no CDN, so the page works without the internet."""
+    for name in VENDOR_FILES:
+        if get(f"{url}/vendor/{name}") != 200:
+            raise SmokeError(f"The vendored file /vendor/{name} is not served by the app (the release must not depend on the internet for it).")
+
+
+def is_local(request_url: str) -> bool:
+    parsed = urlparse(request_url)
+    return parsed.scheme in ("data", "blob", "about") or parsed.hostname in ("127.0.0.1", "localhost", "::1")
+
+
+def local_only_page(browser, viewport: Optional[dict] = None):
+    """A page that may talk to this computer only; the addresses it tried elsewhere are collected in `page.blocked` (a release must make none)."""
+    context = browser.new_context(viewport=viewport or {"width": 1500, "height": 1000}, accept_downloads=True)
+    blocked: List[str] = []
+
+    def handle(route):
+        if is_local(route.request.url):
+            route.continue_()
+        else:
+            blocked.append(route.request.url)
+            route.abort()
+    context.route("**/*", handle)
+    page = context.new_page()
+    page.blocked = blocked
+    return page
+
+
+def check_nothing_external(page) -> None:
+    if page.blocked:
+        raise SmokeError("The page asked another computer for files (a release works without the internet): " + ", ".join(sorted(set(page.blocked))[:5]))
+
+
+def export_and_check_report(page) -> int:
+    """Export from the open app (the Export panel, default settings) and check that the bundle holds report.html RENDERED, by the Quarto of the release (D-1082). Returns its size."""
+    if not page.locator("#export_bundle_download").is_visible():
+        page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()      # the panel is titled "Export / Import"
+        page.wait_for_selector("#export_bundle_download", state="visible", timeout=60_000)
+    page.locator("#export_user_name").fill("smoke")
+    with page.expect_download(timeout=420_000) as info:
+        page.locator("#export_bundle_download").click()
+    bundle = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
+    names = bundle.namelist()
+    refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]
+    if refused:
+        raise SmokeError("The export was refused:\n" + bundle.read(refused[0]).decode("utf-8", "replace")[:600])
+    failed = [n for n in names if n.endswith("report_RENDER_FAILED.txt")]
+    if failed:
+        raise SmokeError("Quarto could not render the report of the export:\n" + bundle.read(failed[0]).decode("utf-8", "replace")[:800])
+    reports = [n for n in names if n.endswith("/report.html") or n == "report.html"]
+    if not reports:
+        raise SmokeError("The export holds no report.html (only: " + ", ".join(n for n in names if "report" in n) + ")")
+    html = bundle.read(reports[0])
+    if len(html) < 20_000 or b"Results Report" not in html:
+        raise SmokeError(f"report.html is not a rendered report ({len(html)} bytes).")
+    return len(html)
 
 
 def stop(process: subprocess.Popen) -> None:
@@ -99,13 +289,14 @@ def tail(log: Path, lines: int = 25) -> str:
     return "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]) if log.exists() else "(no output)"
 
 
-def open_demo_recipe(url: str, wait_ms: int, screenshot: Path) -> None:
-    """In a headless browser: open the page, choose the demo recipe, answer 'Continue' on its example data, wait for the plots, look at the Gallery."""
+def open_demo_recipe(url: str, wait_ms: int, screenshot: Path) -> int:
+    """In a headless browser that may talk to this computer only: open the page, choose the demo recipe, answer 'Continue' on its example data, wait for the plots, look at the Gallery,
+    export and check the rendered report. Returns the size of report.html."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            page = browser.new_page()
+            page = local_only_page(browser, {"width": 1280, "height": 900})
             page.goto(url)
             page.wait_for_selector("#data_analysis_recipe_id", timeout=wait_ms)
             page.locator("#data_analysis_recipe_id").select_option(RECIPE)
@@ -118,6 +309,11 @@ def open_demo_recipe(url: str, wait_ms: int, screenshot: Path) -> None:
             page.screenshot(path=str(screenshot))
             page.locator("a.nav-link:has-text('GALLERY'), a.nav-link:has-text('Gallery'), [data-value*='allery']").first.click()
             page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
+            page.locator("a.nav-link:has-text('HOME'), a.nav-link:has-text('Home')").first.click()
+            page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
+            size = export_and_check_report(page)
+            check_nothing_external(page)
+            return size
         finally:
             browser.close()
 
@@ -137,8 +333,9 @@ def run(args: argparse.Namespace) -> None:
     print(f"unzipped to {release}")
     url = f"http://127.0.0.1:{args.port}"
     log = args.work.resolve() / "app_output.log"
-    env = {**os.environ, "PYTHONUTF8": "1"}
-    env.pop("PYTHONPATH", None)               # the release must not lean on the PYTHONPATH of the machine that tests it
+    decoys = make_decoys(args.work.resolve() / "_hostile_computer")
+    fake_quarto = make_decoy_quarto(args.work.resolve() / "_hostile_computer")
+    env = {**os.environ, "PYTHONUTF8": "1", **decoys["env"], "PATH": str(fake_quarto["folder"]) + os.pathsep + os.environ["PATH"]}       # a hostile computer: the release must not lean on its PYTHONPATH, its user site-packages or its home
     with open(log, "w", encoding="utf-8") as sink:
         process = subprocess.Popen(start_command(release, args.port), cwd=release, stdout=sink, stderr=subprocess.STDOUT, env=env,
                                    **({"start_new_session": True} if os.name != "nt" else {}))
@@ -148,9 +345,20 @@ def run(args: argparse.Namespace) -> None:
         if get(url + "/docs/index.html") != 200:
             raise SmokeError("The documentation link target /docs/index.html does not answer 200.")
         print("documentation answers at /docs/index.html")
+        check_vendor_files(url)
+        print("Cytoscape and the other vendored scripts are served by the app")
+        report_run = subprocess.run(start_command(release, args.port + 1, ["--isolation-report"]), cwd=release, env=env, capture_output=True, text=True, timeout=300)
+        problems = isolation_problems(read_isolation_report(report_run.stdout + report_run.stderr), [str(release)], locked_versions(), decoys["folders"], decoys["marker"])
+        if problems:
+            raise SmokeError("The release is not isolated from the computer:\n  " + "\n  ".join(problems))
+        print("isolated: every import-path entry and library is inside the release, the versions are those of uv.lock, no decoy library of the computer was imported")
         if not args.no_browser_check:
-            open_demo_recipe(url + "/", wait_ms=240_000, screenshot=args.work.resolve() / "smoke_home.png")
-            print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened")
+            size = open_demo_recipe(url + "/", wait_ms=240_000, screenshot=args.work.resolve() / "smoke_home.png")
+            print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened; the export holds a rendered report.html ({size} bytes) from the Quarto of the release")
+            if fake_quarto["marker"].exists():
+                raise SmokeError("The app ran the Quarto of the computer (the decoy first on the PATH), not the Quarto of the release.")
+            if decoys["marker"].exists():
+                raise SmokeError(f"A decoy library of the computer was imported while the app ran: {decoys['marker'].read_text()}")
             sessions = list((release / "my_data" / "SPARMVET-VIZ_APP" / "sessions").glob("s_*"))
             if not sessions:
                 raise SmokeError("No session was written inside the unzipped folder (my_data/SPARMVET-VIZ_APP/sessions).")

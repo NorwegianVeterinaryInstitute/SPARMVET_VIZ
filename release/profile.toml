@@ -2,7 +2,7 @@
 # The release is HOME and GALLERY, the configuration of the December 2026 demo, and the recipes.
 # Left out on purpose: BLUEPRINT and Test Lab (not part of the demo), the developer and qa app features,
 # the tests, the documentation sources, the process files (.claude, FOR_EVE, tmpAI), the developer scripts,
-# and every data file that is not public (USER_DIRECTORY, the cgMLST demo data).
+# and every data file that is not public (USER_DIRECTORY, the cgMLST demo data: that recipe ships without data).
 # A path is relative to the root of the repository. A folder is copied whole except what `exclude` names
 # (names or patterns, matched on each file and folder name).
 
@@ -37,7 +37,7 @@ dest = "assets/gallery_data"
 exclude = ["__pycache__"]
 
 # The recipes HOME offers (the list is in sparmvet_settings.yaml): each recipe file, its folder of included files,
-# and its example-data file. The cgMLST recipe is not shipped: its data is not public (see build_plan.md).
+# and its example-data file. The cgMLST recipe ships WITHOUT data and without an example-data file (Eve, 2026-12-07): its data is not public.
 [[copy]]
 src = "testing/recipes/1_test_data_ST22_dummy.yaml"
 dest = "recipes/1_test_data_ST22_dummy.yaml"
@@ -56,6 +56,10 @@ dest = "recipes/figshare_integration.data.yaml"
 [[copy]]
 src = "testing/recipes/figshare_integration"
 dest = "recipes/figshare_integration"
+
+[[copy]]
+src = "testing/recipes/cgmlst_hamming.yaml"
+dest = "recipes/cgmlst_hamming.yaml"
 
 # The example data those recipes list (public: made for the tests of the project).
 [[copy]]
@@ -100,6 +104,15 @@ flavour = "container"
 src = "assets/containers/Dockerfile"
 dest = "Dockerfile"
 flavour = "container"
+[[file]]
+src = "release/examples/custom.css"
+dest = "examples/custom.css"
+[[file]]
+src = "release/examples/sparmvet_settings.example.yaml"
+dest = "examples/sparmvet_settings.example.yaml"
+[[file]]
+src = "release/examples/README.txt"
+dest = "examples/README.txt"
 [[file]]
 src = "release/app_features_release.yaml"
 dest = "config/app_features/release.yaml"

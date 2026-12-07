@@ -1,0 +1,40 @@
+# SPARMVET-VIZ settings (the deployment file of this folder). Most people never need to change it.
+#
+# By default everything the app stores (your sessions, uploaded data, logs and exports) is kept in the
+# folder "my_data" next to this file, and your recipes are in the folder "recipes".
+#
+# To keep your files somewhere else, replace the value of user_data by the full path of a folder you can
+# write in (the app creates it when it is not there), then start the app again. If you also move the
+# recipes: create that folder, copy everything from the old "recipes" folder into it, then replace the
+# value of data_analysis_recipes by its path (an empty recipes folder stops the app).
+# Write the path with forward slashes, in quotes. Examples:
+#   user_data: "D:/my SPARMVET files/"          (Windows)
+#   user_data: "/home/you/sparmvet_files/"      (Linux)
+#   user_data: "~/sparmvet_files/"              (a folder in your home folder)
+# Move the old "my_data" folder to the new place first if you want to keep your earlier work.
+# EXAMPLE settings file: a copy of sparmvet_settings.yaml with two changes, marked EXAMPLE below.
+# Start the app with it:  ./start.sh --settings examples/sparmvet_settings.example.yaml
+# (Windows: start.bat --settings examples\sparmvet_settings.example.yaml). Your sessions and uploads then go to the
+# same folders as with the normal settings file (my_data/ and recipes/), unless you change them here.
+deployment_type: filesystem
+
+# EXAMPLE 1: the look. The app's own theme is loaded first; this file only holds the changes. The path is relative
+# to the app folder (the folder of start.sh / start.bat).
+branding:
+  theme_css: "examples/custom.css"
+default_app_features: "release"
+
+# The recipes the app offers.
+listed_data_analysis_recipes:
+  - 1_test_data_ST22_dummy
+  - figshare_integration
+  # EXAMPLE 2: the cgMLST recipe. It ships WITHOUT data: choose it, then upload your own two files in Data Import
+  # (examples/README.txt says which columns). Remove this line to hide it.
+  - cgmlst_hamming
+
+locations:
+  user_data: "my_data/"
+  data_analysis_recipes: "recipes/"
+  # Fixed parts of this release: leave them as they are.
+  raw_data: "example_data/"
+  gallery: "assets/gallery_data/"

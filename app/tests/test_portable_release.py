@@ -297,6 +297,14 @@ def test_the_release_pages_are_in_the_book_and_share_the_tester_text():
     assert (ROOT / "docs" / "deployment" / "_tester_guide.md").is_file()
 
 
+def test_the_guide_and_the_settings_tell_that_moved_recipes_must_be_copied():
+    # found in the test outside the repository: an empty recipes folder stops the app, and the guide did not say to copy the recipes
+    guide = (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text()
+    settings = (ROOT / "release" / "sparmvet_settings.yaml").read_text()
+    for text in (guide, settings):
+        assert "copy everything" in text and "recipes" in text
+
+
 # ---- integrity of the download and of the files shipped ------------------------------------------------------------------------------------------------------------
 
 SUMS = "aaa111  cpython-3.14.4+1-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz\nbbb222 *other.tar.gz\n"

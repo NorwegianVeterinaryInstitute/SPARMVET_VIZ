@@ -26,7 +26,9 @@ Everything the app keeps is inside the folder you unzipped, so you can see it an
 - `recipes` holds the data analysis recipes the app offers. The black window shows both full paths when the app starts.
 - Exports you download with the browser go where your browser puts downloads.
 
-**To keep the files somewhere else**, open `sparmvet_settings.yaml` (in the same folder) with a text editor such as Notepad, change the line `user_data:` (and, if you want, `data_analysis_recipes:`) to the full path of a folder that exists, write the path with forward slashes and in quotes (for example `"D:/my SPARMVET files/"`), save, and start the app again. The file has examples. Move the old `my_data` folder to the new place first if you want to keep your earlier work.
+**To keep the files somewhere else**, open `sparmvet_settings.yaml` (in the same folder) with a text editor such as Notepad, change the line `user_data:` to the full path of the folder you want (write the path with forward slashes and in quotes, for example `"D:/my SPARMVET files/"`; a space in the name is fine; `"~/sparmvet_files/"` means a folder in your home folder), save, and start the app again. The app creates that folder if it is not there yet, and says in the black window if it cannot write in it. Move the old `my_data` folder into the new place first if you want to keep your earlier work.
+
+The recipes need one more step, and only if you want them elsewhere: create the new recipes folder yourself, **copy everything that is in the old `recipes` folder into it** (the app refuses to start with an empty recipes folder), then change the line `data_analysis_recipes:` to its path. The file has examples.
 
 ## Stopping and starting again
 

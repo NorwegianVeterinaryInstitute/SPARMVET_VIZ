@@ -2,6 +2,8 @@ SPARMVET-VIZ runs on your own computer. Nothing is installed and you need no adm
 
 You can start it in three ways. Use way A unless you have a reason not to; way C is for people who already work with containers.
 
+**Which way needs the internet.** Way A (the full zip) holds everything the app needs, Python, the libraries, the report maker (Quarto) and LaTeX for the PDF report, and **works with no internet**, also the first time. Way B (uv) is small because it downloads those parts: it needs the **internet when you install uv and again at the first start** (Python, the libraries, Quarto and LaTeX: a few hundred MB, checked against fixed hashes), and no internet from the second start on. **Without internet, choose way A.** Way C needs the internet only to get the image once.
+
 ## Way A: the zip with everything in it (no internet needed)
 
 1. **Download** the zip for your system (`sparmvet-demo-...-windows.zip` or `...-linux.zip`) from the link you were given. It is a large file (about 350 MB).
@@ -10,13 +12,13 @@ You can start it in three ways. Use way A unless you have a reason not to; way C
 
 **Windows may warn you** ("Windows protected your PC", from SmartScreen) because the program is not signed. Click **More info**, then **Run anyway**. To avoid the warning, right-click the zip before unzipping, choose **Properties**, tick **Unblock**, and press OK. If your company blocks programs that are not signed, the app cannot start on that computer: ask your IT department, or use a computer where you may run your own programs.
 
-## Way B: with uv (a small download; internet needed the first time)
+## Way B: with uv (a small download; internet needed at the install and at the first start)
 
 [uv](https://docs.astral.sh/uv/) is a tool that fetches the right Python and the libraries by itself. It installs in your own user folder and needs no administrator rights.
 
 1. **Install uv** (once). Windows: open PowerShell and run `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`. Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Close the window afterwards.
 2. **Download and unzip** the small zip `sparmvet-demo-...-source.zip` (about 7 MB) into a short folder, as in way A.
-3. **Start it**: double-click `start-uv.bat` (Windows) or run `./start-uv.sh` (Linux). The first start downloads Python and the libraries (a few hundred MB) and takes a few minutes; the next starts do not need the internet. Behind a company proxy the download can fail: set the `HTTPS_PROXY` variable as your IT department says, or use way A.
+3. **Start it**: double-click `start-uv.bat` (Windows) or run `./start-uv.sh` (Linux). The first start downloads Python, the libraries, Quarto and LaTeX (a few hundred MB) and takes a few minutes; it needs the internet; the next starts do not need the internet. Behind a company proxy the download can fail: set the `HTTPS_PROXY` variable as your IT department says, or use way A. If the first start cannot download Quarto or LaTeX, the app still starts and says so in the window; the report of an export (HTML, PDF) is then not rendered.
 
 ## Way C: with a container (needs Docker or Podman)
 

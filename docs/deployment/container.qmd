@@ -16,7 +16,7 @@ This page is for people who want to run the demo as a **container**. If you only
 
 # 1. What a container is, and why you make two folders
 
-A container is a sealed box that holds the app with its own Python, its libraries and its own Quarto (it renders the report of an export), so nothing is installed on your computer except the program that runs boxes (Podman, Docker or Apptainer). The box is **read-only and temporary**: what the app writes inside it is lost when the box is removed.
+A container is a sealed box that holds the app with its own Python, its libraries and its own Quarto and LaTeX (they render the report of an export, also as PDF), so nothing is installed on your computer except the program that runs boxes (Podman, Docker or Apptainer). The box is **read-only and temporary**: what the app writes inside it is lost when the box is removed.
 
 **The box uses nothing of your computer.** Python inside it runs isolated (`python -I`): the Python packages in your own home folder (`~/.local`), a `PYTHONPATH` or `PYTHONHOME` you have set, and any copy of the project on your computer are never loaded, with Podman, Docker and Apptainer alike. The same libraries are used on every computer, so the same data and recipe give the same figures. You can see it yourself: add `--isolation-report` after the image name and the box prints where every library is loaded from, then stops.
 
@@ -150,7 +150,7 @@ So that you know what to keep, back up or remove. Nothing else is written, and n
 | `recipes/` | the demo recipe files that are **missing** are added; a file that exists is never changed | at every start |
 | `/tmp/sparmvet-home/matplotlib` | the plotting library's font cache | the first time a plot is drawn |
 
-The report of an export is rendered by the Quarto in the image: HTML (the default) and Word work; **PDF does not**, because it needs a TeX program that is not in the image (the export then says so and holds `report.qmd`, which you can render on a computer that has TeX: `quarto render report.qmd --to pdf`). Exports you download with the browser go where your browser puts downloads. The start of the app also writes a small test file in `my_data` and removes it at once, to check that it may write there. The app writes no log of its own outside this: what it says while it runs is in the window (with `podman run -d` or `docker run -d`, read it with `podman logs sparmvet`).
+The report of an export is rendered by the Quarto and the LaTeX (TinyTeX) in the image: HTML (the default), PDF and Word all work, with no internet and with a read-only image (the font cache of LaTeX goes to the temporary folder `/tmp`; the first PDF of a run takes about 20 seconds longer for that, and a recipe with many plots takes a minute or two). Exports you download with the browser go where your browser puts downloads. The start of the app also writes a small test file in `my_data` and removes it at once, to check that it may write there. The app writes no log of its own outside this: what it says while it runs is in the window (with `podman run -d` or `docker run -d`, read it with `podman logs sparmvet`).
 
 # 8. Your own settings, the examples, stopping and updating
 

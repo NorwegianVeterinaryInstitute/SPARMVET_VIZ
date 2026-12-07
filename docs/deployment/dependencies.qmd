@@ -1,0 +1,48 @@
+---
+title: "What SPARMVET-VIZ depends on (Python and not Python)"
+subtitle: "The register of dependencies: what each is for, its version, where it is pinned, how each build provides it"
+---
+
+```{css, echo=FALSE}
+code:not(.sourceCode) {
+  background-color: #3a2a4d !important;
+  color: #e0cffc !important;
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+```
+
+The app needs more than Python libraries. **Quarto** and **LaTeX** were first missed (a report that could not be rendered, a PDF that could not be made) because they are not Python packages and `uv.lock` does not list them. This page is the one place that lists every dependency, so that none is missed again: **a test (`app/tests/test_dependency_register.py`) fails when a pinned dependency of the release has no line here.** Who builds a release reads [How to build and publish](release_howto.qmd); who installs it reads [Try SPARMVET-VIZ](portable_release.qmd).
+
+## The register
+
+| Dependency | What it is for | Version | Where it is pinned | Full zip (Windows, Linux) | uv zip | Container image | Licence files |
+|---|---|---|---|---|---|---|---|
+| **Python packages** (60 for Linux, polars, plotnine, Shiny and others) | the app itself | the versions of the lock file | `uv.lock` (every wheel has its hash) | installed in `python/`, from the lock | installed by `uv run` at the first start (internet) | installed from `requirements.txt` with hashes | `THIRD_PARTY_LICENSES/python-packages/` |
+| **Python runtime** (python-build-standalone) | runs the app | CPython 3.14 (`release/profile.toml`); the build tag is written in `VERSION.txt` | `.python-version`, the tag that `uv` lists at the build, its SHA-256 from the release's `SHA256SUMS` | in `python/` | fetched by uv at the first start (internet) | the Python of the pinned base image | `THIRD_PARTY_LICENSES/python-runtime/` |
+| **Quarto** (with Pandoc 3.6.3, Deno, Typst, Dart Sass, esbuild inside it) | renders the report of an export (`report.html`, `report.docx`, and the PDF together with LaTeX) | 1.8.27 | `release/quarto.toml` (SHA-256 of the official archive of each system) | `quarto/`, the archive of the system | fetched at the first start (`--fetch-quarto`, internet), hash checked | `quarto/` (Linux archive) | `THIRD_PARTY_LICENSES/quarto/`, `texts/` |
+| **LaTeX: TinyTeX** (TeX Live 2026) | makes the PDF form of the report (`report.pdf`), through Quarto, with no TeX on the computer and no internet | TinyTeX-1 v2026.12.04 | `release/tinytex.toml` (SHA-256 of the official archive of each system) | `tinytex/`, the archive of the system | fetched at the first start (`--fetch-tinytex`, internet), hash checked | `tinytex/` (Linux archive) | `THIRD_PARTY_LICENSES/texlive/` (a line for each TeX package), `texts/` |
+| **TeX packages added to TinyTeX** (caption, microtype, setspace and others, listed in the pin) | packages that Quarto's PDF template or our report load and TinyTeX-1 lacks | the revision of each package, in the pin | `release/tinytex.toml` (SHA-512 of the archive of each package, from CTAN) | put in `tinytex/texmf-local` | the same, at the first start | the same | `THIRD_PARTY_LICENSES/texlive/texlive-packages.txt` |
+| **JavaScript, style sheets and icon fonts of the app** (Cytoscape 3.29.2, dagre 0.8.5, cytoscape-dagre 2.5.0, Bootstrap Icons 1.11.1) | the lineage graph and the icons, served by the app itself (no CDN) | as named | `app/src/www/vendor/VENDOR_MANIFEST.md` (version, source, licence text of each file) | in `app/src/www/vendor/` | the same | the same | `app/src/www/vendor/licenses/` |
+| **Debian base image** (`python:3.14-slim`) | the operating system and the Python of the container image | the image pinned by its digest | `assets/containers/Dockerfile` (the digest) | not used | not used | the base layer | `/usr/share/doc/<package>/copyright` inside the image |
+| **uv** | the build tool and the way B (it fetches Python and the libraries) | the version of the computer that builds; the user installs it for way B | not pinned in the repository (the build workflow pins its action) | not needed by the user | the user installs it (internet) | not needed | the project's own |
+| **7-Zip** | unpacks the Windows TinyTeX archive (a 7-Zip self-extracting file) at the build, on a computer that builds a Windows zip from Linux | any 7-Zip (`7z`, `7zz`, `7za`) | not shipped | not in the zip (build tool; a Windows computer runs the archive itself) | the first start on Windows runs the archive itself | not needed | the project's own |
+| **A web browser** | shows the app (the app is reached at `http://127.0.0.1:8000`) | any current browser | not shipped, not pinned | the tester's own | the tester's own | the tester's own | |
+| **Podman, Docker or Apptainer** | only for the container way | any current version | not shipped | not needed | not needed | the user's own | |
+
+The example data of the demo recipes have their own credits and licences in `DATA_SOURCES.md`.
+
+## What needs the internet, and when
+
+* **The full zip** needs the internet **never** (not even at the first start): everything above is inside it.
+* **The uv way** needs the internet **when uv is installed and at the first start**: uv fetches Python and the libraries, and `launch.py` fetches Quarto and LaTeX, each checked against its pinned hash. From the second start on it needs none. **Without internet use the full zip.** If the first start cannot fetch Quarto or LaTeX the app still starts and says so; the report of an export is then not rendered.
+* **The container** needs the internet once, to get the image; the image holds everything.
+* **At the build** (a person who builds a release) the internet is needed for all the downloads above.
+
+## How a pinned dependency is checked
+
+A download that does not match its hash is removed and the build or the start stops, in plain words; nothing is installed from it. A pinned archive that has disappeared from its server (CTAN keeps only the newest revision of a TeX package) stops with the hash it expected: the pin is then updated by hand, with the new hash. The versions are written in `VERSION.txt` of every build.
+
+## Adding a dependency
+
+A new dependency that is not a Python package gets, in the same change: a pin (a file in `release/` with its version and hash), a line in the table above, a row in `.claude/rules/rules_toolchain.md`, its licence in `release/third_party/components.toml`, and a step of each build that provides it. The test above fails until the table has the line.

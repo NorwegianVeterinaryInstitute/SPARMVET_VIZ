@@ -21,6 +21,7 @@ import polars as pl
 from polars.exceptions import PanicException
 
 from transformer.join_diagnosis import explain_validation_error
+from utils.durable_io import fsync_file
 from utils.errors import TransformationError
 
 # A temporary file of a write in progress is named `.<table>.parquet.<random>.tmp`. One older than this is a leftover of a
@@ -202,8 +203,7 @@ def write_anchor(lf: pl.LazyFrame, path, decision_hash: Optional[str] = None, me
             return frame.lazy() if frame is not None else pl.scan_parquet(temporary).collect().lazy()
         # mkstemp makes the file private (0600); the stored table keeps the mode of the file it replaces (0644 for a new one).
         os.chmod(temporary, os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644)
-        with open(temporary, "rb") as written:
-            os.fsync(written.fileno())
+        fsync_file(temporary)          # opened for update: a read-only handle gives EBADF on Windows
         os.replace(temporary, path)
         temporary = None
     finally:

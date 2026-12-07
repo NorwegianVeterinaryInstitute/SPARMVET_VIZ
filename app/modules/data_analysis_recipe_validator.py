@@ -771,7 +771,7 @@ def data_status_of(check: "DataCheck") -> DataStatus:
     return DataStatus(tuple(missing), tuple(wrong), tuple(other), tuple(check.warnings))
 
 
-def data_status_text(name: str, status: DataStatus, contact: Optional[str] = None) -> str:
+def data_status_text(name: str, status: DataStatus, contact: Optional[str] = None, has_example_data: bool = True) -> str:
     """What HOME says for a chosen recipe whose data is not usable: which files are missing and which are refused and why (PROVISIONAL words).
 
     It never says the recipe is refused or not available: the recipe is fine, the data is what is missing or wrong (D-0760, D-0763)."""
@@ -782,8 +782,11 @@ def data_status_text(name: str, status: DataStatus, contact: Optional[str] = Non
     if status.missing:
         if all(NO_SESSION_FILE_WORDS in text for text in status.missing):
             # W4b (PROVISIONAL words): a template with example data names no place to put a file: the data of the session is only what it holds (D-0966, D-0968)
-            parts.append("Missing: " + " ".join(status.missing) + " Upload a file for each in the Data Import panel; or choose the empty choice, then this template again, "
-                         "and continue on its example data.")
+            if has_example_data:
+                parts.append("Missing: " + " ".join(status.missing) + " Upload a file for each in the Data Import panel; or choose the empty choice, then this template again, "
+                             "and continue on its example data.")
+            else:      # a template with no example-data file has nothing to continue on (the release ships the cgMLST recipe without data)
+                parts.append("Missing: " + " ".join(status.missing) + " This template has no example data: upload a file for each table in the Data Import panel.")
         else:
             parts.append("Missing: " + " ".join(status.missing) + " Provide the file (upload it in Data Import, or put it where the recipe expects it), then choose the recipe again.")
     if status.wrong:

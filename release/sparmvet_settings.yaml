@@ -19,6 +19,7 @@ default_app_features: "release"
 listed_data_analysis_recipes:
   - 1_test_data_ST22_dummy
   - figshare_integration
+  - cgmlst_hamming      # ships without data: upload your own two files in Data Import (examples/README.txt)
 
 locations:
   user_data: "my_data/"

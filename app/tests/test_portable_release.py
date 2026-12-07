@@ -72,7 +72,7 @@ def test_what_must_not_ship_is_not_staged(staged):
     assert not [f for f in shipped if f.startswith("libs/test_lab") or f.startswith("libs/id_reconciliation")], "the Test Lab libraries are not part of the demo"
     assert not [f for f in shipped if f.startswith("config/app_features/") and f != "config/app_features/release.yaml"], "only the release app features ship (no developer, no qa)"
     assert not [f for f in shipped if "blueprint_standard" in f or "testlab_standard" in f or f.startswith("config/ui/agents")]
-    assert not [f for f in shipped if "cgmlst" in f.lower()], "the cgMLST recipe and its data are not public"
+    assert not [f for f in shipped if "cgmlst" in f.lower() and f != "recipes/cgmlst_hamming.yaml"], "the cgMLST recipe ships without any data or example-data file"
     assert not [f for f in shipped if f.endswith((".pyc",)) or "__pycache__" in f]
 
 
@@ -82,6 +82,34 @@ def test_what_must_ship_is_staged(staged):
                    "recipes/1_test_data_ST22_dummy.yaml", "recipes/figshare_integration.yaml", "assets/gallery_data/gallery_index.json"]:
         assert (staged / needed).is_file(), needed
     assert not (staged / "start.bat").exists(), "the full flavour's start script is not in the source flavour"
+
+
+def test_the_examples_and_the_three_recipes_ship_and_cgmlst_has_no_data(staged):
+    for needed in ["examples/README.txt", "examples/custom.css", "examples/sparmvet_settings.example.yaml",
+                   "recipes/1_test_data_ST22_dummy.yaml", "recipes/figshare_integration.yaml", "recipes/cgmlst_hamming.yaml"]:
+        assert (staged / needed).is_file(), needed
+    assert not (staged / "recipes" / "cgmlst_hamming.data.yaml").exists()
+    assert not [p for p in staged.rglob("*") if p.is_file() and "cgmlst" in p.as_posix().lower() and p.name != "cgmlst_hamming.yaml"]
+    text = (staged / "recipes" / "cgmlst_hamming.yaml").read_text(encoding="utf-8")
+    assert "USER_DIRECTORY" not in text and "upload your own two files" in text
+    readme = (staged / "examples" / "README.txt").read_text(encoding="utf-8")
+    for column in ["isolate1", "hamming", "missing_alleles_isolate2", "Schema origin", "Species"]:
+        assert column in readme, column
+
+
+def test_every_settings_file_lists_all_three_recipes_that_ship(staged):
+    for name in ["sparmvet_settings.yaml", "examples/sparmvet_settings.example.yaml"]:
+        listed = yaml.safe_load((staged / name).read_text(encoding="utf-8"))["listed_data_analysis_recipes"]
+        assert sorted(listed) == ["1_test_data_ST22_dummy", "cgmlst_hamming", "figshare_integration"], name
+    example = yaml.safe_load((staged / "examples" / "sparmvet_settings.example.yaml").read_text(encoding="utf-8"))
+    assert (staged / example["branding"]["theme_css"]).is_file()
+    container = yaml.safe_load((ROOT / "release" / "container_settings.yaml").read_text(encoding="utf-8"))
+    assert "cgmlst_hamming" in container["listed_data_analysis_recipes"]
+
+
+def test_the_tester_guide_points_to_the_examples():
+    guide = (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8")
+    assert "Playing with the examples" in guide and "examples/README.txt" in guide and "/sparmvet/app/examples" in guide
 
 
 def test_the_example_data_files_the_recipes_list_are_in_the_release(staged):
@@ -130,7 +158,7 @@ def test_the_start_scripts_set_utf8_and_enter_their_own_folder():
 # ---- the release configuration the app reads -------------------------------------------------------------------------------------------------------------------
 
 def test_the_staged_release_configuration_loads_in_the_real_bootloader(staged, tmp_path):
-    """A child process in a copy of the staged folder, with only the staged code on the import path: HOME and GALLERY on, BLUEPRINT and Test Lab off, the two recipes offered."""
+    """A child process in a copy of the staged folder, with only the staged code on the import path: HOME and GALLERY on, BLUEPRINT and Test Lab off, the three recipes offered."""
     import shutil
     work = tmp_path / "run"
     shutil.copytree(staged, work)         # the app makes its folder next to the settings: never in the shared stage
@@ -145,7 +173,7 @@ def test_the_staged_release_configuration_loads_in_the_real_bootloader(staged, t
     result = subprocess.run([sys.executable, "-c", script], cwd=work, capture_output=True, text=True, timeout=180, env={**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": ""})
     assert result.returncode == 0, result.stderr[-1500:]
     data = json.loads(next(line for line in result.stdout.splitlines() if line.startswith("RESULT "))[len("RESULT "):])
-    assert data["recipes"] == ["1_test_data_ST22_dummy", "figshare_integration"] and data["rejected"] == []
+    assert data["recipes"] == ["1_test_data_ST22_dummy", "cgmlst_hamming", "figshare_integration"] and data["rejected"] == []
     assert data["flags"] == {"gallery_enabled": True, "blueprint_enabled": False, "blueprint_agent_enabled": False, "test_lab_enabled": False, "t3_sandbox_enabled": True, "export_enabled": True}
     assert (work / data["user_data"]).resolve() == (work / "my_data").resolve()      # the app reads a relative folder from the working folder: launch.py moves there first
 

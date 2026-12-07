@@ -46,6 +46,12 @@ After up to a minute the window says the app is ready: open `http://127.0.0.1:80
 - **Stop.** Press Ctrl+C in the window, or run `docker stop sparmvet` in another one. Start it again with the same command: the sessions in `my_data` are still there.
 - **If it says it cannot write in a folder**, the container runs as another user than the owner of the folder: use the `--user` (Docker) or `--userns` (Podman) part and, on Fedora or RHEL, the `:Z` part of the command.
 
+## Playing with the examples
+
+The app folder has an `examples` folder with a short README (`examples/README.txt`). It shows how to change the look with a CSS file, how to start with another settings file, how to add your own recipe and its data, and which two files the cgMLST recipe needs. The release holds three recipes: two with example data, and `cgmlst_hamming`, which ships **without data** (upload your own two files in the Data Import panel). Nothing in `examples` is used unless you ask for it. For example, to try the green look and all three recipes: `./start.sh --settings examples/sparmvet_settings.example.yaml` (Windows: `start.bat --settings examples\sparmvet_settings.example.yaml`).
+
+**In a container** the examples are inside the image, in `/sparmvet/app/examples` (the three recipes are in the image too). The image starts with the built-in settings, which already offer all three recipes. To try the green look, write a settings file of your own (see "Other folders or settings" above; the folders inside the container are `/sparmvet/my_data/` and `/sparmvet/recipes/`) with the lines `branding:` and `  theme_css: "examples/custom.css"` and `listed_data_analysis_recipes` as in `examples/sparmvet_settings.example.yaml`, and mount it as the settings file. Data of your own recipe must be inside `/sparmvet/app` (mount your folder there, for example `-v "$PWD/my_files:/sparmvet/app/example_data/mine"`, and list `./example_data/mine/...` in its `.data.yaml`), or be uploaded in Data Import.
+
 ## Where your files are (ways A and B)
 
 Everything the app keeps is inside the folder you unzipped, so you can see it and back it up:

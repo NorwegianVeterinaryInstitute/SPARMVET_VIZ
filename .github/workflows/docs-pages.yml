@@ -1,0 +1,46 @@
+# Publishes the Quarto book docs/ as a website on GitHub Pages, so that the documentation can be read before installing.
+# URL: https://<owner>.github.io/<repository>/ (for the fork: https://evezeyl.github.io/SPARMVET_VIZ/).
+# Runs at every push to main (the release line) and when started by hand from the Actions tab.
+# One-time setting by the owner: Settings > Pages > Source = "GitHub Actions" (README, "For maintainers").
+name: docs-pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer run replaces a waiting one but never cancels one that is deploying.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+# Action versions checked 2026-12-07 (gh api repos/<action>/releases/latest).
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: quarto-dev/quarto-actions/setup@v2.2.0
+      # The same command as the project's own render (rules_toolchain.md): no code cells are executed.
+      - name: Render the book
+        run: quarto render docs --no-execute
+      - uses: actions/configure-pages@v6.0.0
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: docs/_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1

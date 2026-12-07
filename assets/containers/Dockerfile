@@ -1,90 +1,57 @@
-# SPARMVET-VIZ — Production Container
+# SPARMVET-VIZ demo image: HOME and GALLERY, the demo configuration and recipes, the documentation (offline). Issue #90, part of #93.
 #
-# Includes:
-#   - Python 3.12 + all app dependencies (from pyproject.toml)
-#   - Quarto (for report rendering: HTML, PDF, DOCX)
-#   - LuaLaTeX via texlive-luatex (for PDF output)
-#   - Pandoc (bundled with Quarto)
+# This file is not built from the root of the repository. Its build context is the folder that
+#   ./.venv/bin/python assets/scripts/build_portable_release.py --flavour container --image sparmvet-demo:<tag>
+# lays out from the one list of what ships (release/profile.toml, flavour "container") together with requirements.txt, the locked
+# libraries of uv.lock with the hash of every wheel. So the image holds exactly what the zip of the portable release holds, and no
+# second list of files exists. Built from the root of the repository this file stops at the first COPY (there is no requirements.txt there).
+# Steps and the commands to run the image: docs/deployment/portable_release.qmd (users), docs/deployment/release_howto.qmd (makers).
 #
-# --- Source ---
-# Currently the repo is COPY'd into the image at build time.
-# TODO: switch to a tagged release once a release workflow exists, e.g.:
-#   ARG REPO_TAG=v1.0.0
-#   RUN git clone --depth 1 --branch ${REPO_TAG} \
-#       https://github.com/your-org/sparmvet-viz.git /app
-# For now: docker build -t sparmvet-viz:latest -f assets/containers/Dockerfile .
-# (run from repo root so the build context is the full repo)
+# Folders inside the container (each can be a mount):
+#   /sparmvet/app        the app (do not mount)
+#   /sparmvet/my_data    sessions, saves, uploaded data, logs and exports: mount it, or they are lost when the container is removed
+#   /sparmvet/recipes    the recipes; an empty folder is filled with the demo recipes at the start
+#   /sparmvet/settings   optional: put sparmvet_settings.yaml here (or set SPARMVET_DEPLOYMENT) to replace the built-in settings
 #
-# --- Run (filesystem connector, developer app features) ---
-#   docker run --rm -p 8001:8001 \
-#     -v /data/my_data_analysis_recipe:/data \
-#     -e SPARMVET_DEPLOYMENT=/data/deployment.yaml \
-#     sparmvet-viz:latest
-#
-# --- Run (pipeline mode, static app features, data injected via volume) ---
-#   docker run --rm -p 8001:8001 \
-#     -v /pipeline/output:/pipeline/output:ro \
-#     -v /pipeline/config:/app/config/deployment/pipeline:ro \
-#     -e SPARMVET_DEPLOYMENT=/app/config/deployment/pipeline/deployment.yaml \
-#     -e SPARMVET_APP_FEATURES=/app/config/app_features/pipeline-static.yaml \
-#     sparmvet-viz:latest
+# The base image is pinned by its digest (the index of python:3.14-slim, Python 3.14, Debian). To move to a newer one:
+#   skopeo inspect --raw docker://docker.io/library/python:3.14-slim | sha256sum      (then write the new digest below and rebuild)
+FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
 
-FROM python:3.12-slim
+ARG APP_VERSION=unknown
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.title="SPARMVET-VIZ demo" \
+      org.opencontainers.image.description="SPARMVET-VIZ demo: HOME and GALLERY, the demo recipes, the documentation" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${GIT_COMMIT}" \
+      org.opencontainers.image.licenses="Apache-2.0"
 
-# ── System dependencies ───────────────────────────────────────────────────────
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    wget \
-    ca-certificates \
-    # LaTeX for Quarto PDF rendering
-    texlive-luatex \
-    texlive-fonts-recommended \
-    texlive-fonts-extra \
-    texlive-plain-generic \
-    texlive-latex-extra \
-    lmodern \
-    # SVG→PDF transcoding for Quarto PDF output (rsvg-convert)
-    librsvg2-bin \
-    # libGL for plotnine/matplotlib SVG/PDF backends
-    libgl1-mesa-glx \
-    libglib2.0-0 \
-    && rm -rf /var/lib/apt/lists/*
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONUTF8=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/tmp/sparmvet-home \
+    MPLCONFIGDIR=/tmp/sparmvet-home/matplotlib
 
-# ── Quarto ────────────────────────────────────────────────────────────────────
-# Pin version for reproducibility; update as needed.
-ARG QUARTO_VERSION=1.8.27
-RUN wget -qO /tmp/quarto.deb \
-    "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-amd64.deb" \
-    && dpkg -i /tmp/quarto.deb \
-    && rm /tmp/quarto.deb
+# The locked libraries first (this layer is reused until the lock changes). Every wheel is checked against its hash; only wheels, nothing is compiled.
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --require-hashes --only-binary=:all: -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt \
+    && python -m compileall -q -j 0 --invalidation-mode checked-hash /usr/local/lib/python3.14/site-packages
 
-# ── App ───────────────────────────────────────────────────────────────────────
-WORKDIR /app
+# The app: everything the build context holds (the context is the release profile's list, never the repository).
+COPY . /sparmvet/app
+RUN python -m compileall -q -j 0 --invalidation-mode checked-hash /sparmvet/app/app /sparmvet/app/libs \
+    && rm /sparmvet/app/Dockerfile \
+    && mkdir -p /sparmvet/my_data /sparmvet/recipes /sparmvet/settings /tmp/sparmvet-home \
+    && chmod 0777 /sparmvet/my_data /sparmvet/recipes /tmp/sparmvet-home \
+    && groupadd --gid 10001 sparmvet \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin sparmvet
 
-# Copy the full repo (build context = repo root)
-# TODO: replace with `git clone --depth 1 --branch <tag>` once releases exist
-COPY . .
-
-# Install external dependencies from root pyproject.toml,
-# then install all local libs (each has its own pyproject.toml).
-# pip resolves versions once; no manual dependency list to maintain.
-# REVIEW : verify if it uses the toml files for dependencies
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir . \
-    && pip install --no-cache-dir \
-        libs/viz_factory \
-        libs/viz_gallery \
-        libs/transformer \
-        libs/ingestion \
-        libs/generator_utils \
-        libs/utils \
-        libs/connector
-
-# ── Runtime ───────────────────────────────────────────────────────────────────
-ENV PYTHONPATH=/app
-
-# REVIEW : does this allows the user to map to another port 
-EXPOSE 8001
-
-CMD ["python", "-m", "shiny", "run", "app/src/main.py", \
-     "--host", "0.0.0.0", "--port", "8001"]
+# Not root (uid 10001). A mounted folder must be writable by the user the container runs as: run it as your own user
+# (rootless podman: --userns=keep-id:uid=10001,gid=10001; docker on Linux: --user "$(id -u):$(id -g)"; Fedora and RHEL also need :Z after each
+# mounted folder). The start text says so when the folder is not writable. Without any mount, any user works: the folders /sparmvet/my_data and /sparmvet/recipes allow everyone.
+USER 10001:10001
+WORKDIR /sparmvet/app
+EXPOSE 8000
+ENTRYPOINT ["python", "/sparmvet/app/container_start.py"]

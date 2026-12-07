@@ -2,7 +2,10 @@
 
 It does what launch.py does for the zip, with the differences of a container:
   - the app listens on 0.0.0.0 inside the container (a published port cannot reach 127.0.0.1 inside it); the person who runs the container
-    keeps it private by publishing the port on 127.0.0.1 of the host only (`-p 127.0.0.1:8000:8000`, see docs/deployment/portable_release.qmd);
+    keeps it private by publishing the port on 127.0.0.1 of the host only (`-p 127.0.0.1:8000:8000`, see docs/deployment/container.qmd);
+  - exception, Apptainer: it publishes nothing, the container shares the network of the computer, so 0.0.0.0 would open the app to the whole network. When the
+    environment says Apptainer (or Singularity) is running the image, the app listens on 127.0.0.1 and takes the first free port from 8000 (the start text says
+    which). Any option written after the image (`--host`, `--port`) replaces these defaults, whatever runs the image;
   - the settings come from, in this order: the file the environment variable SPARMVET_DEPLOYMENT names (a file you mounted), the file mounted at
     /sparmvet/settings/sparmvet_settings.yaml, the settings built into the image (container_settings.yaml: the demo recipes, the folders below);
   - the folders are /sparmvet/my_data (sessions, saves, exports, logs) and /sparmvet/recipes. Mount a folder of the host on each to keep your files
@@ -23,10 +26,17 @@ import launch
 
 HERE = launch.HERE
 PORT = 8000
+LOOPBACK = "127.0.0.1"
 SETTINGS_MOUNT = Path("/sparmvet/settings/sparmvet_settings.yaml")
 SHIPPED_RECIPES = HERE / "recipes"
 RUN_ADVICE = ("The folder is probably owned by another user than the one the container runs as, or (Fedora, RHEL) blocked by SELinux. Run the container as your own user: "
-              "podman: add --userns=keep-id:uid=10001,gid=10001; docker: add --user $(id -u):$(id -g); on Fedora or RHEL also write :Z after each mounted folder (-v folder:/sparmvet/my_data:Z).")
+              "podman: add --userns=keep-id:uid=10001,gid=10001; docker: add --user $(id -u):$(id -g); on Fedora or RHEL also write :Z after each mounted folder (-v folder:/sparmvet/my_data:Z). "
+              "If the message says the file system is read-only (Apptainer, or --read-only), the image cannot hold your files: mount a folder of yours on /sparmvet/my_data (Apptainer: --bind <your folder>:/sparmvet/my_data).")
+
+
+def runs_in_apptainer(env: dict) -> bool:
+    """True when Apptainer (or Singularity, its older name) runs this image: it sets one of these variables inside every container."""
+    return bool(env.get("APPTAINER_CONTAINER") or env.get("SINGULARITY_CONTAINER"))
 
 
 class StartError(Exception):
@@ -100,7 +110,18 @@ def seed_recipes(shipped: Path, target: Path) -> Optional[List[str]]:
     return added or None
 
 
-def container_banner(port: int, locations: dict, settings: str, seeded: Optional[List[str]], points: Optional[Set[str]], version: str = "") -> str:
+def address_lines(host: str, port: int) -> List[str]:
+    """Where to open the app and what listens: for a published port (0.0.0.0) the host port is the one the person published; for a given address it is that address."""
+    if host == "0.0.0.0":
+        return [f"  Open in your browser:  http://127.0.0.1:{PORT}   (the host port you published with -p; the commands of the guide publish {PORT} on 127.0.0.1 of your computer only)",
+                f"  Inside the container the app listens on 0.0.0.0:{port}; it is reachable from outside only through the port you publish."]
+    private = host in (LOOPBACK, "localhost", "::1")
+    return [f"  Open in your browser:  http://{host}:{port}",
+            f"  The app listens on {host}:{port}" + (" (this computer only: nobody else on the network can open it)." if private
+                                                     else ". This address can be reached from other computers on the network; use --host 127.0.0.1 if that is not what you want.")]
+
+
+def container_banner(port: int, locations: dict, settings: str, seeded: Optional[List[str]], points: Optional[Set[str]], version: str = "", host: str = "0.0.0.0") -> str:
     """The text the user reads in the terminal of the container: where to open it, how to stop it, which folders hold the files and whether they are kept."""
     def where(key: str, mount_hint: str) -> str:
         folder = locations.get(key)
@@ -112,16 +133,15 @@ def container_banner(port: int, locations: dict, settings: str, seeded: Optional
                  None: "whether it is mounted from outside is not known here"}[outside]
         return f"{folder}   ({state})"
     lines = ["", f"SPARMVET-VIZ{' ' + version if version else ''} is starting in this container. The first start takes up to a minute.",
-             f"  Open in your browser:  http://127.0.0.1:{PORT}   (the host port you published with -p; the commands of the guide publish {PORT} on 127.0.0.1 of your computer only)",
-             f"  Inside the container the app listens on 0.0.0.0:{port}; it is reachable from outside only through the port you publish.",
-             "  To stop: press Ctrl+C here (when started with -it), or run `podman stop <name>` / `docker stop <name>` in another window.",
+             *address_lines(host, port),
+             "  To stop: press Ctrl+C here (when started with -it, or with Apptainer), or run `podman stop <name>` / `docker stop <name>` in another window.",
              "",
              f"  Settings in use:               {settings}",
              f"  Your recipes:                  {where('data_analysis_recipes', '/sparmvet/recipes')}",
              f"  Your data, sessions, exports:  {where('user_data', '/sparmvet/my_data')}"]
     if seeded:
         lines.append(f"  Demo files that were missing in your recipes folder were added: {', '.join(seeded)}. Existing files were not changed.")
-    lines += ["  To use other folders or settings: mount a settings file (see the guide, docs/deployment/portable_release.qmd).", ""]
+    lines += ["  To use other folders or settings: mount a settings file (see the guide, docs/deployment/container.qmd).", ""]
     return "\n".join(lines)
 
 
@@ -155,8 +175,10 @@ def main(argv: Optional[Iterable[str]] = None, env: Optional[dict] = None) -> in
         return 2
     points = read_mount_points()
     version = read_version()
-    return launch.main(["--settings", str(settings), "--host", "0.0.0.0", "--port", str(PORT), "--no-browser", *extra],
-                       banner_text=lambda port, locs: container_banner(port, locs, source, seeded, points, version))
+    apptainer = runs_in_apptainer(env)
+    arguments = ["--settings", str(settings), "--host", LOOPBACK if apptainer else "0.0.0.0", "--port", "0" if apptainer else str(PORT), "--no-browser", *extra]
+    host = launch.parse_args(arguments).host              # the last --host wins, so an option written after the image replaces the default
+    return launch.main(arguments, banner_text=lambda port, locs: container_banner(port, locs, source, seeded, points, version, host))
 
 
 if __name__ == "__main__":

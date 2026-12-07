@@ -1,0 +1,154 @@
+---
+title: "Run SPARMVET-VIZ in a container"
+subtitle: "The image on Linux, macOS and Windows, with Podman, Docker or Apptainer, and without administrator rights where that is possible"
+---
+
+```{css, echo=FALSE}
+code:not(.sourceCode) {
+  background-color: #3a2a4d !important;
+  color: #e0cffc !important;
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+```
+
+This page is for people who want to run the demo as a **container**. If you only want to try the app, the zip is simpler: see [Try SPARMVET-VIZ on your own computer](portable_release.qmd). Whoever publishes the image reads [How to build and publish the portable release](release_howto.qmd), section 7.
+
+# 1. What a container is, and why you make two folders
+
+A container is a sealed box that holds the app with its own Python and libraries, so nothing is installed on your computer except the program that runs boxes (Podman, Docker or Apptainer). The box is **read-only and temporary**: what the app writes inside it is lost when the box is removed.
+
+So you make **two folders** on your own computer and give them to the box. `my_data` keeps your sessions, the data you upload, the audit logs and the exports. `recipes` keeps your recipes (the demo recipes are put there the first time). Make them in the folder where you will start the app:
+
+```
+mkdir my_data recipes
+```
+
+(On Windows PowerShell the same command works.) Without the two folders the app still runs on the demo recipes, but **everything you do is lost when the container stops**, and the window says so.
+
+# 2. The image: where it is and which names it has
+
+The image is published in two places; they hold the same image:
+
+- GitHub: `ghcr.io/evezeyl/sparmvet-demo` (no account is needed to pull it).
+- Docker Hub: `docker.io/<name of the account>/sparmvet-demo` (the name is given where the release is announced).
+
+Each release has three tags: the release (for example `0.1.0`), the commit (for example `a1b2c3d`) and `latest`, which is the newest release. Use `latest` to follow the releases, or a release tag to stay on one version. **The image is built for `linux/amd64` only** (an ordinary 64-bit PC or server). Until a release has been published, you may have been given a file `sparmvet-demo-...-image.tar` instead: load it with `podman load -i FILE` or `docker load -i FILE` and use the name it prints in the commands below.
+
+The app starts with the demo configuration (HOME and GALLERY, three recipes, the documentation). The start text tells which folders are kept outside the container and which are not.
+
+# 3. Linux
+
+## Podman without administrator rights (recommended)
+
+"Rootless" means that the program that runs boxes works as you, not as an administrator. Podman works that way by default, and your files in `my_data` stay yours. Start the app (one line):
+
+```
+podman run --rm -it --name sparmvet --userns=keep-id:uid=10001,gid=10001 -p 127.0.0.1:8000:8000 -v "$PWD/my_data:/sparmvet/my_data:Z" -v "$PWD/recipes:/sparmvet/recipes:Z" ghcr.io/evezeyl/sparmvet-demo:latest
+```
+
+What the parts mean:
+
+- `--userns=keep-id:uid=10001,gid=10001` makes **you** appear inside the box as the user the app runs as, so the app can write in your folders. The plain `--userns=keep-id` is not enough for this image.
+- `:Z` after each folder is needed on **Fedora, RHEL and other systems with SELinux**; on a system without SELinux leave it out.
+- `-p 127.0.0.1:8000:8000` publishes the app on your computer **only**. With `-p 8000:8000` other computers on your network could open it too. To use another port on your computer, change the first `8000`.
+
+After up to a minute the window says it is ready: open `http://127.0.0.1:8000` in your browser.
+
+## Docker in rootless mode
+
+Docker can also run without administrator rights: [set it up as Docker describes](https://docs.docker.com/engine/security/rootless/) (once). In this mode the user "root" inside the box is **you** outside, so give the box that user:
+
+```
+docker run --rm -it --name sparmvet --user 0:0 -p 127.0.0.1:8000:8000 -v "$PWD/my_data:/sparmvet/my_data" -v "$PWD/recipes:/sparmvet/recipes" ghcr.io/evezeyl/sparmvet-demo:latest
+```
+
+**Not tested here.** It follows Docker's description of the user mapping of rootless mode. If the app says it cannot write in a folder, the mapping on your system is different: use Podman, or write to us what the command `id` and `ls -ld my_data` print.
+
+## Docker with administrator rights
+
+The usual Docker installation needs administrator rights, or membership of the group `docker`, to run at all (and a member of that group can in practice act as administrator). If you have that:
+
+```
+docker run --rm -it --name sparmvet --user "$(id -u):$(id -g)" -p 127.0.0.1:8000:8000 -v "$PWD/my_data:/sparmvet/my_data" -v "$PWD/recipes:/sparmvet/recipes" ghcr.io/evezeyl/sparmvet-demo:latest
+```
+
+`--user` makes the app work as you, so the files in `my_data` are yours. Add `:Z` after each folder on Fedora or RHEL.
+
+# 4. macOS
+
+Install **Docker Desktop** or **Podman Desktop**; installing them usually needs administrator rights. Start the app from a Terminal in the folder with `my_data` and `recipes`:
+
+```
+docker run --rm -it --name sparmvet -p 127.0.0.1:8000:8000 -v "$PWD/my_data:/sparmvet/my_data" -v "$PWD/recipes:/sparmvet/recipes" ghcr.io/evezeyl/sparmvet-demo:latest
+```
+
+With Podman Desktop write `podman` instead of `docker`. No `--user` part is needed there: the desktop programs share your folders with the box themselves. Then open `http://127.0.0.1:8000`.
+
+**Apple Silicon (M1 and later):** the image is for `linux/amd64`, so the Mac runs it through emulation. It works but is **slower**; the first start can take several minutes. The program may print a warning about the platform: that is expected. To make it explicit add `--platform linux/amd64` after `docker run`.
+
+**Not tested here** (no Mac was available): the command follows the Docker Desktop and Podman Desktop descriptions.
+
+# 5. Windows
+
+Install **Docker Desktop** or **Podman Desktop** with WSL2. **Installing them needs administrator rights**; on a company PC ask your IT department. If you may not install programs, use the portable zip instead ([Try SPARMVET-VIZ on your own computer](portable_release.qmd)): it needs no administrator rights. Start the app from a PowerShell window in the folder with `my_data` and `recipes`:
+
+```
+docker run --rm -it --name sparmvet -p 127.0.0.1:8000:8000 -v "${PWD}/my_data:/sparmvet/my_data" -v "${PWD}/recipes:/sparmvet/recipes" ghcr.io/evezeyl/sparmvet-demo:latest
+```
+
+With Podman Desktop write `podman` instead of `docker`. Then open `http://127.0.0.1:8000` in your browser. If Windows asks whether Docker may share the folder, say yes. **Not tested here** (no Windows computer with Docker was available); the Windows machine of the release workflow tests the zip, not the image.
+
+# 6. Apptainer (a computer cluster, or Linux without administrator rights)
+
+Apptainer (formerly Singularity) is the container program of many research clusters. It runs the box **as you**, with no background service and no administrator rights, and it uses the same image: it turns it into one file. **Not tested here: Apptainer is not installed on the computer where this was written.** What was checked instead is described at the end of this section.
+
+Get the image as a file, once (the file is about 1 GB; use the Docker Hub name instead if you prefer it):
+
+```
+apptainer pull sparmvet.sif docker://ghcr.io/evezeyl/sparmvet-demo:latest
+```
+
+Start the app, in the folder with `my_data` and `recipes`:
+
+```
+apptainer run --cleanenv --bind "$PWD/my_data:/sparmvet/my_data" --bind "$PWD/recipes:/sparmvet/recipes" sparmvet.sif --host 127.0.0.1
+```
+
+What is different from Podman and Docker:
+
+- **The file is read-only, and you are yourself inside.** The app can write only in the folders you bind (and in the temporary folder `/tmp`). Without `--bind` for `my_data` the app stops with a message that it cannot write there.
+- **`--cleanenv`** keeps the variables of your own shell (a `PYTHONPATH`, for example) out of the box.
+- **There is no port to publish: the box uses the network of the computer.** The app would then be open to everyone who can reach the computer, so the command says `--host 127.0.0.1` (this computer only), and the app also chooses that by itself when it notices that Apptainer runs it. The start text prints the address. **The port 8000 must be free**: the app takes the first free port from 8000 and says which; to choose one, add for example `--port 9000` after `sparmvet.sif`.
+- **On a cluster the app runs on the cluster computer, not on yours.** To open it in your own browser, tunnel the port with SSH from your computer (use the port the start text printed): `ssh -L 8000:127.0.0.1:8000 you@the-cluster`, then open `http://127.0.0.1:8000`. Do not run it on a login node if your cluster asks you not to; use an interactive job.
+- Your own settings file is bound in the same way as below.
+
+**How this was checked, and how far that goes.** The image was run with Podman with a read-only file system and a temporary `/tmp` (`--read-only --tmpfs /tmp`), only the two folders bound and the user not the one the image names: the demo recipe opened, an audit step was added, the session was saved in `my_data`, the session was continued after a restart, and the same with a settings file that moves both folders (`assets/scripts/smoke_release_image.py --read-only`). The list of everything the app writes is in the next section; nothing is written inside the image. What this does **not** prove: how Apptainer starts the program of the image, how it passes the options written after the file, and that it sets the variable that makes the app listen on this computer only. If the start text does not say `127.0.0.1`, stop and add `--host 127.0.0.1` as above.
+
+# 7. Everything the app writes
+
+So that you know what to keep, back up or remove. Nothing else is written, and nothing is written inside the image:
+
+| Where | What | When |
+|---|---|---|
+| `my_data/SPARMVET-VIZ_APP/sessions` | one folder for each session: the register, the saves of your audit steps, the copy of the recipe and of the data the session was made on | when you open a recipe and add steps |
+| `my_data/SPARMVET-VIZ_APP/tables`, `audit_tables`, `audit_trial` | the tables the app built (so the next start is fast), and the tables of your audit steps | when a recipe is opened |
+| `my_data/SPARMVET-VIZ_APP/logs/id_logs`, `logs/audit_logs` | the log of the ids of each session, and the audit log of each session | when a recipe is opened, when you add or remove a step, when you export |
+| `my_data/SPARMVET-VIZ_APP/session_intake`, `imports` | the files you upload in Data Import before they go into a session, and the data of imported bundles | when you upload or import |
+| `my_data/SPARMVET-VIZ_APP/recipes`, `blueprint_drafts`, `README.txt` | empty folders the app makes at its first start (the drafts are for BLUEPRINT, which this image does not have), and the folder's own explanation | at the first start |
+| `recipes/` | the demo recipe files that are **missing** are added; a file that exists is never changed | at every start |
+| `/tmp/sparmvet-home/matplotlib` | the plotting library's font cache | the first time a plot is drawn |
+
+Exports you download with the browser go where your browser puts downloads. The start of the app also writes a small test file in `my_data` and removes it at once, to check that it may write there. The app writes no log of its own outside this: what it says while it runs is in the window (with `podman run -d` or `docker run -d`, read it with `podman logs sparmvet`).
+
+# 8. Your own settings, the examples, stopping and updating
+
+**Your own settings.** The settings built into the image are the demo configuration. To change them (other folders, other recipes, another look), write a settings file and give it to the box: in each command above add one more folder part, `-v "$PWD/sparmvet_settings.yaml:/sparmvet/settings/sparmvet_settings.yaml:ro"` (Podman on Fedora or RHEL: `:ro,Z`; Apptainer: `--bind "$PWD/sparmvet_settings.yaml:/sparmvet/settings/sparmvet_settings.yaml:ro"`). The file in the zip is a model; inside a container the folders are `/sparmvet/my_data` and `/sparmvet/recipes`, and every other folder the settings name must be bound too. The examples (a green look, adding your own recipe, the cgMLST recipe that needs two files of yours) are explained in "Playing with the examples" of [Try SPARMVET-VIZ on your own computer](portable_release.qmd); in a container they are inside the image, in `/sparmvet/app/examples`.
+
+**Stop.** Press Ctrl+C in the window, or run `podman stop sparmvet` (`docker stop sparmvet`) in another one. Start it again with the same command: the sessions in `my_data` are still there.
+
+**Update.** Pull the new image and start again with the same command; your two folders stay as they are: `podman pull ghcr.io/evezeyl/sparmvet-demo:latest` (`docker pull ...`). With Apptainer run the `apptainer pull` line again with `--force` before the file name. A session made with another version of the app or of its libraries is refused with a plain message that says why; sessions made with the same version open as before.
+
+**Where the logs are.** In the window while the app runs, and in `my_data/SPARMVET-VIZ_APP/logs`.
+
+**If it says it cannot write in a folder**, the box works as another user than the owner of the folder: use the user part of the command of your system (above) and, on Fedora or RHEL, the `:Z` part.

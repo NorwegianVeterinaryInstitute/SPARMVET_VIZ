@@ -250,6 +250,7 @@ def test_an_unwritable_data_folder_tells_how_to_run_the_container(tmp_path):
     blocker.write_text("x")
     message = launch.check_writable(blocker / "inside", cstart.RUN_ADVICE)
     assert message and "--userns=keep-id:uid=10001,gid=10001" in message and ":Z" in message and "--user $(id -u):$(id -g)" in message and "sparmvet_settings.yaml" not in message
+    assert "--bind <your folder>:/sparmvet/my_data" in message and "read-only" in message, "a read-only image (Apptainer) is told what to bind"
     assert "sparmvet_settings.yaml" in launch.check_writable(blocker / "inside"), "the zip keeps its own advice"
 
 
@@ -314,3 +315,180 @@ def test_the_smoke_script_refuses_a_start_text_that_lacks_what_the_guide_promise
     smoke.check_banner(text, "kept outside the container", "NOT mounted", "0.0.0.0:8000")
     with pytest.raises(smoke.SmokeError, match="lacks"):
         smoke.check_banner(text, "a sentence the container does not say")
+
+
+# ---- publishing the image (workflow), the user page, and running it read-only (Apptainer) ----------------------------------------------------------------------------
+
+WORKFLOW = ROOT / ".github" / "workflows" / "portable-release.yml"
+CONTAINER_PAGE = ROOT / "docs" / "deployment" / "container.qmd"
+
+
+def _workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _steps(job: dict) -> str:
+    """All the text of the steps of a job (names, conditions, commands), to look for what a job does."""
+    return yaml.safe_dump(job.get("steps", []))
+
+
+def test_the_image_is_pushed_only_by_a_job_that_runs_only_on_a_release_tag_after_the_smoke_jobs():
+    jobs = _workflow()["jobs"]
+    publish = jobs["publish-image"]
+    assert publish["if"] == "startsWith(github.ref, 'refs/tags/release-')", "the job runs only on a pushed tag release-*; a manual run is a test and pushes nothing"
+    assert set(publish["needs"]) == {"build-and-smoke-test", "container-image"}, "the zips and the image must have passed first"
+    for name, job in jobs.items():
+        if name != "publish-image":
+            assert "push" not in _steps(job).replace("pushed", "").replace("push:", ""), f"{name} must not push anything"
+            assert "docker login" not in _steps(job), f"{name} must not log in to a registry"
+
+
+def test_only_the_publish_job_may_write_packages():
+    workflow = _workflow()
+    assert workflow["permissions"] == {"contents": "read"}, "the workflow as a whole only reads"
+    assert workflow["jobs"]["publish-image"]["permissions"]["packages"] == "write"
+    for name, job in workflow["jobs"].items():
+        if name != "publish-image":
+            assert "packages" not in (job.get("permissions") or {}), name
+
+
+def test_the_publish_job_smoke_tests_the_image_it_pushes_and_pushes_three_tags_for_one_platform():
+    publish = _workflow()["jobs"]["publish-image"]
+    text = _steps(publish)
+    build = text.index("--image sparmvet-demo:publish")
+    smoke = text.index("smoke_release_image.py --image sparmvet-demo:publish")
+    push = text.index("docker push")
+    assert build < smoke < push, "build once, test those bytes, then push"
+    assert text.count("--image sparmvet-demo:publish") == 2 and "--flavour container" in text and text.count("build_portable_release.py") == 1, "the image is built exactly once"
+    assert "IMAGE_VERSION" in text and "IMAGE_COMMIT" in text and "latest" in text, "tags: release, commit, latest"
+    assert "--platform" not in text and "buildx" not in text, "linux/amd64 only (the runner's own platform): no multi-platform build is claimed"
+    assert "secrets.GITHUB_TOKEN" in text and "ghcr.io" in text
+
+
+def test_docker_hub_is_pushed_only_when_both_secrets_are_set_and_skipped_with_a_notice_otherwise():
+    publish = _workflow()["jobs"]["publish-image"]
+    assert publish["env"]["DOCKERHUB_USERNAME"] == "${{ secrets.DOCKERHUB_USERNAME }}" and publish["env"]["DOCKERHUB_TOKEN"] == "${{ secrets.DOCKERHUB_TOKEN }}"
+    by_name = {step["name"]: step for step in publish["steps"] if "name" in step}
+    push = by_name["Push to Docker Hub (linux/amd64)"]
+    assert push["if"] == "env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''", "both secrets are needed"
+    skipped = by_name["Docker Hub skipped"]
+    assert skipped["if"] == "env.DOCKERHUB_USERNAME == '' || env.DOCKERHUB_TOKEN == ''", "the notice is the exact opposite of the push condition"
+    assert "::notice::" in skipped["run"] and "DOCKERHUB_USERNAME" in skipped["run"]
+    ghcr = by_name["Push to ghcr.io (linux/amd64)"]
+    assert "if" not in ghcr, "ghcr.io needs no secret of the owner and is always pushed"
+    others = yaml.safe_dump([s for s in WORKFLOW.read_text().splitlines() if "secrets." in s])
+    assert set(re.findall(r"secrets\.(\w+)", others)) == {"DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN", "GITHUB_TOKEN"}, "no other secret is read by the workflow"
+
+
+def test_the_workflow_starts_on_a_release_tag_or_by_hand_and_the_image_has_its_labels():
+    on = _workflow()[True]                                  # YAML reads the key `on` as the boolean True
+    assert on["push"]["tags"] == ["release-*"] and "workflow_dispatch" in on and "pull_request" not in on
+    for label in ("org.opencontainers.image.source=\"https://github.com/evezeyl/SPARMVET_VIZ\"", "org.opencontainers.image.revision=\"${GIT_COMMIT}\"", "org.opencontainers.image.version=\"${APP_VERSION}\""):
+        assert label in DOCKERFILE, label
+
+
+def _dockerfile_mounts() -> set:
+    """The folders of the image that are meant to be mounted, from the mkdir line of the Dockerfile."""
+    line = next(l for l in DOCKERFILE.splitlines() if "mkdir -p" in l)
+    return {m for m in re.findall(r"/sparmvet/[a-z_]+", line)}
+
+
+def test_the_mount_points_in_the_docs_are_the_ones_of_the_dockerfile():
+    mounts = _dockerfile_mounts()
+    assert mounts == {"/sparmvet/my_data", "/sparmvet/recipes", "/sparmvet/settings"}
+    page = CONTAINER_PAGE.read_text(encoding="utf-8")
+    howto = (ROOT / "docs" / "deployment" / "release_howto.qmd").read_text(encoding="utf-8")
+    guide = (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8")
+    for text, name in ((page, "container.qmd"), (howto, "release_howto.qmd"), (guide, "_tester_guide.md")):
+        named = set(re.findall(r"/sparmvet/[a-z_]+", text))
+        assert named <= mounts | {"/sparmvet/app"}, f"{name} names a folder the image does not have: {sorted(named - mounts - {'/sparmvet/app'})}"
+    assert {"/sparmvet/my_data", "/sparmvet/recipes", "/sparmvet/settings"} <= set(re.findall(r"/sparmvet/[a-z_]+", page)), "the page names every mount point"
+    settings = yaml.safe_load((ROOT / "release" / "container_settings.yaml").read_text(encoding="utf-8"))["locations"]
+    assert {settings["user_data"].rstrip("/"), settings["data_analysis_recipes"].rstrip("/")} == mounts - {"/sparmvet/settings"}
+
+
+def test_the_container_page_has_the_run_lines_of_every_way_once():
+    page = CONTAINER_PAGE.read_text(encoding="utf-8")
+    lines = [l for l in page.splitlines() if l.startswith(("podman run", "docker run", "apptainer pull", "apptainer run"))]
+    assert len(lines) == len(set(lines)) and len(lines) == 7, lines                         # podman, docker rootless, docker, macOS, Windows, apptainer pull and run
+    joined = "\n".join(lines)
+    for needed in ("--userns=keep-id:uid=10001,gid=10001", ":Z\"", "--user 0:0", "--user \"$(id -u):$(id -g)\"", "${PWD}/my_data", "docker://ghcr.io/evezeyl/sparmvet-demo:latest", "--cleanenv", "--bind", "--host 127.0.0.1"):
+        assert needed in joined, needed
+    assert joined.count("-p 127.0.0.1:8000:8000") == 5, "every published port is on this computer only"
+    for words in ("Apptainer is not installed", "Not tested here", "linux/amd64", "Apple Silicon", "administrator rights", "my_data", "recipes"):
+        assert words in page, words
+    assert "container.qmd" in (ROOT / "docs" / "_quarto.yml").read_text(encoding="utf-8") and "container.qmd" in (ROOT / "docs" / "deployment" / "portable_release.qmd").read_text(encoding="utf-8")
+    assert "Run SPARMVET-VIZ in a container" in (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8"), "Way C points to the page"
+
+
+def test_the_release_howto_gives_the_one_time_steps_of_the_owner():
+    howto = (ROOT / "docs" / "deployment" / "release_howto.qmd").read_text(encoding="utf-8")
+    for needed in ("DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN", "Read & Write", "Settings, Secrets and variables, Actions", "Change visibility", "release-0.1.0", "linux/amd64"):
+        assert needed in howto, needed
+
+
+def test_what_the_image_writes_outside_the_two_mounted_folders_is_only_in_tmp():
+    """The image is meant to run with a read-only file system (Apptainer): the home and the plot-library cache are in /tmp, and the folders the settings name for writing are the two mounts."""
+    env = " ".join(l.strip() for l in DOCKERFILE.splitlines())
+    assert "HOME=/tmp/sparmvet-home" in env and "MPLCONFIGDIR=/tmp/sparmvet-home/matplotlib" in env and "PYTHONDONTWRITEBYTECODE=1" in env
+    settings = yaml.safe_load((ROOT / "release" / "container_settings.yaml").read_text(encoding="utf-8"))["locations"]
+    written = {key: value for key, value in settings.items() if key in ("user_data", "data_analysis_recipes")}
+    assert all(value.startswith("/sparmvet/") for value in written.values())
+    assert {key for key in settings if key not in written} == {"raw_data", "gallery"}, "a new location in the settings must be checked: is it written to?"
+
+
+def test_the_smoke_script_runs_the_image_read_only_on_request(monkeypatch):
+    _importable_smoke()
+    smoke = _load("smoke_release_image_readonly", ROOT / "assets" / "scripts" / "smoke_release_image.py")
+    seen = []
+    monkeypatch.setattr(smoke.subprocess, "run", lambda command, **kw: seen.append(command) or subprocess.CompletedProcess(command, 0, "", ""))
+    smoke.run_container("podman", "img", 8765, ["a:/sparmvet/my_data"], None, read_only=True)
+    smoke.run_container("podman", "img", 8765, ["a:/sparmvet/my_data"], None)
+    assert "--read-only" in seen[0] and seen[0][seen[0].index("--tmpfs") + 1] == "/tmp"
+    assert "--read-only" not in seen[1]
+    args = smoke.parse_args(["--image", "i", "--work", "w", "--read-only"])
+    assert args.read_only and args.runs is None
+
+
+# ---- Apptainer: no port is published, so the app must not open itself to the network ---------------------------------------------------------------------------------
+
+def test_apptainer_is_recognised_by_its_variables():
+    assert cstart.runs_in_apptainer({"APPTAINER_CONTAINER": "/x/sparmvet.sif"}) and cstart.runs_in_apptainer({"SINGULARITY_CONTAINER": "/x/s.sif"})
+    assert not cstart.runs_in_apptainer({}) and not cstart.runs_in_apptainer({"APPTAINER_CONTAINER": ""})
+
+
+def test_the_start_text_tells_the_real_address_when_the_app_listens_on_this_computer_only():
+    locations = {"user_data": Path("/sparmvet/my_data"), "data_analysis_recipes": Path("/sparmvet/recipes")}
+    private = cstart.container_banner(8003, locations, "s", None, {"/sparmvet/my_data"}, host="127.0.0.1")
+    assert "http://127.0.0.1:8003" in private and "listens on 127.0.0.1:8003 (this computer only" in private and "0.0.0.0" not in private
+    network = cstart.container_banner(8003, locations, "s", None, None, host="192.0.2.7")
+    assert "reached from other computers" in network and "--host 127.0.0.1" in network
+    assert "0.0.0.0:8000" in cstart.container_banner(8000, locations, "s", None, None), "the published-port text is unchanged"
+
+
+def _check_start(container_stage, tmp_path, extra, env_extra):
+    work = tmp_path / "app"
+    shutil.copytree(container_stage, work)
+    settings = tmp_path / "s.yaml"
+    settings.write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "release", "listed_data_analysis_recipes": ["1_test_data_ST22_dummy"],
+                                        "locations": {"user_data": str(tmp_path / "my_data"), "data_analysis_recipes": str(tmp_path / "recipes"), "raw_data": "example_data/", "gallery": "assets/gallery_data/"}}))
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("APPTAINER", "SINGULARITY"))} | {"PYTHONUTF8": "1", "SPARMVET_DEPLOYMENT": str(settings)} | env_extra
+    return subprocess.run([sys.executable, str(work / "container_start.py"), "--check", *extra], capture_output=True, text=True, timeout=120, env=env, cwd=tmp_path)
+
+
+def test_under_apptainer_the_app_listens_on_this_computer_only_and_an_option_after_the_image_wins(container_stage, tmp_path):
+    result = _check_start(container_stage, tmp_path, [], {"APPTAINER_CONTAINER": "/x/sparmvet.sif"})
+    assert result.returncode == 0, result.stdout + result.stderr
+    port = re.search(r"http://127\.0\.0\.1:(\d+)", result.stdout)
+    assert port and "listens on 127.0.0.1:" in result.stdout and "0.0.0.0" not in result.stdout, result.stdout
+    (tmp_path / "again").mkdir()
+    chosen = _check_start(container_stage, tmp_path / "again", ["--port", "9123"], {"APPTAINER_CONTAINER": "/x/sparmvet.sif"})
+    assert "http://127.0.0.1:9123" in chosen.stdout, chosen.stdout
+    (tmp_path / "third").mkdir()
+    opened = _check_start(container_stage, tmp_path / "third", ["--host", "0.0.0.0"], {"APPTAINER_CONTAINER": "/x/sparmvet.sif"})
+    assert "0.0.0.0:" in opened.stdout, "a person who asks for 0.0.0.0 gets it, and the text says so"
+
+
+def test_without_apptainer_the_default_is_still_the_published_port(container_stage, tmp_path):
+    result = _check_start(container_stage, tmp_path, [], {})
+    assert result.returncode == 0 and "0.0.0.0:8000" in result.stdout and "docker stop" in result.stdout, result.stdout

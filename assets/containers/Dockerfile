@@ -13,6 +13,7 @@
 #   /sparmvet/recipes    the recipes; an empty folder is filled with the demo recipes at the start
 #   /sparmvet/settings   optional: put sparmvet_settings.yaml here (or set SPARMVET_DEPLOYMENT) to replace the built-in settings
 #
+# The label image.source tells ghcr.io which repository the package belongs to (the package is linked to it).
 # The base image is pinned by its digest (the index of python:3.14-slim, Python 3.14, Debian). To move to a newer one:
 #   skopeo inspect --raw docker://docker.io/library/python:3.14-slim | sha256sum      (then write the new digest below and rebuild)
 FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
@@ -23,7 +24,8 @@ LABEL org.opencontainers.image.title="SPARMVET-VIZ demo" \
       org.opencontainers.image.description="SPARMVET-VIZ demo: HOME and GALLERY, the demo recipes, the documentation" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${GIT_COMMIT}" \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.source="https://github.com/evezeyl/SPARMVET_VIZ"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \

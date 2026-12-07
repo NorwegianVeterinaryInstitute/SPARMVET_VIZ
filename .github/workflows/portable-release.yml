@@ -3,10 +3,14 @@
 # (assets/scripts/smoke_portable_release.py). The zips are kept as the artifacts of the run; publishing them is a manual step
 # (docs/deployment/release_howto.qmd).
 #
-# A third job builds the container image on Linux (Docker, the runner's own) and runs the same kind of smoke test on it (assets/scripts/smoke_release_image.py). The
-# image is not pushed anywhere: publishing it to a registry is a step for the owner (docs/deployment/release_howto.qmd, section 7).
+# A third job builds the container image on Linux (Docker, the runner's own) and runs the same kind of smoke test on it (assets/scripts/smoke_release_image.py),
+# once as usual and once with a read-only file system (what Apptainer does with an image file).
 #
-# It runs only when someone starts it from the Actions tab (or pushes a tag "release-..."): it is not part of every push.
+# A fourth job, publish-image, runs ONLY when a tag "release-..." is pushed, and only after the zips and the image have passed their smoke tests. It builds the
+# image once, smoke-tests those same bytes, and pushes them to ghcr.io/<owner>/sparmvet-demo (with the token of the job) and, when the repository secrets
+# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist, to Docker Hub as <DOCKERHUB_USERNAME>/sparmvet-demo. linux/amd64 only. What the owner sets up once: docs/deployment/release_howto.qmd, section 7.
+#
+# It runs only when someone starts it from the Actions tab (a test run: nothing is pushed) or pushes a tag "release-...": it is not part of every push.
 #
 # What this does NOT test: a company PC. The runners are clean machines where the user is an administrator. The
 # no-admin condition is approximated (a fresh folder, uv and Python in a temporary folder, no change to PATH or the registry),
@@ -18,7 +22,7 @@ on:
   push:
     tags: ["release-*"]
 
-# The job only reads the repository; the zips are kept as artifacts of the run.
+# The workflow only reads the repository; the zips are kept as artifacts of the run. Only the job publish-image asks for more (packages: write), for itself.
 permissions:
   contents: read
 
@@ -122,7 +126,109 @@ jobs:
       - name: Smoke test, image (folders mounted, again, settings mounted, nothing mounted)
         run: python assets/scripts/smoke_release_image.py --image sparmvet-demo:ci --engine docker --work "$RUNNER_TEMP/smoke_image"
 
+      - name: Smoke test, image with a read-only file system (approximates Apptainer; folders mounted, again, settings mounted)
+        run: python assets/scripts/smoke_release_image.py --image sparmvet-demo:ci --engine docker --work "$RUNNER_TEMP/smoke_image_ro" --read-only
+
       - name: Show the image when the smoke test failed (the container output is in the error above)
         if: failure()
         run: |
           docker image ls sparmvet-demo
+
+  # Only on a pushed tag release-*, and only when the zips and the image above passed. Builds the image once, smoke-tests those same bytes, then pushes them.
+  publish-image:
+    if: startsWith(github.ref, 'refs/tags/release-')
+    needs: [build-and-smoke-test, container-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PYTHONUTF8: "1"
+      # The Docker Hub login is optional: the steps for it run only when both secrets are set. A secret cannot be tested in an `if`, so it is copied here.
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - name: uv folders in the temporary folder
+        shell: bash
+        run: |
+          echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.8.27
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Playwright for the smoke test
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      # The names the image is pushed under: the release (the tag without "release-"), the commit, and latest. A registry accepts only lowercase names and tags of letters, digits, _ . -.
+      - name: Names and tags of the image
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#release-}"
+          if ! [[ "$version" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME cannot be an image tag. After release- use only letters, digits, underscore, dot and hyphen (for example release-0.1.0)."
+            exit 1
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "IMAGE_VERSION=$version"
+            echo "IMAGE_COMMIT=$(git rev-parse --short HEAD)"
+            echo "GHCR_IMAGE=ghcr.io/$owner/sparmvet-demo"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the image from the release profile (once)
+        run: python assets/scripts/build_portable_release.py --flavour container --out out --image sparmvet-demo:publish --engine docker
+
+      - name: Smoke test of the image that will be pushed
+        run: python assets/scripts/smoke_release_image.py --image sparmvet-demo:publish --engine docker --work "$RUNNER_TEMP/smoke_publish"
+
+      - name: Push to ghcr.io (linux/amd64)
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in "$IMAGE_VERSION" "$IMAGE_COMMIT" latest; do
+            docker tag sparmvet-demo:publish "$GHCR_IMAGE:$tag"
+            docker push "$GHCR_IMAGE:$tag"
+          done
+
+      - name: Push to Docker Hub (linux/amd64)
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+        shell: bash
+        run: |
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          for tag in "$IMAGE_VERSION" "$IMAGE_COMMIT" latest; do
+            docker tag sparmvet-demo:publish "$DOCKERHUB_USERNAME/sparmvet-demo:$tag"
+            docker push "$DOCKERHUB_USERNAME/sparmvet-demo:$tag"
+          done
+
+      - name: Docker Hub skipped
+        if: env.DOCKERHUB_USERNAME == '' || env.DOCKERHUB_TOKEN == ''
+        run: |
+          echo "::notice::Docker Hub was skipped because the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set. The image is on ghcr.io only. How to set them: docs/deployment/release_howto.qmd, section 7."
+
+      - name: What was pushed
+        shell: bash
+        run: |
+          {
+            echo "### Image pushed (linux/amd64)"
+            echo "- ghcr.io: \`$GHCR_IMAGE\` with the tags \`$IMAGE_VERSION\`, \`$IMAGE_COMMIT\`, \`latest\`"
+            if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+              echo "- Docker Hub: \`$DOCKERHUB_USERNAME/sparmvet-demo\` with the same tags"
+            else
+              echo "- Docker Hub: skipped (secrets not set)"
+            fi
+            echo "A new ghcr.io package starts private: make it public once (docs/deployment/release_howto.qmd, section 7)."
+          } >> "$GITHUB_STEP_SUMMARY"

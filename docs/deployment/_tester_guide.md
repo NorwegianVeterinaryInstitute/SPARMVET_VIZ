@@ -22,6 +22,8 @@ You can start it in three ways. Use way A unless you have a reason not to; way C
 
 A container runs the same app, with its own Python and libraries, in a sealed box. **Docker Desktop on Windows needs administrator rights to install**, so on a company PC this way usually is not possible without your IT department; on Linux, Podman or Docker Engine is installed by your system's package manager. If you do not already use containers, use way A.
 
+**More about containers** is in the page "Run SPARMVET-VIZ in a container" of the documentation (the link "Full Documentation" in the app, or `docs/_site/deployment/container.html`): Podman or Docker without administrator rights, macOS and Windows, Apptainer for computer clusters, and where the published images are.
+
 1. **Get the image** (once). Use the address you were given: `docker pull ADDRESS` (`podman pull ADDRESS`). If you were given a file `sparmvet-demo-...-image.tar` instead: `docker load -i sparmvet-demo-...-image.tar`. Below, `IMAGE` is the name you now have, for example `sparmvet-demo:0.1.0`.
 2. **Make two folders** where you want to keep your files, for example `mkdir my_data recipes` (Windows PowerShell: the same).
 3. **Start it**, in the folder that holds them. Linux and macOS (Docker):

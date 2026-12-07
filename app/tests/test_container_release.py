@@ -250,6 +250,7 @@ def test_an_unwritable_data_folder_tells_how_to_run_the_container(tmp_path):
     blocker.write_text("x")
     message = launch.check_writable(blocker / "inside", cstart.RUN_ADVICE)
     assert message and "--userns=keep-id:uid=10001,gid=10001" in message and ":Z" in message and "--user $(id -u):$(id -g)" in message and "sparmvet_settings.yaml" not in message
+    assert "--bind <your folder>:/sparmvet/my_data" in message and "read-only" in message, "a read-only image (Apptainer) is told what to bind"
     assert "sparmvet_settings.yaml" in launch.check_writable(blocker / "inside"), "the zip keeps its own advice"
 
 

@@ -30,7 +30,8 @@ LOOPBACK = "127.0.0.1"
 SETTINGS_MOUNT = Path("/sparmvet/settings/sparmvet_settings.yaml")
 SHIPPED_RECIPES = HERE / "recipes"
 RUN_ADVICE = ("The folder is probably owned by another user than the one the container runs as, or (Fedora, RHEL) blocked by SELinux. Run the container as your own user: "
-              "podman: add --userns=keep-id:uid=10001,gid=10001; docker: add --user $(id -u):$(id -g); on Fedora or RHEL also write :Z after each mounted folder (-v folder:/sparmvet/my_data:Z).")
+              "podman: add --userns=keep-id:uid=10001,gid=10001; docker: add --user $(id -u):$(id -g); on Fedora or RHEL also write :Z after each mounted folder (-v folder:/sparmvet/my_data:Z). "
+              "If the message says the file system is read-only (Apptainer, or --read-only), the image cannot hold your files: mount a folder of yours on /sparmvet/my_data (Apptainer: --bind <your folder>:/sparmvet/my_data).")
 
 
 def runs_in_apptainer(env: dict) -> bool:
@@ -140,7 +141,7 @@ def container_banner(port: int, locations: dict, settings: str, seeded: Optional
              f"  Your data, sessions, exports:  {where('user_data', '/sparmvet/my_data')}"]
     if seeded:
         lines.append(f"  Demo files that were missing in your recipes folder were added: {', '.join(seeded)}. Existing files were not changed.")
-    lines += ["  To use other folders or settings: mount a settings file (see the guide, docs/deployment/portable_release.qmd).", ""]
+    lines += ["  To use other folders or settings: mount a settings file (see the guide, docs/deployment/container.qmd).", ""]
     return "\n".join(lines)
 
 

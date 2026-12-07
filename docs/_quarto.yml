@@ -12,7 +12,7 @@ book:
   # Add a logo to the sidebar for a pro look
   # logo: assets/logo.png
 
-  repo-url: https://github.com/NorwegianVeterinaryInstitute/SPARMVET_VIZ
+  repo-url: https://github.com/evezeyl/SPARMVET_VIZ
   repo-branch: main  
   repo-subdir: docs
   repo-actions: [edit, issue, source]

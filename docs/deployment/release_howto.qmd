@@ -20,8 +20,9 @@ The testers' side is [Try SPARMVET-VIZ on your own computer](portable_release.qm
 |---|---|---|---|
 | `full` | the app, its own Python (python-build-standalone) with all libraries installed, the documentation | about 350 MB (1.1 GB unzipped) | double-click `start.bat` / `./start.sh`; no internet on the tester's computer. One zip per system (`-windows.zip`, `-linux.zip`) |
 | `source` | the app, the documentation, `uv.lock`, `.python-version` | about 7 MB | the uv way: `start-uv.bat` / `./start-uv.sh`; `uv` fetches Python and the libraries (internet the first time). One zip for both systems |
+| `container` | not a zip: the same files laid out as the build context of a container image, with `requirements.txt` (the locked libraries with their hashes) and `assets/containers/Dockerfile` | the image is about 1 GB | way C of the testers' page: `docker run` / `podman run`; Linux x86_64 image (see section 7) |
 
-Both start the app with `launch.py`: it moves into its own folder, finds a free port, prints the address and where the files are, and starts the app on `127.0.0.1` (this computer only) with the settings in `sparmvet_settings.yaml`. Both read the same versions: `uv.lock`.
+The zips start the app with `launch.py`: it moves into its own folder, finds a free port, prints the address and where the files are, and starts the app on `127.0.0.1` (this computer only) with the settings in `sparmvet_settings.yaml`. All three read the same versions: `uv.lock`.
 
 The release holds HOME and GALLERY, the configuration of the demo (the app features file `release/app_features_release.yaml`, which the build installs as `config/app_features/release.yaml`) and the recipes `1_test_data_ST22_dummy` and `figshare_integration` with their example data. It leaves out BLUEPRINT and Test Lab (their flags are off and their sidebars are not shipped; the code of BLUEPRINT is still inside because the audit uses one of its modules), the developer and qa app features, the tests, the process files, and every non-public data file (the cgMLST demo data is not in the repository, so that recipe is not shipped).
 
@@ -43,7 +44,7 @@ You need `uv` and Quarto on the PATH, and the internet (for Python, the wheels a
 | Option | Meaning |
 |---|---|
 | `--platform windows\|linux` | the system the full zip is for (default: this one). A zip built for the other system is not pre-compiled and cannot be tested on this machine |
-| `--flavour full\|source` | which zip (above) |
+| `--flavour full\|source\|container` | which zip, or the build context of the image (above, section 7) |
 | `--docs render\|reuse\|none` | `render` (default) runs `quarto render docs --no-execute`; `reuse` ships the `docs/_site` that is there; `none` ships no documentation |
 | `--docs-site DIR` | ship an already rendered site (for example one made by CI) |
 | `--out DIR` | where the zip goes (default `dist/release`, ignored by git) |
@@ -95,3 +96,38 @@ The app version that sessions record is the one in `pyproject.toml`; two zips wi
 - macOS: not built, not tested.
 - The first start of the full zip is slow (about a minute): the libraries are pre-compiled on the platform that builds them, and the app builds all tables of a recipe once when it is opened.
 - The full zip is large because polars, pyarrow, scipy and statsmodels are large; it was not stripped.
+
+# 7. The container image
+
+The image is one more way to start the same demo: the same list of files (`release/profile.toml`), the same locked libraries (`uv.lock`, Python 3.14), the same app features (`release`: HOME and GALLERY, no BLUEPRINT, no Test Lab, no agent), the documentation inside and served offline at `/docs`. It has no second list of files: the build script lays out the `container` flavour from the profile and hands that folder (and nothing else) to `podman build`. `assets/containers/Dockerfile` is a few lines on top of it: the base image `python:3.14-slim` **pinned by its digest**, the locked wheels installed with `--require-hashes`, the app copied in, a user that is not root (uid 10001), and `container_start.py` as the entry point.
+
+**Build** (needs `uv`, `podman` or `docker`, and the internet for the base image and the wheels; `docs/_site` must be rendered, or leave out `--docs reuse`):
+
+```bash
+./.venv/bin/python assets/scripts/build_portable_release.py --flavour container --docs reuse --out dist/release --image sparmvet-demo:0.1.0
+# test it: four runs (folders mounted; again on the same folders; a mounted settings file; nothing mounted), a browser, an audit step
+./.venv/bin/python assets/scripts/smoke_release_image.py --image sparmvet-demo:0.1.0 --work tmpAI/smoke_image
+```
+
+Without `--image` the script only lays out the build context (`dist/release/_work_.../sparmvet-demo/`) and tells you the `podman build` command. A build started from the root of the repository (`docker build .`) sends nothing (the root `.dockerignore` is `*`) and stops at the first `COPY`: that is on purpose, so that `USER_DIRECTORY`, `.git` and `tmpAI` can never get into an image.
+
+**What the image does at start** (`release/container_start.py`):
+
+- It listens on `0.0.0.0:8000` inside the container. A port that is published cannot reach `127.0.0.1` inside the container, so this is needed; the person who runs it keeps the app private by publishing it on `127.0.0.1` of the host only: `-p 127.0.0.1:8000:8000`. The testers' page says why and says that `-p 8000:8000` opens it to the network.
+- The folders are `/sparmvet/my_data` (sessions, saves, uploads, logs, exports) and `/sparmvet/recipes`; each can be a mount. The settings are, in this order: the file named by `SPARMVET_DEPLOYMENT`, the file mounted at `/sparmvet/settings/sparmvet_settings.yaml`, the settings built into the image (`release/container_settings.yaml`, the same demo configuration as the zip with the container folders; a test checks that the two agree). The folders of a settings file can be any path inside the container; mount each of them.
+- An **empty or missing recipes folder** (an empty mount, for example) is filled with the demo recipes at the start, because the app refuses to start without recipes (no code of the app changed: the entry point copies them). A folder that holds anything is never touched.
+- It checks that it can write in the data folder and, if not, says in plain words to run the container as the user who owns the folder: `--userns=keep-id:uid=10001,gid=10001` for rootless Podman, `--user "$(id -u):$(id -g)"` for Docker on Linux, and `:Z` after the mount on Fedora and RHEL (SELinux). With no mount, any user works.
+- It prints the address, how to stop, the settings in use, and for each folder whether it is mounted from outside ("kept outside the container") or inside ("LOST when the container is removed").
+
+**Keep it for later or hand it over as a file** (no registry needed): `podman save -o sparmvet-demo-0.1.0-image.tar localhost/sparmvet-demo:0.1.0` (`docker save`), and attach the tar (about 1 GB, compress it with `gzip`) to the GitHub release like the zips; testers run `docker load -i ...` (way C, step 1).
+
+**Publishing to a registry is not done and is a step for the owner of the repository** (it needs her account, so nothing here does it):
+
+1. Choose the registry. GitHub Container Registry (`ghcr.io`) fits: the image belongs to the repository, it is free for a public repository, and the testers pull it with no account.
+2. Log in with a token that may write packages: `echo $TOKEN | podman login ghcr.io -u <github user> --password-stdin` (create the token in the GitHub settings with the `write:packages` scope; never write it in a file of the repository).
+3. Tag and push: `podman tag sparmvet-demo:0.1.0 ghcr.io/<owner>/sparmvet-demo:0.1.0` then `podman push ghcr.io/<owner>/sparmvet-demo:0.1.0`; tag the one you want testers to take as `latest` too.
+4. In the package settings on GitHub make the package public (a new package is private), and link it to the repository.
+5. Give the testers the address `ghcr.io/<owner>/sparmvet-demo:0.1.0` for step 1 of way C.
+6. Move the base image on purpose, not by accident: the digest in the `FROM` line of the Dockerfile stays until someone changes it (the comment in the file says how to read the new digest); a new digest is a new build and a new smoke test.
+
+**Not covered:** Docker (the build and the smoke test were run with Podman 5; the Docker commands follow Docker's documented options and are untested), Docker Desktop on Windows and macOS (file sharing and user mapping differ), an `arm64` machine (built and tested on `x86_64` only), a company registry or a proxy, and rendering `report.qmd` (the image has no Quarto, as the zip has none; the export holds the file to render elsewhere).

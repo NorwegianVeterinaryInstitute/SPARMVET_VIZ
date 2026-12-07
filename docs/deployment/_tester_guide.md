@@ -1,6 +1,6 @@
 SPARMVET-VIZ runs on your own computer. Nothing is installed and you need no administrator rights. The app is reached in your web browser, at an address that only your computer can open (`http://127.0.0.1:8000`). Your data never leaves your computer.
 
-You can start it in two ways. Use way A unless you have a reason not to.
+You can start it in three ways. Use way A unless you have a reason not to; way C is for people who already work with containers.
 
 ## Way A: the zip with everything in it (no internet needed)
 
@@ -18,7 +18,35 @@ You can start it in two ways. Use way A unless you have a reason not to.
 2. **Download and unzip** the small zip `sparmvet-demo-...-source.zip` (about 7 MB) into a short folder, as in way A.
 3. **Start it**: double-click `start-uv.bat` (Windows) or run `./start-uv.sh` (Linux). The first start downloads Python and the libraries (a few hundred MB) and takes a few minutes; the next starts do not need the internet. Behind a company proxy the download can fail: set the `HTTPS_PROXY` variable as your IT department says, or use way A.
 
-## Where your files are
+## Way C: with a container (needs Docker or Podman)
+
+A container runs the same app, with its own Python and libraries, in a sealed box. **Docker Desktop on Windows needs administrator rights to install**, so on a company PC this way usually is not possible without your IT department; on Linux, Podman or Docker Engine is installed by your system's package manager. If you do not already use containers, use way A.
+
+1. **Get the image** (once). Use the address you were given: `docker pull ADDRESS` (`podman pull ADDRESS`). If you were given a file `sparmvet-demo-...-image.tar` instead: `docker load -i sparmvet-demo-...-image.tar`. Below, `IMAGE` is the name you now have, for example `sparmvet-demo:0.1.0`.
+2. **Make two folders** where you want to keep your files, for example `mkdir my_data recipes` (Windows PowerShell: the same).
+3. **Start it**, in the folder that holds them. Linux and macOS (Docker):
+
+```
+docker run --rm -it --name sparmvet --user "$(id -u):$(id -g)" -p 127.0.0.1:8000:8000 -v "$PWD/my_data:/sparmvet/my_data" -v "$PWD/recipes:/sparmvet/recipes" IMAGE
+```
+
+Windows (PowerShell, Docker Desktop):
+
+```
+docker run --rm -it --name sparmvet -p 127.0.0.1:8000:8000 -v "${PWD}/my_data:/sparmvet/my_data" -v "${PWD}/recipes:/sparmvet/recipes" IMAGE
+```
+
+Podman on Linux: use `podman run`, replace `--user "$(id -u):$(id -g)"` by `--userns=keep-id:uid=10001,gid=10001`. **On Fedora and RHEL (SELinux) write `:Z` after each mounted folder**, for example `-v "$PWD/my_data:/sparmvet/my_data:Z"`.
+
+After up to a minute the window says the app is ready: open `http://127.0.0.1:8000` in your browser. The window also tells which folders hold your files and whether they are kept outside the container.
+
+- **Why `127.0.0.1:8000:8000`.** Inside the container the app listens on every address (a published port cannot reach anything else). The part `127.0.0.1:` of `-p` is what keeps it private: only your own computer can open the page. If you write `-p 8000:8000` instead, other computers on your network can open the app too; do that only if you mean it. To use another port on your computer, change the first `8000`, for example `-p 127.0.0.1:9000:8000`, and open `http://127.0.0.1:9000`.
+- **Your files.** `my_data` (on your computer) holds your sessions, uploaded data, audit logs and exports; `recipes` holds your recipes. An empty `recipes` folder is filled with the demo recipes at the start; a folder that already holds recipes is left as it is. **Without the two `-v` parts the app still runs on the demo recipes, but everything you do is lost when the container is removed** (`--rm` removes it when it stops); the window says so.
+- **Other folders or settings.** Mount your own copy of `sparmvet_settings.yaml` (the file in the zip is a model; the folders inside a container are `/sparmvet/my_data` and `/sparmvet/recipes`) with `-v "$PWD/sparmvet_settings.yaml:/sparmvet/settings/sparmvet_settings.yaml:ro"` (on Fedora or RHEL: `:ro,Z`), or mount it anywhere and name it with `-e SPARMVET_DEPLOYMENT=/path/inside/the/container.yaml`. Mount every other folder the settings name, as above.
+- **Stop.** Press Ctrl+C in the window, or run `docker stop sparmvet` in another one. Start it again with the same command: the sessions in `my_data` are still there.
+- **If it says it cannot write in a folder**, the container runs as another user than the owner of the folder: use the `--user` (Docker) or `--userns` (Podman) part and, on Fedora or RHEL, the `:Z` part of the command.
+
+## Where your files are (ways A and B)
 
 Everything the app keeps is inside the folder you unzipped, so you can see it and back it up:
 

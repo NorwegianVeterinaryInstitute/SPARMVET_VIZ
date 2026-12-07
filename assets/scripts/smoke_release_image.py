@@ -383,6 +383,22 @@ def run_4_nothing_mounted(c: Setup) -> None:
 RUNS = {"1": run_1_mounted, "2": run_2_again, "3": run_3_settings, "4": run_4_nothing_mounted}
 
 
+def check_licence_files_in_image(engine: str, image: str) -> None:
+    """D-1085, D-1086, D-1090: the image carries our licence and copyright, the credit of the example data, the licences of the third-party parts, the licence of its
+    Python and the copyright files of its Debian packages (read in a throw-away container, nothing mounted)."""
+    script = ("set -e; cd /sparmvet/app; test -s LICENSE; grep -q 'Norwegian Veterinary Institute' NOTICE; test -s DATA_SOURCES.md; test -s THIRD_PARTY_LICENSES/README.md; "
+              "ls THIRD_PARTY_LICENSES/python-packages/linux | head -1 | grep -q .; test -s THIRD_PARTY_LICENSES/texts/pandoc-3.6.3-COPYING-GPL-2.0.txt; "
+              "test -s app/src/www/vendor/licenses/dagre-0.8.5-LICENSE-MIT.txt; test -s /usr/local/lib/python3.14/LICENSE.txt; ls /usr/share/doc/*/copyright | head -3 | grep -q .; echo LICENCES-OK")
+    out = subprocess.run([engine, "run", "--rm", "--entrypoint", "sh", image, "-c", script], capture_output=True, text=True)
+    if "LICENCES-OK" not in out.stdout:
+        raise SmokeError(f"The image lacks licence files (LICENSE, NOTICE, DATA_SOURCES.md, THIRD_PARTY_LICENSES, the Python licence or the Debian copyright files): {out.stdout[-300:]}{out.stderr[-300:]}")
+    labels = subprocess.run([engine, "inspect", "--format", "{{json .Config.Labels}}", image], capture_output=True, text=True).stdout
+    for needle in ("org.opencontainers.image.licenses", "Apache-2.0", "org.opencontainers.image.vendor", "Norwegian Veterinary Institute", "org.opencontainers.image.documentation"):
+        if needle not in labels:
+            raise SmokeError(f"The image labels lack {needle}: {labels[:300]}")
+    print("licence files and labels are in the image")
+
+
 def run(args: argparse.Namespace) -> None:
     c = Setup(args)
     if c.work.exists() and any(c.work.iterdir()):
@@ -390,6 +406,7 @@ def run(args: argparse.Namespace) -> None:
     for folder in (c.my_data, c.recipes, c.settings, c.other_data, c.other_recipes):
         folder.mkdir(parents=True)
     c.decoys = make_decoys(c.work / "_hostile_computer")
+    check_licence_files_in_image(c.engine, args.image)
     if not args.skip_isolation:
         isolation_run(c, c.decoys)
     wanted = [part.strip() for part in (args.runs or ("1,2,3" if args.read_only else "1,2,3,4")).split(",")]

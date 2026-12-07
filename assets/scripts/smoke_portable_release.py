@@ -328,9 +328,26 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
+def check_licence_files(release: Path) -> None:
+    """D-1085, D-1086, D-1090: the unzipped release carries our licence and copyright, the credit of the example data and the licences of the third-party parts."""
+    for name in ("LICENSE", "NOTICE", "DATA_SOURCES.md", "THIRD_PARTY_LICENSES/README.md", "app/src/www/vendor/licenses/cytoscape-3.29.2-LICENSE-MIT.txt"):
+        if not (release / name).is_file():
+            raise SmokeError(f"The release holds no {name}.")
+    if "Norwegian Veterinary Institute" not in (release / "NOTICE").read_text(encoding="utf-8"):
+        raise SmokeError("NOTICE does not name the copyright holder.")
+    if not any((release / "THIRD_PARTY_LICENSES" / "python-packages").glob("*/*/*")):
+        raise SmokeError("THIRD_PARTY_LICENSES holds no licence file of a Python package.")
+    if (release / "python").is_dir() and not any((release / "THIRD_PARTY_LICENSES" / "python-runtime").glob("*/LICENSE.cpython.txt")):
+        raise SmokeError("THIRD_PARTY_LICENSES holds no licence text of the Python runtime.")
+    if (release / "quarto").is_dir() and not (release / "THIRD_PARTY_LICENSES" / "texts" / "pandoc-3.6.3-COPYING-GPL-2.0.txt").is_file():
+        raise SmokeError("Quarto is in the release but the licence text of its Pandoc is not.")
+    print("licence files: LICENSE, NOTICE, DATA_SOURCES.md and THIRD_PARTY_LICENSES are in the release")
+
+
 def run(args: argparse.Namespace) -> None:
     release = extract(args.zip.resolve(), args.work.resolve())
     print(f"unzipped to {release}")
+    check_licence_files(release)
     url = f"http://127.0.0.1:{args.port}"
     log = args.work.resolve() / "app_output.log"
     decoys = make_decoys(args.work.resolve() / "_hostile_computer")

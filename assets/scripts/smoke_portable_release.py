@@ -68,7 +68,7 @@ def start_command(release: Path, port: int, extra: Iterable[str] = ()) -> list:
         # start.bat ends with `pause`, so the smoke test runs what it runs: the release's Python on launch.py. -I: no user site-packages, no PYTHONPATH of the computer
         exe = release / "python" / ("python.exe" if windows else "bin/python3")
         return [str(exe), "-I", "-X", "utf8", str(release / "launch.py"), *flags]
-    return ["uv", "run", "--frozen", "--no-dev", "python", "-I", "-X", "utf8", "launch.py", "--fetch-quarto", *flags]
+    return ["uv", "run", "--frozen", "--no-dev", "python", "-I", "-X", "utf8", "launch.py", "--fetch-quarto", "--fetch-tinytex", *flags]
 
 
 # ---- isolation (D-1081): a hostile computer, and what the report of the release must show -----------------------------------------------------------------------
@@ -99,20 +99,22 @@ def make_decoys(base: Path, minor: Optional[str] = None) -> Dict[str, object]:
 
 
 def make_decoy_quarto(base: Path) -> dict:
-    """The programs of a computer that must NOT be used, in a folder that is put FIRST on the PATH of the app: a `quarto` (it writes the file QUARTO_DECOY_USED and fails) and a TeX
-    (`lualatex`, `pdflatex`, `xelatex`, `tlmgr`: they write TEX_DECOY_USED and fail). The app puts the Quarto and the LaTeX of the release before every other (launch.py), so a decoy is never run; the files are
-    the proof (the CI runner installs a real Quarto to render the documentation, and a real computer may have a TeX Live: neither may render the report).
-    Returns {folder, marker, tex_marker}."""
+    """The programs of a computer that must NOT be used, in a folder that is put FIRST on the PATH of the app: a `quarto` (it writes the file QUARTO_DECOY_USED and fails), a TeX
+    (`lualatex`, `pdflatex`, `xelatex`, `tlmgr`: they write TEX_DECOY_USED and fail) and a browser (`google-chrome`, `chromium-browser`: BROWSER_DECOY_USED). The app puts the Quarto
+    and the LaTeX of the release before every other (launch.py), so those decoys are never run. The browser is different: Quarto looks for `google-chrome` on the PATH to draw the
+    mermaid diagram of the report's Data Lineage in a PDF, and the release ships none, so today the PDF export runs the decoy and fails: that is the open decision about the PDF
+    (Chromium in the release, or no diagram in the PDF), kept visible here and not hidden by the Chrome that most computers and CI runners have.
+    Returns {folder, marker, tex_marker, browser_marker}."""
     folder = base / "fake_quarto_bin"
     folder.mkdir(parents=True, exist_ok=True)
-    marker = base / "QUARTO_DECOY_USED"
-    tex_marker = base / "TEX_DECOY_USED"
-    for name, mark in (("quarto", marker), ("lualatex", tex_marker), ("pdflatex", tex_marker), ("xelatex", tex_marker), ("tlmgr", tex_marker)):
+    marker, tex_marker, browser_marker = base / "QUARTO_DECOY_USED", base / "TEX_DECOY_USED", base / "BROWSER_DECOY_USED"
+    for name, mark in (("quarto", marker), ("lualatex", tex_marker), ("pdflatex", tex_marker), ("xelatex", tex_marker), ("tlmgr", tex_marker),
+                       ("google-chrome", browser_marker), ("chromium-browser", browser_marker)):
         script = folder / name
         script.write_text(f"#!/bin/sh\necho used > '{mark}'\nexit 1\n", encoding="utf-8")
         script.chmod(0o755)
         (folder / f"{name}.cmd").write_text(f"@echo used> \"{mark}\"\r\n@exit /b 1\r\n", encoding="utf-8")
-    return {"folder": folder, "marker": marker, "tex_marker": tex_marker}
+    return {"folder": folder, "marker": marker, "tex_marker": tex_marker, "browser_marker": browser_marker}
 
 
 def locked_versions() -> Dict[str, str]:
@@ -403,6 +405,8 @@ def run(args: argparse.Namespace) -> None:
             print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened; the export holds a rendered report.html ({size} bytes) and a rendered report.pdf, from the Quarto and the LaTeX of the release")
             if fake_quarto["marker"].exists():
                 raise SmokeError("The app ran the Quarto of the computer (the decoy first on the PATH), not the Quarto of the release.")
+            if fake_quarto["browser_marker"].exists():
+                raise SmokeError("The PDF export ran a browser of the computer (a decoy google-chrome first on the PATH): the release ships no browser for the Data Lineage diagram.")
             if fake_quarto["tex_marker"].exists():
                 raise SmokeError("The app ran a TeX program of the computer (a decoy first on the PATH), not the LaTeX of the release.")
             if decoys["marker"].exists():

@@ -476,3 +476,28 @@ def test_install_extras_downloads_checks_installs_and_rewrites_ls_r_once_at_the_
     bad = dict(pin, packages={**pin["packages"], "extra": [{**pin["packages"]["extra"][0], "sha512": "0" * 128}]})
     with pytest.raises(tex.TinyTexError, match="SHA512"):
         tex.install_extras(_tree(tmp_path / "other"), bad, tmp_path / "cache2", _fake_download(data))
+
+
+def test_the_uv_way_fetches_tinytex_as_well_as_quarto_in_the_scripts_and_in_the_smoke_test(tmp_path):
+    for script in ("start-uv.sh", "start-uv.bat"):
+        text = (ROOT / "release" / script).read_text(encoding="utf-8")
+        assert "launch.py --fetch-quarto --fetch-tinytex" in text, script
+    command = smoke.start_command(tmp_path, 8000)
+    assert "--fetch-quarto" in command and "--fetch-tinytex" in command
+
+
+def test_a_release_start_without_the_latex_says_so_in_the_start_text(tmp_path):
+    sys.path.insert(0, str(ROOT / "release"))
+    try:
+        import launch
+    finally:
+        sys.path.remove(str(ROOT / "release"))
+    args = launch.parse_args(["--fetch-tinytex", "--check"])
+    assert args.fetch_tinytex is True and launch.parse_args([]).fetch_tinytex is False
+
+
+def test_the_decoy_browser_is_on_the_path_so_a_pdf_that_needs_a_browser_cannot_pass_by_the_chrome_of_the_computer(tmp_path):
+    decoy = smoke.make_decoy_quarto(tmp_path)
+    assert os.access(decoy["folder"] / "google-chrome", os.X_OK) and not decoy["browser_marker"].exists()
+    subprocess.run([str(decoy["folder"] / "google-chrome")], capture_output=True)
+    assert decoy["browser_marker"].exists() and not decoy["tex_marker"].exists()

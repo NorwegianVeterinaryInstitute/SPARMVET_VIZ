@@ -223,6 +223,10 @@ def test_quarto_licence_files_are_copied_and_a_changed_one_stops_the_build(profi
     (quarto / "share" / "COPYRIGHT").write_bytes((texts / f"quarto-{version}-COPYRIGHT.txt").read_bytes())
     dest = build.write_third_party(profile, "container", "linux", stage, tmp_path / "dl", tmp_path / "work")
     assert (dest / "quarto" / "share__COPYING.md").is_file()
+    # the Windows archive of Quarto holds the same texts with CRLF line ends: that is not a change (found building the Windows zip, 2026-12-08)
+    for name, kept in (("COPYING.md", f"quarto-{version}-COPYING.md"), ("COPYRIGHT", f"quarto-{version}-COPYRIGHT.txt")):
+        (quarto / "share" / name).write_bytes((texts / kept).read_bytes().replace(b"\n", b"\r\n"))
+    build.write_third_party(profile, "container", "linux", stage, tmp_path / "dl", tmp_path / "work")
     (quarto / "share" / "COPYING.md").write_text("a different licence\n", encoding="utf-8")
     with pytest.raises(build.BuildError):
         build.write_third_party(profile, "container", "linux", stage, tmp_path / "dl", tmp_path / "work")

@@ -397,7 +397,7 @@ def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cac
             quarto_files = third_party.copy_quarto_licences(quarto_dir, dest)
             for relative, text in (("share/COPYING.md", "quarto-COPYING.md"), ("share/COPYRIGHT", "quarto-COPYRIGHT.txt")):
                 pinned = root / section["texts"] / f"quarto-{quarto_install.load_pin(root / 'release' / quarto_install.PIN_NAME)['version']}-{text.split('-', 1)[1]}"
-                if not pinned.is_file() or pinned.read_bytes() != (quarto_dir / relative).read_bytes():
+                if not pinned.is_file() or pinned.read_bytes().replace(b"\r\n", b"\n") != (quarto_dir / relative).read_bytes().replace(b"\r\n", b"\n"):   # the Windows archive has CRLF line ends, the same text
                     raise BuildError(f"The licence file {relative} of the Quarto in this build differs from the text kept in {section['texts']} ({pinned.name}). "
                                      "Read what changed, then update the text and the Quarto entries of release/third_party/components.toml; nothing was built.")
         tex_dir = stage / tinytex_install.FOLDER

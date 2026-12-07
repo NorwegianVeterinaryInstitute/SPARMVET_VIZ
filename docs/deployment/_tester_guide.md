@@ -6,7 +6,7 @@ You can start it in three ways. Use way A unless you have a reason not to; way C
 
 ## Way A: the zip with everything in it (no internet needed)
 
-1. **Download** the zip for your system (`sparmvet-demo-...-windows.zip` or `...-linux.zip`) from the link you were given. It is a large file (about 350 MB).
+1. **Download** the zip for your system (`sparmvet-demo-...-windows.zip` or `...-linux.zip`) from the link you were given. It is a large file (about 540 MB for Linux, 430 MB for Windows).
 2. **Unzip it into a short folder**, for example `C:\sparmvet`. On Windows, right-click the zip and choose **Extract All**, and give a short folder: a very long folder name makes Windows refuse some files. Do not start the app from inside the zip. On Linux: `unzip sparmvet-demo-*-linux.zip`.
 3. **Start it**: double-click `start.bat` (Windows), or run `./start.sh` in a terminal (Linux). A black window opens and, after up to a minute, your browser opens on the app. If the browser does not open, type `http://127.0.0.1:8000` into it. The address is also written in the black window; if port 8000 is busy, the app takes the next free one and says so.
 

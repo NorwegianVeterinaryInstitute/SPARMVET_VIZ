@@ -29,11 +29,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
-      # uv's downloads (its Python, its cache) go to a temporary folder, as for a user who has nothing installed
-      UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
-      UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/uv-python
       PYTHONUTF8: "1"
     steps:
+      # uv's downloads (its Python, its cache) go to a temporary folder, as for a user who has nothing installed.
+      # The runner context is not available in env:, so the variables are set in a step.
+      - name: uv folders in the temporary folder
+        shell: bash
+        run: |
+          echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+          echo "UV_PYTHON_INSTALL_DIR=$RUNNER_TEMP/uv-python" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v10.4.2

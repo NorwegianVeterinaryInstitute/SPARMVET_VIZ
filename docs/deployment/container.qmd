@@ -16,7 +16,9 @@ This page is for people who want to run the demo as a **container**. If you only
 
 # 1. What a container is, and why you make two folders
 
-A container is a sealed box that holds the app with its own Python and libraries, so nothing is installed on your computer except the program that runs boxes (Podman, Docker or Apptainer). The box is **read-only and temporary**: what the app writes inside it is lost when the box is removed.
+A container is a sealed box that holds the app with its own Python, its libraries and its own Quarto (it renders the report of an export), so nothing is installed on your computer except the program that runs boxes (Podman, Docker or Apptainer). The box is **read-only and temporary**: what the app writes inside it is lost when the box is removed.
+
+**The box uses nothing of your computer.** Python inside it runs isolated (`python -I`): the Python packages in your own home folder (`~/.local`), a `PYTHONPATH` or `PYTHONHOME` you have set, and any copy of the project on your computer are never loaded, with Podman, Docker and Apptainer alike. The same libraries are used on every computer, so the same data and recipe give the same figures. You can see it yourself: add `--isolation-report` after the image name and the box prints where every library is loaded from, then stops.
 
 So you make **two folders** on your own computer and give them to the box. `my_data` keeps your sessions, the data you upload, the audit logs and the exports. `recipes` keeps your recipes (the demo recipes are put there the first time). Make them in the folder where you will start the app:
 
@@ -31,7 +33,7 @@ mkdir my_data recipes
 The image is published in two places; they hold the same image:
 
 - GitHub: `ghcr.io/evezeyl/sparmvet-demo` (no account is needed to pull it).
-- Docker Hub: `docker.io/<name of the account>/sparmvet-demo` (the name is given where the release is announced).
+- Docker Hub: `docker.io/evezeyl/sparmvet-demo`.
 
 Each release has three tags: the release (for example `0.1.0`), the commit (for example `a1b2c3d`) and `latest`, which is the newest release. Use `latest` to follow the releases, or a release tag to stay on one version. **The image is built for `linux/amd64` only** (an ordinary 64-bit PC or server). Until a release has been published, you may have been given a file `sparmvet-demo-...-image.tar` instead: load it with `podman load -i FILE` or `docker load -i FILE` and use the name it prints in the commands below.
 
@@ -101,29 +103,38 @@ With Podman Desktop write `podman` instead of `docker`. Then open `http://127.0.
 
 # 6. Apptainer (a computer cluster, or Linux without administrator rights)
 
-Apptainer (formerly Singularity) is the container program of many research clusters. It runs the box **as you**, with no background service and no administrator rights, and it uses the same image: it turns it into one file. **Not tested here: Apptainer is not installed on the computer where this was written.** What was checked instead is described at the end of this section.
+Apptainer (formerly Singularity) is the container program of many research clusters. It runs the box **as you**, with no background service and no administrator rights, and it uses the same image: the Docker image is **converted** into one file (`sparmvet.sif`, about 430 MB, of which Quarto is about 125 MB).
 
-Get the image as a file, once (the file is about 1 GB; use the Docker Hub name instead if you prefer it):
+Make the file once, in one of two ways. **From the published image** (once a release is published; use `docker://docker.io/evezeyl/sparmvet-demo:latest` instead if you prefer Docker Hub):
 
 ```
-apptainer pull sparmvet.sif docker://ghcr.io/evezeyl/sparmvet-demo:latest
+apptainer build sparmvet.sif docker://ghcr.io/evezeyl/sparmvet-demo:latest
 ```
+
+**From an image you have built or loaded** (Podman or Docker), for example before anything is published: save it as an archive and build the file from it.
+
+```
+podman save --format oci-archive -o sparmvet.tar sparmvet-demo:dev
+apptainer build sparmvet.sif oci-archive://$PWD/sparmvet.tar
+```
+
+(With Docker: `docker save -o sparmvet.tar sparmvet-demo:dev`, then `apptainer build sparmvet.sif docker-archive://$PWD/sparmvet.tar`.) The tar file can be removed afterwards.
 
 Start the app, in the folder with `my_data` and `recipes`:
 
 ```
-apptainer run --cleanenv --bind "$PWD/my_data:/sparmvet/my_data" --bind "$PWD/recipes:/sparmvet/recipes" sparmvet.sif --host 127.0.0.1
+apptainer run --cleanenv --containall --bind "$PWD/my_data:/sparmvet/my_data" --bind "$PWD/recipes:/sparmvet/recipes" sparmvet.sif --host 127.0.0.1
 ```
 
 What is different from Podman and Docker:
 
 - **The file is read-only, and you are yourself inside.** The app can write only in the folders you bind (and in the temporary folder `/tmp`). Without `--bind` for `my_data` the app stops with a message that it cannot write there.
-- **`--cleanenv`** keeps the variables of your own shell (a `PYTHONPATH`, for example) out of the box.
+- **`--cleanenv` and `--containall` keep your computer out of the box.** `--cleanenv` keeps the variables of your own shell (a `PYTHONPATH`, for example) out; `--containall` keeps your home folder, your `/tmp` and your process list out (Apptainer shares them with the box otherwise). The image protects itself too: it runs Python isolated, so even without these two options the packages in your `~/.local` and a `PYTHONPATH` are not loaded. Keep the options anyway: they keep your own files out as well.
 - **There is no port to publish: the box uses the network of the computer.** The app would then be open to everyone who can reach the computer, so the command says `--host 127.0.0.1` (this computer only), and the app also chooses that by itself when it notices that Apptainer runs it. The start text prints the address. **The port 8000 must be free**: the app takes the first free port from 8000 and says which; to choose one, add for example `--port 9000` after `sparmvet.sif`.
 - **On a cluster the app runs on the cluster computer, not on yours.** To open it in your own browser, tunnel the port with SSH from your computer (use the port the start text printed): `ssh -L 8000:127.0.0.1:8000 you@the-cluster`, then open `http://127.0.0.1:8000`. Do not run it on a login node if your cluster asks you not to; use an interactive job.
 - Your own settings file is bound in the same way as below.
 
-**How this was checked, and how far that goes.** The image was run with Podman with a read-only file system and a temporary `/tmp` (`--read-only --tmpfs /tmp`), only the two folders bound and the user not the one the image names: the demo recipe opened, an audit step was added, the session was saved in `my_data`, the session was continued after a restart, and the same with a settings file that moves both folders (`assets/scripts/smoke_release_image.py --read-only`). The list of everything the app writes is in the next section; nothing is written inside the image. What this does **not** prove: how Apptainer starts the program of the image, how it passes the options written after the file, and that it sets the variable that makes the app listen on this computer only. If the start text does not say `127.0.0.1`, stop and add `--host 127.0.0.1` as above.
+**How this was checked, and how far that goes.** Apptainer 1.5.5 on Linux converted the image by the local route above and ran it on a deliberately hostile computer: a home folder with decoy copies of `polars` and `matplotlib` in its `~/.local`, and a `PYTHONPATH` with a decoy `plotnine`, with the command above and with a careless one (no `--cleanenv`, no `--containall`). In every run the libraries came from the image, in the versions of the lock file, and no decoy was loaded; the demo recipe opened, an audit step was added, the session was written in the bound folder of the computer, and the export held a rendered `report.html` (`assets/scripts/smoke_release_apptainer.py`, run by the release workflow). The same image was also run with Podman with a read-only file system (`assets/scripts/smoke_release_image.py --read-only`). What this does **not** prove: the conversion from the published image (`docker://...`) before an image is published, other Apptainer versions, a cluster file system, or the rules of a company. If the start text does not say `127.0.0.1`, stop and add `--host 127.0.0.1` as above.
 
 # 7. Everything the app writes
 
@@ -139,7 +150,7 @@ So that you know what to keep, back up or remove. Nothing else is written, and n
 | `recipes/` | the demo recipe files that are **missing** are added; a file that exists is never changed | at every start |
 | `/tmp/sparmvet-home/matplotlib` | the plotting library's font cache | the first time a plot is drawn |
 
-Exports you download with the browser go where your browser puts downloads. The start of the app also writes a small test file in `my_data` and removes it at once, to check that it may write there. The app writes no log of its own outside this: what it says while it runs is in the window (with `podman run -d` or `docker run -d`, read it with `podman logs sparmvet`).
+The report of an export is rendered by the Quarto in the image: HTML (the default) and Word work; **PDF does not**, because it needs a TeX program that is not in the image (the export then says so and holds `report.qmd`, which you can render on a computer that has TeX: `quarto render report.qmd --to pdf`). Exports you download with the browser go where your browser puts downloads. The start of the app also writes a small test file in `my_data` and removes it at once, to check that it may write there. The app writes no log of its own outside this: what it says while it runs is in the window (with `podman run -d` or `docker run -d`, read it with `podman logs sparmvet`).
 
 # 8. Your own settings, the examples, stopping and updating
 
@@ -147,7 +158,7 @@ Exports you download with the browser go where your browser puts downloads. The 
 
 **Stop.** Press Ctrl+C in the window, or run `podman stop sparmvet` (`docker stop sparmvet`) in another one. Start it again with the same command: the sessions in `my_data` are still there.
 
-**Update.** Pull the new image and start again with the same command; your two folders stay as they are: `podman pull ghcr.io/evezeyl/sparmvet-demo:latest` (`docker pull ...`). With Apptainer run the `apptainer pull` line again with `--force` before the file name. A session made with another version of the app or of its libraries is refused with a plain message that says why; sessions made with the same version open as before.
+**Update.** Pull the new image and start again with the same command; your two folders stay as they are: `podman pull ghcr.io/evezeyl/sparmvet-demo:latest` (`docker pull ...`). With Apptainer run the `apptainer build` line again with `--force` before the file name. A session made with another version of the app or of its libraries is refused with a plain message that says why; sessions made with the same version open as before.
 
 **Where the logs are.** In the window while the app runs, and in `my_data/SPARMVET-VIZ_APP/logs`.
 

@@ -1,0 +1,38 @@
+# App features of the portable release (the demo of December 2026): HOME and GALLERY only.
+# Same flags as the developer file that the demo ran with, with BLUEPRINT, the BLUEPRINT agent, the
+# YAML editing of recipes and the Test Lab switched off, and without their sidebars.
+# The release build copies this file to config/app_features/release.yaml.
+ui_label: "SPARMVET-VIZ demo"
+
+flags:
+  interactivity_enabled: true
+  gallery_enabled: true
+  blueprint_enabled: false
+  data_analysis_recipe_edit_enabled: false
+  blueprint_agent_enabled: false
+  test_lab_enabled: false
+  comparison_mode_enabled: true
+  session_management_enabled: true
+  import_helper_enabled: true
+  t3_sandbox_enabled: true
+  export_enabled: true
+  metadata_ingestion_enabled: true
+  data_ingestion_enabled: true
+  show_app_features_badge: true
+
+data_analysis_recipe_selector:
+  visible: true
+
+testing_mode: true
+
+automation:
+  ghost_save:
+    enabled: true
+
+workspaces:
+  home:
+    left_sidebar: !include ../ui/sidebars/home_standard_left.yaml
+    right_sidebar: !include ../ui/sidebars/home_standard_right.yaml
+  gallery:
+    left_sidebar: !include ../ui/sidebars/gallery_focus_left.yaml
+    right_sidebar: !include ../ui/sidebars/gallery_focus_right.yaml

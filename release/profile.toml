@@ -1,0 +1,124 @@
+# What the portable release ships (the single list; assets/scripts/build_portable_release.py reads it).
+# The release is HOME and GALLERY, the configuration of the December 2026 demo, and the recipes.
+# Left out on purpose: BLUEPRINT and Test Lab (not part of the demo), the developer and qa app features,
+# the tests, the documentation sources, the process files (.claude, FOR_EVE, tmpAI), the developer scripts,
+# and every data file that is not public (USER_DIRECTORY, the cgMLST demo data).
+# A path is relative to the root of the repository. A folder is copied whole except what `exclude` names
+# (names or patterns, matched on each file and folder name).
+
+[release]
+folder = "sparmvet-demo"        # the one folder inside the zip
+python = "3.14"                 # the Python of the release; the same as .python-version and requires-python
+
+# The libraries of libs/ that ship (their src folder). test_lab and id_reconciliation are not imported unless the Test Lab is on.
+libs = ["utils", "ingestion", "transformer", "viz_factory", "viz_gallery", "connector", "blueprint_arch"]
+
+[[copy]]
+src = "app"
+dest = "app"
+exclude = ["tests", "__pycache__", "*.pyc", "old_app_entry_legacy.py"]
+
+[[copy]]
+src = "config/ui"
+dest = "config/ui"
+exclude = ["agents", "__pycache__", "blueprint_standard_left.yaml", "blueprint_standard_right.yaml", "testlab_standard_left.yaml", "testlab_standard_right.yaml"]
+
+[[copy]]
+src = "config/palettes.yaml"
+dest = "config/palettes.yaml"
+
+[[copy]]
+src = "config/references"
+dest = "config/references"
+
+[[copy]]
+src = "assets/gallery_data"
+dest = "assets/gallery_data"
+exclude = ["__pycache__"]
+
+# The recipes HOME offers (the list is in sparmvet_settings.yaml): each recipe file, its folder of included files,
+# and its example-data file. The cgMLST recipe is not shipped: its data is not public (see build_plan.md).
+[[copy]]
+src = "testing/recipes/1_test_data_ST22_dummy.yaml"
+dest = "recipes/1_test_data_ST22_dummy.yaml"
+[[copy]]
+src = "testing/recipes/1_test_data_ST22_dummy.data.yaml"
+dest = "recipes/1_test_data_ST22_dummy.data.yaml"
+[[copy]]
+src = "testing/recipes/1_test_data_ST22_dummy"
+dest = "recipes/1_test_data_ST22_dummy"
+[[copy]]
+src = "testing/recipes/figshare_integration.yaml"
+dest = "recipes/figshare_integration.yaml"
+[[copy]]
+src = "testing/recipes/figshare_integration.data.yaml"
+dest = "recipes/figshare_integration.data.yaml"
+[[copy]]
+src = "testing/recipes/figshare_integration"
+dest = "recipes/figshare_integration"
+
+# The example data those recipes list (public: made for the tests of the project).
+[[copy]]
+src = "testing/data/1_test_data_ST22_dummy"
+dest = "example_data/1_test_data_ST22_dummy"
+[[copy]]
+src = "libs/transformer/tests/data/fg_phenotypes.tsv"
+dest = "example_data/figshare/fg_phenotypes.tsv"
+[[copy]]
+src = "libs/transformer/tests/data/fg_genotypes.tsv"
+dest = "example_data/figshare/fg_genotypes.tsv"
+[[copy]]
+src = "libs/transformer/tests/data/fg_metadata.tsv"
+dest = "example_data/figshare/fg_metadata.tsv"
+
+# The example-data files give paths from the root of the checkout; in the release the data is in example_data/.
+[[rewrite]]
+files = "recipes/*.data.yaml"
+replace = [
+    ["./testing/data/1_test_data_ST22_dummy/", "./example_data/1_test_data_ST22_dummy/"],
+    ["./libs/transformer/tests/data/", "./example_data/figshare/"],
+]
+
+# Files of the release that come from release/ (the file name in release/, the place in the release, only for a flavour or both).
+[[file]]
+src = "release/launch.py"
+dest = "launch.py"
+[[file]]
+src = "release/sparmvet_settings.yaml"
+dest = "sparmvet_settings.yaml"
+[[file]]
+src = "release/app_features_release.yaml"
+dest = "config/app_features/release.yaml"
+[[file]]
+src = "docs/deployment/_tester_guide.md"
+dest = "README.txt"
+[[file]]
+src = "pyproject.toml"
+dest = "pyproject.toml"
+[[file]]
+src = "LICENSE"
+dest = "LICENSE"
+[[file]]
+src = "release/start.bat"
+dest = "start.bat"
+flavour = "full"
+[[file]]
+src = "release/start.sh"
+dest = "start.sh"
+flavour = "full"
+[[file]]
+src = "release/start-uv.bat"
+dest = "start-uv.bat"
+flavour = "source"
+[[file]]
+src = "release/start-uv.sh"
+dest = "start-uv.sh"
+flavour = "source"
+[[file]]
+src = "uv.lock"
+dest = "uv.lock"
+flavour = "source"
+[[file]]
+src = ".python-version"
+dest = ".python-version"
+flavour = "source"

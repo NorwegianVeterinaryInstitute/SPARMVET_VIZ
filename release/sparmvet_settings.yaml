@@ -1,0 +1,26 @@
+# SPARMVET-VIZ settings (the deployment file of this folder). Most people never need to change it.
+#
+# By default everything the app stores (your sessions, uploaded data, logs and exports) is kept in the
+# folder "my_data" next to this file, and your recipes are in the folder "recipes".
+#
+# To keep your files somewhere else, replace the value of user_data (and, if you want, of
+# data_analysis_recipes) by the full path of a folder that exists and that you can write in, then start
+# the app again. Write the path with forward slashes, in quotes. Examples:
+#   user_data: "D:/my SPARMVET files/"          (Windows)
+#   user_data: "/home/you/sparmvet_files/"      (Linux)
+#   user_data: "~/sparmvet_files/"              (a folder in your home folder)
+# Move the old "my_data" folder to the new place first if you want to keep your earlier work.
+deployment_type: filesystem
+default_app_features: "release"
+
+# The recipes the app offers.
+listed_data_analysis_recipes:
+  - 1_test_data_ST22_dummy
+  - figshare_integration
+
+locations:
+  user_data: "my_data/"
+  data_analysis_recipes: "recipes/"
+  # Fixed parts of this release: leave them as they are.
+  raw_data: "example_data/"
+  gallery: "assets/gallery_data/"

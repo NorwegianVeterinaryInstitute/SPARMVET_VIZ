@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Build the portable release of SPARMVET-VIZ: a zip that a person unzips and starts, with no installation and no admin rights.
+
+Two flavours (both are built from the one list in release/profile.toml):
+  full    the app, its own Python and all libraries (python/ with the libraries in it): double-click start.bat (start.sh on Linux).
+          Needs no internet on the user's computer.
+  source  the app and the lock file only (small): the user installs uv, then start-uv.bat (start-uv.sh) lets uv fetch the
+          same Python and the same libraries from uv.lock. Needs internet the first time.
+
+The libraries come from uv.lock (the same versions in both flavours). The Python is a python-build-standalone build that `uv`
+lists for the platform; a Windows zip can be built on Linux and the other way round, but only a build on the platform itself
+can pre-compile the libraries and run its smoke test.
+
+Needs: `uv` on the PATH, the repository checkout, and (full flavour) internet for the Python and the wheels.
+Example: ./.venv/bin/python assets/scripts/build_portable_release.py --platform linux --flavour full --out tmpAI/release_out
+Nothing in the repository is changed; the output goes to --out (default: dist/release, git-ignored).
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import os
+import platform as host_platform
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tomllib
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Dict, Iterable, List, Optional, Tuple
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_PROFILE = ROOT / "release" / "profile.toml"
+PLATFORMS = ("windows", "linux")
+FLAVOURS = ("full", "source")
+# the platform names uv uses for the wheels of each target
+WHEEL_PLATFORM = {"windows": "x86_64-pc-windows-msvc", "linux": "x86_64-manylinux_2_28"}
+ZIP_EPOCH = (2026, 1, 1, 0, 0, 0)       # a fixed time stamp: the same files give the same zip bytes
+
+
+class BuildError(Exception):
+    """A plain-words reason the build stopped."""
+
+
+def host() -> str:
+    """The platform this script runs on: `windows` or `linux` (others are not built)."""
+    name = host_platform.system().lower()
+    if name not in PLATFORMS:
+        raise BuildError(f"This machine is '{name}'; the release is built for windows and linux only.")
+    return name
+
+
+def load_profile(path: Path = DEFAULT_PROFILE) -> dict:
+    with open(path, "rb") as handle:
+        return tomllib.load(handle)
+
+
+def _excluded(name: str, patterns: Iterable[str]) -> bool:
+    return any(fnmatch.fnmatch(name, pattern) for pattern in patterns)
+
+
+def copy_entry(src: Path, dest: Path, exclude: Iterable[str] = ()) -> List[Path]:
+    """Copy a file or a folder (without what `exclude` names); return the files written. A missing source is an error, never skipped."""
+    if not src.exists():
+        raise BuildError(f"The release profile lists {src}, which is not there.")
+    written: List[Path] = []
+    if src.is_file():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
+        return [dest]
+    for current, folders, files in os.walk(src):
+        folders[:] = sorted(f for f in folders if not _excluded(f, exclude))
+        for name in sorted(files):
+            if _excluded(name, exclude):
+                continue
+            target = dest / Path(current).relative_to(src) / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(Path(current) / name, target)
+            written.append(target)
+    return written
+
+
+def apply_rewrites(stage: Path, rewrites: Iterable[dict]) -> List[Tuple[Path, int]]:
+    """Replace the listed texts in the listed files of the stage (UTF-8). A rule that changes nothing is an error: the profile and the files would disagree."""
+    done: List[Tuple[Path, int]] = []
+    for rule in rewrites:
+        matches = sorted(stage.glob(rule["files"]))
+        if not matches:
+            raise BuildError(f"The rewrite rule for '{rule['files']}' matches no file in the release.")
+        for file in matches:
+            text = file.read_text(encoding="utf-8")
+            count = 0
+            for old, new in rule["replace"]:
+                count += text.count(old)
+                text = text.replace(old, new)
+            file.write_text(text, encoding="utf-8", newline="\n")
+            done.append((file, count))
+        if sum(c for f, c in done if f in matches) == 0:
+            raise BuildError(f"The rewrite rule for '{rule['files']}' changed nothing: its texts are not in the files.")
+    return done
+
+
+def stage_files(profile: dict, flavour: str, stage: Path, root: Path = ROOT) -> List[Path]:
+    """Lay out the files of the release (without Python and libraries) in `stage`, as the profile says."""
+    written: List[Path] = []
+    for lib in profile["release"]["libs"]:
+        written += copy_entry(root / "libs" / lib / "src", stage / "libs" / lib / "src", ["__pycache__", "*.pyc"])
+    for item in profile.get("copy", []):
+        written += copy_entry(root / item["src"], stage / item["dest"], item.get("exclude", []))
+    for item in profile.get("file", []):
+        if item.get("flavour", flavour) == flavour:
+            written += copy_entry(root / item["src"], stage / item["dest"])
+    apply_rewrites(stage, profile.get("rewrite", []))
+    for bat in stage.glob("*.bat"):                      # Windows batch files are written with Windows line ends
+        bat.write_bytes(bat.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    for script in stage.glob("*.sh"):
+        script.chmod(script.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return written
+
+
+def prepare_docs(mode: str, site: Optional[Path], root: Path = ROOT) -> Optional[Path]:
+    """The rendered documentation (HTML) to ship in docs/_site, where the app looks for it (app/src/main.py), or None.
+
+    Quarto is only needed here, to render; the tester's computer never needs it. mode: `render` runs `quarto render docs --no-execute`
+    into docs/_site; `reuse` ships the docs/_site that is already there; `none` ships no documentation (the "Full Documentation" link is then absent).
+    `site` is a folder with an already rendered site (for example from CI) and wins over `mode`."""
+    if site is not None:
+        if not (site / "index.html").is_file():
+            raise BuildError(f"{site} holds no rendered documentation (no index.html).")
+        return site
+    if mode == "none":
+        return None
+    rendered = root / "docs" / "_site"
+    if mode == "render":
+        quarto = shutil.which("quarto")
+        if quarto is None:
+            raise BuildError("Quarto is not on the PATH, so the documentation cannot be rendered. Install Quarto, or use --docs reuse (a site already rendered), --docs-site DIR, or --docs none.")
+        subprocess.run([quarto, "render", "docs", "--no-execute"], cwd=root, check=True, capture_output=True)
+    if not (rendered / "index.html").is_file():
+        raise BuildError("docs/_site holds no rendered documentation. Run `quarto render docs --no-execute`, or use --docs render.")
+    return rendered
+
+
+def uv_run(args: List[str], **kwargs) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(["uv", *args], check=True, text=True, **kwargs)
+    except FileNotFoundError as error:
+        raise BuildError("`uv` is not on the PATH. Install it (https://docs.astral.sh/uv/) and run again.") from error
+    except subprocess.CalledProcessError as error:
+        raise BuildError(f"`uv {' '.join(args[:3])} ...` failed (exit {error.returncode}).") from error
+
+
+def pick_python_url(listing: List[dict], minor: str, target: str) -> Tuple[str, str]:
+    """(version, url) of the newest standalone CPython `minor` (for example "3.14") for `target` in the output of `uv python list --output-format json`."""
+    candidates = []
+    for entry in listing:
+        version = entry.get("version", "")
+        if (entry.get("implementation") == "cpython" and entry.get("variant") == "default" and entry.get("os") == target
+                and entry.get("arch") == "x86_64" and entry.get("libc") in ("gnu", "none", None) and entry.get("url")
+                and ".".join(version.split(".")[:2]) == minor and version.replace(".", "").isdigit()):
+            candidates.append((tuple(int(p) for p in version.split(".")), version, entry["url"]))
+    if not candidates:
+        raise BuildError(f"uv knows no standalone CPython {minor} for {target} (x86_64). Run `uv self update` and try again.")
+    _, version, url = max(candidates)
+    return version, url
+
+
+def fetch_python(minor: str, target: str, dest: Path, cache: Path) -> str:
+    """Download the standalone Python for `target` and unpack it as `dest` (so that dest/python.exe or dest/bin/python3 exists). Returns its version."""
+    listing = json.loads(uv_run(["python", "list", "--all-platforms", "--only-downloads", "--output-format", "json"], capture_output=True).stdout)
+    version, url = pick_python_url(listing, minor, target)
+    cache.mkdir(parents=True, exist_ok=True)
+    archive = cache / url.rsplit("/", 1)[-1].replace("%2B", "+")
+    if not archive.exists():
+        print(f"downloading Python {version} for {target}: {url}")
+        request = urllib.request.Request(url, headers={"User-Agent": "sparmvet-viz-release-build"})      # the server refuses the default Python agent
+        with urllib.request.urlopen(request, timeout=300) as response, open(archive.with_suffix(".part"), "wb") as handle:     # noqa: S310 - https URL from uv's own list
+            shutil.copyfileobj(response, handle)
+        archive.with_suffix(".part").replace(archive)
+    unpack = dest.parent / "_python_unpack"
+    shutil.rmtree(unpack, ignore_errors=True)
+    with tarfile.open(archive) as tar:
+        tar.extractall(unpack, filter="data")
+    shutil.move(str(unpack / "python"), str(dest))
+    shutil.rmtree(unpack, ignore_errors=True)
+    return version
+
+
+def site_packages_of(python_dir: Path, target: str) -> Path:
+    if target == "windows":
+        return python_dir / "Lib" / "site-packages"
+    found = sorted((python_dir / "lib").glob("python3.*/site-packages"))
+    if not found:
+        raise BuildError(f"No site-packages folder in {python_dir}.")
+    return found[0]
+
+
+def install_libraries(stage_python: Path, target: str, minor: str, root: Path = ROOT) -> int:
+    """Install the locked libraries (uv.lock) into the Python's own site-packages, as wheels built for `target`. Returns how many packages."""
+    requirements = stage_python.parent / "_requirements.txt"
+    uv_run(["export", "--frozen", "--no-dev", "--no-hashes", "--no-emit-project", "--project", str(root), "-o", str(requirements)], capture_output=True)
+    site = site_packages_of(stage_python, target)
+    site.mkdir(parents=True, exist_ok=True)
+    uv_run(["pip", "install", "--python-platform", WHEEL_PLATFORM[target], "--python-version", minor, "--only-binary", ":all:",
+            "--target", str(site), "-r", str(requirements), "--link-mode", "copy", "--no-cache"], capture_output=True)
+    count = sum(1 for line in requirements.read_text(encoding="utf-8").splitlines() if line and not line.startswith(("#", " ")))
+    requirements.unlink()
+    return count
+
+
+def precompile(stage_python: Path, target: str) -> None:
+    """Pre-compile the libraries with the release's own Python so that the first start is fast; only possible on the platform itself. The hash check keeps them valid after unzipping."""
+    exe = stage_python / ("python.exe" if target == "windows" else "bin/python3")
+    subprocess.run([str(exe), "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "checked-hash", str(site_packages_of(stage_python, target))], check=False)
+
+
+def make_zip(stage: Path, folder: str, zip_path: Path) -> int:
+    """Zip `stage` under the folder name `folder`; keeps the execute bit of the Linux scripts and programs. Returns the size in bytes."""
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        for current, folders, files in os.walk(stage):
+            folders.sort()
+            for name in sorted(files):
+                path = Path(current) / name
+                info = zipfile.ZipInfo(f"{folder}/{path.relative_to(stage).as_posix()}", ZIP_EPOCH)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = (stat.S_IMODE(path.stat().st_mode) | stat.S_IFREG) << 16
+                archive.writestr(info, path.read_bytes())
+    return zip_path.stat().st_size
+
+
+def write_version_file(stage: Path, **fields: str) -> None:
+    (stage / "VERSION.txt").write_text("".join(f"{key}: {value}\n" for key, value in fields.items()), encoding="utf-8")
+
+
+def git_short(root: Path = ROOT) -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True, check=True).stdout.strip() or "nogit"
+    except (OSError, subprocess.CalledProcessError):
+        return "nogit"
+
+
+def app_version(root: Path = ROOT) -> str:
+    with open(root / "pyproject.toml", "rb") as handle:
+        return str(tomllib.load(handle)["project"]["version"])
+
+
+def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--platform", choices=PLATFORMS, default=None, help="the system the zip is for (default: this one)")
+    parser.add_argument("--flavour", choices=FLAVOURS, default="full", help="full = with Python and libraries; source = for the uv way (default: %(default)s)")
+    parser.add_argument("--profile", type=Path, default=DEFAULT_PROFILE, help="the list of what ships (default: %(default)s)")
+    parser.add_argument("--out", type=Path, default=ROOT / "dist" / "release", help="where the zip and the work folder go (default: %(default)s)")
+    parser.add_argument("--docs", choices=("render", "reuse", "none"), default="render", help="documentation: render it with Quarto, reuse docs/_site as it is, or ship none (default: %(default)s)")
+    parser.add_argument("--docs-site", type=Path, default=None, help="a folder with an already rendered documentation site to ship (wins over --docs)")
+    parser.add_argument("--no-precompile", action="store_true", help="do not pre-compile the libraries (a build on another platform cannot)")
+    parser.add_argument("--keep-stage", action="store_true", help="keep the work folder (the unzipped release) next to the zip")
+    return parser.parse_args(list(argv) if argv is not None else None)
+
+
+def build(args: argparse.Namespace) -> Path:
+    target = args.platform or host()
+    profile = load_profile(args.profile)
+    minor = profile["release"]["python"]
+    folder = profile["release"]["folder"]
+    version = f"{app_version()}-{git_short()}"
+    name = f"{folder}-{version}-{target}" if args.flavour == "full" else f"{folder}-{version}-source"
+    work = args.out / f"_work_{name}"
+    stage = work / folder
+    shutil.rmtree(work, ignore_errors=True)
+    stage.mkdir(parents=True)
+    stage_files(profile, args.flavour, stage)
+    docs_site = prepare_docs(args.docs, args.docs_site)
+    if docs_site is not None:
+        copy_entry(docs_site, stage / "docs" / "_site")
+    else:
+        print("WARNING: no documentation in this release (the 'Full Documentation' link will be absent).")
+    python_version = "from uv.lock (uv fetches it)"
+    if args.flavour == "full":
+        python_version = fetch_python(minor, target, stage / "python", args.out / "_downloads")
+        count = install_libraries(stage / "python", target, minor)
+        print(f"installed {count} locked packages for {target}")
+        if not args.no_precompile and target == host():
+            precompile(stage / "python", target)
+    write_version_file(stage, release=name, app_version=app_version(), git_commit=git_short(), python=python_version, platform=target if args.flavour == "full" else "windows and linux (uv)")
+    zip_path = args.out / f"{name}.zip"
+    size = make_zip(stage, folder, zip_path)
+    print(f"built {zip_path}  ({size / 1024 / 1024:.1f} MB)")
+    if not args.keep_stage:
+        shutil.rmtree(work, ignore_errors=True)
+    return zip_path
+
+
+def main(argv: Optional[Iterable[str]] = None) -> int:
+    try:
+        build(parse_args(argv))
+    except BuildError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

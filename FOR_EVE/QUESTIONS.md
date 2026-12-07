@@ -17,8 +17,10 @@ Items that block a branch, a slice, or work planned now. Each item says what it 
 Release and container (2026-12-07). They block the release branch task/container-isolation and the direct-run tests. Details: tmpAI/reports/deploy_simple/container_isolation.md and container_paths_survey.md. Recommendation first; until you answer nothing of it is built.
 
 **78. PDF of the export report.** HTML and Word render in every build; PDF needs LaTeX, which no build ships, so choosing PDF fails today. (a) Hide the PDF choice when LaTeX is missing, documented; 0 MB. (b) Ship TinyTeX in every build: a few hundred MB per system. (c) Render PDF with Typst, already inside Quarto: 0 MB, but the report's layout filter (long hashes and paths wrapped, page width) is rewritten and the PDF looks somewhat different. Recommendation: (c), with (a) as the safety net until (c) is done.
+Answered 2026-12-07: (b), LaTeX (TinyTeX) in every build (D-1091).
 
 **79. Quarto in the uv way.** (a) As built: on first start the app downloads its system's Quarto (about 125 MB) from the official release, checked against the recorded checksum; without internet the app starts and says the report cannot render yet. (b) Ship both systems' Quarto in the uv zip: no download, but 7 MB becomes about 260 MB. Recommendation: (a), because the uv way downloads its Python libraries at first start anyway; people without internet use the full zip.
+Answered 2026-12-07: (a); the guide says the uv way needs the internet, otherwise choose the zip (D-1093).
 
 **80. Exports also written to a server folder?** Today an export is a browser download only; on a server or Galaxy only what the tool writes to its outputs folder is kept. (a) Download only. (b) Also write every export to an exports folder automatically when one is set (settings or environment variable); the download stays. (c) A separate "save on the server" button. Recommendation: (b).
 
@@ -212,7 +214,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: 78 to 84.
+2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: 80 to 84. Answered: 78, 79.
 2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
 
 Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.

@@ -2,7 +2,7 @@ SPARMVET-VIZ runs on your own computer. Nothing is installed and you need no adm
 
 You can start it in three ways. Use way A unless you have a reason not to; way C is for people who already work with containers.
 
-**Which way needs the internet.** Way A (the full zip) holds everything the app needs, Python, the libraries, the report maker (Quarto) and LaTeX for the PDF report, and **works with no internet**, also the first time. Way B (uv) is small because it downloads those parts: it needs the **internet when you install uv and again at the first start** (Python, the libraries, Quarto and LaTeX: a few hundred MB, checked against fixed hashes), and no internet from the second start on. **Without internet, choose way A.** Way C needs the internet only to get the image once.
+**Which way needs the internet.** Way A (the full zip) holds everything the app needs, Python, the libraries, the report maker (Quarto) and LaTeX for the PDF report (the PDF also needs Chrome or Edge on your computer for its lineage diagram, until that is decided), and **works with no internet**, also the first time. Way B (uv) is small because it downloads those parts: it needs the **internet when you install uv and again at the first start** (Python, the libraries, Quarto and LaTeX: a few hundred MB, checked against fixed hashes), and no internet from the second start on. **Without internet, choose way A.** Way C needs the internet only to get the image once.
 
 ## Way A: the zip with everything in it (no internet needed)
 

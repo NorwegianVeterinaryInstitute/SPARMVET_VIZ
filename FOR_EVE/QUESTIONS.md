@@ -68,8 +68,10 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
 4. Open question with it: should the GitHub workflow still publish to ghcr.io on a release tag (it needs no setup), or should publishing be by hand only? Until you answer, nothing is published by the workflow (no release tag is pushed).
 
 **76. Confirm the reading of D-1088.** Added 2026-12-07. Your answer was "Nothing public its ok" about the ST22 demo data. The coordinator read it as: the ST22 dummy data holds nothing that may not be public, so it ships in the release. Is that right?
+Answered 2026-12-07: yes (D-1088 confirmed).
 
 **77. May issue #90 (the out-of-date Dockerfile) be closed?** Added 2026-12-07. The container work merged into dev on 2026-12-07 (ade24af0) replaced that Dockerfile and its build.
+Answered 2026-12-07: close it when all the release tests pass and the deployment is proven (D-1089).
 
 ## Deferred after 2 - DEMO
 
@@ -196,7 +198,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: 76, 77; to do: 75.
+2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
 
 Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.
 

@@ -218,6 +218,8 @@ def test_the_image_smoke_runs_the_isolation_run_with_mounted_decoys_before_the_r
     assert "export=True" in text and "check_process_maps" in text
     options = smoke_image.hostile_mounts({"folders": [Path("/h/home"), Path("/h/a"), Path("/h/pp")]}, ":Z")
     assert "PYTHONPATH=/hostile/pythonpath" in options and "/h/pp:/hostile/pythonpath:ro,Z" in options and "/h/home/.local:/tmp/sparmvet-home/.local:ro,Z" in options
+    read_only = smoke_image.hostile_mounts({"folders": [Path("/h/home"), Path("/h/a"), Path("/h/pp")]}, "", user_site=False)
+    assert "PYTHONPATH=/hostile/pythonpath" in read_only and not any(".local" in o for o in read_only), "a read-only run keeps the home writable"
 
 
 def test_the_apptainer_smoke_runs_the_guide_command_and_a_careless_one_on_a_hostile_home():

@@ -76,12 +76,14 @@ def run_container(engine: str, image: str, port: int, mounts: List[str], env: Op
 IMAGE_HOME = "/tmp/sparmvet-home"           # HOME in the image (Dockerfile)
 
 
-def hostile_mounts(decoys: dict, label: str) -> List[str]:
-    """What a hostile computer gives the container: a PYTHONPATH (-e) with decoy libraries, and decoy libraries in the user site-packages of the image's home (mounted read-only)."""
+def hostile_mounts(decoys: dict, label: str, user_site: bool = True) -> List[str]:
+    """What a hostile computer gives the container: a PYTHONPATH (-e) with decoy libraries, and decoy libraries in the user site-packages of the image's home (mounted read-only).
+    `user_site=False` leaves the second out: with a read-only file system and a tmpfs /tmp the engine creates the home folder (the mount point's parent) owned by root, and then
+    nothing can write in the home (Quarto's cache); the user site-packages of a home are what the Apptainer smoke test covers."""
     pythonpath, home = decoys["folders"][2], decoys["folders"][0]
     options = "ro,Z" if label else "ro"
-    return ["-v", f"{pythonpath}:/hostile/pythonpath:{options}", "-e", "PYTHONPATH=/hostile/pythonpath",
-            "-v", f"{home / '.local'}:{IMAGE_HOME}/.local:{options}"]
+    mounts = ["-v", f"{pythonpath}:/hostile/pythonpath:{options}", "-e", "PYTHONPATH=/hostile/pythonpath"]
+    return mounts + (["-v", f"{home / '.local'}:{IMAGE_HOME}/.local:{options}"] if user_site else [])
 
 
 def isolation_run(c: "Setup", decoys: dict) -> None:
@@ -317,7 +319,7 @@ class Setup:
         self.decoys: dict = {}                 # made in run(), after the fresh-folder check
 
     def start(self, mounts: List[str], label: str, hostile: bool = False) -> str:
-        return one_run(self.engine, self.image, self.port, mounts, None, label, self.timeout, self.read_only, hostile_mounts(self.decoys, self.label) if hostile else ())
+        return one_run(self.engine, self.image, self.port, mounts, None, label, self.timeout, self.read_only, hostile_mounts(self.decoys, self.label, user_site=not self.read_only) if hostile else ())
 
     def output(self) -> str:
         return logs(self.engine)

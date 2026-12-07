@@ -1409,7 +1409,7 @@ def define_server(input, output, session, *,
         if not _data.usable:
             return ui.div(
                 ui.tags.h5(unusable_heading(_data.other), class_="mb-2"),
-                ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe)), id="home_recipe_waiting_data"),
+                ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe), has_example_data=orchestrator.example_data_file(_open_recipe).is_file()), id="home_recipe_waiting_data"),
                 _held_files_ui(_open_recipe),
                 class_="alert alert-info m-3",
             )

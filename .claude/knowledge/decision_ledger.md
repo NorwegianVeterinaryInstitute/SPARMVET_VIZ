@@ -1231,6 +1231,8 @@ D-1075 | 2026-12-07 | a container image is one more way to deploy the demo app |
 D-1076 | 2026-12-07 | running examples ship inside the release | The running examples (the demo recipes, their configuration and an example CSS) are delivered inside the release, in the zip, the uv way and the container, not as a separate zip. | chat with the coordinator 2026-12-07 (request of her manager) | EVE | DECIDED | - | - | -
 D-1077 | 2026-12-07 | cgMLST demo recipe ships without its data | The cgMLST demo recipe ships without its data. People who need the data get it within the consortium. No substitute data is invented. | chat with the coordinator 2026-12-07 (request of her manager) | EVE | DECIDED | - | - | -
 D-1078 | 2026-12-07 | container carries the same examples as the zip | The container carries the same examples, configuration and Gallery as the zip. | chat with the coordinator 2026-12-07 (request of her manager) | EVE | DECIDED | - | - | -
+D-1079 | 2026-12-07 | container image published on two registries | The container image is published on both Docker Hub (the owner's account) and the GitHub Container Registry. | chat with the coordinator 2026-12-07 | EVE | DECIDED | - | - | -
+D-1080 | 2026-12-07 | container comes with plain instructions | The container comes with plain instructions for rootless use, for converting it to Apptainer, and for launching it on Windows, macOS and Linux. | chat with the coordinator 2026-12-07 | EVE | DECIDED | - | - | -
 
 ## Superseded lines (2026-11-29)
 

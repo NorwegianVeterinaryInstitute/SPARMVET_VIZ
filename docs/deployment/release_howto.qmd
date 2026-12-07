@@ -1,0 +1,97 @@
+---
+title: "How to build and publish the portable release"
+subtitle: "For whoever makes a release: the build script, the GitHub workflow, publishing, and the settings you can change"
+---
+
+```{css, echo=FALSE}
+code:not(.sourceCode) {
+  background-color: #3a2a4d !important;
+  color: #e0cffc !important;
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+```
+
+The testers' side is [Try SPARMVET-VIZ on your own computer](portable_release.qmd). This page is the maker's side. The release is built from one list of what ships, `release/profile.toml`, with one script, `assets/scripts/build_portable_release.py`.
+
+# 1. What a release is
+
+| Flavour | What it holds | Size | For |
+|---|---|---|---|
+| `full` | the app, its own Python (python-build-standalone) with all libraries installed, the documentation | about 350 MB (1.1 GB unzipped) | double-click `start.bat` / `./start.sh`; no internet on the tester's computer. One zip per system (`-windows.zip`, `-linux.zip`) |
+| `source` | the app, the documentation, `uv.lock`, `.python-version` | about 7 MB | the uv way: `start-uv.bat` / `./start-uv.sh`; `uv` fetches Python and the libraries (internet the first time). One zip for both systems |
+
+Both start the app with `launch.py`: it moves into its own folder, finds a free port, prints the address and where the files are, and starts the app on `127.0.0.1` (this computer only) with the settings in `sparmvet_settings.yaml`. Both read the same versions: `uv.lock`.
+
+The release holds HOME and GALLERY, the configuration of the demo (the app features file `release/app_features_release.yaml`, which the build installs as `config/app_features/release.yaml`) and the recipes `1_test_data_ST22_dummy` and `figshare_integration` with their example data. It leaves out BLUEPRINT and Test Lab (their flags are off and their sidebars are not shipped; the code of BLUEPRINT is still inside because the audit uses one of its modules), the developer and qa app features, the tests, the process files, and every non-public data file (the cgMLST demo data is not in the repository, so that recipe is not shipped).
+
+# 2. Build it on your own computer
+
+You need `uv` and Quarto on the PATH, and the internet (for Python, the wheels and, for Quarto, nothing else).
+
+```bash
+# the zip with Python and libraries, for the system you are on
+./.venv/bin/python assets/scripts/build_portable_release.py --flavour full --out dist/release
+# the small zip for the uv way
+./.venv/bin/python assets/scripts/build_portable_release.py --flavour source --docs reuse --out dist/release
+# test what you built, from a fresh folder
+./.venv/bin/python assets/scripts/smoke_portable_release.py --zip dist/release/<the zip> --work tmpAI/smoke
+```
+
+`--help` of each script lists every option. The ones you will use:
+
+| Option | Meaning |
+|---|---|
+| `--platform windows\|linux` | the system the full zip is for (default: this one). A zip built for the other system is not pre-compiled and cannot be tested on this machine |
+| `--flavour full\|source` | which zip (above) |
+| `--docs render\|reuse\|none` | `render` (default) runs `quarto render docs --no-execute`; `reuse` ships the `docs/_site` that is there; `none` ships no documentation |
+| `--docs-site DIR` | ship an already rendered site (for example one made by CI) |
+| `--out DIR` | where the zip goes (default `dist/release`, ignored by git) |
+| `--keep-stage` | keep the unzipped work folder, to look at it |
+
+**The documentation** is rendered at build time and shipped as HTML in `docs/_site`; the app serves that folder at `/docs/` ("Full Documentation" link, `app/src/main.py`), so the documentation works offline in both ways and the tester needs no Quarto. A build with `--docs none` has no such link.
+
+**The smoke test** unzips into a fresh folder, starts the app the way a tester does, requests the page and `/docs/index.html`, opens the demo recipe on its example data in a headless browser (Playwright with Chromium), looks at the Gallery, checks that a session was written inside the unzipped folder, and stops the app.
+
+# 3. The GitHub workflow
+
+`.github/workflows/portable-release.yml` runs on a Windows and a Linux runner. It builds both zips, smoke-tests both from a fresh folder, and keeps the zips as the run's artifacts. It starts by hand (Actions tab, "portable-release", Run workflow) or when a tag `release-...` is pushed; it is not part of every push. The runners are free for a public repository.
+
+It approximates a user without rights (uv and Python in a temporary folder, nothing added to PATH or the registry), but the runner is a clean machine where the user is an administrator. It **cannot** test AppLocker, WDAC, antivirus, SmartScreen or a proxy: that needs a real office PC. Until the workflow has run once on GitHub, the Windows zip is untested; only the Linux build was run on the machine where it was written.
+
+# 4. Publish a release
+
+Nothing is published automatically. When the run is green:
+
+1. Download the artifacts of the run (`sparmvet-demo-Windows`, `sparmvet-demo-Linux`), or build the zips yourself.
+2. Make a GitHub release and attach the zips (the maker of the repository does this):
+
+```bash
+gh release create release-2026-12-demo --title "SPARMVET-VIZ demo, December 2026" \
+  --notes "Download the zip for your system and follow README.txt (it is inside the zip)." \
+  sparmvet-demo-*-windows.zip sparmvet-demo-*-linux.zip sparmvet-demo-*-source.zip
+```
+
+3. Give the testers the link of the release page and [Try SPARMVET-VIZ on your own computer](portable_release.qmd).
+
+A GitHub release file can be up to 2 GB, the zips are well under it.
+
+# 5. Change what the release does
+
+| I want to ... | Change this |
+|---|---|
+| change the default folders (`my_data`, `recipes`) | `release/sparmvet_settings.yaml` (the file the tester can also edit); the paths are relative to the unzipped folder, `~` and full paths are allowed |
+| add or remove a recipe | `release/profile.toml` (a `[[copy]]` for its file, its folder and its data) and `listed_data_analysis_recipes` in `release/sparmvet_settings.yaml`; its example-data file lists its data, and the `[[rewrite]]` rule moves those paths to `example_data/`. `app/tests/test_portable_release.py` fails when a listed file is missing |
+| ship another library of `libs/` | the `libs` list in `release/profile.toml` |
+| change the app features of the release | `release/app_features_release.yaml` |
+| change a library version or the Python | `[tool.uv]` constraints and `requires-python` in `pyproject.toml`, `.python-version`, `python` in `release/profile.toml`, then `uv lock`, test, and build again. A session refuses another polars or plotnine version, so a new version is a decision to test again |
+| change the start text | `release/launch.py` (the banner) and `release/start*.{bat,sh}` |
+
+The app version that sessions record is the one in `pyproject.toml`; two zips with the same version number share it even if the code differs.
+
+# 6. What is not covered
+
+- A company PC with AppLocker, antivirus or a proxy (above).
+- macOS: not built, not tested.
+- The first start of the full zip is slow (about a minute): the libraries are pre-compiled on the platform that builds them, and the app builds all tables of a recipe once when it is opened.
+- The full zip is large because polars, pyarrow, scipy and statsmodels are large; it was not stripped.

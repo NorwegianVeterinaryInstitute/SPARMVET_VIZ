@@ -197,6 +197,9 @@ No setup needed. The app uses `testing/deployments/local.yaml` from the reposito
 **Option B — app features:**
 Place a deployment at `~/.sparmvet/deployment.yaml` pointing at local data directories. The app picks it up automatically without touching the repository files.
 
+**Option C — the portable release (no installation, no admin rights):**
+A zip with its own Python, or a small zip started with `uv`, for people who only want to test the app on their own computer (Windows or Linux). Its deployment file is `sparmvet_settings.yaml` next to the start script: the folders are relative to the unzipped folder and the app keeps everything in it by default. How a tester uses it: [Try SPARMVET-VIZ on your own computer](portable_release.qmd). How it is built and published: [How to build and publish the portable release](release_howto.qmd).
+
 ---
 
 # 4. Running Multiple Pipelines

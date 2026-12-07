@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Build the portable release of SPARMVET-VIZ: a zip that a person unzips and starts, with no installation and no admin rights.
 
-Two flavours (both are built from the one list in release/profile.toml):
-  full    the app, its own Python and all libraries (python/ with the libraries in it): double-click start.bat (start.sh on Linux).
-          Needs no internet on the user's computer.
-  source  the app and the lock file only (small): the user installs uv, then start-uv.bat (start-uv.sh) lets uv fetch the
-          same Python and the same libraries from uv.lock. Needs internet the first time.
+Three flavours (all are built from the one list in release/profile.toml):
+  full       the app, its own Python and all libraries (python/ with the libraries in it): double-click start.bat (start.sh on Linux).
+             Needs no internet on the user's computer.
+  source     the app and the lock file only (small): the user installs uv, then start-uv.bat (start-uv.sh) lets uv fetch the
+             same Python and the same libraries from uv.lock. Needs internet the first time.
+  container  not a zip: a folder that is the build context of the container image (assets/containers/Dockerfile): the same files, the
+             locked libraries as requirements.txt with their hashes, and the Dockerfile. With --image the script then builds the image with
+             podman or docker. The image has the app and the libraries; the Python is the one of the pinned base image.
 
 The libraries come from uv.lock (the same versions in both flavours). The Python is a python-build-standalone build that `uv`
 lists for the platform; a Windows zip can be built on Linux and the other way round, but only a build on the platform itself
@@ -38,7 +41,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PROFILE = ROOT / "release" / "profile.toml"
 PLATFORMS = ("windows", "linux")
-FLAVOURS = ("full", "source")
+FLAVOURS = ("full", "source", "container")
 # the platform names uv uses for the wheels of each target
 WHEEL_PLATFORM = {"windows": "x86_64-pc-windows-msvc", "linux": "x86_64-manylinux_2_28"}
 ZIP_EPOCH = (2026, 1, 1, 0, 0, 0)       # a fixed time stamp: the same files give the same zip bytes
@@ -106,6 +109,14 @@ def apply_rewrites(stage: Path, rewrites: Iterable[dict]) -> List[Tuple[Path, in
     return done
 
 
+def ships_in(item: dict, flavour: str) -> bool:
+    """True when a [[file]] entry of the profile goes into `flavour`: no `flavour` key = every flavour; a name or a list of names = those only."""
+    named = item.get("flavour")
+    if named is None:
+        return True
+    return flavour in ([named] if isinstance(named, str) else named)
+
+
 def stage_files(profile: dict, flavour: str, stage: Path, root: Path = ROOT) -> List[Path]:
     """Lay out the files of the release (without Python and libraries) in `stage`, as the profile says."""
     written: List[Path] = []
@@ -114,7 +125,7 @@ def stage_files(profile: dict, flavour: str, stage: Path, root: Path = ROOT) -> 
     for item in profile.get("copy", []):
         written += copy_entry(root / item["src"], stage / item["dest"], item.get("exclude", []))
     for item in profile.get("file", []):
-        if item.get("flavour", flavour) == flavour:
+        if ships_in(item, flavour):
             written += copy_entry(root / item["src"], stage / item["dest"])
     apply_rewrites(stage, profile.get("rewrite", []))
     for bat in stage.glob("*.bat"):                      # Windows batch files are written with Windows line ends
@@ -244,15 +255,21 @@ def site_packages_of(python_dir: Path, target: str) -> Path:
     return found[0]
 
 
+def export_requirements(dest: Path, root: Path = ROOT) -> int:
+    """Write the locked libraries of uv.lock (with the hash of every wheel, no header: the header would name this machine's folder) to `dest`; returns how many packages.
+    The one place that turns the lock into an install list: the zip and the container image both read what it writes."""
+    uv_run(["export", "--frozen", "--no-dev", "--no-emit-project", "--no-header", "--project", str(root), "-o", str(dest)], capture_output=True)
+    return sum(1 for line in dest.read_text(encoding="utf-8").splitlines() if line and not line.startswith(("#", " ")))
+
+
 def install_libraries(stage_python: Path, target: str, minor: str, root: Path = ROOT) -> int:
     """Install the locked libraries (uv.lock) into the Python's own site-packages, as wheels built for `target`. Every wheel is checked against the hash in uv.lock (--require-hashes): a different file stops the install. Returns how many packages."""
     requirements = stage_python.parent / "_requirements.txt"
-    uv_run(["export", "--frozen", "--no-dev", "--no-emit-project", "--project", str(root), "-o", str(requirements)], capture_output=True)
+    count = export_requirements(requirements, root)
     site = site_packages_of(stage_python, target)
     site.mkdir(parents=True, exist_ok=True)
     uv_run(["pip", "install", "--python-platform", WHEEL_PLATFORM[target], "--python-version", minor, "--only-binary", ":all:", "--require-hashes",
             "--target", str(site), "-r", str(requirements), "--link-mode", "copy", "--no-cache"], capture_output=True)
-    count = sum(1 for line in requirements.read_text(encoding="utf-8").splitlines() if line and not line.startswith(("#", " ")))
     requirements.unlink()
     return count
 
@@ -316,6 +333,30 @@ def app_version(root: Path = ROOT) -> str:
         return str(tomllib.load(handle)["project"]["version"])
 
 
+def find_engine(wanted: Optional[str]) -> str:
+    """The program that builds an image: the one asked for, else podman, else docker; a plain error when none is installed."""
+    for candidate in ([wanted] if wanted else ["podman", "docker"]):
+        if shutil.which(candidate):
+            return candidate
+    raise BuildError(f"{wanted or 'Neither podman nor docker'} is not on the PATH, so the image cannot be built. The folder with the files of the image stays in --out; build it later with `podman build <folder>`.")
+
+
+def build_image(stage: Path, args: argparse.Namespace, version: str, commit: str) -> Path:
+    """The container flavour: the stage is the build context (its Dockerfile comes from the profile). With --image build the image from it; without, keep the folder."""
+    if not args.image:
+        print(f"prepared the build context {stage} (no --image: not built). Build it with: podman build -t sparmvet-demo {stage}")
+        return stage
+    engine = find_engine(args.engine)
+    try:
+        subprocess.run([engine, "build", "-t", args.image, "--build-arg", f"APP_VERSION={version}", "--build-arg", f"GIT_COMMIT={commit}", str(stage)], check=True)
+    except subprocess.CalledProcessError as error:
+        raise BuildError(f"`{engine} build` failed (exit {error.returncode}); read its output above. The build context stays in {stage}.") from error
+    print(f"built the image {args.image} with {engine}")
+    if not args.keep_stage:
+        shutil.rmtree(stage.parent, ignore_errors=True)
+    return stage
+
+
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--platform", choices=PLATFORMS, default=None, help="the system the zip is for (default: this one)")
@@ -326,17 +367,19 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--docs-site", type=Path, default=None, help="a folder with an already rendered documentation site to ship (wins over --docs)")
     parser.add_argument("--no-precompile", action="store_true", help="do not pre-compile the libraries (a build on another platform cannot)")
     parser.add_argument("--keep-stage", action="store_true", help="keep the work folder (the unzipped release) next to the zip")
+    parser.add_argument("--image", default=None, metavar="NAME:TAG", help="container flavour only: build the image with this name and tag (for example sparmvet-demo:0.1.0)")
+    parser.add_argument("--engine", choices=("podman", "docker"), default=None, help="container flavour only: the program that builds the image (default: podman if found, else docker)")
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
 def build(args: argparse.Namespace) -> Path:
-    target = args.platform or host()
+    target = args.platform or ("linux" if args.flavour == "container" else host())
     profile = load_profile(args.profile)
     minor = profile["release"]["python"]
     folder = profile["release"]["folder"]
     commit = git_short()                                  # once: the name of the zip and VERSION.txt must say the same commit
     version = f"{app_version()}-{commit}"
-    name = f"{folder}-{version}-{target}" if args.flavour == "full" else f"{folder}-{version}-source"
+    name = {"full": f"{folder}-{version}-{target}", "source": f"{folder}-{version}-source", "container": f"{folder}-{version}-container"}[args.flavour]
     work = args.out / f"_work_{name}"
     stage = work / folder
     shutil.rmtree(work, ignore_errors=True)
@@ -348,14 +391,20 @@ def build(args: argparse.Namespace) -> Path:
     else:
         print("WARNING: no documentation in this release (the 'Full Documentation' link will be absent).")
     python_version = "from uv.lock (uv fetches it)"
+    if args.flavour == "container":
+        python_version = "the pinned base image of the Dockerfile"
+        print(f"locked packages for the image: {export_requirements(stage / 'requirements.txt')}")
     if args.flavour == "full":
         python_version = fetch_python(minor, target, stage / "python", args.out / "_downloads")
         count = install_libraries(stage / "python", target, minor)
         print(f"installed {count} locked packages for {target}")
         if not args.no_precompile and target == host():
             precompile(stage / "python", target)
-    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=target if args.flavour == "full" else "windows and linux (uv)")
+    platform_text = {"full": target, "source": "windows and linux (uv)", "container": "linux container (x86_64)"}[args.flavour]
+    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text)
     refuse_build_machine_paths(stage)
+    if args.flavour == "container":
+        return build_image(stage, args, app_version(), commit)
     zip_path = args.out / f"{name}.zip"
     size = make_zip(stage, folder, zip_path)
     print(f"built {zip_path}  ({size / 1024 / 1024:.1f} MB)")

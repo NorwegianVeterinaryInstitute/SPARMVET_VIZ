@@ -1,0 +1,21 @@
+# SPARMVET-VIZ settings of the container image (the deployment file the image uses when you mount none).
+# The same demo configuration as sparmvet_settings.yaml of the zip; only the folders differ: inside the container they are
+#   /sparmvet/my_data   everything the app stores (sessions, saves, uploaded data, logs, exports)
+#   /sparmvet/recipes   your recipes (an empty folder is filled with the demo recipes at the start)
+# Mount a folder of your computer on each to keep your files. To change more, mount your own copy of this file at
+# /sparmvet/settings/sparmvet_settings.yaml (or name it with the environment variable SPARMVET_DEPLOYMENT).
+# A relative path is relative to /sparmvet/app (where the app is); prefer full paths.
+deployment_type: filesystem
+default_app_features: "release"
+
+# The recipes the app offers.
+listed_data_analysis_recipes:
+  - 1_test_data_ST22_dummy
+  - figshare_integration
+
+locations:
+  user_data: "/sparmvet/my_data/"
+  data_analysis_recipes: "/sparmvet/recipes/"
+  # Fixed parts of this release: leave them as they are.
+  raw_data: "example_data/"
+  gallery: "assets/gallery_data/"

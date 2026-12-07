@@ -79,19 +79,34 @@ replace = [
     ["./libs/transformer/tests/data/", "./example_data/figshare/"],
 ]
 
-# Files of the release that come from release/ (the file name in release/, the place in the release, only for a flavour or both).
+# Files of the release that come from release/ (the file name in release/, the place in the release; `flavour` = one name or a list of names: full, source, container;
+# no `flavour` = every flavour). The container flavour is the build context of the image (assets/containers/Dockerfile): the same files and its own few ones below.
 [[file]]
 src = "release/launch.py"
 dest = "launch.py"
 [[file]]
 src = "release/sparmvet_settings.yaml"
 dest = "sparmvet_settings.yaml"
+flavour = ["full", "source"]
+[[file]]
+src = "release/container_settings.yaml"
+dest = "sparmvet_settings.yaml"
+flavour = "container"
+[[file]]
+src = "release/container_start.py"
+dest = "container_start.py"
+flavour = "container"
+[[file]]
+src = "assets/containers/Dockerfile"
+dest = "Dockerfile"
+flavour = "container"
 [[file]]
 src = "release/app_features_release.yaml"
 dest = "config/app_features/release.yaml"
 [[file]]
 src = "docs/deployment/_tester_guide.md"
 dest = "README.txt"
+flavour = ["full", "source"]
 [[file]]
 src = "pyproject.toml"
 dest = "pyproject.toml"

@@ -3,6 +3,7 @@
 Run by start.bat / start.sh (the release's own Python) or by start-uv.bat / start-uv.sh (`uv run`). It moves into its own
 folder, puts the app and its libraries on the import path, tells the app which settings file to use, finds a free port,
 prints in plain words where the app is and where the files are, and starts the app on this computer only (127.0.0.1).
+The container image starts it through container_start.py, which calls main() here with --host 0.0.0.0 (the address inside the container) and its own banner.
 
 Run `python launch.py --help` for the options. No option is needed for a normal start.
 """
@@ -13,7 +14,7 @@ import os
 import socket
 import sys
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Callable, Iterable, List, Optional
 
 HERE = Path(__file__).resolve().parent
 HOST = "127.0.0.1"          # this computer only: nobody else on the network can reach the app
@@ -44,16 +45,16 @@ def read_locations(settings_file: Path, root: Path) -> dict:
     return {key: (root / Path(os.path.expanduser(str(value)))).resolve() for key, value in locations.items()}
 
 
-def check_writable(folder: Path) -> Optional[str]:
-    """None when the app can write in `folder` (it is made when missing), else one plain line that says what to do."""
+def check_writable(folder: Path, advice: Optional[str] = None) -> Optional[str]:
+    """None when the app can write in `folder` (it is made when missing), else one plain line that says what to do (`advice` replaces the standard advice: the container has its own)."""
     try:
         folder.mkdir(parents=True, exist_ok=True)
         probe = folder / ".sparmvet_write_test"
         probe.write_text("x", encoding="utf-8")
         probe.unlink()
     except OSError as error:
-        return (f"The app cannot write in {folder} ({error.strerror or error}). Choose another folder: open {SETTINGS_NAME} "
-                "with a text editor, change user_data to a folder you can write in, and start the app again.")
+        return (f"The app cannot write in {folder} ({error.strerror or error}). "
+                + (advice or f"Choose another folder: open {SETTINGS_NAME} with a text editor, change user_data to a folder you can write in, and start the app again."))
     return None
 
 
@@ -76,13 +77,15 @@ def banner(port: int, locations: dict) -> str:
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--settings", default=str(HERE / SETTINGS_NAME), help="the settings (deployment) file; default: %(default)s")
+    parser.add_argument("--host", default=HOST, help="the address to listen on; default: %(default)s (this computer only). 0.0.0.0 is for a container, whose published port the user restricts")
     parser.add_argument("--port", type=int, default=0, help="the port; default: the first free one from %d" % FIRST_PORT)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
     parser.add_argument("--check", action="store_true", help="check the settings and the folders, print the banner, and stop without starting the app")
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
-def main(argv: Optional[Iterable[str]] = None) -> int:
+def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[int, dict], str]] = None) -> int:
+    """Start the app. `banner_text(port, locations)` writes the start text instead of the standard one (the container does)."""
     args = parse_args(argv)
     os.chdir(HERE)                                   # the settings give folders relative to this folder
     entries = [str(p) for p in python_path_entries(HERE)]
@@ -103,11 +106,11 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         print(problem)
         return 2
     port = args.port or free_port()
-    print(banner(port, locations))
+    print((banner_text or banner)(port, locations), flush=True)
     if args.check:
         return 0
     from shiny import run_app
-    run_app("app.src.main:app", host=HOST, port=port, app_dir=str(HERE), launch_browser=not args.no_browser, dev_mode=False, log_level="warning")
+    run_app("app.src.main:app", host=args.host, port=port, app_dir=str(HERE), launch_browser=not args.no_browser, dev_mode=False, log_level="warning")
     return 0
 
 

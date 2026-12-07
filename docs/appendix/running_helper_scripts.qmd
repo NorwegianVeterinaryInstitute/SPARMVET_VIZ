@@ -1,7 +1,7 @@
 # User-Facing Helper Scripts
 # Authority: ADR-031, ADR-032
 
-The `assets/scripts/` directory contains helper scripts for **users and data managers** — people who work with manifests and data but do not maintain the libraries themselves. These scripts help you create, verify, and convert manifests, set up test deployments, and generate demo data.
+The `assets/scripts/` directory contains helper scripts for **users and data managers** — people who work with data analysis recipes and data but do not maintain the libraries themselves. These scripts help you create, verify, and convert data analysis recipes, set up test deployments, and generate demo data.
 
 ::: {.callout-important}
 ### Script Location Policy (ADR-032)
@@ -19,121 +19,80 @@ PYTHON="./.venv/bin/python"
 
 ---
 
-## 1. Normalize Manifest Fields
+## 1. Create a Data analysis recipe
 
-**Script:** `assets/scripts/normalize_manifest_fields.py`
+**Script:** `assets/scripts/create_data_analysis_recipe.py`
 
-Sanitizes YAML manifests to comply with the **ADR-041 Rich Dictionary** standard. Detects and auto-fixes:
-
-- Legacy type names (`utf8` → `categorical`, `string` → `categorical`, `float64` → `numeric`, etc.)
-- Missing Rich Dict keys (`original_name`, `type`, `label`) — fills with safe defaults
-- Empty list fields (`input_fields: []` → `input_fields: {}`)
-- Flat wrangling blocks (`wrangling: [...]` → `wrangling: {tier1: [...]}`)
-- Empty `final_contract` list (`final_contract: []` → `final_contract: {}`)
+Scaffolds a new pipeline data analysis recipe from a directory of TSV files. Inspects column headers and infers a starting Rich Dictionary `input_fields` block. The flags use underscores, not hyphens, and `--primary_key_data` is required — the engine needs at least one primary-key column name to generate PK hints.
 
 ```bash
-# Dry-run a single manifest (inspect only — no files written)
-./.venv/bin/python assets/scripts/normalize_manifest_fields.py \
-    --manifest config/manifests/pipelines/my_pipeline.yaml
-
-# Apply fixes to a single manifest
-./.venv/bin/python assets/scripts/normalize_manifest_fields.py \
-    --manifest config/manifests/pipelines/my_pipeline.yaml --write
-
-# Scan and fix all manifests in a directory (recursive)
-./.venv/bin/python assets/scripts/normalize_manifest_fields.py \
-    --dir config/manifests/ --write
-
-# Skip backup files (default creates a .bak copy before writing)
-./.venv/bin/python assets/scripts/normalize_manifest_fields.py \
-    --manifest my_manifest.yaml --write --no-backup
+PYTHONPATH=. ./.venv/bin/python assets/scripts/create_data_analysis_recipe.py \
+    --data_dir assets/test_data/my_data_analysis_recipe/ \
+    --primary_key_data sample_id \
+    --out_file testing/recipes/my_data_analysis_recipe.yaml
 ```
 
-**Arguments:**
-
-| Argument | Description |
-|---|---|
-| `--manifest FILE` | Single manifest to inspect/normalize (mutually exclusive with `--dir`) |
-| `--dir DIR` | Directory to scan recursively for `*.yaml` files |
-| `--write` | Apply fixes (default: dry-run, no files modified) |
-| `--no-backup` | Skip creating `.yaml.bak` backup before writing |
+**Arguments:** `--data_dir` (a directory of TSV/CSV files) or `--data_files` (explicit file list) —
+one of the two; `--metadata_file` (optional); `--primary_key_data` (**required**, one or more column
+names, checked against each file in turn); `--primary_key_metadata` (optional); `--out_file` (alias
+`--outfile`, optional — defaults to a timestamped file under `assets/template_data_analysis_recipes/`).
 
 ---
 
-## 2. Create a Manifest
+## 2. Create a Figshare / External Dataset Data Analysis Recipe
 
-**Script:** `assets/scripts/create_manifest.py`
+**Script:** `assets/scripts/SF_create_data_analysis_recipe.py`
 
-Scaffolds a new pipeline manifest from a directory of TSV files. Inspects column headers and infers a starting Rich Dictionary `input_fields` block.
+Variant of `create_data_analysis_recipe.py` tailored for Figshare and other external dataset structures. The required flag is `--data` (a file path), not `--data-dir`.
 
 ```bash
-./.venv/bin/python assets/scripts/create_manifest.py \
-    --data-dir assets/test_data/my_project/ \
-    --output config/manifests/pipelines/my_project.yaml
+./.venv/bin/python assets/scripts/SF_create_data_analysis_recipe.py \
+    --data testing/data/figshare.21737288/amr_results.tsv \
+    --output testing/recipes/figshare_amr.yaml
 ```
 
 ---
 
-## 3. Create a Figshare / External Dataset Manifest
-
-**Script:** `assets/scripts/SF_create_manifest.py`
-
-Variant of `create_manifest.py` tailored for Figshare and other external dataset structures.
-
-```bash
-./.venv/bin/python assets/scripts/SF_create_manifest.py \
-    --data-dir assets/test_data/figshare.21737288/ \
-    --output config/manifests/pipelines/figshare_amr.yaml
-```
-
----
-
-## 4. Create a Test Deployment Profile
+## 3. Create a Test Deployment
 
 **Script:** `assets/scripts/create_test_deployment.py`
 
-Generates an **ADR-048 compliant** deployment profile YAML for local testing. The profile is written to `config/connectors/local/`.
+Generates an **ADR-048 compliant** deployment file for local testing. The deployment is written to `testing/deployments/` (singular `deployment`, not `connectors`). Flags use underscores except `--app-features`, and `--deployment_file` (the output filename) and `--description` (written as a comment at the top of the file: a deployment has no name key) are both required alongside `--data_analysis_recipe_id`.
 
 ```bash
 ./.venv/bin/python assets/scripts/create_test_deployment.py \
-    --manifest-id 1_test_data_ST22_dummy \
+    --data_analysis_recipe_id 1_test_data_ST22_dummy \
+    --deployment_file local_test.yaml \
     --description "ST22 AMR local test" \
-    --persona developer
+    --app-features developer
 
 # Custom project root (e.g. for a mounted path)
 ./.venv/bin/python assets/scripts/create_test_deployment.py \
-    --manifest-id my_pipeline \
-    --project-root /mnt/data/sparmvet
+    --data_analysis_recipe_id my_pipeline \
+    --deployment_file custom.yaml \
+    --description "Custom test" \
+    --project_root /mnt/data/sparmvet
 ```
 
-The profile defines `deployment_type`, `locations` (raw data, manifests, curated data, gallery), `default_manifest`, and `default_persona`.
+The deployment defines `deployment_type`, `locations` (raw data, data analysis recipes, curated data, gallery), `default_data_analysis_recipe`, and `default_app_features`.
 
 ---
 
-## 5. Generate Synthetic Demo Data
+## 4. Generate Synthetic Demo Data
 
 **Script:** `assets/scripts/generate_demo_data.py`
 
-Uses `AquaSynthesizer` (`libs/generator_utils`) to produce 30 synthesized samples from the ground-truth ST22 test dataset. Useful for creating realistic demo data without exposing real sequences.
+Writes three synthetic tables (metadata, MLST, ResFinder) in which every id comes from ONE common set of sample ids, so the tables describe the same samples. The values are drawn from the ground-truth ST22 test data. MLST has one row per sample and scheme; ResFinder may have several rows per sample (one per gene). The draws use a written seed: the same command gives the same files, byte for byte.
 
 ```bash
-./.venv/bin/python assets/scripts/generate_demo_data.py
+./.venv/bin/python assets/scripts/generate_demo_data.py --seed 20261117 --out-dir tmp/demo_data_generated
 ```
 
-Output is written to `assets/test_data/demo_high_integrity/`. Verifies join integrity after generation.
+The output folder defaults to `tmp/demo_data_generated`; files that exist are not replaced unless `--overwrite` is given. The script checks that every id is in the common set and that MLST has no repeated sample and scheme, and stops if not. `--help` lists all options.
 
 ---
 
-## 6. Manifest Debugging Scripts
-
-### `debug_apply_manifest_standards.py`
-
-Applies ADR-041 formatting standards to a manifest file — adds missing header blocks and corrects structural issues.
-
-```bash
-./.venv/bin/python assets/scripts/debug_apply_manifest_standards.py \
-    --manifest config/manifests/pipelines/my_pipeline.yaml
-```
+## 5. Data analysis recipe Debugging Scripts
 
 ### `debug_bootstrap_viz_yamls.py`
 
@@ -153,7 +112,7 @@ Audits VizFactory component coverage — cross-references the registry against t
 
 ---
 
-## 7. Figshare Integration Scripts
+## 6. Figshare Integration Scripts
 
 These scripts are for the multi-stage Figshare AMR dataset integration pipeline. Run them in order:
 
@@ -171,11 +130,3 @@ These scripts are for the multi-stage Figshare AMR dataset integration pipeline.
 ```
 
 ---
-
-## 8. Materialize Manifest Plots (Deprecated Shim)
-
-**Script:** `assets/scripts/materialize_manifest_plots.py`
-
-::: {.callout-warning}
-This script is a deprecated compatibility shim. Use `debug_assembler.py` directly for manifest plot materialization. See [Developer CLI Tools](../reference/developer_how_to.qmd).
-:::

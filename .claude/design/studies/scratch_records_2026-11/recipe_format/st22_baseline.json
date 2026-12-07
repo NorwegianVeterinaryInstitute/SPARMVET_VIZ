@@ -1,0 +1,609 @@
+{
+ "schemas": {
+  "Summary": {
+   "rows": 623,
+   "cols": 4,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "ST",
+    "category",
+    "value"
+   ],
+   "hash": "7ffaace21dd826f5"
+  },
+  "Summary_quality": {
+   "rows": 42,
+   "cols": 13,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "quality_module",
+    "taxon",
+    "genotype",
+    "phenotype",
+    "cge_phenotype",
+    "plasmid",
+    "Scheme",
+    "ST",
+    "genome_length",
+    "N50",
+    "contigs_sup300bp",
+    "Quality Module Feedback"
+   ],
+   "hash": "632b6e628c46db41"
+  },
+  "Quality_metrics": {
+   "rows": 42,
+   "cols": 13,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "quality_module",
+    "quality_feedback",
+    "total_reads_after",
+    "ratio_reads_after",
+    "bracken_main_taxon",
+    "proportion_of_main_taxon",
+    "reads_gc_content",
+    "n50",
+    "total_length",
+    "largest_contig",
+    "num_contigs_500bp",
+    "num_contigs_0bp"
+   ],
+   "hash": "55b8007f7d8f5cee"
+  },
+  "Detailed_summary": {
+   "rows": 91,
+   "cols": 13,
+   "samples": 36,
+   "columns": [
+    "sample_id",
+    "data",
+    "data_type",
+    "predicted_phenotype",
+    "cge_predicted_phenotype",
+    "identity",
+    "overlap",
+    "hsp_lengthtotal_length",
+    "contig",
+    "start",
+    "end",
+    "accession",
+    "length_ratio"
+   ],
+   "hash": "867e706ad111f01e"
+  },
+  "FastP": {
+   "rows": 42,
+   "cols": 14,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "total_reads",
+    "total_bases",
+    "q20_rate",
+    "q30_rate",
+    "gc_content",
+    "duplication_rate",
+    "passed_filter_reads",
+    "low_quality_reads",
+    "total_reads_after",
+    "total_bases_after",
+    "q30_rate_after",
+    "gc_content_after",
+    "ratio_reads_after"
+   ],
+   "hash": "9adca700ff64fc04"
+  },
+  "Quast": {
+   "rows": 42,
+   "cols": 23,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "n50",
+    "total_length",
+    "largest_contig",
+    "num_contigs_500bp",
+    "GC_percent",
+    "Assembly",
+    "Avg._coverage_depth",
+    "Coverage_>=_1x",
+    "L50",
+    "L90",
+    "Mapped",
+    "N's_per_100_kbp",
+    "N90",
+    "Properly_paired",
+    "Total_length_>=_0_bp",
+    "Total_length_>=_1000_bp",
+    "auN",
+    "left",
+    "num_contigs_0bp",
+    "num_contigs_1000bp",
+    "right",
+    "total_reads"
+   ],
+   "hash": "fe64f27b0ecf7a24"
+  },
+  "Bracken": {
+   "rows": 42,
+   "cols": 16,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "taxon_1",
+    "count_1",
+    "proportion_1",
+    "taxon_2",
+    "count_2",
+    "proportion_2",
+    "taxon_3",
+    "count_3",
+    "proportion_3",
+    "taxon_4",
+    "count_4",
+    "proportion_4",
+    "taxon_5",
+    "count_5",
+    "proportion_5"
+   ],
+   "hash": "2c83a0b3d3ae9a99"
+  },
+  "ResFinder": {
+   "rows": 70,
+   "cols": 14,
+   "samples": 38,
+   "columns": [
+    "sample_id",
+    "gene",
+    "predicted_phenotype",
+    "CGE Predicted Phenotype",
+    "identity",
+    "overlap",
+    "HSP Length/Total Length",
+    "Contig",
+    "Start",
+    "End",
+    "Accession",
+    "Sequence",
+    "CGE Notes",
+    "status"
+   ],
+   "hash": "2d55b186495dcac5"
+  },
+  "MLST": {
+   "rows": 42,
+   "cols": 3,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "scheme",
+    "sequence_type"
+   ],
+   "hash": "7bc2989e1c0e151f"
+  },
+  "VirulenceFinder": {
+   "rows": 984,
+   "cols": 4,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "serotype",
+    "VF_gene",
+    "VF_protein"
+   ],
+   "hash": "ef0ae47519bf3a3b"
+  },
+  "APEC_STEC_virulence_genes": {
+   "rows": 11,
+   "cols": 4,
+   "samples": null,
+   "columns": [
+    "Gene_name",
+    "Location",
+    "Name_plasmid",
+    "VirulenceFinder"
+   ],
+   "hash": "fb75461d11884c93"
+  },
+  "metadata_schema": {
+   "rows": 42,
+   "cols": 4,
+   "samples": 42,
+   "columns": [
+    "sample_id",
+    "source",
+    "year",
+    "country"
+   ],
+   "hash": "292acab5bcf1d455"
+  }
+ },
+ "collections": {
+  "FastP_with_metadata": {
+   "t1_rows": 42,
+   "t1_cols": 17,
+   "t1_samples": 42,
+   "t1_hash": "02608315d1788d27",
+   "t2_rows": 42,
+   "t2_cols": 17,
+   "t2_samples": 42,
+   "t2_hash": "02608315d1788d27",
+   "t2_columns": [
+    "sample_id",
+    "total_reads",
+    "total_bases",
+    "q20_rate",
+    "q30_rate",
+    "gc_content",
+    "duplication_rate",
+    "passed_filter_reads",
+    "low_quality_reads",
+    "total_reads_after",
+    "total_bases_after",
+    "q30_rate_after",
+    "gc_content_after",
+    "ratio_reads_after",
+    "source",
+    "year",
+    "country"
+   ]
+  },
+  "Quast_with_metadata": {
+   "t1_rows": 126,
+   "t1_cols": 5,
+   "t1_samples": 42,
+   "t1_hash": "93f7a97c9f4ad62d",
+   "t2_rows": 126,
+   "t2_cols": 5,
+   "t2_samples": 42,
+   "t2_hash": "93f7a97c9f4ad62d",
+   "t2_columns": [
+    "sample_id",
+    "source",
+    "country",
+    "metric",
+    "value"
+   ]
+  },
+  "Bracken_with_metadata": {
+   "t1_rows": 42,
+   "t1_cols": 19,
+   "t1_samples": 42,
+   "t1_hash": "ab6465927ab3161b",
+   "t2_rows": 42,
+   "t2_cols": 19,
+   "t2_samples": 42,
+   "t2_hash": "ab6465927ab3161b",
+   "t2_columns": [
+    "sample_id",
+    "taxon_1",
+    "count_1",
+    "proportion_1",
+    "taxon_2",
+    "count_2",
+    "proportion_2",
+    "taxon_3",
+    "count_3",
+    "proportion_3",
+    "taxon_4",
+    "count_4",
+    "proportion_4",
+    "taxon_5",
+    "count_5",
+    "proportion_5",
+    "source",
+    "year",
+    "country"
+   ]
+  },
+  "ResFinder_with_metadata": {
+   "t1_rows": 70,
+   "t1_cols": 17,
+   "t1_samples": 38,
+   "t1_hash": "ed6f4bc9c08775c7",
+   "t2_rows": 70,
+   "t2_cols": 17,
+   "t2_samples": 38,
+   "t2_hash": "ed6f4bc9c08775c7",
+   "t2_columns": [
+    "sample_id",
+    "gene",
+    "predicted_phenotype",
+    "CGE Predicted Phenotype",
+    "identity",
+    "overlap",
+    "HSP Length/Total Length",
+    "Contig",
+    "Start",
+    "End",
+    "Accession",
+    "Sequence",
+    "CGE Notes",
+    "status",
+    "source",
+    "year",
+    "country"
+   ]
+  },
+  "MLST_with_metadata": {
+   "t1_rows": 42,
+   "t1_cols": 6,
+   "t1_samples": 42,
+   "t1_hash": "bc765d50c6b1a7ef",
+   "t2_rows": 33,
+   "t2_cols": 7,
+   "t2_samples": 33,
+   "t2_hash": "478daf6f05899b82",
+   "t2_columns": [
+    "sample_id",
+    "scheme",
+    "sequence_type",
+    "source",
+    "year",
+    "country",
+    "era"
+   ]
+  },
+  "QC_Reads_Anchor": {
+   "t1_rows": 42,
+   "t1_cols": 54,
+   "t1_samples": 42,
+   "t1_hash": "e61fc473ebfbd65b",
+   "t2_rows": 42,
+   "t2_cols": 54,
+   "t2_samples": 42,
+   "t2_hash": "e61fc473ebfbd65b",
+   "t2_columns": [
+    "sample_id",
+    "total_reads",
+    "total_bases",
+    "q20_rate",
+    "q30_rate",
+    "gc_content",
+    "duplication_rate",
+    "passed_filter_reads",
+    "low_quality_reads",
+    "total_reads_after",
+    "total_bases_after",
+    "q30_rate_after",
+    "gc_content_after",
+    "ratio_reads_after",
+    "n50",
+    "total_length",
+    "largest_contig",
+    "num_contigs_500bp",
+    "GC_percent",
+    "Assembly",
+    "Avg._coverage_depth",
+    "Coverage_>=_1x",
+    "L50",
+    "L90",
+    "Mapped",
+    "N's_per_100_kbp",
+    "N90",
+    "Properly_paired",
+    "Total_length_>=_0_bp",
+    "Total_length_>=_1000_bp",
+    "auN",
+    "left",
+    "num_contigs_0bp",
+    "num_contigs_1000bp",
+    "right",
+    "total_reads_right",
+    "taxon_1",
+    "count_1",
+    "proportion_1",
+    "taxon_2",
+    "count_2",
+    "proportion_2",
+    "taxon_3",
+    "count_3",
+    "proportion_3",
+    "taxon_4",
+    "count_4",
+    "proportion_4",
+    "taxon_5",
+    "count_5",
+    "proportion_5",
+    "source",
+    "year",
+    "country"
+   ]
+  },
+  "Summary_phenotype_length_fragmentation": {
+   "t1_rows": 126,
+   "t1_cols": 5,
+   "t1_samples": 42,
+   "t1_hash": "735133f3c16c502d",
+   "t2_rows": 126,
+   "t2_cols": 5,
+   "t2_samples": 42,
+   "t2_hash": "735133f3c16c502d",
+   "t2_columns": [
+    "sample_id",
+    "ST",
+    "phenotype_count",
+    "quality_metric",
+    "quality_value"
+   ]
+  },
+  "ST22_Anchor": {
+   "t1_rows": 617,
+   "t1_cols": 10,
+   "t1_samples": 42,
+   "t1_hash": "e6b104ac3d296fe1",
+   "t2_rows": 617,
+   "t2_cols": 11,
+   "t2_samples": 42,
+   "t2_hash": "eaeb657b26ccc431",
+   "t2_columns": [
+    "sample_id",
+    "source",
+    "year",
+    "country",
+    "sequence_type",
+    "serotype",
+    "Selected_Virulence_Genes",
+    "VF_protein",
+    "gene",
+    "status",
+    "virulence_count"
+   ]
+  },
+  "AR1_MLST_Serotype_Virulence": {
+   "t1_rows": 342,
+   "t1_cols": 8,
+   "t1_samples": 42,
+   "t1_hash": "d7aadbd43a56bfbc",
+   "t2_rows": 342,
+   "t2_cols": 8,
+   "t2_samples": 42,
+   "t2_hash": "d7aadbd43a56bfbc",
+   "t2_columns": [
+    "sample_id",
+    "source",
+    "year",
+    "country",
+    "sequence_type",
+    "serotype",
+    "selected_virulence_genes",
+    "vf_protein"
+   ]
+  },
+  "QA_AMR_per_sample": {
+   "t1_rows": 74,
+   "t1_cols": 6,
+   "t1_samples": 42,
+   "t1_hash": "79048c15e9cd5d73",
+   "t2_rows": 42,
+   "t2_cols": 3,
+   "t2_samples": 42,
+   "t2_hash": "c4f1a2365b420755",
+   "t2_columns": [
+    "sample_id",
+    "country",
+    "n_amr_genes"
+   ]
+  },
+  "QA_ST_with_NA": {
+   "t1_rows": 42,
+   "t1_cols": 2,
+   "t1_samples": 42,
+   "t1_hash": "02d6644e7bf1f897",
+   "t2_rows": 42,
+   "t2_cols": 2,
+   "t2_samples": 42,
+   "t2_hash": "02d6644e7bf1f897",
+   "t2_columns": [
+    "sample_id",
+    "ST"
+   ]
+  },
+  "QA_year_types": {
+   "t1_rows": 42,
+   "t1_cols": 5,
+   "t1_samples": 42,
+   "t1_hash": "f030eb8355ff1a37",
+   "t2_rows": 42,
+   "t2_cols": 5,
+   "t2_samples": 42,
+   "t2_hash": "f030eb8355ff1a37",
+   "t2_columns": [
+    "sample_id",
+    "source",
+    "year",
+    "country",
+    "year_label"
+   ]
+  },
+  "QA_L50_integer": {
+   "t1_rows": 42,
+   "t1_cols": 2,
+   "t1_samples": 42,
+   "t1_hash": "f91a972331acba6f",
+   "t2_rows": 42,
+   "t2_cols": 2,
+   "t2_samples": 42,
+   "t2_hash": "f91a972331acba6f",
+   "t2_columns": [
+    "sample_id",
+    "L50"
+   ]
+  },
+  "QA_fanout_exhibit": {
+   "t1_rows": 1731,
+   "t1_cols": 4,
+   "t1_samples": 42,
+   "t1_hash": "e29dd86aafd48174",
+   "t2_rows": 42,
+   "t2_cols": 2,
+   "t2_samples": 42,
+   "t2_hash": "eb22d405ad94b849",
+   "t2_columns": [
+    "sample_id",
+    "rows_per_sample"
+   ]
+  },
+  "QA_aggregated_no_key": {
+   "t1_rows": 42,
+   "t1_cols": 5,
+   "t1_samples": 42,
+   "t1_hash": "f030eb8355ff1a37",
+   "t2_rows": 9,
+   "t2_cols": 3,
+   "t2_samples": null,
+   "t2_hash": "7026c15a47849971",
+   "t2_columns": [
+    "country",
+    "year_label",
+    "n_samples"
+   ]
+  },
+  "QA_population_zscore": {
+   "t1_rows": 42,
+   "t1_cols": 3,
+   "t1_samples": 42,
+   "t1_hash": "c1a3da28c847e6c0",
+   "t2_rows": 42,
+   "t2_cols": 4,
+   "t2_samples": 42,
+   "t2_hash": "04c203189214ca0a",
+   "t2_columns": [
+    "sample_id",
+    "country",
+    "n50",
+    "n50_zscore"
+   ]
+  },
+  "ResFinder": {
+   "t1_rows": 70,
+   "t1_cols": 14,
+   "t1_samples": 38,
+   "t1_hash": "2d55b186495dcac5",
+   "t2_rows": 70,
+   "t2_cols": 14,
+   "t2_samples": 38,
+   "t2_hash": "2d55b186495dcac5",
+   "t2_columns": [
+    "sample_id",
+    "gene",
+    "predicted_phenotype",
+    "CGE Predicted Phenotype",
+    "identity",
+    "overlap",
+    "HSP Length/Total Length",
+    "Contig",
+    "Start",
+    "End",
+    "Accession",
+    "Sequence",
+    "CGE Notes",
+    "status"
+   ]
+  }
+ }
+}

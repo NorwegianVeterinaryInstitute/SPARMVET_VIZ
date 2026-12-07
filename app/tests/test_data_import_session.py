@@ -1,0 +1,468 @@
+"""Data Import and the session (S8): an Apply of other MAIN data tells the user BEFORE anything is kept that it starts a new session on the original recipe, and the user says yes or no.
+
+What is tested, without a browser (the handlers are run as plain functions on a real orchestrator, a real `SessionManager` and a real store; the sync of HOME is played by the same
+calls it makes, `ensure_register` with the files the view reads; `test_data_import_session_browser.py` runs the whole thing in a browser):
+  * the impact (pure): equal main data (no dialog), other main data (dialog), metadata only (no dialog), mixed (dialog, said), the same other data a second time (reopens that session),
+    a view that reads no data yet, files the view reads that cannot be read;
+  * the handler: other main data shows the dialog and keeps NOTHING until yes; cancel (no yes) keeps nothing; yes keeps the copies, the earlier session and its saved steps are untouched
+    and a new register is made; a refused file shows its reasons and no dialog and keeps nothing; metadata only is applied at once as before.
+
+Mutation index (grep "MUTATION"; each seen failing):
+  MUTATION A  `import_impact` compares nothing: every upload asks
+  MUTATION B  `import_impact` never asks
+  MUTATION C  the handler applies at once, then shows the dialog
+  MUTATION D  the handler keeps the files before the yes
+  MUTATION E  the same data again is told as a new session
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_import_session.py -q
+"""
+import contextlib
+import hashlib
+import io
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from shiny import reactive, render, ui
+
+import app.handlers.data_import_handlers as handlers
+from app.modules import data_import_session as dis
+from app.modules import session_data  # noqa: F401 - the module of the copies (W4a)
+from app.modules import session_register as sr
+from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from app.modules.data_import_check import Candidate, check_candidates
+from app.modules.session_data import session_intake
+from app.modules.orchestrator import DataOrchestrator
+from app.tests.listed_data import list_data
+from app.modules.session_manager import SessionManager, files_now, make_audit_step
+
+RECIPE = """id: tiny
+info: {{ui_label: Tiny}}
+data_engine: python-polars
+plot_engine: python-plotnine
+data_schemas:
+  T:
+    source: {{type: local_tsv, path: {t_path}}}
+    null_values: []
+    strip: false
+    completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
+    input_fields:
+      sample_id: {{type: String, ui_label: Sample, is_entity_id: true}}
+      country: {{type: String, ui_label: Country}}
+    tier1: {{steps: []}}
+  U:
+    source: {{type: local_tsv, path: {u_path}}}
+    null_values: []
+    strip: false
+    completion: {{marker: U_not_in_original_data, meaning: no result for this entity}}
+    input_fields:
+      id: {{type: String, ui_label: Id, is_entity_id: true}}
+      value: {{type: Float64, ui_label: Value}}
+    tier1: {{steps: []}}
+metadata_schema:
+  source: {{type: local_tsv, path: {m_path}}}
+  null_values: []
+  strip: false
+  completion: {{marker: M_not_in_original_data, meaning: no result for this entity}}
+  input_fields:
+    sample_id: {{type: String, ui_label: Sample, is_entity_id: true}}
+    species: {{type: String, ui_label: Species}}
+  tier1: {{steps: []}}
+analysis_groups:
+  g:
+    ui_label: G
+    plots:
+      p:
+        ui_label: P
+        target_dataset: T
+        mapping: {{x: country}}
+        layers:
+          - name: geom_bar
+            params: {{}}
+"""
+
+T_OWN = "sample_id\tcountry\ns1\tNO\ns2\tSE\n"
+T_OTHER = "sample_id\tcountry\ns7\tDK\ns8\tFI\n"
+T_THIRD = "sample_id\tcountry\ns9\tIS\n"
+U_OWN = "id\tvalue\nu1\t1.5\n"
+M_OWN = "sample_id\tspecies\ns1\tcat\ns2\tdog\n"
+M_NEW = "sample_id\tspecies\ns1\tcat\ns2\thorse\n"      # S7: an update keeps the ids of the session (D-0986); it changes information only
+T_BAD = "sample_id\tcountry\ns1\tNO\textra\tfield\n"
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    clear_data_analysis_recipe_cache()
+    yield
+    clear_data_analysis_recipe_cache()
+
+
+class World:
+    def __init__(self, root: Path):
+        self.root = root
+        self.data, self.up, self.recipes, self.raw = root / "data", root / "uploads", root / "recipes", root / "raw"
+        for folder in (self.data, self.up, self.recipes, self.raw):
+            folder.mkdir(parents=True)
+        self.t, self.u, self.m = self.data / "T.tsv", self.data / "U.tsv", self.data / "M.tsv"
+        self.t.write_text(T_OWN)
+        self.u.write_text(U_OWN)
+        self.m.write_text(M_OWN)
+        (self.recipes / "tiny.yaml").write_text(RECIPE.format(t_path=self.t, u_path=self.u, m_path=self.m))
+        list_data(self.recipes / "tiny.yaml", base=self.data)      # W5 (D-0967): the files are listed in the example-data file
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data)
+        self.manager = SessionManager(root / "user")
+        self.store = self.manager.new_intake_dir()      # W4a: the intake folder of the view, where an Apply keeps its copies (the name `store` kept for the tests)
+        self.orch.intake_dir = self.store
+        self.n = 0
+
+    def own_files(self) -> dict:
+        return {p: p.read_bytes() for p in self.data.rglob("*") if p.is_file()}
+
+    def stored(self) -> list[Path]:
+        return sorted(p for p in self.store.rglob("*") if p.is_file() and p.name not in ("INDEX.md", "README.txt")) if self.store.exists() else []
+
+    def upload(self, name: str, text: str, ds_id: str) -> Candidate:
+        self.n += 1
+        path = self.up / f"{self.n}_{name}"
+        path.write_text(text)
+        return Candidate(name=name, tmp_path=path, ds_id=ds_id)
+
+    def files(self) -> dict:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return files_now(self.orch, "tiny")
+
+    def open_session(self, prefer: str | None = None) -> dict:
+        """What HOME's sync does: the register of the recipe on the data the view reads now (found or made)."""
+        with contextlib.redirect_stdout(io.StringIO()):
+            return self.manager.ensure_register("tiny", self.files(), prefer=prefer, recipe_name="Tiny",
+                                                intake=session_intake(self.orch.session_files("tiny")) or None)
+
+    def impact(self, *candidates: Candidate, current="now"):
+        verdicts = check_candidates(self.orch, "tiny", list(candidates))
+        assert all(v.ok for v in verdicts), [v.error for v in verdicts]
+        return dis.import_impact(self.files() if current == "now" else current, verdicts, dis.hashes_of_uploads(verdicts), recipe_id="tiny", sessions_root=self.manager.root)
+
+
+@pytest.fixture
+def world(tmp_path):
+    return World(tmp_path)
+
+
+# -- the impact: when is the user asked --------------------------------------------------------------------------------
+
+def test_main_data_equal_to_what_the_session_reads_asks_nothing(world):
+    impact = world.impact(world.upload("T.tsv", T_OWN, "T"))
+    assert not impact.asks and not impact.new_session and impact.changed == ()
+
+
+def test_other_main_data_asks_and_names_the_table_and_the_uploaded_file(world):
+    impact = world.impact(world.upload("other_T.tsv", T_OTHER, "T"))
+    assert impact.asks and impact.new_session and impact.changed == (("T", "other_T.tsv"),) and impact.reopens is None
+    text = " ".join(dis.dialog_lines(impact))
+    assert "starts a new session on the original recipe" in text and "Your audit stays in" in text and "other_T.tsv" in text
+    assert "your own files are not changed" in text
+
+
+def test_a_metadata_only_upload_asks_nothing_it_is_an_update_of_the_same_session(world):
+    impact = world.impact(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    assert not impact.asks and impact.metadata_too and impact.changed == ()
+
+
+def test_metadata_with_other_main_data_in_one_apply_asks_and_says_the_metadata_goes_with_it(world):
+    impact = world.impact(world.upload("T.tsv", T_OTHER, "T"), world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    assert impact.asks and impact.metadata_too
+    assert any("metadata file of this Apply is used by the new session too" in line for line in dis.dialog_lines(impact))
+    assert [t for t, _ in impact.changed] == ["T"]        # the metadata is not counted as main data
+
+
+def test_two_tables_one_of_them_unchanged_names_only_the_changed_one(world):
+    impact = world.impact(world.upload("T.tsv", T_OWN, "T"), world.upload("U.tsv", "id\tvalue\nu9\t9.0\n", "U"))
+    assert impact.asks and [t for t, _ in impact.changed] == ["U"]
+
+
+def test_the_same_other_data_a_second_time_reopens_the_session_already_made_on_it(world):
+    first = world.open_session()
+    out = _apply_directly(world, world.upload("T.tsv", T_OTHER, "T"))
+    assert out.ok
+    second = world.open_session(prefer=first["session_id"])
+    assert second["session_id"] != first["session_id"]
+    # the view goes back to the earlier data (the recipe's own file), then uploads the same other data again
+    world.orch.set_session_files("tiny", {})
+    impact = world.impact(world.upload("again.tsv", T_OTHER, "T"))
+    assert impact.asks and impact.reopens and impact.reopens["session_id"] == second["session_id"]      # MUTATION E: reopens is None
+    assert dis.dialog_title(impact) == "This opens the session of this data"
+    assert "Apply opens it" in " ".join(dis.dialog_lines(impact)) and "not applied until you restore" in " ".join(dis.dialog_lines(impact))
+
+
+def test_a_view_that_reads_no_main_file_yet_has_no_earlier_session_nothing_is_asked(world):
+    impact = world.impact(world.upload("T.tsv", T_OTHER, "T"), current={})
+    assert not impact.asks
+
+
+def test_files_the_view_cannot_read_ask_and_say_so(world):
+    impact = world.impact(world.upload("T.tsv", T_OWN, "T"), current=None)
+    assert impact.asks and impact.unknown_now and "could not read the files the session reads now" in " ".join(dis.dialog_lines(impact))
+    assert not world.impact(world.upload("meta.tsv", M_NEW, "metadata_schema"), current=None).asks      # a metadata-only Apply has no main change to ask about
+
+
+# -- the handler -------------------------------------------------------------------------------------------------------
+
+def _apply_directly(world, *candidates):
+    from app.modules.data_import_check import apply_import
+    with contextlib.redirect_stdout(io.StringIO()):
+        return apply_import(world.orch, "tiny", list(candidates), world.store)
+
+
+class FakeInput:
+    def __init__(self, values):
+        self.values = values
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return lambda: self.values[name]
+
+
+class Panel:
+    """`define_data_import_server` with its decorators made plain; a real orchestrator, session manager and store."""
+
+    def __init__(self, world: World, monkeypatch, sid: str):
+        self.world = world
+        self.functions, self.notes, self.modals, self.removed = {}, [], [], []
+        monkeypatch.setattr(reactive, "Effect", lambda fn: self.functions.setdefault(fn.__name__, fn))
+        monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+        monkeypatch.setattr(render, "ui", lambda fn: self.functions.setdefault(fn.__name__, fn))
+        monkeypatch.setattr(ui, "notification_show", lambda message, **kw: self.notes.append((kw.get("type"), str(message))))
+        monkeypatch.setattr(ui, "modal_show", lambda modal, **kw: self.modals.append(str(modal)))
+        monkeypatch.setattr(ui, "modal_remove", lambda *a, **k: self.removed.append(1))
+        monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(
+            get_default_data_analysis_recipe=lambda: "tiny", get_app_folder=lambda name: world.root / "user" / "SPARMVET-VIZ_APP" / name,
+            set_cached_asset=lambda *a, **k: None))
+        self.usable = True      # what `view_data_status` says before the Apply: a recipe that waits for its files is not usable
+        monkeypatch.setattr(handlers, "view_data_status", lambda *a: SimpleNamespace(usable=self.usable))
+        self.run_version = reactive.Value(0)
+        self.values = {"data_import_multi_upload": None, "data_import_apply": None, "data_import_new_session_yes": None}
+        self.home_state = reactive.Value({"session_id": sid})
+        self.trigger = reactive.Value(0)
+        handlers.define_data_import_server(
+            FakeInput(self.values), lambda fn: fn, SimpleNamespace(), orchestrator=world.orch, active_cfg=lambda: None,
+            safe_input=lambda i, k, d: self.values.get(k, d), data_refresh_trigger=self.trigger, notification_log=reactive.Value([]),
+            home_state=self.home_state, session_manager=world.manager, recipe_run_version=self.run_version)
+
+    def run(self, name):
+        with reactive.isolate(), contextlib.redirect_stdout(io.StringIO()):
+            return self.functions[name]()
+
+    def choose(self, *candidates: Candidate):
+        """The user picks the files and assigns each to a dataset."""
+        self.values["data_import_multi_upload"] = [{"name": c.name, "datapath": str(c.tmp_path)} for c in candidates]
+        for i, c in enumerate(candidates):
+            self.values[f"data_import_assign_{i}"] = c.ds_id
+        self.run("_handle_multi_upload")
+
+    def apply(self):
+        self.run("_handle_apply")
+
+    def yes(self):
+        self.run("_handle_new_session_yes")
+
+    def triggered(self) -> int:
+        with reactive.isolate():
+            return self.trigger.get()
+
+    @property
+    def texts(self):
+        return [t for _, t in self.notes]
+
+
+def _earlier_session_with_a_step(world):
+    register = world.open_session()
+    sid = register["session_id"]
+    step = make_audit_step("filter_row", {"column": "country", "op": "eq", "value": "NO"}, reason="keep one", place="T3:p")
+    world.manager.write_t3_ghost(sid, [step])
+    return sid
+
+
+def _tree(folder: Path) -> dict:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def test_other_main_data_shows_the_dialog_and_keeps_nothing_until_the_user_says_yes(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    own, sessions = world.own_files(), _tree(world.manager.root)
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    assert len(panel.modals) == 1 and "starts a new session on the original recipe" in panel.modals[0] and "Your audit stays in" in panel.modals[0]
+    assert world.stored() == [] and world.orch.session_files("tiny") == {}            # MUTATION C / D: kept before the yes
+    assert panel.triggered() == 0 and not any("imported and kept" in t for t in panel.texts)
+    assert world.own_files() == own and _tree(world.manager.root) == sessions
+
+
+def test_cancel_keeps_nothing_and_the_files_stay_chosen_for_another_try(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    sessions = _tree(world.manager.root)
+    # Cancel is the modal's own button: no handler runs; a click on Apply again asks again and a stale yes cannot apply the old files
+    panel.apply()
+    assert len(panel.modals) == 2
+    assert world.stored() == [] and _tree(world.manager.root) == sessions and world.orch.session_files("tiny") == {}
+    panel.values["data_import_assign_0"] = "U"                    # the user changed the assignment before pressing yes: only the click's assignment is kept
+    panel.yes()
+    assert any(p.name.startswith(hashlib.sha256(T_OTHER.encode()).hexdigest()) for p in world.stored())      # the asked files, as asked (T)
+    assert set(world.orch.session_files("tiny")) == {"T"}
+
+
+def test_a_yes_without_an_ask_does_nothing(world, monkeypatch):
+    panel = Panel(world, monkeypatch, "s_x")
+    panel.yes()
+    assert world.stored() == [] and panel.modals == []
+
+
+def test_yes_keeps_the_copy_the_earlier_session_and_its_steps_stay_and_a_new_session_is_made(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    before = _tree(world.manager.root / sid)
+    own = world.own_files()
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    panel.yes()
+    assert panel.removed and len(world.stored()) == 1 and world.own_files() == own
+    assert any("1 file(s) imported and kept by the app" in t for t in panel.texts) and panel.triggered() == 1
+    # what HOME's sync then does: the register of the recipe on the new main data is found or made, the earlier one is not touched
+    new = world.open_session(prefer=sid)
+    assert new["session_id"] != sid and world.manager.created_register
+    assert [e["kind"] for e in new["events"]][:1] == ["created"]
+    assert _tree(world.manager.root / sid) == before                       # the earlier session, its register and its saved steps: byte for byte
+    assert sr.current_audit(new) is None                                   # no step in the new session
+
+
+def test_a_refused_file_shows_its_reasons_no_dialog_and_nothing_is_kept(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    sessions = _tree(world.manager.root)
+    panel.choose(world.upload("bad_T.tsv", T_BAD, "T"))
+    panel.apply()
+    assert panel.modals == [] and world.stored() == [] and world.orch.session_files("tiny") == {}
+    assert any("Nothing was imported" in t for t in panel.texts)
+    assert _tree(world.manager.root) == sessions
+    panel.yes()                                                           # no ask was made: nothing happens
+    assert world.stored() == []
+
+
+def test_one_refused_file_among_other_main_data_asks_nothing_and_keeps_nothing(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"), world.upload("bad_U.tsv", "id\tvalue\nu1\tnot a number\n", "U"))
+    panel.apply()
+    assert panel.modals == [] and world.stored() == []
+
+
+def test_a_metadata_only_upload_is_applied_at_once_as_before_with_no_dialog(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert panel.modals == [] and len(world.stored()) == 1 and any("1 file(s) imported and kept by the app" in t for t in panel.texts)
+
+
+def _run_version(panel) -> int:
+    with reactive.isolate():
+        return panel.run_version.get()
+
+
+def test_an_apply_on_a_usable_recipe_does_not_open_it_again(world, monkeypatch):
+    """A metadata update of an open recipe is not a new run: recipe_run_version stays (D-0715 keeps the view; the run is for a recipe that waited for its files)."""
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert len(world.stored()) == 1 and _run_version(panel) == 0
+
+
+def test_an_apply_on_a_recipe_that_waited_for_its_files_opens_it(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.usable = False
+    panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert len(world.stored()) == 1 and _run_version(panel) == 1
+
+
+def test_main_data_equal_to_the_current_session_is_applied_at_once_with_no_dialog(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("T.tsv", T_OWN, "T"))
+    panel.apply()
+    assert panel.modals == [] and len(world.stored()) == 1
+
+
+def test_the_same_other_data_uploaded_twice_reopens_the_session_the_second_time(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    panel.yes()
+    new = world.open_session(prefer=sid)
+    # back on the earlier data (what the session panel's Restore of the earlier session does), then the same other data once more
+    world.orch.set_session_files("tiny", {})
+    panel2 = Panel(world, monkeypatch, sid)
+    panel2.choose(world.upload("other_T_again.tsv", T_OTHER, "T"))
+    panel2.apply()
+    assert len(panel2.modals) == 1 and "already has a session on exactly this data" in panel2.modals[0] and "Apply opens it" in panel2.modals[0]
+    panel2.yes()
+    again = world.open_session(prefer=sid)
+    assert again["session_id"] == new["session_id"] and not world.manager.created_register       # D-0723: the same session, none made
+    assert len(world.stored()) == 1                                         # the same bytes are kept once
+
+
+def test_the_asked_files_are_checked_again_at_the_yes(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    cand = world.upload("other_T.tsv", T_OTHER, "T")
+    panel.choose(cand)
+    panel.apply()
+    cand.tmp_path.write_text(T_BAD)                                       # the file changed while the dialog was open
+    panel.yes()
+    assert world.stored() == [] and world.orch.session_files("tiny") == {}
+    assert any("Nothing was imported" in t for t in panel.texts)
+
+
+def test_the_dialog_is_made_from_the_register_label_of_the_session_the_view_is_on(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    world.manager.set_session_label(sid, "My first run")
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    assert "My first run" in panel.modals[0]
+
+
+def test_the_ui_gives_the_two_ways_out_and_the_yes_is_its_own_click(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    html = panel.modals[0]
+    assert dis.CANCEL_LABEL in html and dis.CONFIRM_LABEL in html and "data_import_new_session_yes" in html and "priority" in html
+    json.dumps(html)
+
+
+def test_the_dialog_reopens_only_the_session_of_the_template_content_the_view_runs(world):
+    """D-1062: two sessions on the same other data, one for each template content; the dialog names the one of the content the view runs (or none for a content that has no session)."""
+    from app.modules import session_register as sr
+    first = world.open_session()
+    out = _apply_directly(world, world.upload("T.tsv", T_OTHER, "T"))
+    assert out.ok
+    second = world.open_session(prefer=first["session_id"])
+
+    def other_content(reg):
+        reg["recipe_copy"] = {**(reg.get("recipe_copy") or {}), "content_sha256": "c" * 64}
+    sr.update_register(world.manager.root / second["session_id"], other_content)
+    world.orch.set_session_files("tiny", {})
+    verdicts = check_candidates(world.orch, "tiny", [world.upload("again.tsv", T_OTHER, "T")])
+    for content, expected in ((sr.copy_content_of(world.manager.read_register(second["session_id"])), second["session_id"]), ("d" * 64, None)):
+        impact = dis.import_impact(world.files(), verdicts, dis.hashes_of_uploads(verdicts), recipe_id="tiny", sessions_root=world.manager.root, content_sha256=content)
+        assert (impact.reopens or {}).get("session_id") == expected

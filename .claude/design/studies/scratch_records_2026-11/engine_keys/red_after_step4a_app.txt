@@ -1,0 +1,1075 @@
+........................................................................ [  2%]
+........................................................................ [  4%]
+........................................................................ [  6%]
+........................................................................ [  8%]
+........................................................................ [ 10%]
+........................................................................ [ 13%]
+........................................................................ [ 15%]
+........................................................................ [ 17%]
+........................................................................ [ 19%]
+........................................................................ [ 21%]
+........................................................................ [ 23%]
+........................................................................ [ 26%]
+........................................................................ [ 28%]
+........................................................................ [ 30%]
+........................................................................ [ 32%]
+...................F.................................................... [ 34%]
+........................................................................ [ 37%]
+.s.s...s.s.............................................................. [ 39%]
+........................................................................ [ 41%]
+........................................................................ [ 43%]
+........................................................................ [ 45%]
+........................................................................ [ 47%]
+........................................................................ [ 50%]
+........................................................................ [ 52%]
+........................................................................ [ 54%]
+........................................................................ [ 56%]
+........................................................................ [ 58%]
+........................................................................ [ 60%]
+........................................................................ [ 63%]
+........................................................................ [ 65%]
+........................................................................ [ 67%]
+........................................................................ [ 69%]
+........................................................................ [ 71%]
+........................................................................ [ 74%]
+........................................................................ [ 76%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+........................................................................ [ 82%]
+........................................................................ [ 84%]
+....................F................................................... [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 91%]
+........................................................................ [ 93%]
+.......................................................................F [ 95%]
+FF.FFFFFFFFFF........................................................... [ 97%]
+..................................F.......FF..xFFFFFFFFFF......FF...     [100%]
+=================================== FAILURES ===================================
+_ test_a_ticked_box_after_a_tab_change_gives_the_reproducibility_part_and_the_bundle_says_so _
+
+clean_panel = <Page url='http://127.0.0.1:35569/'>
+
+    def test_a_ticked_box_after_a_tab_change_gives_the_reproducibility_part_and_the_bundle_says_so(clean_panel):
+        """What the user would have met: tick, change the tab, download. The recipe and the data files are in the bundle and the
+        README records the choice as the server read it; an unticked download records "not included"."""
+        page = clean_panel
+        _navigate_to_mlst_plot(page)
+        _open_export_panel(page)
+        _wait_scope_follows(page, MLST_PLOT)
+        page.locator("#export_user_name").fill("recorded")
+        unticked = _download(page)
+        readme_off = next(unticked.read(n).decode() for n in unticked.namelist() if n.endswith("README.txt"))
+        assert "Reproducibility  : not included" in readme_off
+        assert "Plot format      : png" in readme_off
+        assert not any("data_analysis_recipes_reproducibility/" in n for n in unticked.namelist())
+    
+        page.locator("#export_include_reproducibility").check(force=True)
+        _wait_shiny(page)
+        _navigate_to_phenotype_plot(page)
+        _wait_scope_follows(page, PHENOTYPE_PLOT)
+        page.wait_for_timeout(2_000)
+        expect(page.locator("#export_include_reproducibility")).to_be_checked()
+        ticked = _download(page)
+        names = ticked.namelist()
+        assert any("data_analysis_recipes_reproducibility/" in n for n in names)
+>       assert any("data_reproducibility/" in n for n in names)
+E       assert False
+E        +  where False = any(<generator object test_a_ticked_box_after_a_tab_change_gives_the_reproducibility_part_and_the_bundle_says_so.<locals>.<genexpr> at 0x7f0bf5731150>)
+
+app/tests/test_export_inputs_survive_plot_tab.py:198: AssertionError
+-------------------------- app stdout (last 40 lines) --------------------------
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_AMR_per_sample'
+[Orchestrator] ✅ Tier 1 anchor 'QA_AMR_per_sample' is valid (key match) → tmp/UI_TEST/user/anchors/QA_AMR_per_sample.parquet
+[Orchestrator] ✅ Tier 2 'QA_AMR_per_sample' is valid (key match) → tmp/UI_TEST/user/anchors/QA_AMR_per_sample__T2.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_ST_with_NA'
+[Orchestrator] ✅ Tier 1 anchor 'QA_ST_with_NA' is valid (key match) → tmp/UI_TEST/user/anchors/QA_ST_with_NA.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_year_types'
+[Orchestrator] ✅ Tier 1 anchor 'QA_year_types' is valid (key match) → tmp/UI_TEST/user/anchors/QA_year_types.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_L50_integer'
+[Orchestrator] ✅ Tier 1 anchor 'QA_L50_integer' is valid (key match) → tmp/UI_TEST/user/anchors/QA_L50_integer.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_fanout_exhibit'
+[Orchestrator] ✅ Tier 1 anchor 'QA_fanout_exhibit' is valid (key match) → tmp/UI_TEST/user/anchors/QA_fanout_exhibit.parquet
+[Orchestrator] ✅ Tier 2 'QA_fanout_exhibit' is valid (key match) → tmp/UI_TEST/user/anchors/QA_fanout_exhibit__T2.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_aggregated_no_key'
+[Orchestrator] ✅ Tier 1 anchor 'QA_aggregated_no_key' is valid (key match) → tmp/UI_TEST/user/anchors/QA_aggregated_no_key.parquet
+[Orchestrator] ✅ Tier 2 'QA_aggregated_no_key' is valid (key match) → tmp/UI_TEST/user/anchors/QA_aggregated_no_key__T2.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_population_zscore'
+[Orchestrator] ✅ Tier 1 anchor 'QA_population_zscore' is valid (key match) → tmp/UI_TEST/user/anchors/QA_population_zscore.parquet
+[Orchestrator] ✅ Tier 2 'QA_population_zscore' is valid (key match) → tmp/UI_TEST/user/anchors/QA_population_zscore__T2.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='Summary_phenotype_length_fragmentation'
+[Orchestrator] ✅ Tier 1 anchor 'Summary_phenotype_length_fragmentation' is valid (key match) → tmp/UI_TEST/user/anchors/Summary_phenotype_length_fragmentation.parquet
+Applied layer: coord_cartesian
+Applied layer: theme_minimal
+Applied layer: geom_point
+Applied layer: geom_smooth
+Applied layer: facet_wrap
+Applied layer: labs
+Applied axis text overrides: ['axis_text_y']
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='Summary_phenotype_length_fragmentation'
+[Orchestrator] ✅ Tier 1 anchor 'Summary_phenotype_length_fragmentation' is valid (key match) → tmp/UI_TEST/user/anchors/Summary_phenotype_length_fragmentation.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='Summary_phenotype_length_fragmentation'
+[Orchestrator] ✅ Tier 1 anchor 'Summary_phenotype_length_fragmentation' is valid (key match) → tmp/UI_TEST/user/anchors/Summary_phenotype_length_fragmentation.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='Summary_phenotype_length_fragmentation'
+[Orchestrator] ✅ Tier 1 anchor 'Summary_phenotype_length_fragmentation' is valid (key match) → tmp/UI_TEST/user/anchors/Summary_phenotype_length_fragmentation.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='Summary_phenotype_length_fragmentation'
+[Orchestrator] ✅ Tier 1 anchor 'Summary_phenotype_length_fragmentation' is valid (key match) → tmp/UI_TEST/user/anchors/Summary_phenotype_length_fragmentation.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='Summary_phenotype_length_fragmentation'
+[Orchestrator] ✅ Tier 1 anchor 'Summary_phenotype_length_fragmentation' is valid (key match) → tmp/UI_TEST/user/anchors/Summary_phenotype_length_fragmentation.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='Summary_phenotype_length_fragmentation'
+[Orchestrator] ✅ Tier 1 anchor 'Summary_phenotype_length_fragmentation' is valid (key match) → tmp/UI_TEST/user/anchors/Summary_phenotype_length_fragmentation.parquet
+INFO:     127.0.0.1:48714 - "GET /session/715415083d44f24af719926dde3da7d9fee4c39f8e5af4c0fc214c903dddf079/download/export_bundle_download?w= HTTP/1.1" 200 OK
+-------------------------- app stderr (last 40 lines) --------------------------
+INFO:     Started server process [474754]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:35569 (Press CTRL+C to quit)
+INFO:     127.0.0.1:51698 - "WebSocket /websocket/" [accepted]
+INFO:     connection open
+filter dialog: the counts of column 'year' could not be computed
+Traceback (most recent call last):
+  File "/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/utils/src/utils/missing_values.py", line 138, in dialog_lines
+    counts = count_missing(frame, column)
+  File "/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/utils/src/utils/missing_values.py", line 71, in count_missing
+    raise KeyError(f"column {column!r} is not in the table")
+KeyError: "column 'year' is not in the table"
+---------------------------- Captured log teardown -----------------------------
+WARNING  root:_run.py:359 Application output:
+INFO:     Started server process [474754]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:35569 (Press CTRL+C to quit)
+INFO:     127.0.0.1:51698 - "WebSocket /websocket/" [accepted]
+INFO:     connection open
+filter dialog: the counts of column 'year' could not be computed
+Traceback (most recent call last):
+  File "/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/utils/src/utils/missing_values.py", line 138, in dialog_lines
+    counts = count_missing(frame, column)
+  File "/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/utils/src/utils/missing_values.py", line 71, in count_missing
+    raise KeyError(f"column {column!r} is not in the table")
+KeyError: "column 'year' is not in the table"
+________________________ test_a_run_with_the_path_works ________________________
+
+project = PosixPath('/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/tmpAI/scripts_path_test')
+
+    def test_a_run_with_the_path_works(project):
+        result = run("create_data_analysis_recipe", arguments_for("create_data_analysis_recipe", project), with_path=True)
+>       assert result.returncode == 0, result.stdout + result.stderr
+E       AssertionError: Error: The recipe would not be valid in recipe format 1:
+E           scaffold.yaml : analysis_groups.main.label : [G01] label is not a key of this element. Fix: renamed ui_label (the short name of the tab and of the lists); write ui_title for a longer name used by the report
+E         Nothing was written.
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.venv/bin/python', '/home/e... of the tab and of the lists); write ui_title for a longer name used by the report\nNothing was written.\n', stderr='').returncode
+
+app/tests/test_scripts_need_the_app_path.py:72: AssertionError
+_ test_the_export_writes_the_audit_steps_after_the_recipe_tier2_in_recorded_order _
+
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+removed = '50677095', threshold = 331331.0
+
+    def test_the_export_writes_the_audit_steps_after_the_recipe_tier2_in_recorded_order(raw_config, removed, threshold):
+        """The exported recipe keeps the lineage order: the join's own tier-2 first, then the audit steps in the order
+        they were recorded.
+    
+        Seen failing: reversing the node list given to the translator.
+        This is today's mechanism; package P5 of `.claude/design/home_stage2_mechanism_spec.md` (v0.1, not yet confirmed by
+        Eve) replaces it with the audit copy of the recipe, and the test then moves to that copy.
+        """
+        nodes = [exclusion("n1", [removed]), filter_row("n2", "n50", "ge", threshold)]
+        exported, skipped = build_mode2_recipe(raw_config, {ZPLOT: nodes})
+>       assert not skipped
+E       AssertionError: assert not {'qa_population_zscore': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:346: AssertionError
+_____ test_the_exported_recipe_rerun_equals_the_audit_data[country-one-of] _____
+
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+removed = '50677095', threshold = 331331.0, case = 'country-one-of'
+
+    @pytest.mark.parametrize("case", sorted(CONCORDANCE_CASES))
+    def test_the_exported_recipe_rerun_equals_the_audit_data(run, raw_config, original, raw_samples, removed, threshold, case):
+        """(4): the exported recipe (the translator's fork), written to a file and re-run from the raw data by the real
+        engine, gives exactly the data HOME shows for the plot (`audited_frame` on the stored T2).
+    
+        Seen failing: removing the last translated step from the fork of the exported recipe (every case with steps
+        fails; "no-step" has no fork); and changing the oracle of one case (the threshold, the removed sample).
+        Oracle: the raw files with plain Polars (z-score over all samples, then the steps in order; the z-score is
+        computed by `_zscore` over the raw N50 values), compared with BOTH the audit data and the re-run: same samples,
+        z-scores and columns. All seven cases have this full oracle.
+        This is today's mechanism; package P5 of `.claude/design/home_stage2_mechanism_spec.md` (v0.1, not yet confirmed by
+        Eve) replaces it with the audit copy of the recipe, and the test then moves to that copy.
+        """
+        nodes = CONCORDANCE_CASES[case](removed, threshold)
+        _, tier2, _ = original
+        home = plain(audited_frame(tier2.lazy(), nodes).collect())
+    
+        exported, skipped = build_mode2_recipe(raw_config, {ZPLOT: nodes})
+>       assert not skipped, skipped
+E       AssertionError: {'qa_population_zscore': 'plot spec not found in this recipe'}
+E       assert not {'qa_population_zscore': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:385: AssertionError
+___ test_the_exported_recipe_rerun_equals_the_audit_data[drop-then-removal] ____
+
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+removed = '50677095', threshold = 331331.0, case = 'drop-then-removal'
+
+    @pytest.mark.parametrize("case", sorted(CONCORDANCE_CASES))
+    def test_the_exported_recipe_rerun_equals_the_audit_data(run, raw_config, original, raw_samples, removed, threshold, case):
+        """(4): the exported recipe (the translator's fork), written to a file and re-run from the raw data by the real
+        engine, gives exactly the data HOME shows for the plot (`audited_frame` on the stored T2).
+    
+        Seen failing: removing the last translated step from the fork of the exported recipe (every case with steps
+        fails; "no-step" has no fork); and changing the oracle of one case (the threshold, the removed sample).
+        Oracle: the raw files with plain Polars (z-score over all samples, then the steps in order; the z-score is
+        computed by `_zscore` over the raw N50 values), compared with BOTH the audit data and the re-run: same samples,
+        z-scores and columns. All seven cases have this full oracle.
+        This is today's mechanism; package P5 of `.claude/design/home_stage2_mechanism_spec.md` (v0.1, not yet confirmed by
+        Eve) replaces it with the audit copy of the recipe, and the test then moves to that copy.
+        """
+        nodes = CONCORDANCE_CASES[case](removed, threshold)
+        _, tier2, _ = original
+        home = plain(audited_frame(tier2.lazy(), nodes).collect())
+    
+        exported, skipped = build_mode2_recipe(raw_config, {ZPLOT: nodes})
+>       assert not skipped, skipped
+E       AssertionError: {'qa_population_zscore': 'plot spec not found in this recipe'}
+E       assert not {'qa_population_zscore': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:385: AssertionError
+______ test_the_exported_recipe_rerun_equals_the_audit_data[one-removal] _______
+
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+removed = '50677095', threshold = 331331.0, case = 'one-removal'
+
+    @pytest.mark.parametrize("case", sorted(CONCORDANCE_CASES))
+    def test_the_exported_recipe_rerun_equals_the_audit_data(run, raw_config, original, raw_samples, removed, threshold, case):
+        """(4): the exported recipe (the translator's fork), written to a file and re-run from the raw data by the real
+        engine, gives exactly the data HOME shows for the plot (`audited_frame` on the stored T2).
+    
+        Seen failing: removing the last translated step from the fork of the exported recipe (every case with steps
+        fails; "no-step" has no fork); and changing the oracle of one case (the threshold, the removed sample).
+        Oracle: the raw files with plain Polars (z-score over all samples, then the steps in order; the z-score is
+        computed by `_zscore` over the raw N50 values), compared with BOTH the audit data and the re-run: same samples,
+        z-scores and columns. All seven cases have this full oracle.
+        This is today's mechanism; package P5 of `.claude/design/home_stage2_mechanism_spec.md` (v0.1, not yet confirmed by
+        Eve) replaces it with the audit copy of the recipe, and the test then moves to that copy.
+        """
+        nodes = CONCORDANCE_CASES[case](removed, threshold)
+        _, tier2, _ = original
+        home = plain(audited_frame(tier2.lazy(), nodes).collect())
+    
+        exported, skipped = build_mode2_recipe(raw_config, {ZPLOT: nodes})
+>       assert not skipped, skipped
+E       AssertionError: {'qa_population_zscore': 'plot spec not found in this recipe'}
+E       assert not {'qa_population_zscore': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:385: AssertionError
+___ test_the_exported_recipe_rerun_equals_the_audit_data[removal-then-drop] ____
+
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+removed = '50677095', threshold = 331331.0, case = 'removal-then-drop'
+
+    @pytest.mark.parametrize("case", sorted(CONCORDANCE_CASES))
+    def test_the_exported_recipe_rerun_equals_the_audit_data(run, raw_config, original, raw_samples, removed, threshold, case):
+        """(4): the exported recipe (the translator's fork), written to a file and re-run from the raw data by the real
+        engine, gives exactly the data HOME shows for the plot (`audited_frame` on the stored T2).
+    
+        Seen failing: removing the last translated step from the fork of the exported recipe (every case with steps
+        fails; "no-step" has no fork); and changing the oracle of one case (the threshold, the removed sample).
+        Oracle: the raw files with plain Polars (z-score over all samples, then the steps in order; the z-score is
+        computed by `_zscore` over the raw N50 values), compared with BOTH the audit data and the re-run: same samples,
+        z-scores and columns. All seven cases have this full oracle.
+        This is today's mechanism; package P5 of `.claude/design/home_stage2_mechanism_spec.md` (v0.1, not yet confirmed by
+        Eve) replaces it with the audit copy of the recipe, and the test then moves to that copy.
+        """
+        nodes = CONCORDANCE_CASES[case](removed, threshold)
+        _, tier2, _ = original
+        home = plain(audited_frame(tier2.lazy(), nodes).collect())
+    
+        exported, skipped = build_mode2_recipe(raw_config, {ZPLOT: nodes})
+>       assert not skipped, skipped
+E       AssertionError: {'qa_population_zscore': 'plot spec not found in this recipe'}
+E       assert not {'qa_population_zscore': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:385: AssertionError
+_ test_the_exported_recipe_rerun_equals_the_audit_data[removal-then-threshold] _
+
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+removed = '50677095', threshold = 331331.0, case = 'removal-then-threshold'
+
+    @pytest.mark.parametrize("case", sorted(CONCORDANCE_CASES))
+    def test_the_exported_recipe_rerun_equals_the_audit_data(run, raw_config, original, raw_samples, removed, threshold, case):
+        """(4): the exported recipe (the translator's fork), written to a file and re-run from the raw data by the real
+        engine, gives exactly the data HOME shows for the plot (`audited_frame` on the stored T2).
+    
+        Seen failing: removing the last translated step from the fork of the exported recipe (every case with steps
+        fails; "no-step" has no fork); and changing the oracle of one case (the threshold, the removed sample).
+        Oracle: the raw files with plain Polars (z-score over all samples, then the steps in order; the z-score is
+        computed by `_zscore` over the raw N50 values), compared with BOTH the audit data and the re-run: same samples,
+        z-scores and columns. All seven cases have this full oracle.
+        This is today's mechanism; package P5 of `.claude/design/home_stage2_mechanism_spec.md` (v0.1, not yet confirmed by
+        Eve) replaces it with the audit copy of the recipe, and the test then moves to that copy.
+        """
+        nodes = CONCORDANCE_CASES[case](removed, threshold)
+        _, tier2, _ = original
+        home = plain(audited_frame(tier2.lazy(), nodes).collect())
+    
+        exported, skipped = build_mode2_recipe(raw_config, {ZPLOT: nodes})
+>       assert not skipped, skipped
+E       AssertionError: {'qa_population_zscore': 'plot spec not found in this recipe'}
+E       assert not {'qa_population_zscore': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:385: AssertionError
+_ test_the_exported_recipe_rerun_equals_the_audit_data[threshold-then-removal] _
+
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+removed = '50677095', threshold = 331331.0, case = 'threshold-then-removal'
+
+    @pytest.mark.parametrize("case", sorted(CONCORDANCE_CASES))
+    def test_the_exported_recipe_rerun_equals_the_audit_data(run, raw_config, original, raw_samples, removed, threshold, case):
+        """(4): the exported recipe (the translator's fork), written to a file and re-run from the raw data by the real
+        engine, gives exactly the data HOME shows for the plot (`audited_frame` on the stored T2).
+    
+        Seen failing: removing the last translated step from the fork of the exported recipe (every case with steps
+        fails; "no-step" has no fork); and changing the oracle of one case (the threshold, the removed sample).
+        Oracle: the raw files with plain Polars (z-score over all samples, then the steps in order; the z-score is
+        computed by `_zscore` over the raw N50 values), compared with BOTH the audit data and the re-run: same samples,
+        z-scores and columns. All seven cases have this full oracle.
+        This is today's mechanism; package P5 of `.claude/design/home_stage2_mechanism_spec.md` (v0.1, not yet confirmed by
+        Eve) replaces it with the audit copy of the recipe, and the test then moves to that copy.
+        """
+        nodes = CONCORDANCE_CASES[case](removed, threshold)
+        _, tier2, _ = original
+        home = plain(audited_frame(tier2.lazy(), nodes).collect())
+    
+        exported, skipped = build_mode2_recipe(raw_config, {ZPLOT: nodes})
+>       assert not skipped, skipped
+E       AssertionError: {'qa_population_zscore': 'plot spec not found in this recipe'}
+E       assert not {'qa_population_zscore': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:385: AssertionError
+_____ test_rerun_equals_audit_data_for_a_threshold_on_an_integer_column[8] _____
+
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+l50_original = (shape: (42, 2)
+┌───────────┬─────┐
+│ sample_id ┆ L50 │
+│ ---       ┆ --- │
+│ str       ┆ i64 │
+╞═══════════╪═════╡
+│ ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+value = 8
+
+    @pytest.mark.parametrize("value", [8, 8.5])
+    def test_rerun_equals_audit_data_for_a_threshold_on_an_integer_column(run, raw_config, l50_original, value):
+        """(4) on the integer canary: `L50 >= value` gives the same rows in HOME and in the re-run of the export.
+        The oracle is the raw Quast file compared as numbers (rule of #62).
+    
+        Seen failing (before #62 was fixed): HOME kept the samples with L50 = 8 for `>= 8.5` and the re-run did not.
+        Seen failing (the integer case): an oracle with `>`.
+        """
+        _, tier2, _ = l50_original
+        nodes = [filter_row("n1", "L50", "ge", value)]
+        home = audited_frame(tier2.lazy(), nodes).collect()
+        exported, skipped = build_mode2_recipe(raw_config, {L50PLOT: nodes})
+>       assert not skipped, skipped
+E       AssertionError: {'qa_l50_integer': 'plot spec not found in this recipe'}
+E       assert not {'qa_l50_integer': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:429: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_L50_integer'
+[WARN] 2 file columns of 'Summary' are not declared in input_fields and were not imported: ['Scheme', 'Quality Module Feedback'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Summary')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['Scheme', 'Quality Module Feedback']
+[WARN] 2 file columns of 'Summary_quality' are not declared in input_fields and were not imported: ['Scheme', 'Quality Module Feedback'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Summary_quality')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['Scheme', 'Quality Module Feedback']
+[WARN] 10 file columns of 'FastP' are not declared in input_fields and were not imported: ['total_bases', 'q20_rate', 'duplication_rate', 'passed_filter_reads', 'low_quality_reads', 'total_reads_after', 'total_bases_after', 'q30_rate_after', 'gc_content_after', 'ratio_reads_after'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='FastP')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['total_bases', 'q20_rate', 'duplication_rate', 'passed_filter_reads', 'low_qual…
+[WARN] 18 file columns of 'Quast' are not declared in input_fields and were not imported: ['num_contigs_500bp', 'GC_percent', 'Assembly', 'Avg._coverage_depth', 'Coverage_>=_1x', 'L90', 'Mapped', "N's_per_100_kbp", 'N90', 'Properly_paired', 'Total_length_>=_0_bp', 'Total_length_>=_1000_bp', 'auN', 'left', 'num_contigs_0bp', 'num_contigs_1000bp', 'right', 'total_reads'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Quast')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['num_contigs_500bp', 'GC_percent', 'Assembly', 'Avg._coverage_depth', 'Coverage…
+[WARN] 13 file columns of 'Bracken' are not declared in input_fields and were not imported: ['count_1', 'taxon_2', 'count_2', 'proportion_2', 'taxon_3', 'count_3', 'proportion_3', 'taxon_4', 'count_4', 'proportion_4', 'taxon_5', 'count_5', 'proportion_5'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='Bracken')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['count_1', 'taxon_2', 'count_2', 'proportion_2', 'taxon_3', 'count_3', 'proport…
+[WARN] 8 file columns of 'ResFinder' are not declared in input_fields and were not imported: ['CGE Predicted Phenotype', 'HSP Length/Total Length', 'Contig', 'Start', 'End', 'Accession', 'Sequence', 'CGE Notes'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='ResFinder')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['CGE Predicted Phenotype', 'HSP Length/Total Length', 'Contig', 'Start', 'End',…
+[WARN] 37 file columns of 'VirulenceFinder' are not declared in input_fields and were not imported: ['modified_date', 'created_date', 'metadata_healthy_diseased', 'metadata_hensikt', 'metadata_isolation_method', 'metadata_research_project', 'metadata_sample_material', 'metadata_sequencer', 'metadata_source', 'mlst_scheme', 'mlst_sequence_type', 'reads_qc_coverage', 'reads_qc_gc_content', 'reads_qc_mean_phredscore', 'reads_qc_proportionofmappedreads', 'reads_qc_readlength', 'reads_qc_speciesname', 'readsqc_1_0_0_coverage', 'readsqc_1_0_0_gc_content', 'readsqc_1_0_0_mean_phredscore', 'readsqc_1_0_0_proportionofmappedreads', 'readsqc_1_0_0_readlength', 'readsqc_1_0_0_speciesname', 'respointfinder_pointfinder_mutations', 'respointfinder_pointfinder_phenotypes', 'respointfinder_resfinder_genes', 'respointfinder_resfinder_phenotypes', 'rpf2305_pointfinder_mutations', 'rpf2305_pointfinder_phenotypes', 'rpf2305_resfinder_genes', 'rpf2305_resfinder_phenotypes', 'rpf2403_disinfinder_genes', 'rpf2403_disinfinder_phenotypes', 'rpf2403_pointfinder_mutations', 'rpf2403_pointfinder_phenotypes', 'rpf2403_resfinder_genes', 'rpf2403_resfinder_phenotypes'].
+  Component:  DataIngestor
+  Category:   ingestion
+  Location:   DataIngestor.ingest(dataset_name='VirulenceFinder')
+  Fix (data_analysis_recipe_author): Declare a column in input_fields to import it; nothing else is needed if it is not used.
+  Surface:    data_import_panel
+  Evidence:
+    not_imported: ['modified_date', 'created_date', 'metadata_healthy_diseased', 'metadata_hensikt…
+[Orchestrator] ✅ materialize_tier1 DONE — assembly 'QA_L50_integer' in 0.05s → /tmp/pytest-of-evezeyl/pytest-828/recipe22/QA_L50_integer.parquet
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='1_test_data_ST22_dummy', collection='QA_L50_integer'
+[Orchestrator] ✅ Tier 1 anchor 'QA_L50_integer' is valid (key match) → /tmp/pytest-of-evezeyl/pytest-828/recipe22/QA_L50_integer.parquet
+____ test_rerun_equals_audit_data_for_a_threshold_on_an_integer_column[8.5] ____
+
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+l50_original = (shape: (42, 2)
+┌───────────┬─────┐
+│ sample_id ┆ L50 │
+│ ---       ┆ --- │
+│ str       ┆ i64 │
+╞═══════════╪═════╡
+│ ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+value = 8.5
+
+    @pytest.mark.parametrize("value", [8, 8.5])
+    def test_rerun_equals_audit_data_for_a_threshold_on_an_integer_column(run, raw_config, l50_original, value):
+        """(4) on the integer canary: `L50 >= value` gives the same rows in HOME and in the re-run of the export.
+        The oracle is the raw Quast file compared as numbers (rule of #62).
+    
+        Seen failing (before #62 was fixed): HOME kept the samples with L50 = 8 for `>= 8.5` and the re-run did not.
+        Seen failing (the integer case): an oracle with `>`.
+        """
+        _, tier2, _ = l50_original
+        nodes = [filter_row("n1", "L50", "ge", value)]
+        home = audited_frame(tier2.lazy(), nodes).collect()
+        exported, skipped = build_mode2_recipe(raw_config, {L50PLOT: nodes})
+>       assert not skipped, skipped
+E       AssertionError: {'qa_l50_integer': 'plot spec not found in this recipe'}
+E       assert not {'qa_l50_integer': 'plot spec not found in this recipe'}
+
+app/tests/test_step_order.py:429: AssertionError
+_ test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run[B filter n50, then drop n50] _
+
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>, threshold = 331331.0
+order = 'B filter n50, then drop n50'
+
+    @pytest.mark.parametrize("order", [o for o in sorted(ORDERS) if not o.startswith("A")])
+    def test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run(original, raw_config, raw_samples, run, threshold, order):
+        """B, C1, C2: the table, the plot, the bundle file and the re-run of the exported recipe have the same rows and values,
+        and the row count equals the oracle (the raw files in plain Polars), so four equal no-ops cannot pass.
+    
+        Seen failing: the old order (all filters, then all drops) breaks nothing here by itself; the old plot path (drops
+        first, the filter skipped) gives 42 rows for B; the mutation that makes `audit_steps_in_order` reverse the list
+        breaks B and C2 (a filter on a column that the drop removed) with an AuditStepError.
+        """
+        nodes = ORDERS[order](threshold)
+        ways = _four_ways(original, raw_config, run, nodes)
+        for name, result in ways.items():
+>           assert isinstance(result, pl.DataFrame), f"{order}: the {name} way raised {result!r}"
+E           AssertionError: B filter n50, then drop n50: the rerun way raised AssertionError("{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}")
+E           assert False
+E            +  where False = isinstance(AssertionError("{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}"), <class 'polars.dataframe.frame.DataFrame'>)
+E            +    where <class 'polars.dataframe.frame.DataFrame'> = pl.DataFrame
+
+app/tests/test_step_order.py:515: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Applied layer: coord_cartesian
+Applied layer: facet_null
+Applied layer: geom_boxplot
+Applied layer: labs
+Applied axis text overrides: ['axis_text_x', 'axis_text_y']
+_ test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run[C1 drop n50, then filter country] _
+
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>, threshold = 331331.0
+order = 'C1 drop n50, then filter country'
+
+    @pytest.mark.parametrize("order", [o for o in sorted(ORDERS) if not o.startswith("A")])
+    def test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run(original, raw_config, raw_samples, run, threshold, order):
+        """B, C1, C2: the table, the plot, the bundle file and the re-run of the exported recipe have the same rows and values,
+        and the row count equals the oracle (the raw files in plain Polars), so four equal no-ops cannot pass.
+    
+        Seen failing: the old order (all filters, then all drops) breaks nothing here by itself; the old plot path (drops
+        first, the filter skipped) gives 42 rows for B; the mutation that makes `audit_steps_in_order` reverse the list
+        breaks B and C2 (a filter on a column that the drop removed) with an AuditStepError.
+        """
+        nodes = ORDERS[order](threshold)
+        ways = _four_ways(original, raw_config, run, nodes)
+        for name, result in ways.items():
+>           assert isinstance(result, pl.DataFrame), f"{order}: the {name} way raised {result!r}"
+E           AssertionError: C1 drop n50, then filter country: the rerun way raised AssertionError("{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}")
+E           assert False
+E            +  where False = isinstance(AssertionError("{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}"), <class 'polars.dataframe.frame.DataFrame'>)
+E            +    where <class 'polars.dataframe.frame.DataFrame'> = pl.DataFrame
+
+app/tests/test_step_order.py:515: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Applied layer: coord_cartesian
+Applied layer: facet_null
+Applied layer: geom_boxplot
+Applied layer: labs
+Applied axis text overrides: ['axis_text_y']
+_ test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run[C2 filter country, then drop n50] _
+
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+raw_samples = shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---      ...  ┆ 317047.0 │
+│ 97991777  ┆ Norway  ┆ 332629.0 │
+│ 99275906  ┆ Norway  ┆ 410490.0 │
+└───────────┴─────────┴──────────┘
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>, threshold = 331331.0
+order = 'C2 filter country, then drop n50'
+
+    @pytest.mark.parametrize("order", [o for o in sorted(ORDERS) if not o.startswith("A")])
+    def test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run(original, raw_config, raw_samples, run, threshold, order):
+        """B, C1, C2: the table, the plot, the bundle file and the re-run of the exported recipe have the same rows and values,
+        and the row count equals the oracle (the raw files in plain Polars), so four equal no-ops cannot pass.
+    
+        Seen failing: the old order (all filters, then all drops) breaks nothing here by itself; the old plot path (drops
+        first, the filter skipped) gives 42 rows for B; the mutation that makes `audit_steps_in_order` reverse the list
+        breaks B and C2 (a filter on a column that the drop removed) with an AuditStepError.
+        """
+        nodes = ORDERS[order](threshold)
+        ways = _four_ways(original, raw_config, run, nodes)
+        for name, result in ways.items():
+>           assert isinstance(result, pl.DataFrame), f"{order}: the {name} way raised {result!r}"
+E           AssertionError: C2 filter country, then drop n50: the rerun way raised AssertionError("{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}")
+E           assert False
+E            +  where False = isinstance(AssertionError("{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}"), <class 'polars.dataframe.frame.DataFrame'>)
+E            +    where <class 'polars.dataframe.frame.DataFrame'> = pl.DataFrame
+
+app/tests/test_step_order.py:515: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Applied layer: coord_cartesian
+Applied layer: facet_null
+Applied layer: geom_boxplot
+Applied layer: labs
+Applied axis text overrides: ['axis_text_y']
+_ test_a_drop_then_a_filter_on_one_column_is_an_error_in_the_table_the_plot_the_bundle_and_the_rerun _
+
+original = (shape: (42, 3)
+┌───────────┬─────────┬──────────┐
+│ sample_id ┆ country ┆ n50      │
+│ ---       ┆ ---     ┆ ---     ...a131e4ebbaef949146fcdc7c246c4131ef47e0', tier1_key='53a172225db322005f3597ec6aff1eafd4a0b71428ea14e9409fa11846c46aa5'))
+raw_config = {'additional_datasets_schemas': {'APEC_STEC_virulence_genes': {'comment': 'Virulence types of interest for STEC', 'des...es': ['N/A'], 'original_name': 'Locus 4', 'type': 'String'}, ...}, 'label': 'MLST', 'null_values': [], ...}, ...}, ...}
+run = <function run.<locals>._run at 0x7f0bae6c5dd0>, threshold = 331331.0
+
+    def test_a_drop_then_a_filter_on_one_column_is_an_error_in_the_table_the_plot_the_bundle_and_the_rerun(original, raw_config, run, threshold):
+        """Order A: no way returns rows, none skips the filter. The table, the plot and the bundle raise the same
+        AuditStepError, which names the step (number and reason), the column, the step that removed it and the fix; the
+        re-run of the exported recipe stops with the engine's own error.
+    
+        Seen failing: the old code gave 21 rows (table, bundle) and 42 rows (plot) and no error.
+        """
+        ways = _four_ways(original, raw_config, run, ORDERS["A drop n50, then filter n50"](threshold))
+        for name in ("table", "plot", "bundle"):
+            error = ways[name]
+            assert isinstance(error, AuditStepError), f"{name}: {error!r}"
+        texts = {str(ways[name]) for name in ("table", "plot", "bundle")}
+        assert len(texts) == 1, "the three places say the same thing"
+        text = texts.pop()
+        assert "audit step 2" in text and "n50" in text, text
+        assert "audit step 1" in text and "removed it" in text, "it says which step removed the column"
+        assert "Fix: remove audit step 1 or audit step 2" in text, text
+        assert 'reason: "test"' in text, "it gives the reason of the step"
+        assert "column 'n50' is not in the table" in text, "the engine's own words"
+        assert ways["table"].pipeline_error is not None, "the Alerts panel gets the same text"
+>       assert isinstance(ways["rerun"], BaseException) and "n50" in str(ways["rerun"]) and "not in the table" in str(ways["rerun"])
+E       assert (True and 'n50' in "{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}")
+E        +  where True = isinstance(AssertionError("{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}"), BaseException)
+E        +  and   "{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}" = str(AssertionError("{'qa_population_zscore': 'plot spec not found in this recipe'}\nassert not {'qa_population_zscore': 'plot spec not found in this recipe'}"))
+
+app/tests/test_step_order.py:550: AssertionError
+_ test_the_second_step_is_number_two_in_the_checker_the_wrangler_and_the_upload_report _
+
+    def test_the_second_step_is_number_two_in_the_checker_the_wrangler_and_the_upload_report():
+        checked = [p for p in check_recipe(recipe(), "build", catalogs=checker_catalogs()).errors if "no_such_action" in p.message]
+>       assert checked and all("tier1[2]" in p.path for p in checked)
+E       assert ([Problem(code='ST02', severity='E', path='data_schemas.samples.tier1.steps[2].action', message="'no_such_action' is not a registered action", fix='Suggestion: choose a registered action.')] and False)
+E        +  where False = all(<generator object test_the_second_step_is_number_two_in_the_checker_the_wrangler_and_the_upload_report.<locals>.<genexpr> at 0x7f0b47312260>)
+
+app/tests/test_wrangler_upload_step_numbering.py:35: AssertionError
+_______ test_the_forked_recipe_of_an_export_passes_the_checker_and_loads _______
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_forked_recipe_of_an_e0')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+
+    def test_the_forked_recipe_of_an_export_passes_the_checker_and_loads(project, catalogs):
+>       path = export_fork(project, T3_OF_THE_PLOT)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:127: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_forked_recipe_of_an_e0')
+t3_by_plot = {'tiny_plot': [{'id': 'n1', 'node_type': 'filter_row', 'params': {'column': 'country', 'op': 'eq', 'value': 'NO'}, 're...': 'a bad sample'}, {'id': 'n3', 'node_type': 'drop_column', 'params': {'column': 'country'}, 'reason': 'not needed'}]}
+
+    def export_fork(project: Path, t3_by_plot: dict) -> Path:
+        """What the export does (export_handlers.py, "Mode 2 add-on"): load, fork, write as YAML into the bundle."""
+        source = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+        forked, skipped = build_mode2_recipe(ConfigManager(str(source)).raw_config, t3_by_plot)
+>       assert skipped == {}
+E       AssertionError: assert {'tiny_plot':... this recipe'} == {}
+E         
+E         Left contains 1 more item:
+E         {'tiny_plot': 'plot spec not found in this recipe'}
+E         Use -v to get more diff
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:118: AssertionError
+________ test_the_forked_recipe_gives_the_audited_table_when_it_is_run _________
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_forked_recipe_gives_t0')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+
+    def test_the_forked_recipe_gives_the_audited_table_when_it_is_run(project, catalogs):
+        """The steps of the audit are in the fork, so the engine alone rebuilds what the user validated."""
+>       path = export_fork(project, T3_OF_THE_PLOT)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_forked_recipe_gives_t0')
+t3_by_plot = {'tiny_plot': [{'id': 'n1', 'node_type': 'filter_row', 'params': {'column': 'country', 'op': 'eq', 'value': 'NO'}, 're...': 'a bad sample'}, {'id': 'n3', 'node_type': 'drop_column', 'params': {'column': 'country'}, 'reason': 'not needed'}]}
+
+    def export_fork(project: Path, t3_by_plot: dict) -> Path:
+        """What the export does (export_handlers.py, "Mode 2 add-on"): load, fork, write as YAML into the bundle."""
+        source = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+        forked, skipped = build_mode2_recipe(ConfigManager(str(source)).raw_config, t3_by_plot)
+>       assert skipped == {}
+E       AssertionError: assert {'tiny_plot':... this recipe'} == {}
+E         
+E         Left contains 1 more item:
+E         {'tiny_plot': 'plot spec not found in this recipe'}
+E         Use -v to get more diff
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:118: AssertionError
+_ test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data[samples-wrangling-samples_b] _
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_a_branch_of_blueprint_pas0')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+node = 'samples', role = 'wrangling', new_id = 'samples_b'
+
+    @pytest.mark.parametrize("node, role, new_id", [
+        ("samples", "wrangling", "samples_b"), ("C", "join", "C_b"), ("tiny_plot", "plot_spec", "tiny_plot_b")])
+    def test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data(project, catalogs, node, role, new_id):
+        path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+        apply_plan(path, generate_branch_plan(str(path), node, role, new_id))
+>       assert judged(path, catalogs) == []
+E       AssertionError: assert ['data_schema... it changed)'] == []
+E         
+E         Left contains one more item: 'data_schemas.samples_b.wrangling : [S06] wrangling is not a key of this element any more (the form of the recipe chan...y now. Rewrite tool: assets/scripts/migrate_recipe_engine_keys.py (it rewrites a recipe file and says what it changed)'
+E         Use -v to get more diff
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:195: AssertionError
+_ test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data[C-join-C_b] _
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_a_branch_of_blueprint_pas1')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+node = 'C', role = 'join', new_id = 'C_b'
+
+    @pytest.mark.parametrize("node, role, new_id", [
+        ("samples", "wrangling", "samples_b"), ("C", "join", "C_b"), ("tiny_plot", "plot_spec", "tiny_plot_b")])
+    def test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data(project, catalogs, node, role, new_id):
+        path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+        apply_plan(path, generate_branch_plan(str(path), node, role, new_id))
+>       assert judged(path, catalogs) == []
+E       AssertionError: assert ['joins.C_b.s... it changed)'] == []
+E         
+E         Left contains one more item: 'joins.C_b.steps : [J07] steps is not a key of this element any more (the form of the recipe changed). Fix: write tier...r now. Rewrite tool: assets/scripts/migrate_recipe_engine_keys.py (it rewrites a recipe file and says what it changed)'
+E         Use -v to get more diff
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:195: AssertionError
+_ test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data[tiny_plot-plot_spec-tiny_plot_b] _
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_a_branch_of_blueprint_pas2')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+node = 'tiny_plot', role = 'plot_spec', new_id = 'tiny_plot_b'
+
+    @pytest.mark.parametrize("node, role, new_id", [
+        ("samples", "wrangling", "samples_b"), ("C", "join", "C_b"), ("tiny_plot", "plot_spec", "tiny_plot_b")])
+    def test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data(project, catalogs, node, role, new_id):
+        path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+>       apply_plan(path, generate_branch_plan(str(path), node, role, new_id))
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:194: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+master = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_a_branch_of_blueprint_pas2/recipes/tiny.yaml')
+plan = {'error': "Plot 'tiny_plot' has no usable spec to branch.", 'fragments': [], 'new_master_text': '', 'ok': False, ...}
+
+    def apply_plan(master: Path, plan: dict) -> None:
+>       assert plan["ok"], plan["error"]
+E       AssertionError: Plot 'tiny_plot' has no usable spec to branch.
+E       assert False
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:182: AssertionError
+___________ test_a_join_branch_runs_and_gives_the_table_of_its_base ____________
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_a_join_branch_runs_and_gi0')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+
+    def test_a_join_branch_runs_and_gives_the_table_of_its_base(project, catalogs):
+        path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe())
+        apply_plan(path, generate_branch_plan(str(path), "C", "join", "C_b"))
+        orchestrator = DataOrchestrator(project / "recipes", project / "data")
+>       table = orchestrator.materialize_tier1("tiny", "C_b", project / "anchors" / "C_b.parquet")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/modules/orchestrator.py:184: in materialize_tier1
+    lf, _, _, change = self._materialize_tier1(data_analysis_recipe_id, collection_id, output_path, keys)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/modules/orchestrator.py:296: in _materialize_tier1
+    steps = DataWrangler.tier_steps(collection_spec, "tier1")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+body = {'ingredients': [{'dataset_id': 'samples'}], 'label': 'Samples (branch)', 'steps': {'tier1': [], 'tier2': []}}
+tier = 'tier1'
+
+    @staticmethod
+    def tier_steps(body: Any, tier: str) -> List[Dict[str, Any]]:
+        """
+        The step list of one tier of a table or a join (D-0250): `body[tier]["steps"]`.
+    
+        `body` is the table (or join) mapping itself. A tier is written as its own key, a mapping with the
+        list under `steps` and an optional `data_engine`; a tier that is not written gives no steps. The old shapes
+        are refused with a message that names the key and the rewrite tool; none is read (no shim): a recipe in
+        another shape is not run with fewer steps and no word.
+    
+        Args:
+            body: the table or join mapping (empty or None gives no steps).
+            tier: 'tier1' or 'tier2'.
+        """
+        if tier not in ("tier1", "tier2"):
+            raise ValueError(f"tier must be 'tier1' or 'tier2', not {tier!r}")
+        if not body:
+            return []
+        tool = "assets/scripts/migrate_recipe_engine_keys.py"
+        if not isinstance(body, dict):
+            raise DataAnalysisRecipeError(
+                f"A table or a join is a mapping, not {type(body).__name__}.",
+                tip="Write the table or the join as a mapping with its tiers (tier1: {steps: [...]}, tier2: {steps: [...]}).")
+        for old, what in (("wrangling", "the tiers are written directly in the table, each as a mapping with steps"),
+                          ("steps", "the tiers are written directly in the join, each as a mapping with steps")):
+            if old in body:
+>               raise DataAnalysisRecipeError(
+                    f"'{old}' is not a key of a table or a join any more: {what}.",
+                    tip=f"Rewrite the recipe with {tool}; it moves the steps to tier1 and tier2.")
+E               utils.errors.DataAnalysisRecipeError: 'steps' is not a key of a table or a join any more: the tiers are written directly in the join, each as a mapping with steps.
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/libs/transformer/src/transformer/data_wrangler.py:53: DataAnalysisRecipeError
+----------------------------- Captured stdout call -----------------------------
+[Orchestrator] ▶ materialize_tier1 START — data_analysis_recipe='tiny', collection='C_b'
+_ test_the_script_writes_a_recipe_that_passes_the_checker_loads_and_reads_its_data _
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_script_writes_a_recip0')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+
+    def test_the_script_writes_a_recipe_that_passes_the_checker_loads_and_reads_its_data(project, catalogs):
+        (project / "data" / "meta.tsv").write_text("sample_id\tyear\ns1\t2020\ns2\t2021\n", encoding="utf-8")
+        code = run_script("--data_files", "data/samples.tsv", "--metadata_file", "data/meta.tsv",
+                          "--primary_key_data", "sample_id", "--primary_key_metadata", "sample_id",
+                          "--out_file", "recipes/scaffold.yaml")
+>       assert code == 0
+E       assert 1 == 0
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:229: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Error: The recipe would not be valid in recipe format 1:
+  scaffold.yaml : analysis_groups.main.label : [G01] label is not a key of this element. Fix: renamed ui_label (the short name of the tab and of the lists); write ui_title for a longer name used by the report
+Nothing was written.
+_ test_the_script_refuses_a_recipe_with_an_unknown_action_name_like_the_app_does _
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_script_refuses_a_reci0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0c1d12a890>
+capsys = <_pytest.capture.CaptureFixture object at 0x7f0bae6ad450>
+
+    def test_the_script_refuses_a_recipe_with_an_unknown_action_name_like_the_app_does(project, monkeypatch, capsys):
+        """The script judged its recipe without the action catalog, so an unknown action name passed (D-0050)."""
+        real_build = create_script.build
+    
+        def build_with_a_wrong_action(*arguments, **keywords):
+            recipe = real_build(*arguments, **keywords)
+            table = next(iter(recipe["data_schemas"].values()))
+            table["wrangling"]["tier1"] = [{"action": "keep_columns", "columns": ["sample_id"]}]
+            return recipe
+    
+        monkeypatch.setattr(create_script, "build", build_with_a_wrong_action)
+>       code = run_script("--data_files", "data/samples.tsv", "--primary_key_data", "sample_id", "--out_file", "recipes/scaffold.yaml")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:260: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:214: in run_script
+    create_script.main(list(arguments))
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/assets/scripts/create_data_analysis_recipe.py:250: in main
+    written = create(out_file, data_files_of(args.data_dir, args.data_files), args.primary_key_data,
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/assets/scripts/create_data_analysis_recipe.py:211: in create
+    recipe = build(out_file.stem, data_files, key_columns, metadata_file, metadata_key)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+arguments = ('scaffold', [PosixPath('data/samples.tsv')], ['sample_id'], None, None)
+keywords = {}
+recipe = {'analysis_groups': {'main': {'label': 'First look', 'plots': {'scaffold_first_plot': {'layers': [{...}], 'mapping': {...Samples', 'null_values': [], 'source': {'path': 'data/samples.tsv', 'type': 'local_tsv'}, ...}}, 'id': 'scaffold', ...}
+table = {'input_fields': {'country': {'label': 'Country', 'type': 'String'}, 'reads': {'label': 'Reads', 'type': 'Int64'}, 'sa...': 'String'}}, 'label': 'Samples', 'null_values': [], 'source': {'path': 'data/samples.tsv', 'type': 'local_tsv'}, ...}
+
+    def build_with_a_wrong_action(*arguments, **keywords):
+        recipe = real_build(*arguments, **keywords)
+        table = next(iter(recipe["data_schemas"].values()))
+>       table["wrangling"]["tier1"] = [{"action": "keep_columns", "columns": ["sample_id"]}]
+        ^^^^^^^^^^^^^^^^^^
+E       KeyError: 'wrangling'
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:256: KeyError
+________________ test_the_script_writes_no_old_word_in_any_file ________________
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_script_writes_no_old_0')
+
+    def test_the_script_writes_no_old_word_in_any_file(project):
+>       assert run_script("--data_files", "data/samples.tsv", "--primary_key_data", "sample_id", "--out_file", "recipes/scaffold.yaml") == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = run_script('--data_files', 'data/samples.tsv', '--primary_key_data', 'sample_id', '--out_file', 'recipes/scaffold.yaml')
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:267: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Error: The recipe would not be valid in recipe format 1:
+  scaffold.yaml : analysis_groups.main.label : [G01] label is not a key of this element. Fix: renamed ui_label (the short name of the tab and of the lists); write ui_title for a longer name used by the report
+Nothing was written.
+_ test_the_fragments_of_the_script_hold_the_value_itself_and_keep_their_comment _
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_fragments_of_the_scri0')
+
+    def test_the_fragments_of_the_script_hold_the_value_itself_and_keep_their_comment(project):
+>       assert run_script("--data_files", "data/samples.tsv", "--primary_key_data", "sample_id", "--out_file", "recipes/scaffold.yaml") == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = run_script('--data_files', 'data/samples.tsv', '--primary_key_data', 'sample_id', '--out_file', 'recipes/scaffold.yaml')
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:276: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Error: The recipe would not be valid in recipe format 1:
+  scaffold.yaml : analysis_groups.main.label : [G01] label is not a key of this element. Fix: renamed ui_label (the short name of the tab and of the lists); write ui_title for a longer name used by the report
+Nothing was written.
+____ test_a_column_header_that_is_not_a_plain_name_keeps_its_original_name _____
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_a_column_header_that_is_n0')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+
+    def test_a_column_header_that_is_not_a_plain_name_keeps_its_original_name(project, catalogs):
+        (project / "data" / "odd.tsv").write_text("Sample ID\tRead-Count (n)\ns1\t10\n", encoding="utf-8")
+>       assert run_script("--data_files", "data/odd.tsv", "--primary_key_data", "Sample ID", "--out_file", "recipes/scaffold.yaml") == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = run_script('--data_files', 'data/odd.tsv', '--primary_key_data', 'Sample ID', '--out_file', 'recipes/scaffold.yaml')
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:286: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Error: The recipe would not be valid in recipe format 1:
+  scaffold.yaml : analysis_groups.main.label : [G01] label is not a key of this element. Fix: renamed ui_label (the short name of the tab and of the lists); write ui_title for a longer name used by the report
+Nothing was written.
+__________ test_a_table_with_a_header_and_no_row_gives_a_valid_recipe __________
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_a_table_with_a_header_and0')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+
+    def test_a_table_with_a_header_and_no_row_gives_a_valid_recipe(project, catalogs):
+        (project / "data" / "empty_rows.tsv").write_text("sample_id\tvalue\n", encoding="utf-8")
+>       assert run_script("--data_files", "data/empty_rows.tsv", "--primary_key_data", "sample_id", "--out_file", "recipes/scaffold.yaml") == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = run_script('--data_files', 'data/empty_rows.tsv', '--primary_key_data', 'sample_id', '--out_file', 'recipes/scaffold.yaml')
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:297: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Error: The recipe would not be valid in recipe format 1:
+  scaffold.yaml : analysis_groups.main.label : [G01] label is not a key of this element. Fix: renamed ui_label (the short name of the tab and of the lists); write ui_title for a longer name used by the report
+Nothing was written.
+____________ test_the_script_does_not_replace_a_recipe_that_exists _____________
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_the_script_does_not_repla0')
+capsys = <_pytest.capture.CaptureFixture object at 0x7f0b473b8bd0>
+
+    def test_the_script_does_not_replace_a_recipe_that_exists(project, capsys):
+        arguments = ("--data_files", "data/samples.tsv", "--primary_key_data", "sample_id", "--out_file", "recipes/scaffold.yaml")
+>       assert run_script(*arguments) == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = run_script(*('--data_files', 'data/samples.tsv', '--primary_key_data', 'sample_id', '--out_file', 'recipes/scaffold.yaml'))
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:332: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Error: The recipe would not be valid in recipe format 1:
+  scaffold.yaml : analysis_groups.main.label : [G01] label is not a key of this element. Fix: renamed ui_label (the short name of the tab and of the lists); write ui_title for a longer name used by the report
+Nothing was written.
+_ test_a_table_without_the_key_column_is_written_without_a_key_and_the_script_says_so _
+
+project = PosixPath('/tmp/pytest-of-evezeyl/pytest-828/test_a_table_without_the_key_c0')
+catalogs = {'actions': {'modif_filter': {'category': 'filtering', 'context': ['t1', 't2'], 'description': 'Keep the rows where `c.....}, 'components': {'annotate', 'coord_cartesian', 'coord_equal', 'coord_fixed', 'coord_flip', 'coord_lims', ...}, ...}
+capsys = <_pytest.capture.CaptureFixture object at 0x7f0bf5a0bbd0>
+
+    def test_a_table_without_the_key_column_is_written_without_a_key_and_the_script_says_so(project, catalogs, capsys):
+        code = run_script("--data_files", "data/samples.tsv", "--primary_key_data", "isolate", "--out_file", "recipes/scaffold.yaml")
+>       assert code == 0
+E       assert 1 == 0
+
+/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ/.claude/worktrees/engine-keys/app/tests/test_writers_emit_format_one.py:341: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Note: none of the key columns ['isolate'] is in data/samples.tsv; the table 'samples' is written without a key.
+Error: The recipe would not be valid in recipe format 1:
+  scaffold.yaml : analysis_groups.main.label : [G01] label is not a key of this element. Fix: renamed ui_label (the short name of the tab and of the lists); write ui_title for a longer name used by the report
+Nothing was written.
+=========================== short test summary info ============================
+FAILED app/tests/test_export_inputs_survive_plot_tab.py::test_a_ticked_box_after_a_tab_change_gives_the_reproducibility_part_and_the_bundle_says_so
+FAILED app/tests/test_scripts_need_the_app_path.py::test_a_run_with_the_path_works
+FAILED app/tests/test_step_order.py::test_the_export_writes_the_audit_steps_after_the_recipe_tier2_in_recorded_order
+FAILED app/tests/test_step_order.py::test_the_exported_recipe_rerun_equals_the_audit_data[country-one-of]
+FAILED app/tests/test_step_order.py::test_the_exported_recipe_rerun_equals_the_audit_data[drop-then-removal]
+FAILED app/tests/test_step_order.py::test_the_exported_recipe_rerun_equals_the_audit_data[one-removal]
+FAILED app/tests/test_step_order.py::test_the_exported_recipe_rerun_equals_the_audit_data[removal-then-drop]
+FAILED app/tests/test_step_order.py::test_the_exported_recipe_rerun_equals_the_audit_data[removal-then-threshold]
+FAILED app/tests/test_step_order.py::test_the_exported_recipe_rerun_equals_the_audit_data[threshold-then-removal]
+FAILED app/tests/test_step_order.py::test_rerun_equals_audit_data_for_a_threshold_on_an_integer_column[8]
+FAILED app/tests/test_step_order.py::test_rerun_equals_audit_data_for_a_threshold_on_an_integer_column[8.5]
+FAILED app/tests/test_step_order.py::test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run[B filter n50, then drop n50]
+FAILED app/tests/test_step_order.py::test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run[C1 drop n50, then filter country]
+FAILED app/tests/test_step_order.py::test_table_plot_bundle_and_rerun_agree_for_an_order_that_can_run[C2 filter country, then drop n50]
+FAILED app/tests/test_step_order.py::test_a_drop_then_a_filter_on_one_column_is_an_error_in_the_table_the_plot_the_bundle_and_the_rerun
+FAILED app/tests/test_wrangler_upload_step_numbering.py::test_the_second_step_is_number_two_in_the_checker_the_wrangler_and_the_upload_report
+FAILED app/tests/test_writers_emit_format_one.py::test_the_forked_recipe_of_an_export_passes_the_checker_and_loads
+FAILED app/tests/test_writers_emit_format_one.py::test_the_forked_recipe_gives_the_audited_table_when_it_is_run
+FAILED app/tests/test_writers_emit_format_one.py::test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data[samples-wrangling-samples_b]
+FAILED app/tests/test_writers_emit_format_one.py::test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data[C-join-C_b]
+FAILED app/tests/test_writers_emit_format_one.py::test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data[tiny_plot-plot_spec-tiny_plot_b]
+FAILED app/tests/test_writers_emit_format_one.py::test_a_join_branch_runs_and_gives_the_table_of_its_base
+FAILED app/tests/test_writers_emit_format_one.py::test_the_script_writes_a_recipe_that_passes_the_checker_loads_and_reads_its_data
+FAILED app/tests/test_writers_emit_format_one.py::test_the_script_refuses_a_recipe_with_an_unknown_action_name_like_the_app_does
+FAILED app/tests/test_writers_emit_format_one.py::test_the_script_writes_no_old_word_in_any_file
+FAILED app/tests/test_writers_emit_format_one.py::test_the_fragments_of_the_script_hold_the_value_itself_and_keep_their_comment
+FAILED app/tests/test_writers_emit_format_one.py::test_a_column_header_that_is_not_a_plain_name_keeps_its_original_name
+FAILED app/tests/test_writers_emit_format_one.py::test_a_table_with_a_header_and_no_row_gives_a_valid_recipe
+FAILED app/tests/test_writers_emit_format_one.py::test_the_script_does_not_replace_a_recipe_that_exists
+FAILED app/tests/test_writers_emit_format_one.py::test_a_table_without_the_key_column_is_written_without_a_key_and_the_script_says_so
+30 failed, 3273 passed, 4 skipped, 1 xfailed in 1032.88s (0:17:12)

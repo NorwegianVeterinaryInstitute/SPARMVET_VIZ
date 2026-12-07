@@ -10,38 +10,181 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_session_server, output:session_management_ui, output:session_export_active
-# consumes: shiny, pathlib
+# provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
+# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
-# doc: .antigravity/knowledge/architecture_decisions.md#ADR-045, .antigravity/knowledge/architecture_decisions.md#ADR-051
+# doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
 
 from pathlib import Path
 
 from shiny import reactive, render, ui
+from shiny.types import SilentException
+from app.modules.recipe_start import recipe_choice
+from app.modules import audit_log
+from app.modules import recipe_copy
+from app.modules import template_notice
+from app.modules import session_register as sr
+from app.modules.audit_log_use import record_restored
+from app.modules.error_notice import issue_entry, notice
+from app.modules.plot_issue_reporter import make_issue_reporter
+from app.modules.orchestrator_helpers import accordion_values
+from app.modules.session_manager import (
+    SessionDeleteError,
+    key_drop_notice,
+    save_data_refusal,
+    session_data_refusal,
+    session_metadata_change,
+    session_version_refusal,
+    session_metadata_words,
+    session_recipe_refusal,
+    normalise_audit_steps,
+    duplicate_session_ids,
+    session_id_collisions,
+    session_input_id_parts,
+    split_key_drops,
+)
 from app.src.bootloader import bootloader
+from app.modules.plan_composer import PlanComposerBug
+
+
+def _size_text(n: int) -> str:
+    """The size of a session's data in plain units (PROVISIONAL words)."""
+    return f"{n / 1_048_576:.1f} MB" if n >= 1_048_576 else f"{max(n, 0) / 1024:.0f} KB" if n >= 1024 else f"{n} bytes"
+
+
+def view_after_delete(state: dict, deleted_ids) -> dict | None:
+    """The state of the view after sessions were deleted: when the session the view is on is among them, its audit steps and the pins and save marks that go with it are cleared
+    (they went with the session); None when the view is not on a deleted session (nothing changes). One rule for a plain Delete, Delete All and "Start a new session" (W7)."""
+    sid = (state or {}).get("session_id")
+    if not sid or sid not in set(deleted_ids or ()):
+        return None
+    return {**state, "session_id": "", "audit_pipeline": [], "audit_saves_count": 0, "t3_plot_overrides": {}, "t3_ghost_file": None, "t3_ghost_saved_at": None}
+
+
+DELETED_VIEW_TEXT = "The session was deleted; its audit steps are gone from the view."      # PROVISIONAL words
+
+
+_NOT_READ = object()   # a box of the screen that could not be read (does not exist yet, or failed)
 
 
 def define_session_server(input, output, session, *,
-                          session_manager, current_persona, home_state,
+                          session_manager, current_app_features, home_state,
                           safe_input=None,
-                          notification_log=None):
+                          notification_log=None,
+                          session_processing_issues=None,
+                          recipe_raw=None, recipe_plans=None,
+                          orchestrator=None, data_refresh_trigger=None, recipe_run_version=None, session_list_version=None,
+                          home_visits=None, drop_steps_set_aside=None):
     """Register session-management UI + import/restore/delete reactive handlers.
 
     Parameters
     ----------
     session_manager : SessionManager | None
         Session persistence facade. May be None when launched without persistence.
-    current_persona : reactive.Value[str]
-        Active launch persona (hyphen form, e.g. "pipeline-exploration-advanced").
+    current_app_features : reactive.Value[str]
+        Active launch app features (hyphen form, e.g. "pipeline-exploration-advanced").
     home_state : reactive.Value[dict] | None
-        Shared home dashboard state (manifest_sha256, t3_recipe_by_plot, etc.).
+        Shared home dashboard state (data_analysis_recipe_sha256, audit_steps, etc.).
     safe_input : callable | None
         safe_input(input, key, default) — used by the active-session export
-        download to read project_id for the filename. Optional for back-compat.
+        download to read data_analysis_recipe_id for the filename. Optional for back-compat.
+    recipe_raw : callable | None
+        recipe_raw() -> the resolved dictionary of the open recipe; `split_key_drops` asks the rule of a key drop (`utils.key_drop`, by place, D-0358) about the stored
+        drops of a restored session. None: nothing is judged.
+    recipe_plans : callable | None
+        recipe_plans() -> the engine's plan book of the open recipe (`app/modules/plan_composer.py`), or None; handed to the same rule so that it follows the column by the
+        engine's plan and not by the names the recipe declares.
+    orchestrator : DataOrchestrator | None
+        S5: the orchestrator of this view; a Restore makes it read the session's own data (its per-session mapping, the copies the app kept), and a deletion makes it
+        forget the copies that were deleted. None: the data this view reads is never changed here (as before S5).
+    data_refresh_trigger : reactive.Value[int] | None
+        Raised when a Restore or a deletion changed which files this view reads, so that HOME looks at the data again.
     """
-    from app.handlers.notification_utils import make_notifier
-    _notify = make_notifier(notification_log)
+    from app.modules.notification_utils import make_notifier
+    _notify = make_notifier(notification_log, "session")
+    # A render may not write a reactive value: what a render finds wrong goes through the plot issue reporter, as a plot's
+    # error does (Processing issues table and Alerts panel, once, after the flush).
+    _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
+
+    # What was told for which box, so that a failure to read a box or to save a label is told once and not at every re-run of
+    # the effect below (the effect re-runs whenever any box of the screen changes). `_notify` reads and then sets the
+    # notification log, so it is only ever called under `reactive.isolate()`: an effect that called it in its own context would
+    # depend on the log it writes and run again at every notice (R1 to R3, ui_implementation_contract.md section 14).
+    _told: dict[tuple, tuple] = {}
+
+    def _tell_once(action: str, session_id: str, token, text: str) -> None:
+        if _told.get((action, session_id)) == (token, text):
+            return
+        _told[(action, session_id)] = (token, text)
+        with reactive.isolate():
+            _notify(text, type="error", duration=10)
+
+    # The click count of every Restore and Delete button the effect below has already acted on. A click count only ever
+    # grows, so "the count is above zero" is true for ever after the first click: the effect acts when the count is HIGHER
+    # than the one it handled, the pattern of `audit_stack._last_delete_clicks`. A card that is drawn again sends 0 and starts over.
+    _handled_clicks: dict[tuple[str, str], int] = {}
+
+    def _is_new_click(kind: str, session_id: str, clicks) -> bool:
+        count = int(clicks or 0)
+        previous = _handled_clicks.get((kind, session_id), 0)
+        _handled_clicks[(kind, session_id)] = count
+        return count > previous
+
+    # HOM-53 (Eve, 2026-11-08): session_management_ui had no reactive dependency on
+    # anything that changes after a delete — list_all_sessions() was a plain filesystem
+    # scan, so the panel never re-rendered until the page reloaded. Read (R1-safe, a
+    # plain .get()) at the top of the render to create the dependency; bumped by the
+    # delete and delete-all handlers below.
+    _session_list_version = session_list_version if session_list_version is not None else reactive.Value(0)
+
+    # HOME-SESSION-PANEL-REDRAWS-ON-ANY-STATE: the panel shows the session key of the open recipe and data and the saves counted per session; nothing else of `home_state`. Reading the whole
+    # state in the render drew the panel again on every write (a tab, a Show in Audit mode, a folded accordion) and closed the session group the person had opened. What the panel needs is
+    # copied into a value of its own by an effect with an equality guard (section 14, R3): the session key, and the apply count (an Apply writes a save, so the count of saves changes);
+    # the render reads only that value (R1).
+    _panel_inputs = reactive.Value(("", 0, ""))
+
+    @reactive.Effect
+    def _sync_panel_inputs():
+        key, applies, metadata = "", 0, ""
+        if home_state is not None:
+            state = home_state.get()
+            key = state.get("session_id") or ""
+            applies = int(state.get("audit_saves_count", 0) or 0)
+            if key and session_manager is not None:
+                # the metadata version the card of the open session shows (`words_metadata_version`): HOME's provenance sync writes it into the register, then writes `home_state`
+                # (new data files), which runs this effect again; read here, after that write, it is the version of NOW. Without it the card kept "metadata m1" after an upload
+                # until some other change drew the panel (walk 2026-12-05, finding 9).
+                try:
+                    metadata = (session_manager.read_register(key) or {}).get("current_metadata_version") or ""
+                except Exception:      # noqa: BLE001 - the card is information; an unreadable register is told by the panel itself
+                    metadata = ""
+        with reactive.isolate():
+            if _panel_inputs.get() != (key, applies, metadata):
+                _panel_inputs.set((key, applies, metadata))
+
+    # The click boxes exist for the cards drawn: the effect that reads them must run again when the SET of cards changes (a session made or imported
+    # while the page is open), and not when its own action writes state (R1 to R3). The set is copied into a value of its own, written only when it differs.
+    _cards_shown = reactive.Value(())
+
+    @reactive.Effect
+    def _sync_cards_shown():
+        _panel_inputs.get()
+        _session_list_version.get()
+        ids = tuple(s["session_id"] for s in session_manager.scan_sessions()[0]) if session_manager is not None else ()
+        with reactive.isolate():
+            if _cards_shown.get() != ids:
+                _cards_shown.set(ids)
+
+    def _groups_open(existing: list):
+        """The groups of the session list that are open when the panel is drawn: the ones the user has open (the accordion's own answer, read isolated: a click on a group must not draw the panel
+        again, section 14 R4), so that a redraw of the panel (the session id arrives, HOME returns from another user space) does not close what she opened (D-0502 for this panel). `None` until
+        the page has told the app (the accordion's own default then applies); a group that no longer exists is not opened."""
+        with reactive.isolate():
+            wanted = accordion_values(input, "session_groups_accordion")
+        if wanted is None:
+            return None
+        return [v for v in existing if v in wanted]
 
     # ── 22-D: Session Management Panel ────────────────────────────────────────
 
@@ -50,10 +193,7 @@ def define_session_server(input, output, session, *,
     def session_management_ui():
         """Session Management panel — gated by session_management_enabled flag.
 
-        Fix PERSONA-1: replaced hardcoded advanced_personas set with
-        bootloader.is_enabled('session_management_enabled'). pipeline-exploration-simple
-        has session_management_enabled=true in its template and now correctly sees
-        this panel.
+        Gated by the flag, never by an app features name (ADR-053).
         """
         if not bootloader.is_enabled("session_management_enabled"):
             return ui.div()
@@ -61,16 +201,23 @@ def define_session_server(input, output, session, *,
         if session_manager is None:
             return ui.div(ui.p("Session manager unavailable.", class_="text-muted small"))
 
-        sessions = session_manager.list_all_sessions()
+        _session_list_version.get()  # HOM-53: subscribe, re-render after delete/delete-all
+        sessions, unreadable = session_manager.scan_sessions()
+        for item in unreadable:
+            if item.get("kind") == "save":
+                # the session IS in the list; only this save is left out of its count and cannot be restored
+                what = (f"The save {item['name']} of the session {item['session_id']} could not be read, so it is not counted "
+                        "in the saves of this session and Restore skips it")
+                remedy = ("restore the file from a copy, or delete this file by hand; the session and its other saves are "
+                          "not affected")
+            else:
+                what = f"The file {item['name']} of the session {item['session_id']} could not be read, so the session is not in this list"
+                remedy = "restore the file from a copy, or delete the session folder by hand and record the steps again"
+            _report_issue(*issue_entry("SessionManager", f"{item['session_id']}/{item['name']}", what, remedy, item["reason"]), "error")
 
-        active_key = ""
-        if home_state is not None:
-            state = home_state.get()
-            msig = state.get("manifest_sha256") or ""
-            dbh = state.get("data_batch_hash") or ""
-            if msig and dbh:
-                from app.modules.session_manager import SessionManager
-                active_key = SessionManager.compute_session_key(msig, dbh)
+        if home_visits is not None:
+            home_visits()      # drawn again when HOME returns from another user space: the browser would give back the groups as this output last drew them (HOME-RETURN-STATE)
+        active_key, _applies, _metadata = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
 
         export_active_btn = (
             ui.download_button(
@@ -95,40 +242,94 @@ def define_session_server(input, output, session, *,
             ),
         )
 
+        growth = session_manager.growth()      # one quiet line above the cards, red above the strong limit; never blocks (D-0722; PROVISIONAL limits and words)
+        growth_box = ui.div(*[ui.tags.small(line, class_="d-block " + ("text-danger" if growth["level"] == "strong" else "text-muted"))
+                              for line in growth["lines"]], class_="mb-1 spv-growth-warning") if growth["lines"] else ui.div()
+        if session_manager.index_write_problem:
+            growth_box = ui.div(growth_box, ui.tags.small(session_manager.index_write_problem, class_="text-muted d-block mb-1"))
+
         if not sessions:
             return ui.div(
                 header,
+                growth_box,
                 ui.p("No saved sessions.", class_="text-muted small"),
             )
 
-        # Group sessions by manifest_sha256[:12]
+        # Group sessions by their template, `data_analysis_recipe_id` (contract 12d). W2: two sessions of one template may hold different copies of it (each its own, D-0954), so the
+        # hash of the copy does not name the group; before W2 the group was the first 12 characters of the recipe hash, which put two templates whose sessions had no hash together.
         groups: dict[str, list] = {}
         for s in sessions:
-            grp = s.get("manifest_sha256", "")[:12] or "unknown"
+            grp = s.get("data_analysis_recipe_id") or "unknown"
             groups.setdefault(grp, []).append(s)
 
+        id_parts = session_input_id_parts([s["session_id"] for s in sessions])
+        collisions = session_id_collisions([s["session_id"] for s in sessions])
+        clashing = {k for g in collisions for k in g}
+        duplicated = duplicate_session_ids(sessions)      # W2: the same template on the same data in more than one session: the app runs none of them
+        notice_box = ui.div()
+        if collisions:
+            # PROVISIONAL wording. Nothing silent (D-0050): the user is told why two cards look alike.
+            names = "; ".join(" and ".join(f"'{k}'" for k in g) for g in collisions)
+            notice_box = ui.div(ui.tags.small(
+                f"Some stored session folders have names that differ only in a character the screen cannot tell apart: {names}. "
+                "Each of their cards shows the exact folder name; a button acts only on the folder named on its own card.",
+                class_="text-danger d-block"), class_="mb-1")
         cards = []
         for grp_key, grp_sessions in groups.items():
-            manifest_id = grp_sessions[0].get("manifest_id", grp_key)
+            data_analysis_recipe_id = grp_sessions[0].get("data_analysis_recipe_id", grp_key)
             group_panels = []
             for s in grp_sessions:
-                sk = s["session_key"]
-                batch_short = s.get("data_batch_hash", "")[:8] or "?"
+                sk = s["session_id"]
+                if s.get("legacy_problem"):
+                    # A refused session can be deleted from the panel (D-0312); it cannot be restored.
+                    group_panels.append(ui.div(
+                        ui.tags.small(s["legacy_problem"], class_="text-danger d-block"),
+                        ui.input_action_button(
+                            f"session_delete_{id_parts[sk]}", "Delete Session",
+                            class_="btn-outline-danger btn-sm mt-1",
+                            style="font-size:0.72em; padding:1px 6px;"),
+                        class_="session-card legacy mb-1"))
+                    continue
+                batch_short = s.get("main_data_hash", "")[:8] or "?"
                 t3_count = s.get("t3_count", 0)
                 last_saved = s.get("latest_t3_saved_at") or s.get("assembled_at", "")
-                label = session_manager.get_session_label(sk) or "(no label)"
+                label = s.get("label", "")
+                safe_sk = id_parts[sk]
 
                 group_panels.append(
                     ui.div(
                         ui.div(
+                            ui.tags.small(f"Folder: {sk}", class_="text-danger d-block", style="font-size:0.7em;")
+                            if sk in clashing else ui.div(),
+                            # PROVISIONAL words: the id is what tells two sessions of one label and one day apart; the message of HOME and of the export names the same id
+                            ui.tags.small(f"Session id: {sk}. Another session holds this template on the same data, so none of them runs: delete the ones you do not need.",
+                                          class_="text-danger d-block", style="font-size:0.7em;")
+                            if sk in duplicated else ui.div(),
                             ui.tags.small(
-                                f"Batch: {batch_short} · {t3_count} save(s)",
+                                f"Data: {', '.join(s.get('data_names') or []) or batch_short} · {_size_text(s.get('data_size', 0))}",
                                 class_="text-muted d-block",
                                 style="font-size:0.7em;",
                             ),
                             ui.tags.small(
-                                label,
-                                style="font-size:0.72em; font-style:italic; color:#555;",
+                                f"{s.get('metadata_version') or 'no metadata'} · session takes {_size_text(s.get('size', 0))} on disk",
+                                class_="text-muted d-block",
+                                style="font-size:0.7em;",
+                            ),
+                            ui.tags.small(
+                                (f"{s.get('audit_name') or 'Audit'}: {s.get('step_count', 0)} step(s), saved {t3_count} time(s)" if t3_count else f"{s.get('audit_name') or 'Audit'}: none yet")
+                                + (f" · last used {s['last_used'][:10]}" if s.get("last_used") else ""),
+                                class_="text-muted d-block",
+                                style="font-size:0.7em;",
+                            ),
+                            # REPRO-SESSION-LABELS-1 (#50): free-text description per
+                            # session, saved on blur. Distinguishes sessions of the same
+                            # recipe against different data batches better than a raw
+                            # hash prefix does.
+                            ui.input_text(
+                                f"session_label_input_{safe_sk}", None,
+                                value=label, placeholder="Describe this session…",
+                                update_on="blur",
+                                width="100%",
                             ),
                             ui.tags.small(
                                 last_saved[:16].replace("T", " ") if last_saved else "—",
@@ -138,13 +339,13 @@ def define_session_server(input, output, session, *,
                         ),
                         ui.div(
                             ui.input_action_button(
-                                f"session_restore_{sk.replace(':', '_')}",
+                                f"session_restore_{safe_sk}",
                                 "Restore",
                                 class_="btn-primary btn-sm",
                                 style="font-size:0.72em; padding:1px 6px;",
                             ),
                             ui.input_action_button(
-                                f"session_delete_{sk.replace(':', '_')}",
+                                f"session_delete_{safe_sk}",
                                 "Delete Session",
                                 class_="btn-outline-danger btn-sm",
                                 style="font-size:0.72em; padding:1px 6px;",
@@ -158,17 +359,69 @@ def define_session_server(input, output, session, *,
 
             cards.append(
                 ui.accordion_panel(
-                    f"📁 {manifest_id}",
+                    f"📁 {data_analysis_recipe_id}",
                     *group_panels,
+                    value=f"📁 {data_analysis_recipe_id}",
                 )
             )
 
         return ui.div(
             header,
-            ui.accordion(*cards, id="session_groups_accordion", multiple=True),
+            growth_box,
+            notice_box,
+            ui.accordion(*cards, id="session_groups_accordion", multiple=True, open=_groups_open([card._data_value for card in cards])),
+            # HOM-54: unlike the per-session Delete, this is confirm-gated (a modal) since
+            # it removes every session at once — matches the ui.modal/modal_button pattern
+            # already used elsewhere (e.g. the propagation modal in
+            # filter_and_audit_handlers.py), not the single-delete's immediate-click.
+            ui.input_action_button(
+                "session_delete_all_btn", "🗑 Delete All Sessions",
+                class_="btn-outline-danger btn-sm w-100 mt-2",
+                style="font-size:0.72em;",
+            ),
         )
 
-    # Session import handler
+    # Session import (D-0281, D-0283): the zip is checked and, when its key exists, the user is asked BEFORE anything is
+    # written. The waiting zip is kept in memory only (a cancelled import leaves no file behind); it is plain handler
+    # state, written only from the effects below and never read by a render (ui_implementation_contract.md section 14).
+    _waiting_import: dict = {}
+
+    @_notify.as_one_result
+    def _finish_import(on_exists: str | None, zip_bytes: bytes) -> None:
+        from app.modules.session_manager import SessionIdExists, SessionSameRegister
+        try:
+            restored_key = session_manager.import_session_zip(
+                zip_bytes, limits=bootloader.get_session_import_limits(), on_exists=on_exists)
+        except SessionIdExists as exc:
+            _waiting_import["zip"] = zip_bytes
+            ui.modal_show(ui.modal(
+                ui.p("A session with this key already exists. Replace it, keep both, or cancel?"),
+                ui.p(f"Key: {exc.session_id}"),
+                ui.p("Replace: the stored session is replaced by the imported one. Keep both: the imported one is stored "
+                     "next to it and listed as imported. Cancel: nothing is written."),
+                title="This session already exists",
+                easy_close=False,
+                footer=ui.TagList(
+                    ui.input_action_button("session_import_cancel", "Cancel", class_="btn btn-outline-secondary btn-sm"),
+                    ui.input_action_button("session_import_keep", "Keep both", class_="btn btn-outline-primary btn-sm"),
+                    ui.input_action_button("session_import_replace", "Replace", class_="btn btn-outline-danger btn-sm"),
+                ),
+            ))
+            return
+        except SessionSameRegister as exc:
+            # D-0743: the same recipe on the same main data is the SAME session; no keep-both, no replace (the user reuses it, or deletes it first)
+            _notify(f"❌ {exc.text}", type="error", duration=20)
+            return
+        except Exception as e:
+            _notify(f"❌ Import failed: {e}", type="error", duration=12)
+            return
+        _session_list_version.set(_session_list_version.get() + 1)
+        if data_refresh_trigger is not None:
+            # the sessions list of the open template (`session_list_handlers`) looks again when this moves
+            data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+        what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
+        _notify(f"✅ Session imported: {restored_key}" + (f" ({what})" if what else ""), type="message", duration=6)
+
     @reactive.Effect
     @reactive.event(input.session_import_upload)
     def _handle_session_import():
@@ -177,34 +430,55 @@ def define_session_server(input, output, session, *,
         file_info = input.session_import_upload()
         if not file_info:
             return
+        _waiting_import.clear()
         try:
             zip_bytes = Path(file_info[0]["datapath"]).read_bytes()
-            restored_key = session_manager.import_session_zip(zip_bytes)
-            _notify(
-                f"✅ Session imported: {restored_key}", type="message", duration=5
-            )
         except Exception as e:
-            _notify(f"❌ Import failed: {e}", type="error", duration=8)
+            _notify(f"❌ Import failed: {e}", type="error", duration=12)
+            return
+        _finish_import(None, zip_bytes)
+
+    def _answer_import(on_exists: str | None) -> None:
+        zip_bytes = _waiting_import.pop("zip", None)
+        ui.modal_remove()
+        if on_exists is None:
+            return
+        if zip_bytes is None:
+            _notify("No imported zip is waiting; nothing was written. Suggestion: upload the zip again.", type="warning", duration=8)
+            return
+        _finish_import(on_exists, zip_bytes)
+
+    @reactive.Effect
+    @reactive.event(input.session_import_replace)
+    def _handle_import_replace():
+        _answer_import("replace")
+
+    @reactive.Effect
+    @reactive.event(input.session_import_keep)
+    def _handle_import_keep():
+        _answer_import("keep_both")
+
+    @reactive.Effect
+    @reactive.event(input.session_import_cancel)
+    def _handle_import_cancel():
+        _answer_import(None)
 
     # ── Phase 25-G: Active-session export (.zip) ─────────────────────────────
     @render.download(filename=lambda: _active_session_export_filename())
     async def session_export_active():
-        """Zip the active session directory (_sessions/{session_key}/) → bytes."""
+        """Zip the active session directory (SPARMVET-VIZ_APP/sessions/{session_id}/) → bytes."""
         if session_manager is None or home_state is None:
             yield b""
             return
         state = home_state.get()
-        msig = state.get("manifest_sha256") or ""
-        dbh = state.get("data_batch_hash") or ""
-        if not (msig and dbh):
+        sk = state.get("session_id") or ""
+        if not sk:
             _notify(
                 "No active session yet — assemble data first.",
                 type="warning", duration=5,
             )
             yield b""
             return
-        from app.modules.session_manager import SessionManager
-        sk = SessionManager.compute_session_key(msig, dbh)
         try:
             yield session_manager.export_session_zip(sk)
         except Exception as e:
@@ -214,11 +488,45 @@ def define_session_server(input, output, session, *,
     def _active_session_export_filename() -> str:
         import datetime
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        proj_id = ""
+        data_analysis_recipe_id = ""
         if safe_input is not None:
-            proj_id = safe_input(input, "project_id", "") or ""
-        proj_tag = f"_{proj_id}" if proj_id else ""
+            data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", "") or ""
+        proj_tag = f"_{data_analysis_recipe_id}" if data_analysis_recipe_id else ""
         return f"{ts}{proj_tag}_session.zip"
+
+    def _read_input(input_id: str, action: str, session_id: str):
+        """The value of a box of the session screen. A box that does not exist yet (SilentException) is the normal state of
+        a session whose card is not drawn: nothing is said. Any other failure to read it is told."""
+        try:
+            return getattr(input, input_id)()
+        except SilentException:
+            return _NOT_READ
+        except Exception as exc:
+            _tell_once(f"read_{action}", session_id, input_id, notice(
+                f"The {action} control of the session {session_id[:24]} could not be read",
+                "reload the page (F5); the session screen does not respond until the control can be read", exc))
+            return _NOT_READ
+
+    # D-1058: "Continue this session" of the list of the chosen template (`session_list_handlers`) is THE Restore of the session panel, with no logic of its own: the session's data, its copy of
+    # its template, its audit. One click is one input with the template id, the session id and a time stamp (priority event): a click bound to a template that is no longer chosen is refused.
+    _list_handled = {"at": None}
+
+    @reactive.Effect
+    @reactive.event(lambda: safe_input(input, "session_list_choice", None) if safe_input is not None else None, ignore_none=True)
+    def _continue_from_list():
+        answer = safe_input(input, "session_list_choice", None) or {}
+        if not isinstance(answer, dict) or answer.get("action") != "continue" or answer.get("at") == _list_handled["at"]:
+            return
+        _list_handled["at"] = answer.get("at")
+        with reactive.isolate():
+            if session_manager is None or answer.get("recipe") != _open_recipe_id() or not answer.get("session"):
+                _notify("That list was for another template; nothing was restored.", type="warning", duration=8)
+                return
+            try:
+                _restore_session(str(answer["session"]))
+            except Exception as exc:
+                _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
+                               "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session Management panel", exc), type="error", duration=10)
 
     # Session restore + delete handlers are registered dynamically per session.
     # Because Shiny requires input IDs to be registered at render time, we use
@@ -227,84 +535,570 @@ def define_session_server(input, output, session, *,
     def _handle_session_actions():
         if session_manager is None or home_state is None:
             return
+        # Same dependencies as the panel that draws the cards (R1: read only): a session made, imported or deleted while the page is open
+        # draws a new card, and its click boxes must be read. A click already handled is not handled again: `_is_new_click` keeps the last count.
+        _cards_shown.get()
         sessions = session_manager.list_all_sessions()
+        id_parts = session_input_id_parts([s["session_id"] for s in sessions])
         for s in sessions:
-            sk = s["session_key"]
-            safe_sk = sk.replace(":", "_")
+            sk = s["session_id"]
+            safe_sk = id_parts[sk]
 
-            # Restore
+            # Restore. The effect depends on the click box only: the restore itself runs isolated, because it reads and sets
+            # `home_state` and writes the notification log (an effect that depends on what it writes runs again for ever).
             restore_id = f"session_restore_{safe_sk}"
-            try:
-                clicks = getattr(input, restore_id)()
-                if clicks and clicks > 0:
-                    _restore_session(sk)
-            except Exception:
-                pass
+            clicks = _read_input(restore_id, "restore", sk)
+            if clicks is not _NOT_READ and _is_new_click("restore", sk, clicks):
+                with reactive.isolate():
+                    try:
+                        _restore_session(sk)
+                    except Exception as exc:
+                        _notify(notice(
+                            f"The session {sk[:24]} could not be restored",
+                            "check that the session folder can be read and try Restore again; if it keeps failing, "
+                            "delete the session and record the steps again", exc), type="error", duration=10)
 
-            # Delete
+            # Delete: D-0378, asks first. The click only opens the confirmation; `_handle_delete_one_confirmed` deletes.
             delete_id = f"session_delete_{safe_sk}"
-            try:
-                clicks = getattr(input, delete_id)()
-                if clicks and clicks > 0:
-                    session_manager.delete_session(sk)
-                    _notify(
-                        f"🗑 Session deleted: {sk[:24]}…",
-                        type="message", duration=4,
-                    )
-            except Exception:
-                pass
+            clicks = _read_input(delete_id, "delete", sk)
+            if clicks is not _NOT_READ and _is_new_click("delete", sk, clicks):
+                with reactive.isolate():
+                    _ask_delete_one(sk)
 
-    def _restore_session(session_key: str) -> None:
+            # Label (REPRO-SESSION-LABELS-1, #50): saved on blur (ui.input_text's own
+            # update_on="blur"), not a separate button. Idempotent guard (R3,
+            # ui_implementation_contract.md §14) against the STORED label, not the
+            # rendered default — this effect re-scans every known label input on every
+            # session action, so without the guard an unrelated restore/delete click
+            # elsewhere would re-write every label to its current (possibly unchanged)
+            # box value on every pass; comparing to storage makes repeats no-ops and
+            # only ever writes when the user actually edited and blurred this box.
+            # Deliberately does NOT bump _session_list_version: the box already shows
+            # what the user typed, nothing else in this panel reads the label, and a
+            # forced re-render would reset any OTHER session's box mid-edit (R4).
+            label_id = f"session_label_input_{safe_sk}"
+            label_box = _read_input(label_id, "label", sk)
+            if label_box is not _NOT_READ:
+                new_label = (label_box or "").strip()
+                try:
+                    if new_label != session_manager.get_session_label(sk):
+                        session_manager.set_session_label(sk, new_label)
+                        # A plain confirmation (PROVISIONAL words): the name is saved on Enter or when the box is left, and nothing else on the card shows it.
+                        with reactive.isolate():
+                            _notify("Name saved." if new_label else "Name removed.", type="message", duration=4)
+                except Exception as exc:
+                    _tell_once("label", sk, new_label, notice(
+                        f"The label of the session {sk[:24]} could not be saved",
+                        "check that the session folder can be written and type the label again", exc))
+
+    # D-0378: "Delete Session" asks for a confirmation before anything is deleted (the sentence is PROVISIONAL). The key of the
+    # session the open dialog is about is kept here, read only when its Delete button is pressed; Cancel changes nothing.
+    _delete_asked: dict[str, str] = {}
+
+    def _copies_block(copies, what: str):
+        """W4a (D-1034, D-1036 point 6): what the deletion deletes with the session folder besides its record and its saves: how many data files and their size, and the session's own copy
+        of its template (PROVISIONAL words); the user's own files are not touched."""
+        if copies is None or (not copies.files and not copies.template):
+            return ui.div()
+        parts = []
+        if copies.files:
+            parts.append(f"{copies.files} data file(s), {_size_text(copies.size)} in all")
+        if copies.template:
+            parts.append("the session's own copy of its template")
+        return ui.div(ui.p(f"The session folder also holds {' and '.join(parts)} ({what}); they are deleted with it.", class_="mb-1 mt-2"),
+                      ui.p("Your own files are not touched, and the template file itself is not touched.", class_="mb-0"), id="session_delete_copies")
+
+    def _forget_runs_of(session_ids) -> None:
+        """W2: a view that ran the copy of a deleted session forgets that run: its next read imports the template again into a new session (D-1006), never the deleted session's copy."""
+        if orchestrator is None:
+            return
+        if orchestrator.forget_runs_of(set(session_ids)) and recipe_run_version is not None:
+            recipe_run_version.set(recipe_run_version.get() + 1)
+
+    def _forget_deleted_copies(session_ids) -> None:
+        """W4a: a view that read data of a deleted session (the copies were in its folder) reads the recipe's own data again; said once, and HOME looks at the data again."""
+        if orchestrator is None or not session_ids:
+            return
+        folders = []
+        for sk in session_ids:
+            try:
+                folders.append(session_manager.folder_of(sk))
+            except ValueError:
+                continue
+        changed = orchestrator.forget_copies_in(folders)
+        if changed:
+            if data_refresh_trigger is not None:
+                data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+            _notify(f"This view read data of the deleted session ({', '.join(changed)}): it reads the recipe's own data again.", type="warning", duration=10)
+
+    def _clear_view_of(session_ids, tell: bool = True) -> None:
+        """The view's audit steps of a deleted session are gone with it: the open session's steps are cleared, the steps set aside for a deleted session are dropped, and (when `tell`) the user is told once.
+        Without this the next sync would say that the steps 'stay in the session of the earlier data', which a deletion makes false."""
+        if drop_steps_set_aside is not None:
+            drop_steps_set_aside(session_ids)
+        if home_state is None:
+            return
+        cleared = view_after_delete(home_state.get(), session_ids)
+        if cleared is None:
+            return
+        steps = len(home_state.get().get("audit_pipeline") or [])
+        home_state.set(cleared)
+        if tell and steps:
+            _notify(DELETED_VIEW_TEXT, type="warning", duration=10)
+
+    def _ask_delete_one(sk: str) -> None:
+        _delete_asked["sk"] = sk
+        try:
+            label = (session_manager.get_session_label(sk) or "").strip()
+        except Exception:
+            label = ""
+        shown = label or sk
+        try:
+            copies = session_manager.session_contents([sk])
+        except Exception:      # noqa: BLE001 - the list is information
+            copies = None
+        ui.modal_show(ui.modal(
+            ui.p("Delete this session? It cannot be undone."),
+            ui.p(ui.tags.strong(shown), class_="mb-0 text-break"),
+            ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),            # D-0683: the audit log goes with the session, and the confirmation says so
+            _copies_block(copies, "this session's own"),
+            title="Delete session?",
+            easy_close=True,
+            footer=ui.TagList(
+                ui.modal_button("Cancel"),
+                ui.input_action_button("session_delete_one_confirm", "Delete", class_="btn btn-sm"),
+            ),
+        ))
+
+    @reactive.Effect
+    @reactive.event(input.session_delete_one_confirm)
+    @_notify.as_one_result
+    def _handle_delete_one_confirmed():
+        sk = _delete_asked.pop("sk", None)
+        if session_manager is None or sk is None:
+            ui.modal_remove()
+            return
+        try:
+            removed = session_manager.delete_session(sk)
+        except Exception as exc:
+            ui.modal_remove()
+            _notify(notice(
+                f"The session {sk[:24]} could not be deleted",
+                "close any program that uses the session folder, check that it can be written and try again", exc),
+                type="error", duration=10)
+            return
+        _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
+        ui.modal_remove()
+        _forget_runs_of([sk])
+        _clear_view_of([sk])
+        n_copies = removed.copies.files if removed is not None else 0
+        _notify(f"🗑 Session deleted: {sk[:24]}…" + (f" ({n_copies} data file(s) of its folder deleted with it)" if n_copies else ""), type="message", duration=4)
+        _forget_deleted_copies([sk])
+
+    # W7 (D-0954, D-1028; PROVISIONAL words): "Start a new session on the new template", the second button of the notice of a changed template (`template_notice_handlers.py`). A session of this template
+    # on these data exists (it is the one the view is on, D-0999), so the app first asks to delete it, naming its audit steps; only the yes deletes it and starts the new one on the template as it is
+    # now. Cancel (or closing the question) changes nothing. The logic is `template_notice.start_new_session`; this is the wiring of the question, the tidying a deletion needs, and the view.
+    _new_session_asked: dict[str, str] = {}
+    _new_session_clicks = {"n": 0}
+
+    def _open_recipe_id():
+        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+
+    @reactive.Effect
+    def _ask_new_session_on_template():
+        if session_manager is None or orchestrator is None or safe_input is None:
+            return
+        clicks = int(safe_input(input, template_notice.NEW_SESSION_BUTTON, 0) or 0)
+        previous, _new_session_clicks["n"] = _new_session_clicks["n"], clicks      # a button drawn again sends 0 and starts over (`_is_new_click`)
+        if clicks <= previous:
+            return
+        with reactive.isolate():
+            recipe_id = _open_recipe_id()
+            try:
+                run = orchestrator.recipe_run(recipe_id) if recipe_id else None
+            except Exception:      # noqa: BLE001 - a session whose copy cannot be used: the theater says why
+                run = None
+            if run is None or not run.session_id:
+                _notify("There is no session of this template on these data to replace, so nothing was asked.", type="warning", duration=8)
+                return
+            sk = run.session_id
+            _new_session_asked.update(sk=sk, recipe=recipe_id)
+            mapping = orchestrator.session_files(recipe_id)
+            question = template_notice.new_session_question(session_manager, sk, mapping)
+            lines = template_notice.question_lines(question)
+            ui.modal_show(ui.modal(
+                ui.p(lines[0], id="template_new_session_question"),
+                ui.p(lines[1]),
+                ui.p(lines[2], id="template_new_session_data"),
+                title="Start a new session on the new template?",
+                easy_close=True,
+                footer=ui.TagList(
+                    ui.modal_button("Cancel"),
+                    ui.input_action_button("session_start_for_new_template", "Start the new session", class_="btn btn-sm"),
+                ),
+            ))
+
+    @reactive.Effect
+    @reactive.event(input.session_start_for_new_template)
+    @_notify.as_one_result
+    def _start_new_session_on_template():
+        sk, recipe_id = _new_session_asked.pop("sk", None), _new_session_asked.pop("recipe", None)
+        ui.modal_remove()
+        if session_manager is None or orchestrator is None or home_state is None or sk is None or not recipe_id:
+            return
+        try:
+            started = template_notice.start_new_session(session_manager, orchestrator, sk, recipe_id, recipe_copy.template_file(orchestrator, recipe_id), bootloader.copy_gate)
+        except template_notice.NewSessionRefused as exc:
+            _notify(f"No new session was started and nothing was changed: {exc}.", type="warning", duration=12)
+            return
+        except Exception as exc:      # noqa: BLE001 - never silent
+            _notify(notice(f"No new session was started ({sk[:24]} is unchanged)", "check the Session Management panel and choose again", exc), type="error", duration=12)
+            return
+        # the view holds the old session's steps in memory: they are saved in the session (every Add and removal writes a save), so leaving it loses nothing; a Restore brings them back
+        _clear_view_of([sk], tell=False)
+        _session_list_version.set(_session_list_version.get() + 1)
+        if recipe_run_version is not None:
+            recipe_run_version.set(recipe_run_version.get() + 1)
+        if started.data_changed and data_refresh_trigger is not None:
+            data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+        _notify(f"The old session {sk[:24]} stays as it is (see the Session Management panel; Restore reopens it on its own copy of the old template). A new session starts on the template as it is now, "
+                "with no audit steps and no data: choose the data it runs on (Data Import).", type="message", duration=12)
+
+    # HOM-54: confirm-before-destroy, same ui.modal/modal_button/modal_show/modal_remove
+    # pattern as the propagation modal in filter_and_audit_handlers.py.
+    @reactive.Effect
+    @reactive.event(input.session_delete_all_btn)
+    def _show_delete_all_confirm():
+        if session_manager is None:
+            return
+        listed = session_manager.list_all_sessions()
+        count = len(listed)
+        if not session_manager.writable:
+            _notify(session_manager.not_writable_text(), type="warning", duration=8)
+            return
+        try:
+            copies = session_manager.session_contents([x["session_id"] for x in listed])
+        except Exception:      # noqa: BLE001 - information only
+            copies = None
+        ui.modal_show(ui.modal(
+            ui.p(f"This permanently deletes all {count} saved session(s). This cannot be undone."),
+            ui.p(audit_log.delete_notice(""), class_="text-muted spv-text-sm"),            # D-0683
+            _copies_block(copies, "in all these sessions"),
+            title="Delete all sessions?",
+            easy_close=True,
+            footer=ui.TagList(
+                ui.modal_button("Cancel"),
+                ui.input_action_button(
+                    "session_delete_all_confirm", "Delete All",
+                    class_="btn btn-outline-danger btn-sm",
+                ),
+            ),
+        ))
+
+    @reactive.Effect
+    @reactive.event(input.session_delete_all_confirm)
+    @_notify.as_one_result
+    def _handle_delete_all_confirmed():
+        if session_manager is None:
+            return
+        _all_ids = [x["session_id"] for x in session_manager.list_all_sessions()]
+        try:
+            n = session_manager.delete_all_sessions()
+        except Exception as exc:
+            # what was and was not deleted, in plain words; the sessions that were deleted are gone from the list at once
+            _session_list_version.set(_session_list_version.get() + 1)
+            ui.modal_remove()
+            _forget_runs_of(getattr(exc, "deleted", None) or [])
+            _clear_view_of(getattr(exc, "deleted", None) or [])
+            _forget_deleted_copies(getattr(exc, "deleted", None) or [])
+            if isinstance(exc, SessionDeleteError):
+                what = (f"{len(exc.deleted)} session(s) were deleted; the session {exc.failed_key[:24]} could not be deleted and "
+                        f"{len(exc.not_attempted)} more were not tried, so {1 + len(exc.not_attempted)} session(s) are still there")
+                cause = exc.cause
+            else:
+                what = "The sessions could not be deleted; it is not known how many are still there"
+                cause = exc
+            _notify("❌ " + notice(what, "close any program that uses the session folders, check that they can be written and "
+                                         "click Delete All Sessions again", cause), type="error", duration=12)
+            return
+        _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
+        ui.modal_remove()
+        _forget_runs_of(_all_ids)
+        _clear_view_of(_all_ids)
+        _notify(f"🗑 Deleted {n} session(s).", type="message", duration=4)
+        _forget_deleted_copies(_all_ids)
+
+    def _tell_skipped_saves(skipped_saves: list[dict], restored: dict | None) -> None:
+        """A save that cannot be read is still skipped; the user is told which one, why, and what was restored instead (D-0050).
+
+        File names hold their time stamp, so a skipped name that sorts after the restored one is a NEWER save."""
+        for item in skipped_saves:
+            if restored is None:
+                what = (f"The save {item['name']} of this session could not be read and was skipped; no readable save is left, "
+                        "so nothing was restored and the audit steps in this view are unchanged")
+            elif item["name"] > Path(restored["file"]).name:
+                what = (f"The newest save {item['name']} of this session could not be read and was skipped; the OLDER save of "
+                        f"{restored.get('saved_at', '')[:16]} was restored instead")
+            else:
+                what = f"The older save {item['name']} of this session could not be read and was skipped"
+            remedy = (("check the audit steps of this view before you go on; " if restored is None
+                       else "check the restored audit steps before you go on; ")
+                      + "the damaged file stays in the session folder, keep it or delete it by hand")
+            _notify("⚠️ " + notice(what, remedy, item["reason"]), type="warning", duration=12)
+
+    def _open_recipe_id() -> str:
+        """The id of the recipe open in this view: the recipe box, or the deployment's default when the box is hidden."""
+        finder = getattr(bootloader, "get_default_data_analysis_recipe", None)
+        reported = safe_input(input, "data_analysis_recipe_id", None) if safe_input is not None else None
+        return recipe_choice(reported, finder() if finder else None) or ""
+
+    def _copy_run_for(ghost: dict, t3_ghosts: list, session_id: str):
+        """`(run, refusal)` for a Restore (W2): a session always runs on its OWN flat copy of its template (D-0954, D-0975), whatever the template on disk is now. `run` is the run on that
+        copy; `refusal` is the one plain line when the copy cannot be used (gone or changed outside the app, or not carried by a session zip: D-0960, the Restore is refused and nothing is
+        applied) or when the newest save was not made on it (a save edited by hand or copied from another session)."""
+        if orchestrator is None:
+            return None, None
+        try:
+            copy = recipe_copy.read_kept(session_manager.folder_of(session_id), sr.copy_record(ghost))
+        except recipe_copy.CopyError as exc:
+            return None, notice(
+                f"This session cannot run: {exc}. Nothing was restored",
+                "a session works only on its own copy of the template and is never moved to the template file; delete this session in the Session Management panel and start again from the template")
+        saved = (t3_ghosts[0].get("data_analysis_recipe_sha256") if t3_ghosts else "") or ""
+        if saved and saved != copy.sha256:
+            return None, notice(
+                "The newest save of this session was not made on the session's copy of its template (the save was edited by hand or comes from another session). Nothing was restored",
+                "check the session folder; delete this session in the Session Management panel if you do not know where the save comes from")
+        return recipe_copy.run_on_session(session_manager.folder_of(session_id), copy, sr.copy_record(ghost), session_id), None      # W4a: the file in the session folder runs
+
+    def _record_restore(session_id: str, outcome: str, detail: str, **fields) -> None:
+        """S4: the event `restore` in the register of the session, whether the Restore went through (`outcome` "restored") or was refused ("refused"); `detail` is one plain sentence.
+        A record that cannot be written is told (D-0050), never dropped in silence, and never stops the Restore."""
+        try:
+            session_manager.add_event(session_id, "restore", outcome=outcome, detail=detail, **fields)
+        except Exception as exc:      # noqa: BLE001 - the Restore itself must not fail because its record could not be written
+            _notify("⚠️ " + notice(f"The record of this Restore could not be written in session {session_id[:24]}",
+                                   "check that the user data folder can be written; the Restore itself is not affected", exc), type="warning", duration=10)
+
+    @_notify.as_one_result
+    def _restore_session(session_id: str) -> None:
         """Run T1/T2 restore + open T3 ghost picker notification."""
         if session_manager is None or home_state is None:
             return
 
-        ghost = session_manager.read_assembly_ghost(session_key)
+        from app.modules.session_manager import LegacySessionError
+        try:
+            ghost = session_manager.read_register(session_id)
+        except LegacySessionError as exc:
+            _notify(f"❌ {exc}", type="error", duration=12)
+            return
         if ghost is None:
             _notify("❌ Session assembly record not found.", type="error", duration=6)
             return
 
-        # Check manifest SHA256 vs current
-        state = home_state.get()
-        current_msig = state.get("manifest_sha256") or ""
-        saved_msig = ghost.get("manifest_sha256", "")
-        if current_msig and saved_msig and current_msig != saved_msig:
-            _notify(
-                "⚠️ Session was saved against a different manifest version. "
-                "Recipe nodes may not match current columns.",
-                type="warning", duration=8,
-            )
+        # D-0317: a session of another recipe is refused: nothing is applied and nothing is changed. Compared: the recipe id
+        # of the session record with the id of the recipe open in this view. The same id with another content hash (the recipe
+        # was edited) is NOT covered by D-0317: it keeps the warning below. PROVISIONAL wording.
+        refusal = session_recipe_refusal(ghost, _open_recipe_id(), session_id)
+        if refusal:
+            _record_restore(session_id, "refused", "refused: the session belongs to another recipe")
+            _notify("❌ " + refusal, type="error", duration=12)
+            return
 
-        # Load T3 ghosts list for this session
-        t3_ghosts = session_manager.list_t3_ghosts(session_key)
+        # The saves of the session, scanned before anything is compared: the newest save's own hashes are compared with the session's copy of its template (W2).
+        try:
+            t3_ghosts, skipped_saves = session_manager.scan_t3_ghosts(session_id)
+        except LegacySessionError as exc:
+            _notify(f"❌ {exc}", type="error", duration=12)
+            return
+
+        # W1 (D-0956, D-0961, D-0962): a session made with another app, polars or plotnine version is refused, nothing applied; the user deletes it (no conversion). The commit is never compared.
+        # A session with no versions recorded (made before W1) is refused the same way (W8, question 66 option b).
+        version_refusal = session_version_refusal(ghost, t3_ghosts[0] if t3_ghosts else None)
+        if version_refusal:
+            _record_restore(session_id, "refused", "refused: the session was made with another app, polars or plotnine version (nothing was applied)")
+            _notify("❌ " + version_refusal, type="error", duration=25)
+            return
+
+        # S5: a copy the app kept of the session's DATA that is gone or changed is refused first, naming the file (D-0744); the copy of the template is checked after it.
+        if orchestrator is not None and _open_recipe_id():
+            from app.modules.session_data import stored_data_problem as _stored_data_problem
+            _store_problem = _stored_data_problem(ghost, session_manager.folder_of(session_id), (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None)
+            if _store_problem:
+                _record_restore(session_id, "refused", "refused: a copy the app kept of the session's data is gone or changed (nothing was applied)")
+                _notify("❌ " + _store_problem, type="error", duration=20)
+                return
+
+        # W2 (D-0954, D-0975, D-0960): a session runs on its own flat copy of its template. A copy that cannot be used refuses the Restore with one plain line, nothing is applied.
+        run, run_refusal = _copy_run_for(ghost, t3_ghosts, session_id)
+        if run_refusal:
+            _record_restore(session_id, "refused", "refused: the session's copy of its template cannot be used, or the save was not made on it (nothing was applied)")
+            _notify("❌ " + run_refusal, type="error", duration=25)
+            return
+
+        # S5: the session reads its OWN data: the copies the app kept of its uploads (checked here, at Restore, D-0744: a copy that is gone or changed is refused,
+        # named by its file name and date), and its other tables at their usual place. The view is switched to them only when the Restore goes through.
+        state = home_state.get()
+        recipe_id = _open_recipe_id()
+        wanted = None
+        current_files = state.get("data_files")
+        try:
+            run_before = orchestrator.recipe_run(recipe_id) if (orchestrator is not None and recipe_id) else None
+        except Exception:      # noqa: BLE001 - the view had no usable copy (`recipe_copy.CopyError`): nothing to put back but "none"
+            run_before = None
+        if orchestrator is not None and recipe_id:
+            from app.modules.session_data import session_files_of_register
+            from app.modules.session_manager import files_now
+            # S7: the metadata the newest save was made on is the one read again (a reload made the recipe's own metadata current in the register); its copies were checked above
+            saved_metadata = (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None
+            wanted = session_files_of_register(ghost, session_manager.folder_of(session_id), saved_metadata)
+            before = orchestrator.session_files(recipe_id)
+            orchestrator.set_session_files(recipe_id, wanted)
+            orchestrator.set_recipe_run(recipe_id, run)      # W2: the files are read as the session's copy names them; the view's own run is put back below (`finally`)
+            try:
+                current_files = files_now(orchestrator, recipe_id)
+            except Exception as exc:      # noqa: BLE001 - told, and the view keeps the data it had
+                current_files = None
+                _notify("⚠️ " + notice("The data of this session could not be read", "check the files named below and restore again", exc), type="warning", duration=12)
+            finally:
+                orchestrator.set_session_files(recipe_id, before)      # switched for good only when the Restore goes through (below)
+                orchestrator.set_recipe_run(recipe_id, run_before)
+            if wanted == before:
+                wanted = None      # nothing to switch
+
+        # G1 (Eve 2026-11-28): audit steps never mix across data. A session made on other data is refused: nothing of it is put into the state.
+        # Compared: the main data the register recorded with the files this view reads with the session's own data (S5), `session_register.data_problem`.
+        data_refusal = session_data_refusal(ghost, current_files)
+        if data_refusal:
+            _record_restore(session_id, "refused", "refused: the data now loaded is not the data of the session (nothing was applied)")
+            _notify("❌ " + data_refusal, type="error", duration=20)
+            return
+
+        def _switch_data() -> None:
+            """S5: the view reads the session's own data from now on (called when the Restore goes through)."""
+            if wanted is None:
+                return
+            orchestrator.set_session_files(recipe_id, wanted)
+            if run is not None:
+                orchestrator.set_recipe_run(recipe_id, run)      # W2: the new files forget the run; the restored session runs its own copy
+            if recipe_run_version is not None:
+                # `active_cfg` (and so every reader of the recipe) decides from these files whether the recipe is usable; it depends on this value and not on the files. A view
+                # that had no data (after the deletion of its session) must not keep the empty recipe it computed then (walk 2026-12-05, finding 5).
+                recipe_run_version.set(recipe_run_version.get() + 1)
+            if data_refresh_trigger is not None:
+                data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+            names = ", ".join(f"{t}: '{f.original_name}'" for t, f in sorted(wanted.items())) or "the recipe's own files"
+            _notify(f"The data of this session is loaded: {names}.", type="message", duration=8)
+
+        def _switch_recipe_run() -> None:
+            """W2: the view runs the restored session's own copy of its template from now on (called when the Restore goes through). Published only when it is another copy."""
+            if orchestrator is None or not recipe_id or run is None:
+                return
+            orchestrator.set_recipe_run(recipe_id, run)
+            if run_before is not None and run_before.content_sha256 == run.content_sha256:
+                return
+            if recipe_run_version is not None:
+                recipe_run_version.set(recipe_run_version.get() + 1)
+            if data_refresh_trigger is not None:
+                data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+            _notify(recipe_copy.run_banner_words(run), type="message", duration=12)
+
+        # The save's own main data hash against the register's: refused before anything is said or applied (a file moved or edited by hand).
         if t3_ghosts:
-            # Restore most-recent T3 ghost into home_state.
-            # Phase 22-J: list_t3_ghosts emits both flat t3_recipe (legacy) and
-            # t3_recipe_by_plot (current). Legacy ghosts have nodes bucketed
-            # under "__legacy__" — they're surfaced as orphans in the audit
-            # panel until the user re-targets or deletes them.
+            save_refusal = save_data_refusal(ghost, t3_ghosts[0])
+            if save_refusal:
+                _record_restore(session_id, "refused", "refused: the save was not made on the data of the session (nothing was applied)")
+                _notify("❌ " + save_refusal, type="error", duration=20)
+                return
+
+        # The metadata is updatable (Eve 2026-11-28): when only it differs the session is restored and the user is told; the recipe is run again with the new
+        # metadata and the audit steps are applied again (a step that cannot run is shown by the audit's own error, never dropped).
+        _saved_version = (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None
+        metadata_change = session_metadata_change(ghost, current_files, _saved_version)
+        if metadata_change:
+            _notify("⚠️ " + notice(
+                f"This session was saved with other metadata ({session_metadata_words(ghost, current_files, _saved_version)}). Its audit steps were restored and are applied again on "
+                "the data with the new metadata and re-measured (S7)",
+                "check the cards in the audit panel: a step that cannot run on the new metadata is set aside in red and not applied"), type="warning", duration=15)
+
+        _tell_skipped_saves(skipped_saves, t3_ghosts[0] if t3_ghosts else None)
+        if t3_ghosts:
+            # Restore the most recent save into home_state: the audit steps are ONE flat list (`audit_pipeline`, each step with its `place`); a file of another format number never gets here
+            # (every reader refuses it as a whole, D-0312).
             latest = t3_ghosts[0]
-            by_plot = latest.get("t3_recipe_by_plot") or {}
+            steps = latest.get("audit_pipeline") or []
+
+            # REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d): self-consistency check, not a
+            # comparison against "current" T3 — there is no independent current copy to
+            # compare against, restore is about to replace it with exactly this. Recompute
+            # the hash from the ghost's own content and compare to its own stored field;
+            # a mismatch means the ghost file was corrupted or hand-edited outside the app.
+            # Empty stored hash = a ghost written before this field existed — nothing to
+            # check, not a mismatch.
+            from app.modules.cache_keys import canonical_hash as _canonical_hash
+            _saved_t3_sha = latest.get("audit_steps_sha256", "")
+            if _saved_t3_sha:
+                _recomputed = _canonical_hash({
+                    "audit_pipeline": steps,
+                    "t3_plot_overrides": latest.get("t3_plot_overrides", {}),
+                })
+                if _recomputed != _saved_t3_sha:
+                    _notify(
+                        "⚠️ This session's T3 steps do not match their own recorded "
+                        "checksum — the saved file may have been edited or corrupted "
+                        "outside the app. Review the restored audit steps before trusting "
+                        "them.",
+                        type="warning", duration=10,
+                    )
+
+            # NA-RULE-63: steps made before the choice `na` existed are carried as "remove", what they always
+            # did. After the checksum above, which is over the file as it was written.
+            steps = normalise_audit_steps(steps)
+            _switch_recipe_run()      # W2: the key-drop rule below reads the recipe the steps are applied to (the session's copy)
+            # D-0297, by place (D-0358): a stored step that drops a column a join still needs is not restored (a file saved before the rule, or written by hand); the rest
+            # is, and the user is told which step and why. The recipe is the open one.
+            try:
+                steps, refused_key_drops = split_key_drops(steps, recipe_raw() if recipe_raw is not None else None, recipe_plans() if recipe_plans is not None else None)
+            except PlanComposerBug:
+                if orchestrator is not None and recipe_id and run is not None and (run_before is None or run_before.content_sha256 != run.content_sha256):
+                    orchestrator.set_recipe_run(recipe_id, run_before)      # W2: nothing is restored, so the view keeps the copy it ran
+                    if recipe_run_version is not None:
+                        recipe_run_version.set(recipe_run_version.get() + 1)
+                return      # the plain notice was shown by `recipe_plans` (an error of the app): nothing is restored
+            if refused_key_drops:
+                _kept_ids = {n.get("id") for n in steps}
+                _notify("⚠️ " + key_drop_notice(refused_key_drops, len(_kept_ids)), type="warning", duration=15)
             new_state = {
                 **state,
-                "t3_recipe_by_plot": by_plot,
+                "audit_pipeline": steps,
                 "t3_plot_overrides": latest.get("t3_plot_overrides", {}),
-                "tier_toggle": latest.get("tier_toggle", "T2"),
+                "session_id": session_id,                    # saves go on in the session that was restored
                 "t3_ghost_file": latest.get("file", ""),
                 "t3_ghost_saved_at": latest.get("saved_at", ""),
-                "_pending_t3_nodes": [],
             }
             home_state.set(new_state)
-            legacy_n = len(by_plot.get("__legacy__", []))
-            extra = (f" ({legacy_n} orphaned legacy node(s) — see audit panel)"
-                     if legacy_n else "")
+            _switch_data()
+            saved_log = latest.get("notification_log", [])
+            if saved_log and notification_log is not None:
+                notification_log.set(saved_log)
+            _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
+                            save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
+                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
+            log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
+            if log_warning:
+                _notify(log_warning, type="warning", duration=10)
             _notify(
-                f"✅ Session restored ({latest.get('saved_at','')[:16]}){extra}. "
+                f"✅ Session restored ({latest.get('saved_at','')[:16]}). "
                 f"{len(t3_ghosts)} save(s) available for this batch.",
                 type="message", duration=6,
             )
         else:
+            _switch_recipe_run()
+            _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
+            _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
+                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
             _notify(
-                "✅ Assembly session found. No T3 saves — starting fresh T3.",
+                "✅ Assembly session found. It has no saved audit steps, so nothing was restored and the audit steps in this "
+                "view are unchanged.",
                 type="message", duration=5,
             )

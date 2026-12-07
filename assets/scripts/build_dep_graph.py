@@ -2,8 +2,8 @@
 # @deps
 # provides: script:build_dep_graph
 # consumes: all files with @deps blocks across the project
-# consumed_by: assets/dep_graph.html, .antigravity/knowledge/dependency_index.md
-# doc: .agents/rules/workspace_standard.md#5
+# consumed_by: assets/dep_graph.html, .claude/knowledge/dependency_index.md
+# doc: .claude/rules/workspace_standard.md#5
 # @end_deps
 """
 build_dep_graph.py — Dependency Graph Builder (ADR workspace standard §5)
@@ -12,7 +12,7 @@ Scans all project files for @deps annotation blocks, parses them into a
 directed dependency graph, and emits:
 
   1. tmp/dep_graph.json          — Cytoscape.js elements array (nodes + edges)
-  2. .antigravity/knowledge/dependency_index.md  — auto-generated human index
+  2. .claude/knowledge/dependency_index.md  — auto-generated human index
 
 Usage:
   .venv/bin/python assets/scripts/build_dep_graph.py [--root <project_root>]
@@ -36,6 +36,10 @@ SCAN_EXTENSIONS = {".py", ".yaml", ".yml", ".md"}
 SKIP_DIRS = {".venv", ".git", "node_modules", "__pycache__", ".pytest_cache",
              ".mypy_cache", "dist", "build", "tmp", "tmpAI"}
 
+# .claude/outdated/ is the archive of what is no longer the source of truth: it is not indexed.
+# Agent worktrees hold a full copy of the repository; indexing them would list every file twice or more.
+SKIP_PATH_PREFIXES = {(".claude", "worktrees"), (".claude", "outdated")}
+
 # Coupling types → Cytoscape edge style class
 EDGE_STYLES = {
     "consumes":       "consumes",       # structural dependency
@@ -55,10 +59,10 @@ ROLE_MAP = {
     "libs/ingestion":           "wrangle",
     "libs/viz_factory":         "plot",
     "libs/utils":               "ref",
-    "config/manifests":         "branch",
-    ".agents/rules":            "meta",
-    ".antigravity/knowledge":   "meta",
-    ".antigravity/plans":       "meta",
+    "config/data_analysis_recipes":         "branch",
+    ".claude/rules":            "meta",
+    ".claude/knowledge":   "meta",
+    ".claude/plans":       "meta",
     "assets/scripts":           "info",
     "docs":                     "info",
 }
@@ -167,13 +171,17 @@ def scan_file(path: Path, root: Path) -> dict[str, Any] | None:
 
 
 def scan_project(root: Path) -> list[dict]:
-    """Walk the project and collect all annotated file descriptors."""
+    """Walk the data analysis recipe and collect all annotated file descriptors."""
     nodes = []
     for path in sorted(root.rglob("*")):
         if path.is_dir():
             continue
-        # Skip ignored directories
-        if any(skip in path.parts for skip in SKIP_DIRS):
+        # Skip ignored directories; decided on the path inside the project, so that the place where the
+        # project lives (for example a parent folder named `tmp` or `build`) cannot hide it.
+        inside = path.relative_to(root).parts
+        if any(skip in inside for skip in SKIP_DIRS):
+            continue
+        if any(inside[:len(prefix)] == prefix for prefix in SKIP_PATH_PREFIXES):
             continue
         if path.suffix not in SCAN_EXTENSIONS:
             continue
@@ -368,7 +376,7 @@ def main():
     print(f"  ✅ dep_graph.json → {graph_path}")
 
     # Emit dependency_index.md (auto-generated)
-    index_path = root / ".antigravity" / "knowledge" / "dependency_index.md"
+    index_path = root / ".claude" / "knowledge" / "dependency_index.md"
     emit_dependency_index(nodes, index_path)
 
     print(f"\n  Open assets/dep_graph.html in a browser to explore the graph.")

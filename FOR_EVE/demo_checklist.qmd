@@ -1,0 +1,30 @@
+---
+title: "SPARMVET VIZ demo, 7 December 2026"
+subtitle: "the demo plan and the checklist for the task leader"
+from: markdown+lists_without_preceding_blankline
+format:
+  pdf:
+    documentclass: scrartcl
+    papersize: a4
+    geometry:
+      - margin=2cm
+    colorlinks: true
+    fontsize: 11pt
+    filters:
+      - demo_checklist_layout.lua
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{enumitem}
+        \usepackage{etoolbox}
+        \setmainfont{Carlito}
+        \newfontfamily\symfont{Noto Sans Symbols 2}
+        \AtBeginDocument{\renewcommand{\square}{\text{\symfont ☐}}}
+        \AtBeginEnvironment{longtable}{\footnotesize}
+        \setlistdepth{9}
+        \setlist[itemize,1,2,3,4,5,6,7,8,9]{itemsep=1pt,topsep=2pt}
+        \renewlist{itemize}{itemize}{9}
+        \setlist[itemize]{label=\textbullet,leftmargin=*}
+---
+
+{{< include DEMO_CHEATSHEET.md >}}

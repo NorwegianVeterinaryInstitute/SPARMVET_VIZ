@@ -1,0 +1,12 @@
+import polars as pl
+df=pl.DataFrame({"y":[2021,2022,None,2022],"s":["a","b",None,"NO"]})
+print(df.filter(pl.col("y")!=2022))
+print(df.filter(pl.col("y")!=2022).height, "ne drops null")
+print(df.filter(pl.col("y").cast(pl.Float64)==2022.0).height)
+try: print(df.filter(pl.col("y")=="2022").height)
+except Exception as e: print("ERR",type(e).__name__, str(e)[:80])
+try: print(df.with_columns(pl.col("y").cast(pl.Utf8)).filter(pl.col("y")==2022).height)
+except Exception as e: print("ERR",type(e).__name__, str(e)[:80])
+a=pl.DataFrame({"k":[1,2,3],"v":[1,2,3]}); b=pl.DataFrame({"k":[1,1,2],"v":[9,8,7]})
+print(a.join(b,on="k",how="left").columns, a.join(b,on="k",how="inner").height)
+print(a.lazy().join(b.lazy(),on="k",how="left",suffix="_r").collect_schema())

@@ -1,9 +1,9 @@
 /*
  * SPARMVET_VIZ — Default UI Theme
  *
- * This is the authoritative base stylesheet. All personas load this file by default
+ * This is the authoritative base stylesheet. All app features files load this file by default
  * via the theme_css key in their template. To customise the appearance for a
- * deployment or persona, point theme_css at a different CSS file (or create one
+ * deployment or app features, point theme_css at a different CSS file (or create one
  * that @import this file and adds overrides on top).
  *
  * Sections
@@ -24,6 +24,18 @@
  *  15. Scientific Table Alignment & Zebra Grid
  *  16. Theater & Audit Sidebar Typography Harmonization
  *  17. Educational Guidance Pane Content  ← edit here to restyle guidance markdown
+ *  24. Blueprint IDE — Enum Preview Legend (BP-ENUM-PREVIEW-1)
+ *  25. Blueprint IDE — Expression Widget Autocomplete (BP-EXPR-EDITOR-1)
+ *  26. Side panel drag handle (D-0375, D-0381)
+ *  27. HOME warning of the ids (D-0582)
+ *  28. (removed in FLOW-3, 2026-11-27: the audit dialog's places as a path)
+ *  29. HOME lineage panel in Audit mode: the list and the map of dots (D-0629, D-0634)
+ *  30. HOME mode row (title and Exploration | Audit) and the Compare line
+ *  31. HOME Audit mode: the chosen places with Show, the shown mark and the band above the preview (slice 3a)
+ *  32. HOME Audit mode: trying an audit step (FLOW-1) and adding it (FLOW-2)
+ *  34. HOME Audit mode: the empty plot holder of a table with no plot (D-0808, D-0850)
+ *  35. HOME Audit mode: the entry of a step in the right panel and the right panel per tier
+ *  36. A metadata update of a session (S7): a step set aside (red) or applied again on its card, the result in Data Import
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -110,7 +122,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 /* Shiny sets margin-top:-10px on stacked radio/checkbox .shiny-options-group to cancel
    the control-label's margin-bottom — this leaves 0px gap between label and first option.
    Inline groups get margin-top:-1px (9px net). Neutralize the stacked case so both match.
-   Applied to sidebar AND modals (T3 propagation modal uses stacked radio with "Apply to:"). */
+   Applied to sidebar AND modals (a modal that holds a stacked radio group). */
 #nav_sidebar .shiny-input-radiogroup:not(.shiny-input-container-inline) label ~ .shiny-options-group,
 #nav_sidebar .shiny-input-checkboxgroup:not(.shiny-input-container-inline) label ~ .shiny-options-group,
 .modal .shiny-input-radiogroup:not(.shiny-input-container-inline) label ~ .shiny-options-group,
@@ -162,7 +174,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .theater-container-main .nav-pills .nav-link:not(.active) { color: #345beb !important; }
 .theater-container-main .nav-tabs  .nav-link              { color: #345beb !important; }
 #btn_revert_sync, #restore_session, #btn_reset_sync,
-#btn_reset_theater, #btn_ingest, #btn_apply {
+#btn_reset_theater, #btn_ingest {
     background-color: #345beb !important; border-color: #345beb !important;
     color: white !important; font-weight: 600 !important; height: 32px !important;
     display: flex !important; align-items: center !important; justify-content: center !important;
@@ -170,7 +182,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 /* Export / Add buttons: unified teal #10a395
    Includes filter "+ Add" and session export — same visual weight as bundle exports */
 #btn_export, #export_global, #export_bundle_download,
-#export_audit_report_download, #btn_download_manifest,
+#export_audit_report_download, #btn_download_data_analysis_recipe,
 #export_single_graph, #session_export_active, #filter_add_row {
     background-color: #10a395 !important; border-color: #0d8a7e !important;
     color: white !important; font-weight: 600 !important; height: 32px !important;
@@ -178,9 +190,16 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
     border-radius: 6px !important;
 }
 #btn_export:hover, #export_global:hover, #export_bundle_download:hover,
-#export_audit_report_download:hover, #btn_download_manifest:hover,
+#export_audit_report_download:hover, #btn_download_data_analysis_recipe:hover,
 #export_single_graph:hover, #session_export_active:hover, #filter_add_row:hover {
     background-color: #0d8a7e !important; border-color: #0b7569 !important;
+}
+/* Export button while the server has not yet confirmed the panel values (D-0270): Type 5 disabled grey, set by
+   app/src/www/export_ready.js (aria-disabled, not the Bootstrap .disabled class, so it stays reachable by keyboard) */
+#export_bundle_download.export-not-ready,
+#export_bundle_download.export-not-ready:hover {
+    background-color: #b0b0b0 !important; border-color: #b0b0b0 !important;
+    color: #1a1a1a !important; cursor: not-allowed !important;
 }
 /* Reset button: Pending-badge style (amber — signals discard action) */
 #filter_reset {
@@ -198,25 +217,19 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 }
 [id^="session_delete_"]:hover { background-color: #e0a800 !important; border-color: #c79500 !important; }
 /* Blueprint Exchange: upload/import = export category → teal; save = primary action → blue */
-#btn_upload_replace, #btn_upload_append, #btn_import_manifest {
+#btn_upload_replace, #btn_upload_append, #btn_import_data_analysis_recipe {
     background-color: #10a395 !important; border-color: #0d8a7e !important;
     color: white !important; font-weight: 600 !important; height: 32px !important;
     display: flex !important; align-items: center !important; justify-content: center !important;
     border-radius: 6px !important;
 }
-#btn_upload_replace:hover, #btn_upload_append:hover, #btn_import_manifest:hover {
+#btn_upload_replace:hover, #btn_upload_append:hover, #btn_import_data_analysis_recipe:hover {
     background-color: #0d8a7e !important; border-color: #0b7569 !important;
 }
 #btn_save_internal {
     background-color: #345beb !important; border-color: #2a4bc4 !important;
     color: white !important; font-weight: 600 !important; height: 32px !important;
     display: flex !important; align-items: center !important; justify-content: center !important;
-    border-radius: 6px !important;
-}
-/* Gallery submission modal: autofill → blue (action), confirm → already btn-primary */
-#btn_autofill_meta {
-    background-color: #345beb !important; border-color: #2a4bc4 !important;
-    color: white !important; font-weight: 600 !important;
     border-radius: 6px !important;
 }
 /* Test Lab generate + Gallery apply: primary action → canonical blue, standard height */
@@ -227,12 +240,19 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
     border-radius: 6px !important; box-shadow: none !important;
     font-size: 0.85rem !important;
 }
+/* Gallery "Clear all ticks": amber discard/reset type (rules_css_style_spec.md section 4, type 3) */
+#gallery_clear_ticks {
+    background-color: #ffc107 !important; border-color: #e0a800 !important;
+    color: #000 !important; font-weight: 700 !important; height: 32px !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    border-radius: 6px !important; box-shadow: none !important;
+    font-size: 0.85rem !important;
+}
+#gallery_clear_ticks:hover { background-color: #e0a800 !important; border-color: #e0a800 !important; }
 #btn_generate_data:hover, #btn_apply_gallery_filters:hover {
     background-color: #2a4bc4 !important; border-color: #2344bb !important;
 }
-.btn-primary,
-#btn_apply { font-weight: 700; border-radius: 6px !important; }
-.recipe-pending-badge { display: inline-flex; height: 32px !important; align-items: center; background: #ffc107; color: #000; border-radius: 6px !important; padding: 0 12px; font-size: 0.85rem; font-weight: 700; margin-right: 2px; border: 1px solid #e0a800; box-shadow: 0 1px 2px rgba(0,0,0,0.1); line-height: 1; }
+.btn-primary { font-weight: 700; border-radius: 6px !important; }
 
 /* ── 7. Ingest & Upload UI ──────────────────────────────────────────────── */
 .upload-row .form-control { height: 32px !important; font-size: 0.8rem !important; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
@@ -299,7 +319,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 
 /* ── 8. Header Controls ─────────────────────────────────────────────────── */
 .active-view-btn { background-color: #345beb !important; color: white !important; border-color: #1e35c9 !important; box-shadow: inset 0 3px 5px rgba(0,0,0,0.125) !important; }
-.control-btn     { padding: 2px 8px !important; height: 28px !important; min-width: 32px; font-size: 0.9rem; }
+.control-btn     { padding: 2px 8px !important; height: 28px !important; min-width: 32px; font-size: 0.85rem; }
 .header-controls { border-radius: 4px; padding: 1px 6px; height: 36px; display: flex; align-items: center !important; }
 .header-controls .form-check-input { margin-top: 0 !important; }
 .header-controls label              { margin-bottom: 0 !important; }
@@ -350,6 +370,40 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
    and DataGrid can use the full panel width. */
 #acc_home_data .accordion-body    { overflow: visible !important; padding-left: 4px !important; padding-right: 4px !important; }
 #acc_home_data .shiny-html-output { width: 100% !important; }
+/* Home header strip (slice B): the mode row, the data choice row, the source table row and the audit row, aligned. */
+.spv-header-strip-rows { flex-direction: column; align-items: flex-start !important; gap: 2px; }
+.spv-header-strip-rows .shiny-input-container { margin-bottom: 0 !important; width: auto !important; }
+.spv-strip-label { min-width: 105px; white-space: nowrap; color: #345beb; }
+/* Row title aligns with the radio text line, not with the radio + grey sub-label block. */
+.spv-header-strip-rows > div { align-items: flex-start !important; }
+.spv-strip-label { padding-top: 0; margin-top: -1px; }
+/* One shared 4-column grid (Source, T1, T2, T3) so the options of the two rows (the mode row has two) line up. */
+.spv-header-strip-rows .shiny-options-group { display: grid; grid-template-columns: repeat(4, minmax(0, 9.5rem)); align-items: start; }
+/* HOME-WALK B: in a narrow theater (a 1100 px window leaves about 400 px between the two sidebars) four columns that shrink to nothing printed the options
+   over each other. Below 520 px of strip the row wraps (the title above its options) and the options use two columns. The strip is the container. */
+.theater-header-strip { container-type: inline-size; }
+@container (max-width: 520px) {
+    .spv-header-strip-rows > div { flex-wrap: wrap; }
+    .spv-header-strip-rows .shiny-options-group { grid-template-columns: repeat(2, minmax(0, 9.5rem)); }
+}
+.spv-header-strip-rows .shiny-options-group > label.radio-inline { margin-left: 0 !important; }
+/* View badge (issue #17): what a panel shows now. The original tables and the Result plot are grey ("plain");
+   an audited table or plot (Audit mode, with audited steps) is amber, as the Compare pane label. Notes such as T2=T1 are small muted text. */
+.spv-view-badge-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.spv-view-badge { font-size: 0.75rem; font-weight: 600; }
+.spv-view-badge-plain { background-color: #6c757d; color: #ffffff; }
+.spv-view-badge-audited { background-color: #ffc107; color: #000000; }
+.spv-view-note { font-size: 0.75rem; font-weight: 400; color: #6c757d; }
+/* In the Data Preview header the badge sits on the title line, not under it. */
+#home_data_preview_badge { display: inline-block; vertical-align: middle; }
+#home_data_preview_badge .spv-view-badge-row { display: inline-flex; margin: 0 0 0 10px; }
+/* Data Preview header: title left, "All rows" switch right, both on one line.
+   Shiny's input container adds a bottom margin that pushes the switch below the title. */
+#acc_home_data .accordion-button .accordion-title { flex: 1 1 auto; }
+#acc_home_data .accordion-button .shiny-input-container { margin-bottom: 0 !important; width: auto !important; }
+/* Bootstrap's 24px min-height leaves the label text at the top of the box, ~3px above the title. */
+#acc_home_data .accordion-button .form-check { margin-bottom: 0 !important; min-height: 0 !important; }
+#acc_home_data .accordion-button .form-check-input { margin-top: 0 !important; }
 /* Single-item accordion: element is both first-child AND last-child, so the §2 last-child rule
    (0 0 8px 8px) overrides first-child (8px 8px 0 0), leaving top corners square.
    Fix: set full radius on the item directly. background-color clips to its own border-radius
@@ -459,7 +513,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 }
 
 /* ── 14. Banner base ─────────────────────────────────────────────────────── */
-/* Structural defaults — colour/sizing overridden by persona theme CSS files. */
+/* Structural defaults — colour/sizing overridden by app features theme CSS files. */
 .sparmvet-banner {
     display: flex;
     align-items: center;
@@ -516,6 +570,27 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
     font-size: 0.85rem !important; font-weight: 700 !important; color: #345beb !important;
 }
 
+/* ── Plot accordion (THEATER-1) — collapsible plot panel inside navset_card_tab ── */
+/* The card handles the outer container; suppress double border/shadow inside. */
+.spv-plot-accordion.accordion { margin: 0 !important; }
+.spv-plot-accordion .accordion-item {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+}
+.spv-plot-accordion .accordion-button {
+    font-size: 0.85rem !important;
+    font-weight: 700 !important;
+    color: #345beb !important;
+    background-color: #f8f9fa !important;
+    border-radius: 0 !important;
+}
+.spv-plot-accordion .accordion-button:not(.collapsed) {
+    box-shadow: none !important;
+    background-color: #ffffff !important;
+}
+.spv-plot-accordion .accordion-body { padding: 6px 6px 0 6px !important; }
+
 /* SECONDARY — column selector font (overrides Python 0.75em wrapper) */
 .column-picker-container { font-size: 0.8rem !important; }
 
@@ -523,21 +598,14 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .central-theater .ultra-small,
 #audit_sidebar .ultra-small { font-size: 0.65rem !important; color: #6c757d !important; }
 
-/* Pending badge in audit sidebar: smaller text, centered, breathing room before Tier 2 */
-#audit_sidebar .recipe-pending-badge {
-    font-size: 0.75rem !important;
-    width: fit-content !important;
-    margin: 4px auto 14px auto !important;
-}
-
 /* ── 17. Educational Guidance Pane Content ───────────────────────────────── */
 /*
  * All visual styling for the "📖 Visual Cookbook: Guidance" accordion and the
  * markdown content rendered inside it lives here.
  *
  * To customise per-deployment without touching this file, create a CSS file that
- * @imports theme.css and overrides these rules — exactly like assets/demo/demo_vetinst.css
- * does for the banner/persona.  Point the persona template's theme_css key at your file.
+ * @imports theme.css and overrides these rules — exactly like testing/branding/demo_vetinst.css
+ * does for the banner/app features.  Point the app features file's theme_css key at your file.
  *
  * Selectors
  *   #gallery_guidance_accordion  — the collapsible wrapper (header + body)
@@ -584,8 +652,8 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
     box-shadow: 0 4px 6px rgba(0,0,0,0.1);
 }
 
-/* Heading scale — standard format (recipe_template.md):
-     h2  = recipe name (title)
+/* Heading scale — standard format (example_template.md):
+     h2  = step list name (title)
      blockquote = taxonomy tag strip (📊 Family · 🔢 Pattern · 📈 Difficulty)
      h3  = content sections (Suitability, Data Schema, …)
      h4+ = rare sub-sections */
@@ -671,4 +739,718 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .wrangle-studio-container .card-header,
 .theater-container-main .card-header { color: #345beb !important; }
 
+/* ── 19. Blueprint Agent Chat Panel ── */
+/* Container for the agent chat interface */
+.bp-agent-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: #ffffff;
+    border-radius: 8px;
+    overflow: hidden;
+}
 
+/* Chat message log — scrollable transcript */
+.bp-agent-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    background-color: #f8f9fa;
+    font-size: 0.85rem;   /* Primary scale — NOT 0.9rem (outside system) */
+    line-height: 1.5;
+}
+
+/* Individual messages — user vs agent */
+.bp-agent-message {
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    word-wrap: break-word;
+}
+.bp-agent-message.user {
+    background-color: #eef0fb;  /* audit-tier2-bg — in-palette; NOT Material #e3f2fd */
+    color: #1a1a1a;              /* text-primary-dark; NOT Material #0d47a1 */
+    margin-left: auto;
+    max-width: 85%;
+    text-align: left;
+}
+.bp-agent-message.agent {
+    background-color: #f5f5f5;
+    color: #1a1a1a;
+    margin-right: auto;
+    max-width: 85%;
+    text-align: left;
+}
+
+/* Input area — prompt text + send button */
+.bp-agent-input-area {
+    padding: 10px;
+    border-top: 1px solid #dee2e6;  /* border-table standard; NOT off-palette #e0e0e0 */
+    background-color: #ffffff;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+}
+.bp-agent-input-area input {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1px solid #dee2e6;  /* standard border; NOT off-palette #d0d0d0 */
+    border-radius: 4px;
+    font-size: 0.8rem;   /* Secondary scale */
+}
+.bp-agent-input-area input:focus {
+    outline: none;
+    border-color: #345beb;
+    box-shadow: 0 0 3px rgba(52, 91, 235, 0.3);
+}
+.bp-agent-input-area button {
+    padding: 8px 12px;
+    background-color: #345beb;
+    color: #ffffff;
+    border: none;
+    border-radius: 4px;
+    font-size: 0.85rem;  /* Primary scale */
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+.bp-agent-input-area button:hover {
+    background-color: #2a4bc4;  /* primary-hover; NOT off-palette #2643c7 */
+}
+.bp-agent-input-area button:disabled {
+    background-color: #b0b0b0;
+    cursor: not-allowed;
+}
+
+/* Agent status banner — shows adapter state, errors, busy indicator
+   Colors from SPARMVET semantic palette (rules_css_style_spec.md §1d).
+   Bootstrap success/danger (#d4edda, #f8d7da) are FORBIDDEN here. */
+.bp-agent-status-banner {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.bp-agent-status-banner.ok {
+    background-color: #d5efec;  /* status-ok-bg: teal 10% tint */
+    color: #0b6358;              /* status-ok-text: teal dark */
+}
+.bp-agent-status-banner.error {
+    background-color: #ffe0e0;  /* status-error-bg: error red 20% tint */
+    color: #d62828;              /* status-error-text: error red (SPARMVET palette) */
+}
+.bp-agent-status-banner.busy {
+    background-color: #fff3cd;
+    color: #856404;
+}
+.bp-agent-status-banner .spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #345beb;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ── 19b. Generic Status Banner Pattern (ADR-055)
+   Reusable status banner classes for any UI context (not just agent panel).  */
+
+.status-banner {
+    font-size: 0.8rem;
+    border-radius: 4px;
+    padding: 8px 10px;
+}
+.status-banner.ok {
+    background-color: #d5efec;  /* teal 10% tint */
+    color: #0b6358;              /* teal dark text */
+}
+.status-banner.error {
+    background-color: #ffe0e0;  /* error red 20% tint */
+    color: #d62828;              /* error red text */
+}
+.status-banner.busy {
+    background-color: #fff3cd;  /* amber tint */
+    color: #856404;              /* amber dark text */
+}
+
+/* ── 20. Filter & Audit Panel Utilities (ADR-055) ─────────────────────────
+   Replaces repeated inline style= attributes extracted from handler files.
+   Prefer these classes over style= on ui.* components in handler Python.  */
+
+/* Font size scale (em-based, relative to context) */
+.spv-text-sm    { font-size: 0.8em; }
+.spv-filter-text { font-size: 0.8rem; }    /* Secondary scale (rules_css_style_spec.md section 2): filter list text, issue #57 */
+.spv-text-xs    { font-size: 0.75em; }
+.spv-text-xxs   { font-size: 0.72em; }
+.spv-text-meta  { font-size: 0.7em; }
+/* a plain line under a value box that refuses its value (the filter form, D-0376): error red text, no fill */
+.spv-field-error { color: #d62828; font-weight: 600; }
+.spv-text-micro { font-size: 0.65em; }   /* .ultra-small is rem-based; this is em-based */
+
+/* Flex / overflow helpers */
+.spv-flex-1          { flex: 1; }
+.spv-flex-1-auto     { flex: 1 1 auto; overflow: hidden; }
+.spv-scroll-flex     { overflow-y: auto; flex: 1 1 auto; }
+.spv-scroll-sm       { max-height: 80px; overflow-y: auto; }
+.spv-scroll-md       { max-height: 160px; overflow-y: auto; padding: 4px 2px; }
+.overflow-visible    { overflow: visible; }
+
+/* Row layout helpers */
+.spv-audit-card-row   { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.spv-audit-header-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.spv-row-between      { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.spv-tag-row          { margin-bottom: 3px; display: flex; align-items: flex-start; flex-wrap: wrap; }
+
+/* HR dividers */
+.spv-divider    { margin: 6px 0; }
+.spv-divider-sm { margin: 4px 0; }
+
+/* Where an audit step was written, on every step card (PROVISIONAL, 2026-11-26): the plot's own tier 3 or a table; always shown, readable size, dark text */
+/* The section of the audit steps ("My Adjustments"), below the recipe's own steps: its own block, set apart by a rule and a little space (PROVISIONAL, 2026-11-26) */
+.spv-audit-mine        { margin-top: 6px; padding-top: 2px; border-top: 2px solid #dee2e6; }
+.spv-audit-place       { font-size: 0.8rem; font-weight: 600; color: #1a1a1a; margin-top: 2px; }
+.spv-audit-place-missing { color: #6c757d; font-weight: 400; }
+.spv-badge-pk-warn     { display: block; font-size: 0.72em; color: #856404; background: #fff3cd; border: 1px solid #ffeeba; border-radius: 3px; padding: 2px 6px; margin-top: 2px; }
+
+/* Label strip with uppercase */
+.spv-label-caps { font-size: 0.75em; text-transform: uppercase; margin-top: 4px; margin-bottom: 5px; }
+
+/* Backgrounds */
+.spv-info-bg { background: #fafafa; }
+.spv-t3-bg   { background: #fffde7; }
+
+/* Text utility */
+.spv-word-break { word-break: break-all; }
+
+/* ── 21. Blueprint IDE — Node Cards & Form (BP-FORMS-1) ─────────────────── */
+
+/* Clickable node card in the logic stack */
+.bp-node-card {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 6px;
+    transition: border-color 0.1s, background 0.1s;
+}
+.bp-node-card:hover {
+    border-color: #345beb !important;
+}
+
+/* Selected node (clicked to edit) */
+.bp-node-selected {
+    border-color: #345beb !important;
+    background: #eef0fb !important;
+    box-shadow: 0 0 0 2px rgba(52,91,235,0.18);
+}
+
+/* Stale / schema-invalidated node */
+.bp-node-invalidated {
+    border-color: #ffc107 !important;
+    background: #fffde7 !important;
+}
+
+/* Edit form container (right sidebar) */
+.bp-form-container {
+    background: #ffffff;
+    border-radius: 6px;
+    font-size: 0.8rem;
+}
+.bp-form-container .form-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 2px;
+}
+.bp-form-container .form-control,
+.bp-form-container .form-select {
+    font-size: 0.78rem;
+    height: 26px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid #dee2e6;
+}
+.bp-form-container textarea.form-control {
+    height: auto;
+}
+
+/* Stale schema warning banner inside the edit form */
+.bp-form-stale-banner {
+    background: #fff3cd;
+    color: #856404;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+}
+
+/* ── 22. Blueprint IDE — YAML Escape Hatch (BP-ESCAPE-1) ────────────────── */
+
+.bp-escape-container {
+    font-size: 0.8rem;
+}
+
+/* Read-only <pre> block */
+.bp-escape-pre {
+    background: #1e1e2e;
+    color: #cdd6f4;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 420px;
+    overflow-y: auto;
+    margin: 0;
+}
+
+/* Badge labels */
+.bp-escape-readonly-badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    background: #f8f9fa;
+    color: #6c757d;
+    border: 1px solid #dee2e6;
+    border-radius: 3px;
+    padding: 1px 5px;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+.bp-escape-edit-badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    background: #eef0fb;
+    color: #345beb;
+    border: 1px solid #dee2e6;
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-weight: 600;
+}
+
+
+/* Editable textarea */
+.bp-escape-container textarea.form-control {
+    font-family: monospace;
+    font-size: 0.78rem;
+    background: #1e1e2e;
+    color: #cdd6f4;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    resize: vertical;
+    min-height: 200px;
+}
+
+/* ── 23. Blueprint IDE — Action Help Panel (BP-HELP-1) ──────────────────── */
+
+.bp-help-container {
+    font-size: 0.8rem;
+}
+
+.bp-help-header {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #345beb;
+}
+
+.bp-help-description {
+    font-size: 0.78rem;
+    color: #6c757d;
+    margin-bottom: 6px;
+}
+
+.bp-help-composite-intro {
+    font-size: 0.78rem;
+    color: #333;
+    margin-bottom: 4px;
+}
+
+/* Docstring preformatted block */
+.bp-help-docstring {
+    background: #1e1e2e;
+    color: #cdd6f4;
+    padding: 8px 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 280px;
+    overflow-y: auto;
+    margin: 0;
+}
+
+/* External docs link button */
+.bp-help-ext-btn {
+    font-size: 0.78rem;
+    background: #f8f9fa;
+    color: #345beb;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    text-decoration: none;
+    text-align: center;
+    padding: 4px 8px;
+    display: block;
+}
+.bp-help-ext-btn:hover:not(.disabled) {
+    background: #eef0fb;
+    color: #2a4bc4;
+}
+.bp-help-ext-btn.disabled {
+    color: #6c757d;
+    border-color: #dee2e6;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* ── 24. Blueprint IDE — Enum Preview Legend (BP-ENUM-PREVIEW-1) ─────────── */
+/* Static visual legend shown below enum selects that carry preview: true */
+.spv-enum-preview {
+    margin-top: 4px;
+    padding: 4px 6px;
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.spv-enum-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 1px 2px;
+}
+
+/* ── 25. Blueprint IDE — Expression Widget Autocomplete (BP-EXPR-EDITOR-1) ── */
+/* Floating dropdown rendered by bp_expr_editor.js on pl.col(' trigger */
+#bp-expr-autocomplete {
+    position: absolute;
+    z-index: 9999;
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    overflow: hidden;
+    max-height: 200px;
+    overflow-y: auto;
+}
+.bp-expr-autocomplete-item {
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-family: monospace;
+    cursor: pointer;
+    color: #1a1a1a;
+    white-space: nowrap;
+}
+.bp-expr-autocomplete-item:hover {
+    background: #eef0fb;
+    color: #345beb;
+}
+
+/* ── Data Import: rejected-file message (status banner pattern, rules_css_style_spec §1e/§7) ── */
+.spv-import-error { font-size: 0.8rem; border-radius: 4px; padding: 8px 10px; margin-top: 4px;
+                    background-color: #ffe0e0; color: #d62828; }
+.spv-import-error-message { font-weight: 600; word-break: break-word; }
+.spv-import-error-hint { margin-top: 4px; font-weight: 400; word-break: break-word; }
+
+/* Gallery left sidebar: examples left out because they failed the check (same look as HOME's rejected recipes block) */
+.gallery-left-out { margin: 8px 0; padding: 4px 6px; background: #ffe0e0; border-radius: 3px; }
+.gallery-left-out-title { font-size: 0.75rem; font-weight: 600; color: #d62828; }
+.gallery-left-out-line { font-size: 0.75rem; font-weight: 400; color: #1a1a1a; }
+.gallery-left-out-note { color: #6c757d; }
+
+/* HOME opening cover (HOME-WALK A): while a recipe is opened, the cover sentence stands in the place of the theater (the previous recipe is not shown)
+   and nothing of the previous recipe stays in the side panels. The cover is inserted before the theater and removed when the new theater is sent. */
+#home_opening_cover ~ #dynamic_tabs { display: none; }
+/* The whole right panel and the bodies of the left panels that belong to the open recipe are hidden, not only a header line: no text of the previous recipe and
+   no control of it (Apply, filters, export) can be seen or clicked (visibility hidden takes the children and the clicks). The recipe selector and its notes stay. */
+body:has(#home_opening_cover) #right_sidebar_content_ui,
+body:has(#home_opening_cover) #data_analysis_recipe_info_ui,
+body:has(#home_opening_cover) #sidebar_filters,
+body:has(#home_opening_cover) #data_import_ui,
+body:has(#home_opening_cover) #system_tools_ui,
+body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
+
+/* ── 26. Side panel drag handle (D-0375, D-0381) ────────────────────────── */
+/* bslib draws the handle of each side panel (class .bslib-sidebar-resize-handle); by default a 2 px bar at 10 % opacity that nobody finds.
+   Here: a wider area to grab, the resize cursor and a grip that is always visible in the middle of the panel's edge (muted grey, brand blue
+   when pointed at or dragged). The tooltip is set by app/src/www/panel_widths.js. PROVISIONAL look (D-0386): the owner judges it. */
+/* The grab area lies in the 10 px gap between a panel and the main area (rules_css_style_spec.md section 3c), never over the panel's content: bslib
+   puts it over the panel's edge, where it covered the last pixels of the controls (a day of the date calendar could not be clicked). Its z-index
+   is below the pop-ups of the panel (the date calendar has z-index 10, Bootstrap dropdowns 1000), so a pop-up that reaches the edge is above it. PROVISIONAL (D-0386). */
+.bslib-sidebar-layout { --bslib-sidebar-resize-handle-width: 10px; }
+.bslib-sidebar-layout > .bslib-sidebar-resize-handle { z-index: 5; }
+.bslib-sidebar-layout:has(> #nav_sidebar) > .bslib-sidebar-resize-handle { transform: translateX(calc(var(--bslib-sidebar-resize-handle-width) + 2px)); }
+.bslib-sidebar-layout:has(> #audit_sidebar) > .bslib-sidebar-resize-handle { transform: translateX(calc(-1 * (var(--bslib-sidebar-resize-handle-width) + 2px))); }
+/* bslib adds an invisible hit area (::before) that reaches 12 px beyond the handle, over the first controls of the panel or of the main area (a real click at
+   x=203 hit the handle in GALLERY, BLUEPRINT and TEST_LAB at 1100 px): it is cut to the handle's own 10 px. */
+.bslib-sidebar-layout > .bslib-sidebar-resize-handle::before { right: 0; }
+.bslib-sidebar-layout > .bslib-sidebar-resize-handle { cursor: ew-resize; }
+.bslib-sidebar-layout > .bslib-sidebar-resize-handle .resize-indicator { width: 4px; height: 48px; background-color: #6c757d; opacity: 1; border-radius: 2px; }
+.bslib-sidebar-layout > .bslib-sidebar-resize-handle:hover .resize-indicator,
+.bslib-sidebar-layout > .bslib-sidebar-resize-handle:focus .resize-indicator,
+.bslib-sidebar-layout > .bslib-sidebar-resize-handle:active .resize-indicator { background-color: #345beb; width: 5px; height: 56px; }
+
+/* BLUEPRINT: Bootstrap's .card-header-pills pulls the tab strip 8 px to the left of its card (margin-left -0.5rem), so the first tab ("1. Focus (Logic)")
+   started at x=192, under the 10 px drag handle of the left panel (x=190 to 200). Without the pull the tab starts at the card's edge (x=200), in line with
+   the first control of HOME, GALLERY and TEST_LAB (D-0375, D-0381). */
+#architect_internal_tabs.card-header-pills { margin-left: 0; }
+
+/* Narrow panels (190 px left, 170 px right at a 1100 px window; measured in the real app, D-0384): a long unbreakable word (a recipe id) breaks
+   inside its box instead of widening the panel, and the "need reason" note of the audit card moves under the title instead of being squeezed
+   and clipped. The 300 px default of .shiny-input-container (see section 3) is kept: the inputs already follow the panel width. */
+#nav_sidebar .spv-tag-row > span,
+#nav_sidebar .accordion-title { min-width: 0; overflow-wrap: anywhere; }
+#audit_sidebar .spv-audit-card-row { flex-wrap: wrap; }
+#audit_sidebar .spv-audit-card-row > .text-danger { white-space: nowrap; }
+
+/* The right panel's toggle (the small chevron at its top left) takes a strip of its own, so that it never lies over the first title; the buttons of
+   an accordion in it are made narrower in padding so that their chevron stays inside a 170 px panel (seen in BLUEPRINT and TEST_LAB at a 1100 px
+   window, review of 2026-11-21). PROVISIONAL values (D-0386). */
+#audit_sidebar > .sidebar-content { padding-top: 26px !important; }   /* the layout classes of the panels set p-0 with !important */
+#audit_sidebar .accordion-button { padding-left: 0.3rem; padding-right: 0.2rem; gap: 0.15rem; }
+#audit_sidebar .accordion-button::after { margin-left: auto; flex-shrink: 0; width: 1rem; height: 1rem; background-size: 1rem; }
+
+/* ── 27. HOME warning of the ids (D-0582) ───────────────────────────────── */
+/* The red warning above the tabs of HOME when the checks of the ids found something (app/handlers/id_warning_handlers.py), and the quiet line it becomes
+   after "I have read this". Error colours of rules_css_style_spec.md section 1e; the button is Type 1 (primary, section 4). PROVISIONAL look: the owner judges it. */
+.spv-id-warning { background-color: #ffe0e0; color: #d62828; border: 1px solid #d62828; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px 0; font-size: 0.8rem; }
+.spv-id-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; }
+.spv-id-lines { margin: 0 0 4px 0; padding-left: 18px; color: #1a1a1a; font-weight: 400; }
+.spv-id-place, .spv-id-problem { color: #1a1a1a; font-size: 0.8rem; font-weight: 400; margin-bottom: 4px; }
+.spv-id-problem { color: #d62828; font-weight: 600; }
+.spv-id-detail { margin-bottom: 6px; }
+.spv-id-detail > summary { cursor: pointer; font-size: 0.8rem; font-weight: 600; color: #345beb; }
+.spv-id-log { margin: 4px 0 0 0; padding: 6px 8px; background-color: #ffffff; border: 1px solid #dee2e6; border-radius: 4px; color: #1a1a1a;
+              font-size: 0.75rem; white-space: pre-wrap; max-height: 220px; overflow-y: auto; }
+.spv-id-actions { display: flex; align-items: center; gap: 12px; }
+.spv-id-button { height: 32px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; padding: 0 14px; }
+.spv-id-link { color: #345beb; font-size: 0.75rem; font-weight: 600; }
+.spv-id-quiet { color: #6c757d; font-size: 0.75rem; font-weight: 400; margin: 0 0 6px 2px; }
+.spv-id-export-line { color: #d62828; background-color: #ffe0e0; border-radius: 4px; padding: 2px 6px; margin-bottom: 4px; font-size: 0.75rem; font-weight: 600; }
+.spv-id-export-note { font-size: 0.75rem; }
+/* While a recipe opens, the cover stands in the place of the theater (section above): the warning of the previous recipe is hidden too. */
+body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
+
+/* ── 29. HOME lineage panel in Audit mode (D-0629, D-0634) ───────────────── */
+/* app/handlers/lineage_handlers.py draws the container, app/src/www/lineage_view.js builds the list and the map. THE MAP SHOWS MEANING, NOT TIER (Eve, 2026-12-01; PROVISIONAL, D-0634) and says each meaning ONCE, in the legend, not on each line:
+   grey #6c757d = can be viewed, cannot be edited (a source file, the figure of a plot, a tier 2 no plot reads); teal #10a395 = an editable place whose lineage can be followed; red #d62828 = the lineage cannot YET be followed (a join of a kind the app does not follow, D-0452,
+   D-0844; a row condition can still be written there); black #1a1a1a = the current selection; amber #ffc107 (tint #fff3cd on the list line) = built from the selection; "*" in bold dark teal = holds an audit step. Shape: a square is a table, a circle a figure.
+   No colour changes on hover; a keyboard focus has a visible outline (:focus-visible). 2026-11-26: the list and the map have their own sizes (drag handles, kept in local storage), the map pans and zooms, the line Chosen is bold dark teal on the amber tint, the tag no plot is the result colour, the column headings and the graph numbers are SVG text. */
+.spv-lin-panel .accordion-button { font-size: 0.85rem; font-weight: 700; color: #345beb; }
+.spv-lineage { font-size: 0.8rem; color: #1a1a1a; }
+.spv-lin-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.spv-lin-switch-label, .spv-lin-note { font-size: 0.75rem; color: #6c757d; }
+/* the line "Chosen: ...": bold and in the dark teal on the amber tint of the notices (#0b6358 on #fff3cd: contrast 6.45 to 1; the teal #10a395 gives 2.83 and is not used); with nothing chosen it stays the quiet grey note */
+.spv-lin-chosen { font-size: 0.8rem; font-weight: 700; color: #0b6358; background: #fff3cd; border: 0; border-left: 3px solid #0b6358; border-radius: 4px; padding: 1px 8px; overflow-wrap: anywhere; }
+.spv-lin-chosen.none { font-size: 0.75rem; font-weight: 400; color: #6c757d; background: transparent; border-left-color: transparent; padding: 0; }
+.spv-lin-switch, .spv-lin-all, .spv-lin-clear { border: 1px solid #dee2e6; background: #ffffff; color: #345beb; border-radius: 6px; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; }
+.spv-lin-switch.active { background: #345beb; color: #ffffff; border-color: #345beb; }
+.spv-lin-all:disabled, .spv-lin-clear:disabled { color: #6c757d; }
+/* the sizes of the parts are set by lineage_view.js (the user's drag, kept in local storage): the body height defaults to 360px, the list width to 45% */
+.spv-lin-body { display: flex; gap: 0; align-items: stretch; height: 360px; }
+.spv-lin-list { flex: 0 0 45%; min-width: 0; height: 100%; overflow: auto; position: relative; border: 1px solid #dee2e6; border-radius: 6px; padding: 4px; background: #ffffff; box-sizing: border-box; }
+.spv-lin-mapcol { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+.spv-lin-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-bottom: 3px; }
+.spv-lin-zoom { border: 1px solid #dee2e6; background: #ffffff; color: #345beb; border-radius: 6px; font-size: 0.75rem; font-weight: 600; min-width: 26px; height: 24px; padding: 0 6px; line-height: 1; }
+.spv-lin-zoom:hover { background: #eef0fb; }
+.spv-lin-zoom:focus-visible { outline: 2px solid #345beb; }
+.spv-lin-map { flex: 1 1 0; min-height: 0; overflow: hidden; border: 1px solid #dee2e6; border-radius: 6px; background: #ffffff; cursor: grab; touch-action: none; }
+.spv-lin-map.panning { cursor: grabbing; }
+.spv-lin-map:focus-visible { outline: 2px solid #345beb; }
+/* the drag handles: a grab area between the parts with a grip in the middle, as the side panels (section 26) */
+.spv-lin-handle { flex: 0 0 10px; position: relative; background: transparent; touch-action: none; }
+.spv-lin-handle.v { cursor: col-resize; }
+.spv-lin-handle.h { height: 10px; width: 100%; cursor: row-resize; }
+.spv-lin-handle::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #6c757d; border-radius: 2px; }
+.spv-lin-handle.v::after { width: 4px; height: 40px; }
+.spv-lin-handle.h::after { width: 40px; height: 4px; }
+.spv-lin-handle:hover::after, .spv-lin-handle:focus-visible::after { background: #345beb; }
+.spv-lin-handle:focus-visible { outline: none; }
+.spv-lin-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px 0; }
+.spv-lin-group-title { font-size: 0.75rem; font-weight: 700; color: #6c757d; text-transform: none; }
+.spv-lin-line { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; font-size: 0.78rem; }
+/* hover and keyboard focus-visible get the same blue outline (an outline, not a fill or stroke: colour keeps its meaning; D-0926, PROVISIONAL form); no colour change on hover or on a mouse focus (Eve, 2026-12-01); a keyboard user keeps a visible outline (:focus-visible, the accessibility minimum, PROVISIONAL: a question back to her) */
+.spv-lin-line:focus { outline: none; }
+.spv-lin-line:hover, .spv-lin-line:focus-visible { outline: 2px solid #345beb; }
+.spv-lin-line.not-choosable { color: #6c757d; cursor: default; }
+.spv-lin-line.chosen { font-weight: 700; border-color: #1a1a1a; background: #eef0fb; }
+/* what is built from the chosen place: the amber tint #fff3cd with an amber bar #ffc107 (palette 1c, 1e; it reads on the white of the list and next to the grey and teal dots) */
+.spv-lin-line.built { background: #fff3cd; border-left: 3px solid #ffc107; font-weight: 600; }
+.spv-lin-swatch { display: inline-block; width: 14px; height: 14px; box-sizing: border-box; border-radius: 2px; border: 2px solid; flex: 0 0 auto; }
+.spv-lin-swatch.circle { border-radius: 50%; }
+/* the dot beside a list line follows the choice like the dot of the map: dark and bold for the chosen place, amber and bold for what is built from it */
+.spv-lin-line.chosen .spv-lin-swatch { background: #1a1a1a; border-color: #1a1a1a; border-width: 4px; }
+.spv-lin-line.built .spv-lin-swatch { border-color: #ffc107; border-width: 3px; }
+.spv-lin-swatch.viewonly { background: #6c757d; border-color: #6c757d; }
+.spv-lin-swatch.place { background: #10a395; border-color: #10a395; }
+.spv-lin-swatch.red { background: #d62828; border-color: #d62828; }
+.spv-lin-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; font-size: 0.65rem; color: #6c757d; }
+.spv-lin-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+.spv-lin-legend-mark { display: inline-block; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #6c757d; background: #ffffff; }
+.spv-lin-legend-mark.circle { border-radius: 50%; }
+.spv-lin-legend-mark.colour { border-radius: 2px; }
+.spv-lin-legend-mark.square { border-radius: 2px; }
+.spv-lin-legend-mark.viewonly { background: #6c757d; border-color: #6c757d; }
+.spv-lin-legend-mark.place { background: #10a395; border-color: #10a395; }
+.spv-lin-legend-mark.chosen { background: #1a1a1a; border-color: #1a1a1a; }
+.spv-lin-legend-mark.red { background: #d62828; border-color: #d62828; }
+.spv-lin-legend-mark.built { background: #ffffff; border-color: #ffc107; }
+.spv-lin-tag, .spv-lin-mark { font-size: 0.65rem; color: #6c757d; border: 1px solid #dee2e6; border-radius: 3px; padding: 0 4px; }
+/* "no plot": the result colour (the teal tint, #0b6358 on #e6f7f5: contrast 6.46 to 1) */
+.spv-lin-tag { color: #0b6358; background: #e6f7f5; border-color: #10a395; margin-left: auto; white-space: nowrap; }
+.spv-lin-madeof { font-size: 0.65rem; color: #6c757d; margin-left: 6px; white-space: nowrap; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+/* the number of an independent graph, the same N in the list (heading and every line) and on the map (at the first dot of the graph) */
+.spv-lin-gnum { font-size: 0.65rem; font-weight: 700; color: #6c757d; border: 1px solid #dee2e6; border-radius: 3px; padding: 0 4px; min-width: 16px; text-align: center; flex: 0 0 auto; background: #ffffff; }
+.spv-lin-gnum-svg { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }
+.spv-lin-head { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }
+.spv-lin-mark:empty { display: none; }
+/* the mark of an audit step: a bold dark "*" (the legend says what it means) */
+.spv-lin-mark { font-size: 12px; font-weight: 700; color: #0b6358; background: transparent; border: 0; padding: 0 2px; }
+.spv-lin-svg { display: block; width: 100%; height: 100%; }
+.spv-lin-edge { stroke: #6c757d; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.spv-lin-edge.built { stroke: #e0a800; stroke-width: 1.5; }
+.spv-lin-arrowhead { fill: #6c757d; }
+.spv-lin-dot { stroke-width: 2; cursor: pointer; vector-effect: non-scaling-stroke; }
+.spv-lin-dot.viewonly { fill: #6c757d; stroke: #6c757d; }
+.spv-lin-dot.place { fill: #10a395; stroke: #10a395; }
+.spv-lin-dot.red { fill: #d62828; stroke: #d62828; }
+/* what is built from the chosen place: the amber #ffc107 ring, 4 against 5 of the chosen place; a hover changes nothing (Eve, 2026-12-01) */
+.spv-lin-dot.built { stroke: #ffc107; stroke-width: 4; }
+.spv-lin-dot.chosen { fill: #1a1a1a; stroke: #1a1a1a; stroke-width: 5; }
+.spv-lin-dot:focus { outline: none; }
+.spv-lin-dot:hover, .spv-lin-dot:focus-visible { outline: 2px solid #345beb; outline-offset: 2px; }
+/* the words of a node that the legend already says: only for a screen reader */
+.spv-lin-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.spv-lin-dotmark { font-size: 12px; font-weight: 700; fill: #0b6358; pointer-events: none; }
+.spv-lin-text { margin-top: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid #dee2e6; border-radius: 6px; background: #f8f9fa; max-height: 190px; overflow: auto; }
+.spv-lin-text-head { font-size: 0.8rem; font-weight: 700; margin-bottom: 2px; }
+.spv-lin-text-line { font-size: 0.75rem; margin-bottom: 2px; overflow-wrap: anywhere; }
+.spv-lin-error { font-size: 0.8rem; }
+
+/* ── 30. HOME mode row and Compare line (slice 1, 2026-11-26; PROVISIONAL) ──── */
+/* The row beside the recipe title: the title is cut with an ellipsis before the control ever wraps; the control stays at the right, also when the title is hidden. */
+.view-title-banner.spv-mode-row { padding: 8px 14px; margin-bottom: 8px; }
+/* MODE-ROW-REDRAW-1: the row is its own output above the theater, so the slot carries the 10px the theater container gives its content, and the container gives up its top 10px */
+.spv-mode-row-slot { padding: 10px 10px 0; box-sizing: border-box; }
+.theater-container-main.spv-below-mode-row { padding-top: 0 !important; }
+.spv-mode-row-line > #home_mode_title_ui { flex: 1 1 0; min-width: 0; }
+.spv-mode-row-line > #home_mode_title_ui .banner-title { display: block; }
+.spv-mode-row .spv-mode-row-line > #home_mode { margin-left: auto !important; }
+/* HOME-MODE-CONTROL-CENTRE-1 (D-0852): the control is centred vertically in the whole banner (title line and caption), and its two options are equal in width with the word centred (the open option's tick made it wider, so "Audit" looked pushed to the right) */
+.view-title-banner.spv-mode-row { position: relative; }
+.spv-mode-row .spv-mode-row-line { padding-right: 232px; }
+.spv-mode-row .spv-mode-caption { padding-right: 232px; box-sizing: border-box; }
+.spv-mode-row .spv-mode-row-line > #home_mode { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); margin-left: 0 !important; }
+.spv-mode-row label.radio-inline > span { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; }
+.spv-mode-row-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; }
+.spv-mode-row .banner-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 0; }
+.spv-mode-row-line > span:empty { flex: 1 1 0; }
+.spv-mode-row .shiny-input-container { margin: 0 !important; width: auto !important; flex: 0 0 auto; }
+.spv-mode-row .shiny-options-group { display: inline-grid; grid-template-columns: 1fr 1fr; border: 1px solid #345beb; border-radius: 6px; overflow: hidden; }
+.spv-mode-row label.radio-inline { position: relative; display: flex; margin: 0 !important; padding: 0 !important; cursor: pointer; }
+.spv-mode-row label.radio-inline input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0 !important; opacity: 0; cursor: pointer; }
+.spv-mode-row label.radio-inline > span { padding: 5px 12px; font-size: 0.8rem; font-weight: 600; color: #345beb; background: #ffffff; white-space: nowrap; }
+.spv-mode-row label.radio-inline:has(input:checked) > span { background: #345beb; color: #ffffff; }
+/* the open mode is told in text as well as in colour: a tick before the word */
+.spv-mode-row label.radio-inline:has(input:checked) > span::before { content: "\2713\00a0"; }
+.spv-mode-row label.radio-inline:focus-within { outline: 2px solid #1a1a1a; outline-offset: -2px; }
+.spv-mode-caption { display: block; margin-top: 2px; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* left-aligned on purpose: the right panel opens when the mode becomes Audit (a width transition), and a switch at the right edge moves under a click made at that moment */
+.spv-compare-line { display: flex; align-items: center; justify-content: flex-start; margin: 0 0 6px 0; font-size: 0.8rem; }
+.spv-compare-line .shiny-input-container { margin-bottom: 0 !important; width: auto !important; }
+.spv-compare-panes { gap: 8px; }
+
+/* ── 31. HOME Audit mode: the chosen places, the shown mark and the band (slice 3a, 2026-11-26; PROVISIONAL) ──── */
+/* Existing tokens only (rules_css_style_spec.md sections 1e, 4, 9g). The band is the amber tint of the notices with the dark teal text and bar of the line "Chosen" (#0b6358 on #fff3cd, 6.45 to 1);
+   the list of the chosen places is a white card with the small white buttons of the lineage bar; "Show selection" is a Type 1 primary button. The SHOWN place has a text mark ("shown", the
+   primary blue on the Violet tint) in the list and on the map, so that it is told apart from the CHOSEN places (dark line) by a word and not by colour alone. */
+.spv-lin-staged { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px 0; padding: 4px 8px; border: 1px solid #dee2e6; border-radius: 6px; background: #ffffff; }
+.spv-lin-staged-title { font-size: 0.75rem; font-weight: 700; color: #6c757d; }
+.spv-lin-staged-list { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.spv-lin-staged-line { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+.spv-lin-staged-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.spv-lin-show { border: 1px solid #dee2e6; background: #ffffff; color: #345beb; border-radius: 6px; font-size: 0.75rem; font-weight: 600; padding: 2px 10px; }
+.spv-lin-show:hover { background: #eef0fb; }
+.spv-lin-show:focus-visible { outline: 2px solid #345beb; }
+.spv-lin-showsel { height: 28px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; padding: 0 12px; }
+.spv-lin-shown { font-size: 0.65rem; font-weight: 700; color: #345beb; background: #eef0fb; border: 1px solid #345beb; border-radius: 3px; padding: 0 4px; white-space: nowrap; }
+.spv-lin-shown:empty { display: none; }
+.spv-lin-shownmark { font-size: 10px; font-weight: 700; fill: #345beb; pointer-events: none; }
+.spv-shown-band { display: flex; flex-direction: column; gap: 1px; margin: 0 0 6px 0; padding: 4px 10px; font-size: 0.8rem; font-weight: 700; color: #0b6358; background: #fff3cd; border: 0; border-left: 3px solid #0b6358; border-radius: 4px; }
+.spv-shown-band-line { overflow-wrap: anywhere; }
+.spv-shown-band-line + .spv-shown-band-line { font-weight: 400; }
+
+/* ── 32. HOME Audit mode: trying an audit step (FLOW-1, 2026-11-27; PROVISIONAL) ──── */
+/* Existing tokens only (rules_css_style_spec.md sections 1c, 1e, 4, 9): the trial is the amber of the audited tables (#ffc107, black text) with a DASHED frame, and its words say "TRIAL ... not applied",
+   so the state is told in words and in the shape of the frame, not by colour alone; the panel is a white card with the grey border of the other cards; the line of the count is the amber tint of the notices. */
+.spv-view-badge-trial { background-color: #ffc107; color: #000000; outline: 2px dashed #1a1a1a; outline-offset: 1px; }
+.spv-shown-band-trial { background: #fff3cd; color: #1a1a1a; border-left-color: #1a1a1a; outline: 2px dashed #1a1a1a; outline-offset: -2px; }
+.spv-try-counting { display: none; margin: 4px 0; padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; }
+html.spv-try-counting-on .spv-try-counting { display: block; }
+.spv-trial-panel { margin: 6px 4px 4px 4px; padding: 6px 8px; font-size: 0.8rem; background: #ffffff; border: 1px solid #e9ecef; border-left: 3px dashed #1a1a1a; border-radius: 6px; }
+.spv-trial-heading { font-size: 0.75rem; font-weight: 700; color: #1a1a1a; background: #ffc107; border-radius: 3px; padding: 2px 6px; margin-bottom: 4px; }
+.spv-trial-condition { font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
+.spv-trial-effects, .spv-trial-items { margin: 0 0 4px 0; padding-left: 16px; font-size: 0.8rem; }
+.spv-trial-reach, .spv-trial-note { font-size: 0.75rem; color: #6c757d; margin-bottom: 4px; }
+.spv-trial-error { font-size: 0.8rem; font-weight: 700; color: #d62828; background: #ffe0e0; border-radius: 4px; padding: 4px 8px; margin-bottom: 4px; }
+/* FLOW-2 (2026-11-27; PROVISIONAL): the mark "User verified" under each place line, the summary line, the reason and the button Add. Existing tokens and sizes only; the button is Type 1 (primary blue, section 4). */
+.spv-trial-panel .shiny-input-container { margin-bottom: 4px; width: 100%; }
+.spv-trial-panel label { font-size: 0.75rem; font-weight: 600; }
+.spv-trial-add { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
+.spv-audit-verified { font-size: 0.75rem; font-weight: 600; color: #6c757d; }
+.spv-audit-reason { font-size: 0.75rem; font-weight: 400; color: #1a1a1a; overflow-wrap: anywhere; margin-top: 2px; }
+
+/* ── 33. HOME Audit mode: the step bar, the one entry that creates an audit step (2026-11-27; PROVISIONAL) ──── */
+/* Existing tokens and sizes only (rules_css_style_spec.md sections 1, 2, 3, 4, 9): the bar is the white card of section 9a with the band of section 31 as its first line; the switch of the kind is a
+   plain pair of radios (state told by the checked radio and its text, not by colour alone); Try is the Type 1 button. The region exists in Audit mode only (the output is empty in Exploration, so there is no empty landmark). The part that the kind names is shown by the attribute `data-kind` that `app/src/www/step_bar.js` sets; both parts stay mounted (the form keeps what the user typed). At narrow
+   width the parts wrap under each other; the fold-out is a `details` element that can be folded, and its body scrolls inside 40% of the window so that the table stays visible under it. */
+.spv-stepbar { margin: 0 0 8px 0; padding: 6px 8px; background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); min-width: 0; }
+.spv-stepbar .spv-shown-band { margin-bottom: 6px; }
+.spv-stepbar-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 4px; font-size: 0.8rem; font-weight: 600; color: #1a1a1a; }
+.spv-stepbar-kind .shiny-input-container { margin: 0 !important; width: auto !important; }
+.spv-stepbar-kind label { font-size: 0.8rem; font-weight: 600; }
+.spv-stepbar-condition { min-width: 0; }
+.spv-stepbar-inner[data-kind="drop"] .spv-stepbar-condition { display: none; }
+.spv-stepbar-inner:not([data-kind="drop"]) .spv-stepbar-drop { display: none; }
+.spv-stepbar-line { font-size: 0.8rem; font-weight: 600; color: #1a1a1a; overflow-wrap: anywhere; margin-bottom: 4px; }
+.spv-stepbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0; }
+.spv-stepbar-why { font-size: 0.75rem; color: #6c757d; overflow-wrap: anywhere; }
+.spv-stepbar .spv-trial-panel { margin: 6px 0 0 0; }
+.spv-stepbar .spv-trial-panel > summary { cursor: pointer; font-size: 0.75rem; font-weight: 700; color: #1a1a1a; }
+.spv-stepbar .spv-trial-panel > summary:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 1px; }
+.spv-trial-body { max-height: 40vh; overflow: auto; margin-top: 4px; }
+.spv-filters-audit-line { padding-top: 2px; }
+
+/* ── 34. HOME Audit mode: the empty plot holder of a table no plot is built from (D-0808, D-0850; PROVISIONAL) ──── */
+.spv-no-plot-holder { min-height: 220px; }
+
+/* ── 35. HOME Audit mode: the entry of a step in the right panel and the right panel per tier (D-0778, D-0779, D-0782; PROVISIONAL) ──── */
+/* Existing tokens and sizes only (rules_css_style_spec.md sections 1, 2, 3, 9). The entry is the white card of section 9a at the top of the Pipeline Audit panel; the counter is the line "Chosen" of section 9g
+   (0.75rem / 700, `#0b6358` on `#fff3cd`, a 3 px left bar), told in words and not by colour alone; a place is one line with its button "Confirm and add" (Type 1 primary). The right panel per tier is a
+   Bootstrap accordion in the style of the left panels; the recipe's own steps are the violet nodes of section 1f, the audit steps the yellow cards as before; a decision written at some places only says so. */
+.spv-trial-entry { margin: 0 0 8px 0; padding: 6px 8px; background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.spv-trial-entry-title { font-size: 0.85rem; font-weight: 700; color: #345beb; margin: 0 0 4px 0; }
+.spv-trial-counter { font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; padding: 2px 6px; margin-bottom: 6px; overflow-wrap: anywhere; }
+.spv-trial-reason-locked { font-size: 0.8rem; color: #1a1a1a; overflow-wrap: anywhere; margin-bottom: 4px; }
+.spv-trial-entry .shiny-input-container { margin-bottom: 4px; width: 100%; }
+.spv-trial-entry label { font-size: 0.75rem; font-weight: 600; }
+.spv-trial-places { list-style: none; padding: 0; margin: 0 0 4px 0; }
+.spv-trial-place { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border-top: 1px solid #e9ecef; }
+.spv-trial-place .spv-trial-line { font-size: 0.8rem; color: #1a1a1a; overflow-wrap: anywhere; }
+.spv-audit-tiers.accordion { --bs-accordion-btn-padding-y: 4px; --bs-accordion-btn-padding-x: 8px; --bs-accordion-body-padding-y: 4px; --bs-accordion-body-padding-x: 6px; margin-top: 4px; }
+.spv-audit-tiers .accordion-button { font-size: 0.85rem; font-weight: 700; }
+.spv-audit-partial { font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; padding: 2px 6px; margin-top: 2px; overflow-wrap: anywhere; }
+
+/* ── 36. A metadata update of a session (S7, D-0715, D-0987; PROVISIONAL) ──── */
+/* Existing tokens only (rules_css_style_spec.md 1e, 2). A step set aside is told in words ("SET ASIDE, not applied") and in the error colours of section 1e (#d62828 on #ffe0e0),
+   with a 3 px left bar, so the state is not told by colour alone; a step applied again is a muted line (0.75rem, #6c757d); the result in Data Import is the info surface of section 1a. */
+.spv-audit-set-aside { font-size: 0.75rem; font-weight: 700; color: #d62828; background: #ffe0e0; border-left: 3px solid #d62828; border-radius: 4px; padding: 2px 6px; margin-top: 2px; overflow-wrap: anywhere; }
+.audit-node-tier3.spv-audit-card-set-aside { border: 1px solid #d62828; }
+.spv-audit-remeasured { font-size: 0.75rem; color: #6c757d; margin-top: 2px; overflow-wrap: anywhere; }
+.spv-metadata-result { font-size: 0.75rem; color: #1a1a1a; background: #fafafa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px 8px; margin-top: 6px; overflow-wrap: anywhere; }
+.spv-metadata-result-title { font-size: 0.8rem; font-weight: 700; color: #345beb; margin-bottom: 2px; }
+.spv-metadata-result .spv-audit-set-aside { margin-top: 2px; }

@@ -1,7 +1,11 @@
 ---
 title: "The Data Lifecycle & Comparison Theater"
 subtitle: "A User's Guide to Safe & Rapid Exploration"
+draft: true
 ---
+<!-- ARCHIVED: Superseded by user_guide/audit_pipeline.qmd and ui_implementation_contract §5 (Comparison Mode). Preserved for historical reference. -->
+
+> **History, not the current flow.** This page describes the earlier "Tier 3 / Active Pane / Comparison Theater" design. The current text is [The Audit Pipeline](../user_guide/audit_pipeline.qmd) (Exploration and Audit mode, the places, "Confirm and add").
 
 ## 1. The Philosophy: Why Not Just One Dataset?
 
@@ -18,25 +22,11 @@ Imagine you are a Chef in a high-pressure kitchen:
 ## 2. The 3-Tier Workflow
 
 ::: {.lightbox}
-```mermaid
-graph TD
-    T1[<b>Tier 1: The Anchor</b><br/>Raw wide-format data]
-    
-    T1 -->|Professional Prep| T2[<b>Tier 2: The Reference</b><br/>Long-format / Aggregated]
-    
-    T1 -.->|Fork/Copy| T3[<b>Tier 3: The Active Pane</b>]
-    
-    subgraph "The Comparison Theater"
-        T2_V[Reference Plot / Table]
-        T3_V[Active Plot / Table]
-    end
-    
-    T2 --- T2_V
-    T3 --- T3_V
-    
-    U[User Interaction] -->|Filter/Select| T3
-    U -->|Apply Changes| T3_V
-```
+![SEQ-AUDIT: the picture is history. It shows the old "My view" and "Send to Audit" flow (removed in FLOW-3, 2026-11-27). The current flow is in the section "Current flow in HOME" below. Source: `docs/UML/app.mdj`, package `HOME` (ADR-096 — StarUML trial mode
+watermarks this image; a clean re-export follows once licensed). Naming note: this page's own
+prose below still uses the older "Tier 3 / Active Pane / Comparison Theater" terms — not yet
+refreshed (`DOC-TIER-PROSE-REFRESH-1`); the
+diagram shows the flow before the Exploration and Audit modes and is to be exported again from the model (UML pass after slice B).](../UML/diagrams/SEQ-AUDIT_Exploration_and_audit.png)
 :::
 
 ### Tier 1: The Anchor (The Giant Library)
@@ -56,8 +46,8 @@ When you start the dashboard, Tier 3 is an exact copy of Tier 1 that "inherits" 
 The dashboard is organized into three distinct operational zones to ensure a high-density, focused workspace.
 
 ### The Left Panel (The Navigator 🗺️)
-- **Purpose**: Global context and project management.
-- **Controls**: Project Selection, Persona Switching, and Global Agnostic Filters.
+- **Purpose**: Global context and data analysis recipe management.
+- **Controls**: Data analysis recipe selection and Global Agnostic Filters. (Runtime app features switching does not exist — the app features is chosen at launch via the `SPARMVET_APP_FEATURES` environment variable or the deployment default, ADR-053.)
 - **Rules**: Persist across all modules but are collapsible to maximize theater space.
 
 ### The Central Theater (The Map & Canvas 🎨)
@@ -67,10 +57,10 @@ The dashboard is organized into three distinct operational zones to ensure a hig
 
 ### The Right Sidebar (The Audit Stack 📜)
 - **Purpose**: Transparency and reproducibility.
-- **Reset Sync**: The blue **Reset Sync** button allows you to instantly revert your Tier 3 workspace back to the Tier 2 baseline.
+- **Remove a step**: There is no Reset Sync button. Each step has a bin (trash) button on its card. It removes that step at that place only; the other places of the same decision keep it until you remove it there.
 - **Order**: Your transformations are stacked visually, showing exactly how the "Leaf" data differs from the "Anchor."
 
-## 4. Position-Aware Recipes: Before vs. After
+## 4. Position-Aware Step lists: Before vs. After
 
 In the **Audit Panel** (Right Sidebar), the order of your steps matters:
 
@@ -84,12 +74,13 @@ In the **Audit Panel** (Right Sidebar), the order of your steps matters:
 | Feature | Reference Pane (Left) | Active Pane (Right) |
 |---|---|---|
 | **Data Format** | Toggleable (Wide/Long) | Usually Wide (for ease) |
-| **Recalculation** | Never | Only on **▶ Apply** |
+| **Recalculation** | Never | Exploration filters change only the table viewed, never a plot. In Audit mode a step is tried with **Try** and written with **Confirm and add** |
 | **Modification** | **Impossible** (Locked) | Fully Interactive |
 | **Label** | `"⚠️ View-only: For inspection"` | `"⚡ Workspace: Your Canvas"` |
 
 ---
 
 > [!TIP]
-> **Why the "Apply" Button?**
-> Scientific data can be huge. If the dashboard recalculated every time you typed a letter in a filter box, it would lag. The **▶ Apply** button gives you control—build your transformation strategy, then execute it all at once.
+> **Current flow in HOME (Exploration | Audit)**
+> - **Exploration:** filters change only the table you view ("Table to view"). They never change a plot and nothing is saved or exported.
+> - **Audit:** (1) show a place in "Path of the data" with **Show**; (2) build a condition in the Filters panel, or deselect columns; (3) press **Try** in the step bar and read what it changes; (4) write the reason; (5) press **Confirm and add** at each place. A step is never written without a reason.

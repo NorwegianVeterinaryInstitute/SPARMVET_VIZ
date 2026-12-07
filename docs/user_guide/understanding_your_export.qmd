@@ -5,22 +5,41 @@ subtitle: "What those long strings of letters and numbers in your README mean �
 
 ## What is an export bundle?
 
-When you click **Export ZIP** in the Global Project Export panel, SPARMVET_VIZ produces a self-contained archive of your work: your plots, your data at each tier, the wrangling recipe that produced them, and a record of every filter decision you made and why.
+When you click **Export Bundle** in the Export panel, SPARMVET_VIZ always produces a self-contained archive: your plots, your data at each tier, and a record of every audited decision you made and why.
 
-The README.txt file at the top of that archive contains a **Reproducibility** section with three entries that look like this:
+The export shows what you see. The plots and tables in the archive are the Result, exactly like the Result plot in the app: each plot is drawn from its Result data (T3), the table it reads. If the recipe writes its own `tier3` steps for a plot (data prepared for that one plot only), the plot is drawn from its Result data, the same table the app uses, and its data is saved as `T3_data_<plot>.tsv` even when you audited nothing. Steps you have sent to audit (a filter, an exclusion or a column drop with a reason, for example to remove poor quality data) are always applied to the exported plot and its data, and the data of that plot is saved as `T3_data_<plot>.tsv`. Filters you only tried while exploring are never exported.
 
+**The audit recipe.** When you export in **Audit** mode, the bundle holds `audit_recipe/<recipe id>_audit.yaml`: a copy of your session's recipe (its own copy of the template) with each audit step written at its place, with its reason in its comment. The app opens it like any recipe (with the data it reads: the data files are not copied) and running it gives the audited tables and plots of that export. See [the audit pipeline](audit_pipeline.qmd).
+
+**This standard bundle never contains your original data analysis recipe or your raw data files.** It is built for the person reading your paper who wants to check what was done and verify it matches — not for someone who wants to re-run your pipeline. If you also want to hand over something re-runnable (the recipe with your audited steps baked in, plus the actual data files), tick **"Also include a reproducibility/reimport bundle"** in the Export panel before downloading — see [Two things your export can be](#two-things-your-export-can-be) below.
+
+Every bundle — with or without that checkbox — contains a file called **`effective_run.yaml`** at its top level. This is the full verification record: hashes, per-plot random seeds, and environment details. This page explains what each entry means and why it is there.
+
+```yaml
+data_analysis_recipe_sha256: 8b2b554ec00a6c2b0e2485750255812a30fb37c9...
+data_batch_hash:             d980020899395837fdce2847d1b762a0e2e0f77e...
+audit_steps_sha256:       f1a9c3e7b6d2a805...
+engine_fingerprint:          ...
+git_commit:                  a3f9c81b...
+release_version:             ...
+seeds_per_plot:
+  multi_resistance_by_country: 20261109143012
+seed_source_per_plot:
+  multi_resistance_by_country: audit   # audit | recipe | default | mixed
+seeds_per_layer:
+  multi_resistance_by_country:
+    - {layer_index: 1, layer: geom_point, seed: 20261109143012, source: audit}
+seeds_added_to_recipe: []              # the seeds written into the reproducibility recipe, with what your recipe wrote
+engines:                               # which engine ran each table tier and drew each plot (section 6)
+  recipe_default: {data_engine: python-polars, plot_engine: python-plotnine}
+  tables: ...
+  plots: ...
+  library_versions: ...
 ```
-Reproducibility
-----------------------------------------
-Manifest SHA256  : 8b2b554ec00a6c2b0e2485750255812a30fb37c9...
-  (SHA256 of manifest YAML file bytes)
-Data SHA256      : d980020899395837fdce2847d1b762a0e2e0f77e...
-  (SHA256 of all raw source file bytes, sorted by dataset id)
-Recipe hash      : see Parquet metadata key 'sparmvet_decision_hash'
-  (SHA256 of wrangling recipe dict — one per T1/T2 Parquet file)
-```
 
-These are **fingerprints** — mathematical summaries of a file or set of files. This page explains what each one means and why your export includes them.
+`seeds_per_plot` holds, for every exported plot that uses random scatter (jitter), the seed that was really used to draw it. `seed_source_per_plot` says where it comes from; see [Reproducible plots](reproducible_plots.qmd). `seeds_per_layer` has one entry per jitter layer. `seeds_added_to_recipe` lists the seeds the export wrote into the reproducibility recipe (the file does not show which numbers were added). A plot marked `default` has no number in your recipe (its seed was 0): write the number there. A seed fixed by an audit step is also a `random_seed` step in `audit_steps.yaml` and in the audit trail of the report.
+
+These are **fingerprints** — mathematical summaries of a file, a set of files, or a decision. This page explains what each one means and why your export includes them.
 
 ---
 
@@ -32,37 +51,130 @@ A SHA-256 fingerprint works the same way: it produces a unique 64-character stri
 
 ---
 
-## The three fingerprints in your export
+## Who to ask: the contact
 
-### 1. Manifest SHA256 — "Which configuration was used?"
-
-This is the fingerprint of the **manifest file** — the YAML configuration that defines your pipeline: which data files to load, what cleaning steps to apply, and how to build each plot.
-
-**What it guarantees:** If someone else runs the same analysis with a manifest file that has the same SHA256, they will get the same plots (assuming the same raw data). If the manifest was edited — even a single line changed — this fingerprint will be different.
-
-**When to use it:** When sharing your export with a colleague or submitting as supplementary material to a paper. They can verify that the configuration file in the archive is the exact one used to produce the results.
+`effective_run.yaml` has a `contact` entry and a `contact_source` entry, and `README.txt` has one `Contact` line. The contact is the `info.contact` of the data analysis recipe; if the recipe has none, it is the contact of the deployment (`branding.contact`), and `contact_source` says which of the two it is. If neither names a contact, `contact` is empty and the README says so in one sentence; nothing is invented.
 
 ---
 
-### 2. Data SHA256 — "Which data was used?"
+## The fingerprints in effective_run.yaml
+
+### 1. data_analysis_recipe_sha256 — "Which configuration was used?"
+
+This is the fingerprint of the **data analysis recipe file** — the YAML configuration that defines your pipeline: which data files to load, what cleaning steps to apply, and how to build each plot.
+
+**What it guarantees:** If someone else runs the same analysis with a data analysis recipe that has the same SHA256, they will get the same plots (assuming the same raw data). The fingerprint covers the data analysis recipe file **and every file it includes** (wrangling, audit trails, plots). If any of them was edited — even a single line — this fingerprint will be different.
+
+**When to use it:** When sharing your export with a colleague or submitting as supplementary material to a paper. If they later get the reproducibility add-on bundle too (see below), they can verify its recipe file hashes to the same value recorded here.
+
+---
+
+### 2. data_batch_hash — "Which data was used?"
 
 This is the fingerprint of your **raw source data files** — the TSV files that were loaded into the pipeline (e.g., the output from ResFinder, MLST, FastP). Each file is fingerprinted individually, then the individual fingerprints are combined in alphabetical order into a single fingerprint.
 
-**What it guarantees:** If the Data SHA256 matches between two exports, both were run on byte-for-byte identical input files. If a pipeline reruns and produces updated output (even a small change in one file), the fingerprint will be different.
+**What it guarantees:** If the data batch hash matches between two exports, both were run on byte-for-byte identical input files. If a pipeline reruns and produces updated output (even a small change in one file), the fingerprint will be different.
 
 **When to use it:** To confirm that two reports are based on the same batch of pipeline results. Useful when comparing results over time or across systems (e.g., local vs. Galaxy).
 
 ---
 
-### 3. Recipe hash — "Which wrangling logic was used?"
+### 3. audit_steps_sha256 — "Which audit decisions were applied?"
 
-This fingerprint is embedded inside the Parquet data files in your archive (technical detail: in the file metadata block, under the key `sparmvet_decision_hash`). There is one per dataset layer (T1 and T2).
+This is the fingerprint of your full T3 audit trail — every filter, exclusion and column drop you added to the audit, with its reason, exactly as it appears in `audit_steps.yaml` and the report's Methods section.
 
-Unlike the other two, this one fingerprints the **wrangling recipe** — the specific sequence of data transformation steps applied to your data (joins, filters, type conversions, etc.). It does not fingerprint the data itself.
+**What it guarantees:** If this hash matches between two exports, the exact same set of audited decisions was applied, in the same order, with the same reasons. A single word changed in a reason text, or one more filter added to the audit, changes this fingerprint.
 
-**What it guarantees:** The system uses this to check whether its cached data is still valid. If you edit the wrangling steps in the manifest and reload the project, the system detects the mismatch and recomputes from scratch automatically — you never see stale cached data presented as if it were current.
+**When to use it:** To confirm that a plot you are looking at now reflects the same editorial decisions (what was filtered out, and why) as one you exported earlier.
+
+---
+
+### 4. Tier 1 key and Tier 2 key — "Which processing was used?"
+
+These keys are written in the README and the report, in the image metadata of each plot (`sparmvet:tier1_key`, `sparmvet:tier2_key`), and inside the stored data files (file metadata keys `sparmvet_tier1_key` and `sparmvet_tier2_key`).
+
+The **Tier 1 key** is made for each table. It is built from the processing rules of that table and of the tables it reads, the content of the data files that table reads, the engine version and the engine that runs the tier. A change in one table changes its key and that of the tables built from it, not the keys of the others. The **Tier 2 key** is built from the Tier 1 key, the Tier 2 steps of the dataset and the engine that runs that tier, so a change upstream always changes it. A plot whose recipe writes `tier3` steps also has a **Tier 3 key** (README, report and image metadata `sparmvet:tier3_key`): the Tier 2 key of its dataset and the plot's own steps; a plot with no `tier3` steps reads its dataset as it is and has no Tier 3 key. The engine that draws a plot is in no table key: a plot is drawn from a stored table. A dataset without Tier 2 steps shows "none (T2 equals T1)".
+
+**What it guarantees:** The system uses these keys to check that its stored data still matches the data analysis recipe and the data. If you edit a wrangling step and reload, the keys differ and the data is recomputed automatically — you never see stored data presented as if it were current.
+
+**Your export is checked too.** Before an export is made, the system compares the keys of the view you have open with the current files. If the data analysis recipe or the data changed on disk after you opened the view, **nothing is exported**: the plots on your screen were built from the earlier files, and an export now could silently differ from what you looked at. You get a message and a small file `EXPORT_NOT_CREATED.txt` explaining what changed. Reload the page (F5), look at the plots again, and export again.
 
 **When to use it:** Primarily a developer/technical concern. As a user, knowing it exists is enough: it means the system will never silently serve you processed data that no longer matches the current configuration.
+
+---
+
+### 5. engine_fingerprint and git_commit — "Which version of the software produced this?"
+
+`engine_fingerprint` summarises the installed package versions (Polars, Plotnine, etc.) and `git_commit` records the exact commit of SPARMVET_VIZ itself that generated the bundle. `release_version`, `containerized` and `image_ref` record whether this ran from a tagged release or a container, and which one.
+
+**What it guarantees:** Two exports with identical `data_analysis_recipe_sha256`, `data_batch_hash` and `audit_steps_sha256` but **different** `engine_fingerprint`/`git_commit` were produced by the same recipe, the same data and the same audit decisions, run through two different versions of the software. If the plots differ, the difference came from the software, not from your analysis choices — useful if a bug was found and fixed between two runs, and you need to show a reviewer that the change in results is not a change in your reasoning.
+
+**When to use it:** Comparing two `effective_run.yaml` files field by field (see below) when results changed between runs and you need to know why.
+
+---
+
+### 6. engines — "Which engine ran each step, and which drew each plot?"
+
+A data analysis recipe names its engines: `data_engine` and `plot_engine` at its top are the defaults, and a tier or a plot may name its own. A standard export does not contain the data analysis recipe, so `effective_run.yaml` is the only place where the engine of the export is written. The entry `engines` holds:
+
+- `recipe_default`: the two engines the data analysis recipe writes at its top;
+- `tables`: for every table or join the exported plots read, the engine of each tier that ran (tier 2 is "none (T2 equals T1)" when it has no steps);
+- `plots`: for every plot, the engine that drew it, whether it was drawn, and the **theme as it was applied** (the theme components with their values and where they came from, or "plotnine's own default" when the data analysis recipe names no theme). A plot that could not be drawn says so and gives the first line of the reason;
+- `library_versions`: for every engine that appears, the installed versions of the libraries behind it (for `python-polars`: Polars and the transformer; for `python-plotnine`: plotnine, matplotlib and the plot library).
+
+**What it guarantees:** you can tell, from the export alone, which engine produced each table and each plot and in which version, and which theme a figure really had. Today the engines are `python-polars` and `python-plotnine`.
+
+---
+
+## Comparing two exports, field by field
+
+Because `effective_run.yaml` is written the same way in every bundle, comparing two exports of the same analysis is a matter of diffing two small YAML files, not eyeballing plots:
+
+- Same `data_analysis_recipe_sha256`, `data_batch_hash`, `audit_steps_sha256`, different `engine_fingerprint`/`git_commit` → same analysis, different software version. Any difference in the plots is a software change, not an analysis change.
+- Different `data_analysis_recipe_sha256` or `audit_steps_sha256` → the recipe or the audited decisions changed.
+- Different `data_batch_hash` → the raw data changed (a pipeline rerun, new samples).
+
+Checking field by field, rather than one collapsed summary, tells you exactly *where* two runs diverge instead of just *that* they diverge.
+
+---
+
+## Two things your export can be
+
+Every export always contains the plots, the Tier 1/Tier 2 data tables, the audit trail and `effective_run.yaml`. That alone is enough for a reader to **verify** your results: check the hashes, read the Methods section, see what was filtered and why.
+
+Ticking **"Also include a reproducibility/reimport bundle"** in the Export panel adds, on top of all of that:
+
+- `data_analysis_recipes_reproducibility/<id>.yaml` — a copy of your data analysis recipe with every audited T3 step (filters, exclusions, column drops) rewritten as real wrangling actions, so it can be loaded and re-run, not just read.
+- `data_reproducibility/` — the actual raw data files that fed the analysis.
+
+This add-on is for the reader who wants to **re-run** your analysis, not just check it — a collaborator continuing the work, or a reviewer who wants to reproduce a number themselves. It is never a replacement for the always-included content; checking the box only adds to the bundle, it changes nothing in what was already there (and `effective_run.yaml` is identical either way, which is how you can prove the two are the same analysis — see the field-by-field comparison above).
+
+Every audited step is written into the recipe as a real recipe action, at the place where you wrote it: the tier 1 or tier 2 of a table, or the own steps of a plot (the join is not copied per plot any more). If a step cannot be written as an action, the reproducibility part stops with an error file (`ERROR.txt`) and the README says so; no step is left out in silence. Older bundles may name plots in `effective_run.yaml`'s `t3_translation_skipped` field; the import still reads it.
+
+---
+
+## Importing someone else's reproducibility bundle
+
+The same Export panel has an **Import** control for the other direction: receiving a reproducibility/reimport bundle (from a colleague, a reviewer, or your own past export) and checking whether it still reproduces.
+
+Upload the `.zip` there. It creates its own session, listed in Session Management, and writes nothing into the folder of your recipe templates — it never changes anything you currently have open. A bundle that this app already holds as a session (the same recipe copy and the same data files) is not imported twice: the app says "This bundle is already a session here" and points to the Session Management panel. The import reports, per field:
+
+- **data** — always checkable: the data files inside the bundle are re-hashed and compared against the hash the bundle itself recorded.
+- **engine** — this machine's installed software versions and commit, compared against what the bundle recorded.
+- **recipe** — checked only if the template with the same name is in this app: it is flattened the way the session's copy was (comments, the layout of its included files and its id do not count) and compared with the copy the figures ran on; otherwise reported as "not checked" rather than a false mismatch.
+- **t3_steps** — reported for reference; not independently re-derivable from a single bundle (compare it against another `effective_run.yaml` of the same session instead).
+
+A mismatch is never a reason the import is refused — every leg's status is shown, and you decide what it means. After importing, the app says "Imported as a session of '<template>': see Session Management". Open it there with **Restore**, or choose the template and press "Continue this session"; no reload is needed. If this app has no template of that name, the session is still in Session Management and runs on its own copy of the recipe.
+
+---
+
+## Before you include your raw data
+
+The reproducibility add-on copies your **actual raw data files** into the bundle — not hashes of them, the files themselves. Anyone who receives that bundle receives the data.
+
+If your data could identify a person, a farm, a patient, or anything else that should not travel with a shared file: **anonymise it before you ever load it into SPARMVET_VIZ**, not at export time. The app has no anonymisation step of its own — by the time a file reaches the app, whatever it contains is what ends up in a reproducibility bundle if you tick the checkbox.
+
+A simple approach that keeps your own ability to trace results back to real identities: before loading data, replace identifying values (sample names, farm IDs, patient codes) with arbitrary codes, and keep the mapping from code back to real identity in a separate file, **stored outside the SPARMVET_VIZ project folders entirely** — not in `raw_data`, not anywhere that could be swept into a session export or a bundle. That mapping file is yours alone; nothing in the app reads it, writes it, or needs to know it exists.
 
 ---
 
@@ -70,17 +182,65 @@ Unlike the other two, this one fingerprints the **wrangling recipe** — the spe
 
 Reproducibility in bioinformatics means more than just running the same script twice. It means being able to prove, months or years later, that a specific result came from specific inputs processed by specific logic.
 
-The three fingerprints together answer:
+The fingerprints together answer:
 
 | Question | Answered by |
 |---|---|
-| Did I use the same pipeline configuration? | Manifest SHA256 |
-| Did I use the same batch of raw results? | Data SHA256 |
-| Did the data cleaning logic change? | Recipe hash |
+| Did I use the same pipeline configuration? | `data_analysis_recipe_sha256` |
+| Did I use the same batch of raw results? | `data_batch_hash` |
+| Did I make the same editorial (audit) decisions? | `audit_steps_sha256` |
+| Did the data cleaning logic change? | Tier 1 key and Tier 2 key |
+| Did the software itself change between two runs? | `engine_fingerprint` / `git_commit` |
 
-When you publish a figure, these three values are your audit trail. Anyone with access to the same manifest and the same raw data can regenerate the exact same result — and verify it using the fingerprints in your README.
+When you publish a figure, these values together are your audit trail. Anyone with the reproducibility add-on bundle (recipe + data) can regenerate the exact same result — and anyone with just the standard export can verify it using the fingerprints in `effective_run.yaml`.
 
 ---
+
+## The lineage graph: what connected what
+
+Your export bundle contains a `lineage/` folder with a file called `lineage_graph.json`. This file describes, in machine-readable form, the full chain of steps that produced every plot in your export: which raw data files fed in, what wrangling transformations were applied, how datasets were joined, and which plots came out the other end.
+
+The same information appears visually as a **flowchart** and as a **step summary table** inside your `report.qmd` report. The JSON file is for tooling and programmatic use — most users can rely on the diagram in the report.
+
+### How to read the lineage flowchart
+
+The flowchart in your report uses shape-coding to distinguish steps:
+
+| Shape | Meaning |
+|---|---|
+| Cylinder `[(...)]` | **Data source** — a raw TSV file from the pipeline |
+| Rounded rectangle `(...)` | **Wrangling** — cleaning and transformation steps applied to one source |
+| Rhombus `{...}` | **Join / Assembly** — where multiple sources are combined |
+| Rectangle `[...]` | **Plot** — the final visualisation produced |
+
+Arrows show the flow direction: raw data → wrangling → join → plot.
+
+### Why shared nodes matter
+
+If two plots in your export share the same underlying dataset (e.g. the same Quality Control join), that dataset node appears **only once** in the graph with two arrows leaving it — one for each plot. This is intentional: it correctly represents that both plots depend on the same upstream data, so any change to that data affects both.
+
+### The `lineage_per_plot` index
+
+Inside `lineage_graph.json`, the `lineage_per_plot` key maps each plot ID to the ordered list of node IDs in its specific upstream chain. This makes it easy to, for example, write a script that re-runs only the pipeline steps needed for a single plot.
+
+---
+
+## The warning of the ids
+
+When you open a data analysis recipe, the app checks that every table names the same entities (the ids). If a table lacks an entity that the others have, the app adds a line for it, marked **missing in original table**, and tells you. The same happens in the other direction: an id that a result table has and the metadata lacks is listed. A red warning appears at the top of HOME (in every app features file, also the read-only ones), for example:
+
+> ResFinder: 4 entities missing in original table. The recipe says: *the sentence the recipe maker wrote for that table*.
+
+The warning gives the place of the log of the ids (the file in your user folder) and lets you read it on the spot. The button **I have read this** blocks nothing: the app works before and after you click, and the lines are added either way. The click is written in the log with its date. The warning then becomes a quiet line ("Id warnings read on ...") that you can open again with "Show again". It comes back in red when the recipe or the data change.
+
+Every export holds the log (`id_log.yaml`). The README and the report say whether the warning was read in the app, or whether the log was only written automatically ("automatic, no user"). The export is never refused because a warning was not read. In a deployment that nobody opens (a static one) only a person who reads the logs can act on a mismatch of the ids.
+
+## The audit log and the decisions of the audit {#the-audit-log}
+
+Every export holds, at its top level, the **audit log** of the session: `audit_log.jsonl` (one record per line: a step added at a place, a step removed at a place, the session restored, the export itself; each record is chained to the one before by a hash, so an edit in the middle is found) and `audit_log.md`, its readable view, made from the file at each export (a summary, the steps with their state, the events in order; with no audit step it says plainly "NO AUDIT STEP WAS APPLIED in this session"). A record says what, why, where, who (the initials typed once in the app, **not checked**; "not recorded" when none) and when, the rows before and after, what the step reached, the warnings shown and that the place was "user verified - marked", and, for a condition, the ids of the removed samples (all of them). A step you only tried is not in the log. The hash of the last record is written in the README, in the view and in `effective_run.yaml` (block `audit_log`): keep it with the export, it is how you can tell later whether the end of the log was cut. The log can not show who typed the initials or that the computer's clock was right.
+
+For each **decision** (a step written at several places) `audit_steps.yaml` (`decisions`), the README and the report say the places where it is written and the places where it is not, with the rows before and after at each written place. A decision written at only some of its places is flagged **PARTIAL DECISION**: the tables and figures built from the places without the step still hold the rows it removes elsewhere, so they may disagree on the number of samples.
+
 
 ## Practical tip: keep your export bundle intact
 
@@ -98,9 +258,11 @@ If you rerun an export and the fingerprints differ from a previous one, it means
 
 | Changed fingerprint | Likely cause |
 |---|---|
-| Manifest SHA256 | The manifest YAML file was edited |
-| Data SHA256 | A source data file was updated (pipeline rerun) |
-| Recipe hash | The wrangling logic changed (even if the manifest file looks the same to you — check with the developer) |
+| `data_analysis_recipe_sha256` | The data analysis recipe YAML file was edited |
+| `data_batch_hash` | A source data file was updated (pipeline rerun) |
+| `audit_steps_sha256` | A filter, exclusion, column drop or its reason text was added to the audit, changed, or removed |
+| Tier 1 key / Tier 2 key | The processing changed: a wrangling step (Tier 1 changes both keys, a Tier 2 step only the Tier 2 key), the data, or the engine version |
+| `engine_fingerprint` / `git_commit`, everything else unchanged | The software itself was updated between the two runs — worth checking release notes or recent fixes before assuming your analysis logic changed |
 
 Differences are not errors — they are informative. They tell you exactly which part of the analysis changed between two runs.
 

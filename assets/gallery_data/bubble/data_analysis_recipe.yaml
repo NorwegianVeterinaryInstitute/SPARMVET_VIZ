@@ -1,0 +1,49 @@
+id: bubble
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Bubble Chart
+  description: >-
+    Encode three numeric variables at once: position (x, y) and size of the bubble. Use it for a few groups; with so
+    few points no correlation can be claimed.
+  submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/bubble-chart.html
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 5 rows and 4 columns (species, sample_size, mean_resistance, pct_resistant).
+    source: {type: local_tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      species: {type: String}
+      sample_size: {type: Int64}
+      mean_resistance: {type: Float64}
+      pct_resistant: {type: Float64}
+    tier1: {steps: []}
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      bubble:
+        ui_label: Bubble Chart
+        description: >-
+          Drawn with geom_point; x is sample_size, y is mean_resistance, size is pct_resistant, color is species.
+        taxonomy: {family: Correlation, pattern: '2 Numeric, 1 Categorical', difficulty: Intermediate, show: relationship,
+          sample_size: any}
+        target_dataset: example
+        mapping: {x: sample_size, y: mean_resistance, size: pct_resistant, color: species}
+        layers:
+          - {name: geom_point, params: {alpha: 0.7}}
+          - {name: scale_size, params: {range: [4, 20], name: Fraction resistant}}
+          - name: labs
+            params:
+              x: Isolates tested (n)
+              y: Resistant isolates (%)
+              color: Species
+              size: Fraction resistant
+          - {name: theme_minimal, params: {}}

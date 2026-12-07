@@ -1,286 +1,985 @@
 # @deps
-# provides: Bootloader (class), bootloader (global singleton instance)
-# consumes: yaml, os, pathlib, typing, connector (get_connector)
-# consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers
-# doc: ADR-031, ADR-026, ADR-048, project_conventions.md §"Deployment Profile Resolution"
+# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
+# consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), app.modules.cache_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, check_data_analysis_recipe_data, data_paths_of, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
+# consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.modules.sidebar_registry
+# doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
 # app/src/bootloader.py
 #
-# Deployment profile resolution chain (ADR-048 §4) — first match wins:
-#   Level 1: SPARMVET_PROFILE env var       — Galaxy XML, IRIDA, Docker Compose, systemd
-#   Level 2: ~/.sparmvet/profile.yaml        — local PC (scientist/admin places once)
-#   Level 3: /etc/sparmvet/profile.yaml      — institutional server (sysadmin places at deploy)
-#   Level 4: config/deployment/local/local_profile.yaml — developer repo fallback
+# Deployment resolution chain (ADR-048 §4) — first match wins:
+#   Level 1: SPARMVET_DEPLOYMENT env var       — Galaxy XML, IRIDA, Docker Compose, systemd
+#   Level 2: ~/.sparmvet/deployment.yaml        — local PC (scientist/admin places once)
+#   Level 3: /etc/sparmvet/deployment.yaml      — institutional server (sysadmin places at deploy)
+#   Level 4: testing/deployments/local.yaml — developer repo fallback
 #
 # Connector lifecycle (ADR-048 §5, Option B):
-#   After profile load, the appropriate connector is instantiated via get_connector().
+#   After deployment load, the appropriate connector is instantiated via get_connector().
 #   connector.fetch_data() runs first (no-op for filesystem/Galaxy; downloads for IRIDA).
 #   connector.resolve_paths() is then the authoritative source for all location paths.
 #   get_location() reads from those resolved paths directly.
 import yaml
 import os
+import re
+import threading
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Any
 
+from app.modules.deployment_error import DeploymentError, exit_if_errors
+from app.modules.data_analysis_recipe_validator import (
+    read_data_analysis_recipe_header,
+    resolve_contact,
+    checker_advices,
+    validate_data_analysis_recipe,
+    check_data_analysis_recipe_data,
+    data_paths_of,
+    DataStatus,
+    find_data_analysis_recipes,
+    data_status_of,
+)
+from app.modules.cache_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
+from utils.path_expansion import expand_deployment_paths
+from app.modules.app_root import AppRootError, app_folder, app_root, build_app_root
+from app.modules.recipe_start import NO_RECIPE_PROMPT, initial_recipe
+from app.modules.pipeline_data import PIPELINE_DATA_KEY, resolve_pipeline_data
+from app.modules.renamed_keys import (
+    renamed_app_features_key_errors,
+    renamed_deployment_key_errors,
+    renamed_env_var_errors,
+)
+
+_BOOT_REF = "ADR-048 — .claude/rules/rules_runtime_environment.md §1"
+
+
+@dataclass
+class SidebarConfig:
+    """Resolved sidebar configuration for one workspace × side combination (ADR-073)."""
+    visible: bool = True
+    panels: list = field(default_factory=list)
+
 _RESOLUTION_LEVEL_LABELS = {
-    1: "SPARMVET_PROFILE env var",
-    2: "~/.sparmvet/profile.yaml (user-level)",
-    3: "/etc/sparmvet/profile.yaml (system-level)",
-    4: "config/deployment/local/local_profile.yaml (dev fallback)",
+    1: "SPARMVET_DEPLOYMENT env var",
+    2: "~/.sparmvet/deployment.yaml (user-level)",
+    3: "/etc/sparmvet/deployment.yaml (system-level)",
+    4: "testing/deployments/local.yaml (dev fallback)",
 }
 
 
 class Bootloader:
     """
     System Bootloader (ADR-031, ADR-026, ADR-048).
-    Handles path authority, UI persona feature toggling, and deployment profile resolution.
+    Handles path authority, UI app features feature toggling, and deployment resolution.
 
-    Profile resolution chain (ADR-048 §4):
-        1. SPARMVET_PROFILE env var  — explicit path; used by Galaxy/IRIDA/Docker
-        2. ~/.sparmvet/profile.yaml  — user-level; local PC without env var
-        3. /etc/sparmvet/profile.yaml — system-level; admin-placed on server
-        4. config/deployment/local/local_profile.yaml — repo dev fallback
+    Deployment resolution chain (ADR-048 §4):
+        1. SPARMVET_DEPLOYMENT env var  — explicit path; used by Galaxy/IRIDA/Docker
+        2. ~/.sparmvet/deployment.yaml  — user-level; local PC without env var
+        3. /etc/sparmvet/deployment.yaml — system-level; admin-placed on server
+        4. testing/deployments/local.yaml — repo dev fallback
 
-    See project_conventions.md §"Deployment Profile Resolution" for full details.
+    See project_conventions.md §"Deployment Resolution" for full details.
     """
     # ADR-031: Static Cache Layer
-    _persona_cache: Dict[str, Dict[str, Any]] = {}
-    _connector_cache: Dict[str, Dict[str, Any]] = {}          # keyed by resolved profile path string
-    _resolved_locations_cache: Dict[str, Dict[str, Path]] = {}  # keyed by resolved profile path string
+    _app_features_cache: Dict[str, Dict[str, Any]] = {}
+    _deployment_cache: Dict[str, Dict[str, Any]] = {}          # keyed by resolved deployment path string
+    _resolved_locations_cache: Dict[str, Dict[str, Path]] = {}  # keyed by resolved deployment path string
 
-    # Hierarchical Asset Cache: project_id -> dataset_id -> plot_id -> asset_type -> asset
+    # Hierarchical Asset Cache: data_analysis_recipe_id -> dataset_id -> plot_id -> asset_type -> asset
     _asset_cache: Dict[str, Dict[str, Dict[str, Dict[str, Any]]]] = {}
 
-    def get_cached_asset(self, project_id: str, dataset_id: str, plot_id: str, asset_type: str) -> Any:
+    def get_cached_asset(self, data_analysis_recipe_id: str, dataset_id: str, plot_id: str, asset_type: str) -> Any:
         try:
-            return self._asset_cache[project_id][dataset_id][plot_id][asset_type]
+            return self._asset_cache[data_analysis_recipe_id][dataset_id][plot_id][asset_type]
         except KeyError:
             return None
 
-    def set_cached_asset(self, project_id: str, dataset_id: str, plot_id: str, asset_type: str, asset: Any):
-        if project_id not in self._asset_cache:
-            self._asset_cache[project_id] = {}
-        if dataset_id not in self._asset_cache[project_id]:
-            self._asset_cache[project_id][dataset_id] = {}
-        if plot_id not in self._asset_cache[project_id][dataset_id]:
-            self._asset_cache[project_id][dataset_id][plot_id] = {}
-        self._asset_cache[project_id][dataset_id][plot_id][asset_type] = asset
+    def set_cached_asset(self, data_analysis_recipe_id: str, dataset_id: str, plot_id: str, asset_type: str, asset: Any):
+        if data_analysis_recipe_id not in self._asset_cache:
+            self._asset_cache[data_analysis_recipe_id] = {}
+        if dataset_id not in self._asset_cache[data_analysis_recipe_id]:
+            self._asset_cache[data_analysis_recipe_id][dataset_id] = {}
+        if plot_id not in self._asset_cache[data_analysis_recipe_id][dataset_id]:
+            self._asset_cache[data_analysis_recipe_id][dataset_id][plot_id] = {}
+        self._asset_cache[data_analysis_recipe_id][dataset_id][plot_id][asset_type] = asset
 
-    def __init__(self, persona: str | None = None, connector: str | None = None):
-        # Persona resolved after profile load — see step 2 below
-        self._persona_kwarg = persona
-        # connector kwarg kept for backward compatibility; used only in level-4 fallback path
-        self.connector = connector or os.environ.get("SPARMVET_CONNECTOR", "local")
+    def __init__(self, app_features: str | None = None):
+        exit_if_errors(renamed_env_var_errors(os.environ))
+        # App features resolved after deployment load — see step 2 below
+        self._app_features_kwarg = app_features
 
-        # 1. Path Authority — 4-level profile resolution (ADR-048 §4)
-        self.connector_path, self.deployment_level = self._resolve_profile_path()
+        # 1. Path Authority — 4-level deployment resolution (ADR-048 §4)
+        self.deployment_path, self.deployment_level = self._resolve_deployment_path()
         print(
-            f"[Bootloader] Profile resolved at level {self.deployment_level} "
-            f"({_RESOLUTION_LEVEL_LABELS[self.deployment_level]}): {self.connector_path}"
+            f"[Bootloader] Deployment resolved at level {self.deployment_level} "
+            f"({_RESOLUTION_LEVEL_LABELS[self.deployment_level]}): {self.deployment_path}"
         )
 
-        # Load profile (cached by resolved absolute path)
-        _cache_key = str(self.connector_path.resolve())
-        if _cache_key not in self._connector_cache:
-            self._connector_cache[_cache_key] = self._load_connector_config()
-        self.connector_config = self._connector_cache[_cache_key]
+        # Load deployment (cached by resolved absolute path)
+        _cache_key = str(self.deployment_path.resolve())
+        if _cache_key not in self._deployment_cache:
+            self._deployment_cache[_cache_key] = self._load_deployment_config()
+        self.deployment_config = self._deployment_cache[_cache_key]
+        exit_if_errors(renamed_deployment_key_errors(self.deployment_config, str(self.deployment_path)))
+        _switch = (self.deployment_config.get("branding") or {}).get("show_recipe_name", True)
+        if not isinstance(_switch, bool):
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=f"branding.show_recipe_name must be true or false, not {_switch!r}.",
+                location=f"branding.show_recipe_name in {self.deployment_path}",
+                fix="Write show_recipe_name: true (the recipe's name is shown in the HOME banner) or show_recipe_name: false (no recipe banner), "
+                    "or delete the key (it is read as true).",
+                who="operator",
+                reference="D-0474",
+            )])
 
-        # ADR-048 deployment fields (all optional in local dev profile)
-        project_root_str = self.connector_config.get("project_root")
+        # ADR-048 deployment fields (all optional in local dev deployment)
+        project_root_str = self.deployment_config.get("project_root")
         self.project_root: Path | None = Path(project_root_str) if project_root_str else None
-        self.default_manifest: str | None = self.connector_config.get("default_manifest")
-        self.default_persona: str | None = self.connector_config.get("default_persona")
-        self.deployment_name: str = self.connector_config.get("deployment_name", "SPARMVET_VIZ (Local Dev)")
-        self.deployment_type: str = self.connector_config.get("deployment_type", "filesystem")
+        self.default_data_analysis_recipe: str | None = self.deployment_config.get("default_data_analysis_recipe")
+        self.default_app_features: str | None = self.deployment_config.get("default_app_features")
+        # W6 (D-0974, D-0976, D-1007): the file a pipeline writes to hand its data to the app: the deployment's `pipeline_data`, which SPARMVET_PIPELINE_DATA overrides for one run.
+        # None: not a pipeline run. Checked in `_validate_deployment`; read by every view's orchestrator (`server.py`).
+        _pipeline = resolve_pipeline_data(self.deployment_config, os.environ)
+        self.pipeline_data: Path | None = _pipeline.path
+        self.pipeline_data_source: str = _pipeline.source
+        self.deployment_type: str = self.deployment_config.get("deployment_type", "filesystem")
 
         # Connector lifecycle (ADR-048 §5, Option B):
         # fetch_data() runs once at startup — no-op for filesystem/Galaxy, downloads for IRIDA.
         # resolve_paths() is then the single authoritative source for all location paths.
         if _cache_key not in self._resolved_locations_cache:
-            from connector import get_connector
-            _conn = get_connector(self.connector_config)
-            print(f"[Bootloader] Connector: {_conn.__class__.__name__} — fetch_data()")
-            _conn.fetch_data()
-            self._resolved_locations_cache[_cache_key] = _conn.resolve_paths()
+            try:
+                from connector import get_connector
+                _conn = get_connector(self.deployment_config)
+                print(f"[Bootloader] Connector: {_conn.__class__.__name__} — fetch_data()")
+                _conn.fetch_data()
+                self._resolved_locations_cache[_cache_key] = _conn.resolve_paths()
+            except Exception as _exc:
+                exit_if_errors([DeploymentError(
+                    component="Bootloader",
+                    problem=f"Connector initialisation failed: {_exc}",
+                    location=str(self.deployment_path),
+                    fix=(
+                        "Check that all credentials and endpoints declared in the deployment "
+                        "deployment are reachable. For IridaConnector: verify SPARMVET_IRIDA_TOKEN "
+                        "is set and the IRIDA server is accessible. For BioBlendConnector: verify "
+                        "GALAXY_URL and GALAXY_API_KEY. For FilesystemConnector: verify path "
+                        "entries under 'locations:' exist on disk."
+                    ),
+                    who="operator",
+                    reference=_BOOT_REF,
+                )])
         self._resolved_locations: Dict[str, Path] = self._resolved_locations_cache[_cache_key]
 
         # Keep raw locations dict for backward compat (key validation only)
-        self.locations = self.connector_config.get("locations", {})
+        self.locations = self.deployment_config.get("locations", {})
 
         # Validate required location keys
-        self._validate_profile()
+        self._validate_deployment()
 
-        # 2. Persona Logic — resolution order: kwarg > env var > profile default_persona > error
-        self.persona = (
-            self._persona_kwarg
-            or os.environ.get("SPARMVET_PERSONA")
-            or self.default_persona
+        # 1b. The app's own folder in the user's place (session register slice S2, M742): built here, once, creating only what is missing.
+        try:
+            self.app_root_report = build_app_root(self.get_location("user_data"))
+        except AppRootError as error:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=str(error),
+                location=f"locations.user_data in {self.deployment_path}",
+                fix="Free the place named in the line above (a file where the app needs a folder), or name another directory as locations.user_data.",
+                who="operator",
+                reference="D-0720",
+            )])
+        print(f"[Bootloader] {self.app_root_report.text()}")
+
+        # 2. App features logic — resolution order: kwarg > env var > deployment default_app_features > error
+        self.app_features = (
+            self._app_features_kwarg
+            or os.environ.get("SPARMVET_APP_FEATURES")
+            or self.default_app_features
         )
-        if not self.persona:
-            raise ValueError(
-                "No persona configured. Set SPARMVET_PERSONA env var, "
-                "add default_persona to deployment profile, or pass persona= kwarg."
-            )
-        self.set_persona(self.persona)
+        if not self.app_features:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem="No app features configured — cannot determine which feature flags to load.",
+                location=(
+                    "Resolution order checked: app_features= kwarg, SPARMVET_APP_FEATURES env var, "
+                    f"default_app_features in {self.deployment_path} — all absent."
+                ),
+                fix=(
+                    "Set the SPARMVET_APP_FEATURES environment variable (e.g. SPARMVET_APP_FEATURES=developer), "
+                    f"or add 'default_app_features: developer' to {self.deployment_path}."
+                ),
+                who="operator",
+                reference=_BOOT_REF,
+            )])
+        self.set_app_features(self.app_features)
 
-        # 3. Project Authority (Agnostic Discovery)
-        self.project_dir = self.get_location("manifests")
-        self.available_projects = self._discover_projects()
+        # 3. Data analysis recipes folder (agnostic discovery) + HOME structure gate (ADR-107, which supersedes ADR-094 on the gate).
+        # Every discovered recipe gets its STRUCTURE check once at startup (a recipe with a bug never reaches
+        # HOME's selector or its default slot: it is reported, with a contact, and the app keeps running on the
+        # recipes that pass). The DATA is checked when the user chooses a recipe (`data_status`), never at start
+        # and never removes a recipe from the list (D-0760, D-0768).
+        self.data_analysis_recipes_dir = self.get_location("data_analysis_recipes")
+        self._all_data_analysis_recipes = self._discover_data_analysis_recipes()
+        self._gate_lock = threading.RLock()
+        self.data_analysis_recipe_gate_version = 0
+        self.available_data_analysis_recipes, self.rejected_data_analysis_recipes = (
+            self._validate_data_analysis_recipes(self._all_data_analysis_recipes)
+        )
+        self._gate_state = {name: self._watch(path) for name, path in self._all_data_analysis_recipes.items()}
+        self._recipe_scan_cache: dict[str, tuple] = {}   # recipe name -> (stat key of its files and folders, recipe files, content signature, data files): `_recipe_scan`
+        self._copy_gate_cache: dict[str, tuple] = {}   # path of the run file of a session's copy of its template (W2) -> (content signature, structure problems): `copy_gate`
+        self._data_status_cache: dict[tuple, tuple] = {}   # (recipe name, the per-session mapping asked with) -> (signature of its files and data files, DataStatus): `data_status`
+        self.default_data_analysis_recipe_name = self._resolve_default_data_analysis_recipe()
 
-    def _resolve_profile_path(self) -> tuple[Path, int]:
+        # 4. Gallery check at start (DEC48, ADR-071): only when the Gallery is mounted. An example that fails is
+        # left out of the index with its reason; the app never stops because of one.
+        self._check_gallery_if_enabled()
+
+        # 5. Stored tables: a writer killed in the middle leaves a hidden temporary file the size of a table (STALE-KEY-STORE-1).
+        # Leftovers older than a short age are removed; a recent file may be a write in progress by another process.
+        from transformer.anchor import remove_orphan_temporaries, remove_tables_of_other_version, remove_tables_without_separator
+        from app.modules.orchestrator import STORED_SEPARATOR
+        anchors = self.get_app_folder("tables")
+        for removed in remove_orphan_temporaries(anchors):
+            print(f"[Bootloader] Removed the leftover temporary file of a killed writer: tables/{removed}")
+
+        # 5b. Tried audit steps (the review of a step before it is applied): the trial folders are scratch, never read after a restart; a process killed in the middle leaves them here.
+        # Scratch only: whatever goes wrong here (an unreadable folder, a link, an import) must never stop the start.
+        try:
+            from app.modules.audit_trial import TRIAL_FOLDER, clean_trials
+            for removed in clean_trials(self.get_app_folder("audit_trial")):
+                print(f"[Bootloader] Removed the leftover trial folder of an audit step that was tried: {TRIAL_FOLDER}/{removed}")
+        except Exception as error:
+            print(f"[Bootloader] The leftover trial folders of tried audit steps could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
+
+        # 5c. The intake folders of the views of an earlier run (W4a, `app/modules/session_data.py`): uploads and template copies of views that never became a session. Scratch only:
+        # a file there was never part of a session (a session holds its own copies in its folder, D-1034).
+        try:
+            from app.modules.session_data import INTAKE_FOLDER_KEY, clean_intake
+            clean_intake(self.get_app_folder(INTAKE_FOLDER_KEY))
+        except Exception as error:
+            print(f"[Bootloader] The leftover intake folders of earlier views could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
+
+        # 6. Stored tables of another cache version (D-0240): removed here, once, and the user is told in one sentence. A second
+        # start finds none (they are gone), and a folder with nothing stored, or only tables of this version, says nothing.
+        self._stored_tables_notice_lock = threading.Lock()
+        self._stored_tables_notice: str | None = None
+        old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION)
+        if old_tables:
+            print(f"[Bootloader] Removed {len(old_tables)} stored table(s) of another cache version (they are rebuilt when a recipe "
+                  f"is opened): {', '.join('tables/' + name for name in old_tables)}")
+            self._stored_tables_notice = STORED_TABLES_REBUILT_NOTICE
+        # 6b. Stored tables of the older naming (no recipe id in the file name, D-0771): they belong to no recipe and cannot be served; removed once, here and in the
+        # audit folder, and again when a recipe is opened (`opening_build.run_opening`). A second start finds none.
+        for folder_key in ("tables", "audit_tables"):
+            unnamed = remove_tables_without_separator(self.get_app_folder(folder_key), STORED_SEPARATOR)
+            if unnamed:
+                print(f"[Bootloader] Removed {len(unnamed)} stored table(s) of the older naming (the recipe id was not in the file name; they are rebuilt when a recipe "
+                      f"is opened): {', '.join(folder_key + '/' + name for name in unnamed)}")
+
+    def take_stored_tables_notice(self) -> str | None:
+        """The one sentence that tells the user that the stored tables are rebuilt, the first time it is asked for after a start
+        that removed tables of another cache version; None every time after, and at a start that removed nothing. PROVISIONAL
+        wording (`cache_keys.STORED_TABLES_REBUILT_NOTICE`)."""
+        with self._stored_tables_notice_lock:
+            text, self._stored_tables_notice = self._stored_tables_notice, None
+            return text
+
+    def _check_gallery_if_enabled(self) -> None:
+        """ADR-071: the gallery is touched only when `gallery_enabled` is on."""
+        self.rejected_gallery_examples: dict[str, list[str]] = {}
+        self.stale_gallery_pictures: dict[str, str] = {}
+        self.gallery_index_status = "not_run"
+        if self.is_enabled("gallery_enabled"):
+            self._check_gallery_examples()
+
+    def _check_gallery_examples(self) -> None:
+        """Run the full gallery check once at startup; record what was left out (same reasons as the index rebuild)."""
+        from app.modules.gallery_examples import check_gallery_at_start
+        try:
+            examples, self.gallery_index_status = check_gallery_at_start(self.get_location("gallery"))
+        except Exception as error:  # a broken gallery folder must not stop the app
+            self.gallery_index_status = "failed"
+            print(f"[Bootloader] WARNING: the gallery check could not run: {error}")
+            return
+        self.rejected_gallery_examples = examples.rejected
+        # D-0400 (built): the stored key of each picture against the files now; the picture is not drawn nor compared
+        from viz_gallery.picture_key import stale_pictures
+        self.stale_gallery_pictures = stale_pictures(self.get_location("gallery"), examples.accepted)
+        for name, reason in self.stale_gallery_pictures.items():
+            print(f"[Bootloader] WARNING: gallery example '{name}': {reason}")
+        for name, reasons in examples.rejected.items():
+            print(f"[Bootloader] WARNING: gallery example '{name}' is left out: {'; '.join(reasons)}")
+
+    def _resolve_deployment_path(self) -> tuple[Path, int]:
         """
-        Resolve the deployment profile path via the 4-level priority chain (ADR-048 §4).
+        Resolve the deployment path via the 4-level priority chain (ADR-048 §4).
 
         Returns (resolved_path, level) where level ∈ {1, 2, 3, 4}.
 
         Raises FileNotFoundError if:
-        - SPARMVET_PROFILE is set but points to a non-existent file (hard error — misconfiguration).
-        - No profile is found at any level (shows all checked paths in the message).
+        - SPARMVET_DEPLOYMENT is set but points to a non-existent file (hard error — misconfiguration).
+        - No deployment is found at any level (shows all checked paths in the message).
 
         Resolution order (first match wins):
-            1. SPARMVET_PROFILE env var  — Galaxy XML, IRIDA container launch, Docker Compose, systemd
-            2. ~/.sparmvet/profile.yaml  — local PC (scientist or admin places this once at setup)
-            3. /etc/sparmvet/profile.yaml — institutional server (sysadmin places at deploy time)
-            4. config/deployment/local/local_profile.yaml — developer running from repo root
+            1. SPARMVET_DEPLOYMENT env var  — Galaxy XML, IRIDA container launch, Docker Compose, systemd
+            2. ~/.sparmvet/deployment.yaml  — local PC (scientist or admin places this once at setup)
+            3. /etc/sparmvet/deployment.yaml — institutional server (sysadmin places at deploy time)
+            4. testing/deployments/local.yaml — developer running from repo root
         """
         # Level 1: explicit env var — fail hard if set but missing (misconfiguration, not "not found")
-        env_profile = os.environ.get("SPARMVET_PROFILE")
-        if env_profile:
-            p = Path(env_profile)
+        env_deployment = os.environ.get("SPARMVET_DEPLOYMENT")
+        if env_deployment:
+            p = Path(env_deployment)
             if not p.exists():
-                raise FileNotFoundError(
-                    f"SPARMVET_PROFILE env var is set to '{env_profile}' but the file does not exist. "
-                    "Check the path or unset the variable to fall through to lower-priority levels."
-                )
+                exit_if_errors([DeploymentError(
+                    component="Bootloader",
+                    problem=(
+                        f"SPARMVET_DEPLOYMENT env var is set to '{env_deployment}' "
+                        f"but the file does not exist."
+                    ),
+                    location=f"SPARMVET_DEPLOYMENT={env_deployment}",
+                    fix=(
+                        f"Either create the deployment file at '{env_deployment}', "
+                        f"correct the path in SPARMVET_DEPLOYMENT, or unset the variable "
+                        f"to fall through to lower-priority deployment locations."
+                    ),
+                    who="operator",
+                    reference=_BOOT_REF,
+                )])
             return p, 1
 
         # Level 2: user-level config
-        user_profile = Path.home() / ".sparmvet" / "profile.yaml"
-        if user_profile.exists():
-            return user_profile, 2
+        user_deployment = Path.home() / ".sparmvet" / "deployment.yaml"
+        if user_deployment.exists():
+            return user_deployment, 2
 
         # Level 3: system-level config
-        system_profile = Path("/etc/sparmvet/profile.yaml")
-        if system_profile.exists():
-            return system_profile, 3
+        system_deployment = Path("/etc/sparmvet/deployment.yaml")
+        if system_deployment.exists():
+            return system_deployment, 3
 
         # Level 4: dev repo fallback
-        dev_fallback = Path(f"config/deployment/{self.connector}/local_profile.yaml")
+        dev_fallback = Path("testing/deployments/local.yaml")
         if dev_fallback.exists():
             return dev_fallback, 4
 
-        raise FileNotFoundError(
-            "No deployment profile found. Checked:\n"
-            "  1. SPARMVET_PROFILE env var (not set)\n"
-            f"  2. {Path.home() / '.sparmvet' / 'profile.yaml'} (not found)\n"
-            "  3. /etc/sparmvet/profile.yaml (not found)\n"
-            f"  4. {dev_fallback} (not found)\n\n"
-            "To fix: create config/deployment/local/local_profile.yaml "
-            "or set SPARMVET_PROFILE to a valid profile path."
-        )
+        exit_if_errors([DeploymentError(
+            component="Bootloader",
+            problem="No deployment found at any resolution level.",
+            location=(
+                f"Checked: (1) SPARMVET_DEPLOYMENT env var (not set), "
+                f"(2) {Path.home() / '.sparmvet' / 'deployment.yaml'} (not found), "
+                f"(3) /etc/sparmvet/deployment.yaml (not found), "
+                f"(4) {dev_fallback} (not found)"
+            ),
+            fix=(
+                "Create a deployment at testing/deployments/local.yaml "
+                "(copy from testing/deployments/local.yaml.example if available), "
+                "or set SPARMVET_DEPLOYMENT to an absolute path to your deployment file."
+            ),
+            who="operator",
+            reference=_BOOT_REF,
+        )])
+        raise FileNotFoundError("unreachable")  # satisfies type checker
 
-    def _validate_profile(self) -> None:
-        """Raise ValueError if required location keys are missing from resolved paths."""
-        required = {"raw_data", "manifests", "curated_data", "user_sessions", "gallery"}
+    def _validate_deployment(self) -> None:
+        """Exit with DeploymentError if required location keys are missing from resolved paths."""
+        errors = []
+        _setting = self.deployment_config.get(PIPELINE_DATA_KEY)
+        if _setting is not None and not (isinstance(_setting, str) and _setting.strip()):
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=f"{PIPELINE_DATA_KEY} must be the path of the pipeline's data file, not {_setting!r}.",
+                location=f"{PIPELINE_DATA_KEY} in {self.deployment_path}",
+                fix=f"Write {PIPELINE_DATA_KEY}: \"<path of the file the pipeline writes>\", or delete the key (no pipeline hands data to this deployment).",
+                who="operator",
+                reference="D-1007",
+            ))
+        try:
+            self.get_session_import_limits()
+        except ValueError as exc:
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=str(exc),
+                location=f"session_import in {self.deployment_path}",
+                fix="Write session_import.max_zip_mb and session_import.max_unpacked_mb as numbers above 0 (megabytes), or remove the block to use the defaults.",
+                who="operator",
+                reference=_BOOT_REF,
+            ))
+        try:
+            self.get_session_growth_limits()
+        except ValueError as exc:
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=str(exc),
+                location=f"session_growth in {self.deployment_path}",
+                fix="Write session_growth.folder_notice_gb and folder_strong_gb as numbers of gigabytes above 0, and session_growth.sessions_notice and sessions_strong as whole numbers above 0; each strong limit must be the same as or higher than its notice limit. Remove a key to use its default.",
+                who="operator",
+                reference=_BOOT_REF,
+            ))
+        exit_if_errors(errors)
+        required = {"raw_data", "data_analysis_recipes", "user_data", "gallery"}
         missing = required - set(self._resolved_locations.keys())
         if missing:
-            raise ValueError(
-                f"Deployment profile '{self.connector_path}' is missing required "
-                f"location keys: {sorted(missing)}"
-            )
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=(
+                    f"Deployment is missing required location keys: "
+                    f"{sorted(missing)}"
+                ),
+                location=str(self.deployment_path),
+                fix=(
+                    f"Add the missing keys to the 'locations:' block in {self.deployment_path}. "
+                    f"Required keys: raw_data, data_analysis_recipes, user_data, gallery. "
+                    f"See testing/deployments/local.yaml for reference values."
+                ),
+                who="operator",
+                reference=_BOOT_REF,
+            )])
 
-    def set_persona(self, persona: str):
-        """Load persona config from a file path or legacy shortname.
+    def set_app_features(self, app_features: str):
+        """Load an app features file from a path or a short name.
 
         Accepts:
-          - Absolute path: /path/to/my_persona.yaml
-          - Relative path: config/ui/templates/developer_template.yaml
-          - Legacy shortname: developer  →  config/ui/templates/developer_template.yaml
+          - Absolute path: /path/to/my_app_features.yaml
+          - Relative path: config/app_features/developer.yaml
+          - Short name: developer  →  config/app_features/developer.yaml
         """
-        self.persona = persona
-        p = Path(persona)
-        if "/" in persona or "\\" in persona or persona.endswith(".yaml"):
-            self.persona_path = p.resolve()
+        self.app_features = app_features
+        p = Path(app_features)
+        if "/" in app_features or "\\" in app_features or app_features.endswith(".yaml"):
+            self.app_features_path = p.resolve()
         else:
-            # Legacy shortname — backward compatible
-            self.persona_path = Path(
-                f"config/ui/templates/{persona}_template.yaml").resolve()
+            # Short name: a file in config/app_features/
+            self.app_features_path = Path(
+                f"config/app_features/{app_features}.yaml").resolve()
 
-        cache_key = str(self.persona_path)
-        if cache_key not in self._persona_cache:
-            self._persona_cache[cache_key] = self._load_persona_config()
+        cache_key = str(self.app_features_path)
+        if cache_key not in self._app_features_cache:
+            self._app_features_cache[cache_key] = self._load_app_features_config()
 
-        self.config = self._persona_cache[cache_key]
-        print(f"[Bootloader] Persona: {self.persona} → {self.persona_path}")
-        self.features = self.config.get("features", {})
+        self.config = self._app_features_cache[cache_key]
+        print(f"[Bootloader] App features: {self.app_features} → {self.app_features_path}")
+        # Operator lock: app_features_override in the deployment file is absolute, for example
+        # data_ingestion_enabled: false when a pipeline always pushes the data. Applied per
+        # instance, never into the cache shared by the class (it is keyed by file only).
+        self.flags = {**self.config.get("flags", {}),
+                      **(self.deployment_config.get("app_features_override") or {})}
         self.automation = self.config.get("automation", {})
 
     @property
-    def persona_display_name(self) -> str:
-        """Human-readable persona name from the template's display_name field.
+    def app_features_id(self) -> str:
+        """The id of the app features file: its file name without the ending (the launch value may be a path)."""
+        return self.app_features_path.stem
 
-        Falls back to persona_id, then to the raw persona value (path or shortname).
-        Used for UI display only — never for behavioral gating.
+    @property
+    def app_features_label_with_id(self) -> str:
+        """What the export writes for the app features file: the ui_label with the file name beside it, for example "Web Demo (web-demo)" (D-0497).
+
+        Without a ui_label it is the file name alone.
         """
-        return (
-            self.config.get("display_name")
-            or self.config.get("persona_id")
-            or self.persona
+        label = self.config.get("ui_label")
+        return f"{label} ({self.app_features_id})" if label else self.app_features_id
+
+    def _discover_data_analysis_recipes(self) -> Dict[str, str]:
+        """Scans the project directory for YAML data analysis recipes.
+
+        Decision (issue #38): this runs once, inside `Bootloader.__init__`, against the
+        module-level `bootloader` singleton (`bottom of this file) — not per session and not
+        re-run while the server is running. A recipe added, fixed, or removed on disk after
+        the process started is not picked up until the app is restarted. Rescanning per
+        session (or on a timer) is a separate, bigger change — live rescan would also need to
+        invalidate `load_data_analysis_recipe`'s in-memory cache (`app/modules/cache_keys.py`)
+        and any session already using a now-removed recipe — and is not needed to close this
+        issue: the common deployment pattern is "restart after changing recipes", same as any
+        other app features/deployment config change today."""
+        mf_files = find_data_analysis_recipes(self.data_analysis_recipes_dir)      # the example-data files (`<id>.data.yaml`, D-1022) are not recipes
+        found = {f.stem: str(f) for f in mf_files}
+        # D-0872 (PROVISIONAL key name): a deployment may list the recipes HOME offers, so that recipes made only for tests stay out of it.
+        # Without the key every recipe of the folder is offered. A listed name that is not in the folder is refused in plain words.
+        listed = self.deployment_config.get("listed_data_analysis_recipes")
+        if listed is None:
+            return found
+        if not isinstance(listed, list) or not all(isinstance(n, str) for n in listed):
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem="listed_data_analysis_recipes must be a list of recipe names.",
+                location=f"listed_data_analysis_recipes in {self.deployment_path}",
+                fix="Write the file names, without .yaml, of the data analysis recipes HOME offers, one per line, or remove the key to offer every recipe of the folder.",
+                who="operator", reference=_BOOT_REF,
+            )])
+        missing = [n for n in listed if n not in found]
+        if missing:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=f"The deployment lists data analysis recipes that are not in the recipes folder: {missing}.",
+                location=f"listed_data_analysis_recipes in {self.deployment_path} (data analysis recipes folder: {self.data_analysis_recipes_dir})",
+                fix=f"Use the file name without .yaml of a recipe of that folder. Found: {sorted(found) or 'none'}.",
+                who="operator", reference=_BOOT_REF,
+            )])
+        return {n: found[n] for n in listed}
+
+    def _contact_of(self, path: str) -> str | None:
+        """The contact HOME shows for a rejected recipe: its own `info.contact`, else the deployment's, else None (ADR-094; read without loading the recipe)."""
+        header = read_data_analysis_recipe_header(path)
+        info = header.get("info") if header else None
+        return resolve_contact(info, self.get_contact())
+
+    def recipe_contact(self, name: str) -> str | None:
+        """The contact HOME shows for a recipe (its `info.contact`, else the deployment's, else None)."""
+        path = self._all_data_analysis_recipes.get(name)
+        return self._contact_of(path) if path else self.get_contact()
+
+    def _gate_one(self, path: str) -> tuple[list, list[str], str | None]:
+        """The STRUCTURE check of the HOME load gate on one recipe: (problems, advices, contact of a rejection).
+
+        Only this check decides whether a recipe is listed (D1, D-0698); it is the same function BLUEPRINT's Validate action runs (VALIDATE-UI-1).
+        The data is checked apart, when the user chooses the recipe (`data_status`): a recipe whose data is not there is still listed. Advices never reject a recipe."""
+        problems = validate_data_analysis_recipe(path, home_gate=True)   # S11 (D-0773) is HOME's rule only
+        if problems:
+            return problems, [], self._contact_of(path)
+        try:
+            advices = [a.text() for a in checker_advices(path)]
+        except Exception as e:
+            advices = [f"[CHECK] the advices of the recipe could not be read: {e}"]
+        return [], advices, None
+
+    def _apply_gate(self, name: str, path: str, available: dict, rejected: dict, advices: dict) -> None:
+        """The structure check on one recipe, the result written in the dictionaries given (the caller replaces the live ones as a whole).
+
+        Only this decides the listing (D-0766): a recipe with a bug (its structure check fails, an included file is missing, a YAML error) is rejected
+        and shown under the selector with its reason and contact. The data of a recipe never removes it (D-0760): it is checked when the user chooses
+        the recipe (`data_status`)."""
+        for d in (available, rejected, advices):
+            d.pop(name, None)
+        problems, found, contact = self._gate_one(path)
+        if problems:
+            rejected[name] = {"problems": [str(p) for p in problems], "contact": contact}
+            return
+        available[name] = path
+        if found:
+            advices[name] = found
+
+    def copy_gate(self, path: str) -> list[str]:
+        """The STRUCTURE check of the HOME load gate on the run file of a session's flat copy of its template (W2, D-1002): the plain problems, empty when it passes. The same function as for a recipe on disk
+        (`_gate_one`); kept while the files of the copy keep their size and modification time, because HOME asks on every draw."""
+        _, signature, _ = self._recipe_scan(f"copygate:{path}", path, data=False)
+        held = self._copy_gate_cache.get(path)
+        if held is not None and held[0] == signature:
+            return held[1]
+        problems, _advices, _contact = self._gate_one(path)
+        result = [str(p) for p in problems]
+        self._copy_gate_cache = {**self._copy_gate_cache, path: (signature, result)}
+        return result
+
+    def data_status(self, name: str, session_files: dict | None = None, recipe_path: str | None = None, session_only: bool = False) -> DataStatus:
+        """The data check of ONE recipe, made when the user chooses it (D-0768: no periodic check, nothing at start).
+
+        The result is kept while the files of the recipe and its data files keep their size and modification time (only `stat` is read to know),
+        so HOME can ask on every draw. A recipe that is not listed has no data status (usable, empty): its own reason is shown instead.
+        `session_files` (S5): the per-session mapping of the view that asks (`DataOrchestrator.session_files`): the tables of an upload are checked in the copy
+        the app kept, as that view reads them, so a recipe whose own file is missing is usable in a view that uploaded it. `session_only` (W4b): the view reads this recipe
+        only from the session (`DataOrchestrator.reads_only_session`): a table with no file in `session_files` is missing, never read at the recipe's path (D-0968)."""
+        if recipe_path is not None:
+            # W2: the view runs the session's flat copy of its template: the check is made on THAT file (its structure first, then its data), whatever the recipe on disk is
+            problems = self.copy_gate(str(recipe_path))
+            if problems:
+                return DataStatus(other=tuple(f"the session's copy of the template does not pass its checks: {p}" for p in problems))
+            path = str(recipe_path)
+            scan_name = f"copy:{path}"
+        else:
+            path = self._all_data_analysis_recipes.get(name)
+            if path is None or name not in self.available_data_analysis_recipes:
+                return DataStatus()
+            scan_name = name
+        _, recipe_signature, data_files = self._recipe_scan(scan_name, path)
+        mapped = tuple(sorted((table, str(f.path)) for table, f in (session_files or {}).items()))
+        signature = (recipe_signature, self._data_stat_signature(data_files + [p for _, p in mapped]), mapped)
+        cache_key = (scan_name, mapped, bool(session_only))
+        held = self._data_status_cache.get(cache_key)
+        if held is not None and held[0] == signature:
+            return held[1]
+        try:
+            check = check_data_analysis_recipe_data(path, imports_dir=self.get_imports_dir(), with_ids=False, session_files=session_files or None,
+                                                    session_only=bool(session_only))
+            status = data_status_of(check)
+        except Exception as e:
+            status = DataStatus(other=(f"the check of the data could not run: {e}",))
+        self._data_status_cache = {**self._data_status_cache, cache_key: (signature, status)}
+        return status
+
+    def _recipe_scan(self, name: str, path: str, data: bool = True) -> tuple[list[str], tuple, list[str]]:
+        """(recipe files, their content signature, the data files the recipe reads) of one recipe, cheap on repeated calls.
+
+        HOME asks `data_status` on every draw, and reading, parsing and hashing every recipe file each time is wasteful. The scan is kept
+        while only a `stat` of the recipe files and of the folders around them is unchanged (size, modification time, inode and change time:
+        the kernel sets the last two, so a copy that keeps the size and the modification time is still seen); any difference scans again."""
+        files = self._recipe_scan_cache.get(name)
+        if files is not None and files[0] == self._stat_key(files[1], self._recipe_dirs(path, files[1])):
+            return files[1], files[2], files[3]
+        recipe_files = self._recipe_files(path)
+        recipe_signature = files_signature(recipe_files)
+        data_files = [str(p) for p in data_paths_of(path, imports_dir=self.get_imports_dir())] if data else []
+        key = self._stat_key(recipe_files, self._recipe_dirs(path, recipe_files))
+        self._recipe_scan_cache = {**self._recipe_scan_cache, name: (key, recipe_files, recipe_signature, data_files)}
+        return recipe_files, recipe_signature, data_files
+
+    @staticmethod
+    def _recipe_dirs(path: str, recipe_files: list[str]) -> list[str]:
+        """The folders whose listing decides the recipe's files: those of the files, and every folder under the mirrored folder `<name>/`."""
+        dirs = {os.path.dirname(f) for f in recipe_files}
+        mirrored = Path(path).with_suffix("")
+        if mirrored.is_dir():
+            dirs.update(str(d) for d in [mirrored, *mirrored.rglob("*")] if d.is_dir())
+        return sorted(dirs)
+
+    @staticmethod
+    def _stat_key(files: list[str], dirs: list[str]) -> tuple:
+        return (Bootloader._data_stat_signature(files), Bootloader._data_stat_signature(dirs))
+
+    def _validate_data_analysis_recipes(self, candidates: Dict[str, str]) -> tuple[Dict[str, str], Dict[str, dict]]:
+        """HOME load gate (ADR-094, split by D1, answers of 2026-11-29): split discovered recipes into listed and rejected.
+
+        Runs at startup, and again for a recipe whose files changed (`recheck_changed_data_analysis_recipes`, GATE-GAP-1).
+        Only the STRUCTURE check decides (D-0766); the data of a recipe never unlists it (D-0760)."""
+        available: Dict[str, str] = {}
+        rejected: Dict[str, dict] = {}
+        self.data_analysis_recipe_advices: Dict[str, list[str]] = {}  # advices never reject a recipe; HOME lists them
+        for name, path in candidates.items():
+            self._apply_gate(name, path, available, rejected, self.data_analysis_recipe_advices)
+        return available, rejected
+
+    _INCLUDE_RE = re.compile(r"!include\s+['\"]?([^'\"\s#]+)")
+
+    @classmethod
+    def _recipe_files(cls, path: str) -> list[str]:
+        """The files a recipe is made of: the recipe, every file it includes (any depth, also outside its own folder,
+        also one that does not exist yet) and everything under its mirrored folder `<name>/`
+        (rules_data_analysis_recipe_structure.md section 1). Read as text, never loaded: it must work on a recipe that
+        does not load."""
+        files: dict[str, None] = {}
+        pending = [os.path.abspath(path)]
+        mirrored = Path(path).with_suffix("")
+        if mirrored.is_dir():
+            pending += [str(f) for f in sorted(mirrored.rglob("*")) if f.is_file()]
+        while pending:
+            current = pending.pop()
+            if current in files:
+                continue
+            files[current] = None
+            try:
+                text = Path(current).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for rel in cls._INCLUDE_RE.findall(text):
+                pending.append(os.path.abspath(os.path.join(os.path.dirname(current), rel)))
+        return sorted(files)
+
+    def _watch(self, path: str) -> tuple[list[str], tuple]:
+        files = self._recipe_files(path)
+        return files, files_signature(files)
+
+    def recheck_changed_data_analysis_recipes(self) -> list[str]:
+        """Run the HOME load gate again for every recipe whose files changed since it was last checked (GATE-GAP-1).
+
+        Not periodic (D-0768): it is called when a user chooses a recipe or enters HOME (`recipe_gate_handlers`) and after each save in Blueprint, so a
+        recipe saved in Blueprint that now fails leaves `available_data_analysis_recipes`, enters `rejected_data_analysis_recipes` with its problems and
+        contact, and one that is repaired comes back. Returns the names that were checked (empty when no file changed: no check runs). The dictionaries
+        are replaced, never changed in place, because other sessions may be reading them. The set of recipes is the one found at startup (ADR-094:
+        a new recipe file needs a restart). The data of a recipe is not part of this: see `data_status`."""
+        with self._gate_lock:
+            changed = [name for name, (files, signature) in self._gate_state.items() if files_signature(files) != signature]
+            if not changed:
+                return []
+            available = dict(self.available_data_analysis_recipes)
+            rejected = dict(self.rejected_data_analysis_recipes)
+            advices = dict(self.data_analysis_recipe_advices)
+            for name in changed:
+                path = self._all_data_analysis_recipes[name]
+                self._apply_gate(name, path, available, rejected, advices)
+                self._gate_state[name] = self._watch(path)
+            self.available_data_analysis_recipes = available
+            self.rejected_data_analysis_recipes = rejected
+            self.data_analysis_recipe_advices = advices
+            self.data_analysis_recipe_gate_version += 1
+            return changed
+
+    @staticmethod
+    def _data_stat_signature(paths) -> tuple:
+        """(path, size, modification time, inode, change time) of each file: the files themselves are never read to know whether they changed.
+
+        The change time and the inode are set by the kernel and cannot be set by a user, so a copy that keeps the size and the modification
+        time (`cp -p`, `touch -r`) is still seen. No hash of a data file at every read (D-0744: the integrity of the file system is the job
+        of the system the app runs on)."""
+        found = []
+        for path in sorted(str(p) for p in paths):
+            try:
+                st = os.stat(path)
+                found.append((path, st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns))
+            except OSError:
+                found.append((path, -1, -1, -1, -1))
+        return tuple(found)
+
+    def get_session_import_limits(self):
+        """The size limits of an imported session zip, from `session_import:` of the deployment file (D-0283)."""
+        from app.modules.session_manager import session_import_limits_from
+        return session_import_limits_from(self.deployment_config, str(self.deployment_path))
+
+    def get_session_growth_limits(self):
+        """The limits of the growth warning of the stored sessions, from `session_growth:` of the deployment file (PROVISIONAL key; Eve 2026-12-02)."""
+        from app.modules.session_growth import growth_limits_from
+        return growth_limits_from(self.deployment_config, str(self.deployment_path))
+
+    def get_contact(self) -> str | None:
+        """The deployment's own contact (ADR-094 fallback tier), or None if not configured."""
+        return (self.deployment_config.get("branding") or {}).get("contact") or None
+
+    def _resolve_default_data_analysis_recipe(self) -> str | None:
+        """SPARMVET_DATA_ANALYSIS_RECIPE, then default_data_analysis_recipe of the deployment.
+
+        A named data analysis recipe that does not exist on disk at all, or a hidden selector
+        with nothing named, is an operator mistake and stops the app (ADR-077, ADR-091) — same
+        as before. A named data analysis recipe that exists but failed the structure check of the gate (ADR-107)
+        is different: the operator did not make a typo, the recipe's content is wrong. With the
+        selector visible HOME opens on the empty choice and shows the error of the named recipe
+        (D-0767: no other recipe is picked for the user); with the selector hidden there is no
+        user-facing way to pick differently, so it is still fatal, but the message says why (and
+        who to contact) instead of suggesting a spelling fix.
+        """
+        source, name = None, None
+        if os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE"):
+            source, name = "SPARMVET_DATA_ANALYSIS_RECIPE", os.environ["SPARMVET_DATA_ANALYSIS_RECIPE"]
+        elif self.default_data_analysis_recipe:
+            source, name = "default_data_analysis_recipe", str(self.default_data_analysis_recipe)
+        if name:
+            if name in self.available_data_analysis_recipes:
+                return name
+            if name not in self._all_data_analysis_recipes and (self.data_analysis_recipes_dir / (name + ".yaml")).is_file():
+                # D-0872 (words PROVISIONAL): the recipe exists, the deployment's list leaves it out; say that, not "not found".
+                exit_if_errors([DeploymentError(
+                    component="Bootloader",
+                    problem=f"The data analysis recipe '{name}' named by {source} exists, but this deployment's list of recipes does not include it.",
+                    location=f"{source} and listed_data_analysis_recipes in {self.deployment_path}",
+                    fix=(f"Add '{name}' to listed_data_analysis_recipes in the deployment file, or name a listed recipe. "
+                         f"Listed: {sorted(self._all_data_analysis_recipes) or 'none'}."),
+                    who="operator", reference=_BOOT_REF,
+                )])
+            if name not in self._all_data_analysis_recipes:
+                exit_if_errors([DeploymentError(
+                    component="Bootloader",
+                    problem=f"The data analysis recipe '{name}' named by {source} was not found.",
+                    location=f"{source} (data analysis recipes folder: {self.data_analysis_recipes_dir})",
+                    fix=("Use the file name without .yaml of a data analysis recipe in the data analysis recipes folder. "
+                         f"Found: {sorted(self._all_data_analysis_recipes) or 'none'}."),
+                    who="operator", reference=_BOOT_REF,
+                )])
+            # Exists on disk, but failed the structure check of the gate (ADR-107).
+            rejection = self.rejected_data_analysis_recipes.get(name, {})
+            if not self.get_data_analysis_recipe_selector().get("visible", True):
+                exit_if_errors([DeploymentError(
+                    component="Bootloader",
+                    problem=f"The data analysis recipe '{name}' named by {source} failed validation.",
+                    location=f"{source} ({self.data_analysis_recipes_dir / (name + '.yaml')})",
+                    fix=("Fix the recipe's structure, or point " + source + " at a different recipe. "
+                         f"Problems: {'; '.join(rejection.get('problems', [])) or 'see validation output'}. "
+                         f"Contact: {rejection.get('contact') or 'not configured for this deployment'}."),
+                    who="operator", reference=_BOOT_REF,
+                )])
+            # Selector visible: do not crash, do not silently use a broken recipe and do not pick another one for the user (D-0767):
+            # HOME opens on the empty choice and shows the error of the named recipe (`named_recipe_failure`).
+            return None
+        if not self.get_data_analysis_recipe_selector().get("visible", True):
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem="The app features hide the data analysis recipe selector but no data analysis recipe is named.",
+                location="default_data_analysis_recipe in the deployment file and SPARMVET_DATA_ANALYSIS_RECIPE",
+                fix="Name the data analysis recipe that opens: set default_data_analysis_recipe in the deployment file "
+                    "(or SPARMVET_DATA_ANALYSIS_RECIPE for one run).",
+                who="operator", reference=_BOOT_REF,
+            )])
+        return None
+
+    def get_default_data_analysis_recipe(self) -> str | None:
+        """The data analysis recipe HOME opens with at start, or None when HOME opens with no recipe chosen (D2, D-0741).
+
+        The launch variable, then the deployment default (`recipe_start.initial_recipe`). With the recipe selector visible and nothing named
+        the answer is None: the user chooses and nothing is built or read until then. A hidden selector (a static deployment) is unchanged:
+        the first available recipe when nothing is named (the case is refused at start by `_resolve_default_data_analysis_recipe`).
+        "Available" means it passed the structure check (ADR-094): a rejected recipe is never silently picked, and no other recipe is picked in its place (D-0767)."""
+        if self.default_data_analysis_recipe_name:
+            return self.default_data_analysis_recipe_name   # named and usable at start: it stays the recipe of HOME even if the gate drops it later (HOME then says it is not available)
+        return initial_recipe(
+            bool(self.get_data_analysis_recipe_selector().get("visible", True)),
+            os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE") or None,
+            self.default_data_analysis_recipe,
+            self.available_data_analysis_recipes,
         )
 
-    def _discover_projects(self) -> Dict[str, str]:
-        """Scans the project directory for YAML manifests."""
-        mf_files = list(self.project_dir.glob("*.yaml"))
-        return {f.stem: str(f) for f in mf_files}
+    @property
+    def recipe_named(self) -> bool:
+        """True when the run (`SPARMVET_DATA_ANALYSIS_RECIPE`) or the deployment (`default_data_analysis_recipe`) names the recipe HOME opens."""
+        return bool(os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE") or self.default_data_analysis_recipe)
 
-    def get_default_project(self) -> str:
-        """Returns the fixed_manifest project ID if set, else the first available project."""
-        fixed = self.get_manifest_selector().get("fixed_manifest")
-        if fixed:
-            return fixed
-        if not self.available_projects:
-            raise FileNotFoundError("No projects found in Location 2.")
-        return list(self.available_projects.keys())[0]
+    def recipe_selector_choices(self, names) -> dict:
+        """The choices of the recipe selector: the empty choice first, always (D-0765: the user can go back to it from any recipe and choose another),
+        then the recipes."""
+        return {"": NO_RECIPE_PROMPT, **{name: name for name in names}}
 
-    def _load_connector_config(self) -> Dict[str, Any]:
-        """Loads the deployment profile YAML."""
-        if not self.connector_path.exists():
-            raise FileNotFoundError(
-                f"Connector config not found: {self.connector_path}")
+    def named_recipe_failure(self) -> tuple[str, dict] | None:
+        """(name, record of its rejection) when the run or the deployment names the recipe HOME opens and that recipe has a bug (D-0767), else None.
+
+        HOME then opens on the empty choice and shows the error of the named recipe; with a hidden selector the app has not started (`_resolve_default_data_analysis_recipe`)."""
+        name = os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE") or (str(self.default_data_analysis_recipe) if self.default_data_analysis_recipe else None)
+        record = self.rejected_data_analysis_recipes.get(name) if name else None
+        return (name, record) if record else None
+
+    @property
+    def discovered_data_analysis_recipes(self) -> Dict[str, str]:
+        """Every recipe file found at startup (name -> path), whether it passed the load gate or not."""
+        return dict(self._all_data_analysis_recipes)
+
+    @property
+    def has_usable_data_analysis_recipe(self) -> bool:
+        """True once at least one data analysis recipe has passed the ADR-094 load gate."""
+        return bool(self.available_data_analysis_recipes)
+
+    def _load_deployment_config(self) -> Dict[str, Any]:
+        """Loads the deployment file."""
+        if not self.deployment_path.exists():
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=f"Deployment file not found: {self.deployment_path}",
+                location=str(self.deployment_path),
+                fix=(
+                    "Ensure the deployment file exists at the resolved path. "
+                    "For local dev: copy testing/deployments/local.yaml.example "
+                    "to testing/deployments/local.yaml and fill in the location paths."
+                ),
+                who="operator",
+                reference=_BOOT_REF,
+            )])
+            return {}  # unreachable
 
         try:
-            with open(self.connector_path, "r") as f:
-                return yaml.safe_load(f) or {}
-        except Exception:
-            return {}
+            with open(self.deployment_path, "r") as f:
+                data = yaml.safe_load(f) or {}
+            # ~ and ${VAR} in the folders of the deployment (ADR-091); an unset variable stops the app
+            exit_if_errors(expand_deployment_paths(data, str(self.deployment_path)))
+            return data
+        except Exception as e:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=f"Failed to parse deployment '{self.deployment_path}': {e}",
+                location=str(self.deployment_path),
+                fix=(
+                    f"Check {self.deployment_path} for YAML syntax errors. "
+                    f"Run: python -c \"import yaml; yaml.safe_load(open('{self.deployment_path}'))\" "
+                    f"to surface the parse error line."
+                ),
+                who="operator",
+                reference=_BOOT_REF,
+            )])
+            return {}  # unreachable
 
-    def _load_persona_config(self) -> Dict[str, Any]:
-        """Loads UI feature toggles from the persona template and applies dependency cascade.
+    def _load_app_features_config(self) -> Dict[str, Any]:
+        """Loads UI feature toggles from the app features file and applies dependency cascade.
 
-        Cascade rules (rules_persona_feature_flags.md §107–127):
+        Cascade rules (rules_app_features_flags.md §107–127):
           - interactivity_enabled=False suppresses t3_sandbox/comparison/session/export_graph/audit_report
           - import_helper_enabled=False suppresses data_ingestion_enabled
-          - Deployment-profile data_ingestion_enabled:false is an absolute override
+          - Deployment data_ingestion_enabled:false is an absolute override
+
+        Group D cascades (data_analysis_recipe_edit_enabled, blueprint_agent_enabled) are NOT
+        silently suppressed here — they are fatal validator errors raised by
+        AppFeaturesValidator at startup (Rule 7). If you wrote them on while
+        blueprint_enabled=False, the app refuses to start. See
+        rules_app_features_flags.md Cascade Enforcement §4–5.
         A WARNING is printed for each flag that was True in the template and forced False.
+
+        Supports !include in app features files (paths relative to the template file).
+        Uses a subclass of SafeLoader to avoid polluting the global constructor registry.
         """
-        path = self.persona_path
+        path = self.app_features_path
         if not path.exists():
-            print(f"[Bootloader] WARNING: Persona config not found: {path}")
-            return {}
+            from app.modules.renamed_keys import RENAMED_APP_FEATURES_NAMES
+            renamed = RENAMED_APP_FEATURES_NAMES.get(path.stem)
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=(f"App features file not found: {path}"
+                         + (f" ('{path.stem}' was renamed to '{renamed}')" if renamed else "")),
+                location=str(path),
+                fix=(
+                    (f"Use '{renamed}' in SPARMVET_APP_FEATURES or default_app_features. " if renamed else "") +
+                    f"Ensure the app features file exists at {path}. "
+                    f"Valid names (files in config/app_features/): "
+                    f"pipeline-static, pipeline-exploration-simple, pipeline-exploration-advanced, "
+                    f"standalone, developer, qa. "
+                    f"Check SPARMVET_APP_FEATURES env var or default_app_features in the deployment."
+                ),
+                who="operator",
+                reference="ADR-026 + config/app_features/",
+            )])
+            return {}  # unreachable
 
         try:
-            with open(path, "r") as f:
-                config = yaml.safe_load(f) or {}
-        except Exception:
-            return {}
+            class _TemplateLoader(yaml.SafeLoader):
+                pass
 
-        features = config.get("features", {})
+            def _include_constructor(loader: yaml.SafeLoader, node: yaml.Node) -> Any:
+                rel = loader.construct_scalar(node)
+                abs_inc = path.parent / rel
+                try:
+                    with open(abs_inc) as inc_f:
+                        return yaml.safe_load(inc_f) or {}
+                except FileNotFoundError:
+                    print(f"[Bootloader] WARNING: !include target not found: {abs_inc}")
+                    return {}
+
+            _TemplateLoader.add_constructor("!include", _include_constructor)
+
+            with open(path, "r") as f:
+                config = yaml.load(f, Loader=_TemplateLoader) or {}
+            exit_if_errors(renamed_app_features_key_errors(config, str(path)))
+        except Exception as e:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=f"Failed to parse app features file '{path}': {e}",
+                location=str(path),
+                fix=(
+                    f"Check {path} for YAML syntax errors. "
+                    f"Run: python -c \"import yaml; yaml.safe_load(open('{path}'))\" "
+                    f"to surface the parse error line. "
+                    f"Also verify that all !include paths under 'workspaces:' exist in "
+                    f"config/ui/sidebars/."
+                ),
+                who="operator",
+                reference="ADR-026 + config/app_features/",
+            )])
+            return {}  # unreachable
+
+        features = config.get("flags", {})
+
+        # Backward compat: old templates may still have export_bundle_enabled /
+        # export_graph_enabled. Map them to export_enabled (either old flag true → true).
+        if "export_enabled" not in features:
+            features["export_enabled"] = (
+                features.pop("export_bundle_enabled", False)
+                or features.pop("export_graph_enabled", False)
+            )
+        else:
+            features.pop("export_bundle_enabled", None)
+            features.pop("export_graph_enabled", None)
+
+        # FLAG-2: mirror data_analysis_recipe_selector.visible into features for is_enabled() access.
+        ms = config.get("data_analysis_recipe_selector", {})
+        if "data_analysis_recipe_selector_visible" not in features:
+            features["data_analysis_recipe_selector_visible"] = bool(ms.get("visible", True))
 
         # Group B: interactivity_enabled=False suppresses all interactive child flags.
         if not features.get("interactivity_enabled", False):
             for child in ("t3_sandbox_enabled", "comparison_mode_enabled",
-                          "session_management_enabled", "export_graph_enabled",
-                          "audit_report_enabled"):
+                          "session_management_enabled"):
                 if features.get(child, False):
                     print(
                         f"[Bootloader] WARNING: {child}=True ignored — "
@@ -297,12 +996,13 @@ class Bootloader:
                 )
                 features["data_ingestion_enabled"] = False
 
-        # Deployment-profile override: data_ingestion_enabled:false in profile is absolute
-        # (automated-pipeline deployments push data; user cannot upload).
-        if self.connector_config.get("data_ingestion_enabled") is False:
-            features["data_ingestion_enabled"] = False
+        # NOTE: Group D cascades (data_analysis_recipe_edit_enabled, blueprint_agent_enabled) are
+        # intentionally NOT silently suppressed here. AppFeaturesValidator Rule 7 raises a
+        # fatal error at startup if a template declares them on while blueprint_enabled=False.
+        # The flag value passes through this loader unchanged so the validator sees the
+        # user's actual intent (rather than a silently-rewritten "safe" version).
 
-        config["features"] = features
+        config["flags"] = features
         return config
 
     def get_location(self, key: str) -> Path:
@@ -315,53 +1015,209 @@ class Bootloader:
             raise KeyError(f"Location key '{key}' not defined in connector.")
         return self._resolved_locations[key]
 
-    # Features that default TRUE when not declared in a persona template.
+    def get_app_root(self) -> Path:
+        """The app's own folder in the user's place: `<user_data>/SPARMVET-VIZ_APP` (built at start; `app/modules/app_root.py`)."""
+        return app_root(self.get_location("user_data"))
+
+    def get_app_folder(self, key: str) -> Path:
+        """One named folder of the app's own folder (`app_root.FOLDERS`): the ONE place every writer asks for its folder."""
+        return app_folder(self.get_location("user_data"), key)
+
+    def get_imports_dir(self) -> Path:
+        """The folder of the recipes imported from reproducibility bundles: `<app folder>/imports/<recipe id>/data/`.
+
+        One folder per import (bundle_importer.py); the orchestrator finds the data of an imported recipe there.
+        """
+        return self.get_app_folder("imports")
+
+    # Features that default TRUE when not declared in an app features file.
     # Everything else defaults False (opt-in).
-    _FEATURES_DEFAULT_TRUE = {"show_persona_badge", "data_import_panel_visible"}
+    _FEATURES_DEFAULT_TRUE = {"show_app_features_badge"}
 
     def is_enabled(self, feature: str) -> bool:
         """Checks if a UI feature is enabled."""
         default = feature in self._FEATURES_DEFAULT_TRUE
-        return self.features.get(feature, default)
+        return self.flags.get(feature, default)
 
     def get_theme_css_path(self) -> Path:
-        """Returns the CSS theme file for this persona (theme_css key, defaults to config/ui/theme.css)."""
-        css_rel = self.config.get("theme_css", "config/ui/theme.css")
+        """Returns the CSS theme file for this app features (theme_css key, defaults to config/ui/theme.css)."""
+        css_rel = (self.deployment_config.get("branding") or {}).get("theme_css", "config/ui/theme.css")
         return Path(css_rel)
 
     def get_ui_banner(self) -> dict | None:
-        """Returns ui_banner config dict {logo_url, title, subtitle} or None if not set."""
-        return self.config.get("ui_banner") or None
+        """Returns the banner dict {logo_url, ui_label, description} of the deployment's branding, or None."""
+        return (self.deployment_config.get("branding") or {}).get("banner") or None
 
-    def get_manifest_selector(self) -> dict:
-        """Returns the manifest_selector block: {visible: bool, fixed_manifest: str|None}."""
-        return self.config.get("manifest_selector", {"visible": True, "fixed_manifest": None})
+    def show_recipe_name(self) -> bool:
+        """The switch of the recipe banner in HOME: `branding.show_recipe_name` of the deployment file, read as true when absent (D-0474)."""
+        return (self.deployment_config.get("branding") or {}).get("show_recipe_name", True) is not False
+
+    def get_data_analysis_recipe_selector(self) -> dict:
+        """Returns the data_analysis_recipe_selector block: {visible: bool}."""
+        return self.config.get("data_analysis_recipe_selector", {"visible": True})
+
+    def get_sidebar_config(self, workspace: str, side: str) -> "SidebarConfig":
+        """Returns the resolved sidebar configuration for the given workspace and side.
+
+        Reads workspaces.<workspace>.<side>_sidebar from the active app features file.
+        !include references in the template are resolved at load time by _load_app_features_config().
+
+        Default when not defined: left=visible with no panels, right=not visible.
+        """
+        workspaces = self.config.get("workspaces", {})
+        ws_cfg = workspaces.get(workspace, {})
+        sb_data = ws_cfg.get(f"{side}_sidebar")
+        if not sb_data:
+            return SidebarConfig(visible=(side == "left"), panels=[])
+        return SidebarConfig(
+            visible=bool(sb_data.get("visible", True)),
+            panels=sb_data.get("panels", []),
+        )
 
     def get_testing_mode(self) -> bool:
-        """Returns testing_mode flag (true = pre-fill data selector from manifest defaults)."""
+        """Returns testing_mode flag (true = pre-fill data selector from data analysis recipe defaults)."""
         return bool(self.config.get("testing_mode", True))
 
     def get_automation_setting(self, key: str, subkey: str) -> Any:
         """Returns automation settings (e.g., ghost_save frequency)."""
         return self.automation.get(key, {}).get(subkey)
 
-    def get_script_path(self, key: str) -> Path:
-        """Resolves system script paths from connector config (ADR-032)."""
-        mapping = self.connector_config.get("scripts", {})
-        path_str = mapping.get(key)
-        if not path_str:
-            raise KeyError(
-                f"Script key '{key}' not found in connector 'scripts' block.")
-        return Path(path_str)
-
     def get_python_path(self) -> str:
         """Retrieves the configured Python interpreter path (ADR-031)."""
-        runtime = self.connector_config.get("runtime", {})
+        runtime = self.deployment_config.get("runtime", {})
         path = runtime.get("python_interpreter")
         if not path:
             raise KeyError(
-                "Connector config missing 'runtime.python_interpreter' definition.")
+                "Deployment file missing 'runtime.python_interpreter' definition.")
         return str(path)
+
+    # Built-in SPARMVET brand palette — always present so the system has a safe default.
+    # Uses the authoritative brand colors from rules_css_style_spec.md §1c.
+    _BUILTIN_PALETTES: dict = {
+        "sparmvet_brand": [
+            "#345beb",  # Blue — primary action
+            "#10a395",  # Teal — export/upload
+            "#ffc107",  # Amber — warning/pending
+            "#d62828",  # Red — error/destructive
+            "#6c757d",  # Grey — muted
+            "#6a4c93",  # Violet — audit nodes
+        ]
+    }
+
+    def get_palettes(self) -> dict:
+        """Load deployment palette registry from config/palettes.yaml (BP-COLOR-2).
+
+        Returns {name: [hex, ...]} merged dict: built-in SPARMVET palettes plus any
+        deployment-defined palettes from config/palettes.yaml. Deployment palettes override
+        built-ins when names collide (intentional — institutions can rebrand defaults).
+
+        Never returns an empty dict — the built-in 'sparmvet_brand' palette is always
+        present so callers always have at least one option.
+
+        Diagnostics: if config/palettes.yaml exists but cannot be loaded, a WARNING is
+        printed with the file path and the exact exception so the operator can fix it.
+        """
+        if hasattr(self, "_palettes_cache"):
+            return self._palettes_cache
+
+        # Always start from built-ins — deployment palettes are merged on top
+        result = dict(self._BUILTIN_PALETTES)
+
+        palette_path = Path("config/palettes.yaml")
+        if not palette_path.exists():
+            # File is optional — INFO only, not a warning
+            print(
+                f"[Bootloader] INFO: no deployment palette file at "
+                f"'{palette_path}'. Using built-in palettes only "
+                f"({list(result.keys())}). To add deployment palettes, create "
+                f"config/palettes.yaml — see the file header for the required format."
+            )
+        else:
+            try:
+                with open(palette_path) as f:
+                    raw = yaml.safe_load(f)
+                if not isinstance(raw, dict):
+                    raise ValueError(
+                        f"Expected a YAML mapping at the top level, got {type(raw).__name__}. "
+                        f"The file must start with 'palettes:' and contain named palette entries."
+                    )
+                deployment_palettes = raw.get("palettes")
+                if not isinstance(deployment_palettes, dict):
+                    raise ValueError(
+                        f"'palettes:' key is missing or not a mapping. "
+                        f"Each palette must be a named list of hex strings, e.g.:\n"
+                        f"  palettes:\n"
+                        f"    my_palette:\n"
+                        f"      - \"#1D5B8B\"\n"
+                        f"      - \"#E8A020\""
+                    )
+                # Validate individual entries and warn on bad ones (don't discard the whole file)
+                loaded_count = 0
+                for name, colors in deployment_palettes.items():
+                    if not isinstance(colors, list) or not colors:
+                        print(
+                            f"[Bootloader] WARNING: palette '{name}' in "
+                            f"'{palette_path}' is not a non-empty list — skipped. "
+                            f"Each palette must be a list of hex strings."
+                        )
+                        continue
+                    result[name] = [str(c) for c in colors]
+                    loaded_count += 1
+                print(
+                    f"[Bootloader] Loaded {loaded_count} deployment palette(s) from "
+                    f"'{palette_path}': {[k for k in deployment_palettes if k in result]}"
+                )
+            except Exception as exc:
+                print(
+                    f"[Bootloader] WARNING: could not load palette registry from "
+                    f"'{palette_path.resolve()}': {exc}. "
+                    f"Falling back to built-in palettes. Fix the file and restart to "
+                    f"activate deployment palettes."
+                )
+                # result already contains built-ins — no data loss
+
+        self._palettes_cache = result
+        return self._palettes_cache
+
+    def get_agent_config(self) -> dict:
+        """Return the blueprint_agent: block from the active app features file.
+
+        Returns an empty dict if the block is absent (e.g. non-developer app features files).
+        Callers should gate on is_enabled('blueprint_agent_enabled') before using.
+        """
+        return self.config.get("blueprint_agent", {})
+
+    def get_agent_adapter(self):
+        """Instantiate and cache the BLUEPRINT AI agent adapter (ADR-076).
+
+        Returns a ClaudeCliAdapter when blueprint_agent_enabled=True and the
+        configured backend initialises successfully. Falls back to DisabledAdapter
+        on any failure — startup is never blocked.
+
+        The adapter is cached per-bootloader instance after the first call.
+        """
+        if hasattr(self, "_agent_adapter_cache"):
+            return self._agent_adapter_cache
+
+        if not self.is_enabled("blueprint_agent_enabled"):
+            from blueprint_arch.agent_adapter import DisabledAdapter
+            self._agent_adapter_cache = DisabledAdapter(
+                "blueprint_agent_enabled is false for this app features."
+            )
+            return self._agent_adapter_cache
+
+        cfg = self.get_agent_config()
+        backend = cfg.get("backend", "disabled")
+        instructions_file = cfg.get("instructions_file")
+
+        from blueprint_arch.agent_adapter import make_adapter
+        adapter = make_adapter(
+            backend=backend,
+            project_root=self.project_root or Path("."),
+            instructions_file=instructions_file,
+        )
+        self._agent_adapter_cache = adapter
+        return adapter
 
 
 # Global Instance for UI/Server discovery

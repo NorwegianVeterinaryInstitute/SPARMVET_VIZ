@@ -27,24 +27,20 @@ The **ST22_Anchor** serves as the master assembly for the SPARMVET platform. Due
 | **ST22_Anchor (Final)**| 42 | 617 | 14.69 | **PASSED** |
 
 > [!NOTE]
-> The final ratio of **14.69** is lower than the raw Virulence input (23.4) because the `join_filter` in the ST22 manifest correctly pruned the dataset to include ONLY high-priority APEC/STEC virulence markers.
+> The final ratio of **14.69** is lower than the raw Virulence input (23.4) because the `join_filter` in the ST22 data analysis recipe correctly pruned the dataset to include ONLY high-priority APEC/STEC virulence markers.
 
 ### Audit Conclusion
 The relational pipeline is **stable**. No 1:Many cross-joins were detected that would lead to memory-critical explosions.
 
 ---
 
-## ⚡ 2. UI Performance & Persona Reactivity
+## ⚡ 2. UI Performance & App features Reactivity
 
-To ensure zero-latency when switching between analyst personas (e.g., from *Pipeline-static* to *Developer*), the `Bootloader (bootloader.py)` was optimized with a static caching layer.
+> **HISTORICAL (2026-11-06):** this section measured switching between app features files at runtime. Runtime app features switching was removed (ADR-053): an app features is chosen at launch (`SPARMVET_APP_FEATURES` or the deployment). The benchmark scripts were removed with it. The `Bootloader` still keeps the parsed app features files in memory (`_app_features_cache`), so a template is read from disk once.
 
-### Latency Comparison
-- **Baseline (Disk IO):** ~2.67 ms per persona switch.
-- **Optimized (Memory Cache):** ~0.0015 ms per persona switch.
-- **Improvement:** **97.3% Latency Reduction**.
-
-### Implementation Pattern:
-The `Bootloader` now retrieves YAML configuration from `_persona_cache` rather than re-reading from the disk on every reactive trigger. This ensures that even in complex Comparison Theater layouts, the UI remains perfectly fluid.
+### Latency Comparison (measured when switching existed)
+- **Baseline (Disk IO):** ~2.67 ms per app features switch.
+- **Optimized (Memory Cache):** ~0.0015 ms per app features switch.
 
 ---
 
@@ -60,19 +56,18 @@ Following the **Background Mandate (2026-04-17)**, all future script executions 
 ## ⚙️ 4. Phase 3: Performance & Integrity Hardening
 
 ### Decision Metadata Hashing (Cache Integrity)
-To ensure that changes in the manifest logic (e.g., modified joins or filters) correctly invalidate the Parquet cache, we implemented a SHA-256 fingerprinting system.
 
-- **Mechanism:** The `DataAssembler (data_assembler.py)` generates a hash of the clean assembly recipe and embeds it in the `sparmvet_decision_hash` metadata field of the Tier 1 Parquet file.
-- **Verification:**
-  - **Identical Logic:** Programmatic short-circuit verified (re-joins skipped).
-  - **Modified Logic:** Automatic cache invalidation triggered upon detecting hash mismatch.
-- **Benchmark:** Eliminates redundant relational joins (~1.4s for ST22) while ensuring zero risk of stale results during development.
+> **Superseded (ADR-089, 2026-11-05):** the step list hash `sparmvet_decision_hash` was replaced by chained keys: a `tier1_key` (engine version, resolved data analysis recipe, data content) and a `tier2_key` (Tier 1 key and the Tier 2 steps), stored in the Parquet metadata. A change in an included file, which the old hash missed, now rebuilds the stage.
+
+- **Mechanism:** the orchestrator compares the key stored in the Tier 1 / Tier 2 Parquet file with the current key; a mismatch recomputes only the stages whose key changed.
+- **Verification:** `app/tests/test_cache_chain.py` and `app/tests/test_tier2_store.py`.
+- **Benchmark (earlier version):** eliminated redundant relational joins (~1.4s for ST22) while ensuring zero risk of stale results during development.
 
 ### Malformed Data Gatekeeping (ADR-034)
 The diagnostic layer now proactively validates incoming raw data against the `input_fields` contract.
 
-- **Gatekeeper:** `MetadataValidator (metadata_validator.py)` traps missing columns and provides heuristic suggestions using Levenshtein distance.
-- **Example Fix:** A typo like `sample_idd` in the manifest now triggers a `ManifestError` with the hint: *"Did you mean ['sample_id']?"*
+- **Gatekeeper:** `DataIngestor (ingestor.py)` reads only the declared columns, found by the exact `original_name` (the slug when none is given), and fails when one is missing, naming the expected file headers. The Data Import panel runs this same read on an uploaded file before anything is written (`ingest_file`).
+- **Example Fix:** A typo like `sample_idd` in the file header now triggers an `IngestionError`: *"Column(s) ['sample_id'] declared in input_fields for 'X' not found in the source file (expected file headers: ['sample_id'])"*. (The earlier `MetadataValidator` and its "Did you mean" hint are removed.)
 
 ---
 

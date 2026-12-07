@@ -1,0 +1,36 @@
+# SPARMVET_VIZ (Pipeline Test)
+# Description of this deployment, written by the names pass; the app does not read it.
+# Default recipe: 1_test_data_ST22_dummy
+# SPARMVET Pipeline Test Deployment
+# Simulates production behaviour: the data is handed to the app by a pipeline (a recipe names no
+# data file, slice W5).
+#
+# pipeline_data (slice W6; D-0974, D-0976, D-1007): the file the pipeline writes, of the same form
+# as a template's example-data file (recipe_id, per table the file). HOME copies every file it
+# lists into a session, with no question; the environment variable SPARMVET_PIPELINE_DATA
+# overrides this setting for one run. It replaced data_lookup: by_dataset_id (removed in W5).
+#
+# Use with pipeline-static or pipeline-exploration-simple app features:
+#   SPARMVET_DEPLOYMENT=$ROOT/testing/deployments/pipeline_test.yaml \
+#   SPARMVET_APP_FEATURES=$ROOT/config/app_features/pipeline-static.yaml \
+#     $ROOT/.venv/bin/python -m shiny run $ROOT/app/src/main.py --port 8001
+
+deployment_type: filesystem
+
+# The pipeline's data file (PROVISIONAL name of the key). Its paths are relative to the project root.
+pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"
+
+# pipeline-static hides the data analysis recipe selector, so the deployment names the data analysis recipe that opens
+default_data_analysis_recipe: 1_test_data_ST22_dummy
+
+locations:
+  # Raw data dir: not read for the data of a recipe in this deployment (the pipeline data file names every file)
+  raw_data: "testing/data/by_dataset_id/"
+
+  # Standard locations — same as local dev
+  data_analysis_recipes: "testing/recipes/"
+  user_data: "USER_DIRECTORY/"
+  gallery: "assets/gallery_data/"
+
+runtime:
+  python_interpreter: "./.venv/bin/python"

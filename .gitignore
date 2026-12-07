@@ -1,27 +1,87 @@
-Chats_review_notes.md
-docs/chats
-_book
-tmp
-site_libs/
-docs/.quarto
-**/bootstrap/
-**/quarto-html/
+# ============================================================
+# SPARMVET_VIZ .gitignore
+# ============================================================
+
+# --- Personal developer workspace (user scratch, not project code) ---
+EVE_WORK/
+presentation/
+
+# --- Generated / stale snapshots ---
+tree.txt
+manifest.json
+.claude/conversations/
+
+# --- Build artifacts ---
+**/*.egg-info/
+**/__pycache__/
+**/*.pyc
+.venv/
+_book/
+dist/
+build/
+node_modules/
+
+# --- Quarto output ---
+docs/_book/
+docs/_site/
+docs/_freeze/
+docs/.quarto/
 docs/**/libs/*
 docs/**/*.html
+site_libs/
+**/bootstrap/
+**/quarto-html/
 
+# --- Temporary workspaces ---
+tmp/
+tmpAI/
+.playwright-mcp/
+
+# --- The simulated user directory (Eve's data and what the app writes there while testing; never committed) ---
+USER_DIRECTORY/
+
+# --- Data files (large/binary — tracked selectively in assets/) ---
+*.parquet
+*.tar.gz
+*.zip
+
+# --- Spreadsheet formats ---
+*.ods
+
+# --- IDE user-specific settings ---
+.vscode/bookmarks.json
+.vscode/favorites/
+.vscode/settings.json
+
+# --- OS / file manager metadata ---
+.directory
+.DS_Store
+Thumbs.db
+
+# --- Lock files / temp files ---
+*.~lock*
+
+# --- Secrets ---
+.env
+.env.*
+*.key
+*.pem
+secrets/
+apikeys.txt
+
+# --- Agent conversation & session state (ephemeral) ---
+.claude/logs/sessions/
+.claude/logs/handoffs/archive/
+
+# --- Legacy (pre-rename) ---
 .antigravity/embeddings/
 .antigravity/brain/
 .antigravity/cache/
+docs/chats/
+Chats_review_notes.md
 
-## Ignore build artifacts
-**/*.egg-info/
-**/__pycache__/
-.venv/
-**/*.pyc
-**/*.tar.gz
-**/*.zip
+# Local issue drafts (read by Claude, never pushed)
+issue-drafts/
 
-# ignore lock files / temp files
-*.~lock*
-
-tmpAI/
+# Data Import: a copy that was being written when it stopped
+*.import-tmp

@@ -2,13 +2,36 @@
 title: "The Audit Pipeline: Making Your Adjustments Defensible"
 ---
 
-When you run your data through SPARMVET, three "tiers" are presented:
+When you run your data through SPARMVET, there are tiers: **T1** (the data joined per your data
+analysis recipe, after the tier-1 steps), **T2** (the standard transformations every plot in your
+recipe shares) and **T3** (the table one plot is drawn from: T2 plus that plot's own steps of the
+recipe). The Home header gives you **two choices**:
 
-- **T1 — Assembled**: the raw data joined per your manifest. No analytical decisions made yet.
-- **T2 — Analysis-ready**: the standard transformations that every plot in your project shares.
-- **T3 — My adjustments**: *your* decisions on top of T2. This is where you remove bad samples, drop unused columns, filter to the rows you want to publish.
+- **Mode** (only when your setup switches the audit on): **Exploration** (look at the data; one
+  plot, the Result; nothing is saved) or **Audit** (create audit steps; the plot becomes the
+  audited plot).
+- **Table to view** (in **Exploration** only): **Source** (a source table as read from its file),
+  **T1**, **T2** or **T3**. In **Audit** mode this choice is not drawn: the table you see is the
+  one you show from **Path of the data** (below), and it is the audited table where an audit step
+  changes it. With nothing shown, you see the Result data (T3) of the plot that was open in Exploration.
+- **One plot at a time in Audit mode.** In **Exploration** you move between the plots with the group tabs and the plot tabs. In **Audit** mode there are no tabs: the plot area shows the **one item you have shown**. Show a plot from **Path of the data** (its square, then **Show**) and you see that plot, the audited one, with the **Compare** switch above it. Show a table and the area says that a table is not a figure, names the plots built from it, and has no Compare. The right panel (**Pipeline Audit**) follows what you show: for a plot, the steps it is built from; for a table, the steps written at that table or above it. When you go back to **Exploration** its tabs come back on the tab you had.
 
-The audit pipeline is what records every T3 decision so your final figures are reproducible and defensible. Every change you make in T3 mode is captured as an **audit node** — a small record that says *what* you changed, *which plots* it applies to, and (mandatory) *why* you made the change. Together, the audit nodes form your audit trail.
+**Audit mode** is where you remove bad samples, drop unused columns, and filter to the rows you
+want to publish. The audit pipeline is what records every decision you commit in Audit mode so
+your final figures are reproducible and defensible. Every change you commit is captured as an
+**audit node** — a small record that says *what* you changed, *at which place* (a table or a
+plot's result data) it is written, and (mandatory) *why* you made the change. Together, the audit nodes form your audit trail.
+
+## Original recipe and audit recipe (confirmed by Eve, 2026-11-15)
+
+1. HOME opens the original recipe. It is the reference. HOME never changes it.
+2. Only Blueprint can edit a recipe.
+3. When you audit, HOME works on a copy of the original recipe. This copy is the audit recipe.
+4. The steps of the original recipe are in the copy. You cannot edit them or remove them.
+5. In the audit you can only add steps: remove rows, or remove a column. Each step has a reason.
+6. A step you added can be removed again. It leaves the audit recipe. The original recipe is not touched.
+7. The export is the audit recipe: the original steps plus the audit steps that are still in it.
+8. The original plot stays beside the audited plot, so you can see what the audit changed.
 
 ## Why this matters for publication
 
@@ -20,63 +43,95 @@ Every removal is named, dated, and justified. You take responsibility for the de
 
 ## How to author audit decisions
 
-In **T3 ("My adjustments")** mode, the left sidebar is your only authoring surface:
+There is **one way** to create an audit step, one step at a time (no staged list, no separate Apply button): **show** the table or the plot, **stage** the step, **Try** it, write the **reason**, then press **Confirm and add** at each place you have looked at.
 
-- The **filter builder** (Apply button labelled "➜ Audit (N)" in orange) — turn the rows you've staged into audit nodes.
-- The **column selector above the data preview** ("➜ Audit drops (N)" button) — turn deselected columns into `drop_column` audit nodes.
+1. **Show an item.** In Audit mode choose a place in **Path of the data** and press **Show** (nothing else changes when you only choose). A table shows its table; a plot shows its Result data (T3). The condition is built on the table you see.
+2. **Stage the step.**
+   - A **condition**: in the **Filters** panel build a row (column, operator, value) and press "+ Add".
+   - A **column drop**: with the Result data (T3) of a plot shown, deselect the columns to drop in the column chooser above the data preview.
+3. **Try it.** In the bar above the table, choose the kind of step ("Condition on rows" or "Drop columns") and press **Try**. Nothing is applied, saved or exported yet.
+4. **Reason, then add at each place.** Write the **reason** (required, once for the whole decision). At each place you have looked at, press **Confirm and add**: this records **User verified** with the time and your initials (advice only) and writes the step at that place.
 
-The right sidebar is the **audit panel**: it shows the audit decisions for the *currently active plot*. Every decision lives there with its reason text-box. Until you fill in a reason, the bottom **Apply** button stays locked. Once you Apply, the decisions move from "pending" to "committed" and the change is reflected in the data.
+The right sidebar is the **audit panel**: it lists the steps you have **added** for the item shown (the plot shown, or the table shown and the tables above it), each with the place it was written at, whether the place was marked "User verified", its reason and a 🗑 bin. A step is never added without a reason: the button stays disabled and says why.
 
-To remove an audit decision, click the 🗑 next to it. The data immediately reappears (audit nodes only ever *remove* data; deleting a node is the only "undo").
+To remove an added step, click the 🗑 next to it. It is removed **at that place only**: the other places where the same decision was written keep it until you remove it there too (the notice says which). The session is saved without it, the removal is marked in the audit log (it asks no reason), and the data reappears (audit steps only ever *remove* data; removing a step is the only "undo"). The panel shows one section for each tier of the item shown (Tier 1, Tier 2, and Tier 3 for a plot): the recipe's own steps of that tier, and your audit steps written at it in another colour.
 
-## Per-plot vs. all-plots: the propagation choice
+## Where the step is written: the places
 
-Most adjustments only make sense on one plot. If you filter "value > 90" on a similarity plot, that doesn't apply to your QC plot — they have different data. So by default, every audit decision is **per-plot only**. Switching plots in T3 mode shows you a different audit panel.
+The scope of a step is the **place** (a table at its tier 1 or tier 2, or the Result data (T3) of a plot) that you choose in **Path of the data**, never a choice of plots. There is no "this plot only / all plots / all plots except" question any more. What the step reaches is shown to you, not chosen: every table and plot built from the place is built again from it (for example a step at the table *ResFinder* reaches the plots built from ResFinder), and the panel of the trial says so with a count and a list. A step wanted in several plots separately: choose the Result data (T3) of each of those plots as places and Try once, then add it at each place, one at a time. A step tried at several places is **one decision with one reason**, written one place at a time; each card has its own 🗑 and removes the step at its place only.
 
-**But sometimes a decision should propagate.** A clear example: if sample `S2` has poor sequencing quality, you'll want to remove it from every plot — except possibly the QC contamination plot, which is precisely where you'd point a reviewer to *show* that S2 was bad.
+### Trying a step before you add it
 
-When you author an audit decision that's eligible for propagation, SPARMVET shows you a small dialog with three choices:
+In Audit mode a bar called **Create an audit step** sits above the data preview. Its first line says which item is shown (and, when you chose other places, how many, with their names when you hover). Under it a switch says which kind of step you are making, one at a time: **Condition on rows** (the condition you built in the **Filters** panel on the left with "+ Add", written out in words in the bar) or **Drop columns** (the columns you deselected in the column chooser, named in the bar). The one button **Try** is off, with a short sentence that says why, until the step can be tried. It works on the item shown, also when a **table** is shown, and not only on the Result data (T3) of a plot (a drop only on the Result data of a plot). The answer opens under the button (you can fold it to see the table). Try tells you what the step would do and changes nothing: it is **not applied, not saved and not exported**.
 
-- **This plot only** — the default, fastest path. Applies just to the plot you're currently looking at.
-- **All plots** — the decision is copied into every plot's audit panel. New plots added to your manifest later will *not* automatically inherit this decision; you'd need to re-propagate.
-- **All plots except…** — pick which plots to skip. This is the "remove S2 everywhere except the QC contamination plot" case.
+- **Where it is tried.** At the place shown. If you chose other places in **Path of the data**, the place shown must be one of them (otherwise the app says "First clicked shown, N other places not shown. Select individually to show. Nothing was tried.", and tries nothing), and the step is then tried at **all** the places you chose. If the condition does not fit one of them (the column is not there, or has another type), the app names that place and tries nothing.
+- **What you see.** A small panel under the Filters buttons says, for each place, how many rows the step removes **there** ("removes no row" is said plainly: it may mean you chose the wrong place), and what is built from those places (a count and a list, each marked "table changed" or "no row changed"; this is information, not something to tick). Press **Show** beside a place or a reached item to look at it with the step tried. While the app counts, a line says so.
+- **The three states, always in words.** "Original Recipe", "Audited: Steps applied to Recipe" and "TRIAL: Nothing applied, saved, nor exported." (the words of `audit_place_view.py:74-76`; they are provisional) The table, the title, the badge, the band above the table and the figure all say which one you are looking at. An item the step does not change says "The step you are trying does not change this."
+- **Compare beside a trial.** With Compare on, the left pane is "Before this step" (your applied steps as they are now), the right pane is the trial, and a switch lets you show the original on the left instead.
+- **When a trial ends.** Press **Discard**, or it ends by itself, with one plain notice, when you change the condition, change the places chosen, leave Audit mode, open another recipe, restore a session, or add or remove a step.
 
-Linked deletion: if you've propagated to multiple plots and later click 🗑 on the node in *any* of those plots, the node is removed from *all* of them. The audit pipeline thinks of a propagated node as one decision applied many places, not many independent decisions.
+### Adding the step you tried: "Confirm and add", one place at a time
 
-### Propagation preview — read it before you confirm
+The flow reads from left to right: build the step and press **Try** on the left, check the places in the centre, give the reason and add on the right. At the top of the audit panel on the right you find the entry of the step: a **counter** ("Step 'identity < 90': written at 0 of 3 places. Still pending: ... Nothing is written at a pending place."), the **Reason** (required, **one reason for the whole decision**, written once and saved as the comment of the step at each place), your **initials** (typed once, kept for the session, not checked: the app has no user identity) and, for each place, a button **Confirm and add**.
 
-Before you click *Add to audit pipeline*, the modal shows a per-plot preview of where the filter will actually land:
+- **One act per place.** Look at the table at a place (use **Show**), then press **Confirm and add** there: it records "User verified" with the time and your initials and writes the step at **that place only**. The other places stay pending and unchanged. The button stays disabled, with one line that says why, until there is a reason.
+- **The rest is tried again.** After each add the effect at the places still pending is computed again on the new state (the first place is audited now), and a notice says so. The reason is then locked: the same at every place. When the last place is written the trial ends and the condition you built is cleared.
+- **Leaving with places pending.** If you press **Discard** when some places are written and others are not, the app asks once: "2 places have no step. Leave them out?". Any other end of the trial names the places that have no step. A decision written at only some places is flagged in the audit panel and in the export, because the tables and figures built from the places without the step keep the rows it removes elsewhere.
+- **If something goes wrong,** nothing is applied: the notice says so and you try the step again.
+- **The audit log and the export.** Each add and each removal is a record of the **audit log** of the session (who, when, why, the place, the rows before and after, and the ids of the removed rows, all of them). The export holds the log (`audit_log.jsonl` and its readable view `audit_log.md`), and for each decision the places written and not written (`audit_steps.yaml`, `decisions`, the README and the report).
+- **Remove a step** with the bin on its card, as always; it is removed at that place only, the session is saved without it, so a Restore does not bring it back.
+- **A change of the condition or of the places** ends the trial. The reason you typed is kept as a draft until the decision is complete.
 
-> 📍 **Propagation preview:** ✅ 5 apply  •  ⚠️ 2 skip (col missing)
->
-> ▶ Show details
->   ⚠️ *Plasmid Prevalence by Country* — column not in plot data; will be SKIPPED
->   ⚠️ *Phenotype Genome Length* — column not in plot data; will be SKIPPED
->
-> 👉 Apply filters one at a time and verify each plot before stacking. A skipped plot is **NOT filtered** — it shows the unfiltered data.
+### Dropping columns
 
-**Three states per target plot:**
+With the Result data (T3) of a plot shown, deselect the columns to drop in the column chooser, then in the bar above the table choose **Drop columns** (the bar names the columns) and press **Try**. The panel of the trial says, for each place, "the step drops N columns of M here" (a drop changes the columns, not the rows, and the panel says so), then the reason and **Confirm and add** at each place work as for a condition. A column that a later join of your recipe still reads as a key is refused at its place with the join named; nothing is tried.
 
-- ✅ **column present** → the filter will apply
-- ⚠️ **column absent** → the filter is silently skipped on that plot (the plot shows unfiltered data; verify it's what you want)
-- ❓ **dataset unknown** → SPARMVET couldn't resolve that plot's data; verify by hand after applying
+### Choosing the place on the "Path of the data"
 
-**Why "apply one at a time"?** When you author multiple filters and propagate them in batch, every skipped plot becomes a question: *did the user mean to skip it, or did they not realise their filter wouldn't take effect there?* By applying one filter, switching tabs, and verifying the effect before authoring the next, you build an honest, defensible audit trail.
+In Audit mode, below the strip at the top of HOME, the panel **Path of the data** (open when you enter Audit mode) shows the tables and the plots of the recipe as a list and as a map of dots, with arrows from a table to what is built from it. Hover or focus a table to read what it is and what is built from it; click it (or press Enter) to choose it as the place of your step. Choose one place for each independent graph, or press **All original tables of this group**. What is built from the chosen place is marked. **Choosing only stages the place**: nothing on screen changes. The chosen places are listed under the bar ("Chosen places"), each with a button **Show**, and **Show selection** shows the first place you clicked. The place shown is marked with the word "shown", and a band above the data preview says what you are looking at: the table or the Result data (T3), original or audited, and how many other places are chosen and not shown. The data preview, its title, the column chooser and the filter form of the Filters panel all follow the place shown. A condition you are building in the Filters panel belongs to the table shown: it is kept when you show the same table again, and removed (with a notice) when you show another table. The places you chose are the places your step is **tried** at: build the condition on the table shown (the place shown must be one of the places chosen, else the app says so and tries nothing), press **Try**, and the step is tried at all of them. The switch **Around my selection** hides everything that is neither upstream nor downstream of your choice. A table that no plot reads is a place too: show it, build the filter in the Filters panel on its table, and add it the same way; the table changes and no figure does, and the audited table is in the export made in Audit mode.
 
-### One-at-a-time review workflow
+- You choose **one place on a path**. A table and a table built from it cannot both be chosen in one step, and neither can a table and the plot built from it; the app says which two. The first tables of several *original* tables may be chosen together. Two separate steps at different places are fine: they are applied tier by tier (tier 1, then tier 2, then tier 3), and inside a tier in the order you added them.
+- A place where the column of your step is not there (or has another type) stops the trial and is named.
+- A drop of a column that a later join reads as a key is refused at its place, with the join named.
 
-This is the recommended sequence for building a clean audit trail:
+#### What the dots and squares mean
 
-1. **Stage one filter** in the Filters accordion. Don't stage others yet.
-2. **Click "➜ Audit (1)"**. The propagation modal opens.
-3. **Read the preview**. Check which plots show ✅, which show ⚠️ (column absent). If a plot you expected to be affected shows ⚠️, that means the column name differs in that plot's dataset — fix the source data or author the filter separately for that plot with the correct column name.
-4. **Choose scope** — "This plot only", "All plots", or "All plots except…". When in doubt, start with "This plot only" and expand scope once you've confirmed the effect.
-5. **Fill in the reason** in the right sidebar audit panel (see [Writing good reasons](#writing-good-reasons) below). The Apply button stays locked until a reason is entered.
-6. **Click Apply**. The node commits. Verify the data preview and the plot on the current plot sub-tab.
-7. **Switch to every other affected plot** (check the tabs that showed ✅ in the preview). Confirm the filter took effect as expected.
-8. **Only then** return to the Filters accordion and stage the next filter.
+The map and the list show the same items. Each meaning is said once, in the legend above the list (the wording on screen may change):
 
-Stacking multiple uncommitted nodes before verifying any of them is the most common way to end up with an audit trail that's technically complete but analytically opaque.
+- **The grey tag after a joined table** (for example `= FastP + meta + ResFinder + ... + APEC (full)`) lists the tables it is made of, in the order the recipe joins them. A kind in brackets, such as `(full)`, marks a join the app does not follow (anti, right, full, cross, as-of, a join on conditions, or a self-join): the app does not follow this join. Left, inner and semi joins have no mark (a key that appears more than once on the right can still add rows, and the app does not count that). Hover or choose the table to read the numbered steps, with the kind and the keys of each join. If the app cannot read the join steps of a table, it shows only the set of tables and says that the order and the kinds are not shown.
+- **Square**: a table (a source file, T1, T2 or the Result data T3). **Circle**: a figure (the picture of a plot).
+- **Grey**: can be viewed, cannot be edited (a source file, a figure, a tier 2 that no plot reads).
+- **Teal**: an editable place. You can choose it, and the lineage can be followed from it.
+- **Red**: the lineage cannot be followed yet, because the table has a join kind the app does not follow yet. You can still write a row condition there. A drop of a column that the join may need is refused.
+- **Black**: your current selection.
+- **Yellow**: built from your selection (the items that depend on it).
+- **\***: the item holds an audit step.
+
+Hovering or focusing an item shows what it is and what is built from it. Hovering does not change any colour.
+
+#### Built from
+
+"Built from" means that the item is computed from the place you chose. If you change the place, the items built from it are built again. A change at a table can change several plots, and a plot built from several tables can be changed by more than one place. The panel of the trial lists the tables and plots that a step reaches, with a count.
+
+#### What cannot be chosen, and why
+
+- A **source file** is read-only: it is shown with "Show", but no step is written at it.
+- A **figure** is a picture: it is not a place. Choose the Result data (T3) of the plot instead.
+- A **tier 2 table that no plot reads** is shown, but it is not a place where a step can be written.
+- The **metadata table** is not a place for an audit step (the recipe maker can tidy it in the recipe itself).
+- **Two places on one path** cannot be chosen together (a table and a table or plot built from it). The app says which two.
+
+A typical case: the app adds a line "missing in original table" for a sample that has no ResFinder result (its marker column `ResFinder_not_in_original_data` is true). To leave these lines out of every analysis built from ResFinder, filter on the marker at the **tier 1 of ResFinder**, with your reason. The plots that read those lines lose them; a plot that does not read them keeps its table and says so in its badge; a plot built from other tables is not touched.
+
+The audit card says where the step is written. **Compare** shows the original plot beside the audited one. In Audit mode the table you show (a table at T1 or T2, or the Result data (T3) of a plot) is the **audited** table where an audit step changes it: the badge says "Viewing: T1, audited". A table that no step changes shows the original, and the badge says "Viewing: T1, original" with "no audit step changes this table". **Source** (the file as read) is a choice of Exploration, and in Exploration mode every view shows the original. The 🗑 of the card removes the step and every table and plot is built again without it. In the export, the data file of each plot built from the table is the audited table, `audit_steps.yaml` lists the step with its place (`steps_by_place`), the README and the report say where it is written and why, and the reproducibility recipe holds it as a plain step at the end of that tier (for a step at a plot: in the plot's own tier-3 steps).
+
+### The table files of an export made in Audit mode
+
+When you export while you are in **Audit** mode, every table that an audit step changes (the table of the place and every table built from it) comes **twice** in the bundle: the original, `T1_data.tsv`, and the audited one beside it, `T1_data_audited.tsv` (and `T2_data_audited.tsv` for a tier 2). The original is unchanged. A table that no step changes has only its original, and a step written at a plot changes no table, only that plot's `T3_data_<plot>.tsv`. The README and the report tell, for each table, which file is which and which steps made the difference. When you export in **Exploration** mode the table files are the originals only, whatever audit steps exist (the plots and the plot's T3 file are always audited); the README says so.
+
+### The audit recipe of an export made in Audit mode
+
+An export made in **Audit** mode also holds the **audit recipe**, in the folder `audit_recipe/`, as `<recipe id>_audit.yaml`. It is a copy of your session's recipe (the copy of the template the session works on, one file) with every audit step written at its place (the end of the tier you wrote it at), each step with its reason, its audit id and its day in its own comment, so no step is hidden. It is a recipe like any other: put the file in the recipes folder with the data it reads (its data references are the original's, the data files are not copied) and the app opens it and runs it on its own, with no session. Running it gives the audited tables at every tier and the audited Result data (T3) of every plot of that export. The README and the report say where it is.
 
 ### Writing good reasons {#writing-good-reasons}
 
@@ -93,29 +148,27 @@ The reason field is the only free-text part of the audit trail. It's what a revi
 
 - `Bad sample.` — what made it bad? by whose judgement? when?
 - `Not relevant.` — to what? on what grounds?
-- `Test.` — don't commit test nodes; use "Reset filters" instead.
+- `Test.` — don't commit test nodes; use the **Reset** button of the Filters panel instead, or **Discard** the trial.
 
 The reason isn't just for others — it's for you in six months when you're responding to reviewer comments. A reason that would satisfy a reviewer is the right bar to aim for.
 
 ## Primary keys — extra care needed
 
-A **primary key** is a column that links your tables together. In a typical SPARMVET project the primary key is `sample_id`; in long-format AMR data, gene identifiers can also serve as join keys. SPARMVET detects primary keys automatically from your manifest's join recipes.
+A **primary key** is a column that links your tables together. In a typical SPARMVET project the primary key is `sample_id`; in long-format AMR data, gene identifiers can also serve as join keys. SPARMVET detects primary keys automatically from your data analysis recipe's join steps.
 
 When you target a primary key with an audit decision, SPARMVET applies extra rules:
 
-### Dropping a primary-key column is **blocked**
+### Dropping a primary-key column is **blocked where a later join still uses it**
 
-You can't add a `drop_column` node for `sample_id` (or any other join key). The link between your tables would break. If you click "➜ Audit drops" with a primary key in the deselected list, you'll see:
+You can't add a `drop_column` node for a join key (for example `sample_id`) when a later join of your recipe still uses that column: the link between your tables would break. The refusal is given for that place only. Where no later join uses the column, for example a drop in a plot's own steps, the drop is allowed. Steps written in the recipe itself are never refused. If you press **Try** with such a primary key among the deselected columns, the message names the join that needs the column and says to use a row filter instead; nothing is tried.
 
-> Column `sample_id` is a join key — cannot be dropped. Use a row filter or row exclusion instead.
-
-If your need is to *anonymize* the IDs in the published report (e.g. the journal asks you not to expose internal sample IDs), that is a different problem and currently outside SPARMVET's scope. For now, the report shows whatever IDs your manifest uses; consider relabelling samples *before* assembly if anonymization is a hard requirement.
+If your need is to *anonymize* the IDs in the published report (e.g. the journal asks you not to expose internal sample IDs), that is a different problem and currently outside SPARMVET's scope. For now, the report shows whatever IDs your data analysis recipe uses; consider relabelling samples *before* assembly if anonymization is a hard requirement.
 
 ### Filtering rows on a primary key is **allowed** (with a warning)
 
 You *can* filter on a primary-key column — for example `sample_id == "S2"` to keep only that sample. SPARMVET keeps the node as a regular `filter_row` and **does not silently convert it** to an exclusion. The semantics are: the operator does exactly what it says (`eq` keeps the matched value; `ne`/`not_in` excludes it).
 
-A ⚠️ **Primary key** banner is added to the node automatically, both in the modal and in the right-sidebar audit panel, to remind you that this decision changes which samples flow into joined plots downstream.
+A ⚠️ **Primary key** banner is added to the node automatically, on the card of the step in the right-sidebar audit panel, to remind you that this decision changes which samples flow into joined plots downstream.
 
 If your intent is *exclusion* ("remove S2 from everything"), use `ne` or `not_in` directly — the audit will then read as "rows removed where `sample_id == S2`" which is exactly the right framing for a methods section.
 
@@ -148,23 +201,34 @@ To make the rules concrete, these are the cases the design accommodates:
 
 **Case A — Bad sample, but keep it on the plot that justifies the removal.**
 Sample `S2` had poor quality. You want it gone from your analytical figures, *but* you want the QC contamination plot to still show S2's high contamination bar so your report can point to that plot as evidence.
-→ Author the exclusion → propagate to **All plots except…** → select the QC plot in the multiselect.
+→ Choose the place that feeds your analytical plots (a table they are built from, or the Result data (T3) of each of those plots) and not the place that feeds the QC plot; build the exclusion (`sample_id` not in S2) on the table shown, Try, reason, Add. The QC plot reads other places and keeps S2.
 
 **Case B — Wrong sample, remove everywhere.**
 You discover S2 was mis-labelled or contaminated upstream. It shouldn't be in any plot.
-→ Author the exclusion → propagate to **All plots**.
+→ Choose the first place the data of all the plots comes from (the table every plot is built from, or the first place of each original table), then Try and Add: every table and plot built from the place is built again without S2.
 
 **Case C — Long-format value filter (not a sample-ID exclusion).**
 Your long-format table has rows like `(sample, gene, similarity)`. You want similarity ≥ 90.
-→ Build the filter on the `similarity` column, not on `sample`. Per-plot scope is fine. No primary-key warning fires (similarity isn't a join key). If S2 ends up with no rows, the audit correctly says "filtered to similarity ≥ 90" rather than "excluded S2".
+→ Build the filter on the `similarity` column, not on `sample`; write it at the Result data (T3) of that plot. No primary-key warning fires (similarity isn't a join key). If S2 ends up with no rows, the audit correctly says "filtered to similarity ≥ 90" rather than "excluded S2".
 
 ## Saving and restoring your work
 
-Every time you click **Apply**, your committed audit decisions are saved to a **T3 ghost** file alongside the assembly results. If you close SPARMVET and come back later with the same manifest and the same data files, the ghost is restored automatically — your audit decisions reappear in their per-plot panels exactly as you left them.
+Each session belongs to one recipe (its content) and one set of main data. Every time you add a step or remove one, the session is saved. A trial and a condition you are still building are never saved.
 
-If your data files have changed since the last session, SPARMVET notices and warns you: the assembly is rebuilt, but the audit decisions persist (a row filter on `sample_id == S2` keeps applying as long as `sample_id` exists in the new data; the audit pipeline doesn't care that the assembly was redone).
+Nothing is restored or loaded by itself. When you choose a template, the app lists its sessions ("Sessions of this template") and loads nothing: press **Continue this session** to carry on with one, or **Start a new session with data I choose** to begin with your own data. A template that comes with example data then asks "Replace it or continue"; a template without example data (for example the cgMLST pair template) shows its tables as waiting until you upload the files in **Data Import**. You can also open the **Session Management** panel in the left sidebar and press **Restore** on a session.
 
-If you restructure your manifest — rename a plot, remove a plot — any audit nodes that target the missing plot become **orphaned**. SPARMVET tells you about them at restore time and lists them in an "Orphaned" section so you can re-target or delete them. They never apply silently; you always make a deliberate choice.
+The panel has these actions (the words are as built):
+
+- **Restore**: loads the newest save of the session. It is refused, and nothing is applied, when the session was made on other main data (the app names each table that differs, with its file name and date) or belongs to another recipe. A different metadata file is not a refusal: the app restores and gives a notice.
+- **Export Active Session (.zip)**: downloads the session folder (its register and its saves, no data) for archiving or sharing.
+- **Import a .zip session**: loads a session exported by another person or another machine. If the app already has a session for the same recipe content and the same data, the import is refused and the app names the stored session: use it, or delete it and import again. You are asked to choose Replace, Keep both or Cancel only when the same session key comes with different data.
+- **Delete Session** and **Delete All Sessions**: both ask for confirmation first. They remove the session and its saves. The copies of data you uploaded that only this session used are removed too, and the dialog names them with their size.
+
+If the template file has changed since the session was made, the app tells you before it builds anything from the changed file. **Keep my copy** goes on with the old session on its own copy of the template; **Start a new session on the new template** begins a new session on data you choose, with no audit steps. The old session is not deleted: it stays in the list and you can continue it later. A changed template on the same data is always a new session.
+
+If your data files have changed since the last session, SPARMVET notices and warns you. The audit steps are NOT carried to the new data: they stay with the session made on the old data. When you open the recipe on the new data, the steps of the old session are set aside (they come back only for the same data), and a session made on other data cannot be restored (the app says why). A step is never applied to data it was not written for.
+
+A session file saved by an older version of the app is refused with a plain line and is not converted: delete it from the session panel and start again. A restored step whose place the recipe no longer has is refused by the audit copy and the plot or table it would reach says why; it is never applied silently, and you remove it with its bin.
 
 ## The bottom line
 
@@ -190,12 +254,16 @@ The filter builder in the left sidebar adapts its widgets to the column type:
 | `le`     | `≤`    | numeric input         | `col <= value`                         |
 | `between`| `↔`    | two numeric inputs (min, max) + inclusivity radio | `col.is_between(lo, hi, closed=...)` |
 
-The **`between`** operator has an inclusivity toggle:
+The **`between`** operator says which ends of the range are included, with four choices:
 
-- `≤ inclusive` (default) → `closed='both'` → audit shows `col ∈ [lo, hi]`
-- `< exclusive`           → `closed='none'` → audit shows `col ∈ (lo, hi)`
+- both ends included (default) → `closed='both'` → audit shows `col ∈ [lo, hi]`
+- min included, max not → `closed='left'` → `col ∈ [lo, hi)`
+- max included, min not → `closed='right'` → `col ∈ (lo, hi]`
+- neither end included → `closed='none'` → `col ∈ (lo, hi)`
 
-If the user enters `lo > hi`, SPARMVET auto-swaps them rather than producing an empty filter.
+The choice is carried to the audit step, the export and the report ("between 90 and 99, the lower end included, the upper end not"). If the user enters `lo > hi`, SPARMVET auto-swaps them rather than producing an empty filter.
+
+**The value has the type of its column.** The panel shows what the column holds ("year holds whole numbers (Int64)") and keeps the real value: a number for a number column, true or false for a true/false column, text for text. The list of values comes from the whole column, not from its first rows. A number column that the plot uses as a discrete axis offers the list operators (`∈`, `∉`, `=`, `≠`, a list is picked) and also the comparisons (`>`, `≥`, `<`, `≤`, `↔`), which use number boxes, so that "> 1998 and < 2003" can be written. A step saved before the real value was kept holds the value as text; it is read from the type the step carries when it is shown and exported, and a value that cannot be read is reported, never guessed.
 
 ### Categorical / discrete columns
 
@@ -206,7 +274,7 @@ If the user enters `lo > hi`, SPARMVET auto-swaps them rather than producing an 
 | `eq`      | `=`    | selectize multi-pick    | (auto-promoted to `in` when multiple values selected) |
 | `ne`      | `≠`    | selectize multi-pick    | (auto-promoted to `not_in` when multiple values selected) |
 
-Set-membership comparisons cast both sides to string, so a numeric column declared `discrete` (via `scale_x_discrete` in the manifest) still works with the selectize picker.
+Set-membership comparisons cast both sides to string, so a numeric column declared `discrete` (via `scale_x_discrete` in the data analysis recipe) still works with the selectize picker.
 
 ### Auto-promotion rules
 

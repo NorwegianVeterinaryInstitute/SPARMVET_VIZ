@@ -1,23 +1,108 @@
+# @deps
+# provides: class:ConfigManager, func:_normalise_yaml_boolean_keys
+# consumes: utils.deployment_error
+# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py, app/handlers/blueprint_handlers.py
+# doc: .claude/knowledge/architecture_decisions.md#ADR-041, ADR-078, .claude/rules/rules_data_analysis_recipe_structure.md#7
+# @end_deps
+
 import yaml
 import os
 from pathlib import Path
 
-# @deps
-# provides: class:ConfigManager
-# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py, app/handlers/blueprint_handlers.py
-# @end_deps
+from utils.deployment_error import DeploymentError, exit_if_errors
+from utils.legacy_keys import renamed_data_analysis_recipe_file_key_errors
+
+_REF = "ADR-041 + .claude/rules/rules_data_analysis_recipe_structure.md"
+
+
+def _normalise_yaml_boolean_keys(config, data_analysis_recipe_path: str) -> None:
+    """Recursively convert boolean True dict keys to the string 'on'.
+
+    Unquoted 'on:' in YAML is parsed as Python True by SafeLoader (YAML boolean
+    trap — rules_data_analysis_recipe_structure.md §7). This post-load walk catches the mistake,
+    converts the key in place, and warns the data analysis recipe author. The DataAssembler has a
+    step.get(True) fallback, but correcting the loaded dict here means every downstream
+    consumer (assembler, navigator, join_designer) sees a structurally correct config
+    without needing their own guards.
+    """
+    if isinstance(config, dict):
+        if True in config:
+            print(
+                f"  [ConfigManager] WARNING: Unquoted 'on:' key found in data analysis recipe "
+                f"(YAML boolean trap — always quote as '\"on\":'). "
+                f"Auto-corrected for this load; fix the YAML source. "
+                f"See rules_data_analysis_recipe_structure.md §7. ({data_analysis_recipe_path})"
+            )
+            config["on"] = config.pop(True)
+        for v in list(config.values()):
+            _normalise_yaml_boolean_keys(v, data_analysis_recipe_path)
+    elif isinstance(config, list):
+        for item in config:
+            _normalise_yaml_boolean_keys(item, data_analysis_recipe_path)
+
+
+def project_root_of(yaml_path) -> str:
+    """The folder an `!include` may not leave: the nearest ancestor of the recipe with a pyproject.toml, else the recipe's folder."""
+    folder = os.path.dirname(os.path.realpath(str(yaml_path)))
+    probe = folder
+    while True:
+        if os.path.isfile(os.path.join(probe, "pyproject.toml")):
+            return probe
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            return folder
+        probe = parent
 
 
 class ConfigManager:
-    def __init__(self, yaml_path):
-        # Define a custom constructor for !include tags
+    def __init__(self, yaml_path, include_root=None):
+        yaml_path = str(yaml_path)
+        # An `!include` may reach anything inside this folder and nothing outside it (check T11): a recipe from
+        # outside must not read any file the user can read.
+        include_root = os.path.realpath(str(include_root)) if include_root else project_root_of(yaml_path)
+        _include_errors: list[DeploymentError] = []
+        # Every file read to build raw_config: the entry file first, then each !include
+        # target in the order it was read. The cache chain (ADR-089) hashes this file set
+        # and checks it by size and modification time to detect a data analysis recipe changed on disk.
+        self.loaded_files: list[str] = [yaml_path]
+
         def include_constructor(loader, node):
-            # Resolve the path relative to the current file
             included_file = loader.construct_scalar(node)
             filename = os.path.join(os.path.dirname(yaml_path), included_file)
 
-            with open(filename, 'r') as f:
-                content = yaml.load(f, Loader=yaml.SafeLoader)
+            resolved = os.path.realpath(filename)
+            if os.path.isabs(included_file) or not (resolved == include_root or resolved.startswith(include_root + os.sep)):
+                _include_errors.append(DeploymentError(
+                    component="ConfigManager",
+                    problem=(f"!include target is {'an absolute path' if os.path.isabs(included_file) else 'outside the project'}: "
+                             f"'{included_file}'"),
+                    location=f"{yaml_path} — !include {included_file}",
+                    fix=(f"Put the fragment inside the project ('{include_root}') and write its path relative to the recipe "
+                         f"(check T11)."),
+                    who="developer",
+                    reference=_REF,
+                ))
+                return {}
+
+            try:
+                with open(filename, 'r') as f:
+                    content = yaml.load(f, Loader=yaml.SafeLoader)
+                if filename not in self.loaded_files:
+                    self.loaded_files.append(filename)
+            except FileNotFoundError:
+                _include_errors.append(DeploymentError(
+                    component="ConfigManager",
+                    problem=f"!include target not found: '{included_file}'",
+                    location=f"{yaml_path} — !include {included_file}",
+                    fix=(
+                        f"Create the missing file at '{filename}' or correct the "
+                        f"!include path. Verify the basename mirroring directory "
+                        f"exists (rules_data_analysis_recipe_structure.md §1)."
+                    ),
+                    who="developer",
+                    reference=_REF,
+                ))
+                return {}
 
             # Defensive Unnesting (ADR-014 Resilience):
             # Fragment files may be authored with a top-level wrapper key so they
@@ -28,11 +113,14 @@ class ConfigManager:
             #   where amr_data.yaml starts with  input_fields: {...}
             #   Without unnesting → data_schemas.amr_data.input_fields.input_fields: {...}  ← wrong
             #   With unnesting    → data_schemas.amr_data.input_fields: {...}               ← correct
-            # This is WHY manifests work even when fragment files have wrapper keys.
-            # The ingestor, MetadataValidator, and DataWrangler all rely on this
+            # This is WHY data analysis recipes work even when fragment files have wrapper keys.
+            # The ingestor and DataWrangler both rely on this
             # behaviour — do NOT remove it without updating those layers.
-            redundant_keys = {"input_fields", "output_fields",
-                              "wrangling", "source", "recipe", "spec"}
+            # `wrangling` and `spec` are not keys of a recipe any more (D-0250, D-0237): a fragment under them is no longer unwrapped.
+            # `steps` is not in the list: a tier file `steps: [...]` included under `tier1` holds the content of the tier (D-0250).
+            # `output_fields` is not a key of a recipe any more (the checker refuses it, FD01): a file that holds only that key is
+            # no longer unwrapped, so the wrapper stays where it is and is refused instead of being read as if it were right.
+            redundant_keys = {"input_fields", "source"}
             if isinstance(content, dict) and len(content) == 1:
                 key = list(content.keys())[0]
                 if key in redundant_keys:
@@ -43,24 +131,127 @@ class ConfigManager:
 
         yaml.SafeLoader.add_constructor('!include', include_constructor)
 
-        with open(yaml_path, 'r') as f:
-            self.raw_config = yaml.load(f, Loader=yaml.SafeLoader)
+        # Stage 1: file existence + YAML parse
+        try:
+            with open(yaml_path, 'r') as f:
+                self.raw_config = yaml.load(f, Loader=yaml.SafeLoader)
+        except FileNotFoundError:
+            exit_if_errors([DeploymentError(
+                component="ConfigManager",
+                problem=f"Data analysis recipe file not found: '{yaml_path}'",
+                location=yaml_path,
+                fix=(
+                    "Verify the data analysis recipe path set in the deployment "
+                    "('default_data_analysis_recipe' key) or the data analysis recipe selector dropdown."
+                ),
+                who="operator",
+                reference=_REF,
+            )])
+            self.raw_config = {}  # unreachable
+        except yaml.YAMLError as exc:
+            exit_if_errors([DeploymentError(
+                component="ConfigManager",
+                problem=f"Malformed YAML in data analysis recipe: {exc}",
+                location=yaml_path,
+                fix=(
+                    "Open the data analysis recipe in a YAML linter and fix the syntax error. "
+                    "Common causes: unquoted 'on:' key (YAML boolean trap — use 'on':), "
+                    "bad indentation, or a missing !include closing."
+                ),
+                who="developer",
+                reference=_REF,
+            )])
+            self.raw_config = {}  # unreachable
 
-        # ADR-003/029b: Flatten analysis_groups into top-level 'plots' for VizFactory
-        self.raw_config['plots'] = self.raw_config.get('plots', {})
+        # Normalise YAML boolean trap: unquoted 'on:' → Python True key → string 'on' key.
+        # Runs after !include constructors have already merged all fragments into raw_config,
+        # so one pass covers both the main file and every included fragment.
+        _normalise_yaml_boolean_keys(self.raw_config, yaml_path)
+
+        # Stage 2: !include failures collected during parsing
+        exit_if_errors(_include_errors)
+
+        # Stage 3: structural validation
+        struct_errors: list[DeploymentError] = []
+        struct_errors.extend(renamed_data_analysis_recipe_file_key_errors(self.raw_config, str(yaml_path)))
+
+        # LEGACY-FLAT-PLOTS-1: root-level plots: key is removed (Phase 21-B, ADR-083)
+        if self.raw_config.get('plots'):
+            struct_errors.append(DeploymentError(
+                component="ConfigManager",
+                problem="Root-level 'plots:' key is not a valid authoring format.",
+                location=f"plots: key in {yaml_path}",
+                fix=(
+                    "The flat 'plots:' root key was removed in Phase 21-B (LEGACY-FLAT-PLOTS-1). "
+                    "Declare all plots inside 'analysis_groups:'. "
+                    "See rules_data_analysis_recipe_structure.md §8."
+                ),
+                who="developer",
+                reference=_REF,
+            ))
+
+        if not self.raw_config.get("analysis_groups"):
+            struct_errors.append(DeploymentError(
+                component="ConfigManager",
+                problem="Data analysis recipe is missing the required 'analysis_groups:' block.",
+                location=f"analysis_groups: key in {yaml_path}",
+                fix=(
+                    "Add an 'analysis_groups:' block with at least one group containing "
+                    "at least one plot. See rules_data_analysis_recipe_structure.md §8 for the "
+                    "required structure."
+                ),
+                who="developer",
+                reference=_REF,
+            ))
+
+        data_schemas = self.raw_config.get("data_schemas", {})
+        if not isinstance(data_schemas, dict):
+            struct_errors.append(DeploymentError(
+                component="ConfigManager",
+                problem=f"'data_schemas:' must be a YAML mapping, got {type(data_schemas).__name__}.",
+                location=f"data_schemas: key in {yaml_path}",
+                fix="Restructure 'data_schemas:' as a YAML mapping of schema_id → schema config.",
+                who="developer",
+                reference=_REF,
+            ))
+        else:
+            for schema_id, schema_cfg in data_schemas.items():
+                if not isinstance(schema_cfg, dict):
+                    struct_errors.append(DeploymentError(
+                        component="ConfigManager",
+                        problem=f"data_schemas.{schema_id} must be a mapping, got {type(schema_cfg).__name__}.",
+                        location=f"data_schemas.{schema_id} in {yaml_path}",
+                        fix=(
+                            f"Ensure 'data_schemas.{schema_id}' is a YAML mapping with at least "
+                            f"a 'source:' block with its 'type:' (local_tsv or local_parquet)."
+                        ),
+                        who="developer",
+                        reference=_REF,
+                    ))
+                elif not schema_cfg.get("source"):
+                    struct_errors.append(DeploymentError(
+                        component="ConfigManager",
+                        problem=f"data_schemas.{schema_id} is missing the required 'source:' block.",
+                        location=f"data_schemas.{schema_id}.source in {yaml_path}",
+                        fix=(
+                            f"Add a 'source:' block with its 'type:' (local_tsv or local_parquet) to 'data_schemas.{schema_id}'; "
+                            f"the data file is named in the example-data file of the template, never in the recipe."
+                        ),
+                        who="developer",
+                        reference=_REF,
+                    ))
+
+        exit_if_errors(struct_errors)
+
+        # Flatten analysis_groups into top-level 'plots' for VizFactory (engine detail only —
+        # root-level plots: in YAML authoring is a ConfigurationError, see check above).
+        self.raw_config['plots'] = {}
         groups = self.raw_config.get('analysis_groups', {})
-        for g_id, g_spec in groups.items():
+        for _g_id, g_spec in groups.items():
             g_plots = g_spec.get('plots', {})
-            for p_id, p_spec in g_plots.items():
-                # Unnest 'spec' if found (Phase 11-D convention)
-                if isinstance(p_spec, dict) and "spec" in p_spec:
-                    p_body = p_spec["spec"].copy()
-                    if "info" in p_spec:
-                        p_body["info"] = p_spec["info"]
-                else:
-                    p_body = p_spec
-
-                self.raw_config['plots'][p_id] = p_body
+            for p_id, p_entry in g_plots.items():
+                # The plot entry holds its content directly (D-0237): the engine's plot config is the entry itself.
+                self.raw_config['plots'][p_id] = p_entry
 
         self.defaults = self.raw_config.get('plot_defaults', {})
 
@@ -76,18 +267,9 @@ class ConfigManager:
         if not plot_entry:
             return None
 
-        # 2. Handle nested spec (Phase 14-D refinement)
-        # If 'spec' is present, we treat it as the base and merge 'info' into it
-        if "spec" in plot_entry:
-            plot_spec = plot_entry["spec"].copy()
-            if "info" in plot_entry:
-                plot_spec["info"] = plot_entry["info"]
-        else:
-            plot_spec = plot_entry
-
-        # 3. Merge logic: start with defaults, update with specific specs
+        # 2. Merge logic: start with defaults, update with the entry (it holds the plot's content directly, D-0237)
         final_config = self.defaults.copy()
-        final_config.update(plot_spec)
+        final_config.update(plot_entry)
 
         return final_config
 

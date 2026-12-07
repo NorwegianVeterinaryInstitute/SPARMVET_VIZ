@@ -1,0 +1,26 @@
+# SPARMVET cgMLST demo, full app and default look (cgmlst_full_default)
+# Description of this deployment: the same app on the same cgMLST recipe, with every user space and the
+# audit on (developer app features) and no branding: the default theme.
+# The app does not read this comment block (D-0479: a deployment has no name key).
+# Default app features: developer
+# Default recipe: cgmlst_hamming (the recipe selector is visible)
+#
+# Start with (from the repository root; needs USER_DIRECTORY/demo_data/ on this machine):
+#   PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/cgmlst_full_default.yaml \
+#     ./.venv/bin/shiny run app/src/main.py --port 8012
+#
+deployment_type: filesystem
+default_app_features: "developer"
+default_data_analysis_recipe: "cgmlst_hamming"
+
+listed_data_analysis_recipes:
+  - cgmlst_hamming
+
+locations:
+  raw_data: "testing/data/"
+  data_analysis_recipes: "testing/recipes/"
+  user_data: "USER_DIRECTORY/"
+  gallery: "assets/gallery_data/"
+
+runtime:
+  python_interpreter: "./.venv/bin/python"

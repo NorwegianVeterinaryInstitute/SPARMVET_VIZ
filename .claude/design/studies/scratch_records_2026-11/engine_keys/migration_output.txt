@@ -1,0 +1,437 @@
+config/data_analysis_recipes/experimental/test_logic.yaml: this is a file of a kind that cannot be known and no recipe in the given paths includes it: not rewritten
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/plots/FastP_reads_boxplot.yaml: this is the content of a plot and no recipe in the given paths includes it: not rewritten
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/Detailed_Summary_assembly_wrangling.yaml: this is a file of a kind that cannot be known and no recipe in the given paths includes it: not rewritten
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ResFinder_Abromics_wrangling.yaml: ResFinder_Abromics_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ResFinder_Abromics_wrangling.yaml: no recipe in the given paths includes this tier fragment: rewritten on its own (--orphan-fragments)
+config/data_analysis_recipes/pipelines/stress_test_master/plots/final_plot.yaml: this is the content of a plot and no recipe in the given paths includes it: not rewritten
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: analysis_groups.MLST_Overview: label -> ui_label
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: data_schemas.MLST: 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: data_schemas.MLST: wrangling: !include 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: additional_datasets_schemas.VirulenceFinder: 1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: additional_datasets_schemas.VirulenceFinder: wrangling: !include 1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: additional_datasets_schemas.APEC_STEC_virulence_genes: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: metadata_schema: wrangling: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: joins.AR1_MLST_Serotype_Virulence: 1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: joins.AR1_MLST_Serotype_Virulence: steps: !include 1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: analysis_groups.MLST_Overview.plots.abromics_st_by_country: spec removed, the content is written in the entry
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: analysis_groups.MLST_Overview.plots.abromics_st_by_source: spec removed, the content is written in the entry
+config/data_analysis_recipes/pipelines/1_Abromics_general_pipeline.yaml: plot_defaults: theme: theme_bw written in recipe 1_Abromics_general_pipeline (plots drawn with the built-in theme_bw until now: abromics_st_by_country, abromics_st_by_source)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Quality Control: label -> ui_label
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Curiosity: label -> ui_label
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results: label -> ui_label
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Cat 🐱: label -> ui_label
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries: label -> ui_label
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Summary: 1_test_data_ST22_dummy/wrangling/Summary_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Summary: wrangling: !include 1_test_data_ST22_dummy/wrangling/Summary_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/Summary_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Summary_quality: wrangling: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Quality_metrics: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Detailed_summary: 1_test_data_ST22_dummy/wrangling/Detailed_summary_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Detailed_summary: wrangling: !include 1_test_data_ST22_dummy/wrangling/Detailed_summary_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/Detailed_summary_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.FastP: 1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.FastP: wrangling: !include 1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Quast: 1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Quast: wrangling: !include 1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Bracken: 1_test_data_ST22_dummy/wrangling/Bracken_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.Bracken: wrangling: !include 1_test_data_ST22_dummy/wrangling/Bracken_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/Bracken_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.ResFinder: 1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml holds 2 tiers: split into 1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml, 1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier2.yaml; 1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml removed (provisional naming)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.ResFinder: wrangling: !include 1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml, tier2: !include 1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier2.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: data_schemas.MLST: wrangling: !include 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: additional_datasets_schemas.VirulenceFinder: wrangling: !include 1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: additional_datasets_schemas.APEC_STEC_virulence_genes: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: metadata_schema: 1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: metadata_schema: wrangling: !include 1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.FastP_with_metadata: 1_test_data_ST22_dummy/wrangling/FastP_Metadata_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.FastP_with_metadata: steps: !include 1_test_data_ST22_dummy/wrangling/FastP_Metadata_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/FastP_Metadata_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.Quast_with_metadata: 1_test_data_ST22_dummy/wrangling/Quast_Metadata_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.Quast_with_metadata: steps: !include 1_test_data_ST22_dummy/wrangling/Quast_Metadata_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/Quast_Metadata_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.Bracken_with_metadata: 1_test_data_ST22_dummy/wrangling/Bracken_Metadata_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.Bracken_with_metadata: steps: !include 1_test_data_ST22_dummy/wrangling/Bracken_Metadata_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/Bracken_Metadata_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.ResFinder_with_metadata: 1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.ResFinder_with_metadata: steps: !include 1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.MLST_with_metadata: 1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling.yaml holds 2 tiers: split into 1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier1.yaml, 1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier2.yaml; 1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling.yaml removed (provisional naming)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.MLST_with_metadata: steps: !include 1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier1.yaml, tier2: !include 1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier2.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QC_Reads_Anchor: 1_test_data_ST22_dummy/wrangling/QC_Reads_Anchor_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QC_Reads_Anchor: steps: !include 1_test_data_ST22_dummy/wrangling/QC_Reads_Anchor_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/QC_Reads_Anchor_wrangling.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.Summary_phenotype_length_fragmentation: 1_test_data_ST22_dummy/assembly/Summary_phenotype_length_fragmentation_assembly.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.Summary_phenotype_length_fragmentation: steps: !include 1_test_data_ST22_dummy/assembly/Summary_phenotype_length_fragmentation_assembly.yaml -> tier1: !include 1_test_data_ST22_dummy/assembly/Summary_phenotype_length_fragmentation_assembly.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.ST22_Anchor: 1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling.yaml holds 2 tiers: split into 1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml, 1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml; 1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling.yaml removed (provisional naming)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.ST22_Anchor: steps: !include 1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml, tier2: !include 1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.AR1_MLST_Serotype_Virulence: steps: !include 1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_AMR_per_sample: 1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample.yaml holds 2 tiers: split into 1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier1.yaml, 1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier2.yaml; 1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample.yaml removed (provisional naming)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_AMR_per_sample: steps: !include 1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier1.yaml, tier2: !include 1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier2.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_ST_with_NA: 1_test_data_ST22_dummy/wrangling/QA_ST_with_NA.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_ST_with_NA: steps: !include 1_test_data_ST22_dummy/wrangling/QA_ST_with_NA.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/QA_ST_with_NA.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_year_types: 1_test_data_ST22_dummy/wrangling/QA_year_types.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_year_types: steps: !include 1_test_data_ST22_dummy/wrangling/QA_year_types.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/QA_year_types.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_L50_integer: 1_test_data_ST22_dummy/wrangling/QA_L50_integer.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_L50_integer: steps: !include 1_test_data_ST22_dummy/wrangling/QA_L50_integer.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/QA_L50_integer.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_fanout_exhibit: 1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit.yaml holds 2 tiers: split into 1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit_tier1.yaml, 1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit_tier2.yaml; 1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit.yaml removed (provisional naming)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_fanout_exhibit: steps: !include 1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit_tier1.yaml, tier2: !include 1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit_tier2.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_aggregated_no_key: 1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key.yaml holds 2 tiers: split into 1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier1.yaml, 1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier2.yaml; 1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key.yaml removed (provisional naming)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_aggregated_no_key: steps: !include 1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier1.yaml, tier2: !include 1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier2.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_population_zscore: 1_test_data_ST22_dummy/wrangling/QA_population_zscore.yaml holds 2 tiers: split into 1_test_data_ST22_dummy/wrangling/QA_population_zscore_tier1.yaml, 1_test_data_ST22_dummy/wrangling/QA_population_zscore_tier2.yaml; 1_test_data_ST22_dummy/wrangling/QA_population_zscore.yaml removed (provisional naming)
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: joins.QA_population_zscore: steps: !include 1_test_data_ST22_dummy/wrangling/QA_population_zscore.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/QA_population_zscore_tier1.yaml, tier2: !include 1_test_data_ST22_dummy/wrangling/QA_population_zscore_tier2.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot: spec: !include 1_test_data_ST22_dummy/plots/FastP_reads_horizontal_barplot.yaml -> qc_reads_horizontal_barplot: !include 1_test_data_ST22_dummy/plots/FastP_reads_horizontal_barplot.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/FastP_reads_horizontal_barplot.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot: title Reads Quality & Taxonomy Proportion moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Quality Control.plots.assembly_quality_dotplot: spec: !include 1_test_data_ST22_dummy/plots/Quast_assembly_quality_barplot.yaml -> assembly_quality_dotplot: !include 1_test_data_ST22_dummy/plots/Quast_assembly_quality_barplot.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/Quast_assembly_quality_barplot.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Quality Control.plots.assembly_quality_dotplot: title Assembly Quality Metrics (Quast) moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Curiosity.plots.phenotype_genome_length_fragmentation: spec: !include 1_test_data_ST22_dummy/plots/phenotype_genome_length_dotplot.yaml -> phenotype_genome_length_fragmentation: !include 1_test_data_ST22_dummy/plots/phenotype_genome_length_dotplot.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/phenotype_genome_length_dotplot.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Curiosity.plots.phenotype_genome_length_fragmentation: title "Phenotype Score correlation with Assembly Metrics" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.amr_heatmap: spec: !include 1_test_data_ST22_dummy/plots/ResFinder_genes_heatmap.yaml -> amr_heatmap: !include 1_test_data_ST22_dummy/plots/ResFinder_genes_heatmap.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/ResFinder_genes_heatmap.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.amr_heatmap: title AMR Genes Presence by Category moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.virulence_bar: spec: !include 1_test_data_ST22_dummy/plots/VirulenceFinder_counts_bar.yaml -> virulence_bar: !include 1_test_data_ST22_dummy/plots/VirulenceFinder_counts_bar.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/VirulenceFinder_counts_bar.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.virulence_bar: title Selected Virulence Genes Count moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.mlst_bar: spec: !include 1_test_data_ST22_dummy/plots/MLST_counts_bar.yaml -> mlst_bar: !include 1_test_data_ST22_dummy/plots/MLST_counts_bar.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/MLST_counts_bar.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.mlst_bar: title MLST Sequence Type Distribution by Country moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.year_distribution: spec: !include 1_test_data_ST22_dummy/plots/year_distribution.yaml -> year_distribution: !include 1_test_data_ST22_dummy/plots/year_distribution.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/year_distribution.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.year_distribution: title Sample Count by Year (T1 = all years, T2 = 2023–2025 only) moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.virulence_variants: spec: !include 1_test_data_ST22_dummy/plots/integration_plot.yaml -> virulence_variants: !include 1_test_data_ST22_dummy/plots/integration_plot.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/integration_plot.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Results.plots.virulence_variants: title Integrated Virulence & MLST Typing moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Cat 🐱.plots.miaou: spec: !include 1_test_data_ST22_dummy/plots/miaou.yaml -> miaou: !include 1_test_data_ST22_dummy/plots/miaou.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/miaou.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.Cat 🐱.plots.miaou: title 🐱 Miaou — Assembly Metric Distributions by Source moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_amr_genes_per_sample: spec: !include 1_test_data_ST22_dummy/plots/qa_amr_genes_per_sample.yaml -> qa_amr_genes_per_sample: !include 1_test_data_ST22_dummy/plots/qa_amr_genes_per_sample.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/qa_amr_genes_per_sample.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_amr_genes_per_sample: title "QA: AMR genes per sample" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_sequence_type_missing: spec: !include 1_test_data_ST22_dummy/plots/qa_sequence_type_missing.yaml -> qa_sequence_type_missing: !include 1_test_data_ST22_dummy/plots/qa_sequence_type_missing.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/qa_sequence_type_missing.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_sequence_type_missing: title "QA: samples per sequence type" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_year_label: spec: !include 1_test_data_ST22_dummy/plots/qa_year_label.yaml -> qa_year_label: !include 1_test_data_ST22_dummy/plots/qa_year_label.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/qa_year_label.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_year_label: title "QA: samples per year (text label)" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_l50_integer: spec: !include 1_test_data_ST22_dummy/plots/qa_l50_integer.yaml -> qa_l50_integer: !include 1_test_data_ST22_dummy/plots/qa_l50_integer.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/qa_l50_integer.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_l50_integer: title "QA: samples per L50 (integer column)" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_facet_by_mapping: spec: !include 1_test_data_ST22_dummy/plots/qa_facet_by_mapping.yaml -> qa_facet_by_mapping: !include 1_test_data_ST22_dummy/plots/qa_facet_by_mapping.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/qa_facet_by_mapping.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_facet_by_mapping: title "QA: facet_by written in mapping" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_fanout_rows_per_sample: spec: !include 1_test_data_ST22_dummy/plots/qa_fanout_rows_per_sample.yaml -> qa_fanout_rows_per_sample: !include 1_test_data_ST22_dummy/plots/qa_fanout_rows_per_sample.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/qa_fanout_rows_per_sample.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_fanout_rows_per_sample: title "QA EXHIBIT: rows per sample after joining two long tables" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_aggregated_no_key: spec: !include 1_test_data_ST22_dummy/plots/qa_aggregated_no_key.yaml -> qa_aggregated_no_key: !include 1_test_data_ST22_dummy/plots/qa_aggregated_no_key.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/qa_aggregated_no_key.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_aggregated_no_key: title "QA: samples per country and year (aggregated, no sample_id)" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_population_zscore: spec: !include 1_test_data_ST22_dummy/plots/qa_population_zscore.yaml -> qa_population_zscore: !include 1_test_data_ST22_dummy/plots/qa_population_zscore.yaml; the whole entry is now in 1_test_data_ST22_dummy/plots/qa_population_zscore.yaml
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: analysis_groups.QA Canaries.plots.qa_population_zscore: title "QA: N50 z-score per sample (depends on all samples)" moved: title added to the labs layer; ui_title written
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml: plot_defaults: default_font_family removed (old value "Liberation Sans") in recipe 1_test_data_ST22_dummy
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: analysis_groups.AMR_Insight: label -> ui_label
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: analysis_groups.Plasmid_Insight: label -> ui_label
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: data_schemas.amr_data: 2_test_data_ST22_dummy/wrangling/amr_data.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: data_schemas.amr_data: wrangling: !include 2_test_data_ST22_dummy/wrangling/amr_data.yaml -> tier1: !include 2_test_data_ST22_dummy/wrangling/amr_data.yaml
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: data_schemas.plasmid_data: 2_test_data_ST22_dummy/wrangling/plasmid_data.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: data_schemas.plasmid_data: wrangling: !include 2_test_data_ST22_dummy/wrangling/plasmid_data.yaml -> tier1: !include 2_test_data_ST22_dummy/wrangling/plasmid_data.yaml
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: joins.AMR_Profile_Joint: 2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: joins.AMR_Profile_Joint: steps: !include 2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy/assembly/AMR_Profile_Joint.yaml
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: joins.Plasmid_Profile_Joint: 2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: joins.Plasmid_Profile_Joint: steps: !include 2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy/assembly/Plasmid_Profile_Joint.yaml
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_country: spec: !include 2_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml -> multi_resistance_by_country: !include 2_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml; the whole entry is now in 2_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_source: spec: !include 2_test_data_ST22_dummy/plots/multi_resistance_by_source.yaml -> multi_resistance_by_source: !include 2_test_data_ST22_dummy/plots/multi_resistance_by_source.yaml; the whole entry is now in 2_test_data_ST22_dummy/plots/multi_resistance_by_source.yaml
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: analysis_groups.Plasmid_Insight.plots.plasmid_prevalence_by_country: spec: !include 2_test_data_ST22_dummy/plots/plasmid_counts_by_year.yaml -> plasmid_prevalence_by_country: !include 2_test_data_ST22_dummy/plots/plasmid_counts_by_year.yaml; the whole entry is now in 2_test_data_ST22_dummy/plots/plasmid_counts_by_year.yaml
+config/data_analysis_recipes/pipelines/2_test_data_ST22_dummy.yaml: plot_defaults: default_font_family removed (old value "Liberation Sans") in recipe 2_test_data_ST22_dummy
+config/data_analysis_recipes/pipelines/3_test_no_joins.yaml: analysis_groups.no_join_group: label -> ui_label
+config/data_analysis_recipes/pipelines/3_test_no_joins.yaml: data_schemas.MLST: wrangling: !include 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml
+config/data_analysis_recipes/pipelines/3_test_no_joins.yaml: analysis_groups.no_join_group.plots.sequence_type_counts: spec removed, the content is written in the entry
+config/data_analysis_recipes/pipelines/3_test_no_joins.yaml: plot_defaults: theme: theme_bw written in recipe 3_test_no_joins (plots drawn with the built-in theme_bw until now: sequence_type_counts)
+config/data_analysis_recipes/pipelines/demo_abromics.yaml: analysis_groups.MLST_Overview: label -> ui_label
+config/data_analysis_recipes/pipelines/demo_abromics.yaml: data_schemas.MLST: wrangling: !include 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml -> tier1: !include 1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml
+config/data_analysis_recipes/pipelines/demo_abromics.yaml: metadata_schema: wrangling: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/pipelines/demo_abromics.yaml: joins.demo_join: steps: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/pipelines/demo_abromics.yaml: analysis_groups.MLST_Overview.plots.demo_st_by_source: spec removed, the content is written in the entry
+config/data_analysis_recipes/pipelines/demo_abromics.yaml: plot_defaults: theme: theme_bw written in recipe demo_abromics (plots drawn with the built-in theme_bw until now: demo_st_by_source)
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: analysis_groups.AMR Integration: label -> ui_label
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: data_schemas.fg_metadata: figshare_integration/wrangling/fg_metadata_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: data_schemas.fg_metadata: wrangling: !include figshare_integration/wrangling/fg_metadata_wrangling.yaml -> tier1: !include figshare_integration/wrangling/fg_metadata_wrangling.yaml
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: data_schemas.fg_phenotypes: figshare_integration/wrangling/fg_phenotypes_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: data_schemas.fg_phenotypes: wrangling: !include figshare_integration/wrangling/fg_phenotypes_wrangling.yaml -> tier1: !include figshare_integration/wrangling/fg_phenotypes_wrangling.yaml
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: data_schemas.fg_genotypes: figshare_integration/wrangling/fg_genotypes_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: data_schemas.fg_genotypes: wrangling: !include figshare_integration/wrangling/fg_genotypes_wrangling.yaml -> tier1: !include figshare_integration/wrangling/fg_genotypes_wrangling.yaml
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: joins.figshare_triple_join: figshare_integration/wrangling/figshare_triple_join_steps.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: joins.figshare_triple_join: steps: !include figshare_integration/wrangling/figshare_triple_join_steps.yaml -> tier1: !include figshare_integration/wrangling/figshare_triple_join_steps.yaml
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: analysis_groups.AMR Integration.plots.plot_a_phenotype_bar: spec: !include figshare_integration/plots/plot_a_phenotype_bar.yaml -> plot_a_phenotype_bar: !include figshare_integration/plots/plot_a_phenotype_bar.yaml; the whole entry is now in figshare_integration/plots/plot_a_phenotype_bar.yaml
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: analysis_groups.AMR Integration.plots.plot_a_phenotype_bar: title Phenotypic Resistance per Antibiotic moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: analysis_groups.AMR Integration.plots.plot_b_genotype_bar: spec: !include figshare_integration/plots/plot_b_genotype_bar.yaml -> plot_b_genotype_bar: !include figshare_integration/plots/plot_b_genotype_bar.yaml; the whole entry is now in figshare_integration/plots/plot_b_genotype_bar.yaml
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: analysis_groups.AMR Integration.plots.plot_b_genotype_bar: title Resistance Gene Families by Host moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: analysis_groups.AMR Integration.plots.plot_c_resistance_class: spec: !include figshare_integration/plots/plot_c_resistance_class.yaml -> plot_c_resistance_class: !include figshare_integration/plots/plot_c_resistance_class.yaml; the whole entry is now in figshare_integration/plots/plot_c_resistance_class.yaml
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: analysis_groups.AMR Integration.plots.plot_c_resistance_class: title Resistance Class by Host Animal moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/pipelines/figshare_integration.yaml: plot_defaults: theme: theme_bw written in recipe figshare_integration (plots drawn with the built-in theme_bw until now: plot_a_phenotype_bar, plot_b_genotype_bar, plot_c_resistance_class)
+config/data_analysis_recipes/pipelines/stress_test_master.yaml: analysis_groups.Stress_Distribution: label -> ui_label
+config/data_analysis_recipes/pipelines/stress_test_master.yaml: data_schemas.Stress_Source: stress_test_master/wrangling/Stress_Source_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/stress_test_master.yaml: data_schemas.Stress_Source: wrangling: !include stress_test_master/wrangling/Stress_Source_wrangling.yaml -> tier1: !include stress_test_master/wrangling/Stress_Source_wrangling.yaml
+config/data_analysis_recipes/pipelines/stress_test_master.yaml: joins.Master_Collection: stress_test_master/wrangling/Master_Collection_steps.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/pipelines/stress_test_master.yaml: joins.Master_Collection: steps: !include stress_test_master/wrangling/Master_Collection_steps.yaml -> tier1: !include stress_test_master/wrangling/Master_Collection_steps.yaml
+config/data_analysis_recipes/pipelines/stress_test_master.yaml: analysis_groups.Stress_Distribution.plots.stress_species_amr: spec removed, the content is written in the entry
+config/data_analysis_recipes/pipelines/stress_test_master.yaml: plot_defaults: default_font_family removed (old value Liberation Sans) in recipe stress_test_master
+config/data_analysis_recipes/pipelines/stress_test_master.yaml: plot_defaults: theme: theme_bw written in recipe stress_test_master (plots drawn with the built-in theme_bw until now: stress_species_amr)
+config/data_analysis_recipes/retest/retest_bad_select_column.yaml: analysis_groups.retest: label -> ui_label
+config/data_analysis_recipes/retest/retest_bad_select_column.yaml: data_schemas.Genes: wrangling: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_bad_select_column.yaml: joins.Genes_joined: steps: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_bad_select_column.yaml: analysis_groups.retest.plots.genes_bar: spec removed, the content is written in the entry
+config/data_analysis_recipes/retest/retest_bad_select_column.yaml: plot_defaults: theme: theme_bw written in recipe retest_bad_select_column (plots drawn with the built-in theme_bw until now: genes_bar)
+config/data_analysis_recipes/retest/retest_broken_header.yaml: analysis_groups.retest: label -> ui_label
+config/data_analysis_recipes/retest/retest_broken_header.yaml: data_schemas.Genes: wrangling: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_broken_header.yaml: joins.Genes_joined: steps: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_broken_header.yaml: analysis_groups.retest.plots.genes_bar: spec removed, the content is written in the entry
+config/data_analysis_recipes/retest/retest_broken_header.yaml: plot_defaults: theme: theme_bw written in recipe retest_broken_header (plots drawn with the built-in theme_bw until now: genes_bar)
+config/data_analysis_recipes/retest/retest_tier2.yaml: analysis_groups.retest: label -> ui_label
+config/data_analysis_recipes/retest/retest_tier2.yaml: data_schemas.Samples: wrangling: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_tier2.yaml: joins.Result: steps: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_tier2.yaml: joins.All_samples: steps: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_tier2.yaml: analysis_groups.retest.plots.value_by_group: spec removed, the content is written in the entry
+config/data_analysis_recipes/retest/retest_tier2.yaml: analysis_groups.retest.plots.samples_per_year: spec removed, the content is written in the entry
+config/data_analysis_recipes/retest/retest_tier2.yaml: plot_defaults: theme: theme_bw written in recipe retest_tier2 (plots drawn with the built-in theme_bw until now: value_by_group, samples_per_year)
+config/data_analysis_recipes/retest/retest_top_n_other.yaml: analysis_groups.retest: label -> ui_label
+config/data_analysis_recipes/retest/retest_top_n_other.yaml: data_schemas.Variants: wrangling: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_top_n_other.yaml: joins.Variants_joined: steps: {tier1, tier2} -> tier1: {steps}, tier2: {steps}
+config/data_analysis_recipes/retest/retest_top_n_other.yaml: analysis_groups.retest.plots.variants_bar: spec removed, the content is written in the entry
+config/data_analysis_recipes/retest/retest_top_n_other.yaml: plot_defaults: theme: theme_bw written in recipe retest_top_n_other (plots drawn with the built-in theme_bw until now: variants_bar)
+config/data_analysis_recipes/templates/audit.yaml: analysis_groups.Performance: label -> ui_label
+config/data_analysis_recipes/templates/audit.yaml: analysis_groups.Volumes: label -> ui_label
+config/data_analysis_recipes/templates/audit.yaml: data_schemas.submission_logs: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/audit.yaml: analysis_groups.Performance.plots.tat_distribution: spec removed, the content is written in the entry
+config/data_analysis_recipes/templates/audit.yaml: analysis_groups.Performance.plots.tat_distribution: title Turnaround Time by Laboratory moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/templates/audit.yaml: analysis_groups.Volumes.plots.submission_status: spec removed, the content is written in the entry
+config/data_analysis_recipes/templates/audit.yaml: analysis_groups.Volumes.plots.submission_status: title Submissions by Current Status moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/templates/complex_template.yaml: analysis_groups.Overview: label -> ui_label
+config/data_analysis_recipes/templates/complex_template.yaml: data_schemas.genomics: complex_template/genomics_wrangling.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/templates/complex_template.yaml: data_schemas.genomics: wrangling: !include complex_template/genomics_wrangling.yaml -> tier1: !include complex_template/genomics_wrangling.yaml
+config/data_analysis_recipes/templates/complex_template.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/complex_template.yaml: joins.master_assembly: complex_template/master_steps.yaml: the root key tier1 is now steps (the file name stays)
+config/data_analysis_recipes/templates/complex_template.yaml: joins.master_assembly: steps: !include complex_template/master_steps.yaml -> tier1: !include complex_template/master_steps.yaml
+config/data_analysis_recipes/templates/complex_template.yaml: analysis_groups.Overview.plots.gene_presence_by_country: spec removed, the content is written in the entry
+config/data_analysis_recipes/templates/complex_template.yaml: plot_defaults: theme: theme_bw written in recipe complex_template (plots drawn with the built-in theme_bw until now: gene_presence_by_country)
+config/data_analysis_recipes/templates/e_coli.yaml: analysis_groups.AMR: label -> ui_label
+config/data_analysis_recipes/templates/e_coli.yaml: data_schemas.amr_results: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/e_coli.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/e_coli.yaml: joins.amr_with_metadata: steps: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/e_coli.yaml: analysis_groups.AMR.plots.serotype_dist: spec removed, the content is written in the entry
+config/data_analysis_recipes/templates/e_coli.yaml: analysis_groups.AMR.plots.serotype_dist: title Serotype Distribution by Country moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/templates/e_coli.yaml: analysis_groups.AMR.plots.growth_rate_by_st: spec removed, the content is written in the entry
+config/data_analysis_recipes/templates/e_coli.yaml: analysis_groups.AMR.plots.growth_rate_by_st: title Growth Rate by Sequence Type moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/templates/left_join_lesson.yaml: analysis_groups.Overview: label -> ui_label
+config/data_analysis_recipes/templates/left_join_lesson.yaml: data_schemas.sequenced: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/left_join_lesson.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/left_join_lesson.yaml: joins.lesson_assembly: steps: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/left_join_lesson.yaml: analysis_groups.Overview.plots.samples_by_country: spec removed, the content is written in the entry
+config/data_analysis_recipes/templates/left_join_lesson.yaml: plot_defaults: theme: theme_bw written in recipe left_join_lesson (plots drawn with the built-in theme_bw until now: samples_by_country)
+config/data_analysis_recipes/templates/simple_template.yaml: analysis_groups.Overview: label -> ui_label
+config/data_analysis_recipes/templates/simple_template.yaml: data_schemas.primary_data: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/simple_template.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/simple_template.yaml: joins.main_collection: steps: {tier1} -> tier1: {steps}
+config/data_analysis_recipes/templates/simple_template.yaml: analysis_groups.Overview.plots.value_by_group: spec removed, the content is written in the entry
+config/data_analysis_recipes/templates/simple_template.yaml: analysis_groups.Overview.plots.value_by_group: title Measurement Values by Group moved: a labs layer was added at the end of the layers; ui_title written
+config/data_analysis_recipes/templates/simple_template.yaml: plot_defaults: theme: theme_bw written in recipe simple_template (plots drawn with the built-in theme_bw until now: value_by_group)
+assets/gallery_data/area_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/area_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/area_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.area_simple: spec removed, the content is written in the entry
+assets/gallery_data/bar_grouped/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/bar_grouped/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/bar_grouped/data_analysis_recipe.yaml: analysis_groups.example.plots.bar_grouped: spec removed, the content is written in the entry
+assets/gallery_data/bar_grouped/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: bar_grouped)
+assets/gallery_data/bar_horizontal/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/bar_horizontal/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/bar_horizontal/data_analysis_recipe.yaml: analysis_groups.example.plots.bar_horizontal: spec removed, the content is written in the entry
+assets/gallery_data/bar_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/bar_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/bar_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.bar_simple: spec removed, the content is written in the entry
+assets/gallery_data/bar_simple/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: bar_simple)
+assets/gallery_data/beeswarm_sina/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/beeswarm_sina/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/beeswarm_sina/data_analysis_recipe.yaml: analysis_groups.example.plots.beeswarm_sina: spec removed, the content is written in the entry
+assets/gallery_data/beeswarm_sina/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: beeswarm_sina)
+assets/gallery_data/boxplot_faceted/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/boxplot_faceted/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/boxplot_faceted/data_analysis_recipe.yaml: analysis_groups.example.plots.boxplot_faceted: spec removed, the content is written in the entry
+assets/gallery_data/boxplot_faceted/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: boxplot_faceted)
+assets/gallery_data/boxplot_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/boxplot_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/boxplot_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.boxplot_simple: spec removed, the content is written in the entry
+assets/gallery_data/boxplot_simple/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: boxplot_simple)
+assets/gallery_data/bubble/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/bubble/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/bubble/data_analysis_recipe.yaml: analysis_groups.example.plots.bubble: spec removed, the content is written in the entry
+assets/gallery_data/connected_scatter/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/connected_scatter/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/connected_scatter/data_analysis_recipe.yaml: analysis_groups.example.plots.connected_scatter: spec removed, the content is written in the entry
+assets/gallery_data/connected_scatter/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: connected_scatter)
+assets/gallery_data/density_2d_bin/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/density_2d_bin/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/density_2d_bin/data_analysis_recipe.yaml: analysis_groups.example.plots.density_2d_bin: spec removed, the content is written in the entry
+assets/gallery_data/density_2d_bin/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: density_2d_bin)
+assets/gallery_data/density_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/density_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/density_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.density_simple: spec removed, the content is written in the entry
+assets/gallery_data/density_simple/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: density_simple)
+assets/gallery_data/dumbbell/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/dumbbell/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/dumbbell/data_analysis_recipe.yaml: analysis_groups.example.plots.dumbbell: spec removed, the content is written in the entry
+assets/gallery_data/dumbbell/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: dumbbell)
+assets/gallery_data/ecdf/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/ecdf/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/ecdf/data_analysis_recipe.yaml: analysis_groups.example.plots.ecdf: spec removed, the content is written in the entry
+assets/gallery_data/ecdf/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: ecdf)
+assets/gallery_data/error_bar/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/error_bar/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/error_bar/data_analysis_recipe.yaml: analysis_groups.example.plots.error_bar: spec removed, the content is written in the entry
+assets/gallery_data/error_bar/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: error_bar)
+assets/gallery_data/freqpoly/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/freqpoly/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/freqpoly/data_analysis_recipe.yaml: analysis_groups.example.plots.freqpoly: spec removed, the content is written in the entry
+assets/gallery_data/freqpoly/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: freqpoly)
+assets/gallery_data/heatmap_correlation/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/heatmap_correlation/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/heatmap_correlation/data_analysis_recipe.yaml: analysis_groups.example.plots.heatmap_correlation: spec removed, the content is written in the entry
+assets/gallery_data/histogram_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/histogram_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/histogram_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.histogram_simple: spec removed, the content is written in the entry
+assets/gallery_data/histogram_simple/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: histogram_simple)
+assets/gallery_data/jitter_strip/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/jitter_strip/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/jitter_strip/data_analysis_recipe.yaml: analysis_groups.example.plots.jitter_strip: spec removed, the content is written in the entry
+assets/gallery_data/line_grouped/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/line_grouped/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/line_grouped/data_analysis_recipe.yaml: analysis_groups.example.plots.line_grouped: spec removed, the content is written in the entry
+assets/gallery_data/line_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/line_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/line_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.line_simple: spec removed, the content is written in the entry
+assets/gallery_data/lollipop_advanced/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/lollipop_advanced/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/lollipop_advanced/data_analysis_recipe.yaml: analysis_groups.example.plots.lollipop_advanced: spec removed, the content is written in the entry
+assets/gallery_data/point_faceted/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/point_faceted/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/point_faceted/data_analysis_recipe.yaml: analysis_groups.example.plots.point_faceted: spec removed, the content is written in the entry
+assets/gallery_data/point_faceted/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: point_faceted)
+assets/gallery_data/point_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/point_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/point_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.point_simple: spec removed, the content is written in the entry
+assets/gallery_data/point_simple/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: point_simple)
+assets/gallery_data/proportion_bar/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/proportion_bar/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/proportion_bar/data_analysis_recipe.yaml: analysis_groups.example.plots.proportion_bar: spec removed, the content is written in the entry
+assets/gallery_data/qq_plot/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/qq_plot/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/qq_plot/data_analysis_recipe.yaml: analysis_groups.example.plots.qq_plot: spec removed, the content is written in the entry
+assets/gallery_data/qq_plot/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: qq_plot)
+assets/gallery_data/ridgeline_advanced/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/ridgeline_advanced/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/ridgeline_advanced/data_analysis_recipe.yaml: analysis_groups.example.plots.ridgeline_advanced: spec removed, the content is written in the entry
+assets/gallery_data/scatter_smooth/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/scatter_smooth/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/scatter_smooth/data_analysis_recipe.yaml: analysis_groups.example.plots.scatter_smooth: spec removed, the content is written in the entry
+assets/gallery_data/scatter_smooth/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: scatter_smooth)
+assets/gallery_data/stacked_area/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/stacked_area/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/stacked_area/data_analysis_recipe.yaml: analysis_groups.example.plots.stacked_area: spec removed, the content is written in the entry
+assets/gallery_data/stacked_area/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: stacked_area)
+assets/gallery_data/stacked_bar/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/stacked_bar/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/stacked_bar/data_analysis_recipe.yaml: analysis_groups.example.plots.stacked_bar: spec removed, the content is written in the entry
+assets/gallery_data/step_chart/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/step_chart/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/step_chart/data_analysis_recipe.yaml: analysis_groups.example.plots.step_chart: spec removed, the content is written in the entry
+assets/gallery_data/step_chart/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: step_chart)
+assets/gallery_data/tile_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/tile_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/tile_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.tile_simple: spec removed, the content is written in the entry
+assets/gallery_data/tile_simple/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: tile_simple)
+assets/gallery_data/violin_boxplot/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/violin_boxplot/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/violin_boxplot/data_analysis_recipe.yaml: analysis_groups.example.plots.violin_boxplot: spec removed, the content is written in the entry
+assets/gallery_data/violin_boxplot/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: violin_boxplot)
+assets/gallery_data/violin_faceted/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/violin_faceted/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/violin_faceted/data_analysis_recipe.yaml: analysis_groups.example.plots.violin_faceted: spec removed, the content is written in the entry
+assets/gallery_data/violin_faceted/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: violin_faceted)
+assets/gallery_data/violin_simple/data_analysis_recipe.yaml: analysis_groups.example: label -> ui_label
+assets/gallery_data/violin_simple/data_analysis_recipe.yaml: data_schemas.example: wrangling: {tier1} -> tier1: {steps}
+assets/gallery_data/violin_simple/data_analysis_recipe.yaml: analysis_groups.example.plots.violin_simple: spec removed, the content is written in the entry
+assets/gallery_data/violin_simple/data_analysis_recipe.yaml: plot_defaults: theme: theme_bw written in recipe data_analysis_recipe (plots drawn with the built-in theme_bw until now: violin_simple)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: analysis_groups.AMR_Insight: label -> ui_label
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: analysis_groups.Plasmid_Insight: label -> ui_label
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: data_schemas.amr_data: 2_test_data_ST22_dummy_dirty/wrangling/amr_data.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: data_schemas.amr_data: wrangling: !include 2_test_data_ST22_dummy_dirty/wrangling/amr_data.yaml -> tier1: !include 2_test_data_ST22_dummy_dirty/wrangling/amr_data.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: data_schemas.plasmid_data: 2_test_data_ST22_dummy_dirty/wrangling/plasmid_data.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: data_schemas.plasmid_data: wrangling: !include 2_test_data_ST22_dummy_dirty/wrangling/plasmid_data.yaml -> tier1: !include 2_test_data_ST22_dummy_dirty/wrangling/plasmid_data.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: joins.AMR_Profile_Joint: 2_test_data_ST22_dummy_dirty/assembly/AMR_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: joins.AMR_Profile_Joint: steps: !include 2_test_data_ST22_dummy_dirty/assembly/AMR_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy_dirty/assembly/AMR_Profile_Joint.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: joins.Plasmid_Profile_Joint: 2_test_data_ST22_dummy_dirty/assembly/Plasmid_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: joins.Plasmid_Profile_Joint: steps: !include 2_test_data_ST22_dummy_dirty/assembly/Plasmid_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy_dirty/assembly/Plasmid_Profile_Joint.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_country: spec: !include 2_test_data_ST22_dummy_dirty/plots/multi_resistance_by_country.yaml -> multi_resistance_by_country: !include 2_test_data_ST22_dummy_dirty/plots/multi_resistance_by_country.yaml; the whole entry is now in 2_test_data_ST22_dummy_dirty/plots/multi_resistance_by_country.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_source: spec: !include 2_test_data_ST22_dummy_dirty/plots/multi_resistance_by_source.yaml -> multi_resistance_by_source: !include 2_test_data_ST22_dummy_dirty/plots/multi_resistance_by_source.yaml; the whole entry is now in 2_test_data_ST22_dummy_dirty/plots/multi_resistance_by_source.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: analysis_groups.Plasmid_Insight.plots.plasmid_prevalence_by_country: spec: !include 2_test_data_ST22_dummy_dirty/plots/plasmid_counts_by_year.yaml -> plasmid_prevalence_by_country: !include 2_test_data_ST22_dummy_dirty/plots/plasmid_counts_by_year.yaml; the whole entry is now in 2_test_data_ST22_dummy_dirty/plots/plasmid_counts_by_year.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty.yaml: plot_defaults: default_font_family removed (old value "Liberation Sans") in recipe 2_test_data_ST22_dummy_dirty
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: analysis_groups.AMR_Insight: label -> ui_label
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: analysis_groups.Plasmid_Insight: label -> ui_label
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: data_schemas.amr_data: 2_test_data_ST22_dummy_dirty_no_null_text/wrangling/amr_data.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: data_schemas.amr_data: wrangling: !include 2_test_data_ST22_dummy_dirty_no_null_text/wrangling/amr_data.yaml -> tier1: !include 2_test_data_ST22_dummy_dirty_no_null_text/wrangling/amr_data.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: data_schemas.plasmid_data: 2_test_data_ST22_dummy_dirty_no_null_text/wrangling/plasmid_data.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: data_schemas.plasmid_data: wrangling: !include 2_test_data_ST22_dummy_dirty_no_null_text/wrangling/plasmid_data.yaml -> tier1: !include 2_test_data_ST22_dummy_dirty_no_null_text/wrangling/plasmid_data.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: joins.AMR_Profile_Joint: 2_test_data_ST22_dummy_dirty_no_null_text/assembly/AMR_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: joins.AMR_Profile_Joint: steps: !include 2_test_data_ST22_dummy_dirty_no_null_text/assembly/AMR_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy_dirty_no_null_text/assembly/AMR_Profile_Joint.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: joins.Plasmid_Profile_Joint: 2_test_data_ST22_dummy_dirty_no_null_text/assembly/Plasmid_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: joins.Plasmid_Profile_Joint: steps: !include 2_test_data_ST22_dummy_dirty_no_null_text/assembly/Plasmid_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy_dirty_no_null_text/assembly/Plasmid_Profile_Joint.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_country: spec: !include 2_test_data_ST22_dummy_dirty_no_null_text/plots/multi_resistance_by_country.yaml -> multi_resistance_by_country: !include 2_test_data_ST22_dummy_dirty_no_null_text/plots/multi_resistance_by_country.yaml; the whole entry is now in 2_test_data_ST22_dummy_dirty_no_null_text/plots/multi_resistance_by_country.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_source: spec: !include 2_test_data_ST22_dummy_dirty_no_null_text/plots/multi_resistance_by_source.yaml -> multi_resistance_by_source: !include 2_test_data_ST22_dummy_dirty_no_null_text/plots/multi_resistance_by_source.yaml; the whole entry is now in 2_test_data_ST22_dummy_dirty_no_null_text/plots/multi_resistance_by_source.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: analysis_groups.Plasmid_Insight.plots.plasmid_prevalence_by_country: spec: !include 2_test_data_ST22_dummy_dirty_no_null_text/plots/plasmid_counts_by_year.yaml -> plasmid_prevalence_by_country: !include 2_test_data_ST22_dummy_dirty_no_null_text/plots/plasmid_counts_by_year.yaml; the whole entry is now in 2_test_data_ST22_dummy_dirty_no_null_text/plots/plasmid_counts_by_year.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_dirty_no_null_text.yaml: plot_defaults: default_font_family removed (old value "Liberation Sans") in recipe 2_test_data_ST22_dummy_dirty_no_null_text
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: analysis_groups.AMR_Insight: label -> ui_label
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: analysis_groups.Plasmid_Insight: label -> ui_label
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: data_schemas.amr_data: 2_test_data_ST22_dummy_emptied/wrangling/amr_data.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: data_schemas.amr_data: wrangling: !include 2_test_data_ST22_dummy_emptied/wrangling/amr_data.yaml -> tier1: !include 2_test_data_ST22_dummy_emptied/wrangling/amr_data.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: data_schemas.plasmid_data: 2_test_data_ST22_dummy_emptied/wrangling/plasmid_data.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: data_schemas.plasmid_data: wrangling: !include 2_test_data_ST22_dummy_emptied/wrangling/plasmid_data.yaml -> tier1: !include 2_test_data_ST22_dummy_emptied/wrangling/plasmid_data.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: joins.AMR_Profile_Joint: 2_test_data_ST22_dummy_emptied/assembly/AMR_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: joins.AMR_Profile_Joint: steps: !include 2_test_data_ST22_dummy_emptied/assembly/AMR_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy_emptied/assembly/AMR_Profile_Joint.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: joins.Plasmid_Profile_Joint: 2_test_data_ST22_dummy_emptied/assembly/Plasmid_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: joins.Plasmid_Profile_Joint: steps: !include 2_test_data_ST22_dummy_emptied/assembly/Plasmid_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy_emptied/assembly/Plasmid_Profile_Joint.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_country: spec: !include 2_test_data_ST22_dummy_emptied/plots/multi_resistance_by_country.yaml -> multi_resistance_by_country: !include 2_test_data_ST22_dummy_emptied/plots/multi_resistance_by_country.yaml; the whole entry is now in 2_test_data_ST22_dummy_emptied/plots/multi_resistance_by_country.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_source: spec: !include 2_test_data_ST22_dummy_emptied/plots/multi_resistance_by_source.yaml -> multi_resistance_by_source: !include 2_test_data_ST22_dummy_emptied/plots/multi_resistance_by_source.yaml; the whole entry is now in 2_test_data_ST22_dummy_emptied/plots/multi_resistance_by_source.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: analysis_groups.Plasmid_Insight.plots.plasmid_prevalence_by_country: spec: !include 2_test_data_ST22_dummy_emptied/plots/plasmid_counts_by_year.yaml -> plasmid_prevalence_by_country: !include 2_test_data_ST22_dummy_emptied/plots/plasmid_counts_by_year.yaml; the whole entry is now in 2_test_data_ST22_dummy_emptied/plots/plasmid_counts_by_year.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_emptied.yaml: plot_defaults: default_font_family removed (old value "Liberation Sans") in recipe 2_test_data_ST22_dummy_emptied
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: analysis_groups.AMR_Insight: label -> ui_label
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: analysis_groups.Plasmid_Insight: label -> ui_label
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: data_schemas.amr_data: 2_test_data_ST22_dummy_fractional_year/wrangling/amr_data.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: data_schemas.amr_data: wrangling: !include 2_test_data_ST22_dummy_fractional_year/wrangling/amr_data.yaml -> tier1: !include 2_test_data_ST22_dummy_fractional_year/wrangling/amr_data.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: data_schemas.plasmid_data: 2_test_data_ST22_dummy_fractional_year/wrangling/plasmid_data.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: data_schemas.plasmid_data: wrangling: !include 2_test_data_ST22_dummy_fractional_year/wrangling/plasmid_data.yaml -> tier1: !include 2_test_data_ST22_dummy_fractional_year/wrangling/plasmid_data.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: metadata_schema: wrangling: {tier1} -> tier1: {steps}
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: joins.AMR_Profile_Joint: 2_test_data_ST22_dummy_fractional_year/assembly/AMR_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: joins.AMR_Profile_Joint: steps: !include 2_test_data_ST22_dummy_fractional_year/assembly/AMR_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy_fractional_year/assembly/AMR_Profile_Joint.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: joins.Plasmid_Profile_Joint: 2_test_data_ST22_dummy_fractional_year/assembly/Plasmid_Profile_Joint.yaml: the root key tier1 is now steps (the file name stays)
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: joins.Plasmid_Profile_Joint: steps: !include 2_test_data_ST22_dummy_fractional_year/assembly/Plasmid_Profile_Joint.yaml -> tier1: !include 2_test_data_ST22_dummy_fractional_year/assembly/Plasmid_Profile_Joint.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_country: spec: !include 2_test_data_ST22_dummy_fractional_year/plots/multi_resistance_by_country.yaml -> multi_resistance_by_country: !include 2_test_data_ST22_dummy_fractional_year/plots/multi_resistance_by_country.yaml; the whole entry is now in 2_test_data_ST22_dummy_fractional_year/plots/multi_resistance_by_country.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: analysis_groups.AMR_Insight.plots.multi_resistance_by_source: spec: !include 2_test_data_ST22_dummy_fractional_year/plots/multi_resistance_by_source.yaml -> multi_resistance_by_source: !include 2_test_data_ST22_dummy_fractional_year/plots/multi_resistance_by_source.yaml; the whole entry is now in 2_test_data_ST22_dummy_fractional_year/plots/multi_resistance_by_source.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: analysis_groups.Plasmid_Insight.plots.plasmid_prevalence_by_country: spec: !include 2_test_data_ST22_dummy_fractional_year/plots/plasmid_counts_by_year.yaml -> plasmid_prevalence_by_country: !include 2_test_data_ST22_dummy_fractional_year/plots/plasmid_counts_by_year.yaml; the whole entry is now in 2_test_data_ST22_dummy_fractional_year/plots/plasmid_counts_by_year.yaml
+app/tests/equality/recipes/2_test_data_ST22_dummy_fractional_year.yaml: plot_defaults: default_font_family removed (old value "Liberation Sans") in recipe 2_test_data_ST22_dummy_fractional_year
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ResFinder_wrangling.yaml: REMOVED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling.yaml: REMOVED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling.yaml: REMOVED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample.yaml: REMOVED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit.yaml: REMOVED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key.yaml: REMOVED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_population_zscore.yaml: REMOVED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier2.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier1.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier2.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier1.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier2.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit_tier1.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit_tier2.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier1.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier2.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_population_zscore_tier1.yaml: CREATED
+config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/QA_population_zscore_tier2.yaml: CREATED
+
+summary
+  files changed    136
+  files created    14
+  files removed    7
+  label            64
+  note             1
+  plot_entry       51
+  plot_file        35
+  refused          4
+  removed_key      7
+  theme            35
+  tier             124
+  tier_fragment    54
+  title            25
+applied: 150 file(s) written (14 created), 7 removed

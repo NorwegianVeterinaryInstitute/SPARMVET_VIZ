@@ -1,0 +1,337 @@
+"""The session's copy of a template: ONE flat recipe file, made once when the template is imported into a session, and the run of a view on it (slices W2 and W4a of
+`.claude/design/session_workspace.md`; D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034).
+
+What the HOME user needs: the recipes HOME lists are templates. Choosing one opens a SESSION, and the session works on its own copy of the template, made at that moment. A later edit of
+the template does not change the session's rows, plots or export (D-0954); the same template chosen on the same data files reopens the same session and its copy (D-0999).
+
+How it works:
+- `import_template` resolves the template once (the loader reads every `!include`) and writes it as one flat file with the ONE writer the export uses (`flat_recipe`, D-0975).
+- W4a (D-1034): the session's copy is ONE file in the session's OWN folder, named by the template id, `sessions/<session id>/<template id>.yaml` (`keep`). That file is both the record and
+  the file that runs: the app knows a recipe by its file name (ADR-092), and nothing is written beside it to run it. Deleting the session deletes it with the folder.
+- `CopyOpener` is what `DataOrchestrator.recipe_file` asks when a view has no run for a recipe yet: it reads the data files the template names (the per-session mapping of the view
+  included), finds the session of this template on this exact set of main data (read only; D-0999), and runs the view on THAT session's file (`run_on_session`). With no such session it
+  imports the template now: the fresh copy waits in the view's intake folder (`run_on`, `session_data`), and HOME's sync writes the register with it, copying it into the new session's
+  folder; the view then runs the session's own file.
+- The copy is checked like any recipe (structure and data, ADR-107) before anything is built from it, at every opening (D-1002): `Bootloader.copy_gate` and `data_status` on the run file.
+- A copy that is gone or changed outside the app is never used, never written again and never replaced by the template: the opener and the run raise `CopyError` with the plain reason
+  (D-0960), HOME says it, and nothing is built.
+
+PROVISIONAL (the builder's, the owner has not seen them): the record's field names, the intake run folder, every sentence.
+
+Pure: no Shiny. Consumed by: app/modules/orchestrator.py (recipe_file asks the opener), app/src/server.py (makes the opener), app/modules/session_manager.py (the copy in a new
+register), app/handlers/session_handlers.py (Restore), app/handlers/home_theater.py (the sync), app/handlers/export_handlers.py (the record in the export),
+app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/bundle_importer.py (a bundle's recipe is imported the same way).
+If deleted: a session cannot keep its template, and every view runs the template file on disk.
+
+# @deps
+# provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
+# consumes: app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/session_data.py (path_in, sha256_of, write_once), app/modules/cache_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record, now_iso), app/modules/error_notice.py (notice)
+# consumed_by: app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
+# doc: .claude/design/session_workspace.md (W2, W4a), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034)
+# @end_deps
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Mapping
+
+import yaml
+
+from app.modules import session_data
+from app.modules.cache_keys import dataset_file_hashes, fileset_hash_of, load_data_analysis_recipe
+from app.modules.flat_recipe import flat_recipe_of, recipe_text
+
+
+
+class CopyError(ValueError):
+    """The session's copy of a template cannot be made, read or trusted; the message is the plain reason."""
+
+
+class TemplateUnreadable(CopyError):
+    """The TEMPLATE cannot be read now (a missing include, a YAML error), before any copy exists: the fault is the template's, not a session's, so the remedy is to fix the template."""
+
+
+class SessionOtherVersion(CopyError):
+    """The stored session of this template on this data was made with another app, polars or plotnine version (W8; D-0961): HOME runs nothing for it; the user deletes it (D-0962)."""
+
+
+class SeveralSessions(CopyError):
+    """More than one stored session holds this template on this exact set of main data, so the app does not know which copy to run (D-0999, an error state): it is one kind of
+    "this session cannot run", so every caller that handles an unusable copy handles it; the message names the sessions so that the user can tell them apart."""
+
+
+def recipe_sha256_of(recipe_id: str, content_sha256: str) -> str:
+    """The recipe hash of a flat copy: the hash the loader gives its run file `<recipe id>.yaml` (a file set of one file, `cache_keys.fileset_hash_of`), so the register, the keys of the
+    view and the saves record one number for the copy."""
+    return fileset_hash_of([(f"{recipe_id}.yaml", content_sha256)])
+
+
+@dataclass(frozen=True)
+class FlatCopy:
+    """The text of a session's flat copy of the template `recipe_id`."""
+    recipe_id: str
+    text: str
+
+    @property
+    def content_sha256(self) -> str:
+        return hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+
+    @property
+    def sha256(self) -> str:
+        return recipe_sha256_of(self.recipe_id, self.content_sha256)
+
+    @property
+    def raw(self) -> dict:
+        """The recipe dictionary of the copy (plain YAML: a flat copy has no `!include`)."""
+        return yaml.safe_load(self.text) or {}
+
+
+def import_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
+    """The template at `path` resolved ONCE and written as one flat file (`flat_recipe`, the export's writer). Raises `CopyError` in plain words when it cannot be loaded."""
+    path = Path(path)
+    try:
+        loaded = load_data_analysis_recipe(path)
+    except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
+        raise TemplateUnreadable(f"the template {path.name} cannot be read now ({exc})") from exc
+    return FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)))
+
+
+_FRESH: dict = {}      # {(template path, recipe id): (((file, mtime_ns, size), ...), FlatCopy)}: see `fresh_template`
+
+
+def _stat_of(path) -> tuple:
+    try:
+        st = os.stat(path)
+        return (str(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (str(path), None, None)
+
+
+def fresh_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
+    """`import_template`, kept while no file the template is made of changed (its own file and every file it includes, compared by modification time and size). HOME asks whether the
+    template changed every time it decides what to show (`template_notice.pending`), and a flattening costs up to 0.15 s: a repeat of the same files costs a few `stat` calls. A template that
+    cannot be read is never kept (it raises `TemplateUnreadable` every time)."""
+    path = Path(path)
+    key = (str(path), recipe_id or path.stem)
+    hit = _FRESH.get(key)
+    if hit is not None and all(_stat_of(f[0]) == f for f in hit[0]):
+        return hit[1]
+    try:
+        loaded = load_data_analysis_recipe(path)
+    except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
+        _FRESH.pop(key, None)
+        raise TemplateUnreadable(f"the template {path.name} cannot be read now ({exc})") from exc
+    flat = FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)))
+    _FRESH[key] = (tuple(_stat_of(f) for f in {str(path), *map(str, loaded.files)}), flat)
+    return flat
+
+
+def template_file(orchestrator, recipe_id: str) -> Path:
+    """The template on disk of a recipe, for the notice of a changed template to compare with the session's copy (W7). Here, with the opener, because only `recipe_copy` may ask the orchestrator for the
+    template (`test_recipe_file_authority.py`)."""
+    return orchestrator.recipe_disk_file(recipe_id)
+
+
+def template_content_sha256(orchestrator, recipe_id: str) -> str:
+    """The content hash of the template as it is now (comments ignored), for finding the session of THIS template content (D-1062); "" when the template cannot be read now ("" matches no session: the theater says why the template cannot be used)."""
+    try:
+        return fresh_template(template_file(orchestrator, recipe_id), recipe_id).content_sha256
+    except CopyError:
+        return ""
+
+
+def template_files(path: Path) -> tuple[str, ...]:
+    """The files a template is made of (itself and every file it includes), as the loader read them: what the notice of a changed template dates (W7). Raises `CopyError` in plain words
+    when the template cannot be loaded."""
+    try:
+        return tuple(load_data_analysis_recipe(Path(path)).files)
+    except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
+        raise CopyError(f"the template {Path(path).name} cannot be read now ({exc})") from exc
+
+
+def copy_file_name(recipe_id: str) -> str:
+    """The name of a session's copy of its template inside the session folder: the template id (D-1034; ADR-092: a recipe is known by its file name)."""
+    return f"{recipe_id}.yaml"
+
+
+def keep(session_dir: Path, copy: FlatCopy, now: str, label: str | None = None) -> dict:
+    """Write `copy` into the session folder as `<template id>.yaml` and return the record the register holds: `{recipe_id, sha256 (the recipe hash), content_sha256, copy_path (relative to
+    the session folder, D-1036 point 2), stored, original_name (the words the deletion uses), taken_at, label}`. Written once, in one step; a file of that name already in the folder is
+    never overwritten (a copy is made once and never changes, D-0958): raises CopyError when it holds other content, OSError when the folder cannot be written."""
+    rel = copy_file_name(copy.recipe_id)
+    target = session_data.path_in(session_dir, rel)
+    data = copy.text.encode("utf-8")
+    if not session_data.write_once(target, lambda temporary: temporary.write_bytes(data)) and target.read_bytes() != data:
+        raise CopyError(f"the session folder already holds another copy of the template {copy.recipe_id}")
+    return {"recipe_id": copy.recipe_id, "sha256": copy.sha256, "content_sha256": copy.content_sha256, "copy_path": rel, "stored": True,
+            "original_name": f"the template {copy.recipe_id} as taken on {now[:10]}", "taken_at": now, "label": label or copy.recipe_id}
+
+
+def fresh_record(copy: FlatCopy, now: str, label: str | None = None) -> dict:
+    """The record of a copy that is in no session yet (the template was just imported for data that has no session; HOME's sync writes it into the new session's folder, `keep`). Also the
+    record of a view whose user folder cannot be written (no session is saved then, D-0581): the view still runs the flat copy, never the template."""
+    return {"recipe_id": copy.recipe_id, "sha256": copy.sha256, "content_sha256": copy.content_sha256, "copy_path": None, "stored": False,
+            "original_name": f"the template {copy.recipe_id} as taken on {now[:10]}", "taken_at": now, "label": label or copy.recipe_id}
+
+
+def read_kept(session_dir: Path, record: Mapping | None) -> FlatCopy:
+    """The copy a register's record points to in the session folder, checked: the record is there, the file is there, its content is the hash recorded when it was made, and it holds the
+    recipe id of the record. Raises `CopyError` with the plain reason otherwise; nothing is used from a copy that fails any check (D-0960)."""
+    if not record:
+        raise CopyError("this session has no copy of its template")
+    try:
+        path = session_data.path_in(session_dir, record.get("copy_path"))
+    except ValueError as exc:
+        raise CopyError(f"its record names a place outside the session folder ({exc})") from exc
+    if not path.is_file():
+        raise CopyError("the session's copy of its template is no longer in the session's folder (it was deleted outside the app)")
+    if session_data.sha256_of(path) != record.get("content_sha256"):
+        raise CopyError("the session's copy of its template was changed outside the app and is no longer the one that was kept")
+    try:
+        copy = FlatCopy(recipe_id=str(record.get("recipe_id") or ""), text=path.read_bytes().decode("utf-8"))
+        held = copy.raw
+    except (UnicodeDecodeError, yaml.YAMLError) as exc:
+        raise CopyError(f"the session's copy of its template cannot be read ({exc})") from exc
+    if not isinstance(held, dict) or str(held.get("id")) != copy.recipe_id or copy.sha256 != record.get("sha256") or path.name != copy_file_name(copy.recipe_id):
+        raise CopyError("the session's copy of its template is not the recipe its record names")
+    return copy
+
+
+@dataclass(frozen=True)
+class RecipeRun:
+    """A view that runs the flat copy of a template. `path` is the file `recipe_file` returns; `sha256` the recipe hash of the copy; `session_id` the session it belongs to ("" while the
+    register of a new session is not written yet); `record` the register's record of the copy. `held` (W4a): `path` is the session's OWN copy in its folder (the record and the file that
+    runs, D-1034): it is never written by a run; otherwise it is a file of the view's intake folder, written again from the text when it is missing (scratch)."""
+    recipe_id: str
+    sha256: str
+    content_sha256: str
+    path: Path
+    text: str = field(repr=False)
+    taken_at: str = ""
+    label: str = ""
+    session_id: str = ""
+    record: Mapping = field(default_factory=dict, compare=False)
+    held: bool = False
+
+    def ensure(self) -> Path:
+        """The file to run. The session's own copy is read and must still be the copy (D-0960: a copy deleted or changed outside the app raises `CopyError`, it is never written again or
+        replaced); an intake file is written again from the text when it is missing or not the copy."""
+        data = self.text.encode("utf-8")
+        try:
+            if self.path.is_file() and self.path.read_bytes() == data:
+                return self.path
+        except OSError:
+            pass
+        if self.held:
+            raise CopyError("the session's copy of its template is no longer in the session's folder, or was changed outside the app")
+        _write(self.path, data)
+        return self.path
+
+
+def _write(target: Path, data: bytes) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, target)
+
+
+_FALLBACK_ROOT: dict = {}
+
+
+def _run_root(intake_dir: Path | None) -> Path:
+    """The folder of the intake runs: the view's intake folder, or a folder of this process when there is none or the user folder cannot be written (D-0581: no session is saved then;
+    the view still runs on its flat copy, never on the template)."""
+    if intake_dir is not None:
+        root = Path(intake_dir)
+        try:
+            root.mkdir(parents=True, exist_ok=True)
+            probe = root / f".probe.{os.getpid()}"
+            probe.write_text("x")
+            probe.unlink()
+            return root
+        except OSError:
+            pass
+    if "root" not in _FALLBACK_ROOT:
+        _FALLBACK_ROOT["root"] = Path(tempfile.mkdtemp(prefix="sparmvet_template_copies_"))
+    return _FALLBACK_ROOT["root"]
+
+
+def run_on(intake_dir: Path | None, copy: FlatCopy, record: Mapping, session_id: str = "") -> RecipeRun:
+    """The run of a view on a copy that is in no session folder yet (W4a: the view's intake folder, `<intake>/<content hash>/<template id>.yaml`): its file is written now."""
+    path = _run_root(intake_dir) / copy.content_sha256[:24] / copy_file_name(copy.recipe_id)
+    run = RecipeRun(recipe_id=copy.recipe_id, sha256=copy.sha256, content_sha256=copy.content_sha256, path=path, text=copy.text,
+                    taken_at=str(record.get("taken_at") or ""), label=str(record.get("label") or copy.recipe_id), session_id=session_id or "", record=dict(record))
+    run.ensure()
+    return run
+
+
+def run_on_session(session_dir: Path, copy: FlatCopy, record: Mapping, session_id: str) -> RecipeRun:
+    """The run of a view on the session's OWN copy, checked by `read_kept`: the file in the session folder runs as it is (W4a, D-1034: the record is the file that runs)."""
+    path = session_data.path_in(session_dir, record.get("copy_path"))
+    run = RecipeRun(recipe_id=copy.recipe_id, sha256=copy.sha256, content_sha256=copy.content_sha256, path=path, text=copy.text,
+                    taken_at=str(record.get("taken_at") or ""), label=str(record.get("label") or copy.recipe_id), session_id=session_id, record=dict(record), held=True)
+    run.ensure()
+    return run
+
+
+def _label_of(copy: FlatCopy) -> str:
+    info = copy.raw.get("info") if isinstance(copy.raw, dict) else None
+    return str((info or {}).get("ui_label") or copy.recipe_id) if isinstance(info, dict) else copy.recipe_id
+
+
+class CopyOpener:
+    """Opens the session's copy of a template for a view (`DataOrchestrator.recipe_file` calls it when the view has no run for the recipe). `session_manager` gives the sessions folder;
+    None (no sessions in this context) still imports the template as a flat copy, run from the view's intake folder (`orchestrator.intake_dir`) or a folder of the process."""
+
+    def __init__(self, session_manager=None):
+        self.session_manager = session_manager
+
+    def __call__(self, orchestrator, recipe_id: str) -> RecipeRun:
+        from app.modules import session_register as sr
+        template = orchestrator.recipe_disk_file(recipe_id)
+        fresh = import_template(template, recipe_id)
+        sm = self.session_manager
+        register = None
+        if sm is not None and getattr(sm, "writable", False):
+            files = orchestrator.source_files_of_raw(recipe_id, fresh.raw)
+            hashes = dataset_file_hashes(files) if files else {}
+            described = {t: {"path": str(p), "sha256": hashes[t]} for t, p in files.items()}
+            from app.modules.session_manager import DuplicateSessions
+            try:
+                register = sm.find_session(recipe_id, described, fresh.content_sha256)       # read only; D-0999, D-1062: this template content and the exact set of main data files
+            except DuplicateSessions as exc:
+                raise SeveralSessions(str(exc)) from exc
+        if register is not None:
+            refusal = sm.version_refusal_of(register)
+            if refusal:
+                raise SessionOtherVersion(refusal)
+            record = sr.copy_record(register)
+            folder = sm.folder_of(register["session_id"])
+            return run_on_session(folder, read_kept(folder, record), record, register["session_id"])
+        return run_on(getattr(orchestrator, "intake_dir", None), fresh, fresh_record(fresh, sr.now_iso(), _label_of(fresh)))
+
+
+def run_banner_words(run: RecipeRun) -> str:
+    """The plain sentence HOME shows above the theater: the session runs on its copy of the template (PROVISIONAL words, from the design page)."""
+    return (f"This session runs on its copy of the template '{run.label}' (taken {run.taken_at[:10] or 'on an unknown day'}). "
+            "An edit of the template file does not change this session's tables, plots or export.")
+
+
+def run_record(run: RecipeRun | None, recipe_id: str, view_sha256: str) -> dict:
+    """The record of which recipe the figures ran on, for the export (`effective_run.yaml` and the texts): always written."""
+    if run is None:
+        return {"recipe_id": recipe_id, "ran_on": "the recipe file", "recipe_sha256": view_sha256}
+    return {"recipe_id": recipe_id, "ran_on": "the session's copy of the template", "recipe_sha256": run.sha256, "copy_content_sha256": run.content_sha256,
+            "taken_on": run.taken_at, "session_id": run.session_id}
+
+
+def recipe_run_words(record: Mapping) -> str:
+    """The one plain sentence of an export about the recipe the figures ran on (`run_record`'s dictionary): README.txt and report.qmd say it in every bundle."""
+    if record.get("ran_on") != "the session's copy of the template":
+        return f"the recipe file (hash {str(record.get('recipe_sha256') or 'not known')[:12]})"
+    return (f"the session's copy of the template '{record.get('recipe_id')}', one flat file taken on {str(record.get('taken_on') or 'an unknown day')[:10]} "
+            f"(hash {str(record.get('recipe_sha256'))[:12]}); an edit of the template after that day is not in these figures")

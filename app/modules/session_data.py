@@ -1,0 +1,321 @@
+"""The data files a session holds in its OWN folder (slice W4a of `.claude/design/session_workspace.md`, SESSION-SANDBOX; D-1034, D-1036, D-0720, D-0744, D-0729).
+
+What the HOME user needs: a session is a sandbox. Its folder `SPARMVET-VIZ_APP/sessions/<session id>/` holds its register, the saves of its audit, its own copy of its template (one
+file named by the template id, `recipe_copy`) and its own copy of every data file it was given (today: the uploads of Data Import and every metadata version; the example data and the
+pipeline data follow in W4b and W6). The user's own files are never replaced or deleted (D-0720). Deleting the session deletes its folder and nothing else: there is no shared store and
+no reference count any more (D-1034 replaces D-0722 and D-0931). The same file used by two sessions is kept once in each session (D-1034); a file read by two tables of one session is
+kept once in it (D-1036 point 3: a copy is named by the hash of its content inside the folder, `data/<sha256><suffix>`).
+
+A copy is hashed ONCE, when it is copied in (D-0744, D-1036 point 5): no reader checks it again; a Restore checks it once (D-0744 allows a check at Restore) and refuses a copy that is
+gone or changed outside the app, naming the file. The register records every copy by a path RELATIVE to the session folder (`copy_path`, D-1036 point 2), so a folder that was moved, or
+unpacked from a session zip on another machine, is still the same session.
+
+Before a session exists, its files wait in the INTAKE folder of the view (`SPARMVET-VIZ_APP/session_intake/<view>/`, PROVISIONAL name, the builder's): an upload is checked and kept there
+at once (Data Import, all or none), and so is the flat copy of a template chosen on data that has no session yet; HOME's sync then makes the register and every file the session reads is
+copied into the session's own folder (`take_into_session`), after which the view reads the session's copies (`SessionManager.follow_session_data`) and the intake copies it no longer
+reads are removed (`prune_intake`). The intake is scratch: the whole folder is removed at the start of the app (`clean_intake`).
+
+PROVISIONAL (the builder's, the owner has not seen them): the names `data/`, `copy_path`, `session_intake`, the layout `data/<sha256><suffix>`, every sentence.
+
+Pure: no Shiny. Consumed by: app/modules/data_import_check.py (put), app/modules/orchestrator.py (SessionFile), app/modules/session_manager.py (take_into_session, the contents of a
+session for the confirmation of a deletion, the check of a zip), app/modules/recipe_copy.py (path_in, write_once, sha256_of), app/handlers/session_handlers.py (Restore), app/src/server.py (remove_intake),
+app/handlers/home_theater.py (session_intake), app/src/bootloader.py (clean_intake), app/modules/app_root.py (SESSIONS_README_TEXT). If deleted: an upload cannot be kept and no session can read its data again.
+"""
+from __future__ import annotations
+
+# @deps
+# provides: class:SessionFile, constant:DATA_FOLDER, constant:INTAKE_FOLDER_KEY, function:sha256_of, function:copy_rel, function:path_in, function:write_once, function:put, function:take_into_session, function:session_intake, function:session_files_of_register, function:stored_data_problem, function:copies_of_register, function:data_copies, function:prune_intake, function:remove_intake, function:clean_intake, constant:SESSIONS_README_TEXT
+# consumes: app/modules/session_register.py (current_metadata, file_words), app/modules/error_notice.py (notice)
+# consumed_by: app/modules/orchestrator.py, app/modules/data_import_check.py, app/modules/data_import_session.py, app/modules/session_manager.py, app/modules/recipe_copy.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/src/bootloader.py, app/tests/test_session_sandbox.py
+# doc: .claude/design/session_register.md#5, .claude/design/session_workspace.md (W4a), .claude/knowledge/decision_ledger.md (D-1034, D-1036, D-0720, D-0744)
+# @end_deps
+
+import hashlib
+import os
+import shutil
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable, Mapping
+
+DATA_FOLDER = "data"                     # inside a session folder (and an intake folder): the copies of the data files, `data/<sha256><suffix>`
+INTAKE_FOLDER_KEY = "session_intake"     # the key of the intake folder in `app_root.FOLDERS`: the files of a view that has no session yet; scratch, removed at start
+
+_CHUNK = 1 << 20
+
+# PROVISIONAL wording (the owner reads it). Written by `app_root.build_app_root` at start when it is missing; never overwritten.
+SESSIONS_README_TEXT = (
+    "SPARMVET-VIZ: your sessions\n"
+    "===========================\n\n"
+    "Each folder here is ONE session, complete in itself: its record (session.json), the saves of its audit steps (audits/), its own copy of its data analysis\n"
+    "template (one file named by the template, <template>.yaml) and its own copy of every data file you gave it (data/, each file named by the hash of its content;\n"
+    "session.json says which original file each copy is). An edit of the template, or of your own files, does not change a session.\n"
+    "Your own files are never replaced, moved or deleted by the app. The same file used by two sessions is kept in each of them.\n\n"
+    "Please do not edit, rename or delete these files by hand: a session whose copy is gone or changed cannot be restored, and the app says which file.\n"
+    "Delete a session in the Session Management panel: its folder is deleted, with its copies. A session zip is this folder.\n"
+    "index.json is a summary the app makes again from the folders.\n"
+)
+
+
+@dataclass(frozen=True)
+class SessionFile:
+    """One table read from a copy the app holds: where the copy is (`path`), its place inside its folder (`rel`, the register's `copy_path`), the hash taken when it was copied in and
+    the name the user uploaded it under. The per-session mapping of the orchestrator holds one per table (`{table: SessionFile}`).
+
+    W4b: `origin` is where the file came from (`session_register.SOURCES`: "uploaded" for Data Import, "example" for the example data of a template, D-1022) and `original_path` the
+    path of the file it is a copy of, as it was named (the example-data file's path; empty for an upload: the browser gives only the file name)."""
+    path: Path
+    rel: str
+    sha256: str
+    original_name: str
+    origin: str = "uploaded"
+    original_path: str = ""
+
+
+def user_file_name(files: Mapping[str, SessionFile] | None, table: str | None, path, otherwise: str | None = None) -> str:
+    """The name of a data file as the USER knows it, for a message: the name the file had when it came in (`original_name`) when `path` is the copy the session holds for
+    `table`, else the plain name of `path`. A copy is named by its hash (`data/<hash><suffix>`), a name nobody saw; the one helper every message about a data file uses
+    (the data check, the read, the Data Import check). PROVISIONAL (the builder's)."""
+    stored = (files or {}).get(table or "")
+    if stored is not None and stored.original_name and Path(str(stored.path)) == Path(str(path)):
+        return stored.original_name
+    return Path(str(path)).name if otherwise is None else otherwise      # `otherwise`: what a caller gave for a path that is not a session copy, kept as it was
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(_CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def copy_rel(sha256: str, suffix: str) -> str:
+    """The place of a data copy inside its folder: `data/<hash><suffix>` (a slash, whatever the system). PROVISIONAL layout."""
+    return f"{DATA_FOLDER}/{sha256}{suffix}"
+
+
+def path_in(folder: Path, rel) -> Path:
+    """The file `rel` inside `folder`. Refuses a place that would leave the folder (a register edited by hand, a hostile zip): ValueError."""
+    if not isinstance(rel, str) or not rel or ".." in rel.split("/") or "\\" in rel or Path(rel).is_absolute():
+        raise ValueError(f"'{rel}' is not a place inside the session folder.")
+    return Path(folder).joinpath(*rel.split("/"))
+
+
+def write_once(target: Path, write) -> bool:
+    """Put a file at `target` in one step: `write(temporary_path)` makes it, then it replaces `target`. False when `target` is already there (nothing is written). A write that fails
+    leaves no partial file."""
+    if target.is_file():
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        write(temporary)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return True
+
+
+def put(folder: Path, source: Path, original_name: str, suffix: str, *, origin: str = "uploaded", original_path: str = "") -> tuple[SessionFile, bool]:
+    """Copy `source` into `folder` (a session folder or an intake folder) as `data/<hash><suffix>`; returns `(the copy, whether a new file was made)`.
+
+    The hash is taken ONCE, here (D-0744). A copy of the same bytes already in this folder is not written again (D-1036 point 3: a file read by two tables is kept once). `suffix` is the
+    format of the file the table is read from (".tsv" or ".parquet"). `origin` and `original_path` say where the file came from (W4b; see `SessionFile`). The source file is only
+    read: it is never moved, changed or touched (D-0720)."""
+    sha = sha256_of(Path(source))
+    rel = copy_rel(sha, suffix)
+    target = path_in(folder, rel)
+    made = write_once(target, lambda temporary: shutil.copyfile(source, temporary))
+    return SessionFile(path=target, rel=rel, sha256=sha, original_name=original_name, origin=origin, original_path=original_path), made
+
+
+def session_intake(files: Mapping[str, SessionFile]) -> dict[str, dict]:
+    """The per-session mapping of a view in the form the register takes it (`session_register.describe_files`, `intake`): `{table: {"sha256", "original_name", "source",
+    "original_path", "path"}}`, `path` the copy the view reads now (an intake copy, or a copy in a session folder), `source` where the file came from ("uploaded", "example", W4b).
+    The register uses an entry only while the file read still has that hash."""
+    from app.modules.session_register import SOURCE_UPLOADED
+    return {table: {"sha256": f.sha256, "original_name": f.original_name, "source": f.origin or SOURCE_UPLOADED, "original_path": f.original_path or None, "path": str(f.path)}
+            for table, f in files.items()}
+
+
+def take_into_session(session_dir: Path, intake: Mapping | None, files: Mapping) -> dict:
+    """Copy into the session folder every file of `intake` that names a copy the view reads (`path`) and that the session reads (its hash is the hash of the file read now, `files`),
+    and return the intake with each such entry's `copy_path` (relative to the session folder, D-1036 point 2). An entry with no `path` (a name and a source only) is passed on as it is;
+    an entry whose hash is not the hash of the file read now is passed on too (the register ignores it, `describe_files`). A copy of the same bytes that the folder already holds is
+    not copied again. Raises OSError when a copy cannot be made: the caller writes no register then (a session never points to a file it does not hold)."""
+    out: dict = {}
+    for table, noted in (intake or {}).items():
+        out[table] = dict(noted or {})
+        entry = files.get(table) if isinstance(files, Mapping) else None
+        sha = str((entry or {}).get("sha256") or "") if isinstance(entry, Mapping) else str(entry or "")
+        if not noted or not noted.get("path") or not sha or noted.get("sha256") != sha:
+            continue
+        source = Path(noted["path"])
+        rel = copy_rel(sha, source.suffix)
+        target = path_in(session_dir, rel)
+        if not target.is_file():
+            write_once(target, lambda temporary, s=source: shutil.copyfile(s, temporary))
+        out[table]["copy_path"] = rel
+    return out
+
+
+def _copy_records(register: Mapping) -> list[tuple[str, dict]]:
+    """`(what, record)` for every record of a register that names a copy in its folder: the main data files, every metadata version (an earlier version stays: the session recorded it)
+    and the session's copy of its template (W2)."""
+    out = []
+    for rec in ((register.get("main_data") or {}).get("files") or {}).values():
+        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("copy_path"):
+            out.append(("data", dict(rec)))
+    for rec in register.get("metadata_versions") or []:
+        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("copy_path"):
+            out.append(("metadata", dict(rec)))
+    rec = register.get("recipe_copy")
+    if isinstance(rec, Mapping) and rec.get("copy_path"):
+        out.append(("recipe", dict(rec)))
+    return out
+
+
+def copies_of_register(register: Mapping) -> list[dict]:
+    """Every copy the register names in its folder: `{"what": "data"|"metadata"|"recipe", "name", "sha256" (of the content), "copy_path"}`. The zip import checks each one (it must be in
+    the zip, with that content)."""
+    from app.modules.session_register import file_words
+    out: list[dict] = []
+    for what, rec in _copy_records(register):
+        if what == "recipe":
+            name = f"the session's copy of the template {register.get('data_analysis_recipe_id')}, taken on {str(rec.get('taken_at') or '')[:10]}"
+            out.append({"what": what, "name": name, "sha256": str(rec.get("content_sha256") or ""), "copy_path": rec["copy_path"]})
+        else:
+            out.append({"what": what, "name": f"{rec.get('id') + ' ' if what == 'metadata' else ''}{file_words(rec)}", "sha256": str(rec.get("sha256") or ""), "copy_path": rec["copy_path"]})
+    return out
+
+
+@dataclass(frozen=True)
+class DataCopies:
+    """What a deletion of a session deletes besides its register and its saves (D-1036 point 6): the number of data files its folder holds (each distinct file once), their size, and
+    whether it holds its own copy of its template."""
+    files: int
+    size: int
+    template: bool
+
+
+def data_copies(session_dirs: Iterable[Path]) -> DataCopies:
+    """The data files the folders hold (`data/`), counted as they are on disk (the same file in two sessions is two files, D-1036 point 7), and whether one holds a template copy."""
+    files, size, template = 0, 0, False
+    for folder in session_dirs:
+        folder = Path(folder)
+        data = folder / DATA_FOLDER
+        if data.is_dir():
+            for path in data.iterdir():
+                if path.is_file() and not path.name.startswith("."):
+                    files += 1
+                    size += path.stat().st_size
+        if folder.is_dir() and any(p.suffix == ".yaml" for p in folder.iterdir() if p.is_file()):
+            template = True
+    return DataCopies(files=files, size=size, template=template)
+
+
+def session_files_of_register(register: Mapping, session_dir: Path, metadata_version: str | None = None) -> dict[str, SessionFile]:
+    """The per-session mapping of a register: `{table: SessionFile}` for every main table and the metadata version the session holds a copy of, in ITS folder. A table the session read
+    at its usual place (the recipe's path, the pipeline's folder, a bundle: not yet copied in before W4b and W6) is not in it: it is read there again.
+
+    `metadata_version` (S7): the version a Restore reads, the one its save was made on; None, or a version the register does not have: the CURRENT version."""
+    from app.modules import session_register as sr
+    from utils.id_completion import METADATA_ID
+    out: dict[str, SessionFile] = {}
+    for table, rec in ((register.get("main_data") or {}).get("files") or {}).items():
+        if isinstance(rec, Mapping) and rec.get("stored") and rec.get("copy_path"):
+            out[table] = SessionFile(path=path_in(session_dir, rec["copy_path"]), rel=rec["copy_path"], sha256=str(rec.get("sha256") or ""),
+                                     original_name=rec.get("original_name") or "", origin=rec.get("source") or "uploaded", original_path=rec.get("original_path") or "")
+    wanted = next((v for v in register.get("metadata_versions") or [] if metadata_version and v.get("id") == metadata_version), None)
+    meta = wanted if wanted is not None else sr.current_metadata(dict(register))
+    if meta and meta.get("stored") and meta.get("copy_path"):
+        copy = SessionFile(path=path_in(session_dir, meta["copy_path"]), rel=meta["copy_path"], sha256=str(meta.get("sha256") or ""),
+                           original_name=meta.get("original_name") or "", origin=meta.get("source") or "uploaded", original_path=meta.get("original_path") or "")
+        out[METADATA_ID] = copy
+        for table in meta.get("tables") or []:      # D-1018: the tables that read the metadata file read the same copy (the demo's QA tables)
+            out.setdefault(table, copy)
+    return out
+
+
+def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: str | None = None) -> str | None:
+    """The plain refusal of a Restore whose data copies are not usable, or None. The check is made here, at Restore (D-0744 allows a check at the choice of a session, at upload and at
+    Restore; never at every read): a copy that is gone (deleted by hand) or whose content is no longer the hash recorded when it was copied in. The file is named by its original name and
+    date first, the short hash after (D-0724). PROVISIONAL wording."""
+    from app.modules import session_register as sr
+    from app.modules.error_notice import notice
+    try:
+        mapping = session_files_of_register(register, session_dir, metadata_version)
+    except ValueError as exc:
+        return notice(f"Session {register.get('label') or register.get('session_id')} was not restored: its record names a place outside its own folder ({exc})",
+                      "delete the session and start a new one")
+    gone, changed = [], []
+    for table, held in sorted(mapping.items()):
+        rec = _record_of(register, table, metadata_version)
+        if not held.path.is_file():
+            gone.append(f"{table} ({sr.file_words(rec)})")
+        elif sha256_of(held.path) != held.sha256:
+            changed.append(f"{table} ({sr.file_words(rec)})")
+    if not gone and not changed:
+        return None
+    name = register.get("label") or register.get("session_id")
+    parts = []
+    if gone:
+        parts.append("the copy the session holds of " + "; ".join(gone) + " is no longer in the session's folder (it was deleted outside the app)")
+    if changed:
+        parts.append("the copy the session holds of " + "; ".join(changed) + " was changed outside the app and is no longer the file that was uploaded")
+    return notice(f"Session {name} was not restored: " + ", and ".join(parts) + ". No audit step and nothing else of it was put into this view",
+                  ["upload the same file again in the Data Import panel: a new session is made on it",
+                   "or delete this session in the Session Management panel"])
+
+
+def _record_of(register: Mapping, table: str, metadata_version: str | None = None) -> dict:
+    from app.modules import session_register as sr
+    from utils.id_completion import METADATA_ID
+    wanted = next((v for v in register.get("metadata_versions") or [] if metadata_version and v.get("id") == metadata_version), None)
+    meta = dict(wanted or sr.current_metadata(dict(register)) or {})
+    if table == METADATA_ID or table in (meta.get("tables") or []):
+        return meta
+    return dict(((register.get("main_data") or {}).get("files") or {}).get(table) or {})
+
+
+def prune_intake(intake_dir: Path | None, used: Iterable[Path]) -> list[str]:
+    """Remove the data copies of a view's intake folder that the view no longer reads (`used`: the paths its mappings name): they were copied into a session folder. Returns the names
+    removed. Scratch only: an error is never raised."""
+    if intake_dir is None:
+        return []
+    data = Path(intake_dir) / DATA_FOLDER
+    if not data.is_dir():
+        return []
+    keep = {Path(p).resolve() for p in used}
+    removed = []
+    for path in data.iterdir():
+        try:
+            if path.is_file() and path.resolve() not in keep:
+                path.unlink()
+                removed.append(path.name)
+        except OSError:
+            pass
+    return removed
+
+
+def remove_intake(intake_dir: Path | None) -> None:
+    """Remove ONE view's intake folder (the browser page ended). Scratch only: never raises."""
+    if intake_dir is not None:
+        shutil.rmtree(intake_dir, ignore_errors=True)
+
+
+def clean_intake(intake_root: Path) -> list[str]:
+    """Remove every view's intake folder (scratch of the views of an earlier run of the app: a file there was never part of a session); returns the names removed."""
+    root = Path(intake_root)
+    removed: list[str] = []
+    if not root.is_dir():
+        return removed
+    for child in sorted(root.iterdir()):
+        if child.is_dir():
+            shutil.rmtree(child, ignore_errors=True)
+            removed.append(child.name)
+        elif child.is_file():
+            child.unlink(missing_ok=True)
+            removed.append(child.name)
+    return removed

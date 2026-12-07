@@ -1,0 +1,46 @@
+id: violin_boxplot
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Violin + Boxplot Overlay
+  description: >-
+    Combines the smoothed density outline of a violin with the quartile summary of a boxplot: the outline shows
+    where values are dense and the box shows the median and the quartiles.
+  submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/violin_and_boxplot_ggplot2.html
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 40 rows and 2 columns (species, mic_value).
+    source: {type: local_tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      species: {type: String}
+      mic_value: {type: Float64}
+    tier1: {steps: []}
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      violin_boxplot:
+        ui_label: Violin + Boxplot Overlay
+        description: >-
+          Drawn with geom_violin; x is species, y is mic_value, fill is species.
+        taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: distribution,
+          sample_size: individual points}
+        target_dataset: example
+        mapping: {x: species, y: mic_value, fill: species}
+        layers:
+          - {name: geom_violin, params: {alpha: 0.4, trim: true}}
+          - {name: geom_boxplot, params: {width: 0.1, outlier_alpha: 0.5}}
+          - {name: scale_y_continuous, params: {trans: log2, breaks: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64], labels: ['0.125', '0.25', '0.5', '1', '2', '4', '8', '16', '32', '64']}}
+          - name: labs
+            params: {title: MIC by species (violin and boxplot), x: Species, y: MIC value (log2 scale), fill: Species}

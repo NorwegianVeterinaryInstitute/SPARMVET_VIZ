@@ -1,0 +1,8 @@
+phenotype_name:
+  original_name: "Predicted Phenotype"
+  type: String
+  ui_label: "Drug"
+amr_class:
+  original_name: "AMR Category (Class)"
+  type: String
+  ui_label: "Antimicrobial category"

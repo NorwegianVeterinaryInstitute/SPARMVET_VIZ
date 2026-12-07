@@ -61,6 +61,16 @@ About the TEST_LAB user space. No open question in this section today.
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
 
+**75. To do at your computer: push the container image (Docker Hub).** Added 2026-12-07 (D-1079, D-1080); you push from your own machine. Not urgent: wait until the licence fixes are merged (LICENCE-RELEASE-1).
+1. Build the image from dev: `./.venv/bin/python assets/scripts/build_portable_release.py --flavour container --image sparmvet-demo:<version>` (rootless podman).
+2. `podman login docker.io` (user `evezeyl`; password: a Docker Hub personal access token with Read & Write, made in Account settings -> Personal access tokens).
+3. `podman tag sparmvet-demo:<version> docker.io/evezeyl/sparmvet-demo:<version>` and `podman push docker.io/evezeyl/sparmvet-demo:<version>`; the same with `:latest` if wanted.
+4. Open question with it: should the GitHub workflow still publish to ghcr.io on a release tag (it needs no setup), or should publishing be by hand only? Until you answer, nothing is published by the workflow (no release tag is pushed).
+
+**76. Confirm the reading of D-1088.** Added 2026-12-07. Your answer was "Nothing public its ok" about the ST22 demo data. The coordinator read it as: the ST22 dummy data holds nothing that may not be public, so it ships in the release. Is that right?
+
+**77. May issue #90 (the out-of-date Dockerfile) be closed?** Added 2026-12-07. The container work merged into dev on 2026-12-07 (ade24af0) replaced that Dockerfile and its build.
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -185,6 +195,8 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-11-28 and 2026-11-29: the hand-copied session folder refused (D-0742); "keep both" on an equal session import refused (D-0743); no hash of a stored file at every read (D-0744); a table with zero rows is valid (D-0745); both upload refusals lifted (D-0746); exact duplicate rows removed as a visible step (D-0747); the stored file of a plot belongs to its recipe (D-0771, replaces D-0534); exploration filters cleared when the data choice changes (D-0772); a metadata table no join uses refused in HOME (D-0773); date and time comparisons kept (D-0774); a duplicated id in the metadata refused at the data check (D-0775); samples with no hit get a line (D-0776, D-0777); the no-hit wording and the counts (D-0787 to D-0794, D-0801); the ledger of the export re-runs the checks of Add (D-0784); one ordered list of a table's steps (D-0779); a column drop at every tier with a warning (D-0781); the reason box and Add (D-0778 to D-0780, D-0782, D-0783, D-0790); the audit log and the session names (D-0785, D-0823); the logs in the app folder (D-0748); the parked session (D-0786, D-0825); the three parked branches (D-0749); the rows that look doubled after a join (D-0757, D-0758); the VirulenceFinder step removed (D-0759); the recipe with a bug and the data checked only when chosen (D-0766 to D-0768, D-0769, D-0770); HOME's Audit flow (D-0802 to D-0817); the lineage walk and the trial (D-0818 to D-0822); the layout of the test data (D-0801); the recipe of the names (D-0827 to D-0829).
 
 ## Counts
+
+2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: 76, 77; to do: 75.
 
 Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.
 

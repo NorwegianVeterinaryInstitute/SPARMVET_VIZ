@@ -56,7 +56,7 @@ You need `uv` and Quarto on the PATH, and the internet (for Python, the wheels a
 
 # 3. The GitHub workflow
 
-`.github/workflows/portable-release.yml` runs on a Windows and a Linux runner. It builds both zips, smoke-tests both from a fresh folder, and keeps the zips as the run's artifacts. It starts by hand (Actions tab, "portable-release", Run workflow) or when a tag `release-...` is pushed; it is not part of every push. The runners are free for a public repository.
+`.github/workflows/portable-release.yml` runs on a Windows and a Linux runner. It builds both zips, smoke-tests both from a fresh folder, and keeps the zips as the run's artifacts. A third job builds the container image on Linux and smoke-tests it (also with a read-only file system, which approximates Apptainer). A fourth job, `publish-image`, runs only when a tag `release-...` is pushed, after the others have passed, and pushes the image (section 7). The workflow starts by hand (Actions tab, "portable-release", Run workflow: a test, nothing is pushed) or when a tag `release-...` is pushed; it is not part of every push. The runners are free for a public repository.
 
 It approximates a user without rights (uv and Python in a temporary folder, nothing added to PATH or the registry), but the runner is a clean machine where the user is an administrator. It **cannot** test AppLocker, WDAC, antivirus, SmartScreen or a proxy: that needs a real office PC. Until the workflow has run once on GitHub, the Windows zip is untested; only the Linux build was run on the machine where it was written.
 
@@ -121,13 +121,26 @@ Without `--image` the script only lays out the build context (`dist/release/_wor
 
 **Keep it for later or hand it over as a file** (no registry needed): `podman save -o sparmvet-demo-0.1.0-image.tar localhost/sparmvet-demo:0.1.0` (`docker save`), and attach the tar (about 1 GB, compress it with `gzip`) to the GitHub release like the zips; testers run `docker load -i ...` (way C, step 1).
 
-**Publishing to a registry is not done and is a step for the owner of the repository** (it needs her account, so nothing here does it):
+**Publishing the image: where, and what you do once.** The image goes to two registries, from the workflow, when you make a release: **GitHub Container Registry** (`ghcr.io/<owner>/sparmvet-demo`, no account is needed to pull) and **Docker Hub** (`<your Docker Hub name>/sparmvet-demo`). The job `publish-image` of `.github/workflows/portable-release.yml` does it. Nothing is pushed by any other run: not by a push of code, not by "Run workflow" by hand (it only tests), not by a pull request.
 
-1. Choose the registry. GitHub Container Registry (`ghcr.io`) fits: the image belongs to the repository, it is free for a public repository, and the testers pull it with no account.
-2. Log in with a token that may write packages: `echo $TOKEN | podman login ghcr.io -u <github user> --password-stdin` (create the token in the GitHub settings with the `write:packages` scope; never write it in a file of the repository).
-3. Tag and push: `podman tag sparmvet-demo:0.1.0 ghcr.io/<owner>/sparmvet-demo:0.1.0` then `podman push ghcr.io/<owner>/sparmvet-demo:0.1.0`; tag the one you want testers to take as `latest` too.
-4. In the package settings on GitHub make the package public (a new package is private), and link it to the repository.
-5. Give the testers the address `ghcr.io/<owner>/sparmvet-demo:0.1.0` for step 1 of way C.
-6. Move the base image on purpose, not by accident: the digest in the `FROM` line of the Dockerfile stays until someone changes it (the comment in the file says how to read the new digest); a new digest is a new build and a new smoke test.
+*What you do once* (your accounts; nothing here can do it for you):
 
-**Not covered:** the build and the smoke test were run with Podman 5 locally and with the Docker engine on `ubuntu-latest` (GitHub run 47866865951, job `container-image`); untested are Docker Desktop on Windows and macOS (file sharing and user mapping differ), an `arm64` machine (built and tested on `x86_64` only), a push to a registry, a company registry or a proxy, and rendering `report.qmd` (the image has no Quarto, as the zip has none; the export holds the file to render elsewhere).
+1. **Docker Hub token.** On hub.docker.com: your name at the top right, Account settings, Personal access tokens, Generate new token. Give it the permission **Read & Write** (not Delete). Copy the token now: it is shown once.
+2. **Two repository secrets.** On GitHub, in the repository: Settings, Secrets and variables, Actions, New repository secret. Make `DOCKERHUB_USERNAME` (your Docker Hub user name, not your e-mail address) and `DOCKERHUB_TOKEN` (the token of step 1). Without them the workflow still publishes to ghcr.io and says in its summary that Docker Hub was skipped. You do **not** make any secret for ghcr.io: the job uses the token every run has, and may write packages only in that one job.
+3. **After the first release: make the ghcr.io package public.** A new package starts **private**. On GitHub open your profile, Packages, `sparmvet-demo`, Package settings, Danger Zone, Change visibility, Public. Until you do this, nobody but you can pull it. The package is linked to the repository by itself (the label `org.opencontainers.image.source` of the image). Check also that the Docker Hub repository `sparmvet-demo`, which Docker Hub creates at the first push, is public.
+
+*Making a release.* Push a tag that starts with `release-`; the part after `release-` becomes the image's release tag, so use letters, digits, dot, underscore and hyphen, for example `release-0.1.0`:
+
+```bash
+git tag release-0.1.0 && git push origin release-0.1.0     # starts the workflow: zips and image are built and smoke-tested, then the image is pushed
+# when the run is green, the GitHub release page for the zips (section 4); the tag already exists, so this does not start the workflow again
+gh release create release-0.1.0 --title "SPARMVET-VIZ 0.1.0" --notes "Zips and image: see the documentation, Deployment." sparmvet-demo-*-windows.zip sparmvet-demo-*-linux.zip sparmvet-demo-*-source.zip
+```
+
+The job pushes **three tags**: the release (`0.1.0`), the short commit hash and `latest`; all for `linux/amd64` only (the runner's own platform; no `arm64`, so Apple Silicon runs it under emulation). The image holds the labels `org.opencontainers.image.source` (the repository), `.revision` (the commit) and `.version` (the version in `pyproject.toml`). **Where to find the images afterwards:** the run's summary page lists what was pushed; on GitHub the repository's page, Packages; on Docker Hub your repository `sparmvet-demo`. Testers need only the name and the page [Run SPARMVET-VIZ in a container](container.qmd).
+
+**What the job does, in order:** it runs only after the zip jobs and the image job have passed; it builds the image once (the command of the section above), runs the smoke test on **those** bytes, logs in to ghcr.io, pushes the three tags, then (when both secrets exist) logs in to Docker Hub and pushes the same three. If the smoke test fails nothing is pushed. A push cannot be undone by the workflow: a wrong image is replaced by pushing a corrected one under the same tags, or deleted by hand in the registry.
+
+**Moving the base image** is on purpose, not by accident: the digest in the `FROM` line of the Dockerfile stays until someone changes it (the comment in the file says how to read the new digest); a new digest is a new build and a new smoke test.
+
+**Not covered:** the build and the smoke test were run with Podman 5 locally and with the Docker engine on `ubuntu-latest` (GitHub run 47866865951, job `container-image`); untested are Docker Desktop on Windows and macOS (file sharing and user mapping differ), rootless Docker, Apptainer (the image was run read-only with Podman to approximate it), an `arm64` machine (built and tested on `x86_64` only), a push to a registry (the job has never run: it is checked with `actionlint` and by tests of its conditions), a company registry or a proxy, and rendering `report.qmd` (the image has no Quarto, as the zip has none; the export holds the file to render elsewhere).

@@ -15,3 +15,5 @@ code:not(.sourceCode) {
 This page is for people who want to **test** the app. It is also in the zip, as `README.txt`. Whoever builds and publishes the zip reads [How to build and publish the portable release](release_howto.qmd).
 
 {{< include _tester_guide.md >}}
+
+More about the container way: [Run SPARMVET-VIZ in a container](container.qmd).

@@ -30,6 +30,7 @@ LABEL org.opencontainers.image.title="SPARMVET-VIZ demo" \
 ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONNOUSERSITE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
     HOME=/tmp/sparmvet-home \
@@ -56,4 +57,7 @@ RUN python -m compileall -q -j 0 --invalidation-mode checked-hash /sparmvet/app/
 USER 10001:10001
 WORKDIR /sparmvet/app
 EXPOSE 8000
-ENTRYPOINT ["python", "/sparmvet/app/container_start.py"]
+# Isolation (D-1081): the app runs only with the Python and the libraries inside the image. -I = no user site-packages (Apptainer binds the home of the
+# computer, and its ~/.local would otherwise come first), no PYTHONPATH and no PYTHONHOME from the host, nothing from the current folder; -X utf8, -B and -u
+# are the three settings -I would otherwise ignore from the variables above. PYTHONNOUSERSITE above covers the programs the app starts.
+ENTRYPOINT ["python", "-I", "-X", "utf8", "-B", "-u", "/sparmvet/app/container_start.py"]

@@ -14,6 +14,9 @@ The libraries come from uv.lock (the same versions in both flavours). The Python
 lists for the platform; a Windows zip can be built on Linux and the other way round, but only a build on the platform itself
 can pre-compile the libraries and run its smoke test.
 
+Quarto (renders the report of an export; D-1082) is in every build: the full zip and the image hold the Quarto of THEIR platform in quarto/ (the pinned archive
+of release/quarto.toml, checked against its SHA-256); the source zip (the uv way) holds the pin, and launch.py fetches the Quarto of the computer it runs on at the first start.
+
 Needs: `uv` on the PATH, the repository checkout, and (full flavour) internet for the Python and the wheels.
 Example: ./.venv/bin/python assets/scripts/build_portable_release.py --platform linux --flavour full --out tmpAI/release_out
 Nothing in the repository is changed; the output goes to --out (default: dist/release, git-ignored).
@@ -39,6 +42,19 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_release_module(name: str):
+    """release/<name>.py, the module the release itself ships and runs (loaded by path: it is not a package)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, ROOT / "release" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+quarto_install = _load_release_module("quarto_install")
 DEFAULT_PROFILE = ROOT / "release" / "profile.toml"
 PLATFORMS = ("windows", "linux")
 FLAVOURS = ("full", "source", "container")
@@ -274,6 +290,21 @@ def install_libraries(stage_python: Path, target: str, minor: str, root: Path = 
     return count
 
 
+def add_quarto(stage: Path, target: str, cache: Path) -> Path:
+    """Put the pinned Quarto of `target` into stage/quarto (the archive is verified against the SHA-256 of release/quarto.toml; a cached archive is checked too)."""
+    try:
+        pin = quarto_install.load_pin(ROOT / "release" / quarto_install.PIN_NAME)
+        archive = quarto_install.fetch_archive(pin, target, cache)
+        quarto_install.unpack(archive, stage / quarto_install.FOLDER)
+        quarto_install.write_record(stage, pin, target)
+    except quarto_install.QuartoError as error:
+        raise BuildError(str(error)) from error
+    program = quarto_install.quarto_program(stage)
+    if program is None:
+        raise BuildError("The unpacked Quarto holds no bin/quarto program.")
+    return program
+
+
 def precompile(stage_python: Path, target: str) -> None:
     """Pre-compile the libraries with the release's own Python so that the first start is fast; only possible on the platform itself. The hash check keeps them valid after unzipping."""
     exe = stage_python / ("python.exe" if target == "windows" else "bin/python3")
@@ -288,11 +319,11 @@ def build_machine_paths() -> List[str]:
 
 def refuse_build_machine_paths(stage: Path, paths: Optional[List[str]] = None) -> None:
     """Stop the build when a shipped text file names a path of the build machine (its home or checkout folder): such a path is private and means nothing on another computer.
-    The python/ folder (libraries) is not read: it is third-party code."""
+    The python/ and quarto/ folders (libraries, Quarto) are not read: they are third-party code."""
     paths = build_machine_paths() if paths is None else paths
     hits: List[str] = []
     for current, folders, files in os.walk(stage):
-        folders[:] = [f for f in folders if not (Path(current) == stage and f == "python")]
+        folders[:] = [f for f in folders if not (Path(current) == stage and f in ("python", "quarto"))]
         for name in files:
             data = (Path(current) / name).read_bytes()
             if any(p.encode("utf-8") in data for p in paths):
@@ -391,6 +422,8 @@ def build(args: argparse.Namespace) -> Path:
     else:
         print("WARNING: no documentation in this release (the 'Full Documentation' link will be absent).")
     python_version = "from uv.lock (uv fetches it)"
+    if args.flavour in ("full", "container"):
+        print(f"Quarto {quarto_install.load_pin(ROOT / 'release' / quarto_install.PIN_NAME)['version']} for {target}: {add_quarto(stage, target, args.out / '_downloads')}")
     if args.flavour == "container":
         python_version = "the pinned base image of the Dockerfile"
         print(f"locked packages for the image: {export_requirements(stage / 'requirements.txt')}")
@@ -401,7 +434,10 @@ def build(args: argparse.Namespace) -> Path:
         if not args.no_precompile and target == host():
             precompile(stage / "python", target)
     platform_text = {"full": target, "source": "windows and linux (uv)", "container": "linux container (x86_64)"}[args.flavour]
-    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text)
+    pin = quarto_install.load_pin(ROOT / "release" / quarto_install.PIN_NAME)
+    quarto_text = (quarto_install.describe(pin, target) if args.flavour in ("full", "container")
+                   else f"{quarto_install.describe(pin, 'windows')} or {quarto_install.describe(pin, 'linux')}, fetched at the first start")
+    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text, quarto=quarto_text)
     refuse_build_machine_paths(stage)
     if args.flavour == "container":
         return build_image(stage, args, app_version(), commit)

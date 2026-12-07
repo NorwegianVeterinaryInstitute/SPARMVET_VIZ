@@ -5,6 +5,10 @@ folder, puts the app and its libraries on the import path, tells the app which s
 prints in plain words where the app is and where the files are, and starts the app on this computer only (127.0.0.1).
 The container image starts it through container_start.py, which calls main() here with --host 0.0.0.0 (the address inside the container) and its own banner.
 
+Isolation (D-1081): the app runs only with the Python and the libraries of this release. The start scripts run Python with -I (no user site-packages, no
+PYTHONPATH, no PYTHONHOME of the computer); this file adds the release's own folders first and never appends a PYTHONPATH it inherited, and the programs the app starts
+get PYTHONNOUSERSITE=1. Quarto (the export's report) is the one in the folder quarto/ of the release, put first on the PATH (release/quarto_install.py).
+
 Run `python launch.py --help` for the options. No option is needed for a normal start.
 """
 from __future__ import annotations
@@ -80,6 +84,8 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--host", default=HOST, help="the address to listen on; default: %(default)s (this computer only). 0.0.0.0 is for a container, whose published port the user restricts")
     parser.add_argument("--port", type=int, default=0, help="the port; default: the first free one from %d" % FIRST_PORT)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    parser.add_argument("--fetch-quarto", action="store_true", help="download the pinned Quarto into this folder when it is not there (the uv way does this at its first start; needs the internet once)")
+    parser.add_argument("--isolation-report", action="store_true", help="print the import path and the file every library is loaded from (one line, ISOLATION_REPORT and JSON), then stop; the smoke tests read it")
     parser.add_argument("--check", action="store_true", help="check the settings and the folders, print the banner, and stop without starting the app")
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -90,7 +96,15 @@ def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[i
     os.chdir(HERE)                                   # the settings give folders relative to this folder
     entries = [str(p) for p in python_path_entries(HERE)]
     sys.path[:0] = entries
-    os.environ["PYTHONPATH"] = os.pathsep.join(entries + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
+    # Only the release's own folders: a PYTHONPATH of the computer is never added (D-1081). The programs the app starts get the same folders and no user site.
+    os.environ["PYTHONPATH"] = os.pathsep.join(entries)
+    os.environ["PYTHONNOUSERSITE"] = "1"
+    import quarto_install                            # next to this file; found because HERE is first on the path above, also when Python runs with -I
+    quarto_warning = quarto_install.prepare(HERE, fetch=args.fetch_quarto)
+    if args.isolation_report:
+        import isolation_report
+        print(isolation_report.line(), flush=True)
+        return 0
     settings = Path(args.settings).resolve()
     if not settings.is_file():
         print(f"The settings file {settings} is not there. Put it back next to launch.py (it is in the release folder).")
@@ -107,6 +121,8 @@ def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[i
         return 2
     port = args.port or free_port()
     print((banner_text or banner)(port, locations), flush=True)
+    if quarto_warning:
+        print("  WARNING: " + quarto_warning + "\n", flush=True)
     if args.check:
         return 0
     from shiny import run_app

@@ -89,6 +89,15 @@ replace = [
 src = "release/launch.py"
 dest = "launch.py"
 [[file]]
+src = "release/quarto_install.py"
+dest = "quarto_install.py"
+[[file]]
+src = "release/isolation_report.py"
+dest = "isolation_report.py"
+[[file]]
+src = "release/quarto.toml"
+dest = "quarto.toml"
+[[file]]
 src = "release/sparmvet_settings.yaml"
 dest = "sparmvet_settings.yaml"
 flavour = ["full", "source"]

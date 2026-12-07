@@ -22,7 +22,9 @@ import sys
 from pathlib import Path
 from typing import Iterable, List, Optional, Set, Tuple
 
-import launch
+# Python runs with -I (the Dockerfile), so the folder of this file is not on the path: put it first, then launch.py is found.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import launch  # noqa: E402
 
 HERE = launch.HERE
 PORT = 8000

@@ -276,7 +276,7 @@ class Setup:
 
 def run_1_mounted(c: Setup) -> None:
     url = c.start(c.mounts, "1 mounted")
-    check_banner(c.output(), "kept outside the container", "demo recipes were copied into it", "0.0.0.0:8000")
+    check_banner(c.output(), "kept outside the container", "were missing in your recipes folder were added", "0.0.0.0:8000")
     if not (c.recipes / f"{RECIPE}.yaml").is_file():
         raise SmokeError(f"The empty recipes folder {c.recipes} was not filled with the demo recipes.")
     print("[1 mounted] the empty recipes folder was filled with the demo recipes")
@@ -291,8 +291,8 @@ def run_1_mounted(c: Setup) -> None:
 def run_2_again(c: Setup) -> None:
     url = c.start(c.mounts, "2 again")
     check_banner(c.output(), "kept outside the container")
-    if "were copied into it" in c.output():
-        raise SmokeError("The second start copied the demo recipes into a folder that already holds recipes.")
+    if "were missing in your recipes folder were added" in c.output():
+        raise SmokeError("The second start added demo files to a folder that already holds them.")
     if c.browser:
         returning_visit(url)
         print("[2 again] the earlier session is listed with its audit step and continues")

@@ -94,7 +94,11 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         return 2
     os.environ["SPARMVET_DEPLOYMENT"] = str(settings)
     locations = read_locations(settings, HERE)
-    problem = check_writable(locations["user_data"]) if "user_data" in locations else f"{settings.name} has no user_data folder."
+    problem = None if "user_data" in locations else f"{settings.name} has no user_data folder."
+    for key in ("user_data", "data_analysis_recipes"):       # the recipes folder is written too when it is inside the release folder
+        folder = locations.get(key)
+        if problem is None and folder is not None and (key == "user_data" or HERE in folder.parents or folder == HERE):
+            problem = check_writable(folder)
     if problem:
         print(problem)
         return 2

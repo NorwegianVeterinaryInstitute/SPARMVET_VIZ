@@ -4,7 +4,7 @@ You can start it in two ways. Use way A unless you have a reason not to.
 
 ## Way A: the zip with everything in it (no internet needed)
 
-1. **Download** the zip for your system (`sparmvet-demo-...-windows.zip` or `...-linux.zip`) from the link you were given. It is a large file (about 400 MB).
+1. **Download** the zip for your system (`sparmvet-demo-...-windows.zip` or `...-linux.zip`) from the link you were given. It is a large file (about 350 MB).
 2. **Unzip it into a short folder**, for example `C:\sparmvet`. On Windows, right-click the zip and choose **Extract All**, and give a short folder: a very long folder name makes Windows refuse some files. Do not start the app from inside the zip. On Linux: `unzip sparmvet-demo-*-linux.zip`.
 3. **Start it**: double-click `start.bat` (Windows), or run `./start.sh` in a terminal (Linux). A black window opens and, after up to a minute, your browser opens on the app. If the browser does not open, type `http://127.0.0.1:8000` into it. The address is also written in the black window; if port 8000 is busy, the app takes the next free one and says so.
 
@@ -15,7 +15,7 @@ You can start it in two ways. Use way A unless you have a reason not to.
 [uv](https://docs.astral.sh/uv/) is a tool that fetches the right Python and the libraries by itself. It installs in your own user folder and needs no administrator rights.
 
 1. **Install uv** (once). Windows: open PowerShell and run `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`. Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Close the window afterwards.
-2. **Download and unzip** the small zip `sparmvet-demo-...-source.zip` (about 4 MB) into a short folder, as in way A.
+2. **Download and unzip** the small zip `sparmvet-demo-...-source.zip` (about 7 MB) into a short folder, as in way A.
 3. **Start it**: double-click `start-uv.bat` (Windows) or run `./start-uv.sh` (Linux). The first start downloads Python and the libraries (a few hundred MB) and takes a few minutes; the next starts do not need the internet. Behind a company proxy the download can fail: set the `HTTPS_PROXY` variable as your IT department says, or use way A.
 
 ## Where your files are

@@ -295,3 +295,66 @@ def test_the_release_pages_are_in_the_book_and_share_the_tester_text():
         assert page in book and (ROOT / "docs" / page).is_file(), page
     assert "_tester_guide.md" in (ROOT / "docs" / "deployment" / "portable_release.qmd").read_text()
     assert (ROOT / "docs" / "deployment" / "_tester_guide.md").is_file()
+
+
+# ---- integrity of the download and of the files shipped ------------------------------------------------------------------------------------------------------------
+
+SUMS = "aaa111  cpython-3.14.4+1-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz\nbbb222 *other.tar.gz\n"
+
+
+def test_the_published_hash_is_read_for_the_named_archive_only():
+    assert build.published_sha256(SUMS, "cpython-3.14.4+1-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz") == "aaa111"
+    assert build.published_sha256(SUMS, "other.tar.gz") == "bbb222"
+    with pytest.raises(build.BuildError, match="no line for"):
+        build.published_sha256(SUMS, "missing.tar.gz")
+
+
+def test_a_download_whose_hash_differs_stops_the_build_and_is_removed(tmp_path):
+    archive = tmp_path / "py.tar.gz"
+    archive.write_bytes(b"not the published file")
+    with pytest.raises(build.BuildError, match="does not match its published SHA-256"):
+        build.verify_archive(archive, "0" * 64)
+    assert not archive.exists()
+
+
+def test_a_download_whose_hash_matches_passes(tmp_path):
+    archive = tmp_path / "py.tar.gz"
+    archive.write_bytes(b"the published file")
+    build.verify_archive(archive, build.sha256_of(archive).upper())
+    assert archive.exists()
+
+
+def test_the_wheels_are_installed_with_their_hashes_checked():
+    source = (ROOT / "assets" / "scripts" / "build_portable_release.py").read_text(encoding="utf-8")
+    assert "--require-hashes" in source and "--no-hashes" not in source
+
+
+def test_a_path_of_the_build_machine_in_a_shipped_file_stops_the_build(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "page.html").write_text('ROOT="/home/someone/work/repo"', encoding="utf-8")
+    (tmp_path / "python").mkdir()
+    (tmp_path / "python" / "lib.py").write_text("/home/someone/work/repo", encoding="utf-8")        # third-party code is not read
+    with pytest.raises(build.BuildError, match="docs/page.html"):
+        build.refuse_build_machine_paths(tmp_path, ["/home/someone"])
+    (tmp_path / "docs" / "page.html").write_text("no path here", encoding="utf-8")
+    build.refuse_build_machine_paths(tmp_path, ["/home/someone"])
+
+
+def test_the_staged_release_holds_no_path_of_this_machine(staged):
+    build.refuse_build_machine_paths(staged)
+
+
+def test_the_batch_files_pass_the_arguments_on():
+    for name in ("start.bat", "start-uv.bat"):
+        assert "%*" in [l for l in (ROOT / "release" / name).read_text(encoding="utf-8").splitlines() if "launch.py" in l and not l.startswith("rem")][0]
+
+
+def test_the_writable_check_covers_a_recipes_folder_inside_the_release(tmp_path, monkeypatch):
+    settings = tmp_path / "s.yaml"
+    settings.write_text("locations:\n  user_data: ./my_data/\n  data_analysis_recipes: ./recipes/\n", encoding="utf-8")
+    monkeypatch.setattr(launch, "HERE", tmp_path.resolve())
+    asked = []
+    monkeypatch.setattr(launch, "check_writable", lambda folder: asked.append(folder.name) or None)
+    monkeypatch.chdir(tmp_path)
+    assert launch.main(["--settings", str(settings), "--check"]) == 0
+    assert asked == ["my_data", "recipes"]

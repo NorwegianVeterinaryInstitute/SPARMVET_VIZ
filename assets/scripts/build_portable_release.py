@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import os
 import platform as host_platform
+import re
 import shutil
 import stat
 import subprocess
@@ -169,18 +171,61 @@ def pick_python_url(listing: List[dict], minor: str, target: str) -> Tuple[str, 
     return version, url
 
 
+SUMS_URL = "https://github.com/astral-sh/python-build-standalone/releases/download/{tag}/SHA256SUMS"
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def published_sha256(sums_text: str, archive_name: str) -> str:
+    """The SHA-256 that the python-build-standalone release publishes for `archive_name` (its SHA256SUMS file: `<hash>  <name>` per line)."""
+    for line in sums_text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].lstrip("*") == archive_name:
+            return parts[0].lower()
+    raise BuildError(f"The published SHA256SUMS of the Python release has no line for {archive_name}, so the download cannot be verified. Nothing was built.")
+
+
+def verify_archive(archive: Path, expected: str) -> None:
+    """Stop the build, in plain words, when the file's SHA-256 is not the published one; the bad file is removed so that it is not reused."""
+    actual = sha256_of(archive)
+    if actual != expected.lower():
+        archive.unlink(missing_ok=True)
+        raise BuildError(f"The downloaded Python ({archive.name}) does not match its published SHA-256 (expected {expected}, got {actual}). "
+                         "The file was removed and nothing was built. Run again; if it repeats, do not use this download.")
+
+
+def _http_get(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "sparmvet-viz-release-build"})      # the server refuses the default Python agent
+    with urllib.request.urlopen(request, timeout=300) as response:     # noqa: S310 - https URL
+        return response.read()
+
+
 def fetch_python(minor: str, target: str, dest: Path, cache: Path) -> str:
-    """Download the standalone Python for `target` and unpack it as `dest` (so that dest/python.exe or dest/bin/python3 exists). Returns its version."""
+    """Download the standalone Python for `target`, verify it against the SHA256SUMS published with the python-build-standalone release on GitHub
+    (not against anything that came with the download), and unpack it as `dest` (so that dest/python.exe or dest/bin/python3 exists). Returns its version."""
     listing = json.loads(uv_run(["python", "list", "--all-platforms", "--only-downloads", "--output-format", "json"], capture_output=True).stdout)
     version, url = pick_python_url(listing, minor, target)
     cache.mkdir(parents=True, exist_ok=True)
-    archive = cache / url.rsplit("/", 1)[-1].replace("%2B", "+")
-    if not archive.exists():
+    name = url.rsplit("/", 1)[-1].replace("%2B", "+")
+    tag = re.search(r"/releases/download/([^/]+)/", url)
+    if tag is None:
+        raise BuildError(f"Cannot tell the release of the Python download from its address ({url}), so it cannot be verified.")
+    expected = published_sha256(_http_get(SUMS_URL.format(tag=tag.group(1))).decode("utf-8"), name)
+    archive = cache / name
+    if archive.exists():
+        verify_archive(archive, expected)                 # a cached file is checked too
+    else:
         print(f"downloading Python {version} for {target}: {url}")
-        request = urllib.request.Request(url, headers={"User-Agent": "sparmvet-viz-release-build"})      # the server refuses the default Python agent
-        with urllib.request.urlopen(request, timeout=300) as response, open(archive.with_suffix(".part"), "wb") as handle:     # noqa: S310 - https URL from uv's own list
-            shutil.copyfileobj(response, handle)
-        archive.with_suffix(".part").replace(archive)
+        part = archive.with_suffix(".part")
+        part.write_bytes(_http_get(url))
+        part.replace(archive)
+        verify_archive(archive, expected)
     unpack = dest.parent / "_python_unpack"
     shutil.rmtree(unpack, ignore_errors=True)
     with tarfile.open(archive) as tar:
@@ -200,12 +245,12 @@ def site_packages_of(python_dir: Path, target: str) -> Path:
 
 
 def install_libraries(stage_python: Path, target: str, minor: str, root: Path = ROOT) -> int:
-    """Install the locked libraries (uv.lock) into the Python's own site-packages, as wheels built for `target`. Returns how many packages."""
+    """Install the locked libraries (uv.lock) into the Python's own site-packages, as wheels built for `target`. Every wheel is checked against the hash in uv.lock (--require-hashes): a different file stops the install. Returns how many packages."""
     requirements = stage_python.parent / "_requirements.txt"
-    uv_run(["export", "--frozen", "--no-dev", "--no-hashes", "--no-emit-project", "--project", str(root), "-o", str(requirements)], capture_output=True)
+    uv_run(["export", "--frozen", "--no-dev", "--no-emit-project", "--project", str(root), "-o", str(requirements)], capture_output=True)
     site = site_packages_of(stage_python, target)
     site.mkdir(parents=True, exist_ok=True)
-    uv_run(["pip", "install", "--python-platform", WHEEL_PLATFORM[target], "--python-version", minor, "--only-binary", ":all:",
+    uv_run(["pip", "install", "--python-platform", WHEEL_PLATFORM[target], "--python-version", minor, "--only-binary", ":all:", "--require-hashes",
             "--target", str(site), "-r", str(requirements), "--link-mode", "copy", "--no-cache"], capture_output=True)
     count = sum(1 for line in requirements.read_text(encoding="utf-8").splitlines() if line and not line.startswith(("#", " ")))
     requirements.unlink()
@@ -216,6 +261,28 @@ def precompile(stage_python: Path, target: str) -> None:
     """Pre-compile the libraries with the release's own Python so that the first start is fast; only possible on the platform itself. The hash check keeps them valid after unzipping."""
     exe = stage_python / ("python.exe" if target == "windows" else "bin/python3")
     subprocess.run([str(exe), "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "checked-hash", str(site_packages_of(stage_python, target))], check=False)
+
+
+def build_machine_paths() -> List[str]:
+    """The home folder of the machine that builds (and the repository's own path): they must not appear in what is shipped."""
+    found = {str(Path.home()), str(ROOT)}
+    return sorted(p for p in found if p and p not in ("/", "\\") and len(p) > 3)
+
+
+def refuse_build_machine_paths(stage: Path, paths: Optional[List[str]] = None) -> None:
+    """Stop the build when a shipped text file names a path of the build machine (its home or checkout folder): such a path is private and means nothing on another computer.
+    The python/ folder (libraries) is not read: it is third-party code."""
+    paths = build_machine_paths() if paths is None else paths
+    hits: List[str] = []
+    for current, folders, files in os.walk(stage):
+        folders[:] = [f for f in folders if not (Path(current) == stage and f == "python")]
+        for name in files:
+            data = (Path(current) / name).read_bytes()
+            if any(p.encode("utf-8") in data for p in paths):
+                hits.append((Path(current) / name).relative_to(stage).as_posix())
+    if hits:
+        shown = ", ".join(hits[:10]) + (f" and {len(hits) - 10} more" if len(hits) > 10 else "")
+        raise BuildError(f"The release holds a path of the build machine ({', '.join(paths)}) in: {shown}. Replace it with a project-relative path in the source and build again.")
 
 
 def make_zip(stage: Path, folder: str, zip_path: Path) -> int:
@@ -267,7 +334,8 @@ def build(args: argparse.Namespace) -> Path:
     profile = load_profile(args.profile)
     minor = profile["release"]["python"]
     folder = profile["release"]["folder"]
-    version = f"{app_version()}-{git_short()}"
+    commit = git_short()                                  # once: the name of the zip and VERSION.txt must say the same commit
+    version = f"{app_version()}-{commit}"
     name = f"{folder}-{version}-{target}" if args.flavour == "full" else f"{folder}-{version}-source"
     work = args.out / f"_work_{name}"
     stage = work / folder
@@ -286,7 +354,8 @@ def build(args: argparse.Namespace) -> Path:
         print(f"installed {count} locked packages for {target}")
         if not args.no_precompile and target == host():
             precompile(stage / "python", target)
-    write_version_file(stage, release=name, app_version=app_version(), git_commit=git_short(), python=python_version, platform=target if args.flavour == "full" else "windows and linux (uv)")
+    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=target if args.flavour == "full" else "windows and linux (uv)")
+    refuse_build_machine_paths(stage)
     zip_path = args.out / f"{name}.zip"
     size = make_zip(stage, folder, zip_path)
     print(f"built {zip_path}  ({size / 1024 / 1024:.1f} MB)")

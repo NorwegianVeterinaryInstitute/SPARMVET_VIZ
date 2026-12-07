@@ -14,7 +14,21 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-No blocking item today. Item 72 is answered (2026-12-03, option a); see the answered index.
+Release and container (2026-12-07). They block the release branch task/container-isolation and the direct-run tests. Details: tmpAI/reports/deploy_simple/container_isolation.md and container_paths_survey.md. Recommendation first; until you answer nothing of it is built.
+
+**78. PDF of the export report.** HTML and Word render in every build; PDF needs LaTeX, which no build ships, so choosing PDF fails today. (a) Hide the PDF choice when LaTeX is missing, documented; 0 MB. (b) Ship TinyTeX in every build: a few hundred MB per system. (c) Render PDF with Typst, already inside Quarto: 0 MB, but the report's layout filter (long hashes and paths wrapped, page width) is rewritten and the PDF looks somewhat different. Recommendation: (c), with (a) as the safety net until (c) is done.
+
+**79. Quarto in the uv way.** (a) As built: on first start the app downloads its system's Quarto (about 125 MB) from the official release, checked against the recorded checksum; without internet the app starts and says the report cannot render yet. (b) Ship both systems' Quarto in the uv zip: no download, but 7 MB becomes about 260 MB. Recommendation: (a), because the uv way downloads its Python libraries at first start anyway; people without internet use the full zip.
+
+**80. Exports also written to a server folder?** Today an export is a browser download only; on a server or Galaxy only what the tool writes to its outputs folder is kept. (a) Download only. (b) Also write every export to an exports folder automatically when one is set (settings or environment variable); the download stays. (c) A separate "save on the server" button. Recommendation: (b).
+
+**81. Environment variables and precedence.** Proposed names: SPARMVET_USER_DATA, SPARMVET_RECIPES_DIR, SPARMVET_RAW_DATA_DIR, SPARMVET_GALLERY_DIR, SPARMVET_EXPORT_DIR, SPARMVET_HOST, SPARMVET_PORT. (a) The environment variable wins over the settings file. (b) The settings file wins. Recommendation: (a), the usual rule for containers; the app prints at start where each value came from.
+
+**82. Running under a sub-path behind a proxy** (https://server/some/path/). Today it breaks (for example the documentation link is fixed to /docs/). (a) Now. (b) Later, while the targets give the app its own address. Recommendation: (b), but make the documentation link relative now.
+
+**83. Read-only recipes folder.** (a) Accept it: the demo recipes are not copied (one line says so), recipe uploads are switched off with a plain message, the Gallery index is written under the data folder. (b) Require a writable recipes folder. Recommendation: (a).
+
+**84. Galaxy mode.** Galaxy shows an interactive tool on its own sub-address (default, requires_domain) or under a path. Recommendation: the sub-address (no sub-path support needed, goes with 82 b); to be checked against how usegalaxy.eu runs interactive tools.
 
 ## 2. Recipe for the demo
 
@@ -198,6 +212,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: 78 to 84.
 2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
 
 Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.

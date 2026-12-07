@@ -134,7 +134,8 @@ def _good_report(root="/sparmvet/app", locked=None):
             "sys_path": [root, "/usr/local/lib/python3.14", "/usr/local/lib/python3.14/site-packages"],
             "modules": {"polars": {"file": "/usr/local/lib/python3.14/site-packages/polars/__init__.py", "version": "1"}, "app": {"file": f"{root}/app/__init__.py", "version": None},
                         "scipy": {"error": "ModuleNotFoundError: not shipped"}},
-            "distributions": {**locked, "pip": "25"}, "quarto": f"{root}/quarto/bin/quarto"}, locked
+            "distributions": {**locked, "pip": "25"}, "quarto": f"{root}/quarto/bin/quarto",
+            "lualatex": f"{root}/tinytex/bin/x86_64-linux/lualatex", "tex_environment": {"SPARMVET_TINYTEX": f"{root}/tinytex", "OSFONTDIR": f"{root}/tinytex/no-system-fonts"}}, locked
 
 
 def _problems(report, locked, **kw):

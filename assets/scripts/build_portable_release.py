@@ -16,6 +16,7 @@ can pre-compile the libraries and run its smoke test.
 
 Quarto (renders the report of an export; D-1082) is in every build: the full zip and the image hold the Quarto of THEIR platform in quarto/ (the pinned archive
 of release/quarto.toml, checked against its SHA-256); the source zip (the uv way) holds the pin, and launch.py fetches the Quarto of the computer it runs on at the first start.
+LaTeX (the PDF form of that report; D-1091) is in every build the same way: tinytex/ (the pinned TinyTeX archive of release/tinytex.toml plus the TeX packages it pins, each checked by its hash); the uv way fetches it at the first start.
 
 Needs: `uv` on the PATH, the repository checkout, and (full flavour) internet for the Python and the wheels.
 Example: ./.venv/bin/python assets/scripts/build_portable_release.py --platform linux --flavour full --out tmpAI/release_out
@@ -55,6 +56,7 @@ def _load_release_module(name: str):
 
 
 quarto_install = _load_release_module("quarto_install")
+tinytex_install = _load_release_module("tinytex_install")
 third_party = _load_release_module("third_party")
 DEFAULT_PROFILE = ROOT / "release" / "profile.toml"
 PLATFORMS = ("windows", "linux")
@@ -306,6 +308,15 @@ def add_quarto(stage: Path, target: str, cache: Path) -> Path:
     return program
 
 
+def add_tinytex(stage: Path, target: str, cache: Path) -> Path:
+    """Put the pinned LaTeX of `target` into stage/tinytex: the TinyTeX archive (SHA-256 of release/tinytex.toml), what the pin takes out, the links replaced by copies, and the extra
+    TeX packages (SHA-512 of the pin each). A cached file is checked too. Returns the program folder."""
+    try:
+        return tinytex_install.install(stage, target, cache, ROOT / "release" / tinytex_install.PIN_NAME)
+    except (tinytex_install.TinyTexError, quarto_install.QuartoError) as error:
+        raise BuildError(str(error)) from error
+
+
 def pbs_full_archive(minor: str, target: str, cache: Path) -> Tuple[str, Path]:
     """The FULL archive of the python-build-standalone release that `fetch_python` uses for `target` (it holds python/licenses with the texts of the C libraries
     that the install-only archive leaves out), downloaded into `cache` and verified against the SHA256SUMS of the release. Returns (tag, path)."""
@@ -389,8 +400,13 @@ def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cac
                 if not pinned.is_file() or pinned.read_bytes() != (quarto_dir / relative).read_bytes():
                     raise BuildError(f"The licence file {relative} of the Quarto in this build differs from the text kept in {section['texts']} ({pinned.name}). "
                                      "Read what changed, then update the text and the Quarto entries of release/third_party/components.toml; nothing was built.")
+        tex_dir = stage / tinytex_install.FOLDER
+        texlive_files: List[str] = []
+        if tex_dir.is_dir():
+            tex_pin = tinytex_install.load_pin(root / "release" / tinytex_install.PIN_NAME)
+            texlive_files = third_party.write_texlive(dest, tex_dir, tinytex_install.installed_packages(tex_dir), tinytex_install.extra_packages(tex_pin))
         intro = (root / section["intro"]).read_text(encoding="utf-8")
-        third_party.write_index(dest, intro, components, flavour, platforms, package_rows, runtime_rows, quarto_files, pbs_tag)
+        third_party.write_index(dest, intro, components, flavour, platforms, package_rows, runtime_rows, quarto_files, pbs_tag, texlive_files)
     except third_party.ThirdPartyError as error:
         raise BuildError(str(error)) from error
     return dest
@@ -410,11 +426,11 @@ def build_machine_paths() -> List[str]:
 
 def refuse_build_machine_paths(stage: Path, paths: Optional[List[str]] = None) -> None:
     """Stop the build when a shipped text file names a path of the build machine (its home or checkout folder): such a path is private and means nothing on another computer.
-    The python/ and quarto/ folders (libraries, Quarto) are not read: they are third-party code."""
+    The python/, quarto/ and tinytex/ folders (libraries, Quarto, LaTeX) are not read: they are third-party code."""
     paths = build_machine_paths() if paths is None else paths
     hits: List[str] = []
     for current, folders, files in os.walk(stage):
-        folders[:] = [f for f in folders if not (Path(current) == stage and f in ("python", "quarto"))]
+        folders[:] = [f for f in folders if not (Path(current) == stage and f in ("python", "quarto", "tinytex"))]
         for name in files:
             data = (Path(current) / name).read_bytes()
             if any(p.encode("utf-8") in data for p in paths):
@@ -515,6 +531,8 @@ def build(args: argparse.Namespace) -> Path:
     python_version = "from uv.lock (uv fetches it)"
     if args.flavour in ("full", "container"):
         print(f"Quarto {quarto_install.load_pin(ROOT / 'release' / quarto_install.PIN_NAME)['version']} for {target}: {add_quarto(stage, target, args.out / '_downloads')}")
+    if args.flavour in ("full", "container"):
+        print(f"LaTeX (TinyTeX {tinytex_install.load_pin(ROOT / 'release' / tinytex_install.PIN_NAME)['version']}) for {target}: {add_tinytex(stage, target, args.out / '_downloads')}")
     if args.flavour == "container":
         python_version = "the pinned base image of the Dockerfile"
         print(f"locked packages for the image: {export_requirements(stage / 'requirements.txt')}")
@@ -530,7 +548,10 @@ def build(args: argparse.Namespace) -> Path:
     pin = quarto_install.load_pin(ROOT / "release" / quarto_install.PIN_NAME)
     quarto_text = (quarto_install.describe(pin, target) if args.flavour in ("full", "container")
                    else f"{quarto_install.describe(pin, 'windows')} or {quarto_install.describe(pin, 'linux')}, fetched at the first start")
-    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text, quarto=quarto_text)
+    tex_pin = tinytex_install.load_pin(ROOT / "release" / tinytex_install.PIN_NAME)
+    tex_text = (tinytex_install.describe(tex_pin, target) if args.flavour in ("full", "container")
+                else f"{tinytex_install.describe(tex_pin, 'windows')} or {tinytex_install.describe(tex_pin, 'linux')}, fetched at the first start")
+    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text, quarto=quarto_text, latex=tex_text)
     refuse_build_machine_paths(stage)
     if args.flavour == "container":
         return build_image(stage, args, app_version(), commit)

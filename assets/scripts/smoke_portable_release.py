@@ -5,7 +5,7 @@ What it proves (the same steps a tester does): the zip unzips, the start script 
 link target answers, the demo recipe opens on its example data (its plots appear), a session is written inside the unzipped folder, and the app stops.
 It also proves the isolation (D-1081, D-1083): the app is started with a HOSTILE computer (a PYTHONPATH and a user site-packages that hold decoy copies of polars, plotnine
 and matplotlib, and a home folder of their own) and `launch.py --isolation-report` must show that Python runs isolated, that every import-path entry and every library lies inside
-the release, that the installed versions are the ones of uv.lock, and that no decoy was loaded. Quarto (D-1082): an export made in the browser must hold report.html rendered by the Quarto of the release.
+the release, that the installed versions are the ones of uv.lock, and that no decoy was loaded. Quarto (D-1082): an export made in the browser must hold report.html rendered by the Quarto of the release; LaTeX (D-1091): it must hold report.pdf too, rendered by the TinyTeX of the release (a decoy TeX first on the PATH must not run).
 Cytoscape and the other vendored scripts must be served by the app and the page must make no request to another computer.
 What it cannot prove: that a company's rules (AppLocker, antivirus, proxy) let the program run.
 
@@ -20,6 +20,7 @@ import argparse
 import os
 import signal
 import io
+import tempfile
 import json
 import stat
 import subprocess
@@ -98,17 +99,20 @@ def make_decoys(base: Path, minor: Optional[str] = None) -> Dict[str, object]:
 
 
 def make_decoy_quarto(base: Path) -> dict:
-    """A Quarto of the computer that must NOT be used: a program `quarto` in a folder that is put FIRST on the PATH of the app. It writes the file QUARTO_DECOY_USED and fails.
-    The app puts the Quarto of the release before every other (launch.py), so the decoy is never run; the file is the proof (the CI runner installs a real Quarto to render the documentation,
-    and it must not be the one that renders the report). Returns {folder, marker}."""
+    """The programs of a computer that must NOT be used, in a folder that is put FIRST on the PATH of the app: a `quarto` (it writes the file QUARTO_DECOY_USED and fails) and a TeX
+    (`lualatex`, `pdflatex`, `xelatex`, `tlmgr`: they write TEX_DECOY_USED and fail). The app puts the Quarto and the LaTeX of the release before every other (launch.py), so a decoy is never run; the files are
+    the proof (the CI runner installs a real Quarto to render the documentation, and a real computer may have a TeX Live: neither may render the report).
+    Returns {folder, marker, tex_marker}."""
     folder = base / "fake_quarto_bin"
     folder.mkdir(parents=True, exist_ok=True)
     marker = base / "QUARTO_DECOY_USED"
-    script = folder / "quarto"
-    script.write_text(f"#!/bin/sh\necho used > '{marker}'\nexit 1\n", encoding="utf-8")
-    script.chmod(0o755)
-    (folder / "quarto.cmd").write_text(f"@echo used> \"{marker}\"\r\n@exit /b 1\r\n", encoding="utf-8")
-    return {"folder": folder, "marker": marker}
+    tex_marker = base / "TEX_DECOY_USED"
+    for name, mark in (("quarto", marker), ("lualatex", tex_marker), ("pdflatex", tex_marker), ("xelatex", tex_marker), ("tlmgr", tex_marker)):
+        script = folder / name
+        script.write_text(f"#!/bin/sh\necho used > '{mark}'\nexit 1\n", encoding="utf-8")
+        script.chmod(0o755)
+        (folder / f"{name}.cmd").write_text(f"@echo used> \"{mark}\"\r\n@exit /b 1\r\n", encoding="utf-8")
+    return {"folder": folder, "marker": marker, "tex_marker": tex_marker}
 
 
 def locked_versions() -> Dict[str, str]:
@@ -162,6 +166,15 @@ def isolation_problems(report: dict, roots: List[str], locked: Dict[str, str], d
         problems.append("Quarto is not on the PATH of the app, so the export cannot render report.html")
     elif not _inside(report["quarto"], allowed):
         problems.append(f"the Quarto the app would run is not the one of the release: {report['quarto']}")
+    if not report.get("lualatex"):
+        problems.append("LaTeX is not on the PATH of the app, so the export cannot render report.pdf")
+    elif not _inside(report["lualatex"], allowed):
+        problems.append(f"the LaTeX the app would run is not the one of the release: {report['lualatex']}")
+    tex_variables = {k: v for k, v in (report.get("tex_environment") or {}).items() if k not in ("SPARMVET_TINYTEX", "OSFONTDIR", "TEXMFVAR")}
+    if tex_variables:
+        problems.append(f"TeX variables of the computer reach the app: {sorted(tex_variables)}")
+    if (report.get("tex_environment") or {}).get("TEXMFVAR") and not _inside(report["tex_environment"]["TEXMFVAR"], [*allowed, tempfile.gettempdir(), "/tmp"]):
+        problems.append(f"TEXMFVAR points outside the release and the temporary folder: {report['tex_environment']['TEXMFVAR']}")
     matched = 0
     for name, version in locked.items():
         have = report["distributions"].get(name)
@@ -226,29 +239,39 @@ def check_nothing_external(page) -> None:
         raise SmokeError("The page asked another computer for files (a release works without the internet): " + ", ".join(sorted(set(page.blocked))[:5]))
 
 
-def export_and_check_report(page) -> int:
-    """Export from the open app (the Export panel, default settings) and check that the bundle holds report.html RENDERED, by the Quarto of the release (D-1082). Returns its size."""
+def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf")) -> int:
+    """Export from the open app (the Export panel, default settings, once for each report format) and check that the bundle holds the report RENDERED, by the Quarto and the LaTeX of the
+    release (D-1082, D-1091): report.html, then report.pdf (a real PDF file, not the source report.qmd and no report_RENDER_FAILED.txt). Returns the size of report.html."""
     if not page.locator("#export_bundle_download").is_visible():
         page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()      # the panel is titled "Export / Import"
         page.wait_for_selector("#export_bundle_download", state="visible", timeout=60_000)
     page.locator("#export_user_name").fill("smoke")
-    with page.expect_download(timeout=420_000) as info:
-        page.locator("#export_bundle_download").click()
-    bundle = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
-    names = bundle.namelist()
-    refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]
-    if refused:
-        raise SmokeError("The export was refused:\n" + bundle.read(refused[0]).decode("utf-8", "replace")[:600])
-    failed = [n for n in names if n.endswith("report_RENDER_FAILED.txt")]
-    if failed:
-        raise SmokeError("Quarto could not render the report of the export:\n" + bundle.read(failed[0]).decode("utf-8", "replace")[:800])
-    reports = [n for n in names if n.endswith("/report.html") or n == "report.html"]
-    if not reports:
-        raise SmokeError("The export holds no report.html (only: " + ", ".join(n for n in names if "report" in n) + ")")
-    html = bundle.read(reports[0])
-    if len(html) < 20_000 or b"Results Report" not in html:
-        raise SmokeError(f"report.html is not a rendered report ({len(html)} bytes).")
-    return len(html)
+    html_size = 0
+    for fmt in formats:
+        page.locator(f"input[name='export_report_format'][value='{fmt}']").check()
+        page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
+        with page.expect_download(timeout=900_000) as info:
+            page.locator("#export_bundle_download").click()
+        bundle = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
+        names = bundle.namelist()
+        refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]
+        if refused:
+            raise SmokeError("The export was refused:\n" + bundle.read(refused[0]).decode("utf-8", "replace")[:600])
+        failed = [n for n in names if n.endswith("report_RENDER_FAILED.txt")]
+        if failed:
+            raise SmokeError(f"Quarto could not render report.{fmt} of the export:\n" + bundle.read(failed[0]).decode("utf-8", "replace")[:800])
+        reports = [n for n in names if n.endswith(f"/report.{fmt}") or n == f"report.{fmt}"]
+        if not reports:
+            raise SmokeError(f"The export holds no report.{fmt} (only: " + ", ".join(n for n in names if "report" in n) + ")")
+        data = bundle.read(reports[0])
+        if fmt == "html":
+            if len(data) < 20_000 or b"Results Report" not in data:
+                raise SmokeError(f"report.html is not a rendered report ({len(data)} bytes).")
+            html_size = len(data)
+        elif fmt == "pdf":
+            if len(data) < 50_000 or not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
+                raise SmokeError(f"report.pdf is not a rendered PDF ({len(data)} bytes, starts with {data[:8]!r}).")
+    return html_size
 
 
 def stop(process: subprocess.Popen) -> None:
@@ -341,6 +364,12 @@ def check_licence_files(release: Path) -> None:
         raise SmokeError("THIRD_PARTY_LICENSES holds no licence text of the Python runtime.")
     if (release / "quarto").is_dir() and not (release / "THIRD_PARTY_LICENSES" / "texts" / "pandoc-3.6.3-COPYING-GPL-2.0.txt").is_file():
         raise SmokeError("Quarto is in the release but the licence text of its Pandoc is not.")
+    if (release / "tinytex").is_dir():
+        for name in ("texlive/texlive-packages.txt", "texlive/LICENSE.TL", "texlive/LICENSE.CTAN", "texts/LPPL-1.3c.txt", "texts/GPL-3.0.txt"):
+            if not (release / "THIRD_PARTY_LICENSES" / name).is_file():
+                raise SmokeError(f"LaTeX (tinytex/) is in the release but THIRD_PARTY_LICENSES/{name} is not.")
+        if not (release / "tinytex" / "ARCHIVE.txt").is_file():
+            raise SmokeError("tinytex/ARCHIVE.txt (which archives the LaTeX is made of) is not in the release.")
     print("licence files: LICENSE, NOTICE, DATA_SOURCES.md and THIRD_PARTY_LICENSES are in the release")
 
 
@@ -371,9 +400,11 @@ def run(args: argparse.Namespace) -> None:
         print("isolated: every import-path entry and library is inside the release, the versions are those of uv.lock, no decoy library of the computer was imported")
         if not args.no_browser_check:
             size = open_demo_recipe(url + "/", wait_ms=240_000, screenshot=args.work.resolve() / "smoke_home.png")
-            print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened; the export holds a rendered report.html ({size} bytes) from the Quarto of the release")
+            print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened; the export holds a rendered report.html ({size} bytes) and a rendered report.pdf, from the Quarto and the LaTeX of the release")
             if fake_quarto["marker"].exists():
                 raise SmokeError("The app ran the Quarto of the computer (the decoy first on the PATH), not the Quarto of the release.")
+            if fake_quarto["tex_marker"].exists():
+                raise SmokeError("The app ran a TeX program of the computer (a decoy first on the PATH), not the LaTeX of the release.")
             if decoys["marker"].exists():
                 raise SmokeError(f"A decoy library of the computer was imported while the app ran: {decoys['marker'].read_text()}")
             sessions = list((release / "my_data" / "SPARMVET-VIZ_APP" / "sessions").glob("s_*"))

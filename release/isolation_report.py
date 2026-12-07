@@ -42,6 +42,9 @@ def collect() -> dict:
         "modules": modules,
         "distributions": distributions,
         "quarto": shutil.which("quarto"),
+        # the LaTeX of the PDF report: the first lualatex on the PATH must be the one in the release (tinytex/), and no TeX variable of the computer may be left
+        "lualatex": shutil.which("lualatex"),
+        "tex_environment": {name: os.environ[name] for name in sorted(os.environ) if name.startswith("TEXMF") or name in ("TEXINPUTS", "TEXFORMATS", "OSFONTDIR", "SPARMVET_TINYTEX")},
     }
 
 

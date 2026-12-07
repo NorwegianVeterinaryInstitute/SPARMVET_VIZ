@@ -3,7 +3,7 @@
 # A text is a file of release/third_party/texts/, taken from the project's own repository at the version named here (the address is `text_url`;
 # retrieved 2026-12-07) and kept unchanged. Quarto's own files stay as the official archive has them.
 #
-# kind: where the component is.   "quarto" = inside the Quarto folder of the release; "image" = the base image of the container; "app" = a file of the app.
+# kind: where the component is.   "quarto" = inside the Quarto folder of the release; "tinytex" = inside the tinytex folder (the LaTeX of the PDF report); "image" = the base image of the container; "app" = a file of the app.
 # copyleft: "gpl" = GPL-2.0-or-later (written offer and source link are printed), "lgpl", "mpl" (source pointer printed), "" = permissive.
 
 [[component]]
@@ -179,3 +179,17 @@ licence = "MIT"
 role = "the graph view of the lineage panel and the icons; the licence texts are in app/src/www/vendor/licenses/ (listed in VENDOR_MANIFEST.md); the files keep their own notices, which include those of the libraries bundled inside them (for example graphlib in dagre.min.js)"
 home = "https://github.com/cytoscape/cytoscape.js ; https://github.com/dagrejs/dagre ; https://github.com/cytoscape/cytoscape.js-dagre ; https://github.com/twbs/icons"
 source = "the files are the unmodified distribution files; see app/src/www/vendor/VENDOR_MANIFEST.md"
+
+[[component]]
+id = "tinytex"
+name = "TinyTeX (a TeX Live 2026 distribution) and the TeX packages added to it"
+version = "v2026.12.04 (TeX Live 2026)"
+kind = "tinytex"
+licence = "a mix of free licences, package by package: mostly LPPL 1.3 and 1.3c for the TeX packages; GPL-2.0-or-later and GPL-3.0-or-later for some programs (LuaHBTeX, pdfTeX, dvips and others), LGPL-2.1-or-later (kpathsea), GUST Font License (Latin Modern), OFL-1.1, MIT and others. TeX Live's own summary is LICENSE.TL"
+copyleft = "gpl"
+role = "the LaTeX that Quarto runs to make the PDF form of the report of an export (tinytex/ in the full zip and in the image; fetched at the first start in the uv way); its programs are unmodified TeX Live binaries"
+texts = ["LPPL-1.3c.txt", "GUST-FONT-LICENSE.txt", "GPL-3.0.txt", "OFL-1.1.txt"]
+text_url = "LPPL 1.3c: latex-project.org/lppl/lppl-1-3c.txt; GUST Font License: doc/fonts/lm of the TeX Live package lm; GPL-3.0-or-later: gnu.org/licenses/gpl-3.0.txt; OFL-1.1: the SPDX license list (the GPL-2.0 text is in pandoc-3.6.3-COPYING-GPL-2.0.txt and the LGPL-2.1 text in LGPL-2.1.txt above)"
+home = "https://yihui.org/tinytex/ ; https://tug.org/texlive/"
+source = "https://ctan.uib.no/systems/texlive/Source/texlive-20260301-source.tar.xz (the TeX Live source release of the programs; the TeX packages are source files themselves, see CTAN: https://ctan.org/pkg/<package>)"
+note = "The licence and revision of every package in the tree is in texlive/texlive-packages.txt; LICENSE.TL and LICENSE.CTAN of TeX Live are in texlive/. Packages under minor free licences (knuth, x11, pd and others) keep the notices in their own files in tinytex/texmf-dist. Not legal advice; the libraries linked into the TeX Live programs are not listed by TinyTeX and not verified here."

@@ -7,7 +7,8 @@ The container image starts it through container_start.py, which calls main() her
 
 Isolation (D-1081): the app runs only with the Python and the libraries of this release. The start scripts run Python with -I (no user site-packages, no
 PYTHONPATH, no PYTHONHOME of the computer); this file adds the release's own folders first and never appends a PYTHONPATH it inherited, and the programs the app starts
-get PYTHONNOUSERSITE=1. Quarto (the export's report) is the one in the folder quarto/ of the release, put first on the PATH (release/quarto_install.py).
+get PYTHONNOUSERSITE=1. Quarto (the export's report) is the one in the folder quarto/ of the release, put first on the PATH (release/quarto_install.py); the LaTeX that makes the PDF of
+that report is the one in the folder tinytex/, first on the PATH too, with the TeX variables of the computer taken away (release/tinytex_install.py, D-1091).
 
 Run `python launch.py --help` for the options. No option is needed for a normal start.
 """
@@ -85,6 +86,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, default=0, help="the port; default: the first free one from %d" % FIRST_PORT)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
     parser.add_argument("--fetch-quarto", action="store_true", help="download the pinned Quarto into this folder when it is not there (the uv way does this at its first start; needs the internet once)")
+    parser.add_argument("--fetch-tinytex", action="store_true", help="download the pinned LaTeX (TinyTeX and its TeX packages) into this folder when it is not there (the uv way does this at its first start; needs the internet once)")
     parser.add_argument("--isolation-report", action="store_true", help="print the import path and the file every library is loaded from (one line, ISOLATION_REPORT and JSON), then stop; the smoke tests read it")
     parser.add_argument("--check", action="store_true", help="check the settings and the folders, print the banner, and stop without starting the app")
     return parser.parse_args(list(argv) if argv is not None else None)
@@ -101,6 +103,8 @@ def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[i
     os.environ["PYTHONNOUSERSITE"] = "1"
     import quarto_install                            # next to this file; found because HERE is first on the path above, also when Python runs with -I
     quarto_warning = quarto_install.prepare(HERE, fetch=args.fetch_quarto)
+    import tinytex_install                           # the same: next to this file
+    tinytex_warning = tinytex_install.prepare(HERE, fetch=args.fetch_tinytex)
     if args.isolation_report:
         import isolation_report
         print(isolation_report.line(), flush=True)
@@ -121,8 +125,9 @@ def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[i
         return 2
     port = args.port or free_port()
     print((banner_text or banner)(port, locations), flush=True)
-    if quarto_warning:
-        print("  WARNING: " + quarto_warning + "\n", flush=True)
+    for warning in (quarto_warning, tinytex_warning):
+        if warning:
+            print("  WARNING: " + warning + "\n", flush=True)
     if args.check:
         return 0
     from shiny import run_app

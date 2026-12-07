@@ -15,6 +15,7 @@ Where to find things in this folder:
 | `python-packages/<platform>/<package>-<version>/` | the licence and notice files that each Python package of this release carries (taken from the package itself) |
 | `python-runtime/<platform>/` | the licence texts of the Python runtime and of the C libraries built into it (from the Python build of the python-build-standalone project) |
 | `quarto/` | the licence files of Quarto, as the official archive has them |
+| `texlive/` | the LaTeX (TinyTeX) of the PDF report: the licence and revision of every TeX package (`texlive-packages.txt`), TeX Live's `LICENSE.TL` and `LICENSE.CTAN`, and `ARCHIVE.txt` (which archives it is made of) |
 | `texts/` | the licence texts of the other components, each from the project's own repository at the version named below |
 | `app/src/www/vendor/licenses/` (in the app folder) | the licence texts of the JavaScript, style sheets and icon fonts of the app |
 
@@ -24,10 +25,10 @@ licence file here.
 ## Written offer of source code (GNU General Public License version 2, section 3)
 
 This release contains the program Pandoc (version given below), licensed under the GNU General Public License version 2 or later,
-unmodified. Its source code is available from the link in the table below (the source release of that exact version). On request to
+unmodified, and the programs of TeX Live (LuaHBTeX, pdfTeX and others, under GPL-2.0-or-later, GPL-3.0-or-later and LGPL-2.1-or-later, unmodified; entry TinyTeX below). Their source code is available from the links in the table below (the source release of each exact version; for TeX Live the source release of TeX Live 2026). On request to
 the contact below, the Norwegian Veterinary Institute will provide a complete machine-readable copy of that source code on a medium
 customarily used for software interchange, for a charge no more than the cost of physically performing the distribution, for three
-years from the date of this release. The same offer covers the source code of the libraries `libgfortran` and `libquadmath` (GNU
+years from the date of this release. The same offer covers the source code of the TeX Live programs, the source code of the libraries `libgfortran` and `libquadmath` (GNU
 GCC, GPL with the GCC Runtime Library Exception and LGPL-2.1-or-later) that the numpy and scipy packages contain, and the source
 code of the packages under the Mozilla Public License 2.0 (certifi, orjson), whose source is also linked below. In the container
 image the Debian packages' source code is published by Debian (see the Debian entry).

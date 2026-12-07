@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -60,6 +61,7 @@ from utils.engines import plot_engine_slot
 from app.modules.engine_record import engine_record, failed_plot_record
 from utils.fix_text import fix_label
 from app.modules.report_pdf_layout import REPORT_PDF_FILTER, REPORT_PDF_FILTER_NAME
+from app.modules.report_render import render_command, render_timeout
 from app.modules.qmd_text import code as _qc, mermaid_label as _qm, plain as _qp, yaml_string as _qy
 from app.modules.plot_seeds import (
     bake_plot_seeds, export_seed_plan, seed_recipe_note, seed_sources_per_plot, seeds_added_to_recipe,
@@ -2460,10 +2462,8 @@ def define_export_server(input, output, session, *,
                     (render_tmp / f"{p_id}.{qmd_plot_fmt}").write_bytes(raw)
                 try:
                     result = _sp.run(
-                        ["quarto", "render", str(qmd_tmp), "--no-execute",
-                         "--to", out_ext,
-                         "--output", f"report.{out_ext}"],
-                        capture_output=True, text=True, timeout=120,
+                        render_command(str(qmd_tmp), out_ext, os.environ),
+                        capture_output=True, text=True, timeout=render_timeout(out_ext),
                         cwd=str(report_tmp_path),
                     )
                     render_stderr = result.stderr or ""

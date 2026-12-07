@@ -170,6 +170,38 @@ def copy_quarto_licences(quarto_dir: Path, dest: Path) -> List[str]:
     return copied
 
 
+TEXLIVE_FILES = ("LICENSE.TL", "LICENSE.CTAN", "release-texlive.txt", "ARCHIVE.txt")
+
+
+def write_texlive(dest: Path, tinytex_dir: Path, packages: Dict[str, dict], extras: Sequence[dict]) -> List[str]:
+    """THIRD_PARTY_LICENSES/texlive/: the files of TeX Live that state its licences (LICENSE.TL, LICENSE.CTAN, release-texlive.txt) and our ARCHIVE.txt as the tree has them, and
+    texlive-packages.txt, one line for each package of the tree: name, revision and the licence the TeX Live catalogue gives (the pinned licence for the packages we added;
+    `see LICENSE.TL` for TeX Live's own infrastructure packages, which the catalogue does not give a licence for). A tree without LICENSE.TL stops the build."""
+    folder = dest / "texlive"
+    folder.mkdir(parents=True, exist_ok=True)
+    copied: List[str] = []
+    for name in TEXLIVE_FILES:
+        source = tinytex_dir / name
+        if source.is_file():
+            shutil.copyfile(source, folder / name)
+            copied.append(name)
+        elif name in ("LICENSE.TL", "LICENSE.CTAN"):
+            raise ThirdPartyError(f"The TinyTeX folder {tinytex_dir} holds no {name}: the licence summary of TeX Live is missing, so the build stops.")
+    added = {item["name"]: item for item in extras}
+    rows = []
+    for name in sorted(packages):
+        info = packages[name]
+        licence = added[name]["license"] if name in added else (info.get("license") or "see LICENSE.TL (TeX Live infrastructure)")
+        rows.append((name, info.get("revision", ""), licence, "added to the TinyTeX archive (CTAN)" if name in added else "TinyTeX archive"))
+    lines = ["TeX packages of the LaTeX of this release (TinyTeX, TeX Live 2026), made by the build from tinytex/tlpkg/texlive.tlpdb.",
+             "Licence = the licence field of the TeX Live catalogue (lppl1.3c = LaTeX Project Public License 1.3c, and so on; texts: texts/ and CTAN, https://ctan.org/pkg/<package>).",
+             "The programs (bin/) are unmodified TeX Live binaries; the licence summary of TeX Live is LICENSE.TL in this folder.", "",
+             f"{'package':28} {'revision':>9}  {'licence':40} source"]
+    lines += [f"{n:28} {r:>9}  {lic:40} {src}" for n, r, lic, src in rows]
+    (folder / "texlive-packages.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return copied + ["texlive-packages.txt"]
+
+
 def load_components(path: Path) -> List[dict]:
     with open(path, "rb") as handle:
         return tomllib.load(handle)["component"]
@@ -191,7 +223,8 @@ def _component_block(component: dict) -> str:
 
 
 def write_index(dest: Path, intro: str, components: List[dict], flavour: str, platforms: Sequence[str], package_rows: Dict[str, List[Tuple[str, str, str, int]]],
-                runtime_rows: Dict[str, List[str]], quarto_files: Sequence[str], pbs_tag: Optional[str]) -> Path:
+                runtime_rows: Dict[str, List[str]], quarto_files: Sequence[str], pbs_tag: Optional[str],
+                texlive_files: Sequence[str] = ()) -> Path:
     """README.md: the intro, the Python runtime, the packages (one table per platform), and the other components."""
     parts = [intro.rstrip() + "\n"]
     parts.append(f"## This release\n\nFlavour: {flavour}. Platforms: {', '.join(platforms)}.\n")
@@ -226,6 +259,16 @@ def write_index(dest: Path, intro: str, components: List[dict], flavour: str, pl
                      + ", ".join(f"`{n}`" for n in quarto_files) + ".\n")
     for component in components:
         if component["kind"] == "quarto":
+            parts.append(_component_block(component))
+    parts.append("## LaTeX for the PDF report (TinyTeX, TeX Live)\n")
+    if flavour == "source":
+        parts.append("The uv way fetches the LaTeX at the first start (the official TinyTeX archive and the TeX packages pinned in `tinytex.toml`, each checked by its hash). "
+                     "The folder `tinytex/` then holds `ARCHIVE.txt`, `LICENSE.TL`, `LICENSE.CTAN` and the package database; the texts below are for the pinned versions.\n")
+    else:
+        parts.append("The release holds the LaTeX of its platform in `tinytex/`: the unmodified TinyTeX archive plus a few TeX packages, with the changes listed in `tinytex/ARCHIVE.txt`. "
+                     "In `texlive/` here: " + ", ".join(f"`{n}`" for n in texlive_files) + ".\n")
+    for component in components:
+        if component["kind"] == "tinytex":
             parts.append(_component_block(component))
     parts.append("## Other components\n")
     for component in components:

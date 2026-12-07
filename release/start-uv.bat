@@ -4,8 +4,8 @@ cd /d "%~dp0"
 set PYTHONUTF8=1
 set "UV=uv"
 where uv >nul 2>nul || set "UV=%USERPROFILE%\.local\bin\uv.exe"
-rem -I: only the libraries of uv.lock; never the user site-packages or a PYTHONPATH of the computer. --fetch-quarto: the pinned Quarto is downloaded at the first start.
-"%UV%" run --frozen --no-dev python -I -X utf8 launch.py --fetch-quarto %*
+rem -I: only the libraries of uv.lock; never the user site-packages or a PYTHONPATH of the computer. --fetch-quarto and --fetch-tinytex: the pinned Quarto and LaTeX (TinyTeX) are downloaded at the first start.
+"%UV%" run --frozen --no-dev python -I -X utf8 launch.py --fetch-quarto --fetch-tinytex %*
 echo.
 echo The app has stopped, or uv could not run (is uv installed? see README.txt). Press any key to close this window.
 pause >nul

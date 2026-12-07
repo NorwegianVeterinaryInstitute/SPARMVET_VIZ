@@ -107,6 +107,12 @@ dest = "isolation_report.py"
 src = "release/quarto.toml"
 dest = "quarto.toml"
 [[file]]
+src = "release/tinytex_install.py"
+dest = "tinytex_install.py"
+[[file]]
+src = "release/tinytex.toml"
+dest = "tinytex.toml"
+[[file]]
 src = "release/sparmvet_settings.yaml"
 dest = "sparmvet_settings.yaml"
 flavour = ["full", "source"]

@@ -55,6 +55,7 @@ def _load_release_module(name: str):
 
 
 quarto_install = _load_release_module("quarto_install")
+third_party = _load_release_module("third_party")
 DEFAULT_PROFILE = ROOT / "release" / "profile.toml"
 PLATFORMS = ("windows", "linux")
 FLAVOURS = ("full", "source", "container")
@@ -305,6 +306,96 @@ def add_quarto(stage: Path, target: str, cache: Path) -> Path:
     return program
 
 
+def pbs_full_archive(minor: str, target: str, cache: Path) -> Tuple[str, Path]:
+    """The FULL archive of the python-build-standalone release that `fetch_python` uses for `target` (it holds python/licenses with the texts of the C libraries
+    that the install-only archive leaves out), downloaded into `cache` and verified against the SHA256SUMS of the release. Returns (tag, path)."""
+    listing = json.loads(uv_run(["python", "list", "--all-platforms", "--only-downloads", "--output-format", "json"], capture_output=True).stdout)
+    version, url = pick_python_url(listing, minor, target)
+    tag = re.search(r"/releases/download/([^/]+)/", url)
+    if tag is None:
+        raise BuildError(f"Cannot tell the release of the Python download from its address ({url}), so its licence files cannot be fetched.")
+    sums = _http_get(SUMS_URL.format(tag=tag.group(1))).decode("utf-8")
+    kind = r"(?:pgo\+lto|pgo)" if target == "linux" else r"pgo"
+    triple = "x86_64-unknown-linux-gnu" if target == "linux" else "x86_64-pc-windows-msvc"
+    pattern = re.compile(rf"cpython-{re.escape(version)}\+{re.escape(tag.group(1))}-{triple}-{kind}-full\.tar\.zst$")
+    names = [line.split()[1].lstrip("*") for line in sums.splitlines() if len(line.split()) == 2 and pattern.match(line.split()[1].lstrip("*"))]
+    if not names:
+        raise BuildError(f"The python-build-standalone release {tag.group(1)} publishes no full archive for CPython {version} on {target}, so the licences of the Python runtime cannot be shipped.")
+    name = sorted(names)[0]
+    expected = published_sha256(sums, name)
+    archive = cache / name
+    cache.mkdir(parents=True, exist_ok=True)
+    if not archive.exists():
+        print(f"downloading the licence files of the Python build: {name}")
+        part = archive.with_suffix(".part")
+        part.write_bytes(_http_get(f"https://github.com/astral-sh/python-build-standalone/releases/download/{tag.group(1)}/{name.replace('+', '%2B')}"))
+        part.replace(archive)
+    verify_archive(archive, expected)
+    return tag.group(1), archive
+
+
+def installed_site_for_licences(requirements: Path, target: str, minor: str, work: Path) -> Path:
+    """Install the locked libraries of `target` into a work folder only to read their licence files (the build of the container image and of the uv zip does not
+    install them itself). The uv cache is used, so a second build downloads nothing."""
+    site = work / f"site_{target}"
+    shutil.rmtree(site, ignore_errors=True)
+    site.mkdir(parents=True)
+    uv_run(["pip", "install", "--python-platform", WHEEL_PLATFORM[target], "--python-version", minor, "--only-binary", ":all:", "--require-hashes",
+            "--target", str(site), "-r", str(requirements), "--link-mode", "copy"], capture_output=True)
+    return site
+
+
+def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cache: Path, work: Path, root: Path = ROOT) -> Path:
+    """Write THIRD_PARTY_LICENSES/ into the stage: the licence and notice files of every Python package of the lock (read from the packages themselves, for the platform(s) of
+    this flavour), the licence files of the Python runtime, of Quarto and of the other components, and the index (README.md). A package of the lock with no licence file stops the build."""
+    section = profile["third_party"]
+    dest = stage / section["dir"]
+    shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True)
+    minor = profile["release"]["python"]
+    platforms = ["linux", "windows"] if flavour == "source" else [target]
+    work.mkdir(parents=True, exist_ok=True)
+    requirements = work / "_licence_requirements.txt"
+    export_requirements(requirements, root)
+    requirements_text = requirements.read_text(encoding="utf-8")
+    package_rows: Dict[str, list] = {}
+    runtime_rows: Dict[str, List[str]] = {}
+    pbs_tag = None
+    try:
+        for platform in platforms:
+            wanted = third_party.locked_packages(requirements_text, platform)
+            if flavour == "full":
+                site = site_packages_of(stage / "python", platform)
+            else:
+                site = installed_site_for_licences(requirements, platform, minor, work)
+            found = third_party.harvest(site, wanted)
+            missing = third_party.missing_packages(wanted, found)
+            if missing:
+                raise BuildError(f"No licence file was found for {len(missing)} locked package(s) on {platform}: {', '.join(missing)}. Add the licence text by hand to the build "
+                                 "(release/third_party) before shipping; nothing was built.")
+            package_rows[platform] = third_party.write_packages(dest, platform, found)
+            if flavour != "container":
+                tag, archive = pbs_full_archive(minor, platform, cache)
+                pbs_tag = tag
+                runtime_rows[platform] = third_party.extract_pbs_licences(archive, dest / "python-runtime" / platform)
+        components = third_party.load_components(root / section["components"])
+        third_party.copy_texts(root / section["texts"], dest, components)
+        quarto_dir = stage / quarto_install.FOLDER
+        quarto_files: List[str] = []
+        if quarto_dir.is_dir():
+            quarto_files = third_party.copy_quarto_licences(quarto_dir, dest)
+            for relative, text in (("share/COPYING.md", "quarto-COPYING.md"), ("share/COPYRIGHT", "quarto-COPYRIGHT.txt")):
+                pinned = root / section["texts"] / f"quarto-{quarto_install.load_pin(root / 'release' / quarto_install.PIN_NAME)['version']}-{text.split('-', 1)[1]}"
+                if not pinned.is_file() or pinned.read_bytes() != (quarto_dir / relative).read_bytes():
+                    raise BuildError(f"The licence file {relative} of the Quarto in this build differs from the text kept in {section['texts']} ({pinned.name}). "
+                                     "Read what changed, then update the text and the Quarto entries of release/third_party/components.toml; nothing was built.")
+        intro = (root / section["intro"]).read_text(encoding="utf-8")
+        third_party.write_index(dest, intro, components, flavour, platforms, package_rows, runtime_rows, quarto_files, pbs_tag)
+    except third_party.ThirdPartyError as error:
+        raise BuildError(str(error)) from error
+    return dest
+
+
 def precompile(stage_python: Path, target: str) -> None:
     """Pre-compile the libraries with the release's own Python so that the first start is fast; only possible on the platform itself. The hash check keeps them valid after unzipping."""
     exe = stage_python / ("python.exe" if target == "windows" else "bin/python3")
@@ -433,6 +524,8 @@ def build(args: argparse.Namespace) -> Path:
         print(f"installed {count} locked packages for {target}")
         if not args.no_precompile and target == host():
             precompile(stage / "python", target)
+    third_party_dir = write_third_party(profile, args.flavour, target, stage, args.out / "_downloads", work)
+    print(f"licences of third-party components: {third_party_dir.relative_to(stage)} ({sum(1 for _ in third_party_dir.rglob('*') if _.is_file())} files)")
     platform_text = {"full": target, "source": "windows and linux (uv)", "container": "linux container (x86_64)"}[args.flavour]
     pin = quarto_install.load_pin(ROOT / "release" / quarto_install.PIN_NAME)
     quarto_text = (quarto_install.describe(pin, target) if args.flavour in ("full", "container")

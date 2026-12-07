@@ -82,3 +82,7 @@ Close the black window (or press Ctrl+C in it). The app stops. Start it again th
 - "Cannot write in ...": the folder is protected; choose another folder in `sparmvet_settings.yaml`.
 - A very slow first start is normal (up to a minute): the app builds everything it needs.
 - The documentation is part of the app: use the "Full Documentation" link in the app, or open `docs/_site/index.html` in your browser.
+
+## Licences
+
+SPARMVET-VIZ is free software under the Apache License 2.0 (`LICENSE`, `NOTICE`: copyright 2026 Norwegian Veterinary Institute). The licences of the programs and libraries inside this release are in the folder `THIRD_PARTY_LICENSES/` (start with `README.md`), and where the example data comes from and under which licence is in `DATA_SOURCES.md`. The example data of the figshare recipe is credited in the Info panel of that recipe.

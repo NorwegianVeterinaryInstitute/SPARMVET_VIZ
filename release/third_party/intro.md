@@ -1,0 +1,39 @@
+# Third-party licences of SPARMVET-VIZ
+
+SPARMVET-VIZ is licensed under the Apache License 2.0 (file `LICENSE`, copyright 2026 Norwegian Veterinary Institute, file `NOTICE`).
+That licence covers our own work only. This release also contains the third-party components listed below. Each keeps its own licence,
+which is not changed by ours. This file says what they are, under which licence, where their licence texts are in this release, and
+where to get their source code where a licence asks for that. Credits for example data are in `DATA_SOURCES.md`.
+
+Everything is included unmodified, in the form its authors publish. Our code and these programs are separate files; the programs
+are run by our code as separate programs or libraries and are not part of our work.
+
+Where to find things in this folder:
+
+| Folder or file | What it holds |
+|---|---|
+| `python-packages/<platform>/<package>-<version>/` | the licence and notice files that each Python package of this release carries (taken from the package itself) |
+| `python-runtime/<platform>/` | the licence texts of the Python runtime and of the C libraries built into it (from the Python build of the python-build-standalone project) |
+| `quarto/` | the licence files of Quarto, as the official archive has them |
+| `texts/` | the licence texts of the other components, each from the project's own repository at the version named below |
+| `app/src/www/vendor/licenses/` (in the app folder) | the licence texts of the JavaScript, style sheets and icon fonts of the app |
+
+The tables below are made by the build from the files of this release; a build stops when a Python package of the lock file has no
+licence file here.
+
+## Written offer of source code (GNU General Public License version 2, section 3)
+
+This release contains the program Pandoc (version given below), licensed under the GNU General Public License version 2 or later,
+unmodified. Its source code is available from the link in the table below (the source release of that exact version). On request to
+the contact below, the Norwegian Veterinary Institute will provide a complete machine-readable copy of that source code on a medium
+customarily used for software interchange, for a charge no more than the cost of physically performing the distribution, for three
+years from the date of this release. The same offer covers the source code of the libraries `libgfortran` and `libquadmath` (GNU
+GCC, GPL with the GCC Runtime Library Exception and LGPL-2.1-or-later) that the numpy and scipy packages contain, and the source
+code of the packages under the Mozilla Public License 2.0 (certifi, orjson), whose source is also linked below. In the container
+image the Debian packages' source code is published by Debian (see the Debian entry).
+
+Contact: https://github.com/evezeyl/SPARMVET_VIZ/issues (the issues of the project's repository), or the contact of the
+Norwegian Veterinary Institute named on the repository page.
+
+(The wording of this offer follows GPL-2.0 section 3(b) and MPL-2.0 section 3.2; it is a technical description of what the release
+holds and not legal advice.)

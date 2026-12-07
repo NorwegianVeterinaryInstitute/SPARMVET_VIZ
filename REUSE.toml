@@ -1,0 +1,52 @@
+version = 1
+SPDX-PackageName = "SPARMVET_VIZ"
+SPDX-PackageSupplier = "Norwegian Veterinary Institute"
+SPDX-PackageDownloadLocation = "https://github.com/evezeyl/SPARMVET_VIZ"
+
+# Our own work (D-1085, D-1086): Apache-2.0, copyright 2026 Norwegian Veterinary Institute. One annotation for every file,
+# so that no file header has to be touched (REUSE specification 3.3). The licence text of each identifier is in LICENSES/.
+# Parts that are not ours are listed after it and override it. LICENSE is the verbatim Apache-2.0 text; NOTICE holds the copyright line.
+# Not yet checked with the `reuse lint` tool (it was not run for this change): read the result of that tool before relying on this file.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Norwegian Veterinary Institute"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Vendored JavaScript, style sheets and fonts (licence texts: app/src/www/vendor/licenses/, list: VENDOR_MANIFEST.md).
+[[annotations]]
+path = ["app/src/www/vendor/cytoscape.min.js"]
+precedence = "override"
+SPDX-FileCopyrightText = "2016-2024 The Cytoscape Consortium"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["app/src/www/vendor/dagre.min.js"]
+precedence = "override"
+SPDX-FileCopyrightText = "2012-2014 Chris Pettitt"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["app/src/www/vendor/cytoscape-dagre.js"]
+precedence = "override"
+SPDX-FileCopyrightText = "The cytoscape-dagre authors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["app/src/www/vendor/bootstrap-icons.css", "app/src/www/vendor/fonts/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2019-2023 The Bootstrap Authors"
+SPDX-License-Identifier = "MIT"
+
+# Example data of the figshare recipe: not ours (CC BY 4.0; credit and changes in DATA_SOURCES.md).
+[[annotations]]
+path = ["testing/data/figshare.21737288/**", "libs/transformer/tests/data/fg_genotypes.tsv", "libs/transformer/tests/data/fg_phenotypes.tsv", "libs/transformer/tests/data/fg_metadata.tsv"]
+precedence = "override"
+SPDX-FileCopyrightText = "2023 Henri Chung"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Licence texts of third-party components, kept as their projects publish them (see release/third_party/components.toml).
+[[annotations]]
+path = ["release/third_party/texts/pandoc-**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2006-2024 John MacFarlane and the Pandoc contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"

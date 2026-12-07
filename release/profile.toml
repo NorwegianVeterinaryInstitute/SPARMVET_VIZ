@@ -75,6 +75,15 @@ dest = "example_data/figshare/fg_genotypes.tsv"
 src = "libs/transformer/tests/data/fg_metadata.tsv"
 dest = "example_data/figshare/fg_metadata.tsv"
 
+# The licences of the third-party components (D-1086): the build writes THIRD_PARTY_LICENSES/ into every flavour from these (assets/scripts/build_portable_release.py
+# with release/third_party.py): the licence files of every Python package of uv.lock, of the Python runtime and of Quarto, and the static texts of the other components.
+# The licence texts of the vendored JavaScript are in app/src/www/vendor/licenses/ and ship with the app folder.
+[third_party]
+dir = "THIRD_PARTY_LICENSES"
+intro = "release/third_party/intro.md"
+components = "release/third_party/components.toml"
+texts = "release/third_party/texts"
+
 # The example-data files give paths from the root of the checkout; in the release the data is in example_data/.
 [[rewrite]]
 files = "recipes/*.data.yaml"
@@ -135,6 +144,12 @@ dest = "pyproject.toml"
 [[file]]
 src = "LICENSE"
 dest = "LICENSE"
+[[file]]
+src = "NOTICE"
+dest = "NOTICE"
+[[file]]
+src = "DATA_SOURCES.md"
+dest = "DATA_SOURCES.md"
 [[file]]
 src = "release/start.bat"
 dest = "start.bat"

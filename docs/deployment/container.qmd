@@ -163,3 +163,7 @@ The report of an export is rendered by the Quarto in the image: HTML (the defaul
 **Where the logs are.** In the window while the app runs, and in `my_data/SPARMVET-VIZ_APP/logs`.
 
 **If it says it cannot write in a folder**, the box works as another user than the owner of the folder: use the user part of the command of your system (above) and, on Fedora or RHEL, the `:Z` part.
+
+# 9. Licences
+
+The software is under the Apache License 2.0 (`/sparmvet/app/LICENSE`, copyright 2026 Norwegian Veterinary Institute in `/sparmvet/app/NOTICE`). The programs and libraries inside the image keep their own licences: the Python packages, Quarto and the programs it runs, and the vendored JavaScript are described in `/sparmvet/app/THIRD_PARTY_LICENSES/README.md` (the same text is in the zip files); the Debian base has the copyright and licence of each package in `/usr/share/doc/<package>/copyright`, and its Python licence is `/usr/local/lib/python3.14/LICENSE.txt`. Where the example data comes from and its licence: `/sparmvet/app/DATA_SOURCES.md`. Read them in the running image with `podman run --rm --entrypoint cat IMAGE /sparmvet/app/THIRD_PARTY_LICENSES/README.md`.

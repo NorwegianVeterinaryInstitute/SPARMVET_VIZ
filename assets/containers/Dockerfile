@@ -13,6 +13,9 @@
 #   /sparmvet/recipes    the recipes; an empty folder is filled with the demo recipes at the start
 #   /sparmvet/settings   optional: put sparmvet_settings.yaml here (or set SPARMVET_DEPLOYMENT) to replace the built-in settings
 #
+# The label image.licenses names the licence of OUR software only (Apache-2.0, copyright 2026 Norwegian Veterinary Institute: /sparmvet/app/LICENSE and NOTICE).
+# The third-party parts keep their own licences: /sparmvet/app/THIRD_PARTY_LICENSES/README.md (the Python packages, Quarto and its programs, the vendored JavaScript),
+# /sparmvet/app/DATA_SOURCES.md (the example data), and for the Debian base /usr/share/doc/<package>/copyright and the Python licence /usr/local/lib/python3.14/LICENSE.txt.
 # The label image.source tells ghcr.io which repository the package belongs to (the package is linked to it).
 # The base image is pinned by its digest (the index of python:3.14-slim, Python 3.14, Debian). To move to a newer one:
 #   skopeo inspect --raw docker://docker.io/library/python:3.14-slim | sha256sum      (then write the new digest below and rebuild)
@@ -25,7 +28,10 @@ LABEL org.opencontainers.image.title="SPARMVET-VIZ demo" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${GIT_COMMIT}" \
       org.opencontainers.image.licenses="Apache-2.0" \
-      org.opencontainers.image.source="https://github.com/evezeyl/SPARMVET_VIZ"
+      org.opencontainers.image.vendor="Norwegian Veterinary Institute" \
+      org.opencontainers.image.documentation="https://github.com/evezeyl/SPARMVET_VIZ/tree/main/docs/deployment" \
+      org.opencontainers.image.source="https://github.com/evezeyl/SPARMVET_VIZ" \
+      io.github.evezeyl.sparmvet.third-party-licenses="/sparmvet/app/THIRD_PARTY_LICENSES/README.md"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \

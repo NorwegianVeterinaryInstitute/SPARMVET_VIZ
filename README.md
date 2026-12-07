@@ -205,3 +205,7 @@ Detailed technical guides are in the [docs/](./docs/) directory:
 ## ⚖️ Standards & Governance
 
 This project follows the **Violet Law** (Component naming convention) and the **@verify Protocol** (Mandatory evidence-based testing).
+
+## Licence
+
+The software is licensed under the Apache License 2.0 (`LICENSE`); copyright 2026 Norwegian Veterinary Institute (`NOTICE`). The licences of the third-party components that a release contains are in `THIRD_PARTY_LICENSES/` (made by the build of the release), and the credit and licence of the example data are in `DATA_SOURCES.md`.

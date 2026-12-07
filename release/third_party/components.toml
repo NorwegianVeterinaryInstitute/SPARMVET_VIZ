@@ -1,0 +1,181 @@
+# The third-party components of a release that are not Python packages (those are read from the packages themselves at build time).
+# assets/scripts/build_portable_release.py reads this file through release/third_party.py and writes THIRD_PARTY_LICENSES/ into every build.
+# A text is a file of release/third_party/texts/, taken from the project's own repository at the version named here (the address is `text_url`;
+# retrieved 2026-12-07) and kept unchanged. Quarto's own files stay as the official archive has them.
+#
+# kind: where the component is.   "quarto" = inside the Quarto folder of the release; "image" = the base image of the container; "app" = a file of the app.
+# copyleft: "gpl" = GPL-2.0-or-later (written offer and source link are printed), "lgpl", "mpl" (source pointer printed), "" = permissive.
+
+[[component]]
+id = "quarto"
+name = "Quarto"
+version = "1.8.27"
+kind = "quarto"
+licence = "MIT"
+role = "renders the report of an export; the unmodified official archive (quarto/ in the full zip and in the image; fetched at the first start in the uv way)"
+texts = ["quarto-1.8.27-COPYING.md", "quarto-1.8.27-COPYRIGHT.txt"]
+text_url = "the official archive of Quarto 1.8.27 (share/COPYING.md and share/COPYRIGHT; the build checks that the archive holds the same files)"
+home = "https://quarto.org"
+source = "https://github.com/quarto-dev/quarto-cli/tree/v1.8.27"
+note = "Quarto is a registered trademark of Posit Software, PBC. It is named here only to say what the release contains."
+
+[[component]]
+id = "pandoc"
+name = "Pandoc"
+version = "3.6.3"
+kind = "quarto"
+licence = "GPL-2.0-or-later"
+copyleft = "gpl"
+role = "converts the report; run by Quarto as a separate program (quarto/bin/tools/*/pandoc), unmodified, never linked into our code"
+texts = ["pandoc-3.6.3-COPYING-GPL-2.0.txt", "pandoc-3.6.3-COPYRIGHT.txt"]
+text_url = "https://github.com/jgm/pandoc/blob/3.6.3/COPYING.md"
+home = "https://pandoc.org"
+source = "https://github.com/jgm/pandoc/archive/refs/tags/3.6.3.tar.gz"
+note = "The version is the one of `quarto/bin/tools/*/pandoc --version` in Quarto 1.8.27 (checked 2026-12-07). The Haskell libraries linked into the pandoc program carry their own licences, which the Quarto archive does not list; not verified here."
+
+[[component]]
+id = "deno"
+name = "Deno"
+version = "2.3.1"
+kind = "quarto"
+licence = "MIT"
+role = "JavaScript runtime that Quarto runs on (quarto/bin/tools/*/deno)"
+texts = ["deno-2.3.1-LICENSE-MIT.txt"]
+text_url = "https://github.com/denoland/deno/blob/v2.3.1/LICENSE.md"
+home = "https://deno.com"
+source = "https://github.com/denoland/deno/tree/v2.3.1"
+
+[[component]]
+id = "deno_dom"
+name = "deno-dom (libplugin)"
+version = "not stated in the archive"
+kind = "quarto"
+licence = "MIT"
+role = "HTML parser plugin of Deno used by Quarto (quarto/bin/tools/*/deno_dom)"
+texts = ["deno_dom-LICENSE-MIT.txt"]
+text_url = "https://github.com/b-fuze/deno-dom/blob/HEAD/LICENSE"
+home = "https://github.com/b-fuze/deno-dom"
+source = "https://github.com/b-fuze/deno-dom"
+note = "The archive does not say which version it holds; the licence text is that of the repository on 2026-12-07."
+
+[[component]]
+id = "esbuild"
+name = "esbuild"
+version = "0.25.3"
+kind = "quarto"
+licence = "MIT"
+role = "bundles JavaScript for Quarto (quarto/bin/tools/*/esbuild)"
+texts = ["esbuild-0.25.3-LICENSE-MIT.txt"]
+text_url = "https://github.com/evanw/esbuild/blob/v0.25.3/LICENSE.md"
+home = "https://esbuild.github.io"
+source = "https://github.com/evanw/esbuild/tree/v0.25.3"
+note = "esbuild is written in Go; the program also contains parts of the Go standard library (BSD-3-Clause licence of the Go project, https://go.dev/LICENSE). Not verified here."
+
+[[component]]
+id = "typst"
+name = "Typst"
+version = "0.13.0"
+kind = "quarto"
+licence = "Apache-2.0"
+role = "typesetting for the PDF format of Quarto (quarto/bin/tools/*/typst)"
+texts = ["typst-0.13.0-LICENSE-Apache-2.0.txt", "typst-0.13.0-NOTICE.txt"]
+text_url = "https://github.com/typst/typst/blob/v0.13.0/LICENSE"
+home = "https://typst.app"
+source = "https://github.com/typst/typst/tree/v0.13.0"
+
+[[component]]
+id = "dart-sass"
+name = "Dart Sass"
+version = "1.87.0"
+kind = "quarto"
+licence = "MIT"
+role = "compiles the style sheets of Quarto (quarto/bin/tools/*/dart-sass); its own LICENSE file is kept in dart-sass/src/LICENSE"
+texts = ["dart-sass-1.87.0-LICENSE-MIT.txt"]
+text_url = "https://github.com/sass/dart-sass/blob/1.87.0/LICENSE"
+home = "https://sass-lang.com/dart-sass"
+source = "https://github.com/sass/dart-sass/tree/1.87.0"
+
+[[component]]
+id = "quarto-js"
+name = "Observable runtime and Juice (inside Quarto's program files)"
+version = "versions not stated in the archive"
+kind = "quarto"
+licence = "ISC (Observable runtime), MIT (Juice)"
+role = "listed by Quarto as dependencies of its program files (https://quarto.org/license.html, read 2026-12-07)"
+texts = ["observable-runtime-LICENSE-ISC.txt", "juice-LICENSE-MIT.txt"]
+text_url = "https://github.com/observablehq/runtime/blob/main/LICENSE ; https://github.com/Automattic/juice/blob/HEAD/LICENSE.md"
+home = "https://quarto.org/license.html"
+source = "https://github.com/observablehq/runtime ; https://github.com/Automattic/juice"
+note = "Texts of the repositories on 2026-12-07; the versions inside Quarto 1.8.27 are not stated."
+
+[[component]]
+id = "quarto-web"
+name = "Web libraries in Quarto's share folder (Bootstrap 5, Bootswatch, Popper, reveal.js, mermaid, pdf.js, Font Awesome fonts and others)"
+version = "as in Quarto 1.8.27"
+kind = "quarto"
+licence = "MIT and others, each stated in the file or the folder (for example quarto/share/formats/pdf/pdfjs/LICENSE, quarto/share/formats/revealjs/plugins/chalkboard/font-awesome/LICENSE.txt)"
+role = "style sheets and scripts that Quarto writes into a rendered report; kept as the archive has them, with the notices of the files"
+home = "https://quarto.org/license.html"
+note = "axe-core (MPL-2.0, listed on quarto.org/license.html) is NOT in the Quarto 1.8.27 files: only Quarto's own axe-check.js is (checked 2026-12-07, no axe.min.js in the archive)."
+
+[[component]]
+id = "certifi"
+name = "certifi"
+version = "see the locked version in the list of Python packages"
+kind = "python"
+licence = "MPL-2.0"
+copyleft = "mpl"
+role = "a Python package (the list of the CA certificates); shipped unmodified"
+texts = ["MPL-2.0.txt"]
+text_url = "https://www.mozilla.org/media/MPL/2.0/index.txt"
+home = "https://github.com/certifi/python-certifi"
+source = "https://github.com/certifi/python-certifi ; https://pypi.org/project/certifi/#files"
+
+[[component]]
+id = "orjson"
+name = "orjson"
+version = "see the locked version in the list of Python packages"
+kind = "python"
+licence = "MPL-2.0 AND (Apache-2.0 OR MIT)"
+copyleft = "mpl"
+role = "a Python package (fast JSON); shipped unmodified"
+texts = ["MPL-2.0.txt"]
+text_url = "https://www.mozilla.org/media/MPL/2.0/index.txt"
+home = "https://github.com/ijl/orjson"
+source = "https://github.com/ijl/orjson ; https://pypi.org/project/orjson/#files"
+
+[[component]]
+id = "gcc-runtime"
+name = "libgfortran and libquadmath (inside the numpy and scipy wheels)"
+version = "the versions in the wheels (see numpy.libs and scipy.libs of the Linux packages)"
+kind = "python"
+licence = "GPL-3.0-or-later WITH GCC-exception-3.1 (libgfortran); LGPL-2.1-or-later (libquadmath)"
+copyleft = "lgpl"
+role = "runtime libraries of the GCC compiler that the numpy and scipy wheels contain as shared libraries; shipped unmodified"
+texts = ["LGPL-2.1.txt"]
+text_url = "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt"
+home = "https://gcc.gnu.org"
+source = "https://gcc.gnu.org/git.html (the GCC source; the wheels' own LICENSE.txt files, in python-packages/, name the libraries and their licences)"
+note = "The GCC Runtime Library Exception (version 3.1) allows these libraries to be redistributed with programs that are not under the GPL; its text is quoted in the LICENSE.txt of the numpy and scipy wheels."
+
+[[component]]
+id = "debian"
+name = "Debian base of the container image (python:3.14-slim)"
+version = "the image pinned by its digest in the Dockerfile"
+kind = "image"
+licence = "various (mostly GPL, LGPL and permissive licences)"
+copyleft = "gpl"
+role = "the operating system and the Python of the container image; not part of the other builds"
+home = "https://www.debian.org"
+source = "https://sources.debian.org and https://hub.docker.com/_/python (the source of every Debian package is published by Debian; the Python is built by the Docker Official Image from the CPython source of python.org)"
+note = "Inside the image: the licence of Python is /usr/local/lib/python3.14/LICENSE.txt and the copyright and licence of each Debian package is /usr/share/doc/<package>/copyright. Debian is a registered trademark of Software in the Public Interest, Inc., named only to say what the image is based on."
+
+[[component]]
+id = "vendored-js"
+name = "JavaScript, style sheets and fonts of the app (app/src/www/vendor)"
+version = "cytoscape 3.29.2, dagre 0.8.5, cytoscape-dagre 2.5.0, Bootstrap Icons 1.11.1"
+kind = "app"
+licence = "MIT"
+role = "the graph view of the lineage panel and the icons; the licence texts are in app/src/www/vendor/licenses/ (listed in VENDOR_MANIFEST.md); the files keep their own notices, which include those of the libraries bundled inside them (for example graphlib in dagre.min.js)"
+home = "https://github.com/cytoscape/cytoscape.js ; https://github.com/dagrejs/dagre ; https://github.com/cytoscape/cytoscape.js-dagre ; https://github.com/twbs/icons"
+source = "the files are the unmodified distribution files; see app/src/www/vendor/VENDOR_MANIFEST.md"

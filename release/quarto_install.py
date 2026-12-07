@@ -114,7 +114,7 @@ def unpack(archive: Path, dest: Path) -> None:
 
 def write_record(root: Path, pin: dict, platform: str) -> Path:
     """quarto/ARCHIVE.txt: exactly which archive this Quarto is (for the licence audit and for a person who asks). The licences of Quarto and of what it bundles
-    (Pandoc, GPL-2.0-or-later, Deno, Typst, Dart Sass, esbuild) stay where the archive has them: quarto/share/COPYING.md and quarto/share/COPYRIGHT; nothing is removed or changed."""
+    (Pandoc GPL-2.0-or-later, Deno, Dart Sass, esbuild, Typst) stay where the archive has them: quarto/share/COPYING.md and quarto/share/COPYRIGHT; nothing is removed or changed."""
     entry = archive_for(pin, platform)
     record = root / FOLDER / "ARCHIVE.txt"
     record.write_text("\n".join([
@@ -122,7 +122,7 @@ def write_record(root: Path, pin: dict, platform: str) -> Path:
         f"file:   {entry['file']}",
         f"url:    {entry['url']}",
         f"sha256: {entry['sha256']}",
-        "licences: share/COPYING.md and share/COPYRIGHT in this folder (Quarto is GPL-2.0-or-later; Pandoc, Deno, Typst, Dart Sass and esbuild have their own, listed there).",
+        "licences: share/COPYING.md and share/COPYRIGHT in this folder (Quarto is MIT licensed; Pandoc is GPL-2.0-or-later, Deno, Dart Sass and esbuild are MIT, Typst is Apache-2.0; see THIRD_PARTY_LICENSES/ of the release).",
         "source: https://github.com/quarto-dev/quarto-cli (the release tag v" + pin["version"] + ")",
         ""]), encoding="utf-8")
     return record

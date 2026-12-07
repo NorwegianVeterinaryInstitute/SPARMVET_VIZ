@@ -1,0 +1,76 @@
+# The portable release: builds the two zips (full = with its own Python and libraries; source = for the uv way) on a
+# Windows and a Linux runner, starts each one from a fresh folder and opens the demo recipe in a headless browser
+# (assets/scripts/smoke_portable_release.py). The zips are kept as the artifacts of the run; publishing them is a manual step
+# (docs/deployment/release_howto.qmd).
+#
+# It runs only when someone starts it from the Actions tab (or pushes a tag "release-..."): it is not part of every push.
+#
+# What this does NOT test: a company PC. The runners are clean machines where the user is an administrator. The
+# no-admin condition is approximated (a fresh folder, uv and Python in a temporary folder, no change to PATH or the registry),
+# but AppLocker, WDAC, antivirus, SmartScreen and a proxy are not there. Someone must test a real office PC.
+name: portable-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["release-*"]
+
+jobs:
+  build-and-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      # uv's downloads (its Python, its cache) go to a temporary folder, as for a user who has nothing installed
+      UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
+      UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/uv-python
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.8.27
+
+      # Python for the build script and the smoke test only; the release brings its own Python.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Playwright for the smoke test
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      - name: Build the full zip (own Python and libraries)
+        run: python assets/scripts/build_portable_release.py --flavour full --out out
+
+      - name: Build the source zip (for the uv way)
+        run: python assets/scripts/build_portable_release.py --flavour source --docs reuse --out out
+
+      - name: Smoke test, full zip
+        shell: bash
+        run: python assets/scripts/smoke_portable_release.py --zip out/sparmvet-demo-*-${{ runner.os == 'Windows' && 'windows' || 'linux' }}.zip --work "$RUNNER_TEMP/smoke_full"
+
+      - name: Smoke test, uv way
+        shell: bash
+        run: python assets/scripts/smoke_portable_release.py --zip out/sparmvet-demo-*-source.zip --work "$RUNNER_TEMP/smoke_uv"
+
+      - name: Keep the zips
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparmvet-demo-${{ runner.os }}
+          path: out/*.zip
+          if-no-files-found: warn
+
+      - name: Show what the app printed when a smoke test failed
+        if: failure()
+        shell: bash
+        run: |
+          for f in "$RUNNER_TEMP"/smoke_*/app_output.log; do echo "== $f"; tail -n 60 "$f"; done

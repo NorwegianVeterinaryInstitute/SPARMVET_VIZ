@@ -6,7 +6,7 @@ It does what launch.py does for the zip, with the differences of a container:
   - the settings come from, in this order: the file the environment variable SPARMVET_DEPLOYMENT names (a file you mounted), the file mounted at
     /sparmvet/settings/sparmvet_settings.yaml, the settings built into the image (container_settings.yaml: the demo recipes, the folders below);
   - the folders are /sparmvet/my_data (sessions, saves, exports, logs) and /sparmvet/recipes. Mount a folder of the host on each to keep your files
-    and your recipes; an EMPTY recipes folder is filled with the demo recipes at the start (the app stops on an empty recipes folder);
+    and your recipes; demo recipe files that are missing in the recipes folder are added at the start (never overwriting a file; the app stops on a listed recipe that is missing);
   - the start text says which folders are mounted from outside and which are inside the container (and so lost when the container is removed).
 
 Run by the image: `python /sparmvet/app/container_start.py`. Extra options (for example --check) are passed on to launch.py.
@@ -79,24 +79,25 @@ def is_kept_outside(folder: Path, points: Optional[Set[str]]) -> Optional[bool]:
 
 
 def seed_recipes(shipped: Path, target: Path) -> Optional[List[str]]:
-    """Fill a recipes folder that is missing or empty with the demo recipes; the names copied, or None when nothing was needed.
-    A folder that holds anything is never touched: those are the user's recipes."""
+    """Add to the recipes folder every shipped demo recipe file that is MISSING there; the names added, or None when nothing was added.
+    A file or folder that already exists is never overwritten (an edited recipe, or a folder filled by an older image, keeps its files)."""
     if shipped.resolve() == target.resolve() or not shipped.is_dir():
-        return None
-    if target.is_dir() and any(target.iterdir()):
         return None
     try:
         target.mkdir(parents=True, exist_ok=True)
-        copied = []
+        added = []
         for entry in sorted(shipped.iterdir()):
+            destination = target / entry.name
+            if destination.exists():
+                continue
             if entry.is_dir():
-                shutil.copytree(entry, target / entry.name)
+                shutil.copytree(entry, destination)
             else:
-                shutil.copy2(entry, target / entry.name)
-            copied.append(entry.name)
+                shutil.copy2(entry, destination)
+            added.append(entry.name)
     except OSError as error:
-        raise StartError(f"The recipes folder {target} is empty and the app cannot fill it with the demo recipes ({error.strerror or error}). {RUN_ADVICE}") from error
-    return copied
+        raise StartError(f"The app cannot add the demo recipes to the recipes folder {target} ({error.strerror or error}). {RUN_ADVICE}") from error
+    return added or None
 
 
 def container_banner(port: int, locations: dict, settings: str, seeded: Optional[List[str]], points: Optional[Set[str]], version: str = "") -> str:
@@ -119,8 +120,7 @@ def container_banner(port: int, locations: dict, settings: str, seeded: Optional
              f"  Your recipes:                  {where('data_analysis_recipes', '/sparmvet/recipes')}",
              f"  Your data, sessions, exports:  {where('user_data', '/sparmvet/my_data')}"]
     if seeded:
-        ids = [name[:-5] for name in seeded if name.endswith(".yaml") and not name.endswith(".data.yaml")]
-        lines.append(f"  The recipes folder was empty: the demo recipes were copied into it ({', '.join(ids)}).")
+        lines.append(f"  Demo files that were missing in your recipes folder were added: {', '.join(seeded)}. Existing files were not changed.")
     lines += ["  To use other folders or settings: mount a settings file (see the guide, docs/deployment/portable_release.qmd).", ""]
     return "\n".join(lines)
 

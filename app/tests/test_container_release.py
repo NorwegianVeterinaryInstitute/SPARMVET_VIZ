@@ -163,7 +163,7 @@ def test_a_named_settings_file_that_is_not_in_the_container_is_said_in_plain_wor
         cstart.choose_settings({"SPARMVET_DEPLOYMENT": str(tmp_path / "gone.yaml")}, tmp_path / "m.yaml", tmp_path / "d.yaml")
 
 
-def test_an_empty_recipes_folder_is_filled_with_the_demo_recipes_and_a_full_one_is_left_alone(tmp_path):
+def test_missing_demo_recipe_files_are_added_and_existing_files_are_never_overwritten(tmp_path):
     shipped = tmp_path / "shipped"
     (shipped / "r").mkdir(parents=True)
     (shipped / "r" / "part.yaml").write_text("a: 1\n")
@@ -176,7 +176,16 @@ def test_an_empty_recipes_folder_is_filled_with_the_demo_recipes_and_a_full_one_
     mine = tmp_path / "mine"
     mine.mkdir()
     (mine / "my_recipe.yaml").write_text("id: mine\n")
-    assert cstart.seed_recipes(shipped, mine) is None and sorted(p.name for p in mine.iterdir()) == ["my_recipe.yaml"]
+    assert cstart.seed_recipes(shipped, mine) == ["r", "r.yaml"] and sorted(p.name for p in mine.iterdir()) == ["my_recipe.yaml", "r", "r.yaml"], "the user's own recipe stays, the missing demo files are added"
+    old = tmp_path / "old_image"
+    (old / "r").mkdir(parents=True)
+    (old / "r.yaml").write_text("id: r\nedited: true\n")
+    assert cstart.seed_recipes(shipped, old) is None or "r.yaml" not in cstart.seed_recipes(shipped, old)
+    assert (old / "r.yaml").read_text() == "id: r\nedited: true\n", "an edited recipe is never overwritten"
+    older = tmp_path / "older_image"
+    older.mkdir()
+    (older / "r.yaml").write_text("id: r\nedited: true\n")
+    assert cstart.seed_recipes(shipped, older) == ["r"] and (older / "r.yaml").read_text() == "id: r\nedited: true\n" and (older / "r" / "part.yaml").is_file()
     missing = tmp_path / "new" / "deeper"
     assert cstart.seed_recipes(shipped, missing) == ["r", "r.yaml"] and (missing / "r.yaml").is_file()
     assert cstart.seed_recipes(shipped, shipped) is None, "the shipped folder is never copied onto itself"
@@ -214,7 +223,7 @@ def test_the_start_text_says_address_stop_folders_and_whether_they_are_kept():
     assert "http://127.0.0.1:8000" in text and "0.0.0.0:8000" in text and "docker stop" in text and "Ctrl+C" in text
     assert "/sparmvet/my_data   (kept outside the container" in text
     assert "/sparmvet/recipes   (NOT mounted" in text and "LOST when the container is removed" in text and "-v <a folder of your computer>:/sparmvet/recipes" in text
-    assert "demo recipes were copied into it (a)" in text and "(release 1)" in text
+    assert "that were missing in your recipes folder were added: a.yaml, a.data.yaml, a." in text and "(release 1)" in text
     assert "not known here" in cstart.container_banner(8000, locations, "s", None, None)
 
 
@@ -233,7 +242,7 @@ def test_the_start_in_a_staged_copy_with_mounted_style_folders(container_stage, 
     assert (tmp_path / "my_data").is_dir() and (tmp_path / "recipes" / "1_test_data_ST22_dummy.yaml").is_file()
     assert "0.0.0.0:8000" in result.stdout and str(tmp_path / "my_data") in result.stdout and "your file, named by SPARMVET_DEPLOYMENT" in result.stdout
     again = subprocess.run([sys.executable, str(work / "container_start.py"), "--check"], capture_output=True, text=True, timeout=120, env=env, cwd=tmp_path)
-    assert "were copied into it" not in again.stdout, "the second start finds the recipes and copies nothing"
+    assert "were missing in your recipes folder were added" not in again.stdout, "the second start finds the recipes and adds nothing"
 
 
 def test_an_unwritable_data_folder_tells_how_to_run_the_container(tmp_path):

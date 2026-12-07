@@ -99,7 +99,7 @@ def tail(log: Path, lines: int = 25) -> str:
     return "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]) if log.exists() else "(no output)"
 
 
-def open_demo_recipe(url: str, wait_ms: int) -> None:
+def open_demo_recipe(url: str, wait_ms: int, screenshot: Path) -> None:
     """In a headless browser: open the page, choose the demo recipe, answer 'Continue' on its example data, wait for the plots, look at the Gallery."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
@@ -115,7 +115,7 @@ def open_demo_recipe(url: str, wait_ms: int) -> None:
             page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=wait_ms)
             if page.locator(".shiny-output-error").count():
                 raise SmokeError("An output of the page shows an error: " + page.locator(".shiny-output-error").first.inner_text()[:300])
-            page.screenshot(path=str(Path(os.environ.get("SMOKE_SHOT", "smoke_home.png"))))
+            page.screenshot(path=str(screenshot))
             page.locator("a.nav-link:has-text('GALLERY'), a.nav-link:has-text('Gallery'), [data-value*='allery']").first.click()
             page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
         finally:
@@ -149,7 +149,7 @@ def run(args: argparse.Namespace) -> None:
             raise SmokeError("The documentation link target /docs/index.html does not answer 200.")
         print("documentation answers at /docs/index.html")
         if not args.no_browser_check:
-            open_demo_recipe(url + "/", wait_ms=240_000)
+            open_demo_recipe(url + "/", wait_ms=240_000, screenshot=args.work.resolve() / "smoke_home.png")
             print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened")
             sessions = list((release / "my_data" / "SPARMVET-VIZ_APP" / "sessions").glob("s_*"))
             if not sessions:

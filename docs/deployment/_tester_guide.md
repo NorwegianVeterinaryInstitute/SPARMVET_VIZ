@@ -86,6 +86,8 @@ Close the black window (or press Ctrl+C in it). The app stops. Start it again th
 - "Cannot write in ...": the folder is protected; choose another folder in `sparmvet_settings.yaml`.
 - A slow first start is normal (up to two minutes on Windows): the app builds everything it needs. The black window says "still starting" while it works.
 - "Path too long" while unpacking: unpack into a shorter folder (see way A, step 2).
+- "This folder is too deep for Windows" when you start the app: the window says where to move the folder (for example `C:\sparmvet`), or to set `user_data` in `sparmvet_settings.yaml` to a short folder such as `C:/Users/<your name>/sparmvet_data/`. Nothing is lost: move the folder `my_data` along.
+- The black window shows only the start text, warnings and errors. What the app does while it runs (a line for each table and plot) is written to `my_data/SPARMVET-VIZ_APP/logs/console.log`; start with `--verbose-console` to see it in the window.
 - The recipes folder is empty or wrong: the window says so and what to do (copy your recipes from the old copy into the folder it names).
 - A PDF or Word report cannot be made on Linux: the zip brings the system libraries that its report browser needs; a Linux older than Ubuntu 22.04 (glibc 2.35) may still lack some, and the window names them.
 - The documentation is part of the app: use the "Full Documentation" link in the app, or open `docs/_site/index.html` in your browser.

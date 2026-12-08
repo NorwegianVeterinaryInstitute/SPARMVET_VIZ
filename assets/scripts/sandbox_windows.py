@@ -645,7 +645,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
                 else:
                     page.get_by_text("Continue this session").first.click()
                 try:
-                    page.wait_for_selector(walk.GROUP, timeout=240_000)
+                    page.locator(walk.GROUP).or_(page.locator("#shown_band_ui")).first.wait_for(timeout=240_000)      # a stored session with an audit step opens in Audit mode (the band instead of the group tabs)
                     return "ok"
                 except Exception:                                # noqa: BLE001
                     text = page.locator("body").inner_text()

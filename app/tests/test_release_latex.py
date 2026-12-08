@@ -453,7 +453,10 @@ def test_the_smoke_export_checks_a_real_pdf_for_each_report_format():
     source = (ROOT / "assets" / "scripts" / "smoke_portable_release.py").read_text(encoding="utf-8")
     assert 'formats: Iterable[str] = ("html", "pdf", "docx")' in source and 'data.startswith(b"%PDF-")' in source and "report_RENDER_FAILED" in source
     for script in ("smoke_release_image.py", "smoke_release_apptainer.py"):
-        assert "export_and_check_report(page)" in (ROOT / "assets" / "scripts" / script).read_text(encoding="utf-8"), "they use the same export check, so they check the PDF too"
+        text = (ROOT / "assets" / "scripts" / script).read_text(encoding="utf-8")
+        assert "export_and_check_report(page" in text, "they use the same export check, so they check the PDF too"
+    image = (ROOT / "assets" / "scripts" / "smoke_release_image.py").read_text(encoding="utf-8")
+    assert 'formats: Iterable[str] = ("html", "pdf", "docx")' in image, "the first visit of the image smoke test exports all three formats; only the variables runs ask for html (CONTAINER-PATHS-1)"
 
 
 # ---- the real archives (only when the build's download folder is named) -----------------------------------------------------------------------------------------------

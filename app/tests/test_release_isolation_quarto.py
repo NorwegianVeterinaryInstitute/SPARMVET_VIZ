@@ -471,7 +471,7 @@ def test_the_guide_makes_the_apptainer_image_by_conversion_and_runs_it_contained
     assert "docker-archive://" in PAGE
     assert "apptainer pull" not in PAGE, "the image is converted with `apptainer build` (D-1084)"
     run = [line for line in PAGE.splitlines() if line.startswith("apptainer run")]
-    assert len(run) == 1 and "--cleanenv --containall" in run[0] and "--host 127.0.0.1" in run[0]
+    assert len(run) == 2 and all("--cleanenv --containall" in line for line in run) and "--host 127.0.0.1" in run[0] and "--env SPARMVET_PORT" in " ".join(PAGE.splitlines()[PAGE.splitlines().index(run[1]):][:3]), "the documented command, and the example with the variables (no --host: the variable and the default of Apptainer give 127.0.0.1)"
     assert smoke_apptainer.documented(["--bind", "$PWD/my_data:/sparmvet/my_data", "--bind", "$PWD/recipes:/sparmvet/recipes"])[:5] == ["apptainer", "run", "--cleanenv", "--containall", "--bind"]
     assert "Quarto" in PAGE and "--isolation-report" in PAGE and "python -I" in PAGE
 

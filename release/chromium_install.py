@@ -12,10 +12,12 @@ Nothing here is a guess: a file that does not match its hash is removed and the 
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import shutil
 import stat
 import subprocess
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -29,6 +31,21 @@ FOLDER = "chromium"
 ENVIRONMENT_MARK = "SPARMVET_CHROMIUM"       # set by put_on_path(): the program of this release (the isolation report and the smoke tests read it)
 QUARTO_VARIABLE = "QUARTO_CHROMIUM"          # the variable Quarto reads before it looks for any browser (quarto.js, findChrome)
 LICENCE_FILE = "LICENSE.headless_shell"      # the licences of Chromium and of the libraries inside it, in the archive
+LIBS_FOLDER = "lib"                          # inside chromium/: the system libraries a bare Linux lacks (D-1112); only the wrapper below puts them on the library path, only for the browser
+LIBS_LICENCES_FOLDER = "lib-licences"        # inside chromium/: the copyright text of every package of those libraries
+WRAPPER = "run-chrome-headless-shell"        # inside chromium/: the program Quarto is told to start on Linux; it starts the real browser, with the bundled libraries when the computer lacks some
+WRAPPER_TEXT = """#!/bin/sh
+# Starts the headless browser of this release (D-1112). The libraries in ./lib are the ones a bare Linux lacks (libnss3, libX11 and others, see ARCHIVE.txt): they are put on the library path of
+# THIS program only, and only when the computer lacks a library the browser needs; a computer that has them uses its own. Nothing else of the system is changed.
+here=$(dirname "$(readlink -f "$0")")
+if [ -d "$here/lib" ]; then
+  if ! command -v ldd >/dev/null 2>&1 || ldd "$here/chrome-headless-shell" 2>/dev/null | grep -q "not found"; then
+    LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+  fi
+fi
+exec "$here/chrome-headless-shell" "$@"
+"""
 
 
 class ChromiumError(Exception):
@@ -117,6 +134,101 @@ def unpack(archive: Path, dest: Path, entry: dict) -> None:
     program.chmod(program.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+def libs_pin(pin: dict, platform: str) -> Optional[dict]:
+    """The `[libs]` part of the pin for `platform`: the system libraries to bundle (Linux only), or None."""
+    return pin.get("libs") if platform == "linux" and pin.get("libs") else None
+
+
+def _ar_member(deb: bytes, prefix: str) -> tuple:
+    """(name, bytes) of the first member of a .deb (an `ar` archive) whose name starts with `prefix`."""
+    if not deb.startswith(b"!<arch>\n"):
+        raise ChromiumError("A downloaded library package is not a .deb file.")
+    position = 8
+    while position + 60 <= len(deb):
+        header = deb[position:position + 60]
+        name, size = header[:16].decode("ascii", "replace").strip().rstrip("/"), int(header[48:58].decode("ascii").strip())
+        body = deb[position + 60:position + 60 + size]
+        if name.startswith(prefix):
+            return name, body
+        position += 60 + size + (size % 2)
+    raise ChromiumError(f"A library package holds no {prefix}.")
+
+
+def open_deb(path: Path) -> tarfile.TarFile:
+    """The files of a .deb: its data.tar, in whatever compression it has (xz, gz, bz2; zstd with the Python of the release)."""
+    name, body = _ar_member(Path(path).read_bytes(), "data.tar")
+    if name.endswith(".zst"):
+        try:
+            from compression import zstd             # Python 3.14
+        except ImportError as error:
+            raise ChromiumError("A library package is compressed with zstd and this Python cannot read it.") from error
+        body = zstd.decompress(body)
+    return tarfile.open(fileobj=io.BytesIO(body), mode="r:*")
+
+
+def _member_named(tar: tarfile.TarFile, name: str) -> tarfile.TarInfo:
+    """The file `name` of a package under its library folders (`usr/lib/x86_64-linux-gnu`, `lib/x86_64-linux-gnu`, and their `nss` folder), a link followed to the file it names."""
+    folders = ("usr/lib/x86_64-linux-gnu/", "lib/x86_64-linux-gnu/", "usr/lib/x86_64-linux-gnu/nss/", "lib/x86_64-linux-gnu/nss/")
+    by_path = {m.name.lstrip("./"): m for m in tar.getmembers()}
+    member = next((by_path[f + name] for f in folders if f + name in by_path), None)
+    seen = 0
+    while member is not None and member.issym() and seen < 8:
+        target = member.linkname
+        folder = member.name.lstrip("./").rsplit("/", 1)[0]
+        resolved = target.lstrip("/") if target.startswith("/") else os.path.normpath(f"{folder}/{target}")
+        member, seen = by_path.get(resolved), seen + 1
+    if member is None or not member.isfile():
+        raise ChromiumError(f"A library package does not hold the file {name}.")
+    return member
+
+
+def install_libs(root: Path, libs: dict, cache: Path, download: Callable[[str, Path], None] = quarto_install._http_get_to) -> List[dict]:
+    """Download (checked against the SHA-256 of the pin), unpack and put `take` files of every package of the pin into `root/chromium/lib`, the copyright text of each package into
+    `root/chromium/lib-licences`, and write the wrapper that starts the browser with them. Returns the pin's package rows. Nothing is guessed: a package with another hash is removed and refused."""
+    folder = root / FOLDER
+    target = folder / LIBS_FOLDER
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.rmtree(folder / LIBS_LICENCES_FOLDER, ignore_errors=True)
+    target.mkdir(parents=True)
+    (folder / LIBS_LICENCES_FOLDER).mkdir(parents=True)
+    cache.mkdir(parents=True, exist_ok=True)
+    rows = libs.get("package") or []
+    if not rows:
+        raise ChromiumError(f"{PIN_NAME} lists no library package.")
+    for package in rows:
+        url = libs["base"].rstrip("/") + "/" + package["file"]
+        deb = cache / Path(package["file"]).name
+        if not deb.is_file():
+            try:
+                download(url, deb)
+            except OSError as error:
+                raise ChromiumError(f"A system library of the browser ({package['name']}) could not be downloaded from {url} ({error}). Check the internet connection and try again.") from error
+        actual = quarto_install.sha256_of(deb)
+        if actual != package["sha256"].lower():
+            deb.unlink(missing_ok=True)
+            raise ChromiumError(f"The downloaded library package {deb.name} does not match the SHA-256 pinned in {PIN_NAME} (expected {package['sha256']}, got {actual}). "
+                                "The file was removed and nothing was installed. Run again; if it repeats, do not use this download.")
+        with open_deb(deb) as tar:
+            for name in package["take"]:
+                member = _member_named(tar, name)
+                (target / name).write_bytes(tar.extractfile(member).read())
+                os.chmod(target / name, 0o755 if ".so" in name else 0o644)
+            copyright_member = next((m for m in tar.getmembers() if m.name.lstrip("./") == f"usr/share/doc/{package['name']}/copyright"), None)
+            if copyright_member is None:
+                raise ChromiumError(f"The library package {package['name']} holds no copyright file: its licence cannot be shipped, so it is not shipped.")
+            (folder / LIBS_LICENCES_FOLDER / f"{package['name']}.copyright").write_bytes(tar.extractfile(copyright_member).read())
+    wrapper = folder / WRAPPER
+    wrapper.write_text(WRAPPER_TEXT, encoding="utf-8", newline="\n")
+    wrapper.chmod(0o755)
+    return list(rows)
+
+
+def launcher(root: Path, folder: str = FOLDER) -> Optional[Path]:
+    """The program Quarto is told to start: the wrapper when the release bundles libraries (Linux), else the browser itself."""
+    wrapper = root / folder / WRAPPER
+    return wrapper if wrapper.is_file() else browser_program(root, folder)
+
+
 def write_record(root: Path, pin: dict, platform: str) -> Path:
     """chromium/ARCHIVE.txt: exactly which archive this browser is (for the licence audit and for a person who asks). The unmodified official archive; LICENSE.headless_shell stays in the folder."""
     entry = archive_for(pin, platform)
@@ -129,8 +241,21 @@ def write_record(root: Path, pin: dict, platform: str) -> Path:
         f"md5:    {entry['md5']} (the hash Google publishes for this file)",
         f"licences: {LICENCE_FILE} in this folder (Chromium is BSD-3-Clause; the file lists the licences of the more than 100 libraries inside it) and THIRD_PARTY_LICENSES/chromium/ of the release.",
         "source: " + pin["source"].format(version=pin["version"]) + " (the Chromium source tag of this version; the program is Google's unmodified build)",
+        *libs_lines(root, pin, platform),
         ""]), encoding="utf-8")
     return record
+
+
+def libs_lines(root: Path, pin: dict, platform: str) -> List[str]:
+    """The lines of ARCHIVE.txt about the system libraries that were bundled (none when none were)."""
+    libs = libs_pin(pin, platform)
+    if not libs or not (root / FOLDER / LIBS_FOLDER).is_dir():
+        return []
+    lines = [f"system libraries (D-1112): the libraries a bare Linux lacks, from the unmodified packages of {libs['distribution']} (glibc {libs['glibc_minimum']} or newer), each file checked against the SHA-256 of its package; "
+             f"they are in lib/ and are put on the library path of the browser ONLY, and only when the computer lacks a library the browser needs (run-chrome-headless-shell); the copyright text of each package is in {LIBS_LICENCES_FOLDER}/:"]
+    for package in libs["package"]:
+        lines.append(f"  {package['name']} {package['version']} sha256 {package['sha256']} ({', '.join(package['take'])}) from {libs['base'].rstrip('/')}/{package['file']}")
+    return lines
 
 
 def describe(pin: dict, platform: str) -> str:
@@ -147,6 +272,9 @@ def install(root: Path, platform: Optional[str] = None, cache: Optional[Path] = 
     cache = cache or (root / f"_{FOLDER}_download")
     archive = fetch_archive(pin, platform, cache, download)
     unpack(archive, root / FOLDER, archive_for(pin, platform))
+    libs = libs_pin(pin, platform)
+    if libs:
+        install_libs(root, libs, cache, download)
     write_record(root, pin, platform)
     if cache == root / f"_{FOLDER}_download":
         shutil.rmtree(cache, ignore_errors=True)
@@ -178,6 +306,11 @@ def make_quarto_data_folder_writable(env: dict) -> Optional[Path]:
         return folder
 
 
+def is_complete(root: Path) -> bool:
+    """True when `root/chromium` holds the browser program AND its record `ARCHIVE.txt`, which `install` writes last: a folder without it is the rest of an installation that stopped."""
+    return browser_program(root) is not None and (root / FOLDER / "ARCHIVE.txt").is_file()
+
+
 def put_on_path(root: Path, env: Optional[dict] = None) -> Optional[Path]:
     """Tell Quarto to draw its diagrams with the browser of this release: QUARTO_CHROMIUM (the variable Quarto reads first) and SPARMVET_CHROMIUM (what the isolation
     report shows). Returns the program, or None when it is not there (then nothing is set and a variable inherited from the computer is removed, so that it is never used)."""
@@ -187,18 +320,22 @@ def put_on_path(root: Path, env: Optional[dict] = None) -> Optional[Path]:
         env.pop(QUARTO_VARIABLE, None)
         env.pop(ENVIRONMENT_MARK, None)
         return None
-    env[QUARTO_VARIABLE] = str(program)
+    env[QUARTO_VARIABLE] = str(launcher(root) or program)
     env[ENVIRONMENT_MARK] = str(program)
     make_quarto_data_folder_writable(env)
     return program
 
 
-def library_problems(program: Path, run: Callable = subprocess.run) -> List[str]:
-    """Linux: the system libraries that the browser program needs and the computer lacks (read with `ldd`; the names, in order). Empty on Windows, when `ldd` is missing or when nothing is lacking."""
+def library_problems(program: Path, run: Callable = subprocess.run, bundled: Optional[Path] = None) -> List[str]:
+    """Linux: the system libraries that the browser program needs and the computer lacks (read with `ldd`; the names, in order). Empty on Windows, when `ldd` is missing or when nothing is lacking.
+    `bundled`: the folder of the libraries this release brings (`chromium/lib`): they count as present, as the wrapper makes them for the browser."""
     if os.name == "nt" or shutil.which("ldd") is None:
         return []
+    env = None
+    if bundled is not None and bundled.is_dir():
+        env = {**os.environ, "LD_LIBRARY_PATH": str(bundled) + (os.pathsep + os.environ["LD_LIBRARY_PATH"] if os.environ.get("LD_LIBRARY_PATH") else "")}
     try:
-        result = run(["ldd", str(program)], capture_output=True, text=True, timeout=60)
+        result = run(["ldd", str(program)], capture_output=True, text=True, timeout=60, env=env)
     except (OSError, subprocess.SubprocessError):
         return []
     return [line.split("=>")[0].strip() for line in (result.stdout or "").splitlines() if "not found" in line]
@@ -207,7 +344,7 @@ def library_problems(program: Path, run: Callable = subprocess.run) -> List[str]
 def prepare(root: Path, fetch: bool = False, platform: Optional[str] = None) -> Optional[str]:
     """What launch.py does at every start: set QUARTO_CHROMIUM to the shipped browser; with `fetch` (the uv way) install it first when it is not there.
     Returns None when the browser is in place and can start, else ONE plain line for the start text (the app still starts: the PDF and Word forms of the export's report then say they cannot be made)."""
-    if browser_program(root) is None and fetch:
+    if not is_complete(root) and fetch:
         print("The first start downloads a headless browser (it draws the diagram of the PDF and Word reports) and checks its hashes; this needs the internet and takes a minute or two.", flush=True)
         try:
             install(root, platform)
@@ -217,7 +354,7 @@ def prepare(root: Path, fetch: bool = False, platform: Optional[str] = None) -> 
     if program is None:
         return ("The headless browser is not in this folder, so the PDF and Word reports of an export cannot draw their Data Lineage diagram and cannot be made (the HTML form still can). "
                 "A release folder always ships it; this one was changed or built without it.")
-    lacking = library_problems(program)
+    lacking = library_problems(program, bundled=root / FOLDER / LIBS_FOLDER)
     if lacking:
         return (f"The headless browser of this release cannot start here: this computer lacks {len(lacking)} system libraries ({', '.join(lacking[:6])}{', ...' if len(lacking) > 6 else ''}). "
                 "The PDF and Word reports of an export cannot be made until they are installed (on Ubuntu and Debian: sudo apt install libnss3 libatk-bridge2.0-0 libgbm1 libxkbcommon0 libasound2 libxdamage1 libxrandr2 libxcomposite1 libcups2). "

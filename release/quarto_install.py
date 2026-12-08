@@ -13,13 +13,14 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
+import subprocess
 import sys
 import tarfile
 import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, List, Optional
 
 HERE = Path(__file__).resolve().parent
 PIN_NAME = "quarto.toml"
@@ -68,12 +69,74 @@ def verify(archive: Path, expected: str) -> None:
                           "The file was removed and nothing was installed. Run again; if it repeats, do not use this download.")
 
 
-def _http_get_to(url: str, target: Path) -> None:
+def _urllib_get(url: str, part: Path) -> None:
+    """Download with Python's own TLS stack (on Windows it reads the Windows certificate store, which Windows fills ON DEMAND: a fresh computer may lack the root of github.com)."""
     request = urllib.request.Request(url, headers={"User-Agent": "sparmvet-viz-release"})
-    part = target.with_suffix(target.suffix + ".part")
     with urllib.request.urlopen(request, timeout=300) as response, open(part, "wb") as out:      # noqa: S310 - https URL
         shutil.copyfileobj(response, out)
-    part.replace(target)
+
+
+def _system_program(name: str) -> Optional[str]:
+    """A program of Windows itself (System32), or the first one of that name on the PATH."""
+    root = os.environ.get("SystemRoot") or os.environ.get("windir") or r"C:\Windows"
+    for candidate in (Path(root) / "System32" / name, Path(root) / "System32" / "WindowsPowerShell" / "v1.0" / name):
+        if candidate.is_file():
+            return str(candidate)
+    return shutil.which(name)
+
+
+def _curl_get(url: str, part: Path) -> None:
+    """Download with `curl.exe` (shipped with Windows 10 1803 and later): it uses Windows' own TLS (schannel), which fetches a missing root certificate by itself and honours the
+    company's root certificates. Stops on an HTTP error (-f), follows redirects (-L), tries again on a network failure."""
+    curl = _system_program("curl.exe") or shutil.which("curl")
+    if curl is None:
+        raise OSError("curl.exe is not on this computer")
+    result = subprocess.run([curl, "-fL", "--silent", "--show-error", "--retry", "3", "--connect-timeout", "30", "--max-time", "3000", "-o", str(part), url],
+                            capture_output=True, text=True, timeout=3100)
+    if result.returncode != 0:
+        raise OSError(f"curl.exe stopped with code {result.returncode}: {(result.stderr or '').strip()[:300]}")
+
+
+def _powershell_get(url: str, part: Path) -> None:
+    """Download with Windows PowerShell's `Invoke-WebRequest`: Windows' own TLS and the proxy settings of the user. The address and the file go through the environment, never into the command text."""
+    shell = _system_program("powershell.exe")
+    if shell is None:
+        raise OSError("PowerShell is not on this computer")
+    command = ("$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; "
+               "Invoke-WebRequest -UseBasicParsing -Uri $env:SPARMVET_URL -OutFile $env:SPARMVET_OUT")
+    result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, timeout=3100,
+                            env={**os.environ, "SPARMVET_URL": url, "SPARMVET_OUT": str(part)})
+    if result.returncode != 0:
+        raise OSError(f"PowerShell stopped with code {result.returncode}: {(result.stderr or '').strip()[:300]}")
+
+
+def download_methods(platform: Optional[str] = None) -> List[Callable[[str, Path], None]]:
+    """The ways to download, in the order they are tried. Windows: its own TLS first (curl.exe, then PowerShell), Python's last; elsewhere Python's own (the certificates of the system are there)."""
+    return [_curl_get, _powershell_get, _urllib_get] if (platform or ("windows" if sys.platform == "win32" else "linux")) == "windows" else [_urllib_get]
+
+
+def _http_get_to(url: str, target: Path, methods: Optional[List[Callable[[str, Path], None]]] = None) -> None:
+    """Download `url` to `target`: to a temporary name first and renamed only when the download is complete, so a stopped download never looks like the file (the caller then checks its hash).
+
+    Every way of `download_methods` is tried until one works; when all fail the error names each way and what it said, and, for a certificate error, says what it means."""
+    part = target.with_suffix(target.suffix + ".part")
+    problems: List[str] = []
+    for method in (methods if methods is not None else download_methods()):
+        part.unlink(missing_ok=True)
+        try:
+            method(url, part)
+            if not part.is_file():
+                raise OSError("no file was written")
+            part.replace(target)
+            return
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            problems.append(f"{method.__name__.strip('_').replace('_get', '')}: {error}")
+        finally:
+            part.unlink(missing_ok=True)
+    text = "; ".join(problems)
+    hint = (" A certificate error on a new Windows means that it has not yet learned the certificate of the site; opening the address once in the browser usually fixes it."
+            if "CERTIFICATE_VERIFY_FAILED" in text or "certificate" in text.lower() else "")
+    raise OSError(text + "." + hint)
 
 
 def fetch_archive(pin: dict, platform: str, cache: Path, download: Callable[[str, Path], None] = _http_get_to) -> Path:
@@ -157,6 +220,12 @@ def install(root: Path, platform: Optional[str] = None, cache: Optional[Path] = 
     return found
 
 
+def is_complete(root: Path) -> bool:
+    """True when `root/quarto` holds the program AND its record `ARCHIVE.txt`, which `install` writes LAST: a folder without it is the rest of an installation that stopped (a download or an unpack
+    that failed half way) and is never taken for a finished one."""
+    return quarto_program(root) is not None and (root / FOLDER / "ARCHIVE.txt").is_file()
+
+
 def put_on_path(root: Path, env: Optional[dict] = None) -> Optional[Path]:
     """Put `root/quarto/bin` first on the PATH of `env` (default: this process), so that the app runs this Quarto. Returns the program, or None when it is not there."""
     env = os.environ if env is None else env
@@ -170,7 +239,7 @@ def put_on_path(root: Path, env: Optional[dict] = None) -> Optional[Path]:
 def prepare(root: Path, fetch: bool = False, platform: Optional[str] = None) -> Optional[str]:
     """What launch.py does at every start: put the shipped Quarto on the PATH; with `fetch` (the uv way) install it first when it is not there.
     Returns None when Quarto is in place, else ONE plain line for the start text (the app still starts: the export then holds report.qmd and says so)."""
-    if quarto_program(root) is None and fetch:
+    if not is_complete(root) and fetch:
         print("The first start downloads Quarto (it renders the report of an export) and checks its hash; this needs the internet and takes a minute.", flush=True)
         try:
             install(root, platform)

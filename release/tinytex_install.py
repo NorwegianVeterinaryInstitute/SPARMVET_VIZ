@@ -364,6 +364,12 @@ def writable_texmf_var(root: Path) -> Optional[Path]:
     return folder
 
 
+def is_complete(root: Path) -> bool:
+    """True when `root/tinytex` holds lualatex AND its record `ARCHIVE.txt`, which `install` writes LAST (after the extra TeX packages): a tree without it is the rest of an installation that
+    stopped at a package (a download that failed) and is never taken for a finished one, so that the uv way fetches again instead of starting with a TeX that lacks packages."""
+    return tex_bin(root) is not None and (root / FOLDER / "ARCHIVE.txt").is_file()
+
+
 def put_on_path(root: Path, env: Optional[dict] = None) -> Optional[Path]:
     """Put `root/tinytex/bin/<system>` first on the PATH of `env` (default: this process), take the TeX variables of the computer away, give TeX a writable place for its
     caches when the tree is read-only, and set SPARMVET_TINYTEX (the export then tells Quarto not to install packages). Returns the program folder, or None when it is not there."""
@@ -386,7 +392,7 @@ def put_on_path(root: Path, env: Optional[dict] = None) -> Optional[Path]:
 def prepare(root: Path, fetch: bool = False, platform: Optional[str] = None) -> Optional[str]:
     """What launch.py does at every start: put the shipped TeX on the PATH; with `fetch` (the uv way) install it first when it is not there.
     Returns None when TeX is in place, else ONE plain line for the start text (the app still starts: the PDF choice of the export then says it cannot be made)."""
-    if tex_bin(root) is None and fetch:
+    if not is_complete(root) and fetch:
         print("The first start downloads LaTeX (TinyTeX; it renders the PDF report of an export) and checks its hashes; this needs the internet and takes a minute or two.", flush=True)
         try:
             install(root, platform)

@@ -1233,6 +1233,10 @@ D-1077 | 2026-12-07 | cgMLST demo recipe ships without its data | The cgMLST dem
 D-1078 | 2026-12-07 | container carries the same examples as the zip | The container carries the same examples, configuration and Gallery as the zip. | chat with the coordinator 2026-12-07 (request of her manager) | EVE | DECIDED | - | - | -
 D-1079 | 2026-12-07 | container image published on two registries | The container image is published on both Docker Hub (the owner's account) and the GitHub Container Registry. | chat with the coordinator 2026-12-07 | EVE | DECIDED | - | - | -
 D-1080 | 2026-12-07 | container comes with plain instructions | The container comes with plain instructions for rootless use, for converting it to Apptainer, and for launching it on Windows, macOS and Linux. | chat with the coordinator 2026-12-07 | EVE | DECIDED | - | - | -
+D-1081 | 2026-12-07 | container runs only its own Python | The container runs only with the Python and the dependencies inside it; the container's own Python path comes first and nothing is loaded from the host (no host user packages, no host PYTHONPATH, no repository files), under Podman, Docker and Apptainer. Found by the local Apptainer test of 2026-12-07: the app loaded the host user's matplotlib and pandas. | chat with the coordinator 2026-12-07 | EVE | DECIDED | - | - | -
+D-1082 | 2026-12-07 | Quarto is in every build | Quarto is a dependency of the app and is included in every build: the full zip, the uv way and the container image. | chat with the coordinator 2026-12-07 | EVE | DECIDED | - | - | -
+D-1083 | 2026-12-07 | automated tests of the container builds | Automated tests are added for the container builds (Podman/Docker and Apptainer). | chat with the coordinator 2026-12-07 | EVE | DECIDED | - | - | -
+D-1084 | 2026-12-07 | Apptainer image by conversion from the Docker image | The Apptainer image is made by converting the Docker image: from the registry once published, or from a local build. | chat with the coordinator 2026-12-07 | EVE | DECIDED | - | - | -
 
 ## Superseded lines (2026-11-29)
 

@@ -170,3 +170,39 @@ The job pushes **three tags**: the release (`0.1.0`), the short commit hash and 
 **Moving the base image** is on purpose, not by accident: the digest in the `FROM` line of the Dockerfile stays until someone changes it (the comment in the file says how to read the new digest); a new digest is a new build and a new smoke test.
 
 **Not covered:** the build and the smoke test were run with Podman 5 locally and with the Docker engine on `ubuntu-latest` (GitHub run 47866865951, job `container-image`); untested are Docker Desktop on Windows and macOS (file sharing and user mapping differ), rootless Docker, the conversion from the published image (`apptainer build ... docker://...`, checked only once an image is published; the job uses the local route), other Apptainer versions than 1.5.5, an `arm64` machine (built and tested on `x86_64` only), a push to a registry (the job has never run: it is checked with `actionlint` and by tests of its conditions), a company registry or a proxy. The PDF form of the report (needs LaTeX, not shipped).
+
+# 8. Install tests in a sandbox (Windows and Linux)
+
+The smoke test of section 2 proves that the zip starts on the computer that built it. These two scripts test what a colleague meets on a clean computer **before** a release goes out: a real Windows without administrator rights, and clean Ubuntu, Debian and Fedora. They run on your Linux computer with **rootless Podman** (no `sudo`, nothing installed on the host except what is in the project's `.venv`), they change nothing outside their work folder, and they write a report of PASS, FAIL and INFO lines with screenshots. They test the **zips**, so build the zips first (section 2), for the commit you intend to release.
+
+| | Windows | Linux |
+|---|---|---|
+| Script | `assets/scripts/sandbox_windows.py` | `assets/scripts/sandbox_linux.py` |
+| What runs | Windows 11 Enterprise Evaluation in the container `dockurr/windows` (KVM; about 25 minutes to install the first time, 6.6 GB download), an ordinary user `tester` | Ubuntu 24.04 and 22.04, Debian 12, Fedora 43 (plain image plus `unzip`, `curl`, certificates), an ordinary user `tester` |
+| The browser | Microsoft Edge **inside** Windows, driven from your computer (DevTools protocol) | Google Chrome on your computer (`--channel`; the Chromium that Playwright brings is the fallback and stopped answering in Audit mode in our tests), against the app in the container (host network) |
+| Needs | `/dev/kvm`, `/dev/net/tun`, 5 GB free RAM for the VM (`--ram`, 4G worked; the host must not swap), 30 GB disk, internet | internet for the images and the uv way, 2 GB free RAM |
+
+Both use one shared browser walk, `assets/scripts/sandbox_walk.py`, which also runs alone against any started release (`--url`, `--out`). **What the walk checks**, in order: the page and every page of the documentation (no broken link); HOME lists the three recipes; the demo recipe on its example data (plots, data preview, every analysis group); Export (the bundle is complete, holds no path of the build computer, says whether the report could be rendered); an audit step with its reason (Try, Confirm and add, Compare); the Gallery (all 34 examples show their picture and their Info); the figshare recipe; the cgMLST recipe without data (the message); and, after a restart, the session list, Continue, and an Export that holds the audit step. Browser console errors and failed requests are listed at the end of the report.
+
+**Windows**, from the root of the repository (`WORK` is a folder you choose, for example `~/Documents/sparmvet_sandbox_windows`):
+
+```bash
+./.venv/bin/python assets/scripts/sandbox_windows.py up  --work WORK        # first time: downloads and installs Windows; wait for "ready"
+./.venv/bin/python assets/scripts/sandbox_windows.py run --work WORK --zip dist/sparmvet-demo-X-windows.zip --source-zip dist/sparmvet-demo-X-source.zip --report tmpAI/sandbox_windows
+./.venv/bin/python assets/scripts/sandbox_windows.py down --work WORK --purge   # removes the container, the Windows disk and the downloaded image; prints the space
+```
+
+The Windows zip can be built on Linux (`--platform windows`); it is not pre-compiled, so its first start is slower than the zip built on Windows. `run` takes about 1.5 hours with all scenarios (`--scenarios identity,unpack,start,walk,restart,folders,update,offline,uv`, plus `longpath` on request). What it does as `tester` (see the docstring of the script): the zip gets the Mark of the Web, "Extract All" like Explorer, `start.bat` like a double-click (the security dialogs are written down and answered), the browser walk in Edge, a restart, other folders, the update steps, the network cut after unpacking, and the uv way with uv installed for the user. If a security dialog stays open, the script takes a screenshot (`dialog_*.png`) and presses the button through the viewer; the report says how often it had to. Screenshots of the Windows screen are in the report folder; `shot NAME` takes one at any time (the screen is also at `http://127.0.0.1:8006`).
+
+**Linux**:
+
+```bash
+./.venv/bin/python assets/scripts/sandbox_linux.py --zip dist/sparmvet-demo-X-linux.zip --source-zip dist/sparmvet-demo-X-source.zip --out tmpAI/sandbox_linux
+# one distribution, some scenarios:  --distros ubuntu:24.04 --scenarios glibc,unzip,start,walk,restart
+```
+
+It builds `sparmvet-sbx-*` images, runs each scenario (`glibc`, `unzip`, `start`, `walk`, `restart`, `busy-port`, `folders`, `update`, `read-only`, `offline` (a container with no network at all), `uv`), writes `<out>/<distribution>/report.md` and `<out>/summary.md`, and removes its containers and images (`--keep` keeps them).
+
+The walk asks for **one new browser page per group of checks** (after a crash of the page it opens another and goes on), and the Windows and Linux machines must not be busy with other heavy work: on a host that swaps (memory full) the first tests lost the virtual machine twice and the browser pages several times.
+
+**Read the report like this.** FAIL is a defect of the release or of its guide that a colleague would meet; INFO lines are facts to read (the start text, the dialogs Windows showed, the message of the cgMLST recipe, the time to the first answer). The test cannot prove that a company's rules (AppLocker, antivirus, a proxy, a locked-down Edge) let the program run: that stays a test on the company computer. Run it again for every release, and after every change of `build_portable_release.py`, the start scripts, the settings or `_tester_guide.md`. The Windows evaluation licence runs 90 days; `down --purge` and `up` make a fresh one.

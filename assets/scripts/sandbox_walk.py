@@ -294,6 +294,13 @@ def check_home_lists_recipes(w: Walk) -> List[str]:
         assert not missing, f"not offered: {missing}; the list is {options}"
         top = w.page.locator("body").inner_text()
         assert "SPARMVET" in top.upper(), "the page shows no SPARMVET title"
+    with w.check("the tab: it has a title and an icon of its own (no request for /favicon.ico)"):
+        title = w.page.title()
+        icons = w.page.eval_on_selector_all("link[rel~='icon']", "els => els.map(e => e.getAttribute('href') || '')")
+        w.info("tab", f"title: {title!r}; icon links: {[i[:60] for i in icons]}")
+        assert title.strip(), "the tab has no title"
+        assert icons, "the page names no icon (the browser asks for /favicon.ico, which does not exist)"
+        assert not any("/favicon.ico" in r and "404" in r for r in w.report.requests), "a request for /favicon.ico failed"
     return options
 
 
@@ -474,10 +481,10 @@ def check_cgmlst(w: Walk) -> None:
     w.info("cgMLST: the message a colleague reads", " / ".join(sentences)[:600])
 
 
-def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False) -> Optional[zipfile.ZipFile]:
+def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False, report_format: str = "html") -> Optional[zipfile.ZipFile]:
     """Download the bundle of the demo recipe and look inside. `audit`: an audit step exists in the session, so the bundle must hold it with its reason."""
     page = w.page
-    tag = "with an audit step" if audit else "no audit step"
+    tag = ("with an audit step" if audit else "no audit step") + ("" if report_format == "html" else f", report {report_format.upper()}")
     bundle: Optional[bytes] = None
     with w.check(f"EXPORT ({tag}): the bundle downloads", shot=f"export_panel_{int(audit)}"):
         w.home(DEMO)
@@ -489,8 +496,10 @@ def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False
         if with_reproducibility:
             page.locator("#export_include_reproducibility").check(force=True)
             w.idle()
+        page.locator(f"input[name='export_report_format'][value='{report_format}']").check(force=True)
+        w.idle()
         w.page.wait_for_function("() => { const b = document.querySelector('#export_bundle_download'); return b && !b.classList.contains('disabled') && !b.disabled; }", timeout=60_000)
-        target = w.out / f"export_bundle_{int(audit)}.zip"
+        target = w.out / f"export_bundle_{int(audit)}_{report_format}.zip"
         if w.fetch_download:
             if w.before_download:
                 w.before_download()
@@ -498,7 +507,7 @@ def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False
             bundle = w.fetch_download()
             target.write_bytes(bundle)
         else:
-            with page.expect_download(timeout=300_000) as info:
+            with page.expect_download(timeout=1_200_000) as info:
                 page.locator("#export_bundle_download").click()
             info.value.save_as(str(target))
             bundle = target.read_bytes()
@@ -538,12 +547,62 @@ def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False
             assert steps and REASON in archive.read(steps[0]).decode("utf-8", errors="replace"), "audit_steps.yaml missing or without the reason typed in the walk"
             assert any(n.endswith("audit_log.jsonl") for n in names), "no audit_log.jsonl"
     if archive is not None:
-        names = archive.namelist()
-        rendered = [n for n in names if re.search(r"report\.(html|pdf|docx)$", n)]
-        failed = [n for n in names if n.endswith("report_RENDER_FAILED.txt")]
-        detail = "a rendered report is in the bundle: " + ", ".join(rendered) if rendered else ("NO rendered report: " + (archive.read(failed[0]).decode("utf-8", errors="replace")[:300].replace("\n", " ") if failed else "no report.html and no explanation file"))
-        w.info(f"EXPORT ({tag}): is the report rendered (it needs Quarto on this computer; the release does not ship it)", detail)
+        check_rendered_report(w, archive, tag, report_format)
     return archive
+
+
+def check_rendered_report(w: Walk, archive: zipfile.ZipFile, tag: str, fmt: str) -> None:
+    """The bundle holds the report RENDERED in the chosen form. PDF and Word must hold the Data Lineage diagram: the Word file one picture for each figure plus the diagram;
+    the PDF must hold at least that many pictures, and the page of the diagram is drawn to a PNG (report folder) for a person to look at."""
+    names = archive.namelist()
+    failed = [n for n in names if n.endswith("report_RENDER_FAILED.txt")]
+    with w.check(f"EXPORT ({tag}): report.{fmt} is rendered (real file, no report_RENDER_FAILED.txt)"):
+        assert not failed, "render failed: " + archive.read(failed[0]).decode("utf-8", errors="replace")[:600].replace("\n", " ")
+        found = [n for n in names if re.search(rf"report\.{fmt}$", n)]
+        assert found, f"no report.{fmt} in the bundle (reports: {[n for n in names if 'report' in n]})"
+        data = archive.read(found[0])
+        (w.out / f"report_{int(time.time())}.{fmt}").write_bytes(data)
+        w.info(f"EXPORT ({tag}): report.{fmt}", f"{len(data) // 1024} KB")
+        if fmt == "html":
+            assert len(data) > 20_000 and b"Results Report" in data, "report.html is not a rendered report"
+            return
+        if fmt == "pdf":
+            assert data.startswith(b"%PDF-") and len(data) > 50_000, f"report.pdf is not a PDF ({len(data)} bytes)"
+        qmd = next((n for n in names if n.endswith("report.qmd")), None)
+        assert qmd and "```{mermaid}" in archive.read(qmd).decode("utf-8", errors="replace"), "the report.qmd has no Data Lineage diagram block: the check proves nothing"
+        text = archive.read(qmd).decode("utf-8", errors="replace")
+        figures, diagrams = len(re.findall(r"^!\[[^\]]*\]\(", text, flags=re.MULTILINE)), text.count("```{mermaid}")
+        if fmt == "docx":
+            with zipfile.ZipFile(io.BytesIO(data)) as word:
+                pictures = [n for n in word.namelist() if n.startswith("word/media/")]
+            assert len(pictures) == figures + diagrams, f"report.docx holds {len(pictures)} pictures; {figures} figures + {diagrams} diagram expected"
+            w.info(f"EXPORT ({tag}): Word pictures", f"{len(pictures)} = {figures} figures + {diagrams} diagram")
+        else:
+            look_at_pdf(w, data, figures, diagrams)
+
+
+def look_at_pdf(w: Walk, data: bytes, figures: int, diagrams: int) -> None:
+    """Count the pictures of the PDF (pdfimages) and draw the page of the Data Lineage diagram (pdftoppm) so that it can be looked at."""
+    import shutil
+    import subprocess
+    import tempfile
+    if not (shutil.which("pdfimages") and shutil.which("pdftoppm") and shutil.which("pdftotext")):
+        w.info("PDF: pictures not counted", "poppler-utils (pdfimages, pdftoppm, pdftotext) are not on this computer")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf = Path(tmp) / "r.pdf"
+        pdf.write_bytes(data)
+        listing = subprocess.run(["pdfimages", "-list", str(pdf)], capture_output=True, text=True, check=False).stdout.splitlines()[2:]
+        pages = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=False).stdout or "Pages: 0").group(1))
+        found_page = 0
+        for n in range(1, pages + 1):
+            t = subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), str(pdf), "-"], capture_output=True, text=True, check=False).stdout
+            if "Data Lineage" in t:
+                found_page = n                      # the last page that names it: the first ones are the table of contents
+        w.info("PDF: pictures", f"{len(listing)} pictures in {pages} pages; the report has {figures} figures and {diagrams} diagram; section 'Data Lineage' on page {found_page}")
+        assert len(listing) >= figures + diagrams, f"the PDF holds {len(listing)} pictures; at least {figures + diagrams} expected (figures + diagram)"
+        if found_page:
+            subprocess.run(["pdftoppm", "-png", "-r", "70", "-f", str(found_page), "-l", str(min(found_page + 1, pages)), str(pdf), str(w.out / "pdf_lineage")], check=False)
 
 
 def first_part(w: Walk) -> None:
@@ -553,6 +612,13 @@ def first_part(w: Walk) -> None:
     check_demo_recipe(w)
     w.fresh_page()
     check_export(w)                   # leaves the page on the demo recipe: the audit step goes on from there
+    w.fresh_page()
+    check_export(w, with_reproducibility=False, report_format="pdf")
+    w.fresh_page()
+    check_export(w, with_reproducibility=False, report_format="docx")
+    w.fresh_page()
+    w.home(DEMO)
+    w.continue_on_example_data()
     check_audit(w)
     w.fresh_page()
     check_gallery(w)

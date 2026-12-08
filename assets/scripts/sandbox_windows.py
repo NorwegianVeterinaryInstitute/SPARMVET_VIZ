@@ -52,8 +52,8 @@ CONTAINER = "sparmvet-win"
 IMAGE = "docker.io/dockurr/windows"
 USER = "tester"
 PASSWORD = "Sandbox#2026"
-BASE = r"C:\Users\tester\Documents"
-APP_FOLDER = BASE + r"\SPARMVET test 1"
+BASE = r"C:\sparmvet"                       # where the tests unpack (the guide's own advice: a short folder such as C:\sparmvet); --base changes it, for example to the Documents folder of the user
+APP_FOLDER = BASE + r"\app 1"
 HOST_APP = "http://127.0.0.1:18000"          # the app inside Windows, seen from this computer (a port proxy in Windows and USER_PORTS of the container)
 GUEST_APP = "http://127.0.0.1:8000"          # the same, seen by the browser inside Windows
 CDP = "http://127.0.0.1:19222"               # Edge's DevTools port, seen from this computer
@@ -173,6 +173,7 @@ class WinBox:
         self.work, self.report_dir = work, report_dir
         self.shared = work / "shared"
         self.counter = 0
+        self.profile = r"C:\Users\tester"           # the profile folder of `tester`; Windows names it `tester.<computer>` when a folder `tester` was there before the first logon (see detect_profile)
         report_dir.mkdir(parents=True, exist_ok=True)
 
     # -- container -------------------------------------------------------------------------------------------------------------------------
@@ -215,6 +216,36 @@ class WinBox:
             time.sleep(10)
         raise TimeoutError("Windows did not become ready (the poller of `tester` does not answer). Look at the screen: sandbox_windows.py shot NAME")
 
+    def win(self, text: str) -> str:
+        """Every `C:\\Users\\tester` (or `C:/Users/tester`) of a script or a setting is the real profile folder of `tester`."""
+        real = self.profile
+        text = re.sub(r"C:\\Users\\tester(?![.\w])", lambda m: real, text)
+        return re.sub(r"C:/Users/tester(?![.\w])", lambda m: real.replace("\\", "/"), text)
+
+    def detect_profile(self) -> str:
+        self.profile = r"C:\Users\tester"
+        found = self.ps("_profile", "$env:USERPROFILE", timeout=30, quiet=True).strip()
+        if found and found.lower().startswith("c:\\users\\tester"):
+            self.profile = found
+        return self.profile
+
+    def ensure_tester(self) -> None:
+        """The poller must run as the ordinary user `tester`. On some Windows builds the first logon is the image's own administrator (the bootstrap makes `tester` only at the end of the install): then the
+        guest is restarted once, and the autologon of `tester` and the HKLM Run key start the poller in its session."""
+        who = self.ps("_who", "whoami", timeout=30, quiet=True).strip().lower()
+        if who.endswith("\\tester"):
+            return
+        self.ps("_clean_profile", r"Remove-Item C:\Users\tester -Recurse -Force -ErrorAction SilentlyContinue; 'cleaned'", timeout=60, quiet=True)      # a folder made before the first logon of tester would become the owner of the profile
+        try:
+            self.ps("_reboot", 'Start-Process shutdown -ArgumentList "/r","/t","3","/f"; "rebooting"', timeout=30, quiet=True)
+        except TimeoutError:
+            pass
+        time.sleep(60)
+        self.wait_ready(15)
+        who = self.ps("_who", "whoami", timeout=30, quiet=True).strip().lower()
+        if not who.endswith("\\tester"):
+            raise RuntimeError(f"the poller runs as {who!r}, not as the ordinary user tester")
+
     def down(self, purge: bool) -> str:
         sh("podman", "stop", "-t", "120", CONTAINER, timeout=300)
         sh("podman", "rm", "-f", CONTAINER)
@@ -241,6 +272,7 @@ class WinBox:
         for old in (out_dir / f"{name}.done", out_dir / f"{name}.txt"):
             old.unlink(missing_ok=True)
         tmp = cmd_dir / f"{name}.tmp"
+        script = self.win(script)
         tmp.write_bytes(b"\xef\xbb\xbf" + script.replace("\r\n", "\n").encode("utf-8"))
         tmp.rename(cmd_dir / f"{name}.ps1")
         deadline = time.time() + timeout
@@ -263,7 +295,8 @@ class WinBox:
     def put(self, source: Path, name: Optional[str] = None) -> Path:
         target = self.shared / "in" / (name or source.name)
         if not target.exists() or target.stat().st_size != source.stat().st_size:
-            shutil.copy2(source, target)
+            target.unlink(missing_ok=True)
+            shutil.copyfile(source, target)       # not copy2: it would carry the SELinux label of the source file (user_home_t) and the container could not read it ("Access denied" in Windows)
         return target
 
     # -- screen ----------------------------------------------------------------------------------------------------------------------------
@@ -315,6 +348,11 @@ class Suite:
         self.dialog_clicks = 0
 
     # ---- small helpers ----------------------------------------------------------------------------------------------------------------
+    def app(self, target: str, source: bool = False) -> str:
+        """The app folder after `unpack(zip, target)`: the folder named like the zip (as Explorer makes it), then `sparmvet`."""
+        name = (self.args.source_zip if source else self.args.zip).name
+        return f"{target}\\{name[:-4] if name.lower().endswith('.zip') else name}\\sparmvet"
+
     def add(self, name: str, ok: bool, detail: str = "", shot: str = "") -> None:
         self.report.add(name, "PASS" if ok else "FAIL", detail, 0, shot)
 
@@ -328,7 +366,7 @@ class Suite:
             return f"(no screenshot: {error})"
 
     def stop_app(self) -> None:
-        self.box.run("stop_app", "Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like 'C:\\Users\\tester\\*' } | Stop-Process -Force\n"
+        self.box.run("stop_app", f"Get-Process python -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like 'C:\\Users\\tester\\*' -or $_.Path -like '{BASE}\\*' }} | Stop-Process -Force\n"
                                  "Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force\n"
                                  "Get-CimInstance Win32_Process -Filter \"Name='cmd.exe'\" | Where-Object { $_.CommandLine -like '*start*.bat*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\n"
                                  "'stopped'", 60)
@@ -336,7 +374,8 @@ class Suite:
     def start_app(self, folder: str, bat: str = "start.bat", args: str = "", watch: int = 90, wait: int = 240, label: str = "start") -> dict:
         """Start like a double-click, with the dialog watcher; returns the time to the first answer and the dialogs."""
         argument = f"-ArgumentList '{args}'" if args else ""
-        script = f"""Remove-Item C:\\Users\\tester\\dialogs.log,C:\\Users\\tester\\dialog_watch.ready -ErrorAction SilentlyContinue
+        script = f"""if (-not (Test-Path '{folder}\\{bat}')) {{ "ANSWERED=none"; "NOT FOUND: {folder}\\{bat}"; return }}
+Remove-Item C:\\Users\\tester\\dialogs.log,C:\\Users\\tester\\dialog_watch.ready -ErrorAction SilentlyContinue
 Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','C:\\Users\\tester\\dialog_watch.ps1','-Seconds','{watch}'
 for ($i = 0; $i -lt 60 -and -not (Test-Path C:\\Users\\tester\\dialog_watch.ready); $i++) {{ Start-Sleep 1 }}
 $t = [Diagnostics.Stopwatch]::StartNew()
@@ -385,18 +424,18 @@ if (-not $up) {
         def fetch() -> bytes:
             text = self.box.run("dl_fetch", r"""$d = 'C:\Users\tester\sandbox_downloads'
 $sw = [Diagnostics.Stopwatch]::StartNew()
-while ($sw.Elapsed.TotalSeconds -lt 280) {
+while ($sw.Elapsed.TotalSeconds -lt 1100) {
   $f = Get-ChildItem $d -Filter *.zip -ErrorAction SilentlyContinue | Where-Object { -not (Test-Path ($_.FullName + '.crdownload')) } | Select-Object -First 1
   if ($f) { Start-Sleep 2; Copy-Item $f.FullName Z:\out\download.zip -Force; "SAVED " + $f.Name + " " + $f.Length; break }
   Start-Sleep 2
 }
-""", 320)
+""", 1160)
             if "SAVED" not in text:
                 raise RuntimeError("Edge saved no zip in its download folder: " + text[-200:])
             return (self.args.work / "shared" / "out" / "download.zip").read_bytes()
 
         sub = walk.run_part(GUEST_APP, self.out / label, part, cdp=CDP, title=f"Windows: {label}", probe_url=HOST_APP,
-                            download_dir=r"C:\Users\tester\sandbox_downloads", before_download=before, fetch_download=fetch)
+                            download_dir=self.box.win(r"C:\Users\tester\sandbox_downloads"), before_download=before, fetch_download=fetch)
         for c in sub.checks:
             self.report.add(f"[{label}] {c.name}", c.status, c.detail, c.seconds, c.screenshot)
         self.report.console += [f"[{label}] {m}" for m in sub.console]
@@ -404,17 +443,20 @@ while ($sw.Elapsed.TotalSeconds -lt 280) {
 
     def unpack(self, zip_name: str, target: str, label: str, timeout: int = 1500) -> dict:
         """Copy the zip to Downloads with the Mark of the Web (once) and "Extract All" it into `target` the way Explorer does."""
+        stem = zip_name[:-4] if zip_name.lower().endswith(".zip") else zip_name
+        final = target + "\\" + stem          # Explorer's "Extract All" proposes a folder named like the zip inside the one you choose; the guide's length budget counts it
         script = rf"""$dl = 'C:\Users\tester\Downloads'
 New-Item -ItemType Directory -Force $dl | Out-Null
 $zip = Join-Path $dl '{zip_name}'
-if (-not (Test-Path $zip)) {{
+if (-not (Test-Path $zip) -or (Get-Item $zip).Length -ne (Get-Item 'Z:\in\{zip_name}').Length) {{
+  Remove-Item $zip -Force -ErrorAction SilentlyContinue
   Copy-Item 'Z:\in\{zip_name}' $dl
   Set-Content -Path $zip -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nReferrerUrl=https://github.com/`r`nHostUrl=https://github.com/"
 }}
 "ZIPSHA=" + (Get-FileHash $zip -Algorithm SHA256).Hash
 "ZIPSIZE=" + (Get-Item $zip).Length
-$dest = '{target}'
-Get-Process python,msedge -ErrorAction SilentlyContinue | Where-Object {{ $_.Name -eq 'python' -or $_.Path -like '*' }} | Stop-Process -Force -ErrorAction SilentlyContinue
+$dest = '{final}'
+Get-Process python,msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object {{ $_.CommandLine -like '*.bat*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}
 Start-Sleep 3
 if (Test-Path $dest) {{ Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }}
@@ -472,7 +514,7 @@ $py = Get-ChildItem $dest -Recurse -Filter python.exe | Select-Object -First 1
 
     def deliver_tools(self) -> None:
         """The dialog watcher goes into the user's folder (once)."""
-        (self.args.work / "shared" / "dialog_watch.ps1").write_text(DIALOG_WATCH, encoding="utf-8")
+        (self.args.work / "shared" / "dialog_watch.ps1").write_text(self.box.win(DIALOG_WATCH), encoding="utf-8")
         self.box.run("tools", "Copy-Item Z:\\dialog_watch.ps1 C:\\Users\\tester\\dialog_watch.ps1 -Force; 'ok'", 60)
 
     def scenario_unpack(self) -> None:
@@ -487,7 +529,7 @@ $py = Get-ChildItem $dest -Recurse -Filter python.exe | Select-Object -First 1
         self.add("Mark of the Web is on the extracted start.bat and python.exe (they are 'from the internet')", "ZoneId=3" in v.get("MOTW_BAT", "") and "ZoneId=3" in v.get("MOTW_PYTHON", ""), v.get("MOTW_BAT", "")[:120])
 
     def scenario_start(self) -> None:
-        folder = APP_FOLDER + r"\sparmvet"
+        folder = self.app(APP_FOLDER)
         self.box.run("check_banner", f"cd '{folder}'; & '.\\python\\python.exe' launch.py --check 2>&1 | Out-String", 90)
         r = self.start_app(folder, label="first_start", wait=900)
         self.info("security dialogs met when start.bat was started (answered by the test)", r["dialogs"].replace("\n", " || ") or "none")
@@ -497,22 +539,23 @@ $py = Get-ChildItem $dest -Recurse -Filter python.exe | Select-Object -First 1
         self.info("screen after start.bat", shot)
         check = self.box.run("browser_opened", "function N { (Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -notlike '*--type=*' -and $_.CommandLine -notlike '*remote-debugging*' } | Measure-Object).Count }\n"
                                                "for ($i = 0; $i -lt 30 -and (N) -eq 0; $i++) { Start-Sleep 2 }\nN", 90).strip()
-        self.add("the browser opens by itself on the app, as the start text says (within a minute of the first answer)", check not in ("", "0"), f"Edge windows opened by the start: {check or 0}. Cause (reasoned, shiny/_launchbrowser.py): the browser is opened when the log line 'Application startup complete.' is seen, and launch.py starts the server with log_level='warning', which hides that line")
+        self.add("the browser opens by itself on the app, as the start text says (within a minute of the first answer)", check not in ("", "0"), f"Edge windows opened by the start: {check or 0}. launch.py opens it itself once the port answers (D-1108 c)")
         self.screen("05_after_start_browser")
+        self.info("the default browser that start.bat opened (its tab and icon are on the screen shot)", self.screen("05b_default_browser_tab"))
         self.add("the app answers from outside Windows through the port proxy (the way the test reaches it)", walk.get(HOST_APP + "/", 20) == 200)
 
     def scenario_walk(self) -> None:
         (self.args.work / "shared" / "gallery_files.py").write_text(walk.GALLERY_FILES_SNIPPET + "\n", encoding="utf-8")
-        listing = self.box.run("gallery_files", rf"Set-Location '{APP_FOLDER}\sparmvet'; & '.\python\python.exe' Z:\gallery_files.py", 120)
+        listing = self.box.run("gallery_files", rf"Set-Location '{self.app(APP_FOLDER)}'; & '.\python\python.exe' Z:\gallery_files.py", 120)
         walk.report_gallery_files(self.report, listing)
         self.browser_walk("first", "walk_first")
-        text = self.box.run("sessions", rf"Get-ChildItem '{APP_FOLDER}\sparmvet\my_data\SPARMVET-VIZ_APP\sessions' | Select-Object -ExpandProperty Name", 60)
+        text = self.box.run("sessions", rf"Get-ChildItem '{self.app(APP_FOLDER)}\my_data\SPARMVET-VIZ_APP\sessions' | Select-Object -ExpandProperty Name", 60)
         self.add("a session was written inside the unpacked folder (my_data)", bool(re.search(r"s_\d", text)), text.strip()[:200])
-        size = self.box.run("sizes", rf"(Get-ChildItem '{APP_FOLDER}\sparmvet\my_data' -Recurse -File | Measure-Object Length -Sum).Sum", 60).strip()
+        size = self.box.run("sizes", rf"(Get-ChildItem '{self.app(APP_FOLDER)}\my_data' -Recurse -File | Measure-Object Length -Sum).Sum", 60).strip()
         self.info("size of my_data after the walk", f"{int(float(size or 0)) // 1024} KB")
 
     def scenario_restart(self) -> None:
-        folder = APP_FOLDER + r"\sparmvet"
+        folder = self.app(APP_FOLDER)
         self.stop_app()
         time.sleep(3)
         self.add("after closing the window the app no longer answers", walk.get(HOST_APP + "/", 5) != 200)
@@ -521,7 +564,7 @@ $py = Get-ChildItem $dest -Recurse -Filter python.exe | Select-Object -First 1
         self.browser_walk("second", "walk_second")
 
     def scenario_folders(self) -> None:
-        folder = APP_FOLDER + r"\sparmvet"
+        folder = self.app(APP_FOLDER)
         self.stop_app()
         text = self.box.run("settings_other", rf"""$s = Get-Content '{folder}\sparmvet_settings.yaml' -Raw
 $s = $s -replace '(?m)^  user_data: .*$', '  user_data: "C:/Users/tester/my sparmvet files/"'
@@ -551,23 +594,23 @@ Set-Location '{folder}'
         self.box.run("unlock", "icacls 'C:\\Users\\tester\\locked' /remove:d tester | Out-Null; 'ok'", 30)
 
     def scenario_update(self) -> None:
-        old = APP_FOLDER + r"\sparmvet"
-        new = BASE + r"\SPARMVET update"
+        old = self.app(APP_FOLDER)
+        new = BASE + r"\upd"
         self.stop_app()
         v = self.unpack(self.args.zip.name, new, "update")
         files, expected = int(v.get("FILES", "0") or 0), int(v.get("EXPECTED", "0") or 0)
         self.add("update: the zip unpacked into a NEW folder", files == expected and files > 0, f"{files} of {expected} files in {v.get('SECONDS')} s")
-        text = self.box.run("update_copy", rf"""Copy-Item '{old}\my_data' '{new}\sparmvet\' -Recurse -Force
-Copy-Item '{old}\sparmvet_settings.yaml' '{new}\sparmvet\' -Force
+        text = self.box.run("update_copy", rf"""Copy-Item '{old}\my_data' '{self.app(new)}\' -Recurse -Force
+Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
 'copied'
 """, 120)
         self.add("update: my_data and the settings copied over (the guide's steps)", "copied" in text)
-        r = self.start_app(new + r"\sparmvet", label="update_start")
+        r = self.start_app(self.app(new), label="update_start")
         self.add("the new folder starts", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
         self.browser_walk("second", "walk_after_update")
 
     def scenario_offline(self) -> None:
-        folder = BASE + r"\SPARMVET update\sparmvet"
+        folder = self.app(BASE + r"\upd")
         self.stop_app()
         # a first visit with no network: the sessions copied by the update steps would open the demo in Audit mode, so this run starts with no my_data
         self.box.run("offline_fresh", rf"Remove-Item '{folder}\my_data' -Recurse -Force -ErrorAction SilentlyContinue; 'fresh'", 120)
@@ -583,15 +626,72 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{new}\sparmvet\' -Force
             self.box.restore_network()
         self.stop_app()
 
+    def demo_continue_probe(self) -> str:
+        """Open the demo recipe in the browser of the test, answer 'Continue' on its example data and say what happened: 'ok' when the plots open, else the notice the page shows."""
+        self.edge()
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.connect_over_cdp(CDP)
+            page = browser.contexts[0].new_page()
+            try:
+                page.set_viewport_size({"width": 1500, "height": 1000})
+                page.goto(GUEST_APP)
+                page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
+                page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
+                page.locator("#data_analysis_recipe_id").select_option(walk.DEMO)
+                page.locator("#example_data_continue").or_(page.get_by_text("Continue this session")).first.wait_for(timeout=240_000)
+                if page.locator("#example_data_continue").count():
+                    page.locator("#example_data_continue").click()
+                else:
+                    page.get_by_text("Continue this session").first.click()
+                try:
+                    page.wait_for_selector(walk.GROUP, timeout=240_000)
+                    return "ok"
+                except Exception:                                # noqa: BLE001
+                    text = page.locator("body").inner_text()
+                    found = [line for line in text.splitlines() if "could not" in line.lower() or "cannot" in line.lower()]
+                    return "NOT OPENED: " + (" / ".join(found)[:700] if found else text[:300])
+            finally:
+                page.close()
+
     def scenario_longpath(self) -> None:
+        """The folder budget. Windows stops at 260 characters. The longest file IN THE ZIP has 130 characters, but the longest file the APP WRITES while it runs is longer
+        (`my_data\\SPARMVET-VIZ_APP\\session_intake\\<32 hex>\\data\\.<64 hex>.tsv.<32 hex>.tmp`, 184 characters), so the folder the app lives in (`sparmvet`) may have at most 74 characters. Three folders:
+        at that limit (everything must work), at the 85 characters the guide names for the folder you choose (unpacking works, the app?), and one far over it (Windows loses files)."""
+        zip_stem = self.args.zip.name[:-4]
+        lp = self.box.run("lp", r"(Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem).LongPathsEnabled", 30).strip()
+        self.info("long path test: the facts", f"long paths enabled in Windows: {lp}; the zip folder name has {len(zip_stem)} characters; the app folder is <chosen folder>\\{zip_stem}\\sparmvet; the longest runtime file is 184 characters below it")
+        for label, chosen, expect_ok in (("at the limit of the app (74 characters for the app folder)", 74 - len("\\" + zip_stem + "\\sparmvet"), True),
+                                         ("at the guide's 85 characters for the folder you choose", 85, None)):
+            pad = BASE.rstrip("\\")
+            dest = pad + "\\" + "d" * max(1, chosen - len(pad) - 1)
+            app = self.app(dest)
+            self.info(f"long path ({label}): the folder", f"{dest} ({len(dest)} characters); app folder {len(app)} characters")
+            v = self.unpack(self.args.zip.name, dest, "longpath", timeout=1800)
+            files, expected = int(v.get("FILES", "0") or 0), int(v.get("EXPECTED", "0") or 0)
+            self.add(f"long path ({label}): Extract All brings every file", files == expected and files > 0, f"{files} of {expected} files in {v.get('SECONDS')} s; longest path {v.get('LONGEST')} characters")
+            r = self.start_app(app, label="longpath_start", wait=600)
+            self.add(f"long path ({label}): the app starts", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-400:])
+            if r["seconds"] is not None:
+                result = self.demo_continue_probe()
+                ok = result == "ok"
+                if expect_ok is True:
+                    self.add(f"long path ({label}): the demo recipe opens on its example data (Continue)", ok, result)
+                else:
+                    self.info(f"long path ({label}): the demo recipe on its example data (Continue)", ("opens" if ok else result))
+                    self.add(f"long path ({label}): a folder the guide allows lets the app work", ok, result)
+            self.stop_app()
+            self.box.run("longpath_clean", rf"Remove-Item '{dest}' -Recurse -Force -ErrorAction SilentlyContinue; 'ok'", 900)
         deep = BASE + "\\" + "\\".join(["Projects of the department with a long name"] * 2) + r"\SPARMVET release"
-        self.info("long path test: the folder", f"{deep} ({len(deep)} characters)")
-        v = self.unpack(self.args.zip.name, deep, "longpath", timeout=1500)
+        self.info("long path: a folder far over every budget", f"{deep} ({len(deep)} characters)")
+        v = self.unpack(self.args.zip.name, deep, "longpath_over", timeout=1800)
         files, expected = int(v.get("FILES", "0") or 0), int(v.get("EXPECTED", "0") or 0)
-        self.add("Extract All into a folder of ~100 characters: every file arrives", files == expected and files > 0, f"{files} of {expected} files; longest path {v.get('LONGEST')} characters; long paths enabled in Windows: {self.box.run('lp', r'(Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem).LongPathsEnabled', 30).strip()}")
+        self.info("over the budget: what Windows does", f"{files} of {expected} files arrived; longest path {v.get('LONGEST')} characters (the guide says Windows refuses some files with 'Path too long')")
+        self.screen("07_extract_path_too_long")
+        self.box.run("longpath_clean2", rf"Remove-Item '{BASE}\Projects of the department with a long name' -Recurse -Force -ErrorAction SilentlyContinue; 'ok'", 900)
 
     def scenario_uv(self) -> None:
-        folder = BASE + r"\SPARMVET uv"
+        folder = BASE + r"\uv"
         text = self.box.run("uv_install", r"""powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex" 2>&1 | Out-String
 "UV EXISTS: " + (Test-Path "$env:USERPROFILE\.local\bin\uv.exe")
 """, 400)
@@ -599,7 +699,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{new}\sparmvet\' -Force
         v = self.unpack(self.args.source_zip.name, folder, "uvzip", timeout=300)
         self.add("the small source zip unpacks", int(v.get("FILES", "0") or 0) > 20, f"{v.get('FILES')} files")
         start = time.time()
-        r = self.start_app(folder + r"\sparmvet", bat="start-uv.bat", watch=240, wait=1200, label="uv_start")
+        r = self.start_app(self.app(folder, source=True), bat="start-uv.bat", watch=240, wait=1200, label="uv_start")
         self.info("security dialogs met by the uv way", r["dialogs"].replace("\n", " || ") or "none")
         self.add("start-uv.bat: the first start downloads Python and the libraries and the app answers", r["seconds"] is not None, f"{time.time() - start:.0f} s" if r["seconds"] else r["text"][-500:])
         self.screen("06_uv_first_start")
@@ -620,6 +720,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--zip", type=Path, help="run: the full Windows zip")
     parser.add_argument("--source-zip", type=Path, help="run: the small source zip (uv way)")
     parser.add_argument("--scenarios", default=",".join(s for s in SCENARIOS if s != "longpath"), help="run: comma-separated (default: all but longpath; choices: %s)" % ", ".join(SCENARIOS))
+    parser.add_argument("--base", default=BASE, help="the folder the tests unpack into (default: %(default)s; the Documents folder of the user is C:\\Users\\tester\\Documents)")
     parser.add_argument("--version", default="11e", help="up: dockur/windows VERSION (default: %(default)s, Windows 11 Enterprise Evaluation)")
     parser.add_argument("--ram", default="4G", help="up: RAM of the Windows (default: %(default)s)")
     parser.add_argument("--cores", default="4", help="up: CPU cores (default: %(default)s)")
@@ -633,12 +734,15 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[Iterable[str]] = None) -> int:
     args = parse_args(argv)
+    global BASE, APP_FOLDER
+    BASE, APP_FOLDER = args.base, args.base + "\\app 1"
     box = WinBox(args.work, args.report)
     if args.command == "up":
         box.prepare(args.version, args.ram, args.cores, args.disk)
         box.up()
         print("Windows is starting; waiting for the user `tester` (the first time: download and install, about 25 minutes). Screen: http://127.0.0.1:8006")
         box.wait_ready()
+        box.ensure_tester()
         print("ready")
         return 0
     if args.command == "shot":
@@ -653,6 +757,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     suite = Suite(args)
     suite.box.prepare(args.version, args.ram, args.cores, args.disk)
     suite.box.wait_ready(5)
+    print("profile folder of tester:", suite.box.detect_profile())
     suite.deliver_tools()
     wanted = [s.strip() for s in args.scenarios.split(",") if s.strip()]
     for name in SCENARIOS:

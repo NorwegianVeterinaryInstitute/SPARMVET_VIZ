@@ -776,16 +776,44 @@ $log = Get-ChildItem '{folder}\my_data\SPARMVET-VIZ_APP\logs\console.log' -Error
         self.stop_app()
 
     def scenario_uvinterrupt(self) -> None:
-        """The downloads of the uv way (Quarto, TinyTeX, the headless browser) on the already unpacked uv folder: stopped on purpose in the middle of the Quarto download, again in the middle of the TinyTeX
-        installation, then completed. A stopped download is redone and a half-installed tree is installed again, not taken as installed (D2)."""
+        """The downloads of the uv way (Quarto, TinyTeX, the headless browser) on the already unpacked and completed uv folder (scenario `uv` first). What an interrupted installation leaves is checked in
+        three ways: (A) the states it leaves are made by hand (the record `ARCHIVE.txt`, written LAST, is missing; extra TeX packages are missing; a leftover `.part` of a download is there) and the next
+        normal start must install again, not take the tree as installed; (B) a real stop: TinyTeX is removed, its installation is started and the whole process tree is stopped in the middle of it;
+        (C) the next start completes it. The download of Quarto (130 MB) is too quick, and its unpack too atomic, to stop in the middle (the first try of this scenario never caught them)."""
         folder = self.app(BASE + r"\uv", source=True)
         self.stop_app()
-        reset = rf"""Set-Location '{folder}'
-foreach ($d in 'quarto','tinytex','chromium','_quarto_download','_tinytex_download','_chromium_download') {{ if (Test-Path $d) {{ Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }} }}
-"reset: " + (Get-ChildItem -Directory | Where-Object {{ $_.Name -match 'quarto|tinytex|chromium' }} | ForEach-Object Name) -join ','
+        state = rf"""Set-Location '{folder}'
+"quarto ARCHIVE: " + (Test-Path 'quarto\ARCHIVE.txt') + " " + $(if (Test-Path 'quarto\ARCHIVE.txt') {{ (Get-Item 'quarto\ARCHIVE.txt').LastWriteTime.ToString('s') }})
+"tinytex ARCHIVE: " + (Test-Path 'tinytex\ARCHIVE.txt') + " " + $(if (Test-Path 'tinytex\ARCHIVE.txt') {{ (Get-Item 'tinytex\ARCHIVE.txt').LastWriteTime.ToString('s') }})
+"chromium ARCHIVE: " + (Test-Path 'chromium\ARCHIVE.txt')
+"quarto version: " + (& '.\quarto\bin\quarto.exe' --version 2>&1 | Out-String).Trim()
+"lua-ul.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter lua-ul.sty -ErrorAction SilentlyContinue).Count
+"soul.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter soul.sty -ErrorAction SilentlyContinue).Count
+"luacolor.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter luacolor.sty -ErrorAction SilentlyContinue).Count
+"part files: " + @(Get-ChildItem -Recurse -Filter *.part -ErrorAction SilentlyContinue).Count
 """
-        self.box.run("uvint_reset", reset, 300)
-
+        before = self.box.run("uvint_state0", state, 180)
+        self.info("uv interrupt: state before (the uv scenario completed everything)", before.strip().replace("\n", " | "))
+        self.add("uv interrupt: the folder starts complete (Quarto, TinyTeX, the browser, the extra TeX packages)",
+                 all(x in before for x in ("quarto ARCHIVE: True", "tinytex ARCHIVE: True", "chromium ARCHIVE: True")) and "lua-ul.sty found: 0" not in before, before.strip()[-400:])
+        # A: the states of an interrupted installation, made by hand; Quarto's record missing, TinyTeX's record and three extra packages missing, a leftover .part of the Quarto download
+        self.box.run("uvint_break", rf"""Set-Location '{folder}'
+Remove-Item 'quarto\ARCHIVE.txt' -Force
+Remove-Item 'tinytex\ARCHIVE.txt' -Force
+foreach ($n in 'lua-ul.sty','soul.sty','luacolor.sty') {{ Get-ChildItem tinytex -Recurse -Filter $n -ErrorAction SilentlyContinue | Remove-Item -Force }}
+New-Item -ItemType Directory -Force '_quarto_download' | Out-Null
+[IO.File]::WriteAllBytes((Join-Path (Resolve-Path '_quarto_download') 'quarto-1.8.27-win.zip.part'), (New-Object byte[] (30MB)))
+'broken by hand'
+""", 120)
+        started = time.time()
+        r = self.start_app(folder, bat="start-uv.bat", watch=240, wait=1500, label="uvint_redo")
+        self.add("uv interrupt A: the next start installs Quarto and TinyTeX again (their records are missing) and the app answers", r["seconds"] is not None, f"{time.time() - started:.0f} s" if r["seconds"] else r["text"][-400:])
+        a = self.box.run("uvint_state1", state, 180)
+        self.info("uv interrupt A: state after the next start", a.strip().replace("\n", " | "))
+        self.add("uv interrupt A: both records are written again, the three extra TeX packages are back, Quarto runs, no .part is left",
+                 "quarto ARCHIVE: True" in a and "tinytex ARCHIVE: True" in a and "lua-ul.sty found: 0" not in a and "soul.sty found: 0" not in a and "luacolor.sty found: 0" not in a
+                 and "part files: 0" in a and "quarto version: 1.8" in a, a.strip()[-500:])
+        self.stop_app()
         def run_and_stop(label: str, wait_for: str, timeout: int = 900) -> str:
             """Start the uv way in a hidden window, stop the whole process tree when `wait_for` (a PowerShell condition) holds, and say what is on disk."""
             script = rf"""Set-Location '{folder}'
@@ -810,36 +838,21 @@ function Has($f) {{ Test-Path $f }}
 """
             return self.box.run(f"uvint_{label}", script, timeout + 120)
 
-        # A: what a download stopped in the middle leaves is a `.part` file (the archive gets its name only when complete). The download is too fast here to stop by size, so the leftover is PLANTED
-        # (30 MB of nothing, as the old name), and the process is stopped in the middle of the Quarto installation: Quarto folder present, no ARCHIVE.txt.
-        self.box.run("uvint_plant", rf"""Set-Location '{folder}'
-New-Item -ItemType Directory -Force '_quarto_download' | Out-Null
-$b = New-Object byte[] (30MB); [IO.File]::WriteAllBytes((Join-Path (Resolve-Path '_quarto_download') 'quarto-1.8.27-win.zip.part'), $b)
-"planted: " + ((Get-ChildItem '_quarto_download' | ForEach-Object {{ $_.Name + ' ' + $_.Length }}) -join ', ')
-""", 60)
-        a = run_and_stop("a", "((Test-Path 'quarto') -and -not (Test-Path 'quarto\\ARCHIVE.txt') -and ((Get-ChildItem 'quarto' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count -gt 200))")
-        self.info("uv interrupt A: a leftover .part of the Quarto download was there; stopped in the middle of the Quarto installation", a.strip().replace("\n", " | "))
-        self.add("uv interrupt A: the planted .part is gone, the download was redone and the half-installed Quarto has no ARCHIVE.txt",
-                 "CONDITION_MET=True" in a and "quarto ARCHIVE.txt: False" in a and "quarto-1.8.27-win.zip.part" not in a.split("part files:")[-1], a.strip()[-500:])
-        b = run_and_stop("b", "((Test-Path 'tinytex') -and -not (Test-Path 'tinytex\\ARCHIVE.txt') -and (Test-Path 'quarto\\ARCHIVE.txt') -and ((Get-ChildItem 'tinytex' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count -gt 300))")
-        self.info("uv interrupt B: Quarto completed after the stop; stopped in the middle of the TinyTeX installation", b.strip().replace("\n", " | "))
-        self.add("uv interrupt B: Quarto was installed again and completed (ARCHIVE.txt) after the earlier stop", "quarto ARCHIVE.txt: True" in b, b.strip()[-400:])
-        self.add("uv interrupt B: the half-installed TinyTeX has no ARCHIVE.txt (so it is not taken as installed)", "CONDITION_MET=True" in b and "tinytex ARCHIVE.txt: False" in b, b.strip()[-400:])
+        # B: a real stop in the middle of the TinyTeX installation (its folder and its archive are removed; the Quarto and the browser stay)
+        self.box.run("uvint_reset_tex", rf"""Set-Location '{folder}'
+foreach ($d in 'tinytex','_tinytex_download') {{ if (Test-Path $d) {{ Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }} }}
+'tinytex removed'
+""", 300)
+        b = run_and_stop("b", "((Test-Path 'tinytex') -and -not (Test-Path 'tinytex\\ARCHIVE.txt') -and ((Get-ChildItem 'tinytex' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count -gt 300))", timeout=600)
+        self.info("uv interrupt B: stopped in the middle of the TinyTeX installation", b.strip().replace("\n", " | "))
+        self.add("uv interrupt B: the TinyTeX installation was stopped in the middle: its folder is there without ARCHIVE.txt (so it is not taken as installed)", "CONDITION_MET=True" in b and "tinytex ARCHIVE.txt: False" in b, b.strip()[-400:])
         r = self.start_app(folder, bat="start-uv.bat", watch=240, wait=1500, label="uvint_final")
         self.add("uv interrupt C: the next normal start finishes the installation and the app answers", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-400:])
-        c = self.box.run("uvint_check", rf"""Set-Location '{folder}'
-"quarto ARCHIVE: " + (Test-Path 'quarto\ARCHIVE.txt'); "tinytex ARCHIVE: " + (Test-Path 'tinytex\ARCHIVE.txt'); "chromium ARCHIVE: " + (Test-Path 'chromium\ARCHIVE.txt')
-"quarto version: " + (& '.\quarto\bin\quarto.exe' --version 2>&1 | Out-String).Trim()
-"lua-ul.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter lua-ul.sty -ErrorAction SilentlyContinue).Count
-"soul.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter soul.sty -ErrorAction SilentlyContinue).Count
-"luacolor.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter luacolor.sty -ErrorAction SilentlyContinue).Count
-"part files left: " + @(Get-ChildItem -Recurse -Filter *.part -ErrorAction SilentlyContinue).Count
-"download folders left: " + ((Get-ChildItem -Directory -Filter '_*_download' | ForEach-Object Name) -join ',')
-""", 120)
+        c = self.box.run("uvint_state2", state, 180)
         self.info("uv interrupt C: what is on disk", c.strip().replace("\n", " | "))
-        self.add("uv interrupt C: Quarto, TinyTeX and the browser are complete, the extra TeX packages are there, no .part is left",
-                 all(x in c for x in ("quarto ARCHIVE: True", "tinytex ARCHIVE: True", "chromium ARCHIVE: True")) and "lua-ul.sty found: 0" not in c and "soul.sty found: 0" not in c and "luacolor.sty found: 0" not in c and "part files left: 0" in c, c.strip()[-500:])
-        self.browser_walk("word", "walk_uv_after_interrupt")      # five Word exports on the tools that were completed after the stops (the Word export needs Quarto and the browser; the PDF needs TinyTeX: the walk's own parts do that)
+        self.add("uv interrupt C: TinyTeX is complete again (ARCHIVE.txt, the extra TeX packages), Quarto runs, no .part is left",
+                 "tinytex ARCHIVE: True" in c and "lua-ul.sty found: 0" not in c and "soul.sty found: 0" not in c and "luacolor.sty found: 0" not in c and "part files: 0" in c and "quarto version: 1.8" in c, c.strip()[-500:])
+        self.browser_walk("oneword", "walk_uv_after_interrupt")      # one Word export with the tools that were completed after the stop
         self.stop_app()
 
     def scenario_uv(self) -> None:

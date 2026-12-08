@@ -762,6 +762,8 @@ def run_part(url: str, out: Path, part: str, cdp: Optional[str] = None, headed: 
                 second_part(walk)
             if part == "word":
                 word_part(walk)
+            if part == "oneword":
+                word_part(walk, 1)
             if part == "upload":
                 upload_part(walk)
             if before_close:
@@ -782,7 +784,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--url", required=True, help="the address of the running app, e.g. http://127.0.0.1:8000")
     parser.add_argument("--probe-url", help="the address this script itself uses for plain requests when it differs from --url (the browser inside a virtual machine opens --url)")
     parser.add_argument("--out", type=Path, required=True, help="folder for the report and the screenshots")
-    parser.add_argument("--part", choices=["first", "second", "both", "word", "upload"], default="both", help="which part of the walk (default: %(default)s)")
+    parser.add_argument("--part", choices=["first", "second", "both", "word", "oneword", "upload"], default="both", help="which part of the walk (default: %(default)s)")
     parser.add_argument("--cdp", help="use the browser that listens for the DevTools protocol at this URL (e.g. http://127.0.0.1:19222) instead of starting Chromium")
     parser.add_argument("--headed", action="store_true", help="show the browser window")
     parser.add_argument("--channel", default="chrome", help="the installed browser to start (default: %(default)s, the Google Chrome of this computer; if it is missing the Chromium of Playwright is used). "

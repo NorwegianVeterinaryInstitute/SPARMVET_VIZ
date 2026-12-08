@@ -154,6 +154,16 @@ class Walk:
     def idle(self, timeout: int = 180_000) -> None:
         self.page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
 
+    def clear_notifications(self, timeout: int = 20_000) -> None:
+        """Close the toasts of the app and wait until none is left. A notice such as 'The data of this session is loaded: ...' (8 seconds, one line per table: about 900 pixels high) sits over the
+        mode switch at the top right, and a click on the switch then lands on the notice (found 2026-12-08: 'Clicking the checkbox did not change its state'). A person closes it or waits."""
+        for button in self.page.locator(".shiny-notification-close").all():
+            try:
+                button.click(timeout=2_000)
+            except Exception:                                  # a notice that closed itself meanwhile
+                pass
+        self.page.wait_for_function("() => document.querySelectorAll('.shiny-notification').length === 0", timeout=timeout)
+
     def no_output_error(self) -> None:
         errors = self.page.locator(".shiny-output-error")
         if errors.count():
@@ -345,6 +355,7 @@ def add_audit_step(w: Walk) -> None:
         page.locator("#nav_accordion").get_by_text("Filters").first.click()
     page.wait_for_selector("#filter_add_row", state="visible", timeout=30_000)
     w.idle()
+    w.clear_notifications()
     page.locator("#home_mode input[value=audit]").check(force=True)
     page.wait_for_selector("#audit_compare", state="attached", timeout=60_000)
     w.idle()
@@ -376,6 +387,7 @@ def check_audit(w: Walk) -> None:
     with w.check("audit mode: Try, reason, Confirm and add", shot="audit_added"):
         add_audit_step(w)
     with w.check("audit mode: Compare switch shows the original and the audited plot"):
+        w.clear_notifications()
         w.page.locator("#audit_compare").check(force=True)
         w.idle()
         w.no_output_error()

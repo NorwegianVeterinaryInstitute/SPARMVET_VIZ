@@ -311,6 +311,9 @@ def check_home_lists_recipes(w: Walk) -> List[str]:
         assert title.strip(), "the tab has no title"
         assert icons, "the page names no icon (the browser asks for /favicon.ico, which does not exist)"
         assert not any("/favicon.ico" in r and "404" in r for r in w.report.requests), "a request for /favicon.ico failed"
+        answers = w.page.evaluate("async hrefs => Promise.all(hrefs.map(async h => { try { const r = await fetch(h); const b = await r.arrayBuffer(); return {href: h.slice(0, 40), status: r.status, type: r.headers.get('content-type'), bytes: b.byteLength}; } catch (e) { return {href: h.slice(0, 40), status: 0, type: String(e), bytes: 0}; } }))", icons)
+        w.info("tab icon files", json.dumps(answers))
+        assert all(a["status"] == 200 and a["bytes"] > 100 for a in answers if not a["href"].startswith("data:,")) and any(a["bytes"] > 100 for a in answers), f"the icon does not load: {answers}"
     return options
 
 
@@ -587,8 +590,14 @@ def check_rendered_report(w: Walk, archive: zipfile.ZipFile, tag: str, fmt: str)
         if fmt == "docx":
             with zipfile.ZipFile(io.BytesIO(data)) as word:
                 pictures = [n for n in word.namelist() if n.startswith("word/media/")]
+                xml = word.read("word/document.xml").decode("utf-8", errors="replace")
             assert len(pictures) == figures + diagrams, f"report.docx holds {len(pictures)} pictures; {figures} figures + {diagrams} diagram expected"
             w.info(f"EXPORT ({tag}): Word pictures", f"{len(pictures)} = {figures} figures + {diagrams} diagram")
+            extents = [(int(a) / 914400, int(b) / 914400) for a, b in re.findall(r'<wp:extent cx="(\d+)" cy="(\d+)"', xml)]
+            w.info(f"EXPORT ({tag}): Word picture sizes (inches, width x height), largest first", ", ".join(f"{a:.1f}x{b:.1f}" for a, b in sorted(extents, key=lambda e: -e[1])[:8]) + f" ({len(extents)} pictures)")
+            import smoke_portable_release as smoke
+            problems = smoke.docx_picture_problems(data)
+            assert not problems, "; ".join(problems[:3])
         else:
             look_at_pdf(w, data, figures, diagrams)
 
@@ -613,8 +622,29 @@ def look_at_pdf(w: Walk, data: bytes, figures: int, diagrams: int) -> None:
                 found_page = n                      # the last page that names it: the first ones are the table of contents
         w.info("PDF: pictures", f"{len(listing)} pictures in {pages} pages; the report has {figures} figures and {diagrams} diagram; section 'Data Lineage' on page {found_page}")
         assert len(listing) >= figures + diagrams, f"the PDF holds {len(listing)} pictures; at least {figures + diagrams} expected (figures + diagram)"
-        if found_page:
-            subprocess.run(["pdftoppm", "-png", "-r", "70", "-f", str(found_page), "-l", str(min(found_page + 1, pages)), str(pdf), str(w.out / "pdf_lineage")], check=False)
+        # independent measurement: pdfimages gives pixels and pixels per inch of every picture; page = the page size of pdfinfo
+        page_size = re.search(r"Page size:\s+([\d.]+) x ([\d.]+) pts", subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=False).stdout or "")
+        page_w, page_h = (float(page_size.group(1)) / 72, float(page_size.group(2)) / 72) if page_size else (8.5, 11.0)
+        sizes = []
+        for line in listing:
+            f = line.split()
+            if len(f) >= 14:
+                try:
+                    sizes.append((int(f[0]), int(f[3]) / float(f[12]), int(f[4]) / float(f[13]), int(f[3]), int(f[4])))      # page, width in, height in, pixels
+                except ValueError:
+                    pass
+        biggest = sorted(sizes, key=lambda e: -e[2])[:6]
+        w.info("PDF: picture sizes (page, inches width x height, pixels), tallest first; page is %.1f x %.1f inches" % (page_w, page_h), "; ".join(f"p{p}: {a:.1f}x{b:.1f} in ({px}x{py} px)" for p, a, b, px, py in biggest))
+        oversize = [f"p{p}: {a:.1f}x{b:.1f}" for p, a, b, _, _ in sizes if a > page_w * 1.01 or b > page_h * 1.01]
+        assert not oversize, f"pictures larger than the page ({page_w:.1f} x {page_h:.1f} in): {oversize[:5]}"
+        import smoke_portable_release as smoke
+        problems = smoke.pdf_picture_problems(data)
+        assert not problems, "; ".join(problems[:3])
+        lineage_pages = [n for n in range(1, pages + 1) if "Lineage" in subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), str(pdf), "-"], capture_output=True, text=True, check=False).stdout]
+        drawn = [n for n in lineage_pages if n >= 3] or lineage_pages
+        for n in drawn[:8]:
+            subprocess.run(["pdftoppm", "-png", "-r", "60", "-f", str(n), "-l", str(n), str(pdf), str(w.out / f"pdf_lineage_p{n:02d}")], check=False)
+        w.info("PDF: pages that name the lineage (drawn to PNG in the report folder)", str(drawn[:8]))
 
 
 def first_part(w: Walk) -> None:
@@ -638,6 +668,47 @@ def first_part(w: Walk) -> None:
     check_figshare(w)
     w.fresh_page()
     check_cgmlst(w)
+
+
+def word_part(w: Walk, repeats: int = 5) -> None:
+    """The Word export `repeats` times in a row (a Windows download of a Word report once never arrived: the scratch folder of the export could not be deleted, WinError 32)."""
+    for n in range(1, repeats + 1):
+        w.fresh_page()
+        started = time.time()
+        archive = check_export(w, with_reproducibility=False, report_format="docx")
+        w.info(f"WORD repeat {n} of {repeats}", f"{time.time() - started:.0f} s, bundle {'arrived' if archive is not None else 'DID NOT ARRIVE'}")
+
+
+def upload_part(w: Walk) -> None:
+    """A first visit on the demo (Continue on its example data), an export, an upload of a main table in Data Import (the app asks, a new session starts), an export again: what a colleague does
+    in a deep folder (the files the app writes while it runs, D-1115)."""
+    w.fresh_page()
+    with w.check("DOCUMENTS FOLDER: the demo recipe opens on its example data (Continue)", shot="docs_continue"):
+        w.home(DEMO)
+        w.continue_on_example_data()
+    check_export(w)
+    w.fresh_page()
+    table = Path(__file__).resolve().parents[2] / "testing" / "data" / "1_test_data_ST22_dummy" / "test_data_ResFinder_20260307_105756.tsv"
+    with w.check("DOCUMENTS FOLDER: upload of a main table in Data Import: the app asks, a new session starts and keeps the copy", shot="docs_upload"):
+        w.home(DEMO)
+        w.continue_on_example_data()
+        w.page.locator("#nav_accordion").get_by_text("Data Import").first.click()
+        w.idle()
+        w.page.wait_for_selector("#data_import_multi_upload", state="attached", timeout=30_000)
+        lines = table.read_text().splitlines(keepends=True)
+        w.page.set_input_files("#data_import_multi_upload", {"name": "ResFinder_one_row_less.tsv", "mimeType": "text/tab-separated-values", "buffer": "".join(lines[:-1]).encode()})
+        w.page.wait_for_selector("#data_import_assign_0", timeout=60_000)
+        w.page.select_option("#data_import_assign_0", "ResFinder")
+        w.idle()
+        w.page.locator("#data_import_apply").click()
+        w.page.locator(".modal-content").wait_for(timeout=120_000)
+        assert "This starts a new session" in w.page.locator(".modal-content").inner_text()
+        w.page.locator("#data_import_confirm_new_session").click()
+        w.page.wait_for_function("() => document.body.innerText.includes('imported and kept by the app')", timeout=120_000)
+        w.idle()
+        w.no_output_error()
+    w.fresh_page()
+    check_export(w)
 
 
 def second_part(w: Walk) -> None:
@@ -689,6 +760,10 @@ def run_part(url: str, out: Path, part: str, cdp: Optional[str] = None, headed: 
                 first_part(walk)
             if part == "second":
                 second_part(walk)
+            if part == "word":
+                word_part(walk)
+            if part == "upload":
+                upload_part(walk)
             if before_close:
                 before_close(walk)
         finally:
@@ -707,7 +782,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--url", required=True, help="the address of the running app, e.g. http://127.0.0.1:8000")
     parser.add_argument("--probe-url", help="the address this script itself uses for plain requests when it differs from --url (the browser inside a virtual machine opens --url)")
     parser.add_argument("--out", type=Path, required=True, help="folder for the report and the screenshots")
-    parser.add_argument("--part", choices=["first", "second", "both"], default="both", help="which part of the walk (default: %(default)s)")
+    parser.add_argument("--part", choices=["first", "second", "both", "word", "upload"], default="both", help="which part of the walk (default: %(default)s)")
     parser.add_argument("--cdp", help="use the browser that listens for the DevTools protocol at this URL (e.g. http://127.0.0.1:19222) instead of starting Chromium")
     parser.add_argument("--headed", action="store_true", help="show the browser window")
     parser.add_argument("--channel", default="chrome", help="the installed browser to start (default: %(default)s, the Google Chrome of this computer; if it is missing the Chromium of Playwright is used). "

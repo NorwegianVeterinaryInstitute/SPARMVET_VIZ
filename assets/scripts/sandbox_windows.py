@@ -678,10 +678,20 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
                 if r["seconds"] is not None:
                     result = self.demo_continue_probe()
                     self.add(f"long path ({label}): the demo recipe opens on its example data (Continue)", result == "ok", result)
+                    if result == "ok":
+                        self.browser_walk("upload", "walk_longpath_max")      # an export, an upload in Data Import (a new session), an export
             else:      # the window of start.bat cannot be read from here: the same program runs with --check, which stops where the start stops
                 text = self.box.run("longpath_check", rf"& '{app}\python\python.exe' -I -X utf8 '{app}\launch.py' --check 2>&1 | Out-String; \"EXIT=$LASTEXITCODE\"", 180)
                 self.add(f"long path ({label}): the start stops with a plain sentence that says the folder is too deep and where to move it",
                          "too deep for Windows" in text and "C:\\sparmvet" in text and "EXIT=2" in text, text.strip()[-600:])
+                real = self.box.run("longpath_bat", rf"""Remove-Item C:\Users\tester\too_deep.txt -ErrorAction SilentlyContinue
+$p = Start-Process cmd.exe -ArgumentList '/c', '"{app}\start.bat" < NUL > C:\Users\tester\too_deep.txt 2>&1' -WindowStyle Hidden -PassThru
+$null = $p.WaitForExit(120000)
+if (-not $p.HasExited) {{ taskkill /PID $p.Id /T /F | Out-Null; "STILL RUNNING AFTER 120 s (killed)" }}
+"ANSWERS=" + $(try {{ (Invoke-WebRequest -UseBasicParsing {GUEST_APP}/ -TimeoutSec 3).StatusCode }} catch {{ 'no' }})
+Get-Content C:\Users\tester\too_deep.txt
+""", 240)
+                self.add(f"long path ({label}): the real start.bat stops at the start with the sentence and the app does not answer", "too deep for Windows" in real and "ANSWERS=no" in real and "STILL RUNNING" not in real, real.strip()[-700:])
             self.stop_app()
             self.box.run("longpath_clean", rf"Remove-Item '{dest}' -Recurse -Force -ErrorAction SilentlyContinue; 'ok'", 900)
         deep = BASE + "\\" + "\\".join(["Projects of the department with a long name"] * 2) + r"\SPARMVET release"
@@ -691,6 +701,138 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
         self.info("over the budget: what Windows does", f"{files} of {expected} files arrived; longest path {v.get('LONGEST')} characters (the guide says Windows refuses some files with 'Path too long')")
         self.screen("07_extract_path_too_long")
         self.box.run("longpath_clean2", rf"Remove-Item '{BASE}\Projects of the department with a long name' -Recurse -Force -ErrorAction SilentlyContinue; 'ok'", 900)
+
+    def scenario_word(self) -> None:
+        """The Word export five times in a row, online and then with the network cut (Windows, round 2: a Word download failed 2 times in 4 offline: the scratch folder of the export could not be deleted, WinError 32;
+        the retry of D4 must make it always arrive)."""
+        folder = self.app(APP_FOLDER)
+        self.stop_app()
+        r = self.start_app(folder, label="word_online")
+        self.add("word: the app starts (online)", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
+        if r["seconds"] is not None:
+            self.browser_walk("word", "word_online")
+        self.stop_app()
+        self.info("network cut", self.box.cut_network())
+        try:
+            r = self.start_app(folder, label="word_offline")
+            self.add("word: the app starts (network cut)", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
+            if r["seconds"] is not None:
+                self.browser_walk("word", "word_offline")
+        finally:
+            self.box.restore_network()
+        self.stop_app()
+
+    def scenario_documents(self) -> None:
+        """Explorer's Extract All into the Documents folder of the user (the profile folder of this Windows has a 22-character name: `tester.WIN-...`, so the folder is longer than for a person with a
+        short name), the first start, the demo recipe (Continue), an export, an upload in Data Import (a new session), an export. Round 2: Continue did nothing here (D1)."""
+        target = r"C:\Users\tester\Documents"
+        profile = self.box.run("profile_name", "$env:USERNAME; $env:USERPROFILE", 30).split()
+        self.info("the user of this test", f"user name {profile[0] if profile else '?'} ({len(profile[0]) if profile else 0} characters), profile folder {profile[1] if len(profile) > 1 else '?'}")
+        started = time.time()
+        v = self.unpack(self.args.zip.name, target, "documents", timeout=1800)
+        files, expected = int(v.get("FILES", "0") or 0), int(v.get("EXPECTED", "0") or 0)
+        app = self.app(target)
+        real = self.box.win(app)
+        self.add("documents: Extract All into the Documents folder brings every file", files == expected and files > 0, f"{files} of {expected} files in {v.get('SECONDS')} s; app folder {len(real)} characters: {real}")
+        r = self.start_app(app, label="documents_start", wait=900)
+        self.add("documents: the app starts", r["seconds"] is not None, f"{r['seconds']:.0f} s from the double-click to the first answer" if r["seconds"] else r["text"][-400:])
+        if r["seconds"] is not None:
+            self.browser_walk("upload", "walk_documents")
+        self.stop_app()
+        self.info("documents: total time of the scenario", f"{time.time() - started:.0f} s")
+        self.box.run("documents_clean", rf"Remove-Item '{target}\{self.args.zip.name[:-4]}' -Recurse -Force -ErrorAction SilentlyContinue; 'ok'", 900)
+
+    def scenario_quiet(self) -> None:
+        """The start window is quiet: start.bat runs with its output in a file (no console window can be read from here), the demo recipe is used in the browser, then the file is read: only the start text,
+        warnings and errors; the progress lines (DEBUG, [Orchestrator], Applied layer) are in my_data/SPARMVET-VIZ_APP/logs/console.log."""
+        folder = self.app(APP_FOLDER)
+        self.stop_app()
+        text = self.box.run("quiet_start", rf"""$env:PYTHONUNBUFFERED = '1'
+Remove-Item C:\Users\tester\window_out.txt -ErrorAction SilentlyContinue
+$p = Start-Process cmd.exe -ArgumentList '/c', '"{folder}\start.bat" < NUL > C:\Users\tester\window_out.txt 2>&1' -WindowStyle Hidden -PassThru
+$ok = $false
+for ($i = 0; $i -lt 240 -and -not $ok; $i++) {{ try {{ (Invoke-WebRequest -UseBasicParsing {GUEST_APP}/ -TimeoutSec 3) | Out-Null; $ok = $true }} catch {{ Start-Sleep 2 }} }}
+"ANSWERED=$ok"
+""", 600)
+        self.add("quiet: start.bat answers with its output in a file", "ANSWERED=True" in text, text.strip()[-200:])
+        result = self.demo_continue_probe()
+        self.add("quiet: the demo recipe opened while the window was watched", result == "ok", result)
+        out = self.box.run("quiet_read", rf"""Start-Sleep 5
+$lines = Get-Content C:\Users\tester\window_out.txt -ErrorAction SilentlyContinue
+"LINES=" + @($lines).Count
+"NOISE=" + @($lines | Where-Object {{ $_ -match 'DEBUG:|\[Orchestrator\]|Applied layer|Initializing Server|Rendering sidebar' }}).Count
+"--- first 30 lines of the window ---"
+$lines | Select-Object -First 30
+"--- last 8 lines ---"
+$lines | Select-Object -Last 8
+$log = Get-ChildItem '{folder}\my_data\SPARMVET-VIZ_APP\logs\console.log' -ErrorAction SilentlyContinue
+"CONSOLE_LOG=" + $(if ($log) {{ $log.Length }} else {{ 'missing' }})
+"CONSOLE_LOG_NOISE=" + $(if ($log) {{ @(Get-Content $log.FullName | Where-Object {{ $_ -match 'DEBUG:|\[Orchestrator\]|Applied layer' }}).Count }} else {{ 0 }})
+""", 120)
+        values = dict(re.findall(r"^([A-Z_]+)=(.*)$", out, re.M))
+        self.info("quiet: the window text", out[:2500])
+        self.add("quiet: the window shows no progress lines (DEBUG, [Orchestrator], Applied layer)", values.get("NOISE", "x") == "0" and int(values.get("LINES", "0") or 0) > 0, f"{values.get('LINES')} lines, {values.get('NOISE')} progress lines")
+        self.add("quiet: the progress lines are in my_data\\...\\logs\\console.log", values.get("CONSOLE_LOG", "missing") not in ("missing", "0") and int(values.get("CONSOLE_LOG_NOISE", "0") or 0) > 0, f"console.log {values.get('CONSOLE_LOG')} bytes, {values.get('CONSOLE_LOG_NOISE')} progress lines")
+        self.stop_app()
+
+    def scenario_uvinterrupt(self) -> None:
+        """The downloads of the uv way (Quarto, TinyTeX, the headless browser) on the already unpacked uv folder: stopped on purpose in the middle of the Quarto download, again in the middle of the TinyTeX
+        installation, then completed. A stopped download is redone and a half-installed tree is installed again, not taken as installed (D2)."""
+        folder = self.app(BASE + r"\uv", source=True)
+        self.stop_app()
+        reset = rf"""Set-Location '{folder}'
+foreach ($d in 'quarto','tinytex','chromium','_quarto_download','_tinytex_download','_chromium_download') {{ if (Test-Path $d) {{ Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }} }}
+"reset: " + (Get-ChildItem -Directory | Where-Object {{ $_.Name -match 'quarto|tinytex|chromium' }} | ForEach-Object Name) -join ','
+"""
+        self.box.run("uvint_reset", reset, 300)
+
+        def run_and_stop(label: str, wait_for: str, timeout: int = 900) -> str:
+            """Start the uv way in a hidden window, stop the whole process tree when `wait_for` (a PowerShell condition) holds, and say what is on disk."""
+            script = rf"""Set-Location '{folder}'
+$uv = if (Get-Command uv -ErrorAction SilentlyContinue) {{ 'uv' }} else {{ "$env:USERPROFILE\.local\bin\uv.exe" }}
+$env:PYTHONUTF8 = '1'
+$p = Start-Process $uv -ArgumentList 'run','--frozen','--no-dev','python','-I','-X','utf8','launch.py','--fetch-quarto','--fetch-tinytex','--fetch-chromium','--no-browser' -WindowStyle Hidden -PassThru -RedirectStandardOutput C:\Users\tester\uvint_{label}.out -RedirectStandardError C:\Users\tester\uvint_{label}.err
+$t = [Diagnostics.Stopwatch]::StartNew(); $hit = $false
+while ($t.Elapsed.TotalSeconds -lt {timeout}) {{
+  if ({wait_for}) {{ $hit = $true; break }}
+  if ($p.HasExited) {{ break }}
+  Start-Sleep -Milliseconds 500
+}}
+"CONDITION_MET=$hit AFTER=" + [int]$t.Elapsed.TotalSeconds + " EXITED=" + $p.HasExited
+taskkill /PID $p.Id /T /F | Out-Null
+Get-Process python -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like '{folder}*' -or $_.Path -like 'C:\Users\tester\AppData\*' }} | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep 3
+function Has($f) {{ Test-Path $f }}
+"quarto folder: " + (Has 'quarto') + "; quarto ARCHIVE.txt: " + (Has 'quarto\ARCHIVE.txt')
+"tinytex folder: " + (Has 'tinytex') + "; tinytex ARCHIVE.txt: " + (Has 'tinytex\ARCHIVE.txt')
+"chromium folder: " + (Has 'chromium') + "; chromium ARCHIVE.txt: " + (Has 'chromium\ARCHIVE.txt')
+"part files: " + ((Get-ChildItem -Recurse -Filter *.part -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Name + ' ' + $_.Length }}) -join ', ')
+"""
+            return self.box.run(f"uvint_{label}", script, timeout + 120)
+
+        a = run_and_stop("a", "((Get-ChildItem '_quarto_download' -Filter *.part -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 20MB } | Measure-Object).Count -gt 0)")
+        self.info("uv interrupt A: stopped in the middle of the Quarto download", a.strip().replace("\n", " | "))
+        self.add("uv interrupt A: the stopped Quarto download left no installed Quarto (no ARCHIVE.txt)", "CONDITION_MET=True" in a and "quarto ARCHIVE.txt: False" in a, a.strip()[-400:])
+        b = run_and_stop("b", "((Test-Path 'tinytex') -and -not (Test-Path 'tinytex\\ARCHIVE.txt') -and (Test-Path 'quarto\\ARCHIVE.txt') -and ((Get-ChildItem 'tinytex' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count -gt 300))")
+        self.info("uv interrupt B: Quarto completed after the stop; stopped in the middle of the TinyTeX installation", b.strip().replace("\n", " | "))
+        self.add("uv interrupt B: Quarto was downloaded again and completed (ARCHIVE.txt) after the earlier stop", "quarto ARCHIVE.txt: True" in b, b.strip()[-400:])
+        self.add("uv interrupt B: the half-installed TinyTeX has no ARCHIVE.txt (so it is not taken as installed)", "CONDITION_MET=True" in b and "tinytex ARCHIVE.txt: False" in b, b.strip()[-400:])
+        r = self.start_app(folder, bat="start-uv.bat", watch=240, wait=1500, label="uvint_final")
+        self.add("uv interrupt C: the next normal start finishes the installation and the app answers", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-400:])
+        c = self.box.run("uvint_check", rf"""Set-Location '{folder}'
+"quarto ARCHIVE: " + (Test-Path 'quarto\ARCHIVE.txt'); "tinytex ARCHIVE: " + (Test-Path 'tinytex\ARCHIVE.txt'); "chromium ARCHIVE: " + (Test-Path 'chromium\ARCHIVE.txt')
+"quarto version: " + (& '.\quarto\bin\quarto.exe' --version 2>&1 | Out-String).Trim()
+"lua-ul.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter lua-ul.sty -ErrorAction SilentlyContinue).Count
+"soul.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter soul.sty -ErrorAction SilentlyContinue).Count
+"luacolor.sty found: " + @(Get-ChildItem tinytex -Recurse -Filter luacolor.sty -ErrorAction SilentlyContinue).Count
+"part files left: " + @(Get-ChildItem -Recurse -Filter *.part -ErrorAction SilentlyContinue).Count
+"download folders left: " + ((Get-ChildItem -Directory -Filter '_*_download' | ForEach-Object Name) -join ',')
+""", 120)
+        self.info("uv interrupt C: what is on disk", c.strip().replace("\n", " | "))
+        self.add("uv interrupt C: Quarto, TinyTeX and the browser are complete, the extra TeX packages are there, no .part is left",
+                 all(x in c for x in ("quarto ARCHIVE: True", "tinytex ARCHIVE: True", "chromium ARCHIVE: True")) and "lua-ul.sty found: 0" not in c and "soul.sty found: 0" not in c and "luacolor.sty found: 0" not in c and "part files left: 0" in c, c.strip()[-500:])
+        self.browser_walk("word", "walk_uv_after_interrupt")      # five Word exports on the tools that were completed after the stops (the Word export needs Quarto and the browser; the PDF needs TinyTeX: the walk's own parts do that)
+        self.stop_app()
 
     def scenario_uv(self) -> None:
         folder = BASE + r"\uv"
@@ -710,7 +852,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
         self.stop_app()
 
 
-SCENARIOS = ["identity", "unpack", "start", "walk", "restart", "folders", "update", "offline", "longpath", "uv"]
+SCENARIOS = ["identity", "unpack", "start", "walk", "restart", "word", "folders", "update", "offline", "quiet", "longpath", "documents", "uv", "uvinterrupt"]
 
 
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:

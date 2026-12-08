@@ -1067,6 +1067,12 @@ class Bootloader:
         """Returns the banner dict {logo_url, ui_label, description} of the deployment's branding, or None."""
         return (self.deployment_config.get("branding") or {}).get("banner") or None
 
+    def get_tab_icon(self) -> str:
+        """The image of the browser tab: `branding.tab_icon` of the deployment file (a path or an address; the release names the institute's emblem), or "" when it names none. Separate from
+        the banner's logo so that giving the tab an icon does not put a logo on the page (D-1113)."""
+        value = (self.deployment_config.get("branding") or {}).get("tab_icon", "")
+        return value if isinstance(value, str) else ""
+
     def show_recipe_name(self) -> bool:
         """The switch of the recipe banner in HOME: `branding.show_recipe_name` of the deployment file, read as true when absent (D-0474)."""
         return (self.deployment_config.get("branding") or {}).get("show_recipe_name", True) is not False

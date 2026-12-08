@@ -145,6 +145,9 @@ dest = "examples/sparmvet_settings.example.yaml"
 src = "release/examples/README.txt"
 dest = "examples/README.txt"
 [[file]]
+src = "release/tab_icon.svg"
+dest = "branding/tab_icon.svg"
+[[file]]
 src = "release/app_features_release.yaml"
 dest = "config/app_features/release.yaml"
 [[file]]

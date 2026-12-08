@@ -9,6 +9,9 @@ deployment_type: filesystem
 default_app_features: "release"
 
 # The recipes the app offers.
+branding:
+  tab_icon: "branding/tab_icon.svg"
+
 listed_data_analysis_recipes:
   - 1_test_data_ST22_dummy
   - figshare_integration

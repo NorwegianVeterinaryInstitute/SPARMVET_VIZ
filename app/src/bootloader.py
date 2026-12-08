@@ -19,6 +19,7 @@
 #   get_location() reads from those resolved paths directly.
 import yaml
 import os
+import sys
 import re
 import threading
 from dataclasses import dataclass, field
@@ -47,6 +48,20 @@ from app.modules.renamed_keys import (
     renamed_deployment_key_errors,
     renamed_env_var_errors,
 )
+
+def empty_recipes_folder_message(folder, listed, settings_path) -> str:
+    """The plain stop when the recipes folder holds no recipe at all: what is wrong, where the app looked, and what to do (no developer words)."""
+    return "\n".join([
+        "",
+        "SPARMVET-VIZ cannot start: its recipes folder is empty, or it is not the folder you meant.",
+        f"  The app looked in:  {folder}",
+        f"  The settings list these recipes: {', '.join(listed)}, and none of them is there.",
+        "  What to do:",
+        "    - If you moved to a new copy of the app (an update): copy the recipe files (the .yaml files and the folders next to them) from the recipes folder of the old copy into the folder above.",
+        f"    - If you keep your recipes in another folder: write its full path after data_analysis_recipes in the settings file ({settings_path}) and start again.",
+        "  Nothing was changed. Start the app again when the recipes are in place.",
+        ""])
+
 
 _BOOT_REF = "ADR-048 — .claude/rules/rules_runtime_environment.md §1"
 
@@ -510,6 +525,10 @@ class Bootloader:
                 who="operator", reference=_BOOT_REF,
             )])
         missing = [n for n in listed if n not in found]
+        if missing and not found:
+            # an empty or wrong recipes folder is the mistake of a person who started a new copy of the app: one plain message, no code of the developers
+            print(empty_recipes_folder_message(self.data_analysis_recipes_dir, listed, self.deployment_path), file=sys.stderr)
+            sys.exit(1)
         if missing:
             exit_if_errors([DeploymentError(
                 component="Bootloader",

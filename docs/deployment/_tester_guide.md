@@ -2,23 +2,25 @@ SPARMVET-VIZ runs on your own computer. Nothing is installed and you need no adm
 
 You can start it in three ways. Use way A unless you have a reason not to; way C is for people who already work with containers.
 
-**Which way needs the internet.** Way A (the full zip) holds everything the app needs, Python, the libraries, the report maker (Quarto) and LaTeX for the PDF report (the PDF also needs Chrome or Edge on your computer for its lineage diagram, until that is decided), and **works with no internet**, also the first time. Way B (uv) is small because it downloads those parts: it needs the **internet when you install uv and again at the first start** (Python, the libraries, Quarto and LaTeX: a few hundred MB, checked against fixed hashes), and no internet from the second start on. **Without internet, choose way A.** Way C needs the internet only to get the image once.
+**What is in the download, and why it is large.** The full zip (way A) and the container image contain **everything the app needs, so that you install nothing else and no program can be missing**: the app and its own **Python** with all its libraries (about 60 packages: tables, plots, the web interface), **Quarto** with its **Pandoc** (it writes the report of an export), **LaTeX** (TinyTeX, for the PDF report), a small **headless browser** (Chromium, which draws the lineage diagram in the PDF and Word reports; it is never shown and never uses the Chrome or Edge of your computer), the **documentation**, the example data and recipes, and the licence files of all of them. That is why the download is large (about 0.6 GB) and why it unpacks into some 23,000 files. The small zip of way B holds only the app and downloads the same parts at the first start. The full list, with versions and licences, is in the register of dependencies (`docs/deployment/dependencies.qmd` in the documentation) and in the folder `THIRD_PARTY_LICENSES/`.
+
+**Which way needs the internet.** Way A (the full zip) holds everything the app needs, Python, the libraries, the report maker (Quarto), LaTeX for the PDF report and a small headless browser that draws the lineage diagram of the PDF and Word reports (it never opens a window and never uses the Chrome or Edge of your computer), and **works with no internet**, also the first time. Way B (uv) is small because it downloads those parts: it needs the **internet when you install uv and again at the first start** (Python, the libraries, Quarto, LaTeX and the headless browser: several hundred MB, checked against fixed hashes), and no internet from the second start on. **Without internet, choose way A.** Way C needs the internet only to get the image once.
 
 ## Way A: the zip with everything in it (no internet needed)
 
-1. **Download** the zip for your system (`sparmvet-demo-...-windows.zip` or `...-linux.zip`) from the link you were given. It is a large file (about 540 MB for Linux, 430 MB for Windows).
-2. **Unzip it into a short folder**, for example `C:\sparmvet`. On Windows, right-click the zip and choose **Extract All**, and give a short folder: a very long folder name makes Windows refuse some files. Do not start the app from inside the zip. On Linux: `unzip sparmvet-demo-*-linux.zip`.
-3. **Start it**: double-click `start.bat` (Windows), or run `./start.sh` in a terminal (Linux). A black window opens and, after up to a minute, your browser opens on the app. If the browser does not open, type `http://127.0.0.1:8000` into it. The address is also written in the black window; if port 8000 is busy, the app takes the next free one and says so.
+1. **Download** the zip for your system (`sparmvet-demo-...-windows.zip` or `...-linux.zip`) from the link you were given. It is a large file (about 620 MB for Linux, 545 MB for Windows).
+2. **Unzip it into a short folder**, for example `C:\sparmvet`, or a folder directly in Documents or Downloads (not deep inside OneDrive or a project folder). On Windows, right-click the zip and choose **Extract All**. Windows stops at 260 characters for a full file name, the longest file in the release has 130 characters, and Explorer adds a folder named like the zip (about 36 characters): so the folder you choose should have at most about 85 characters. Windows can be set to accept longer names, but that setting needs administrator rights, so choose a short folder instead. A very deep folder makes Windows refuse some files with the message "Path too long". **Unpacking takes a few minutes on Windows** (the release has about 23,000 small files; the progress bar can look stuck): a good time to grab a coffee. Do not start the app from inside the zip. On Linux: `unzip sparmvet-demo-*-linux.zip`.
+3. **Start it**: double-click `start.bat` (Windows), or run `./start.sh` in a terminal (Linux). A black window opens. It says that the app is starting and **may take up to two minutes the first time** (later starts are faster); while you wait it writes "still starting" every few seconds. When the app answers, your browser opens on it by itself. If it does not, type `http://127.0.0.1:8000` into it. The address is also written in the black window; if port 8000 is busy, the app takes the next free one and says so.
 
-**Windows may warn you** ("Windows protected your PC", from SmartScreen) because the program is not signed. Click **More info**, then **Run anyway**. To avoid the warning, right-click the zip before unzipping, choose **Properties**, tick **Unblock**, and press OK. If your company blocks programs that are not signed, the app cannot start on that computer: ask your IT department, or use a computer where you may run your own programs.
+**Windows may warn you** because the program is not signed. When you double-click `start.bat` the usual window is **"Open File - Security Warning"** ("The publisher could not be verified. Are you sure you want to run this software?", publisher: Unknown): click **Run**. On some computers Windows shows instead (or also) a blue page, "Windows protected your PC" (SmartScreen): click **More info**, then **Run anyway**. To avoid the warning, right-click the zip before unzipping, choose **Properties**, tick **Unblock**, and press OK. If your company blocks programs that are not signed, the app cannot start on that computer: ask your IT department, or use a computer where you may run your own programs.
 
 ## Way B: with uv (a small download; internet needed at the install and at the first start)
 
 [uv](https://docs.astral.sh/uv/) is a tool that fetches the right Python and the libraries by itself. It installs in your own user folder and needs no administrator rights.
 
 1. **Install uv** (once). Windows: open PowerShell and run `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`. Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Close the window afterwards.
-2. **Download and unzip** the small zip `sparmvet-demo-...-source.zip` (about 7 MB) into a short folder, as in way A.
-3. **Start it**: double-click `start-uv.bat` (Windows) or run `./start-uv.sh` (Linux). The first start downloads Python, the libraries, Quarto and LaTeX (a few hundred MB) and takes a few minutes; it needs the internet; the next starts do not need the internet. Behind a company proxy the download can fail: set the `HTTPS_PROXY` variable as your IT department says, or use way A. If the first start cannot download Quarto or LaTeX, the app still starts and says so in the window; the report of an export (HTML, PDF) is then not rendered.
+2. **Download and unzip** the small zip `sparmvet-demo-...-source.zip` (about 9 MB) into a short folder, as in way A.
+3. **Start it**: double-click `start-uv.bat` (Windows) or run `./start-uv.sh` (Linux). The first start downloads Python, the libraries, Quarto, LaTeX and the headless browser (about 0.5 GB) and takes a few minutes; it needs the internet; the next starts do not need the internet. Behind a company proxy the download can fail: set the `HTTPS_PROXY` variable as your IT department says, or use way A. If the first start cannot download Quarto, LaTeX or the browser, the app still starts and says so in the window; the report of an export (HTML, PDF) is then not rendered.
 
 ## Way C: with a container (needs Docker or Podman)
 
@@ -42,7 +44,7 @@ docker run --rm -it --name sparmvet -p 127.0.0.1:8000:8000 -v "${PWD}/my_data:/s
 
 Podman on Linux: use `podman run`, replace `--user "$(id -u):$(id -g)"` by `--userns=keep-id:uid=10001,gid=10001`. **On Fedora and RHEL (SELinux) write `:Z` after each mounted folder**, for example `-v "$PWD/my_data:/sparmvet/my_data:Z"`.
 
-After up to a minute the window says the app is ready: open `http://127.0.0.1:8000` in your browser. The window also tells which folders hold your files and whether they are kept outside the container.
+After up to two minutes the window says the app is ready: open `http://127.0.0.1:8000` in your browser. The window also tells which folders hold your files and whether they are kept outside the container.
 
 - **Why `127.0.0.1:8000:8000`.** Inside the container the app listens on every address (a published port cannot reach anything else). The part `127.0.0.1:` of `-p` is what keeps it private: only your own computer can open the page. If you write `-p 8000:8000` instead, other computers on your network can open the app too; do that only if you mean it. To use another port on your computer, change the first `8000`, for example `-p 127.0.0.1:9000:8000`, and open `http://127.0.0.1:9000`.
 - **Your files.** `my_data` (on your computer) holds your sessions, uploaded data, audit logs and exports; `recipes` holds your recipes. Demo recipe files that are missing in the `recipes` folder are added at the start (also when an older image filled it); a file that exists is never changed. **Without the two `-v` parts the app still runs on the demo recipes, but everything you do is lost when the container is removed** (`--rm` removes it when it stops); the window says so.
@@ -74,7 +76,7 @@ Close the black window (or press Ctrl+C in it). The app stops. Start it again th
 
 ## Updating without losing your files
 
-1. Unzip the new version into a **new** folder (not over the old one).
+1. Unzip the new version into a **new** folder (not over the old one). Every version unpacks into a folder named `sparmvet` (the zip's file name carries the version, the folder inside does not, to keep the paths short): **never unpack two versions into the same folder**, they would mix; unpack the new one somewhere else, or rename the old `sparmvet` folder first (for example to `sparmvet_old`).
 2. Copy the folder `my_data` from the old folder into the new one. If you added recipes of your own, copy them from the old `recipes` folder too, and copy `sparmvet_settings.yaml` if you changed it.
 3. Start the new version. A session made with another version of the app, of Python libraries or of the plotting library can be refused with a plain message that says why; the sessions made with the same version open as before.
 
@@ -82,7 +84,10 @@ Close the black window (or press Ctrl+C in it). The app stops. Start it again th
 
 - The black window shows the reason in plain words; read its last lines.
 - "Cannot write in ...": the folder is protected; choose another folder in `sparmvet_settings.yaml`.
-- A very slow first start is normal (up to a minute): the app builds everything it needs.
+- A slow first start is normal (up to two minutes on Windows): the app builds everything it needs. The black window says "still starting" while it works.
+- "Path too long" while unpacking: unpack into a shorter folder (see way A, step 2).
+- The recipes folder is empty or wrong: the window says so and what to do (copy your recipes from the old copy into the folder it names).
+- A PDF or Word report cannot be made on Linux: the window names the system libraries that the report browser needs (a desktop has them; a minimal server lacks them).
 - The documentation is part of the app: use the "Full Documentation" link in the app, or open `docs/_site/index.html` in your browser.
 
 ## Licences

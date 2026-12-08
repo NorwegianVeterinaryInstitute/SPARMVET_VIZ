@@ -74,6 +74,16 @@ def _resolve_logo_src(logo_url: str) -> str:
     b64 = base64.b64encode(p.read_bytes()).decode()
     return f"data:{mime};base64,{b64}"
 
+NO_ICON = "data:,"      # an empty icon: the browser asks for no /favicon.ico, so nothing answers 404
+
+
+def favicon_href(logo_src: str) -> str:
+    """What the page's <link rel="icon"> points to: the logo of the deployment banner (branding.banner.logo_url, already resolved to an <img src> value) when there is one, else an
+    empty icon. Without this line every browser asks the server for /favicon.ico, which the app does not have (a 404 in the console of every page). The app has no logo of its own:
+    the tab shows the logo of the deployment, or none. A decision about a logo for the release is the owner's."""
+    return logo_src or NO_ICON
+
+
 def export_ready_script_tags() -> list:
     """The script of the Export button, only where the Export panel can exist (ADR-071 rule 2: positive inclusion).
 
@@ -105,6 +115,7 @@ def gallery_script_tags() -> list:
 
 app_ui = ui.page_fillable(
     ui.head_content(
+        ui.tags.link(rel="icon", href=favicon_href(_resolve_logo_src(bootloader.get_ui_banner().get("logo_url", "") if bootloader.get_ui_banner() else ""))),
         ui.tags.style(_base_css),
         *([ui.tags.style(_app_features_extra_css)] if _app_features_extra_css else []),
         # Vendored locally — air-gap / restricted-network safe (DEPLOY-CDN-1).

@@ -13,6 +13,7 @@ SPARMVET (SP-Analytical AMR Visualization Engine) is a modular, declarative fram
 
 - **Read the documentation online, before installing:** <https://evezeyl.github.io/SPARMVET_VIZ/> (use the app, deployments, the developer guides).
 - **Install the app to test it (no developer tools needed):** [install page for testers](https://evezeyl.github.io/SPARMVET_VIZ/deployment/portable_release.html) (source: [docs/deployment/portable_release.qmd](./docs/deployment/portable_release.qmd)). The zip files are on the [GitHub releases page](https://github.com/evezeyl/SPARMVET_VIZ/releases).
+- **What is in the download (and why it is large):** the test zip and the container image contain everything the app needs (its own Python and libraries, Quarto with Pandoc, LaTeX, a headless Chromium for the diagram of the PDF and Word reports, the documentation and the examples), so nothing else has to be installed and no dependency can be missing; the register below lists each part with its version and licence.
 - **What the app depends on** (Python packages, Quarto, LaTeX, the Python runtime, ...; what each is for, its version, where it is pinned, how each build provides it): [register of dependencies](./docs/deployment/dependencies.qmd). The full zip works with no internet; the uv way needs the internet at the install and at the first start (without internet use the full zip).
 - The same documentation is also inside the app (the "Full Documentation" link) and inside every release zip.
 

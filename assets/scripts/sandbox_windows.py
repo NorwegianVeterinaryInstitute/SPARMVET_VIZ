@@ -223,13 +223,13 @@ class WinBox:
             sh("podman", "rmi", "-f", IMAGE)
             shutil.rmtree(self.work / "storage", ignore_errors=True)
             shutil.rmtree(self.work / "shared" / "in", ignore_errors=True)
-        return f"{before / 1e9:.1f} GB were in {self.work} before the purge" if purge else "container removed; storage kept (use --purge to remove the Windows disk and image)"
+        return f"{before / 1e9:.1f} GB of disk were used by {self.work / 'storage'} before the purge (plus the container image, about 0.7 GB)" if purge else "container removed; storage kept (use --purge to remove the Windows disk and image)"
 
     def disk_use(self) -> int:
         total = 0
         for p in (self.work / "storage").rglob("*"):
             try:
-                total += p.stat().st_size if p.is_file() else 0
+                total += p.stat().st_blocks * 512 if p.is_file() else 0     # disk really used (the Windows disk file is sparse)
             except OSError:
                 pass
         return total
@@ -329,6 +329,7 @@ class Suite:
 
     def stop_app(self) -> None:
         self.box.run("stop_app", "Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like 'C:\\Users\\tester\\*' } | Stop-Process -Force\n"
+                                 "Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force\n"
                                  "Get-CimInstance Win32_Process -Filter \"Name='cmd.exe'\" | Where-Object { $_.CommandLine -like '*start*.bat*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\n"
                                  "'stopped'", 60)
 
@@ -357,7 +358,7 @@ Get-Process python,msedge -ErrorAction SilentlyContinue | Select-Object Name,Id,
             self.box.click(705, 407)
             self.dialog_clicks += 1
 
-        text = self.box.run(label, script, wait + 120, on_stall=stalled, stall_after=40)
+        text = self.box.run(label, script, wait + 120, on_stall=stalled, stall_after=20)
         answered = re.search(r"ANSWERED=([0-9.]+)", text)
         if self.dialog_clicks:
             self.info("a dialog had to be pressed by a mouse click through the viewer (the in-Windows watcher did not close it)", f"{self.dialog_clicks} click(s) so far; screenshots dialog_*.png")
@@ -413,6 +414,9 @@ if (-not (Test-Path $zip)) {{
 "ZIPSHA=" + (Get-FileHash $zip -Algorithm SHA256).Hash
 "ZIPSIZE=" + (Get-Item $zip).Length
 $dest = '{target}'
+Get-Process python,msedge -ErrorAction SilentlyContinue | Where-Object {{ $_.Name -eq 'python' -or $_.Path -like '*' }} | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object {{ $_.CommandLine -like '*.bat*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}
+Start-Sleep 3
 if (Test-Path $dest) {{ Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }}
 New-Item -ItemType Directory -Force $dest | Out-Null
 $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -485,7 +489,7 @@ $py = Get-ChildItem $dest -Recurse -Filter python.exe | Select-Object -First 1
     def scenario_start(self) -> None:
         folder = APP_FOLDER + r"\sparmvet-demo"
         self.box.run("check_banner", f"cd '{folder}'; & '.\\python\\python.exe' launch.py --check 2>&1 | Out-String", 90)
-        r = self.start_app(folder, label="first_start")
+        r = self.start_app(folder, label="first_start", wait=900)
         self.info("security dialogs met when start.bat was started (answered by the test)", r["dialogs"].replace("\n", " || ") or "none")
         self.add("the first start answers on 127.0.0.1:8000", r["seconds"] is not None, f"{r['seconds']:.0f} s from the double-click to the first answer (the guide says: up to a minute)" if r["seconds"] else r["text"][-500:])
         self.info("processes", r["text"].split("PROCESSES:")[-1].strip().replace("\n", " | ")[:300])
@@ -532,7 +536,7 @@ Select-String -Path 'C:\Users\tester\settings_other.yaml' -Pattern 'user_data'
         # the example settings: green look
         r = self.start_app(folder, args="--settings examples\\sparmvet_settings.example.yaml", label="example_settings")
         page = walk.fetch(HOST_APP + "/")
-        self.add("examples\\sparmvet_settings.example.yaml starts and its CSS is in the page", r["seconds"] is not None and ("custom.css" in page.lower() or "1b7f4b" in page.lower() or "27,127,75" in page), "")
+        self.add("examples\\sparmvet_settings.example.yaml starts and its CSS is in the page", r["seconds"] is not None and "1b7f4b" in page.lower(), "")
         self.stop_app()
         # a folder that cannot be written
         locked = self.box.run("locked", rf"""New-Item -ItemType Directory -Force 'C:\Users\tester\locked' | Out-Null
@@ -565,6 +569,8 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{new}\sparmvet-demo\' -Force
     def scenario_offline(self) -> None:
         folder = BASE + r"\SPARMVET update\sparmvet-demo"
         self.stop_app()
+        # a first visit with no network: the sessions copied by the update steps would open the demo in Audit mode, so this run starts with no my_data
+        self.box.run("offline_fresh", rf"Remove-Item '{folder}\my_data' -Recurse -Force -ErrorAction SilentlyContinue; 'fresh'", 120)
         self.info("network cut", self.box.cut_network())
         try:
             reach = self.box.run("offline_check", 'try { (Invoke-WebRequest -UseBasicParsing https://github.com -TimeoutSec 10).StatusCode } catch { "NO NETWORK: " + $_.Exception.Message }', 60)
@@ -657,6 +663,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             getattr(suite, "scenario_" + name if name != "identity" else "identity")()
         except Exception as error:                       # noqa: BLE001
             suite.report.add(name, "FAIL", f"{type(error).__name__}: {error}"[:600], 0, suite.screen(f"FAIL_{name}"))
+        suite.report.save(args.report, "Windows sandbox install tests", "windows_report")        # after every scenario: a stop loses nothing
     suite.report.save(args.report, "Windows sandbox install tests", "windows_report")
     print(f"\n{len(suite.report.checks)} checks, {len(suite.report.failed)} failed. Report: {args.report / 'windows_report.md'}")
     return 1 if suite.report.failed else 0

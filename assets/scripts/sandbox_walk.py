@@ -84,7 +84,7 @@ class Report:
 class Walk:
     """One browser page, the report, and the helpers every step uses."""
 
-    def __init__(self, page, report: Report, url: str, out: Path, probe_url: Optional[str] = None):
+    def __init__(self, page, report: Report, url: str, out: Path, probe_url: Optional[str] = None, context=None):
         # `url` is what the BROWSER opens; `probe_url` is what THIS script's own requests use (they differ when the browser runs inside a virtual machine)
         self.page, self.report, self.url, self.out = page, report, url.rstrip("/") + "/", out
         self.probe = (probe_url or url).rstrip("/") + "/"
@@ -92,6 +92,11 @@ class Walk:
         self.before_download: Optional[Callable[[], None]] = None
         self.fetch_download: Optional[Callable[[], bytes]] = None
         out.mkdir(parents=True, exist_ok=True)
+        self.context = context
+        self._listen(page)
+
+    def _listen(self, page) -> None:
+        report = self.report
         page.on("console", lambda m: report.console.append(f"[{m.type}] {m.text} {(m.location or {}).get('url', '')[:120]}") if m.type in ("error", "warning") else None)
         page.on("pageerror", lambda e: report.console.append(f"[pageerror] {e}"))
         page.on("requestfailed", lambda r: report.requests.append(f"{r.url} -> {r.failure}"))
@@ -106,8 +111,22 @@ class Walk:
         except Exception as error:                       # noqa: BLE001 - every failure is a finding, not a crash of the walk
             path = self.shoot(f"FAIL_{re.sub(r'[^A-Za-z0-9]+', '_', name)[:50]}")
             self.report.add(name, "FAIL", f"{type(error).__name__}: {str(error)[:500]}", time.time() - start, path)
+            self.recover(error)
         else:
             self.report.add(name, "PASS", "", time.time() - start, self.shoot(shot) if shot else "")
+
+    def recover(self, error: Exception) -> None:
+        """A page that crashed (the browser's renderer died) is replaced by a new one, so that the checks after it are not all lost."""
+        if "crashed" not in str(error).lower() or self.context is None:
+            return
+        try:
+            self.page.close()
+        except Exception:                                # noqa: BLE001
+            pass
+        self.page = self.context.new_page()
+        self.page.set_viewport_size({"width": 1500, "height": 1000})
+        self._listen(self.page)
+        self.report.add("browser: the page crashed and was replaced by a new one", "INFO", str(error)[:200])
 
     def info(self, name: str, detail: str) -> None:
         self.report.add(name, "INFO", detail)
@@ -546,7 +565,7 @@ def run_part(url: str, out: Path, part: str, cdp: Optional[str] = None, headed: 
             browser = playwright.chromium.launch(headless=not headed)
             context = browser.new_context(viewport={"width": 1500, "height": 1000}, accept_downloads=True)
             page = context.new_page()
-        walk = Walk(page, report, url, out, probe_url)
+        walk = Walk(page, report, url, out, probe_url, context)
         walk.before_download, walk.fetch_download = before_download, fetch_download
         try:
             if part in ("first", "both"):

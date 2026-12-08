@@ -16,7 +16,7 @@ Scenarios per distribution (each is a section of the report; a FAIL in one does 
   folders      user_data and the recipes in other folders (a name with a space, a missing folder, a read-only folder), the example settings (examples/README.txt)
   update       the same zip unzipped into a NEW folder, my_data copied over: the sessions are still there (the update steps of the guide)
   read-only    the release folder is read-only (unzipped by someone else): the start text says what to do
-  offline      the container has NO network (`--network none`): the full zip must work (`podman exec` carries the browser's requests into the container)
+  offline      the container has NO network (its default route is removed): the full zip must work
   uv           the uv way: install uv as the user (internet), unzip the small source zip, ./start-uv.sh (downloads Python and the libraries), the walk
 
 Needs: podman (rootless), Playwright with Chromium in the Python that runs this script, internet for the images and the uv scenario. It builds only local images named
@@ -30,10 +30,8 @@ import argparse
 import re
 import shlex
 import shutil
-import socket
 import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
@@ -48,12 +46,12 @@ APPDIR = "/home/tester/Documents/SPARMVET test"          # a folder with a space
 class Box:
     """One container of one distribution: run commands in it as the ordinary user, copy files, find the app."""
 
-    def __init__(self, distro: str, work: Path, network: str = "host", name_suffix: str = ""):
+    def __init__(self, distro: str, work: Path, network: str = "host", name_suffix: str = "", publish: bool = False):
         self.distro = distro
         self.tag = re.sub(r"[^a-z0-9]+", "-", distro.lower()).strip("-")
         self.image = f"sparmvet-sbx-{self.tag}"
         self.name = f"sbx-{self.tag}{name_suffix}"
-        self.work, self.network = work, network
+        self.work, self.network, self.publish = work, network, publish
 
     def podman(self, *args: str, check: bool = False, timeout: float = 600, user: Optional[str] = None) -> subprocess.CompletedProcess:
         cmd = ["podman", *args]
@@ -64,8 +62,8 @@ class Box:
         if self.podman("image", "exists", self.image).returncode == 0:
             return
         recipe = ("apt" if self.distro.split(":")[0] in ("ubuntu", "debian") else "dnf")
-        install = ("RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends unzip curl ca-certificates && rm -rf /var/lib/apt/lists/*"
-                   if recipe == "apt" else "RUN dnf -y install unzip curl ca-certificates && dnf clean all")
+        install = ("RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends unzip curl ca-certificates iproute2 && rm -rf /var/lib/apt/lists/*"
+                   if recipe == "apt" else "RUN dnf -y install unzip curl ca-certificates iproute && dnf clean all")
         useradd = f"RUN useradd -m -s /bin/bash {USER}"
         containerfile = f"FROM docker.io/library/{self.distro}\n{install}\n{useradd}\nUSER {USER}\nWORKDIR /home/{USER}\n"
         build_dir = self.work / "build" / self.tag
@@ -77,7 +75,8 @@ class Box:
 
     def start(self, inputs: Path) -> None:
         self.podman("rm", "-f", self.name)
-        args = ["run", "-d", "--name", self.name, f"--network={self.network}", "-v", f"{inputs}:/in:ro,Z", self.image, "sleep", "infinity"]
+        extra = ["--cap-add", "NET_ADMIN", "-p", "127.0.0.1::8000"] if self.publish else []
+        args = ["run", "-d", "--name", self.name, f"--network={self.network}", *extra, "-v", f"{inputs}:/in:ro,Z", self.image, "sleep", "infinity"]
         result = self.podman(*args)
         if result.returncode != 0:
             raise RuntimeError(f"cannot start the container: {result.stderr[-800:]}")
@@ -122,7 +121,7 @@ def wait_http(port: int, timeout: float = 240) -> bool:
 
 
 def stop_app(box: Box) -> None:
-    box.sh("pkill -INT -f 'launch.py' ; sleep 2; pkill -f 'launch.py' ; true")
+    box.sh("pkill -INT -f '[l]aunch.py' ; sleep 2; pkill -f '[l]aunch.py' ; true")
 
 
 class Run:
@@ -187,7 +186,7 @@ class Run:
         folder = f"{APPDIR}/sparmvet-demo"
         stop_app(self.box)
         time.sleep(3)
-        _, gone = self.box.sh("pgrep -f launch.py || echo stopped")
+        _, gone = self.box.sh("pgrep -f '[l]aunch.py' || echo stopped")
         self.step("Ctrl+C / SIGINT stops the app (no process left)", "stopped" in gone, gone.strip()[:100])
         port, text = start_app(self.box, folder, log="app2.log")
         self.step("starts again", port is not None, text[-400:])
@@ -204,7 +203,7 @@ class Run:
         if port:
             self.step("page answers on the other port", wait_http(port))
         stop_app(self.box)
-        self.box.sh("pkill -f 'http.server 8000' ; true")
+        self.box.sh("pkill -f '[h]ttp.server 8000' ; true")
 
     def folders(self) -> None:
         folder = f"{APPDIR}/sparmvet-demo"
@@ -225,7 +224,20 @@ class Run:
         self.step("examples/sparmvet_settings.example.yaml starts", port is not None, text[-400:])
         if port and wait_http(port):
             page = walk.fetch(f"http://127.0.0.1:{port}/")
-            self.step("the example CSS is in the page (look changes)", "1b7f4b" in page.lower() or "custom.css" in page.lower() or "examples" in page.lower(), "")
+            self.step("the example CSS is in the page (look changes)", "1b7f4b" in page.lower(), "")
+        stop_app(self.box)
+        # the recipes in another folder: copy the whole recipes folder (the guide's step), point the settings at it, start; an EMPTY recipes folder must stop with a plain line
+        self.box.sh(f"rm -rf '/home/tester/my recipes' && cp -r '{folder}/recipes' '/home/tester/my recipes' && sed -e 's#^  data_analysis_recipes: .*#  data_analysis_recipes: \"/home/tester/my recipes/\"#' '{folder}/sparmvet_settings.yaml' > /home/tester/settings_recipes.yaml")
+        port, text = start_app(self.box, folder, extra="--settings /home/tester/settings_recipes.yaml", log="app9.log")
+        listed = False
+        if port and wait_http(port):
+            page = walk.fetch(f"http://127.0.0.1:{port}/")
+            listed = "1_test_data_ST22_dummy" in page
+        self.step("recipes in another folder (a space in the name, copied from the old one, as the guide says): the app starts and offers the recipes", port is not None and listed, text[-300:] if port is None else "")
+        stop_app(self.box)
+        self.box.sh("mkdir -p '/home/tester/empty recipes' && sed -e 's#^  data_analysis_recipes: .*#  data_analysis_recipes: \"/home/tester/empty recipes/\"#' " + f"'{folder}/sparmvet_settings.yaml' > /home/tester/settings_empty.yaml")
+        _, text = start_app(self.box, folder, extra="--settings /home/tester/settings_empty.yaml", log="app10.log")
+        self.info("an empty recipes folder: what the colleague reads (the guide says the app refuses to start)", text.strip().replace("\n", " | ")[-400:])
         stop_app(self.box)
         # a folder the user cannot write in
         self.box.sh("mkdir -p /home/tester/locked && chmod a-w /home/tester/locked")
@@ -253,80 +265,28 @@ class Run:
         self.box.sh(f"chmod -R u+w '{folder}'; rm -rf '{folder}'")
 
     def offline(self, inputs: Path) -> None:
-        box = Box(self.distro, self.args.out, network="none", name_suffix="-offline")
+        """A container with no way out: its default route is removed (as root, after the start) so that nothing leaves it; the port the app listens on (127.0.0.1 inside) is
+        still published to this computer by the network helper (pasta) so that the browser can reach it."""
+        box = Box(self.distro, self.args.out, network="pasta", name_suffix="-offline", publish=True)
         box.start(inputs)
         try:
-            folder = "/home/tester/Documents/SPARMVET offline"
-            code, out = box.sh(f"mkdir -p '{folder}' && cd '{folder}' && unzip -q /in/{self.args.zip.name} && echo ok", 900)
+            code, out = box.sh(f"mkdir -p '/home/tester/Documents/SPARMVET offline' && cd '/home/tester/Documents/SPARMVET offline' && unzip -q /in/{self.args.zip.name} && echo ok", 900)
             self.step("offline container: unzip", "ok" in out, out[-200:])
-            _, net = box.sh("cat /proc/net/dev | grep -v 'lo:' | tail -n +3 | wc -l")
-            self.step("the container has no network interface but loopback", net.strip() == "0", net.strip())
-            port, text = start_app(box, f"{folder}/sparmvet-demo")
+            cut = box.podman("exec", "-u", "root", box.name, "sh", "-c", "ip route del default; ip -6 route del default; ip route | wc -l")
+            _, reach = box.sh("curl -sS -m 8 -o /dev/null -w '%{http_code}' https://github.com 2>&1 | tail -c 200")
+            self.step("the container has no way out now (curl to the internet fails)", "000" in reach or "Could not" in reach or "timed out" in reach or "unreachable" in reach.lower(), f"{reach.strip()[:120]} (routes left: {cut.stdout.strip()})")
+            port, text = start_app(box, "/home/tester/Documents/SPARMVET offline/sparmvet-demo")
             self.step("offline: ./start.sh starts with no network", port is not None, text[-400:])
             if port is None:
                 return
-            self.offline_walk(box, port)
+            mapped = box.podman("port", box.name, "8000/tcp").stdout.strip().split(":")[-1] if port == 8000 else ""
+            self.step("the app listens on the guide's port 8000 in the container", port == 8000, f"port {port}")
+            if mapped.isdigit() and wait_http(int(mapped), 240):
+                self.browser(int(mapped), "first", "walk_offline")
+            else:
+                self.step("offline: the page is reachable through the published port", False, f"mapped port '{mapped}'")
         finally:
             box.remove()
-
-    def offline_walk(self, box: Box, port: int) -> None:
-        """The browser is on this computer, the app has no network: `podman exec` carries the bytes (a relay process in the container talks to 127.0.0.1:port; here a TCP server pipes into it)."""
-        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind(("127.0.0.1", 0))
-        server.listen(64)
-        local = server.getsockname()[1]
-        stop = threading.Event()
-
-        def handle(client: socket.socket) -> None:
-            proc = subprocess.Popen(["podman", "exec", "-i", "-u", USER, box.name, "bash", "-c", f"exec 3<>/dev/tcp/127.0.0.1/{port}; cat <&3 & cat >&3; kill $! 2>/dev/null"],
-                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-
-            def up() -> None:
-                try:
-                    while True:
-                        data = client.recv(65536)
-                        if not data:
-                            break
-                        proc.stdin.write(data)
-                        proc.stdin.flush()
-                except OSError:
-                    pass
-                finally:
-                    try:
-                        proc.stdin.close()
-                    except OSError:
-                        pass
-
-            threading.Thread(target=up, daemon=True).start()
-            try:
-                while True:
-                    data = proc.stdout.read1(65536) if hasattr(proc.stdout, "read1") else proc.stdout.read(1)
-                    if not data:
-                        break
-                    client.sendall(data)
-            except OSError:
-                pass
-            finally:
-                client.close()
-                proc.kill()
-
-        def accept() -> None:
-            server.settimeout(1)
-            while not stop.is_set():
-                try:
-                    client, _ = server.accept()
-                except (socket.timeout, OSError):
-                    continue
-                threading.Thread(target=handle, args=(client,), daemon=True).start()
-
-        threading.Thread(target=accept, daemon=True).start()
-        try:
-            self.step("offline: the page answers through the relay", wait_http(local, 120))
-            self.browser(local, "first", "walk_offline")
-        finally:
-            stop.set()
-            server.close()
 
     def uv_way(self) -> None:
         folder = "/home/tester/Documents/SPARMVET uv"

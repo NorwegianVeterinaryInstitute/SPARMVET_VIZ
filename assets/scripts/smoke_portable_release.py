@@ -272,6 +272,81 @@ def docx_diagram_problem(docx: bytes, report_qmd: str) -> Optional[str]:
     return None
 
 
+EMU_PER_INCH = 914400
+WORD_DEFAULT_PAGE = (12240, 15840, 1440, 1440, 1440, 1440)      # twips: Letter, one inch of margin on every side (what Pandoc's Word file has when it names no page)
+
+
+def docx_picture_problems(docx: bytes, tolerance: float = 1.01) -> List[str]:
+    """One plain line for each picture of the Word file that is larger than the text area of its page (it would be cut off or run over the margin; D-1116, defect D3 of the Windows retest:
+    the diagram was 5.8 x 19.7 inches in a text area 9 inches tall). The page size and margins are read from the file when it names them, else Word's default (Letter, one inch)."""
+    with zipfile.ZipFile(io.BytesIO(docx)) as word:
+        xml = word.read("word/document.xml").decode("utf-8", "replace")
+    size = re.search(r'<w:pgSz[^>]*w:w="(\d+)"[^>]*w:h="(\d+)"', xml)
+    margins = re.search(r'<w:pgMar[^>]*', xml)
+    width, height, top, right, bottom, left = WORD_DEFAULT_PAGE
+    if size:
+        width, height = int(size.group(1)), int(size.group(2))
+    if margins:
+        top, right, bottom, left = (int(re.search(rf'w:{side}="(\d+)"', margins.group(0)).group(1)) if re.search(rf'w:{side}="(\d+)"', margins.group(0)) else v
+                                    for side, v in (("top", top), ("right", right), ("bottom", bottom), ("left", left)))
+    text_w, text_h = (width - left - right) * 635 * tolerance, (height - top - bottom) * 635 * tolerance      # a twip is 635 EMU
+    found = []
+    for number, match in enumerate(re.finditer(r'<wp:extent cx="(\d+)" cy="(\d+)"', xml), 1):
+        cx, cy = int(match.group(1)), int(match.group(2))
+        if cx > text_w or cy > text_h:
+            found.append(f"picture {number} of report.docx is {cx / EMU_PER_INCH:.1f} x {cy / EMU_PER_INCH:.1f} inches, larger than the text area of the page ({text_w / EMU_PER_INCH:.1f} x {text_h / EMU_PER_INCH:.1f}): it is cut off.")
+    return found
+
+
+def _pdf_streams(pdf: bytes) -> List[str]:
+    """The text of every stream of the PDF that can be read (the compressed ones are inflated), one string each: the page contents and the object streams."""
+    import zlib
+    streams = []
+    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf, flags=re.DOTALL):
+        try:
+            streams.append(zlib.decompress(match.group(1)).decode("latin-1"))
+        except zlib.error:
+            streams.append(match.group(1).decode("latin-1"))        # a stream that is not compressed
+    return streams
+
+
+_PDF_OPERATORS = re.compile(r"(?<![\w.])(q|Q)(?![\w.])|([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+cm(?![\w])|(/[^\s/<>\[\]()]+)\s+Do(?![\w])")
+
+
+def pdf_drawn_sizes(content: str) -> List[tuple]:
+    """[(width, height)] in points of every object a page content draws (`/Name Do`), taken from the current transformation matrix: the matrices `a b c d e f cm` multiply, `q` saves and `Q` restores
+    them. Only the scale of a matrix is read (a picture is not rotated or sheared). The size a picture is DRAWN at is not its number of pixels: LuaTeX scales the whole page first."""
+    stack, sx, sy, out = [], 1.0, 1.0, []
+    for match in _PDF_OPERATORS.finditer(content):
+        if match.group(1) == "q":
+            stack.append((sx, sy))
+        elif match.group(1) == "Q":
+            sx, sy = stack.pop() if stack else (1.0, 1.0)
+        elif match.group(2) is not None:
+            sx, sy = sx * float(match.group(2)), sy * float(match.group(5))
+        elif match.group(8) is not None:
+            out.append((abs(sx), abs(sy)))
+    return out
+
+
+def pdf_picture_problems(pdf: bytes, tolerance: float = 1.01) -> List[str]:
+    """One plain line for each object of the PDF that is drawn larger than its page (the diagram was 13.4 x 45 inches on a page of 8.5 x 11: only a corner showed, D-1116). The page is its /MediaBox (the
+    largest one when the file has several); the size is read from the page content (`pdf_drawn_sizes`). Needs no PDF library, so it runs on every machine that runs the smoke test."""
+    streams = _pdf_streams(pdf)
+    boxes = [(float(a), float(b)) for text in [pdf.decode("latin-1"), *streams]
+             for a, b in re.findall(r"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]", text)]
+    if not boxes:
+        return ["report.pdf names no page size (/MediaBox): the size of its pictures cannot be checked."]
+    page_w, page_h = max(b[0] for b in boxes), max(b[1] for b in boxes)
+    found, number = [], 0
+    for content in streams:
+        for w, h in pdf_drawn_sizes(content):
+            number += 1
+            if w > page_w * tolerance or h > page_h * tolerance:
+                found.append(f"picture {number} of report.pdf is drawn {w / 72:.1f} x {h / 72:.1f} inches on a page of {page_w / 72:.1f} x {page_h / 72:.1f}: it is cut off.")
+    return found
+
+
 def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx")) -> int:
     """Export from the open app (the Export panel, default settings, once for each report format) and check that the bundle holds the report RENDERED, by the Quarto and the LaTeX of the
     release (D-1082, D-1091, D-1106): report.html, then report.pdf and report.docx (real files, not the source report.qmd and no report_RENDER_FAILED.txt), both with the Data Lineage diagram
@@ -307,8 +382,14 @@ def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx
             if len(data) < 50_000 or not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
                 raise SmokeError(f"report.pdf is not a rendered PDF ({len(data)} bytes, starts with {data[:8]!r}).")
             check_lineage_block(bundle)
+            cut = pdf_picture_problems(data)
+            if cut:
+                raise SmokeError("A picture of report.pdf does not fit its page: " + " ".join(cut[:3]))
         elif fmt == "docx":
             check_lineage_block(bundle)
+            cut = docx_picture_problems(data)
+            if cut:
+                raise SmokeError("A picture of report.docx does not fit its page: " + " ".join(cut[:3]))
             problem = docx_diagram_problem(data, bundle.read(next(n for n in names if n.endswith("report.qmd"))).decode("utf-8", "replace"))
             if problem:
                 raise SmokeError(problem)

@@ -29,6 +29,8 @@ from shiny import reactive, render, ui
 
 from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
+from app.modules.temp_folder import temporary_folder
+from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from app.modules.cache_keys import tier2_steps, tier3_steps
 from app.modules.orchestrator import tier1_path_for
 from utils.recipe_tiers import plot_targets, schema_bodies
@@ -1455,7 +1457,7 @@ def define_export_server(input, output, session, *,
             _warnings_unreadable: list[str] = []
             failed_plots: dict[str, str] = {}      # p_id → why it was not drawn (the report says so, no figure link)
             drawn_records: dict[str, dict] = {}    # p_id → the engine and the theme of the plot as it was drawn (effective_run.yaml, D-0248)
-            with tempfile.TemporaryDirectory() as tmpdir:
+            with temporary_folder() as tmpdir:
                 tmpdir_path = Path(tmpdir)
                 _audited_written: dict[tuple[str, str], str] = {}     # (table, "T1"/"T2") -> the folder of the audited file that is in the zip
 
@@ -2367,36 +2369,16 @@ def define_export_server(input, output, session, *,
             # ── Data Lineage section ──────────────────────────────────────
             if _lineage_ok and _lineage_nodes:
                 qmd_lines += ["## Data Lineage", ""]
-                # Mermaid flowchart — cylinder=source, rounded=wrangling,
-                # rhombus=join, rectangle=plot.
-                _mmd_shapes = {
-                    "data_source": ('[("', '")]'),
-                    "wrangling": ('("', '")'),
-                    "join": ('{"', '"}'),
-                    "plot_spec": ('["', '"]'),
-                }
-                _mmd_type_labels = {
-                    "data_source": "source",
-                    "wrangling": "wrangling",
-                    "join": "join",
-                    "plot_spec": "plot",
-                }
-
-                def _mmd_id(nid: str) -> str:
-                    return _re.sub(r"[^A-Za-z0-9_]", "_", nid)
-
-                qmd_lines += ["```{mermaid}", "flowchart LR"]
-                for _nid, _nd in _lineage_nodes.items():
-                    _t = _nd["type"]
-                    _lbl = _qm(_nd["label"])
-                    _tlbl = _mmd_type_labels.get(_t, _t)
-                    _open, _close = _mmd_shapes.get(_t, ('["', '"]'))
-                    qmd_lines.append(
-                        f"    {_mmd_id(_nid)}{_open}{_lbl} / {_tlbl}{_close}"
-                    )
-                for _ef, _et in sorted(_lineage_edges):
-                    qmd_lines.append(f"    {_mmd_id(_ef)} --> {_mmd_id(_et)}")
-                qmd_lines += ["```", ""]
+                # One diagram per analysis group (cut into parts when a group has many plots) so that each fits a page of the PDF and Word forms
+                # (app/modules/lineage_diagrams.py; D-1116: one diagram of the whole recipe was a picture of 45 inches).
+                _lineage_diagrams = diagrams_for(
+                    _lineage_nodes, _lineage_edges, _lineage_per_plot,
+                    [(_gl, [_gp for _gp, _ in _gplots]) for _gl, _gplots in export_plot_groups(cfg.raw_config)], _qm)
+                qmd_lines += [
+                    "Each diagram shows the lineage of the plots of one analysis group, from the data files (cylinders) through the wrangling and the joins to the plots. "
+                    "A table that two groups read is drawn in both.", ""]
+                for _dg in _lineage_diagrams:
+                    qmd_lines += cell_lines(_dg, _qy)
 
                 # Step summary table
                 _ln_type_order = {
@@ -2448,7 +2430,7 @@ def define_export_server(input, output, session, *,
             out_ext = {"html": "html", "pdf": "pdf", "docx": "docx"}.get(report_fmt, "html")
             rendered_report_bytes = None
             render_stderr = ""
-            with tempfile.TemporaryDirectory() as report_tmp:
+            with temporary_folder() as report_tmp:
                 report_tmp_path = Path(report_tmp)
                 qmd_tmp = report_tmp_path / "report.qmd"
                 qmd_tmp.write_text(qmd_source, encoding="utf-8")

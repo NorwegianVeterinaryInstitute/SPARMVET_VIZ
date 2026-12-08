@@ -307,9 +307,38 @@ def test_a_download_with_another_hash_is_removed_and_nothing_is_installed(tmp_pa
     cache = tmp_path / "cache"
     cache.mkdir()
     shutil.copy(archive, cache / archive.name)
+    def still_wrong(url, target):
+        target.write_bytes(b"also not the pinned archive")
     with pytest.raises(quarto_install.QuartoError, match="does not match the SHA-256"):
-        quarto_install.fetch_archive(pin, "linux", cache)
+        quarto_install.fetch_archive(pin, "linux", cache, still_wrong)
     assert not (cache / archive.name).exists(), "a bad file is not kept for the next run"
+
+
+def test_a_cached_archive_that_does_not_match_is_downloaded_again_once(tmp_path):
+    """A stop in the middle of a download, or a damaged file under its final name, must not fail on every start: it is removed and downloaded again (WINDOWS-RETEST-3, observation 5)."""
+    source = tmp_path / "quarto-9.9.9-linux-amd64.tar.gz"
+    _tar_with_top_folder(source)
+    pin = _fake_pin(source)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / source.name).write_bytes(b"cut short")
+    calls = []
+
+    def download(url, target):
+        calls.append(url)
+        shutil.copy(source, target)
+    assert quarto_install.fetch_archive(pin, "linux", cache, download).read_bytes() == source.read_bytes()
+    assert calls == [f"https://example.invalid/{source.name}"], "downloaded again, once"
+    (cache / source.name).write_bytes(b"cut short again")
+    calls.clear()
+
+    def wrong_again(url, target):
+        calls.append(url)
+        target.write_bytes(b"still wrong")
+    with pytest.raises(quarto_install.QuartoError, match="does not match"):
+        quarto_install.fetch_archive(pin, "linux", cache, wrong_again)
+    assert len(calls) == 1, "only one new download, then the problem is told"
+    assert not (cache / source.name).exists()
 
 
 def test_the_archive_is_downloaded_once_and_checked(tmp_path):

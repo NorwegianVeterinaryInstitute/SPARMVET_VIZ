@@ -20,7 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.lineage_diagrams import FIG_WIDTH_INCHES, INIT_LINE, PLOTS_PER_DIAGRAM, cell_lines, diagrams_for
+from app.modules.lineage_diagrams import (FIG_WIDTH_INCHES, FONT_SIZE_PX, INIT_LINE, MIN_FIG_WIDTH_INCHES, PLOTS_PER_DIAGRAM, cell_lines, diagrams_for, estimated_width_px,
+                                          fig_width_inches)
 from app.modules.qmd_text import mermaid_label, yaml_string
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -140,7 +141,7 @@ def test_the_cell_has_a_caption_and_a_width_that_fits_the_page():
     diagram = diagrams_for(nodes, edges, per_plot, groups, mermaid_label)[0]
     lines = cell_lines(diagram, yaml_string)
     assert lines[0] == "```{mermaid}" and lines[-2] == "```"
-    assert lines[1].startswith("%%| fig-cap: \"") and lines[1].endswith('"') and lines[2] == f"%%| fig-width: {FIG_WIDTH_INCHES:g}"
+    assert lines[1].startswith("%%| fig-cap: \"") and lines[1].endswith('"') and lines[2] == f"%%| fig-width: {diagram.fig_width:g}"
     assert FIG_WIDTH_INCHES <= 6.5, "Word's text area is 6.5 inches wide and the PDF's 6.9: a diagram placed wider is cut off"
     assert "{{<" not in lines[1], "a shortcode in a group name never reaches Quarto"
 
@@ -223,3 +224,45 @@ def test_a_real_report_with_the_diagrams_of_a_big_recipe_fits_its_pages_in_pdf_a
         assert done.returncode == 0, done.stderr[-800:]
     assert smoke.pdf_picture_problems((tmp_path / "report.pdf").read_bytes()) == []
     assert smoke.docx_picture_problems((tmp_path / "report.docx").read_bytes()) == []
+
+
+# ---- the cosmetics of round 3 (CONTAINER-PATHS-1): one font, one type word, no double space, a width that follows the diagram ------------------------------------------------
+
+def test_every_diagram_has_the_same_fixed_font_in_its_init_line():
+    assert f'"fontSize": "{FONT_SIZE_PX}px"' in INIT_LINE and "themeVariables" in INIT_LINE
+    nodes, edges, per_plot, groups = _graph({"A": 1, "B": 7})
+    assert all(d.mermaid.splitlines()[0] == INIT_LINE for d in diagrams_for(nodes, edges, per_plot, groups, mermaid_label)), "no diagram has a font or a size of its own"
+
+
+def test_a_node_says_its_type_once_whatever_its_label_already_says():
+    nodes = {"w__wrangling": {"type": "wrangling", "label": "ResFinder / wrangling"}, "d__data_source": {"type": "data_source", "label": "ResFinder"},
+             "n__wrangling": {"type": "wrangling", "label": "Fast P / wrangling (tier 1; tier 2 only where Fast P is plotted directly)"}, "p__plot_spec": {"type": "plot_spec", "label": "plot"}}
+    text = diagrams_for(nodes, [("d__data_source", "w__wrangling"), ("w__wrangling", "p__plot_spec")], {"x": list(nodes)}, [("g", ["x"])], mermaid_label)[0].mermaid
+    assert "ResFinder / wrangling\"" in text and "wrangling / wrangling" not in text and text.count("Fast P / wrangling (tier 1") == 1
+    assert "ResFinder / source" in text and "plot / plot" in text, "a label that does not say its type is given it"
+
+
+def test_a_double_space_in_a_group_name_or_a_label_is_collapsed():
+    nodes = {"a__plot_spec": {"type": "plot_spec", "label": "a  b   c"}}
+    diagram = diagrams_for(nodes, [], {"p": ["a__plot_spec"]}, [("AMR and  Virulence", ["p"])], mermaid_label)[0]
+    assert diagram.title == "AMR and Virulence" and "a b c / plot" in diagram.mermaid and all("  " not in line.strip() for line in diagram.mermaid.splitlines())
+
+
+def test_a_small_diagram_is_placed_narrower_so_that_its_text_is_not_enlarged_and_a_big_one_is_never_wider_than_the_page():
+    nodes = {"a__data_source": {"type": "data_source", "label": "A"}, "a__plot_spec": {"type": "plot_spec", "label": "p"}}
+    small = diagrams_for(nodes, [("a__data_source", "a__plot_spec")], {"x": list(nodes)}, [("g", ["x"])], mermaid_label)[0]
+    big_nodes, big_edges, big_per, big_groups = _graph({"Quality control group": 1})
+    big = diagrams_for(big_nodes, big_edges, big_per, big_groups, mermaid_label)[0]
+    assert MIN_FIG_WIDTH_INCHES <= small.fig_width < big.fig_width <= FIG_WIDTH_INCHES
+    assert fig_width_inches(10_000_000) == FIG_WIDTH_INCHES and fig_width_inches(1) == MIN_FIG_WIDTH_INCHES, "never wider than the page, never a stamp"
+    assert f"%%| fig-width: {small.fig_width:g}" in cell_lines(small, yaml_string)
+
+
+def test_the_width_estimate_grows_with_the_label_and_with_the_number_of_ranks_and_stops_at_the_wrap():
+    one = {"a": {"type": "plot_spec", "label": "x" * 2}}
+    longer = {"a": {"type": "plot_spec", "label": "x" * 8}}
+    wrapped = {"a": {"type": "plot_spec", "label": "x " * 100}}
+    assert estimated_width_px({"a"}, [], one, mermaid_label) < estimated_width_px({"a"}, [], longer, mermaid_label) < estimated_width_px({"a"}, [], wrapped, mermaid_label)
+    assert estimated_width_px({"a"}, [], wrapped, mermaid_label) <= 1104, "a text wraps at a fixed width"
+    chain = {"a": {"type": "data_source", "label": "x" * 8}, "b": {"type": "plot_spec", "label": "x" * 8}}
+    assert estimated_width_px({"a", "b"}, [("a", "b")], chain, mermaid_label) > estimated_width_px({"a", "b"}, [], chain, mermaid_label), "two ranks are wider than one"

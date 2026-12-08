@@ -480,10 +480,24 @@ def define_session_server(input, output, session, *,
             yield b""
             return
         try:
-            yield session_manager.export_session_zip(sk)
+            _zip = session_manager.export_session_zip(sk)
         except Exception as e:
             _notify(f"❌ Session export failed: {e}", type="error", duration=8)
             yield b""
+            return
+        _write_server_copy(_active_session_export_filename(), _zip)
+        yield _zip
+
+    def _write_server_copy(name: str, data: bytes) -> None:
+        """D-1095, D-1100: the zip the browser gets is also written to the exports folder inside the user data folder, and the user is told where; a copy that cannot be written is told in one
+        sentence and never stops the download."""
+        from app.modules.export_copy import write_export_copy
+        _path, _problem = write_export_copy(bootloader.get_app_folder("exports"), name, data)
+        with reactive.isolate():
+            if _problem:
+                _notify("⚠️ " + _problem, type="warning", duration=None)
+            else:
+                _notify(f"A copy of this session export was also written on the computer that runs the app: {_path}", type="message", duration=10)
 
     def _active_session_export_filename() -> str:
         import datetime

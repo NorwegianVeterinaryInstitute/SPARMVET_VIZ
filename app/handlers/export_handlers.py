@@ -2685,7 +2685,20 @@ def define_export_server(input, output, session, *,
             with reactive.isolate():
                 _notify("⚠️ " + _size_line, type="warning", duration=None)
         buf.seek(0)
-        yield buf.read()
+        _bytes = buf.read()
+        _write_server_copy(f"{ts}_{safe_name}_results.zip", _bytes)
+        yield _bytes
+
+    def _write_server_copy(name: str, data: bytes) -> None:
+        """D-1095, D-1100: the same bytes the browser gets are also written to the exports folder inside the user data folder, and the user is told where; a copy that cannot be written is
+        told in one sentence and never stops the download."""
+        from app.modules.export_copy import write_export_copy
+        _path, _problem = write_export_copy(bootloader.get_app_folder("exports"), name, data)
+        with reactive.isolate():
+            if _problem:
+                _notify("⚠️ " + _problem, type="warning", duration=None)
+            else:
+                _notify(f"A copy of this export was also written on the computer that runs the app: {_path}", type="message", duration=10)
 
     def _session_record() -> dict:
         """S10: what the bundle says about the session it was made from: the session id, the audit, the metadata version, the main data hash and the events written so far (the

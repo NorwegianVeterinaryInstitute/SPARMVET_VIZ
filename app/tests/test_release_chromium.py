@@ -106,8 +106,19 @@ def test_a_matching_download_is_kept_and_a_cached_file_is_checked_too(pin, tmp_p
     assert target.exists()
     fake_pin = {**pin, "linux": {**pin["linux"], "file": "cached.zip", "sha256": "1" * 64}}
     (tmp_path / "cached.zip").write_bytes(b"not the pinned file")
+    asked = []
+
+    def wrong(url, path):
+        asked.append(url)
+        path.write_bytes(b"still not the pinned file")
     with pytest.raises(chromium.ChromiumError):
-        chromium.fetch_archive(fake_pin, "linux", tmp_path, download=lambda url, path: pytest.fail("a cached file must not be downloaded again"))
+        chromium.fetch_archive(fake_pin, "linux", tmp_path, download=wrong)
+    assert len(asked) == 1, "a cached file that does not match is downloaded again once, then the problem is told"
+    good = _zip_with("t", "p")
+    (tmp_path / "cached.zip").write_bytes(b"cut short")
+    entry = _entry(good)
+    mended = {**pin, "linux": {**pin["linux"], "file": "cached.zip", "sha256": entry["sha256"], "md5": entry["md5"]}}
+    assert chromium.fetch_archive(mended, "linux", tmp_path, download=lambda url, path: path.write_bytes(good)).read_bytes() == good
 
 
 def test_a_server_that_cannot_be_reached_is_told_plainly(pin, tmp_path):

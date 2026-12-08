@@ -113,6 +113,19 @@ def test_a_cached_file_is_checked_too(pin, tmp_path):
         tex.fetch_archive(pin, "linux", tmp_path, _fake_download(b"never called"))
 
 
+def test_a_cached_file_that_does_not_match_is_downloaded_again_once(pin, tmp_path):
+    entry = tex.archive_for(pin, "linux")
+    (tmp_path / entry["file"]).write_bytes(b"cut short")
+    calls = []
+
+    def wrong(url, target):
+        calls.append(url)
+        target.write_bytes(b"still wrong")
+    with pytest.raises(tex.TinyTexError, match="does not match"):
+        tex.fetch_archive(pin, "linux", tmp_path, wrong)
+    assert len(calls) == 1 and not (tmp_path / entry["file"]).exists()
+
+
 def test_a_package_with_another_sha512_is_refused_and_a_missing_server_is_told_plainly(pin, tmp_path):
     package = tex.extra_packages(pin)[0]
     with pytest.raises(tex.TinyTexError, match="SHA512"):

@@ -288,7 +288,7 @@ def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[..
         problem = check_writable(locations["user_data"])
     if problem is None and "data_analysis_recipes" in locations:
         problem = check_writable(locations["data_analysis_recipes"], recipes_advice())
-    if problem is None and "gallery" in locations:
+    if problem is None and "gallery" in locations and startup.applied is not None and startup.applied.origins.get("gallery", "").startswith("environment variable"):
         problem = check_exists(locations["gallery"], "the Gallery examples", "SPARMVET_GALLERY_DIR")
     if problem:
         print(problem)

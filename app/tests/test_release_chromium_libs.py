@@ -94,9 +94,23 @@ def test_a_package_is_checked_unpacked_and_its_link_followed_to_the_file_it_name
 
 def test_a_package_with_another_hash_is_refused_and_removed(tmp_path):
     libs, cache = _libs(_deb("libfoo1", FILES, LINKS), tmp_path, sha256="0" * 64)
+    asked = []
+
+    def wrong(url, path):
+        asked.append(url)
+        path.write_bytes(b"not the package")
     with pytest.raises(chromium.ChromiumError, match="does not match the SHA-256"):
-        chromium.install_libs(tmp_path / "release", libs, cache)
+        chromium.install_libs(tmp_path / "release", libs, cache, wrong)
     assert not any(cache.iterdir()), "the wrong file is not kept"
+    assert len(asked) == 1, "the file that was already there is downloaded again once, then the problem is told"
+
+
+def test_a_package_that_was_cut_short_is_downloaded_again(tmp_path):
+    deb = _deb("libfoo1", FILES, LINKS)
+    libs, cache = _libs(deb, tmp_path)
+    (cache / "libfoo1_1.0_amd64.deb").write_bytes(b"cut short")
+    chromium.install_libs(tmp_path / "release", libs, cache, lambda url, path: path.write_bytes(deb))
+    assert (tmp_path / "release" / "chromium" / "lib" / "libfoo.so.1.2.3").exists() or (tmp_path / "release" / "chromium" / "lib" / "libfoo.so.1").exists()
 
 
 def test_a_missing_file_a_missing_copyright_and_a_server_that_does_not_answer_are_told_plainly(tmp_path):

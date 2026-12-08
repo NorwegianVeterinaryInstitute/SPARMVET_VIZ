@@ -457,11 +457,12 @@ def test_a_bad_port_or_a_locked_folder_stops_the_start_in_plain_words(tmp_path, 
     assert "locks the folder gallery" in capsys.readouterr().out
 
 
-def test_a_gallery_folder_that_does_not_exist_is_told_before_the_app_starts(tmp_path, monkeypatch, capsys):
+def test_a_gallery_folder_set_by_a_variable_that_does_not_exist_is_told_before_the_app_starts(tmp_path, monkeypatch, capsys):
     settings = tmp_path / "s.yaml"
     settings.write_text("locations:\n  user_data: ./my_data/\n  data_analysis_recipes: ./recipes/\n  gallery: ./g/\n", encoding="utf-8")
     monkeypatch.setattr(launch, "HERE", tmp_path.resolve())
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SPARMVET_GALLERY_DIR", str(tmp_path / "typo_gallery"))
     assert launch.main(["--settings", str(settings), "--check"]) == 2
     out = capsys.readouterr().out
     assert "the Gallery examples" in out and "SPARMVET_GALLERY_DIR" in out

@@ -97,12 +97,19 @@ def _verify(path: Path, expected: str, algorithm: str, what: str) -> None:
 
 def _fetch(url: str, target: Path, expected: str, algorithm: str, what: str, download: Callable[[str, Path], None]) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
-    if not target.exists():
+    for attempt in (1, 2):
+        cached = target.exists()
+        if not cached:
+            try:
+                download(url, target)
+            except OSError as error:
+                raise TinyTexError(f"{what} could not be downloaded from {url} ({error}). Check the internet connection and try again.") from error
         try:
-            download(url, target)
-        except OSError as error:
-            raise TinyTexError(f"{what} could not be downloaded from {url} ({error}). Check the internet connection and try again.") from error
-    _verify(target, expected, algorithm, what)
+            _verify(target, expected, algorithm, what)
+            return target
+        except TinyTexError:
+            if not cached or attempt == 2:      # a file that was already there and does not match (cut short by a stop, or damaged) is removed by `_verify` and downloaded again, once
+                raise
     return target
 
 

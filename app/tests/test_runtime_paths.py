@@ -95,7 +95,11 @@ def _fixed_paths(template_ids: list[str]) -> list[tuple[str, str]]:
     found.append(("the index", _after_user(app_folder(USER, "sessions") / f".{'0' * 8}.tmp")))
     found.append(("the audit log", _after_user(app_folder(USER, "audit_logs") / f"{SESSION_ID_LONGEST}.audit_log.jsonl")))
     found.append(("the log of the ids", _after_user(app_folder(USER, "id_logs") / f"{SESSION_ID_LONGEST}.id_log.yaml")))
+    exports = app_folder(USER, "exports")
+    found.append(("the copy of a results export (the label is at most 40 characters, a number is added for a name that exists)", _after_user(exports / f"20261208_121112_{'x' * 40}_results_99.zip")))
+    found.append(("the copy of an export being written", _after_user(exports / f".{'0' * 8}.tmp")))
     for template in template_ids:
+        found.append((f"the copy of the session export of {template}", _after_user(exports / f"20261208_121112_{template}_session_99.zip")))
         found.append((f"the copy of {template} in a session", _after_user(sessions / recipe_copy.copy_file_name(template))))
         found.append((f"the copy of {template} in a view's intake", _after_user(app_folder(USER, "session_intake") / ("0" * INTAKE_TOKEN_HEX) / ("0" * 24) / recipe_copy.copy_file_name(template))))
     return found

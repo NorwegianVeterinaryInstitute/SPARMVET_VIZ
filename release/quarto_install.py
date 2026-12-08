@@ -144,12 +144,19 @@ def fetch_archive(pin: dict, platform: str, cache: Path, download: Callable[[str
     entry = archive_for(pin, platform)
     cache.mkdir(parents=True, exist_ok=True)
     archive = cache / entry["file"]
-    if not archive.exists():
+    for attempt in (1, 2):
+        cached = archive.exists()
+        if not cached:
+            try:
+                download(entry["url"], archive)
+            except OSError as error:
+                raise QuartoError(f"Quarto could not be downloaded from {entry['url']} ({error}). Check the internet connection and try again.") from error
         try:
-            download(entry["url"], archive)
-        except OSError as error:
-            raise QuartoError(f"Quarto could not be downloaded from {entry['url']} ({error}). Check the internet connection and try again.") from error
-    verify(archive, entry["sha256"])
+            verify(archive, entry["sha256"])
+            return archive
+        except QuartoError:
+            if not cached or attempt == 2:      # a file that was just downloaded and does not match is told; a file that was already there (cut short by a stop, or damaged) is downloaded again, once (`verify` removed it)
+                raise
     return archive
 
 

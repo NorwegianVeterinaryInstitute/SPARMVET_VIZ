@@ -94,12 +94,19 @@ def fetch_archive(pin: dict, platform: str, cache: Path, download: Callable[[str
     entry = archive_for(pin, platform)
     cache.mkdir(parents=True, exist_ok=True)
     archive = cache / entry["file"]
-    if not archive.exists():
+    for attempt in (1, 2):
+        cached = archive.exists()
+        if not cached:
+            try:
+                download(entry["url"], archive)
+            except OSError as error:
+                raise ChromiumError(f"The headless browser could not be downloaded from {entry['url']} ({error}). Check the internet connection and try again.") from error
         try:
-            download(entry["url"], archive)
-        except OSError as error:
-            raise ChromiumError(f"The headless browser could not be downloaded from {entry['url']} ({error}). Check the internet connection and try again.") from error
-    verify(archive, entry)
+            verify(archive, entry)
+            return archive
+        except ChromiumError:
+            if not cached or attempt == 2:      # a file that was already there and does not match is removed by `verify` and downloaded again, once
+                raise
     return archive
 
 
@@ -198,16 +205,20 @@ def install_libs(root: Path, libs: dict, cache: Path, download: Callable[[str, P
     for package in rows:
         url = libs["base"].rstrip("/") + "/" + package["file"]
         deb = cache / Path(package["file"]).name
-        if not deb.is_file():
-            try:
-                download(url, deb)
-            except OSError as error:
-                raise ChromiumError(f"A system library of the browser ({package['name']}) could not be downloaded from {url} ({error}). Check the internet connection and try again.") from error
-        actual = quarto_install.sha256_of(deb)
-        if actual != package["sha256"].lower():
+        for attempt in (1, 2):
+            cached = deb.is_file()
+            if not cached:
+                try:
+                    download(url, deb)
+                except OSError as error:
+                    raise ChromiumError(f"A system library of the browser ({package['name']}) could not be downloaded from {url} ({error}). Check the internet connection and try again.") from error
+            actual = quarto_install.sha256_of(deb)
+            if actual == package["sha256"].lower():
+                break
             deb.unlink(missing_ok=True)
-            raise ChromiumError(f"The downloaded library package {deb.name} does not match the SHA-256 pinned in {PIN_NAME} (expected {package['sha256']}, got {actual}). "
-                                "The file was removed and nothing was installed. Run again; if it repeats, do not use this download.")
+            if not cached or attempt == 2:      # a package that was already there and does not match is removed and downloaded again, once
+                raise ChromiumError(f"The downloaded library package {deb.name} does not match the SHA-256 pinned in {PIN_NAME} (expected {package['sha256']}, got {actual}). "
+                                    "The file was removed and nothing was installed. Run again; if it repeats, do not use this download.")
         with open_deb(deb) as tar:
             for name in package["take"]:
                 member = _member_named(tar, name)

@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Smoke test of the container image of the demo: run it with podman or docker the way the guide says and use it like a tester.
 
-Four runs of the same image (a fresh folder under --work holds the host side of the mounts):
+Seven runs of the same image (a fresh folder under --work holds the host side of the mounts):
   1  folders mounted   my_data/ and recipes/ of the host on /sparmvet/my_data and /sparmvet/recipes: the page, /docs, the empty recipes folder filled with the demo
                        recipes, the demo recipe on its example data, the Gallery, one audit step with its reason; the session and its save are written in the MOUNTED
                        folder on the host; the app stops
   2  same folders      a second container on the same folders: the session is listed (with its audit step) and can be continued
   3  settings mounted  a settings file that moves both folders (other_data/, other_recipes/): the session is written there, not in the first folders
   4  nothing mounted   the image on its own: it runs, and says that its data is lost when the container is removed
+  5  variables        (CONTAINER-PATHS-1) user data and recipes mounted at other places and named by SPARMVET_USER_DATA and SPARMVET_RECIPES_DIR, the Gallery mounted READ-ONLY and named by
+                       SPARMVET_GALLERY_DIR, SPARMVET_HOST and SPARMVET_PORT=9000 (published as 9000), a user id that is not the image's (`--user 12345:12345`), a READ-ONLY image with a tmpfs /tmp:
+                       the start text names the origin of every value, the app opens, an export is downloaded AND written in the exports folder on the host with the same bytes
+  6  keep-id          podman only (docker has no such option): `--userns=keep-id`, the user of the host as an id the image does not know; the same folders by variables; the same export check
+  7  refusals         no app is started: a bad port, a recipes folder mounted read-only and a Gallery folder that does not exist each stop the start with one plain sentence (exit code 2)
 Before the runs the image is started with a HOSTILE configuration (decoy polars, matplotlib and plotnine in a PYTHONPATH given with -e and in the user site-packages of its home,
 both mounted) and `--isolation-report` must show that every import-path entry and library is inside the image and the versions are those of uv.lock (D-1081, D-1083); in run 1 the
 files the running app has mapped (/proc/1/maps) hold nothing of the decoys, and the export made in the browser must hold a rendered report.html (Quarto is in the image, D-1082).
@@ -33,6 +38,7 @@ from typing import Iterable, List, Optional
 from smoke_portable_release import (GROUP, RECIPE, SmokeError, check_nothing_external, check_vendor_files, export_and_check_report, get, isolation_problems,
                                      local_only_page, locked_versions, make_decoy_quarto, make_decoys, read_isolation_report)      # the same recipe and page checks as the zip's smoke test (this script's folder is on the import path when it runs)
 
+ROOT = Path(__file__).resolve().parents[2]
 NAME = "sparmvet-smoke"
 APP = "SPARMVET-VIZ_APP"
 REASON = "smoke test: container"
@@ -57,10 +63,11 @@ def selinux_label() -> str:
     return ":Z" if shutil.which("getenforce") and subprocess.run(["getenforce"], capture_output=True, text=True).stdout.strip() == "Enforcing" else ""
 
 
-def run_container(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict] = None, read_only: bool = False, extra: Iterable[str] = ()) -> None:
+def run_container(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict] = None, read_only: bool = False, extra: Iterable[str] = (),
+                  container_port: int = 8000, user: Optional[List[str]] = None) -> None:
     """The command of the guide: published on 127.0.0.1 of this computer only, detached, named, removed when stopped.
     read_only: the file system of the image is read-only and only /tmp is writable (what Apptainer does with a .sif file), so that anything the app writes outside a mounted folder fails."""
-    command = [engine, "run", "-d", "--rm", "--name", NAME, "-p", f"127.0.0.1:{port}:8000", *user_options(engine)]
+    command = [engine, "run", "-d", "--rm", "--name", NAME, "-p", f"127.0.0.1:{port}:{container_port}", *(user_options(engine) if user is None else user)]
     if read_only:
         command += ["--read-only", "--tmpfs", "/tmp"]
     for key, value in (env or {}).items():
@@ -165,7 +172,17 @@ def open_group(page) -> None:
         raise SmokeError("An output of the page shows an error: " + page.locator(".shiny-output-error").first.inner_text()[:300])
 
 
-def first_session_flow(url: str, audit: bool, screenshot: Path, export: bool = False) -> None:
+def check_docs_links(page) -> None:
+    """D-1097: the link to the documentation inside the app is relative (it works behind a proxy) and the online documentation is linked too."""
+    bundled = page.locator("a[title^='Full documentation']").first
+    if bundled.get_attribute("href") != "docs/index.html":
+        raise SmokeError(f"The documentation link of the page is {bundled.get_attribute('href')!r}, not the relative docs/index.html.")
+    online = page.locator("a[title^='Documentation online']").first
+    if not (online.get_attribute("href") or "").startswith("https://evezeyl.github.io/SPARMVET_VIZ"):
+        raise SmokeError(f"The link to the online documentation is {online.get_attribute('href')!r}.")
+
+
+def first_session_flow(url: str, audit: bool, screenshot: Path, export: bool = False, formats: Iterable[str] = ("html", "pdf", "docx"), collected: Optional[list] = None) -> None:
     """A first visit (in a browser that may talk to this computer only): the demo recipe on its example data ("Continue"), the plot of the recipe that has an `identity` column, the Gallery and,
     with `audit`, one audit step with its reason; with `export`, the export and its rendered report.html (D-1082)."""
     from playwright.sync_api import sync_playwright
@@ -177,6 +194,7 @@ def first_session_flow(url: str, audit: bool, screenshot: Path, export: bool = F
             page.wait_for_selector("#example_data_continue", timeout=240_000)
             page.locator("#example_data_continue").click()
             open_group(page)
+            check_docs_links(page)
             page.screenshot(path=str(screenshot))
             page.locator("a.nav-link:has-text('GALLERY'), a.nav-link:has-text('Gallery'), [data-value*='allery']").first.click()
             idle(page, 60_000)
@@ -185,7 +203,7 @@ def first_session_flow(url: str, audit: bool, screenshot: Path, export: bool = F
             if audit:
                 add_audit_step(page)
             if export:
-                export_and_check_report(page)
+                export_and_check_report(page, formats, collected)
             check_nothing_external(page)
         finally:
             browser.close()
@@ -272,22 +290,25 @@ def check_banner(text: str, *needles: str) -> None:
         raise SmokeError(f"The start text of the container lacks {missing}:\n{tail(text, 20)}")
 
 
-def check_not_root(engine: str) -> None:
+def check_not_root(engine: str, uid: Optional[str] = None) -> None:
     out = subprocess.run([engine, "exec", NAME, "sh", "-c", "id -u"], capture_output=True, text=True).stdout.strip()
     if out in ("", "0"):
         raise SmokeError(f"The container runs as user id '{out}' (root or unknown); it must not run as root.")
+    if uid is not None and out != uid:
+        raise SmokeError(f"The container was asked to run as user id {uid} and runs as {out}.")
 
 
-def one_run(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict], label: str, timeout: float, read_only: bool = False, extra: Iterable[str] = ()) -> str:
-    """Start, wait for the page and /docs, check the user; return the url. The caller stops the container."""
-    run_container(engine, image, port, mounts, env, read_only, extra)
+def one_run(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict], label: str, timeout: float, read_only: bool = False, extra: Iterable[str] = (),
+            container_port: int = 8000, user: Optional[List[str]] = None, uid: Optional[str] = None) -> str:
+    """Start, wait for the page and /docs, check the user (`uid`: the user id the container must run as); return the url. The caller stops the container."""
+    run_container(engine, image, port, mounts, env, read_only, extra, container_port, user)
     url = f"http://127.0.0.1:{port}"
     wait_for_page(engine, url + "/", timeout)
     print(f"[{label}] page answers at {url}/")
     if get(url + "/docs/index.html") != 200:
         raise SmokeError("The documentation link target /docs/index.html does not answer 200.")
     print(f"[{label}] documentation answers at /docs/index.html")
-    check_not_root(engine)
+    check_not_root(engine, uid)
     return url
 
 
@@ -298,7 +319,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--engine", choices=("podman", "docker"), default=None, help="default: podman if found, else docker")
     parser.add_argument("--port", type=int, default=8765, help="the host port to publish on 127.0.0.1 (default: %(default)s)")
     parser.add_argument("--timeout", type=float, default=300, help="seconds to wait for the page (default: %(default)s)")
-    parser.add_argument("--runs", default=None, help="which runs to make, for example 3,4 after a fix (run 2 needs run 1's session); default: 1,2,3,4 (1,2,3 with --read-only)")
+    parser.add_argument("--runs", default=None, help="which runs to make, for example 3,4 after a fix (run 2 needs run 1's session); default: 1,2,3,4,5,6,7 (1,2,3,5,6,7 with --read-only; 6 is podman only)")
     parser.add_argument("--read-only", action="store_true", help="run the image with a read-only file system and only /tmp writable (approximates Apptainer); run 4 (nothing mounted) is then not a default run, because the image cannot hold files")
     parser.add_argument("--skip-isolation", action="store_true", help="do not make the isolation run with the hostile configuration (only for a quick repeat of one run)")
     parser.add_argument("--no-browser-check", action="store_true", help="only request the page, the documentation and the files; do not open the recipe")
@@ -360,7 +381,7 @@ def run_2_again(c: Setup) -> None:
 def run_3_settings(c: Setup) -> None:
     custom = c.settings / "sparmvet_settings.yaml"
     custom.write_text("deployment_type: filesystem\ndefault_app_features: release\nlisted_data_analysis_recipes:\n  - 1_test_data_ST22_dummy\n  - figshare_integration\nlocations:\n"
-                      "  user_data: /sparmvet/other_data/\n  data_analysis_recipes: /sparmvet/other_recipes/\n  raw_data: example_data/\n  gallery: assets/gallery_data/\n", encoding="utf-8")
+                      "  user_data: /sparmvet/other_data/\n  data_analysis_recipes: /sparmvet/other_recipes/\n  gallery: assets/gallery_data/\n", encoding="utf-8")
     moved = [f"{custom}:/sparmvet/settings/sparmvet_settings.yaml:ro" + (",Z" if c.label else ""), f"{c.other_data}:/sparmvet/other_data{c.label}", f"{c.other_recipes}:/sparmvet/other_recipes{c.label}"]
     url = c.start(moved, "3 settings")
     check_banner(c.output(), "your file, mounted at /sparmvet/settings/sparmvet_settings.yaml", "/sparmvet/other_data   (kept outside", "/sparmvet/other_recipes   (kept outside")
@@ -383,7 +404,118 @@ def run_4_nothing_mounted(c: Setup) -> None:
     stop_container(c.engine)
 
 
-RUNS = {"1": run_1_mounted, "2": run_2_again, "3": run_3_settings, "4": run_4_nothing_mounted}
+ARBITRARY_UID = "12345"
+VAR_PORT = 9000
+
+
+def make_world_writable(folder: Path) -> None:
+    """A folder of the host that a user id of the engine's choosing can write in (the id 12345 owns nothing of the host): `chmod a+rwx`, the way a person gives such a user a folder."""
+    for item in [folder, *folder.rglob("*")]:
+        try:
+            item.chmod(0o777 if item.is_dir() else 0o666)
+        except OSError:
+            pass
+
+
+def release_ownership(engine: str, *folders: Path) -> None:
+    """Files that a container user other than ours made in a folder of the host belong to a sub-id with rootless podman: give them back to us (podman unshare), so that the folder can be removed."""
+    if engine == "podman":
+        for folder in folders:
+            subprocess.run(["podman", "unshare", "chown", "-R", "0:0", str(folder)], capture_output=True)
+
+
+def check_origin_lines(text: str, user_data: str, recipes: str, gallery: Optional[str], port: str, host: str, host_from: str) -> None:
+    """The start text says where each value came from (D-1096)."""
+    needed = [f"{user_data}   (from the environment variable SPARMVET_USER_DATA)", f"{recipes}   (from the environment variable SPARMVET_RECIPES_DIR)",
+              f"{port}   (from the environment variable SPARMVET_PORT)", f"{host}   (from the {host_from})", "Where each value came from"]
+    if gallery:
+        needed.append(f"{gallery}   (from the environment variable SPARMVET_GALLERY_DIR)")
+    check_banner(text, *needed)
+
+
+def check_export_copy(app_folder: Path, downloaded: List[bytes]) -> None:
+    """D-1095, D-1100: the export that the browser got is also in <user data>/SPARMVET-VIZ_APP/exports on the host, with the same bytes."""
+    import io
+    import zipfile
+    copies = sorted((app_folder / APP / "exports").glob("*.zip"))
+    if not copies:
+        raise SmokeError(f"No copy of the export was written in {app_folder / APP / 'exports'} (the mounted user data folder on this computer).")
+    if list((app_folder / APP / "exports").glob(".*.tmp")):
+        raise SmokeError("A half-written file is left in the exports folder.")
+    contents = [copy.read_bytes() for copy in copies]
+    for data in downloaded:
+        if data not in contents:
+            raise SmokeError(f"The export the browser got ({len(data)} bytes) is not among the copies in the exports folder: {[len(c) for c in contents]}.")
+    for data in contents:
+        names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+        if not any(n.endswith("report.html") for n in names):
+            raise SmokeError("A copy in the exports folder holds no report.html.")
+
+
+def run_variables(c: "Setup", label: str, user: Optional[List[str]], uid: Optional[str], read_only: bool, tag: str, container_port: int, gallery_ro: bool) -> None:
+    """Runs 5 and 6: every folder, the host and the port set by variables, a user id the image does not know, the export copied in the exports folder."""
+    data, recipes, gallery = c.work / f"var_data_{tag}", c.work / f"var_recipes_{tag}", c.work / "var_gallery"
+    for folder in (data, recipes):
+        folder.mkdir(parents=True)
+    if not gallery.exists():
+        shutil.copytree(ROOT / "assets" / "gallery_data", gallery)
+    for folder in (data, recipes, gallery):
+        make_world_writable(folder)
+    z = c.label
+    mounts = [f"{data}:/data/user{z}", f"{recipes}:/data/recipes{z}", f"{gallery}:/data/gallery:ro" + (",Z" if z else "")]
+    env = {"SPARMVET_USER_DATA": "/data/user", "SPARMVET_RECIPES_DIR": "/data/recipes", "SPARMVET_GALLERY_DIR": "/data/gallery", "SPARMVET_HOST": "0.0.0.0", "SPARMVET_PORT": str(container_port)}
+    try:
+        url = one_run(c.engine, c.image, c.port, mounts, env, label, c.timeout, read_only, user=user, uid=uid, container_port=container_port)
+        text = c.output()
+        check_origin_lines(text, "/data/user", "/data/recipes", "/data/gallery", str(container_port), "0.0.0.0", "environment variable SPARMVET_HOST")
+        print(f"[{label}] the start text names the origin of every value")
+        if not (recipes / f"{RECIPE}.yaml").is_file():
+            raise SmokeError(f"The recipes folder of the variable {recipes} was not filled with the demo recipes.")
+        if not c.browser:
+            return
+        downloaded: List[bytes] = []
+        first_session_flow(url, False, c.work / f"smoke_{tag}.png", export=True, formats=("html",), collected=downloaded)
+        print(f"[{label}] the demo opened (Gallery read-only, user id {uid or 'of the host'}), the export has a rendered report.html")
+        check_export_copy(data, downloaded)
+        print(f"[{label}] the export is in the exports folder on the host with the same bytes; the session is on the host: {check_files(data, False)}")
+    finally:
+        stop_container(c.engine)
+        release_ownership(c.engine, data, recipes)
+
+
+def run_5_variables(c: Setup) -> None:
+    run_variables(c, "5 variables", ["--user", f"{ARBITRARY_UID}:{ARBITRARY_UID}"], ARBITRARY_UID, True, "5", VAR_PORT, True)
+
+
+def run_6_keep_id(c: Setup) -> None:
+    if c.engine != "podman":
+        print("[6 keep-id] skipped: only podman has --userns=keep-id")
+        return
+    run_variables(c, "6 keep-id", ["--userns=keep-id"], str(os.getuid()), False, "6", VAR_PORT + 1, True)
+
+
+def run_7_refusals(c: Setup) -> None:
+    """The start stops with one plain sentence and the exit code 2 (the container is started in the foreground and ends)."""
+    ro_recipes = c.work / "ro_recipes"
+    ro_recipes.mkdir()
+    cases = [("a bad port", ["-e", "SPARMVET_PORT=eighty"], "not a number"),
+             ("a Gallery folder that does not exist", ["-e", "SPARMVET_GALLERY_DIR=/no/such/gallery"], "the Gallery examples"),
+             ("a recipes folder mounted read-only", ["-e", "SPARMVET_RECIPES_DIR=/data/recipes", "-v", f"{ro_recipes}:/data/recipes:ro" + (",Z" if c.label else "")], "must be writable"),
+             ("a settings file that still names raw_data", None, "raw_data")]
+    for what, options, needle in cases:
+        extra = options
+        if options is None:
+            old = c.work / "old_settings.yaml"
+            old.write_text("deployment_type: filesystem\ndefault_app_features: release\nlocations:\n  user_data: /sparmvet/my_data/\n  data_analysis_recipes: /sparmvet/recipes/\n  raw_data: example_data/\n  gallery: assets/gallery_data/\n", encoding="utf-8")
+            extra = ["-e", "SPARMVET_DEPLOYMENT=/sparmvet/old.yaml", "-v", f"{old}:/sparmvet/old.yaml:ro" + (",Z" if c.label else "")]
+        done = subprocess.run([c.engine, "run", "--rm", *user_options(c.engine), *extra, c.image], capture_output=True, text=True, timeout=300)
+        output = done.stdout + done.stderr
+        if done.returncode != 2 or needle not in output:
+            raise SmokeError(f"{what}: expected exit code 2 and a sentence with '{needle}', got {done.returncode}:\n{tail(output, 8)}")
+        print(f"[7 refusals] {what}: stopped with a plain sentence")
+
+
+RUNS = {"1": run_1_mounted, "2": run_2_again, "3": run_3_settings, "4": run_4_nothing_mounted, "5": run_5_variables, "6": run_6_keep_id, "7": run_7_refusals}
 
 
 def check_licence_files_in_image(engine: str, image: str) -> None:
@@ -413,10 +545,10 @@ def run(args: argparse.Namespace) -> None:
     check_licence_files_in_image(c.engine, args.image)
     if not args.skip_isolation:
         isolation_run(c, c.decoys)
-    wanted = [part.strip() for part in (args.runs or ("1,2,3" if args.read_only else "1,2,3,4")).split(",")]
+    wanted = [part.strip() for part in (args.runs or ("1,2,3,5,6,7" if args.read_only else "1,2,3,4,5,6,7")).split(",")]
     unknown = [w for w in wanted if w not in RUNS]
     if unknown:
-        raise SmokeError(f"--runs names {unknown}; the runs are 1, 2, 3, 4.")
+        raise SmokeError(f"--runs names {unknown}; the runs are 1 to 7.")
     subprocess.run([c.engine, "rm", "-f", NAME], capture_output=True)
     try:
         for number in wanted:

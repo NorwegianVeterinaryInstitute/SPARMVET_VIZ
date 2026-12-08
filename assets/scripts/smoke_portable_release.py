@@ -347,11 +347,11 @@ def pdf_picture_problems(pdf: bytes, tolerance: float = 1.01) -> List[str]:
     return found
 
 
-def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx")) -> int:
+def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx"), collected: Optional[list] = None) -> int:
     """Export from the open app (the Export panel, default settings, once for each report format) and check that the bundle holds the report RENDERED, by the Quarto and the LaTeX of the
     release (D-1082, D-1091, D-1106): report.html, then report.pdf and report.docx (real files, not the source report.qmd and no report_RENDER_FAILED.txt), both with the Data Lineage diagram
     that Quarto draws with the browser of the release: the report.qmd of the bundle must hold its mermaid block, and the Word file must hold one picture for each figure of the report PLUS the diagram.
-    Returns the size of report.html."""
+    Returns the size of report.html. `collected`, when given, receives the bytes of each downloaded bundle (the smoke test of the image compares them with the copy written on the server)."""
     if not page.locator("#export_bundle_download").is_visible():
         page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()      # the panel is titled "Export / Import"
         page.wait_for_selector("#export_bundle_download", state="visible", timeout=60_000)
@@ -362,7 +362,10 @@ def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx
         page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
         with page.expect_download(timeout=900_000) as info:
             page.locator("#export_bundle_download").click()
-        bundle = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
+        downloaded = Path(info.value.path()).read_bytes()
+        if collected is not None:
+            collected.append(downloaded)
+        bundle = zipfile.ZipFile(io.BytesIO(downloaded))
         names = bundle.namelist()
         refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]
         if refused:

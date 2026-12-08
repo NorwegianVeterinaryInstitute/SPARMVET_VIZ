@@ -11,7 +11,7 @@ Seven runs of the same image (a fresh folder under --work holds the host side of
   5  variables        (CONTAINER-PATHS-1) user data and recipes mounted at other places and named by SPARMVET_USER_DATA and SPARMVET_RECIPES_DIR, the Gallery mounted READ-ONLY and named by
                        SPARMVET_GALLERY_DIR, SPARMVET_HOST and SPARMVET_PORT=9000 (published as 9000), a user id that is not the image's (`--user 12345:12345`), a READ-ONLY image with a tmpfs /tmp:
                        the start text names the origin of every value, the app opens, an export is downloaded AND written in the exports folder on the host with the same bytes
-  6  keep-id          podman only (docker has no such option): `--userns=keep-id`, the user of the host as an id the image does not know; the same folders by variables; the same export check
+  6  keep-id          podman only (docker has no such option): `--userns=keep-id --user <your id>`, the user of the host as an id the image does not know (without --user the image's own user 10001 is kept); the same folders by variables; the same export check
   7  refusals         no app is started: a bad port, a recipes folder mounted read-only and a Gallery folder that does not exist each stop the start with one plain sentence (exit code 2)
 Before the runs the image is started with a HOSTILE configuration (decoy polars, matplotlib and plotnine in a PYTHONPATH given with -e and in the user site-packages of its home,
 both mounted) and `--isolation-report` must show that every import-path entry and library is inside the image and the versions are those of uv.lock (D-1081, D-1083); in run 1 the
@@ -491,7 +491,7 @@ def run_6_keep_id(c: Setup) -> None:
     if c.engine != "podman":
         print("[6 keep-id] skipped: only podman has --userns=keep-id")
         return
-    run_variables(c, "6 keep-id", ["--userns=keep-id"], str(os.getuid()), False, "6", VAR_PORT + 1, True)
+    run_variables(c, "6 keep-id", ["--userns=keep-id", "--user", f"{os.getuid()}:{os.getgid()}"], str(os.getuid()), False, "6", VAR_PORT + 1, True)
 
 
 def run_7_refusals(c: Setup) -> None:

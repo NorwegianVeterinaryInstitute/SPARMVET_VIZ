@@ -244,7 +244,7 @@ def _boot(path: Path):
     boot.deployment_config = {}
     boot._all_data_analysis_recipes = {DEMO: str(path)}
     boot.available_data_analysis_recipes = {DEMO: str(path)}
-    boot.get_location = lambda key: RAW if key == "raw_data" else path.parent
+    boot.get_location = lambda key: path.parent
     boot.get_imports_dir = lambda: None
     return boot
 

@@ -37,10 +37,6 @@ default_app_features: pipeline-static
 project_root: "/connect/content/PLACEHOLDER_APP_GUID"
 
 locations:
-  # Location 1 — Raw input files (populated by your pipeline, not by the app).
-  # The pipeline writes TSV/CSV here; the app reads it at T1 materialisation.
-  raw_data: "inputs/"
-
   # Location 2 — Pipeline YAML data analysis recipes.
   # Contains master.yaml and its !include fragments.
   data_analysis_recipes: "data_analysis_recipes/"

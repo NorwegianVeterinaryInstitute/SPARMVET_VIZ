@@ -20,6 +20,5 @@ listed_data_analysis_recipes:
 locations:
   user_data: "/sparmvet/my_data/"
   data_analysis_recipes: "/sparmvet/recipes/"
-  # Fixed parts of this release: leave them as they are.
-  raw_data: "example_data/"
+  # The Gallery examples that ship with this release: leave this line as it is (the variable SPARMVET_GALLERY_DIR points the app at other examples).
   gallery: "assets/gallery_data/"

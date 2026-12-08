@@ -88,7 +88,7 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
         (recipes / f"{OTHER}.yaml").write_text(other)
         (recipes / f"{OTHER}.data.yaml").write_text(listing.replace(f"recipe_id: {SOURCE}\n", f"recipe_id: {OTHER}\n", 1))
     FRAGMENT = recipes / STAGE / "wrangling" / "MLST_wrangling.yaml"
-    locations = {"raw_data": str(data), "data_analysis_recipes": str(recipes),
+    locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):
         Path(locations[key]).mkdir()

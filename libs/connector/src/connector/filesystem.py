@@ -20,7 +20,7 @@ from .base import BaseConnector
 
 # Paths that must exist on disk before the app can start.
 # user_data is written by the app at runtime: the app builds its own folder in it at start (app/modules/app_root.py).
-_REQUIRED_TO_EXIST = ("raw_data", "data_analysis_recipes", "gallery")
+_REQUIRED_TO_EXIST = ("data_analysis_recipes", "gallery")
 _REF = "ADR-048 — deployment 'locations:' block"
 
 

@@ -16,7 +16,6 @@ default_app_features: "demo-vetinst"
 default_data_analysis_recipe: "figshare_integration"
 
 locations:
-  raw_data: "testing/data/"
   data_analysis_recipes: "testing/recipes/"
   user_data: "USER_DIRECTORY/"
   gallery: "assets/gallery_data/"

@@ -40,8 +40,13 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
     HOME=/tmp/sparmvet-home \
+    XDG_CACHE_HOME=/tmp/sparmvet-home/.cache \
+    XDG_CONFIG_HOME=/tmp/sparmvet-home/.config \
+    XDG_DATA_HOME=/tmp/sparmvet-home/.local/share \
     MPLCONFIGDIR=/tmp/sparmvet-home/matplotlib
 
+# Any user id (D-1099: OpenShift, Galaxy, `--user`, `--userns keep-id`): the home folder, the cache, config and data folders of the programs (Quarto, Deno, the headless browser, the plot library) are all
+# below /tmp/sparmvet-home, which allows everyone below; the start makes the folders that are missing (release/container_start.py, ensure_runtime_folders), also on a tmpfs /tmp of a read-only image.
 # The system libraries of the headless browser that draws the diagram of the PDF and Word reports (D-1106: chromium/, Google's chrome-headless-shell; it links these Debian
 # libraries and reads fonts through fontconfig, so a font is needed for the text of the diagram: fonts-liberation, SIL OFL licence). They are Debian packages from the base image's own
 # repository, installed at build time (needs the internet then, like pip); nothing is installed when the container runs. The licence of each is /usr/share/doc/<package>/copyright.

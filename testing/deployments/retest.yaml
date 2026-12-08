@@ -8,9 +8,6 @@ deployment_type: filesystem
 default_app_features: "developer"
 
 locations:
-  # Location 1: Raw ingestion data
-  raw_data: "testing/data/"
-  
   # Location 2: Pipeline Data Analysis Recipe definitions
   data_analysis_recipes: "testing/recipes/retest/"
   

@@ -36,8 +36,6 @@ RECIPES_ROOT = ROOT / "testing" / "recipes"
 DEPLOYMENTS = (ROOT / "config" / "deployment", ROOT / "testing" / "deployments")
 GALLERY = ROOT / "assets" / "gallery_data"
 GALLERY_RECIPE = "data_analysis_recipe.yaml"
-# The raw data folder of the development deployment: the folder the data check reads for recipes no deployment names.
-DEFAULT_RAW = ROOT / yaml.safe_load((ROOT / "testing" / "deployments" / "local.yaml").read_text())["locations"]["raw_data"]
 
 CHECKS = ("not_empty", "recipe_check", "validate", "data_check")
 

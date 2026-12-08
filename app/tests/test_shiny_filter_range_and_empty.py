@@ -49,7 +49,7 @@ def range_app():
     (recipes / "rng.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
     # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
     (recipes / "rng.data.yaml").write_text(example_data_text("rng", {"t": "./tmpAI/browser_range_empty/t.tsv"}), encoding="utf-8")
-    locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
+    locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     Path(locations["user_data"]).mkdir(exist_ok=True)
     deployment = WORK / "deployment.yaml"

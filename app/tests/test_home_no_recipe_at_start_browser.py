@@ -45,7 +45,7 @@ def _deployment(tmp_path: Path, recipes_dir: str, **extra) -> tuple[Path, Path]:
     body = {
         "deployment_type": "filesystem",
         "default_app_features": "qa",
-        "locations": {"raw_data": "testing/data/", "data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
+        "locations": {"data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
         **extra,
     }
     path = tmp_path / "dep.yaml"

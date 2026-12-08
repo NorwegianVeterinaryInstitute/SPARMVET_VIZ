@@ -204,3 +204,17 @@ def test_a_short_user_data_folder_lets_a_deep_release_folder_start_as_far_as_the
 
 def test_the_longest_folder_numbers_the_guide_gives_are_computed_not_typed():
     assert path_length.longest_allowed_folder(path_length.USER_DATA_RELATIVE_BUDGET) == 259 - 1 - path_length.USER_DATA_RELATIVE_BUDGET
+
+
+def test_the_folder_lengths_of_the_guide_are_computed_from_the_budgets():
+    """The guide says how long the folder you choose may be; the numbers come from the two budgets, the folder Explorer makes from the zip name and the top folder of the zip."""
+    profile = tomllib.loads((ROOT / "release" / "profile.toml").read_text(encoding="utf-8"))
+    zip_name = f"{profile['release']['name']}-0.1.0-12345678-windows"          # the zip's name as built: <name>-<version>-<commit>-<system>
+    top = profile["release"]["folder"]
+    explorer_and_top = 1 + len(zip_name) + 1 + len(top)                          # \<zip name>\<top folder>
+    with_my_data = path_length.longest_allowed_folder(path_length.USER_DATA_RELATIVE_BUDGET) - len("\\my_data") - explorer_and_top
+    short_user_data = path_length.longest_allowed_folder(path_length.APP_FOLDER_RELATIVE_BUDGET) - explorer_and_top
+    guide = (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8")
+    assert f"**{with_my_data} characters**" in guide, with_my_data
+    assert f"may then have {short_user_data} characters" in guide, short_user_data
+    assert with_my_data <= short_user_data

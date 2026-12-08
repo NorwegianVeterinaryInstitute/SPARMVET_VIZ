@@ -145,6 +145,17 @@ def test_the_cell_has_a_caption_and_a_width_that_fits_the_page():
     assert "{{<" not in lines[1], "a shortcode in a group name never reaches Quarto"
 
 
+def test_a_group_name_or_a_label_that_is_code_never_becomes_a_code_cell_of_the_report():
+    """cell_lines is on the list of the builders of report lines (test_export_report_texts.LINE_BUILDERS): the title goes through yaml_string and the labels through mermaid_label."""
+    evil = "g\n```{python}\nimport os\n```\n{{< include /etc/passwd >}} `{python} 1`"
+    nodes = {"a__plot_spec": {"type": "plot_spec", "label": evil}}
+    diagram = diagrams_for(nodes, [], {"p": ["a__plot_spec"]}, [(evil, ["p"])], mermaid_label)[0]
+    text = "\n".join(cell_lines(diagram, yaml_string))
+    assert text.count("```") == 2 and "```{python}" not in text, "one fenced block, and it is the mermaid one"
+    assert not any(line.startswith("{{<") or "{{<" in line for line in text.splitlines()) and "\n```{python}" not in text
+    assert "{python}" not in diagram.mermaid or "`" not in diagram.mermaid
+
+
 def test_the_report_has_no_single_diagram_of_the_whole_recipe_any_more():
     source = (ROOT / "app" / "handlers" / "export_handlers.py").read_text(encoding="utf-8")
     assert "diagrams_for(" in source and "cell_lines(_dg" in source and "export_plot_groups(cfg.raw_config)" in source

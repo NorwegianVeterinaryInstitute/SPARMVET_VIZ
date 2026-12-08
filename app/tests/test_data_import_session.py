@@ -29,6 +29,7 @@ from shiny import reactive, render, ui
 import app.handlers.data_import_handlers as handlers
 from app.modules import data_import_session as dis
 from app.modules import session_data  # noqa: F401 - the module of the copies (W4a)
+from app.modules.session_data import SHORT_HASH_LENGTH
 from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, check_candidates
@@ -312,7 +313,7 @@ def test_cancel_keeps_nothing_and_the_files_stay_chosen_for_another_try(world, m
     assert world.stored() == [] and _tree(world.manager.root) == sessions and world.orch.session_files("tiny") == {}
     panel.values["data_import_assign_0"] = "U"                    # the user changed the assignment before pressing yes: only the click's assignment is kept
     panel.yes()
-    assert any(p.name.startswith(hashlib.sha256(T_OTHER.encode()).hexdigest()) for p in world.stored())      # the asked files, as asked (T)
+    assert any(p.name.startswith(hashlib.sha256(T_OTHER.encode()).hexdigest()[:SHORT_HASH_LENGTH]) for p in world.stored())      # the asked files, as asked (T)
     assert set(world.orch.session_files("tiny")) == {"T"}
 
 

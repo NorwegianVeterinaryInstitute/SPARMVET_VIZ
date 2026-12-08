@@ -321,8 +321,8 @@ class Run:
         start = time.time()
         code, out = self.box.sh("curl -LsSf https://astral.sh/uv/install.sh | sh 2>&1 | tail -5; ls ~/.local/bin", 900)
         self.step("uv installs as the ordinary user (curl | sh, no root)", code == 0 and "uv" in out, f"{time.time() - start:.0f} s; {out.strip()[-300:]}")
-        code, out = self.box.sh(f"mkdir -p '{folder}' && cd '{folder}' && unzip -q /in/{self.args.source_zip.name} && ls sparmvet | head -20", 300)
-        self.step("unzip the small source zip", code == 0 and "start-uv.sh" in out, out.strip()[-300:])
+        code, out = self.box.sh(f"mkdir -p '{folder}' && cd '{folder}' && unzip -q /in/{self.args.source_zip.name} && ls sparmvet", 300)
+        self.step("unzip the small source zip", code == 0 and "start-uv.sh" in out, out.strip().replace(chr(10), ' ')[:300])
         # the PATH of a new shell: the installer writes ~/.profile; `bash -lc` reads it, so uv is found as after "close the window"
         start = time.time()
         port, text = start_app(self.box, f"{folder}/sparmvet", start="./start-uv.sh", log="app_uv.log")

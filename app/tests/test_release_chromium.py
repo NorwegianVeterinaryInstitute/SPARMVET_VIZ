@@ -215,12 +215,14 @@ def test_library_problems_reads_ldd_and_is_silent_when_nothing_is_missing():
     assert chromium.library_problems(Path("x"), run=lambda *a, **k: Fine()) == []
 
 
-def test_launch_starts_the_browser_preparation_and_has_the_fetch_option():
+def test_launch_starts_the_browser_preparation_and_has_the_fetch_option(tmp_path):
     assert launch.parse_args(["--fetch-chromium"]).fetch_chromium is True and launch.parse_args([]).fetch_chromium is False
     source = (ROOT / "release" / "launch.py").read_text(encoding="utf-8")
     assert "chromium_install.prepare(HERE, fetch=args.fetch_chromium)" in source and "chromium_warning" in source
     for script in ("start-uv.sh", "start-uv.bat"):
         assert "--fetch-chromium" in (ROOT / "release" / script).read_text(encoding="utf-8")
+    assert "--fetch-chromium" in smoke.start_command(tmp_path, 8000), "the smoke test of the uv way starts the way start-uv does: without the option the browser would never be fetched"
+
 
 
 def test_the_isolation_report_names_the_browser_variables():

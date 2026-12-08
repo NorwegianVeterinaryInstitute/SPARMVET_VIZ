@@ -69,7 +69,7 @@ def start_command(release: Path, port: int, extra: Iterable[str] = ()) -> list:
         # start.bat ends with `pause`, so the smoke test runs what it runs: the release's Python on launch.py. -I: no user site-packages, no PYTHONPATH of the computer
         exe = release / "python" / ("python.exe" if windows else "bin/python3")
         return [str(exe), "-I", "-X", "utf8", str(release / "launch.py"), *flags]
-    return ["uv", "run", "--frozen", "--no-dev", "python", "-I", "-X", "utf8", "launch.py", "--fetch-quarto", "--fetch-tinytex", *flags]
+    return ["uv", "run", "--frozen", "--no-dev", "python", "-I", "-X", "utf8", "launch.py", "--fetch-quarto", "--fetch-tinytex", "--fetch-chromium", *flags]
 
 
 # ---- isolation (D-1081): a hostile computer, and what the report of the release must show -----------------------------------------------------------------------

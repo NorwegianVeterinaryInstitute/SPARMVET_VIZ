@@ -188,18 +188,165 @@ def write_texlive(dest: Path, tinytex_dir: Path, packages: Dict[str, dict], extr
         elif name in ("LICENSE.TL", "LICENSE.CTAN"):
             raise ThirdPartyError(f"The TinyTeX folder {tinytex_dir} holds no {name}: the licence summary of TeX Live is missing, so the build stops.")
     added = {item["name"]: item for item in extras}
+    seen_classes = check_tex_licences({name: ({**info, "license": added[name]["license"]} if name in added else info) for name, info in packages.items()})
+    counts = shipped_file_counts(tinytex_dir)
     rows = []
     for name in sorted(packages):
         info = packages[name]
         licence = added[name]["license"] if name in added else (info.get("license") or "see LICENSE.TL (TeX Live infrastructure)")
-        rows.append((name, info.get("revision", ""), licence, "added to the TinyTeX archive (CTAN)" if name in added else "TinyTeX archive"))
+        here, listed = counts.get(name, (0, 0))
+        files = "meta package, no files" if listed == 0 else (f"{here} of {listed} files shipped" + ("" if here else ": NOT shipped (taken out of the archive)"))
+        rows.append((name, info.get("revision", ""), licence, ("added to the TinyTeX archive (CTAN)" if name in added else "TinyTeX archive") + "; " + files))
     lines = ["TeX packages of the LaTeX of this release (TinyTeX, TeX Live 2026), made by the build from tinytex/tlpkg/texlive.tlpdb.",
              "Licence = the licence field of the TeX Live catalogue (lppl1.3c = LaTeX Project Public License 1.3c, and so on; texts: texts/ and CTAN, https://ctan.org/pkg/<package>).",
              "The programs (bin/) are unmodified TeX Live binaries; the licence summary of TeX Live is LICENSE.TL in this folder.", "",
              f"{'package':28} {'revision':>9}  {'licence':40} source"]
     lines += [f"{n:28} {r:>9}  {lic:40} {src}" for n, r, lic, src in rows]
     (folder / "texlive-packages.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return copied + ["texlive-packages.txt"]
+    by_class: Dict[str, List[str]] = {}
+    for name in sorted(packages):
+        info = packages[name]
+        field = added[name]["license"] if name in added else info.get("license", "")
+        for word in tex_licence_classes(field) or ["(none in the catalogue: TeX Live infrastructure and programs, see LICENSE.TL)"]:
+            by_class.setdefault(word, []).append(name)
+    summary = ["Licences of the TeX packages of this release, by the catalogue licence name (tlpkg/texlive.tlpdb, `catalogue-license`), checked by the build:",
+               "a name this build has not read stops the build. The text column names the file in ../texts/ ; `-` means the licence is stated in the package's own files (CTAN, texmf-dist).", ""]
+    for word in sorted(by_class):
+        label, text = TEX_LICENCE_CLASSES.get(word, ("", ""))
+        summary.append(f"{word}: {label}; text: {text or '-'}")
+        summary.append("    " + ", ".join(by_class[word]))
+    summary += ["", "The programs of a package are in its sibling `<name>.<system>` (for example luatex.x86_64-linux), which the database does not give a licence of its own: it is the licence of the package above.",
+                "A package shown as `meta package, no files` in texlive-packages.txt holds only its siblings' programs or no files at all.",
+                f"{len(seen_classes)} licence names; every one is a free licence in TeX Live's own judgement (LICENSE.TL: all software in TeX Live is freely redistributable)."]
+    (folder / "texlive-licences.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
+    return copied + ["texlive-packages.txt", "texlive-licences.txt"]
+
+
+def chromium_components(text: str) -> List[Tuple[str, List[str]]]:
+    """[(component, licence kinds its text names)] from LICENSE.headless_shell of the browser: the file lists every component of Chromium under a heading (a line between two
+    rows of dashes), followed by its licence text. The kinds are only words the text contains (LGPL, MPL, Apache, MIT, BSD, ...): a mention, not a judgement; the file itself is the authority."""
+    lines = text.split("\n")
+    heads = [i for i in range(1, len(lines) - 1) if re.fullmatch(r"-{10,}", lines[i - 1].strip()) and re.fullmatch(r"-{10,}", lines[i + 1].strip()) and lines[i].strip()]
+    patterns = (("LGPL", r"GNU (?:Lesser|Library) General Public"), ("GPL", r"GNU General Public License"), ("MPL-2.0", r"Mozilla Public License"), ("Apache-2.0", r"Apache License"),
+                ("MIT", r"Permission is hereby granted, free of charge"), ("BSD", r"Redistribution and use in source and binary forms"), ("Unicode", r"UNICODE|Unicode"),
+                ("ISC", r"Permission to use, copy, modify, and/or distribute"), ("OFL", r"SIL OPEN FONT"), ("CC0", r"CC0|Creative Commons"), ("zlib", r"zlib License|zlib/libpng"))
+    found: List[Tuple[str, List[str]]] = []
+    for k, i in enumerate(heads):
+        body = "\n".join(lines[i + 2: heads[k + 1] if k + 1 < len(heads) else len(lines)])
+        found.append((lines[i].strip(), [name for name, pattern in patterns if re.search(pattern, body)]))
+    return found
+
+
+def write_chromium(dest: Path, chromium_dir: Optional[Path], texts_dir: Path, version: str, platforms: Sequence[str]) -> List[str]:
+    """THIRD_PARTY_LICENSES/chromium/: the licence file of the headless browser of each platform of this release (LICENSE.headless_shell: Chromium's own licence and that of every
+    component inside it, as Google publishes it for this exact version), our ARCHIVE.txt when the folder is there, and chromium-components.txt (every component of that file and the licence
+    words its text contains; the copyleft ones listed first). The text kept in release/third_party/texts is the pinned one; a browser folder that holds a different file stops the build
+    (the pin was moved: read what changed, replace the kept text)."""
+    folder = dest / "chromium"
+    folder.mkdir(parents=True, exist_ok=True)
+    written: List[str] = []
+    rows: List[str] = []
+    for platform in platforms:
+        kept = texts_dir / f"chromium-{version}-LICENSE.headless_shell-{platform}.txt"
+        if not kept.is_file():
+            raise ThirdPartyError(f"The licence file of the headless browser {version} for {platform} is not kept in {texts_dir} ({kept.name}); nothing was built.")
+        if chromium_dir is not None and chromium_dir.is_dir():
+            shipped = chromium_dir / "LICENSE.headless_shell"
+            if not shipped.is_file():
+                raise ThirdPartyError(f"The browser folder {chromium_dir} holds no LICENSE.headless_shell, so the build stops.")
+            if shipped.read_bytes().replace(b"\r\n", b"\n") != kept.read_bytes().replace(b"\r\n", b"\n"):
+                raise ThirdPartyError(f"LICENSE.headless_shell of the browser in this build differs from the text kept in {texts_dir} ({kept.name}). Read what changed, replace the kept text and the "
+                                      "chromium entry of release/third_party/components.toml; nothing was built.")
+        target = folder / f"LICENSE.headless_shell.{platform}.txt"
+        shutil.copyfile(kept, target)
+        written.append(target.name)
+        found = chromium_components(kept.read_text(encoding="utf-8", errors="replace"))
+        copyleft = [(n, k) for n, k in found if set(k) & {"LGPL", "GPL", "MPL-2.0"}]
+        rows += [f"{platform}: {len(found)} components named in LICENSE.headless_shell; {len(copyleft)} whose text mentions the GNU licences or the MPL:"]
+        rows += [f"  {n}: {', '.join(k)}" for n, k in sorted(copyleft)] + [""]
+        rows += [f"{platform}: all components:"] + [f"  {n}: {', '.join(k) or 'see its text'}" for n, k in sorted(found, key=lambda item: item[0].lower())] + [""]
+    if chromium_dir is not None and (chromium_dir / "ARCHIVE.txt").is_file():
+        shutil.copyfile(chromium_dir / "ARCHIVE.txt", folder / "ARCHIVE.txt")
+        written.append("ARCHIVE.txt")
+    (folder / "chromium-components.txt").write_text("Components of the headless browser (Chromium) of this release, from its own licence file. A word is listed when the component's text contains it; "
+                                                    "the licence file is the authority.\n\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    return written + ["chromium-components.txt"]
+
+
+# The catalogue licence names of TeX Live (tlpdb `catalogue-license`) and what the release ships for each: the text file in texts/ when there is one, else the package's own notice.
+# A name that is not here stops the build (a new licence class has to be read before it ships). Verified against the tlpdb of TinyTeX 2026.12.04 on 2026-12-08.
+TEX_LICENCE_CLASSES: Dict[str, Tuple[str, str]] = {
+    "lppl1.3c": ("LaTeX Project Public License 1.3c", "LPPL-1.3c.txt"),
+    "lppl1.3": ("LaTeX Project Public License 1.3", "LPPL-1.3c.txt"),
+    "lppl1.2": ("LaTeX Project Public License 1.2", "LPPL-1.2.txt"),
+    "lppl1": ("LaTeX Project Public License 1.0", "LPPL-1.0.txt"),
+    "lppl": ("LaTeX Project Public License (version named in the package)", "LPPL-1.3c.txt"),
+    "gpl": ("GNU General Public License (version 2 or later; the package's own files say which)", "pandoc-3.6.3-COPYING-GPL-2.0.txt"),
+    "gpl2": ("GNU General Public License 2", "pandoc-3.6.3-COPYING-GPL-2.0.txt"),
+    "gpl2+": ("GNU General Public License 2 or later", "pandoc-3.6.3-COPYING-GPL-2.0.txt"),
+    "lgpl2.1": ("GNU Lesser General Public License 2.1", "LGPL-2.1.txt"),
+    "ofl": ("SIL Open Font License 1.1", "OFL-1.1.txt"),
+    "apache2": ("Apache License 2.0", "typst-0.13.0-LICENSE-Apache-2.0.txt"),
+    "gfl": ("GUST Font License", "GUST-FONT-LICENSE.txt"),
+    "mit": ("MIT License", ""),
+    "x11": ("X11 (MIT) License", ""),
+    "knuth": ("Knuth's licence of TeX and its programs (the files may be changed only under another name)", ""),
+    "pd": ("public domain", ""),
+    "other-free": ("another free licence, stated in the package's own files (see CTAN)", ""),
+    "cc-by-sa-4": ("Creative Commons Attribution-ShareAlike 4.0", "CC-BY-SA-4.0.txt"),
+}
+
+
+def tex_licence_classes(licence_field: str) -> List[str]:
+    """The licence names in a catalogue-license field ("ofl apache2 lppl1.3" gives three)."""
+    return [word for word in licence_field.split() if word]
+
+
+def check_tex_licences(packages: Dict[str, dict]) -> List[str]:
+    """Stop the build, in plain words, when a package of the TeX tree has a catalogue licence name that this module has not read (TEX_LICENCE_CLASSES). Returns the names seen."""
+    seen = sorted({word for info in packages.values() for word in tex_licence_classes(info.get("license", ""))})
+    unknown = [word for word in seen if word not in TEX_LICENCE_CLASSES]
+    if unknown:
+        raise ThirdPartyError(f"The TeX tree has packages under licence names that release/third_party.py has not read: {', '.join(unknown)}. Find the packages in texlive-packages.txt "
+                              "(tlpkg/texlive.tlpdb), read their licence, add the name to TEX_LICENCE_CLASSES with its text, and build again.")
+    return seen
+
+
+def shipped_file_counts(tree: Path) -> Dict[str, Tuple[int, int]]:
+    """{package: (files of the package that are in the tree, files the database lists for it)}: read from the `runfiles`, `srcfiles` and `binfiles` of tlpkg/texlive.tlpdb. A package
+    with (0, n>0) is listed in the database but not shipped (the build took its files out); a package with (0, 0) is a meta package. Names with `$TEXMFDIST`-style roots are mapped to the tree;
+    the extra packages (texmf-local) are matched there."""
+    roots = {"RELOC": "texmf-dist", "TEXMFDIST": "texmf-dist", "TEXMFLOCAL": "texmf-local", "TEXMFSYSVAR": "texmf-var", "TEXMFSYSCONFIG": "texmf-config", "TEXMFVAR": "texmf-var"}
+    counts: Dict[str, Tuple[int, int]] = {}
+    text = (tree / "tlpkg" / "texlive.tlpdb").read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+    for block in text.split("\n\n"):
+        name, listed, here, mode = None, 0, 0, None
+        arch = None
+        for line in block.splitlines():
+            if line.startswith("name "):
+                name = line.split(" ", 1)[1].strip()
+            elif re.match(r"^(runfiles|srcfiles|docfiles|binfiles)\b", line):
+                mode = line.split()[0] if line.split()[0] != "docfiles" else None        # the documentation is not shipped: not counted
+                arch = re.search(r"arch=(\S+)", line).group(1) if "arch=" in line else None
+            elif line.startswith(" ") and mode:
+                path = line.strip().split(" ", 1)[0]
+                first, _, rest = path.partition("/")
+                if first.startswith("RELOC") or first in ("texmf-dist", "texmf-dist/"):
+                    first = "RELOC" if first.startswith("RELOC") else first
+                if mode == "binfiles":
+                    relative = f"bin/{arch}/{Path(path).name}" if arch else path
+                    candidates = [tree / relative, tree / f"{relative}.exe"]
+                else:
+                    relative = rest if first in roots else path
+                    base = roots.get(first, "texmf-dist")
+                    candidates = [tree / base / relative, tree / "texmf-local" / relative, tree / path]
+                listed += 1
+                here += 1 if any(c.exists() for c in candidates) else 0
+            else:
+                mode = None if line and not line.startswith(" ") else mode
+        if name:
+            counts[name] = (here, listed)
+    return counts
 
 
 def load_components(path: Path) -> List[dict]:
@@ -224,7 +371,7 @@ def _component_block(component: dict) -> str:
 
 def write_index(dest: Path, intro: str, components: List[dict], flavour: str, platforms: Sequence[str], package_rows: Dict[str, List[Tuple[str, str, str, int]]],
                 runtime_rows: Dict[str, List[str]], quarto_files: Sequence[str], pbs_tag: Optional[str],
-                texlive_files: Sequence[str] = ()) -> Path:
+                texlive_files: Sequence[str] = (), chromium_files: Sequence[str] = ()) -> Path:
     """README.md: the intro, the Python runtime, the packages (one table per platform), and the other components."""
     parts = [intro.rstrip() + "\n"]
     parts.append(f"## This release\n\nFlavour: {flavour}. Platforms: {', '.join(platforms)}.\n")
@@ -269,6 +416,16 @@ def write_index(dest: Path, intro: str, components: List[dict], flavour: str, pl
                      "In `texlive/` here: " + ", ".join(f"`{n}`" for n in texlive_files) + ".\n")
     for component in components:
         if component["kind"] == "tinytex":
+            parts.append(_component_block(component))
+    parts.append("## Headless browser for the diagram of the PDF and Word reports (Chromium)\n")
+    if flavour == "source":
+        parts.append("The uv way fetches the browser at the first start (the official archive pinned in `chromium.toml`, checked by its SHA-256 and by Google's own MD5). "
+                     "The folder `chromium/` then holds `LICENSE.headless_shell` and `ARCHIVE.txt`; the texts here are for the pinned version, one file for each platform.\n")
+    else:
+        parts.append("The release holds the unmodified official browser archive of its platform in `chromium/`. In `chromium/` here: "
+                     + ", ".join(f"`{n}`" for n in chromium_files) + ".\n")
+    for component in components:
+        if component["kind"] == "chromium":
             parts.append(_component_block(component))
     parts.append("## Other components\n")
     for component in components:

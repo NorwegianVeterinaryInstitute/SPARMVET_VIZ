@@ -681,7 +681,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
                     if result == "ok":
                         self.browser_walk("upload", "walk_longpath_max")      # an export, an upload in Data Import (a new session), an export
             else:      # the window of start.bat cannot be read from here: the same program runs with --check, which stops where the start stops
-                text = self.box.run("longpath_check", rf"& '{app}\python\python.exe' -I -X utf8 '{app}\launch.py' --check 2>&1 | Out-String; \"EXIT=$LASTEXITCODE\"", 180)
+                text = self.box.run("longpath_check", rf"& '{app}\python\python.exe' -I -X utf8 '{app}\launch.py' --check 2>&1 | Out-String; 'EXIT=' + $LASTEXITCODE", 180)
                 self.add(f"long path ({label}): the start stops with a plain sentence that says the folder is too deep and where to move it",
                          "too deep for Windows" in text and "C:\\sparmvet" in text and "EXIT=2" in text, text.strip()[-600:])
                 real = self.box.run("longpath_bat", rf"""Remove-Item C:\Users\tester\too_deep.txt -ErrorAction SilentlyContinue

@@ -142,7 +142,7 @@ def stage_files(profile: dict, flavour: str, stage: Path, root: Path = ROOT) -> 
     """Lay out the files of the release (without Python and libraries) in `stage`, as the profile says."""
     written: List[Path] = []
     for lib in profile["release"]["libs"]:
-        written += copy_entry(root / "libs" / lib / "src", stage / "libs" / lib / "src", ["__pycache__", "*.pyc"])
+        written += copy_entry(root / "libs" / lib / "src", stage / "libs" / lib / "src", ["__pycache__", "*.pyc", "*.egg-info", "*.dist-info"])      # an egg-info is the trace of a `pip install -e` on the build machine, never part of the release (it makes the library look installed twice)
     for item in profile.get("copy", []):
         written += copy_entry(root / item["src"], stage / item["dest"], item.get("exclude", []))
     for item in profile.get("file", []):

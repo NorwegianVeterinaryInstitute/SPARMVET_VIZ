@@ -394,3 +394,25 @@ def test_the_writable_check_covers_a_recipes_folder_inside_the_release(tmp_path,
     monkeypatch.chdir(tmp_path)
     assert launch.main(["--settings", str(settings), "--check"]) == 0
     assert asked == ["my_data", "recipes"]
+
+
+def test_the_trace_of_an_editable_install_on_the_build_machine_is_not_shipped(profile, tmp_path):
+    """A `pip install -e` leaves libs/<lib>/src/<lib>.egg-info (git-ignored). Shipped, it made the library look installed twice and failed the isolation check of the image smoke test (2026-12-08)."""
+    fake_root = tmp_path / "root"
+    for lib in profile["release"]["libs"]:
+        (fake_root / "libs" / lib / "src" / lib).mkdir(parents=True)
+        (fake_root / "libs" / lib / "src" / lib / "__init__.py").write_text("")
+    (fake_root / "libs" / "utils" / "src" / "utils.egg-info").mkdir()
+    (fake_root / "libs" / "utils" / "src" / "utils.egg-info" / "PKG-INFO").write_text("x")
+    (fake_root / "libs" / "ingestion" / "src" / "ingestion-0.1.dist-info").mkdir()
+    (fake_root / "libs" / "ingestion" / "src" / "ingestion-0.1.dist-info" / "METADATA").write_text("x")
+    written = build.copy_entry(fake_root / "libs" / "utils" / "src", tmp_path / "out_utils", ["__pycache__", "*.pyc", "*.egg-info", "*.dist-info"])
+    assert not any("egg-info" in str(p) for p in written)
+    source = (ROOT / "assets" / "scripts" / "build_portable_release.py").read_text(encoding="utf-8")
+    assert '["__pycache__", "*.pyc", "*.egg-info", "*.dist-info"]' in source, "stage_files copies the libraries with that exclusion list"
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    only_libs = {"release": profile["release"], "copy": [], "file": [], "rewrite": []}
+    build.stage_files(only_libs, "source", stage, root=fake_root)
+    assert not list(stage.rglob("*.egg-info")) and not list(stage.rglob("*.dist-info"))
+    assert (stage / "libs" / "utils" / "src" / "utils" / "__init__.py").is_file()

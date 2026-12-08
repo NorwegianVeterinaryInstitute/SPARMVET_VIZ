@@ -197,10 +197,10 @@ def test_a_failed_first_start_fetch_is_one_plain_line(tmp_path, monkeypatch):
 def test_missing_system_libraries_are_named_in_the_start_text(tmp_path, monkeypatch):
     (tmp_path / "chromium").mkdir()
     (tmp_path / "chromium" / "chrome-headless-shell").write_text("x")
-    monkeypatch.setattr(chromium, "library_problems", lambda program, run=subprocess.run: ["libnss3.so", "libgbm.so.1"])
+    monkeypatch.setattr(chromium, "library_problems", lambda program, run=subprocess.run, bundled=None: ["libnss3.so", "libgbm.so.1"])
     line = chromium.prepare(tmp_path)
     assert "cannot start here" in line and "libnss3.so" in line and "apt install" in line and "HTML form is not affected" in line
-    monkeypatch.setattr(chromium, "library_problems", lambda program, run=subprocess.run: [])
+    monkeypatch.setattr(chromium, "library_problems", lambda program, run=subprocess.run, bundled=None: [])
     assert chromium.prepare(tmp_path) is None
 
 
@@ -508,7 +508,7 @@ def test_main_opens_the_browser_itself_and_does_not_leave_it_to_shiny(tmp_path, 
     started = []
 
     class FakeThread:
-        def __init__(self, target, args, daemon):
+        def __init__(self, target, args, daemon, kwargs=None):
             started.append((target, args, daemon))
 
         def start(self):

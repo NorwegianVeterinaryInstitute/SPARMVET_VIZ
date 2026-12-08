@@ -268,6 +268,16 @@ def write_chromium(dest: Path, chromium_dir: Optional[Path], texts_dir: Path, ve
     if chromium_dir is not None and (chromium_dir / "ARCHIVE.txt").is_file():
         shutil.copyfile(chromium_dir / "ARCHIVE.txt", folder / "ARCHIVE.txt")
         written.append("ARCHIVE.txt")
+    libs = chromium_dir / "lib-licences" if chromium_dir is not None else None
+    if libs is not None and libs.is_dir() and any(libs.iterdir()):         # the Linux build bundles the system libraries the browser needs (D-1112): their copyright texts ship too
+        target_libs = folder / "libs"
+        target_libs.mkdir(parents=True, exist_ok=True)
+        names = []
+        for text in sorted(libs.glob("*.copyright")):
+            shutil.copyfile(text, target_libs / text.name)
+            names.append(text.stem)
+        written.append("libs/")
+        rows += ["system libraries bundled in the Linux build (unmodified Ubuntu 22.04 packages, see chromium/ARCHIVE.txt for version and hash); the copyright text of each is in libs/<package>.copyright:"] + [f"  {n}" for n in names] + [""]
     (folder / "chromium-components.txt").write_text("Components of the headless browser (Chromium) of this release, from its own licence file. A word is listed when the component's text contains it; "
                                                     "the licence file is the authority.\n\n" + "\n".join(rows) + "\n", encoding="utf-8")
     return written + ["chromium-components.txt"]

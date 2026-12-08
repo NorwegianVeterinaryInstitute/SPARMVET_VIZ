@@ -193,6 +193,12 @@ class Run:
         self.info("start text", text.strip().replace("\n", " | ")[:900])
         for needle in ("Address", "Your recipes", "Your data, sessions, exports", "Ctrl+C"):
             self.step(f"start text mentions '{needle}'", needle in text)
+        self.step("the start text does not warn that the report browser lacks system libraries (the zip brings them, D-1112)", "cannot start here" not in text and "lacks" not in text, text[-500:])
+        _, bare = self.box.sh(f"cd '{folder}' && ldd chromium/chrome-headless-shell | grep -c 'not found'; "
+                              f"LD_LIBRARY_PATH='{folder}/chromium/lib' ldd chromium/chrome-headless-shell | grep -c 'not found'")
+        counts = bare.split()
+        self.info("browser libraries missing on this bare system without / with the bundle", " / ".join(counts))
+        self.step("the browser of the zip loads with its bundled libraries on this system (ldd: nothing 'not found')", len(counts) == 2 and counts[1] == "0", bare.strip())
         self.step("the page answers", wait_http(port))
         _, owner = self.box.sh("ps -eo user,args | grep '[l]aunch.py' | head -2")
         self.step("the app does not run as root", owner.strip() != "" and not owner.startswith("root"), owner.strip()[:120])

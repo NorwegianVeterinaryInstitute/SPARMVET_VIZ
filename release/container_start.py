@@ -180,7 +180,7 @@ def main(argv: Optional[Iterable[str]] = None, env: Optional[dict] = None) -> in
     apptainer = runs_in_apptainer(env)
     arguments = ["--settings", str(settings), "--host", LOOPBACK if apptainer else "0.0.0.0", "--port", "0" if apptainer else str(PORT), "--no-browser", *extra]
     host = launch.parse_args(arguments).host              # the last --host wins, so an option written after the image replaces the default
-    return launch.main(arguments, banner_text=lambda port, locs: container_banner(port, locs, source, seeded, points, version, host))
+    return launch.main(arguments, banner_text=lambda port, locs: container_banner(port, locs, source, seeded, points, version, host), quiet_console=False)
 
 
 if __name__ == "__main__":

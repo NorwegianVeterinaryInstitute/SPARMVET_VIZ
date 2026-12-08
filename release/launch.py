@@ -30,6 +30,8 @@ HERE = Path(__file__).resolve().parent
 HOST = "127.0.0.1"          # this computer only: nobody else on the network can reach the app
 FIRST_PORT = 8000
 SETTINGS_NAME = "sparmvet_settings.yaml"
+CONSOLE_LOG_NAME = "console.log"
+CONSOLE_PREVIOUS_NAME = "console.previous.log"
 
 
 def python_path_entries(root: Path) -> List[Path]:
@@ -68,6 +70,19 @@ def check_writable(folder: Path, advice: Optional[str] = None) -> Optional[str]:
     return None
 
 
+def path_budget_problem(here: Path, locations: dict, windows: Optional[bool] = None) -> Optional[str]:
+    """On Windows, one plain sentence when the folder this release is in, or the user data folder, is too deep for the longest path the app writes below it (utils.path_length; D-1115);
+    None otherwise. The app then stops at the start instead of failing at the first click with "No such file or directory". `windows` is for the tests."""
+    from utils import path_length
+    advice = ("Move the whole SPARMVET-VIZ folder (the one that holds start.bat) to a shorter place, for example C:\\sparmvet, and start it from there. "
+              "Or keep your data in a short place: open sparmvet_settings.yaml and set user_data to a folder such as C:/Users/<your name>/sparmvet_data/ . "
+              "Nothing is lost: your sessions are in the folder my_data; move it along.")
+    problem = path_length.folder_problem(here, path_length.APP_FOLDER_RELATIVE_BUDGET, "The folder this release is in", advice, windows=windows)
+    if problem is None and locations.get("user_data") is not None:
+        problem = path_length.folder_problem(locations["user_data"], path_length.USER_DATA_RELATIVE_BUDGET, "The folder for your data (user_data)", advice, windows=windows)
+    return problem
+
+
 def open_browser_when_ready(url: str, host: str, port: int, give_up: float = 600.0, notice_every: float = 20.0,
                             opener: Callable[[str], object] = webbrowser.open, probe: Optional[Callable[[str, int], bool]] = None,
                             say: Callable[..., None] = print, pause: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic) -> bool:
@@ -98,6 +113,30 @@ def open_browser_when_ready(url: str, host: str, port: int, give_up: float = 600
     return opened
 
 
+def redirect_console(locations: dict, say: Callable[..., None] = print) -> Optional[Path]:
+    """Send what the app PRINTS (its progress lines: `DEBUG: ...`, `[Orchestrator] ... is valid`, `Applied layer: ...`, the notes about columns) to a log file instead of the window, so that
+    the start window shows only what a person needs: the start text, the warnings and the errors (D-1116). The errors and tracebacks of Python and of the web server go to the error stream, which stays
+    in the window.
+
+    The file is `<user data>/SPARMVET-VIZ_APP/logs/console.log`; the one of the run before is kept as `console.previous.log` (the log never grows without end). Returns its path, or None when it
+    cannot be written (then the window keeps showing everything: a log that cannot be opened must never stop the app)."""
+    folder = locations.get("user_data")
+    if folder is None:
+        return None
+    try:
+        logs = Path(folder) / "SPARMVET-VIZ_APP" / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        log = logs / CONSOLE_LOG_NAME
+        if log.is_file():
+            os.replace(log, logs / CONSOLE_PREVIOUS_NAME)
+        stream = open(log, "w", buffering=1, encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    say(f"  What the app does while it runs (a progress line for each table and plot) is written to {log}; errors stay in this window.\n", flush=True)
+    sys.stdout = stream
+    return log
+
+
 def banner(port: int, locations: dict) -> str:
     """The text the user reads in the window: the address, how to stop, where the files are."""
     return "\n".join([
@@ -120,6 +159,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--host", default=HOST, help="the address to listen on; default: %(default)s (this computer only). 0.0.0.0 is for a container, whose published port the user restricts")
     parser.add_argument("--port", type=int, default=0, help="the port; default: the first free one from %d" % FIRST_PORT)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    parser.add_argument("--verbose-console", action="store_true", help="show every progress line the app prints in this window (default: they go to SPARMVET-VIZ_APP/logs/console.log in the user data folder; the container shows them too)")
     parser.add_argument("--fetch-quarto", action="store_true", help="download the pinned Quarto into this folder when it is not there (the uv way does this at its first start; needs the internet once)")
     parser.add_argument("--fetch-tinytex", action="store_true", help="download the pinned LaTeX (TinyTeX and its TeX packages) into this folder when it is not there (the uv way does this at its first start; needs the internet once)")
     parser.add_argument("--fetch-chromium", action="store_true", help="download the pinned headless browser (the diagram of the PDF and Word reports) into this folder when it is not there (the uv way does this at its first start; needs the internet once)")
@@ -128,8 +168,9 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
-def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[int, dict], str]] = None) -> int:
-    """Start the app. `banner_text(port, locations)` writes the start text instead of the standard one (the container does)."""
+def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[int, dict], str]] = None, quiet_console: bool = True) -> int:
+    """Start the app. `banner_text(port, locations)` writes the start text instead of the standard one (the container does). `quiet_console=False` keeps every line the app prints in the
+    window (the container: its output is what `podman logs` shows)."""
     args = parse_args(argv)
     os.chdir(HERE)                                   # the settings give folders relative to this folder
     entries = [str(p) for p in python_path_entries(HERE)]
@@ -161,6 +202,10 @@ def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[i
     if problem:
         print(problem)
         return 2
+    too_deep = path_budget_problem(HERE, locations)
+    if too_deep:
+        print(too_deep)
+        return 2
     port = args.port or free_port()
     print((banner_text or banner)(port, locations), flush=True)
     for warning in (quarto_warning, tinytex_warning, chromium_warning):
@@ -168,10 +213,14 @@ def main(argv: Optional[Iterable[str]] = None, banner_text: Optional[Callable[[i
             print("  WARNING: " + warning + "\n", flush=True)
     if args.check:
         return 0
+    window = sys.stdout                              # the window: what the opening of the browser says ("still starting") must stay in it when the app's own lines go to the log
+    if not args.verbose_console and quiet_console:
+        redirect_console(locations)
     from shiny import run_app
     if not args.no_browser:
         address = f"http://{args.host if args.host not in ('0.0.0.0', '') else HOST}:{port}"
-        threading.Thread(target=open_browser_when_ready, args=(address, HOST if args.host in ("0.0.0.0", "") else args.host, port), daemon=True).start()
+        threading.Thread(target=open_browser_when_ready, args=(address, HOST if args.host in ("0.0.0.0", "") else args.host, port),
+                         kwargs={"say": lambda *text, **kw: print(*text, file=window, **kw)}, daemon=True).start()
     run_app("app.src.main:app", host=args.host, port=port, app_dir=str(HERE), launch_browser=False, dev_mode=False, log_level="warning")
     return 0
 

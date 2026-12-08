@@ -443,7 +443,7 @@ def write_register(session_dir: Path, register: dict) -> dict:
     elif expected != 0:
         raise StaleRegister(f"The session {session_dir.name} is no longer on disk (this write was made on revision {expected}).")
     out = {**register, "revision": expected + 1, "last_used": now_iso()}      # `last_used`: when the register was last written (the panel of later slices sorts and warns by it)
-    tmp = session_dir / f".{REGISTER_FILE}.{uuid.uuid4().hex}.tmp"
+    tmp = session_dir / f".{uuid.uuid4().hex[:8]}.tmp"      # short (D-1115)
     try:
         tmp.write_text(json.dumps(out, indent=2))
         os.replace(tmp, path)
@@ -607,7 +607,7 @@ def refresh_index(root: Path, skipped: list | None = None, *, write: bool = True
     index = build_index(root, previous, skipped)
     problem = None
     if write and previous != index:
-        tmp = Path(root) / f".{INDEX_FILE}.{uuid.uuid4().hex}.tmp"
+        tmp = Path(root) / f".{uuid.uuid4().hex[:8]}.tmp"      # short (D-1115)
         try:
             tmp.write_text(json.dumps(index, indent=2))
             os.replace(tmp, index_path(root))

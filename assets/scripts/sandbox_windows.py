@@ -655,31 +655,33 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
                 page.close()
 
     def scenario_longpath(self) -> None:
-        """The folder budget. Windows stops at 260 characters. The longest file IN THE ZIP has 130 characters, but the longest file the APP WRITES while it runs is longer
-        (`my_data\\SPARMVET-VIZ_APP\\session_intake\\<32 hex>\\data\\.<64 hex>.tsv.<32 hex>.tmp`, 184 characters), so the folder the app lives in (`sparmvet`) may have at most 74 characters. Three folders:
-        at that limit (everything must work), at the 85 characters the guide names for the folder you choose (unpacking works, the app?), and one far over it (Windows loses files)."""
+        """The folder budget (D-1115). Windows stops at 260 characters. The longest file the app writes while it runs is 116 characters below `my_data` and its budget is 120 (`utils.path_length`), so the
+        folder that holds `start.bat` may have at most 130 characters when `my_data` is beside it (the zip itself allows 132). Three folders: at that limit (everything must work, the demo recipe opens on
+        its example data), one character over it (the app must STOP AT THE START with the plain sentence that says where to move the folder, never fail later with "No such file"), and one far over it
+        (Windows loses files when it unpacks)."""
         zip_stem = self.args.zip.name[:-4]
         lp = self.box.run("lp", r"(Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem).LongPathsEnabled", 30).strip()
-        self.info("long path test: the facts", f"long paths enabled in Windows: {lp}; the zip folder name has {len(zip_stem)} characters; the app folder is <chosen folder>\\{zip_stem}\\sparmvet; the longest runtime file is 184 characters below it")
-        for label, chosen, expect_ok in (("at the limit of the app (74 characters for the app folder)", 74 - len("\\" + zip_stem + "\\sparmvet"), True),
-                                         ("at the guide's 85 characters for the folder you choose", 85, None)):
+        self.info("long path test: the facts", f"long paths enabled in Windows: {lp}; the zip folder name has {len(zip_stem)} characters; the app folder is <chosen folder>\\{zip_stem}\\sparmvet; the longest runtime file is 116 characters below my_data")
+        for label, app_length, expect in (("the longest app folder the budget allows (130 characters)", 130, "works"),
+                                          ("one character over it (131 characters)", 131, "refused")):
             pad = BASE.rstrip("\\")
+            chosen = app_length - len("\\" + zip_stem + "\\sparmvet")
             dest = pad + "\\" + "d" * max(1, chosen - len(pad) - 1)
             app = self.app(dest)
             self.info(f"long path ({label}): the folder", f"{dest} ({len(dest)} characters); app folder {len(app)} characters")
             v = self.unpack(self.args.zip.name, dest, "longpath", timeout=1800)
             files, expected = int(v.get("FILES", "0") or 0), int(v.get("EXPECTED", "0") or 0)
             self.add(f"long path ({label}): Extract All brings every file", files == expected and files > 0, f"{files} of {expected} files in {v.get('SECONDS')} s; longest path {v.get('LONGEST')} characters")
-            r = self.start_app(app, label="longpath_start", wait=600)
-            self.add(f"long path ({label}): the app starts", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-400:])
-            if r["seconds"] is not None:
-                result = self.demo_continue_probe()
-                ok = result == "ok"
-                if expect_ok is True:
-                    self.add(f"long path ({label}): the demo recipe opens on its example data (Continue)", ok, result)
-                else:
-                    self.info(f"long path ({label}): the demo recipe on its example data (Continue)", ("opens" if ok else result))
-                    self.add(f"long path ({label}): a folder the guide allows lets the app work", ok, result)
+            if expect == "works":
+                r = self.start_app(app, label="longpath_start", wait=600)
+                self.add(f"long path ({label}): the app starts", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-400:])
+                if r["seconds"] is not None:
+                    result = self.demo_continue_probe()
+                    self.add(f"long path ({label}): the demo recipe opens on its example data (Continue)", result == "ok", result)
+            else:      # the window of start.bat cannot be read from here: the same program runs with --check, which stops where the start stops
+                text = self.box.run("longpath_check", rf"& '{app}\python\python.exe' -I -X utf8 '{app}\launch.py' --check 2>&1 | Out-String; \"EXIT=$LASTEXITCODE\"", 180)
+                self.add(f"long path ({label}): the start stops with a plain sentence that says the folder is too deep and where to move it",
+                         "too deep for Windows" in text and "C:\\sparmvet" in text and "EXIT=2" in text, text.strip()[-600:])
             self.stop_app()
             self.box.run("longpath_clean", rf"Remove-Item '{dest}' -Recurse -Force -ErrorAction SilentlyContinue; 'ok'", 900)
         deep = BASE + "\\" + "\\".join(["Projects of the department with a long name"] * 2) + r"\SPARMVET release"

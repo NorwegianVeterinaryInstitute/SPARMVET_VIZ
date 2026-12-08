@@ -12,7 +12,7 @@ A session is a REGISTER: `{app folder}/sessions/<session_id>/session.json`, in a
 The saves of the audit steps are `audits/<audit id>/audit_<timestamp>.json`, written by the register id and the audit id, never by a hash.
 
 A session is a SANDBOX (W4a, D-1034): its folder holds its register, its saves, its own copy of its template (one file named by the template id) and its own copy of every data file
-it was given (`app/modules/session_data.py`, `data/<sha256><suffix>`); the register names each copy by a path relative to the folder (`copy_path`, D-1036). Deleting a session deletes
+it was given (`app/modules/session_data.py`, `data/<12 hex><suffix>`); the register names each copy by a path relative to the folder (`copy_path`, D-1036). Deleting a session deletes
 its folder; the session zip is the folder. Before a session exists, its copies wait in the view's intake folder; `ensure_register` copies them into the session's folder.
 
 Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader refuses a file with another number (D-0312).
@@ -53,6 +53,7 @@ from utils.na_choice import with_na
 
 # The node types that are a row filter: each one records `na` (keep or remove the rows with no value).
 _FILTER_NODE_TYPES = ("filter_row", "exclusion_row")
+INTAKE_TOKEN_HEX = 12      # the name of a view's intake folder: 12 hex characters of a random id (short on purpose, D-1115; 48 bits, and a view that finds its name taken makes another)
 
 
 # ---------------------------------------------------------------------------
@@ -521,7 +522,10 @@ class SessionManager:
 
     def new_intake_dir(self) -> Path:
         """A new intake folder for one view (W4a, `session_data`): its uploads and the fresh copy of a template wait there until HOME's sync makes the session. Not created here."""
-        return self.intake_root / uuid.uuid4().hex
+        while True:
+            folder = self.intake_root / uuid.uuid4().hex[:INTAKE_TOKEN_HEX]
+            if not folder.exists():
+                return folder
 
     def _duplicates_line(self, recipe_id: str, found: list) -> str:
         # two sessions of one template on one data can have the same label and the same day: each is named by its label, its id and the moment it was made, to the second
@@ -990,7 +994,7 @@ class SessionManager:
             if target.exists() and on_exists is None:
                 raise SessionIdExists(session_id)
             stamp = _timestamp()
-            work = self.root / f".import_{uuid.uuid4().hex}"
+            work = self.root / f".i{uuid.uuid4().hex[:8]}"      # short (D-1115): the unpacked session sits below it
             try:
                 staged = work / session_id
                 for info in infos:
@@ -1009,7 +1013,7 @@ class SessionManager:
                     return stored_key
                 self._note_import(staged, session_id)
                 if target.exists():
-                    backup = self.root / f".replaced_{uuid.uuid4().hex}"
+                    backup = self.root / f".r{uuid.uuid4().hex[:8]}"
                     target.rename(backup)
                     try:
                         staged.rename(target)

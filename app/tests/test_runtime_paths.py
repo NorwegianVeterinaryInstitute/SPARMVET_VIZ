@@ -1,0 +1,206 @@
+"""D-1115: the paths the app writes while it runs stay short enough for Windows (260 characters), and a folder that is too deep is told at the start.
+
+The Windows retest of 2026-12-08 (defect D1): `my_data\\SPARMVET-VIZ_APP\\session_intake\\<32 hex>\\data\\.<64 hex>.tsv.<32 hex>.tmp` was 184 characters, so the app folder could be at most
+74 characters long and "Continue" on the demo failed with "No such file or directory" in an ordinary Documents folder. The names are short now (session_data.py, anchor.py, ...); this file
+computes the longest path of every kind the app writes, from the REAL naming functions and the recipes the release ships, and fails when one is longer than the budget in
+`utils.path_length.USER_DATA_RELATIVE_BUDGET`. A test that cannot fail is no test: `test_the_old_names_would_have_broken_the_budget` builds the names of before.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_runtime_paths.py -q
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+import yaml
+
+from app.modules import recipe_copy, session_data, session_register
+from app.modules.app_root import APP_ROOT_NAME, FOLDERS, app_folder
+from app.modules.orchestrator import tier1_path_for, tier2_path_for, tier3_path_for
+from app.modules.session_manager import INTAKE_TOKEN_HEX
+from utils import path_length
+from utils.recipe_loader import load_recipe
+from utils.recipe_tiers import collection_body, plot_entries, schema_bodies, tier2_steps, tier3_steps
+
+ROOT = Path(__file__).resolve().parents[2]
+USER = Path("/U")                     # a user data folder of no length: every path below is measured after it
+SESSION_ID = "s_20261208T120417_4b13fa"
+SESSION_ID_LONGEST = SESSION_ID       # `s_` + 15 characters of time + `_` + 6 hex: always this long (session_register.new_session_id)
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+build = _load("build_portable_release", ROOT / "assets" / "scripts" / "build_portable_release.py")
+
+
+def _release_recipes() -> list[Path]:
+    settings = yaml.safe_load((ROOT / "release" / "sparmvet_settings.yaml").read_text(encoding="utf-8"))
+    return [ROOT / "testing" / "recipes" / f"{name}.yaml" for name in settings["listed_data_analysis_recipes"]]
+
+
+def _after_user(path: Path) -> str:
+    """The path as it is counted by the budget: the characters after the user data folder, without the separator that follows it."""
+    return str(path)[len(str(USER)) + 1:]
+
+
+def _table_paths(recipe_file: Path) -> list[tuple[str, str]]:
+    """(what, path after the user data folder) of every table and plot table the app stores for one recipe, from the real naming functions."""
+    raw, problems = load_recipe(recipe_file)
+    assert raw is not None, problems
+    rid = recipe_file.stem
+    found: list[tuple[str, str]] = []
+    collections = list(schema_bodies(raw)) + list((raw.get("joins") or {}))
+    for folder_key in ("tables", "audit_tables", "audit_trial"):
+        folder = app_folder(USER, folder_key)
+        if folder_key == "audit_trial":
+            folder = folder / ("0" * 12)                    # the trial folder of a session: `audit_trial/<12 hex>/` (audit_trial.new_token)
+        for collection in collections:
+            t1 = tier1_path_for(folder, rid, collection)
+            found.append((f"{folder_key} T1 of {rid}@{collection}", _after_user(t1)))
+            if tier2_steps(raw, collection):
+                found.append((f"{folder_key} T2 of {rid}@{collection}", _after_user(tier2_path_for(t1))))
+        if folder_key != "tables":
+            continue                                        # the Result data (T3) of an audit copy and of a trial is stored nowhere (`orchestrator.materialize_tier3`: `store = handed is None`)
+        for plot_id, entry in plot_entries(raw).items():
+            target = entry.get("target_dataset")
+            if isinstance(target, str) and tier3_steps(raw, plot_id):
+                found.append((f"{folder_key} T3 of {rid}@{target} for {plot_id}", _after_user(tier3_path_for(folder, rid, target, plot_id))))
+    return found
+
+
+def _fixed_paths(template_ids: list[str]) -> list[tuple[str, str]]:
+    sessions = app_folder(USER, "sessions") / SESSION_ID_LONGEST
+    sha = hashlib.sha256(b"x").hexdigest()
+    found: list[tuple[str, str]] = []
+    for suffix in (".tsv", ".parquet"):
+        copy = session_data.copy_rel(sha, suffix)
+        found.append(("a data copy of a session", _after_user(sessions / copy)))
+        found.append(("a data copy being written", _after_user((sessions / copy).with_name(f".{'0' * session_data.TEMPORARY_HEX}.tmp"))))
+        intake_copy = app_folder(USER, "session_intake") / ("0" * INTAKE_TOKEN_HEX) / copy
+        found.append(("a data copy of a view not yet a session", _after_user(intake_copy)))
+        found.append(("a data copy of an unpacked session zip", _after_user(app_folder(USER, "sessions") / (".i" + "0" * 8) / SESSION_ID_LONGEST / copy)))
+    found.append(("the register", _after_user(sessions / session_register.REGISTER_FILE)))
+    found.append(("the register being written", _after_user(sessions / f".{'0' * 8}.tmp")))
+    found.append(("a save of the audit steps", _after_user(sessions / "audits" / "a99" / "audit_20261208T121112314736.json")))
+    found.append(("the index", _after_user(app_folder(USER, "sessions") / f".{'0' * 8}.tmp")))
+    found.append(("the audit log", _after_user(app_folder(USER, "audit_logs") / f"{SESSION_ID_LONGEST}.audit_log.jsonl")))
+    found.append(("the log of the ids", _after_user(app_folder(USER, "id_logs") / f"{SESSION_ID_LONGEST}.id_log.yaml")))
+    for template in template_ids:
+        found.append((f"the copy of {template} in a session", _after_user(sessions / recipe_copy.copy_file_name(template))))
+        found.append((f"the copy of {template} in a view's intake", _after_user(app_folder(USER, "session_intake") / ("0" * INTAKE_TOKEN_HEX) / ("0" * 24) / recipe_copy.copy_file_name(template))))
+    return found
+
+
+def _all_paths() -> list[tuple[str, str]]:
+    recipes = _release_recipes()
+    found = _fixed_paths([r.stem for r in recipes])
+    for recipe in recipes:
+        found += _table_paths(recipe)
+    return found
+
+
+def test_the_longest_path_the_app_writes_for_the_recipes_of_the_release_is_within_the_budget():
+    found = sorted(_all_paths(), key=lambda item: -len(item[1]))
+    longest_what, longest = found[0]
+    assert len(longest) <= path_length.USER_DATA_RELATIVE_BUDGET, \
+        f"{len(longest)} characters: {longest_what}: {longest} (budget {path_length.USER_DATA_RELATIVE_BUDGET}); shorten the name or raise the budget with its consequence for the folder length of the guide"
+    assert all(item[1].startswith(APP_ROOT_NAME + "/") for item in found), "everything the app writes is below its own folder"
+    assert len(longest) >= 100, "the demo recipe has a table path of 116 characters: if this fell far, the measurement stopped reading the recipes"
+
+
+def test_the_names_of_what_is_copied_into_a_session_are_short_and_never_the_whole_hash(tmp_path):
+    """The real writer, with every file name it makes while it writes (the temporary one too)."""
+    import os
+    made: list[str] = []
+    real_replace = os.replace
+    import app.modules.session_data as module
+
+    def spy(src, dst, *a, **k):
+        made.append(Path(src).name)
+        made.append(Path(dst).name)
+        return real_replace(src, dst, *a, **k)
+
+    source = tmp_path / "upload.tsv"
+    source.write_text("id\nx\n")
+    module.os.replace = spy
+    try:
+        stored, new = session_data.put(tmp_path / "session", source, "upload.tsv", ".tsv")
+    finally:
+        module.os.replace = real_replace
+    assert new and stored.path.is_file()
+    assert stored.path.name == stored.sha256[:session_data.SHORT_HASH_LENGTH] + ".tsv"
+    assert all(len(name) <= session_data.SHORT_HASH_LENGTH + len(".parquet") for name in made), made
+    assert any(name.startswith(".") and name.endswith(".tmp") and len(name) == 1 + session_data.TEMPORARY_HEX + 4 for name in made), made
+
+
+def test_the_old_names_would_have_broken_the_budget():
+    """The check can fail: the names of before D-1115 (64 hex characters, a temporary name that repeats it and 32 more: 176 characters after the user data folder, 184 with `my_data\\` before them, as the retest measured) are over the budget."""
+    sha = hashlib.sha256(b"x").hexdigest()
+    old_temporary = app_folder(USER, "session_intake") / ("0" * 32) / "data" / f".{sha}.tsv.{'0' * 32}.tmp"
+    assert len(_after_user(old_temporary)) == 176 and len(_after_user(old_temporary)) > path_length.USER_DATA_RELATIVE_BUDGET
+
+
+def test_a_longer_id_in_a_recipe_of_the_user_is_told_where_the_table_is_written_not_as_no_such_file(monkeypatch, tmp_path):
+    """The budget holds the recipes of the release; a recipe with very long ids is caught where the stored table is written, in plain words."""
+    import polars as pl
+    from transformer import anchor
+    from utils.errors import TransformationError
+    monkeypatch.setattr(anchor, "path_problem", lambda path, what: path_length.path_problem(path, what, windows=True, limit=60))
+    long_name = tmp_path / ("a_very_long_recipe_id@a_very_long_table_id__T3_a_very_long_plot_id" + ".parquet")
+    with pytest.raises(TransformationError) as raised:
+        anchor.write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(long_name))
+    text = str(raised.value)
+    assert "Windows stops at 60" in text and "a stored table" in text and "shorter place" in text and not long_name.exists()
+
+
+def test_the_budget_of_the_zip_is_the_limit_of_the_build_minus_its_top_folder():
+    profile = tomllib.loads((ROOT / "release" / "profile.toml").read_text(encoding="utf-8"))
+    top = profile["release"]["folder"]
+    assert path_length.APP_FOLDER_RELATIVE_BUDGET == build.MAX_PATH_IN_ZIP - len(top) - 1
+
+
+def test_the_default_user_data_folder_fits_where_the_zip_does_not_make_it_the_tighter_limit():
+    """With `my_data` beside start.bat the user data folder is `<release folder>\\my_data`: its limit may cost at most 4 characters of the release folder against what the zip allows."""
+    zip_folder_limit = path_length.longest_allowed_folder(path_length.APP_FOLDER_RELATIVE_BUDGET)
+    data_folder_limit = path_length.longest_allowed_folder(path_length.USER_DATA_RELATIVE_BUDGET) - len("\\my_data")
+    assert 0 <= zip_folder_limit - data_folder_limit <= 4, (zip_folder_limit, data_folder_limit)
+
+
+# ---- the check at the start --------------------------------------------------------------------------------------------------------------------------------------
+
+launch = _load("release_launch_paths", ROOT / "release" / "launch.py")
+
+
+def test_a_release_folder_that_is_too_deep_stops_the_start_with_a_plain_sentence_that_says_where_to_move_it():
+    deep = Path("C:\\" + "x" * 140)
+    text = launch.path_budget_problem(deep, {"user_data": deep / "my_data"}, windows=True)
+    assert text and "too deep for Windows" in text and "C:\\sparmvet" in text and "user_data" in text and "may be at most" in text
+    assert "ADR" not in text
+
+
+def test_a_short_folder_starts_and_so_does_any_folder_off_windows():
+    short = Path("C:\\sparmvet")
+    assert launch.path_budget_problem(short, {"user_data": short / "my_data"}, windows=True) is None
+    deep = Path("/home") / ("x" * 400)
+    assert launch.path_budget_problem(deep, {"user_data": deep}, windows=False) is None
+
+
+def test_a_short_user_data_folder_lets_a_deep_release_folder_start_as_far_as_the_zip_allows():
+    """The advice of the guide: user_data set to a short place. The release folder is then limited only by what is written inside it."""
+    here = Path("C:\\" + "y" * 128)                            # 131 characters: more than the 130 allowed with my_data inside it (138 for user_data, less 8), under the 132 of the zip
+    assert launch.path_budget_problem(here, {"user_data": here / "my_data"}, windows=True), "with my_data inside it, this folder is too deep"
+    assert launch.path_budget_problem(here, {"user_data": Path("C:\\Users\\me\\sparmvet_data")}, windows=True) is None, "with a short user_data it starts"
+
+
+def test_the_longest_folder_numbers_the_guide_gives_are_computed_not_typed():
+    assert path_length.longest_allowed_folder(path_length.USER_DATA_RELATIVE_BUDGET) == 259 - 1 - path_length.USER_DATA_RELATIVE_BUDGET

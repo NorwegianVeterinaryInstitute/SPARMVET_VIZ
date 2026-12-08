@@ -11,6 +11,7 @@ location (spec DEC42, section 15).
 # doc: .claude/design/recipe_format_spec.md (DEC42), .claude/knowledge/architecture_decisions.md (ADR-024, ADR-031, ADR-089)
 # @end_deps
 """
+import hashlib
 import os
 import re
 import tempfile
@@ -23,11 +24,19 @@ from polars.exceptions import PanicException
 from transformer.join_diagnosis import explain_validation_error
 from utils.durable_io import fsync_file
 from utils.errors import TransformationError
+from utils.path_length import path_problem
 
-# A temporary file of a write in progress is named `.<table>.parquet.<random>.tmp`. One older than this is a leftover of a
-# writer that was killed (a table written takes seconds; the file is only created when the table is complete in memory).
+# A temporary file of a write in progress is named `.<8 hex of the table's file name>.<random>.tmp` (short on purpose: a stored table's name holds the recipe id, the table id and the plot id,
+# and the temporary name must not repeat all of it: Windows stops a path at 260 characters, D-1115). One older than this is a leftover of a
+# writer that was killed (a table written takes seconds; the file is only created when the table is complete in memory). The long form of earlier versions,
+# `.<table>.parquet.<random>.tmp`, is still recognised, so that its leftovers are removed.
 ORPHAN_AGE_SECONDS = 600
-_TEMPORARY_NAME = re.compile(r"^\..+\.parquet\..+\.tmp$")
+_TEMPORARY_NAME = re.compile(r"^\.(?:[0-9a-f]{8}\.[^.]+|.+\.parquet\..+)\.tmp$")
+
+
+def temporary_prefix(table_file_name: str) -> str:
+    """The start of the name of the temporary files of the writes of one table: `.<first 8 hex characters of the hash of the table's file name>.`."""
+    return "." + hashlib.sha256(str(table_file_name).encode("utf-8")).hexdigest()[:8] + "."
 
 
 def remove_orphan_temporaries(folder, table_file_name: Optional[str] = None, max_age: float = ORPHAN_AGE_SECONDS,
@@ -42,9 +51,9 @@ def remove_orphan_temporaries(folder, table_file_name: Optional[str] = None, max
     if not os.path.isdir(folder):
         return removed
     now = time.time() if now is None else now
-    prefix = f".{table_file_name}." if table_file_name else None
+    prefixes = (temporary_prefix(table_file_name), f".{table_file_name}.") if table_file_name else None
     for name in os.listdir(folder):
-        if not _TEMPORARY_NAME.match(name) or (prefix and not name.startswith(prefix)):
+        if not _TEMPORARY_NAME.match(name) or (prefixes and not name.startswith(prefixes)):
             continue
         full = os.path.join(folder, name)
         try:
@@ -173,6 +182,9 @@ def write_anchor(lf: pl.LazyFrame, path, decision_hash: Optional[str] = None, me
     `join_checks` (the assembler's `join_checks`) lets a refused `validate` of a join be explained in plain words after Polars raised it.
     """
     path = str(path)
+    too_long = path_problem(path, "a stored table")
+    if too_long:
+        raise TransformationError(too_long, tip="the stored table is named after the recipe id, the table id and the plot id: a shorter id, or a shorter folder, makes it fit")
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     remove_orphan_temporaries(folder, os.path.basename(path))
@@ -180,7 +192,7 @@ def write_anchor(lf: pl.LazyFrame, path, decision_hash: Optional[str] = None, me
     try:
         try:
             frame = lf.collect() if decision_hash else None
-            handle, temporary = tempfile.mkstemp(prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=folder)
+            handle, temporary = tempfile.mkstemp(prefix=temporary_prefix(os.path.basename(path)), suffix=".tmp", dir=folder)
             os.close(handle)
             if decision_hash:
                 frame.write_parquet(temporary, metadata={"sparmvet_decision_hash": str(decision_hash),

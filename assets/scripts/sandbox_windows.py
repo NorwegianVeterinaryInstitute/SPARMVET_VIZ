@@ -810,12 +810,20 @@ function Has($f) {{ Test-Path $f }}
 """
             return self.box.run(f"uvint_{label}", script, timeout + 120)
 
-        a = run_and_stop("a", "((Get-ChildItem '_quarto_download' -Filter *.part -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 20MB } | Measure-Object).Count -gt 0)")
-        self.info("uv interrupt A: stopped in the middle of the Quarto download", a.strip().replace("\n", " | "))
-        self.add("uv interrupt A: the stopped Quarto download left no installed Quarto (no ARCHIVE.txt)", "CONDITION_MET=True" in a and "quarto ARCHIVE.txt: False" in a, a.strip()[-400:])
+        # A: what a download stopped in the middle leaves is a `.part` file (the archive gets its name only when complete). The download is too fast here to stop by size, so the leftover is PLANTED
+        # (30 MB of nothing, as the old name), and the process is stopped in the middle of the Quarto installation: Quarto folder present, no ARCHIVE.txt.
+        self.box.run("uvint_plant", rf"""Set-Location '{folder}'
+New-Item -ItemType Directory -Force '_quarto_download' | Out-Null
+$b = New-Object byte[] (30MB); [IO.File]::WriteAllBytes((Join-Path (Resolve-Path '_quarto_download') 'quarto-1.8.27-win.zip.part'), $b)
+"planted: " + ((Get-ChildItem '_quarto_download' | ForEach-Object {{ $_.Name + ' ' + $_.Length }}) -join ', ')
+""", 60)
+        a = run_and_stop("a", "((Test-Path 'quarto') -and -not (Test-Path 'quarto\\ARCHIVE.txt') -and ((Get-ChildItem 'quarto' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count -gt 200))")
+        self.info("uv interrupt A: a leftover .part of the Quarto download was there; stopped in the middle of the Quarto installation", a.strip().replace("\n", " | "))
+        self.add("uv interrupt A: the planted .part is gone, the download was redone and the half-installed Quarto has no ARCHIVE.txt",
+                 "CONDITION_MET=True" in a and "quarto ARCHIVE.txt: False" in a and "quarto-1.8.27-win.zip.part" not in a.split("part files:")[-1], a.strip()[-500:])
         b = run_and_stop("b", "((Test-Path 'tinytex') -and -not (Test-Path 'tinytex\\ARCHIVE.txt') -and (Test-Path 'quarto\\ARCHIVE.txt') -and ((Get-ChildItem 'tinytex' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count -gt 300))")
         self.info("uv interrupt B: Quarto completed after the stop; stopped in the middle of the TinyTeX installation", b.strip().replace("\n", " | "))
-        self.add("uv interrupt B: Quarto was downloaded again and completed (ARCHIVE.txt) after the earlier stop", "quarto ARCHIVE.txt: True" in b, b.strip()[-400:])
+        self.add("uv interrupt B: Quarto was installed again and completed (ARCHIVE.txt) after the earlier stop", "quarto ARCHIVE.txt: True" in b, b.strip()[-400:])
         self.add("uv interrupt B: the half-installed TinyTeX has no ARCHIVE.txt (so it is not taken as installed)", "CONDITION_MET=True" in b and "tinytex ARCHIVE.txt: False" in b, b.strip()[-400:])
         r = self.start_app(folder, bat="start-uv.bat", watch=240, wait=1500, label="uvint_final")
         self.add("uv interrupt C: the next normal start finishes the installation and the app answers", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-400:])

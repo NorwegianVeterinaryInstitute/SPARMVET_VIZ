@@ -410,12 +410,15 @@ def test_the_mount_points_in_the_docs_are_the_ones_of_the_dockerfile():
 def test_the_container_page_has_the_run_lines_of_every_way_once():
     page = CONTAINER_PAGE.read_text(encoding="utf-8")
     lines = [l for l in page.splitlines() if l.startswith(("podman run", "docker run", "apptainer run"))]
-    assert len(lines) == len(set(lines)) and len(lines) == 6, lines                         # podman, docker rootless, docker, macOS, Windows, apptainer run (the conversion lines are `apptainer build`)
+    assert len(lines) == len(set(lines)) and len(lines) == 8, lines                         # podman, docker rootless, docker, macOS, Windows, apptainer run (the conversion lines are `apptainer build`), and the two examples of the variables (podman, apptainer)
     joined = "\n".join(lines)
     for needed in ("--userns=keep-id:uid=10001,gid=10001", ":Z\"", "--user 0:0", "--user \"$(id -u):$(id -g)\"", "${PWD}/my_data", "--cleanenv", "--containall", "--bind", "--host 127.0.0.1"):
         assert needed in joined, needed
     assert "apptainer build sparmvet.sif docker://ghcr.io/evezeyl/sparmvet-demo:latest" in page
     assert joined.count("-p 127.0.0.1:8000:8000") == 5, "every published port is on this computer only"
+    assert page.count("-p 127.0.0.1:9000:9000") == 1 and "-e SPARMVET_USER_DATA=" in page and "--env SPARMVET_RECIPES_DIR=" in page and "-e SPARMVET_GALLERY_DIR=" in page and "SPARMVET_PORT=9000" in page, "the variables are shown, and the port is published on this computer only"
+    for rule in ("wins over the settings file", "where the value came from", "locked_locations", "must be writable", "exports", "--user 12345:12345", "--read-only --tmpfs /tmp", "own sub-address", "raw_data"):
+        assert rule in page, rule
     for words in ("Not tested here", "linux/amd64", "Apple Silicon", "administrator rights", "my_data", "recipes"):
         assert words in page, words
     assert "container.qmd" in (ROOT / "docs" / "_quarto.yml").read_text(encoding="utf-8") and "container.qmd" in (ROOT / "docs" / "deployment" / "portable_release.qmd").read_text(encoding="utf-8")

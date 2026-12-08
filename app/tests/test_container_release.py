@@ -298,7 +298,7 @@ def test_the_guide_gives_the_commands_the_smoke_test_runs():
     for needed in ("-p 127.0.0.1:8000:8000", "/sparmvet/my_data", "/sparmvet/recipes", "--userns=keep-id:uid=10001,gid=10001", "--user \"$(id -u):$(id -g)\"", ":Z", "Docker Desktop on Windows needs administrator rights",
                    "SPARMVET_DEPLOYMENT", "lost when the container is removed", "docker load -i"):
         assert needed in guide, needed
-    assert "127.0.0.1:{port}:8000" in (ROOT / "assets" / "scripts" / "smoke_release_image.py").read_text(encoding="utf-8")
+    assert "127.0.0.1:{port}:{container_port}" in (ROOT / "assets" / "scripts" / "smoke_release_image.py").read_text(encoding="utf-8")
     if smoke is not None:
         assert smoke.user_options("podman") == ["--userns=keep-id:uid=10001,gid=10001"]
 
@@ -558,11 +558,9 @@ def test_the_folders_the_programs_write_in_are_made_and_a_read_only_tmp_is_told(
     assert "--tmpfs /tmp" in str(error.value)
     with pytest.raises(cstart.StartError, match="TMPDIR"):
         cstart.ensure_runtime_folders({"TMPDIR": str(blocker)})
-    import tempfile
-
-    def no_temporary_file(*args, **kwargs):
+    def no_temporary_file(directory):
         raise OSError(30, "Read-only file system")
-    monkeypatch.setattr(tempfile, "TemporaryFile", no_temporary_file)
+    monkeypatch.setattr(cstart, "make_temporary_file", no_temporary_file)
     with pytest.raises(cstart.StartError, match="no temporary folder it can write in"):
         cstart.ensure_runtime_folders({})
 

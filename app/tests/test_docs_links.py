@@ -14,16 +14,22 @@ ROOT = Path(__file__).resolve().parents[2]
 HOME = (ROOT / "app" / "handlers" / "home_theater.py").read_text(encoding="utf-8")
 
 
+def _constant(name: str) -> str:
+    """The value of a module constant read from the source (importing home_theater starts the app's bootloader, which depends on the environment of the test run)."""
+    import re
+    found = re.search(rf'^{name} = "([^"]*)"', HOME, flags=re.MULTILINE)
+    assert found, name
+    return found.group(1)
+
+
 def test_the_bundled_documentation_is_linked_relatively():
-    from app.handlers import home_theater
-    assert home_theater._DOCS_BUNDLED_HREF == "docs/index.html" and not home_theater._DOCS_BUNDLED_HREF.startswith(("/", "http"))
+    assert _constant("_DOCS_BUNDLED_HREF") == "docs/index.html" and not _constant("_DOCS_BUNDLED_HREF").startswith(("/", "http"))
     assert 'href="/docs' not in HOME and "href=_DOCS_BUNDLED_HREF" in HOME
 
 
 def test_the_online_documentation_is_linked_and_is_the_site_of_the_readme():
-    from app.handlers import home_theater
-    assert home_theater._DOCS_ONLINE_URL == "https://evezeyl.github.io/SPARMVET_VIZ/"
-    assert home_theater._DOCS_ONLINE_URL in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert _constant("_DOCS_ONLINE_URL") == "https://evezeyl.github.io/SPARMVET_VIZ/"
+    assert _constant("_DOCS_ONLINE_URL") in (ROOT / "README.md").read_text(encoding="utf-8")
     assert "href=_DOCS_ONLINE_URL" in HOME and "ui.div(help_btn, docs_link, docs_online_link, github_link" in HOME
     book = yaml.safe_load((ROOT / "docs" / "_quarto.yml").read_text(encoding="utf-8"))["book"]
     assert book["repo-url"] == "https://github.com/evezeyl/SPARMVET_VIZ", "the online site is the one of the repository the book names"

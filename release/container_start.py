@@ -44,10 +44,16 @@ TMP_ADVICE = ("A read-only image needs a writable /tmp: add --tmpfs /tmp (Docker
               "or in the folders the variables HOME and XDG_CACHE_HOME name.")
 
 
+def make_temporary_file(directory: Optional[str]) -> None:
+    """Make and remove a temporary file in `directory` (the system's temporary folder when None); raises OSError when that is not possible."""
+    import tempfile
+    with tempfile.TemporaryFile(dir=directory):
+        pass
+
+
 def ensure_runtime_folders(env: dict) -> None:
     """The folders the programs of the app write in, whatever user id the container runs as (D-1099): HOME, the cache, config and data folders of XDG, the plot library's folder, a TMPDIR.
     Made when missing; a plain StartError when one cannot be written. Only the variables that are set are touched, and the system temporary folder is tried too."""
-    import tempfile
     for name in ("HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "MPLCONFIGDIR", "TMPDIR"):
         value = env.get(name)
         if value:
@@ -55,8 +61,7 @@ def ensure_runtime_folders(env: dict) -> None:
             if problem:
                 raise StartError(f"The folder {name} names cannot be used. {problem}")
     try:
-        with tempfile.TemporaryFile(dir=env.get("TMPDIR") or None):
-            pass
+        make_temporary_file(env.get("TMPDIR") or None)
     except OSError as error:
         raise StartError(f"The container has no temporary folder it can write in ({error.strerror or error}). {TMP_ADVICE}") from error
 

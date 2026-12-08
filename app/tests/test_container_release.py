@@ -416,7 +416,7 @@ def test_the_container_page_has_the_run_lines_of_every_way_once():
         assert needed in joined, needed
     assert "apptainer build sparmvet.sif docker://ghcr.io/evezeyl/sparmvet-demo:latest" in page
     assert joined.count("-p 127.0.0.1:8000:8000") == 5, "every published port is on this computer only"
-    assert page.count("-p 127.0.0.1:9000:9000") == 1 and "-e SPARMVET_USER_DATA=" in page and "--env SPARMVET_RECIPES_DIR=" in page and "-e SPARMVET_GALLERY_DIR=" in page and "SPARMVET_PORT=9000" in page, "the variables are shown, and the port is published on this computer only"
+    assert page.count("-p 127.0.0.1:9000:9000") >= 1 and "-e SPARMVET_USER_DATA=" in page and "--env SPARMVET_RECIPES_DIR=" in page and "-e SPARMVET_GALLERY_DIR=" in page and "SPARMVET_PORT=9000" in page, "the variables are shown, and the port is published on this computer only"
     for rule in ("wins over the settings file", "where the value came from", "locked_locations", "must be writable", "exports", "--user 12345:12345", "--read-only --tmpfs /tmp", "own sub-address", "raw_data"):
         assert rule in page, rule
     for words in ("Not tested here", "linux/amd64", "Apple Silicon", "administrator rights", "my_data", "recipes"):

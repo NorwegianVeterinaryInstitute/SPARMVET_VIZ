@@ -181,11 +181,11 @@ class Run:
     def unzip(self) -> None:
         zip_name = self.args.zip.name
         start = time.time()
-        code, out = self.box.sh(f"mkdir -p '{APPDIR}' && cd '{APPDIR}' && unzip -q /in/{zip_name} && ls && du -sh sparmvet-demo | cut -f1", 900)
-        self.step("unzip into a folder with a space in its name", code == 0 and "sparmvet-demo" in out, f"{time.time() - start:.0f} s; {out.strip()[:200]}")
+        code, out = self.box.sh(f"mkdir -p '{APPDIR}' && cd '{APPDIR}' && unzip -q /in/{zip_name} && ls && du -sh sparmvet | cut -f1", 900)
+        self.step("unzip into a folder with a space in its name", code == 0 and "sparmvet" in out, f"{time.time() - start:.0f} s; {out.strip()[:200]}")
 
     def start_and_walk(self) -> Optional[int]:
-        folder = f"{APPDIR}/sparmvet-demo"
+        folder = f"{APPDIR}/sparmvet"
         port, text = start_app(self.box, folder)
         self.step("./start.sh prints the start text with an address", port is not None, text[-700:] if port is None else f"port {port}")
         if port is None:
@@ -206,7 +206,7 @@ class Run:
         return port
 
     def restart(self) -> None:
-        folder = f"{APPDIR}/sparmvet-demo"
+        folder = f"{APPDIR}/sparmvet"
         stop_app(self.box)
         time.sleep(3)
         _, gone = self.box.sh("pgrep -f '[l]aunch.py' || echo stopped")
@@ -217,7 +217,7 @@ class Run:
             self.browser(port, "second", "walk_second")
 
     def busy_port(self) -> None:
-        folder = f"{APPDIR}/sparmvet-demo"
+        folder = f"{APPDIR}/sparmvet"
         stop_app(self.box)
         self.box.sh(f"cd '{folder}' && (nohup ./python/bin/python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/blocker.log 2>&1 &)")
         time.sleep(2)
@@ -229,7 +229,7 @@ class Run:
         self.box.sh("pkill -f '[h]ttp.server 8000' ; true")
 
     def folders(self) -> None:
-        folder = f"{APPDIR}/sparmvet-demo"
+        folder = f"{APPDIR}/sparmvet"
         stop_app(self.box)
         script = f"""cd '{folder}' && sed -e 's#^  user_data: .*#  user_data: "/home/tester/my sparmvet files/"#' sparmvet_settings.yaml > /home/tester/settings_other.yaml && cat /home/tester/settings_other.yaml | grep user_data"""
         code, out = self.box.sh(script)
@@ -272,12 +272,12 @@ class Run:
         self.step("a folder that cannot be written: one plain line says so and what to do", "cannot write" in text.lower() and "Choose another folder" in text, text.strip()[-300:])
 
     def update(self) -> None:
-        old = f"{APPDIR}/sparmvet-demo"
+        old = f"{APPDIR}/sparmvet"
         new = "/home/tester/Documents/SPARMVET update"
         stop_app(self.box)
-        code, out = self.box.sh(f"mkdir -p '{new}' && cd '{new}' && unzip -q /in/{self.args.zip.name} && cp -r '{old}/my_data' '{new}/sparmvet-demo/' && cp '{old}/sparmvet_settings.yaml' '{new}/sparmvet-demo/' && echo copied", 900)
+        code, out = self.box.sh(f"mkdir -p '{new}' && cd '{new}' && unzip -q /in/{self.args.zip.name} && cp -r '{old}/my_data' '{new}/sparmvet/' && cp '{old}/sparmvet_settings.yaml' '{new}/sparmvet/' && echo copied", 900)
         self.step("update: unzip into a NEW folder and copy my_data over (the guide's steps)", code == 0 and "copied" in out, out.strip()[-200:])
-        port, text = start_app(self.box, f"{new}/sparmvet-demo", log="app7.log")
+        port, text = start_app(self.box, f"{new}/sparmvet", log="app7.log")
         self.step("the new folder starts", port is not None, text[-300:])
         if port and wait_http(port):
             self.browser(port, "second", "walk_after_update")
@@ -285,8 +285,8 @@ class Run:
 
     def read_only(self) -> None:
         folder = "/home/tester/Documents/SPARMVET readonly"
-        self.box.sh(f"mkdir -p '{folder}' && cd '{folder}' && unzip -q /in/{self.args.zip.name} && chmod -R a-w sparmvet-demo", 900)
-        _, text = start_app(self.box, f"{folder}/sparmvet-demo", log="/tmp/app8.log")
+        self.box.sh(f"mkdir -p '{folder}' && cd '{folder}' && unzip -q /in/{self.args.zip.name} && chmod -R a-w sparmvet", 900)
+        _, text = start_app(self.box, f"{folder}/sparmvet", log="/tmp/app8.log")
         self.step("a read-only release folder: the start text says it cannot write and what to do", "cannot write" in text.lower(), text.strip()[-400:])
         self.box.sh(f"chmod -R u+w '{folder}'; rm -rf '{folder}'")
 
@@ -301,12 +301,12 @@ class Run:
             cut = box.podman("exec", "-u", "root", box.name, "sh", "-c", "ip route del default; ip -6 route del default; ip route | wc -l")
             _, reach = box.sh("curl -sS -m 8 -o /dev/null -w '%{http_code}' https://github.com 2>&1 | tail -c 200")
             self.step("the container has no way out now (curl to the internet fails)", "000" in reach or "Could not" in reach or "timed out" in reach or "unreachable" in reach.lower(), f"{reach.strip()[:120]} (routes left: {cut.stdout.strip()})")
-            port, text = start_app(box, "/home/tester/Documents/SPARMVET offline/sparmvet-demo")
+            port, text = start_app(box, "/home/tester/Documents/SPARMVET offline/sparmvet")
             self.step("offline: ./start.sh starts with no network", port is not None, text[-400:])
             if port is None:
                 return
             relay_file = "/home/tester/relay.py"
-            box.sh(f"cat > {relay_file} <<'PYEOF'\n{RELAY}PYEOF\ncd '/home/tester/Documents/SPARMVET offline/sparmvet-demo' && (nohup ./python/bin/python3 {relay_file} {port} > /home/tester/relay.log 2>&1 &)")
+            box.sh(f"cat > {relay_file} <<'PYEOF'\n{RELAY}PYEOF\ncd '/home/tester/Documents/SPARMVET offline/sparmvet' && (nohup ./python/bin/python3 {relay_file} {port} > /home/tester/relay.log 2>&1 &)")
             mapped = box.podman("port", box.name, "8001/tcp").stdout.strip().split(":")[-1]
             self.step("the app listens on the guide's port 8000 in the container", port == 8000, f"port {port}")
             if mapped.isdigit() and wait_http(int(mapped), 240):
@@ -321,15 +321,15 @@ class Run:
         start = time.time()
         code, out = self.box.sh("curl -LsSf https://astral.sh/uv/install.sh | sh 2>&1 | tail -5; ls ~/.local/bin", 900)
         self.step("uv installs as the ordinary user (curl | sh, no root)", code == 0 and "uv" in out, f"{time.time() - start:.0f} s; {out.strip()[-300:]}")
-        code, out = self.box.sh(f"mkdir -p '{folder}' && cd '{folder}' && unzip -q /in/{self.args.source_zip.name} && ls sparmvet-demo | head -20", 300)
+        code, out = self.box.sh(f"mkdir -p '{folder}' && cd '{folder}' && unzip -q /in/{self.args.source_zip.name} && ls sparmvet | head -20", 300)
         self.step("unzip the small source zip", code == 0 and "start-uv.sh" in out, out.strip()[-300:])
         # the PATH of a new shell: the installer writes ~/.profile; `bash -lc` reads it, so uv is found as after "close the window"
         start = time.time()
-        port, text = start_app(self.box, f"{folder}/sparmvet-demo", start="./start-uv.sh", log="app_uv.log")
+        port, text = start_app(self.box, f"{folder}/sparmvet", start="./start-uv.sh", log="app_uv.log")
         for _ in range(120):                                  # the first start downloads Python and the libraries
             if port is None:
                 time.sleep(5)
-                text = self.box.sh(f"cat '{folder}/sparmvet-demo/app_uv.log' 2>/dev/null")[1]
+                text = self.box.sh(f"cat '{folder}/sparmvet/app_uv.log' 2>/dev/null")[1]
                 port = banner_port(text)
                 if port or "Traceback" in text or "error:" in text.lower():
                     break

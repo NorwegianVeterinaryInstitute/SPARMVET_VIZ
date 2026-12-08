@@ -25,7 +25,7 @@ def _toml(path: Path) -> dict:
 
 def test_every_pin_file_of_the_release_is_named_in_the_register():
     pins = sorted(p.name for p in (ROOT / "release").glob("*.toml") if p.name not in NOT_DEPENDENCY_PINS)
-    assert {"quarto.toml", "tinytex.toml"} <= set(pins), "the pins this test knows about"
+    assert {"quarto.toml", "tinytex.toml", "chromium.toml"} <= set(pins), "the pins this test knows about"
     missing = [name for name in pins if f"release/{name}" not in TEXT]
     assert not missing, f"a pinned dependency without a line in docs/deployment/dependencies.qmd: {missing}"
 
@@ -55,7 +55,7 @@ def test_the_python_version_the_vendored_files_and_the_base_image_are_in_the_reg
 def test_every_component_the_licence_table_lists_outside_python_packages_is_named():
     components = _toml(ROOT / "release" / "third_party" / "components.toml")["component"]
     for item in components:
-        if item["kind"] in ("quarto", "tinytex", "image", "app"):
+        if item["kind"] in ("quarto", "tinytex", "chromium", "image", "app"):
             first = item["name"].split(" (")[0].split(" and ")[0].lower()
             if item["kind"] == "quarto" and item["id"] not in ("quarto", "pandoc", "deno", "typst", "dart-sass", "esbuild"):
                 continue                       # the library names inside Quarto are in its entry of the licence list, not each in the register
@@ -89,3 +89,18 @@ def test_the_tester_guide_says_the_uv_way_needs_the_internet_and_the_full_zip_do
     guide = (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8")
     assert "again at the first start" in guide and "Without internet, choose way A" in guide
     assert "works with no internet" in guide
+
+
+def test_the_browser_version_the_system_libraries_and_the_size_explanation_are_in_the_register():
+    browser = _toml(ROOT / "release" / "chromium.toml")
+    assert browser["version"] in TEXT and "chrome-headless-shell" in TEXT and "release/chromium.toml" in TEXT
+    assert "System libraries of that browser" in TEXT and "THIRD_PARTY_LICENSES/chromium/" in TEXT
+    assert "Why the download is large" in TEXT and "no dependency can be missing" in TEXT
+
+
+def test_the_guide_and_the_readme_say_what_is_shipped_and_why_it_is_large():
+    guide = (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for word in ("Python", "Quarto", "Pandoc", "LaTeX", "Chromium", "documentation", "why it is large"):
+        assert word in guide, word
+    assert "nothing else has to be installed" in readme and "Chromium" in readme

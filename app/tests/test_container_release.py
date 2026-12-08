@@ -120,7 +120,7 @@ def test_the_dockerfile_pins_its_base_by_digest_and_runs_as_a_user_who_is_not_ro
 def test_the_dockerfile_copies_only_the_build_context_and_names_no_file_of_the_repository():
     copies = re.findall(r"^COPY (.+)$", DOCKERFILE, re.M)
     assert copies == ["requirements.txt /tmp/requirements.txt", ". /sparmvet/app"], copies
-    for stale in ("generator_utils", "viz_gallery", "libs/", "pip install .", "apt-get", "texlive", "quarto", "PYTHONPATH"):
+    for stale in ("generator_utils", "viz_gallery", "libs/", "pip install .", "texlive", "quarto", "PYTHONPATH"):
         assert stale not in "\n".join(l for l in DOCKERFILE.splitlines() if not l.lstrip().startswith("#")), f"the Dockerfile still mentions {stale}"
 
 
@@ -265,7 +265,7 @@ def _args(**changes):
 
 def test_the_container_build_without_an_image_lays_out_the_context_and_builds_no_zip(tmp_path):
     stage = build.build(_args(out=tmp_path))
-    assert stage.name == "sparmvet-demo" and (stage / "Dockerfile").is_file() and (stage / "requirements.txt").is_file() and (stage / "container_start.py").is_file()
+    assert stage.name == "sparmvet" and (stage / "Dockerfile").is_file() and (stage / "requirements.txt").is_file() and (stage / "container_start.py").is_file()
     assert "the pinned base image of the Dockerfile" in (stage / "VERSION.txt").read_text() and "linux container" in (stage / "VERSION.txt").read_text()
     assert not list(tmp_path.glob("*.zip")), "the container flavour makes no zip"
     assert not (stage / "python").exists() and not (stage / "start.sh").exists() and not (stage / "uv.lock").exists()

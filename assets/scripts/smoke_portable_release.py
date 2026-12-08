@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import signal
 import io
 import tempfile
@@ -98,18 +99,21 @@ def make_decoys(base: Path, minor: Optional[str] = None) -> Dict[str, object]:
     return {"env": env, "marker": marker, "folders": [home, appdata, pythonpath]}
 
 
+BROWSER_NAMES = ("google-chrome", "chromium-browser", "chromium", "chrome", "msedge", "microsoft-edge")     # the browsers of a computer that Quarto may look for
+
+
 def make_decoy_quarto(base: Path) -> dict:
     """The programs of a computer that must NOT be used, in a folder that is put FIRST on the PATH of the app: a `quarto` (it writes the file QUARTO_DECOY_USED and fails), a TeX
-    (`lualatex`, `pdflatex`, `xelatex`, `tlmgr`: they write TEX_DECOY_USED and fail) and a browser (`google-chrome`, `chromium-browser`: BROWSER_DECOY_USED). The app puts the Quarto
-    and the LaTeX of the release before every other (launch.py), so those decoys are never run. The browser is different: Quarto looks for `google-chrome` on the PATH to draw the
-    mermaid diagram of the report's Data Lineage in a PDF, and the release ships none, so today the PDF export runs the decoy and fails: that is the open decision about the PDF
-    (Chromium in the release, or no diagram in the PDF), kept visible here and not hidden by the Chrome that most computers and CI runners have.
+    (`lualatex`, `pdflatex`, `xelatex`, `tlmgr`: they write TEX_DECOY_USED and fail) and a browser (`google-chrome`, `chromium-browser`, `chromium`, `chrome`, `msedge`, `microsoft-edge`: BROWSER_DECOY_USED). The app puts the Quarto
+    and the LaTeX of the release before every other (launch.py), so those decoys are never run. The browser is the same case since D-1106: the release ships its own headless browser and
+    launch.py gives it to Quarto through QUARTO_CHROMIUM, which Quarto reads before it looks for `google-chrome` on the PATH (or, on Windows, for Chrome and Edge in the registry), so a
+    decoy browser must never be run and the PDF and Word forms of the report must still be made, with their Data Lineage diagram.
     Returns {folder, marker, tex_marker, browser_marker}."""
     folder = base / "fake_quarto_bin"
     folder.mkdir(parents=True, exist_ok=True)
     marker, tex_marker, browser_marker = base / "QUARTO_DECOY_USED", base / "TEX_DECOY_USED", base / "BROWSER_DECOY_USED"
     for name, mark in (("quarto", marker), ("lualatex", tex_marker), ("pdflatex", tex_marker), ("xelatex", tex_marker), ("tlmgr", tex_marker),
-                       ("google-chrome", browser_marker), ("chromium-browser", browser_marker)):
+                       *((name, browser_marker) for name in BROWSER_NAMES)):
         script = folder / name
         script.write_text(f"#!/bin/sh\necho used > '{mark}'\nexit 1\n", encoding="utf-8")
         script.chmod(0o755)
@@ -172,6 +176,14 @@ def isolation_problems(report: dict, roots: List[str], locked: Dict[str, str], d
         problems.append("LaTeX is not on the PATH of the app, so the export cannot render report.pdf")
     elif not _inside(report["lualatex"], allowed):
         problems.append(f"the LaTeX the app would run is not the one of the release: {report['lualatex']}")
+    shipped_browser = (report.get("chromium") or {}).get("QUARTO_CHROMIUM")
+    if not shipped_browser:
+        problems.append("QUARTO_CHROMIUM is not set, so Quarto would look for a browser of the computer for the diagram of the PDF and Word reports")
+    elif not _inside(shipped_browser, allowed):
+        problems.append(f"the browser Quarto would use is not the one of the release: {shipped_browser}")
+    for name in ("CHROME_PATH", "PUPPETEER_EXECUTABLE_PATH"):
+        if (report.get("chromium") or {}).get(name):
+            problems.append(f"{name} of the computer reaches the app: {report['chromium'][name]}")
     tex_variables = {k: v for k, v in (report.get("tex_environment") or {}).items() if k not in ("SPARMVET_TINYTEX", "OSFONTDIR", "TEXMFVAR")}
     if tex_variables:
         problems.append(f"TeX variables of the computer reach the app: {sorted(tex_variables)}")
@@ -241,9 +253,30 @@ def check_nothing_external(page) -> None:
         raise SmokeError("The page asked another computer for files (a release works without the internet): " + ", ".join(sorted(set(page.blocked))[:5]))
 
 
-def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf")) -> int:
+def check_lineage_block(bundle: zipfile.ZipFile) -> None:
+    """The report.qmd of the bundle holds the mermaid block of the Data Lineage: without it the PDF and Word checks would prove nothing about the browser."""
+    sources = [n for n in bundle.namelist() if n.endswith("report.qmd")]
+    if not sources or "```{mermaid}" not in bundle.read(sources[0]).decode("utf-8", "replace"):
+        raise SmokeError("The report.qmd of the export has no mermaid diagram (Data Lineage): the check of the browser would prove nothing.")
+
+
+def docx_diagram_problem(docx: bytes, report_qmd: str) -> Optional[str]:
+    """None when the Word file holds one picture for each figure of the report plus the diagram of each mermaid block; else a plain line. (A Word file made without the browser has no diagram,
+    or Quarto stops with an error before a file is made.)"""
+    figures = len(re.findall(r"^!\[[^\]]*\]\(", report_qmd, flags=re.MULTILINE))
+    diagrams = report_qmd.count("```{mermaid}")
+    with zipfile.ZipFile(io.BytesIO(docx)) as word:
+        pictures = [n for n in word.namelist() if n.startswith("word/media/")]
+    if len(pictures) != figures + diagrams:
+        return f"report.docx holds {len(pictures)} pictures; the report has {figures} figures and {diagrams} diagram(s), so {figures + diagrams} were expected (the Data Lineage diagram is missing or a figure is)."
+    return None
+
+
+def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx")) -> int:
     """Export from the open app (the Export panel, default settings, once for each report format) and check that the bundle holds the report RENDERED, by the Quarto and the LaTeX of the
-    release (D-1082, D-1091): report.html, then report.pdf (a real PDF file, not the source report.qmd and no report_RENDER_FAILED.txt). Returns the size of report.html."""
+    release (D-1082, D-1091, D-1106): report.html, then report.pdf and report.docx (real files, not the source report.qmd and no report_RENDER_FAILED.txt), both with the Data Lineage diagram
+    that Quarto draws with the browser of the release: the report.qmd of the bundle must hold its mermaid block, and the Word file must hold one picture for each figure of the report PLUS the diagram.
+    Returns the size of report.html."""
     if not page.locator("#export_bundle_download").is_visible():
         page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()      # the panel is titled "Export / Import"
         page.wait_for_selector("#export_bundle_download", state="visible", timeout=60_000)
@@ -273,6 +306,12 @@ def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf")) -> i
         elif fmt == "pdf":
             if len(data) < 50_000 or not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
                 raise SmokeError(f"report.pdf is not a rendered PDF ({len(data)} bytes, starts with {data[:8]!r}).")
+            check_lineage_block(bundle)
+        elif fmt == "docx":
+            check_lineage_block(bundle)
+            problem = docx_diagram_problem(data, bundle.read(next(n for n in names if n.endswith("report.qmd"))).decode("utf-8", "replace"))
+            if problem:
+                raise SmokeError(problem)
     return html_size
 
 
@@ -372,6 +411,12 @@ def check_licence_files(release: Path) -> None:
                 raise SmokeError(f"LaTeX (tinytex/) is in the release but THIRD_PARTY_LICENSES/{name} is not.")
         if not (release / "tinytex" / "ARCHIVE.txt").is_file():
             raise SmokeError("tinytex/ARCHIVE.txt (which archives the LaTeX is made of) is not in the release.")
+    if (release / "chromium").is_dir():
+        for name in ("chromium/LICENSE.headless_shell.linux.txt" if (release / "python" / "bin").is_dir() else "chromium/LICENSE.headless_shell.windows.txt", "chromium/chromium-components.txt", "texlive/texlive-licences.txt"):
+            if not (release / "THIRD_PARTY_LICENSES" / name).is_file():
+                raise SmokeError(f"The headless browser (chromium/) is in the release but THIRD_PARTY_LICENSES/{name} is not.")
+        if not (release / "chromium" / "LICENSE.headless_shell").is_file() or not (release / "chromium" / "ARCHIVE.txt").is_file():
+            raise SmokeError("chromium/LICENSE.headless_shell or chromium/ARCHIVE.txt (the licences and the archive of the browser) is not in the release.")
     print("licence files: LICENSE, NOTICE, DATA_SOURCES.md and THIRD_PARTY_LICENSES are in the release")
 
 
@@ -402,11 +447,11 @@ def run(args: argparse.Namespace) -> None:
         print("isolated: every import-path entry and library is inside the release, the versions are those of uv.lock, no decoy library of the computer was imported")
         if not args.no_browser_check:
             size = open_demo_recipe(url + "/", wait_ms=240_000, screenshot=args.work.resolve() / "smoke_home.png")
-            print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened; the export holds a rendered report.html ({size} bytes) and a rendered report.pdf, from the Quarto and the LaTeX of the release")
+            print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened; the export holds a rendered report.html ({size} bytes) a rendered report.pdf and report.docx with the Data Lineage diagram, from the Quarto, the LaTeX and the browser of the release")
             if fake_quarto["marker"].exists():
                 raise SmokeError("The app ran the Quarto of the computer (the decoy first on the PATH), not the Quarto of the release.")
             if fake_quarto["browser_marker"].exists():
-                raise SmokeError("The PDF export ran a browser of the computer (a decoy google-chrome first on the PATH): the release ships no browser for the Data Lineage diagram.")
+                raise SmokeError("The PDF or Word export ran a browser of the computer (a decoy google-chrome, msedge, ... first on the PATH), not the headless browser of the release.")
             if fake_quarto["tex_marker"].exists():
                 raise SmokeError("The app ran a TeX program of the computer (a decoy first on the PATH), not the LaTeX of the release.")
             if decoys["marker"].exists():

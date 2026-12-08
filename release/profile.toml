@@ -7,7 +7,8 @@
 # (names or patterns, matched on each file and folder name).
 
 [release]
-folder = "sparmvet-demo"        # the one folder inside the zip
+folder = "sparmvet"             # the one folder inside the zip (short on purpose: Windows stops a full file name at 260 characters)
+name = "sparmvet-demo"          # the first part of the zip's file name (then the version, the commit and the system)
 python = "3.14"                 # the Python of the release; the same as .python-version and requires-python
 
 # The libraries of libs/ that ship (their src folder). test_lab and id_reconciliation are not imported unless the Test Lab is on.
@@ -112,6 +113,12 @@ dest = "tinytex_install.py"
 [[file]]
 src = "release/tinytex.toml"
 dest = "tinytex.toml"
+[[file]]
+src = "release/chromium_install.py"
+dest = "chromium_install.py"
+[[file]]
+src = "release/chromium.toml"
+dest = "chromium.toml"
 [[file]]
 src = "release/sparmvet_settings.yaml"
 dest = "sparmvet_settings.yaml"

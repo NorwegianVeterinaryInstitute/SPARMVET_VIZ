@@ -487,7 +487,7 @@ $py = Get-ChildItem $dest -Recurse -Filter python.exe | Select-Object -First 1
         self.add("Mark of the Web is on the extracted start.bat and python.exe (they are 'from the internet')", "ZoneId=3" in v.get("MOTW_BAT", "") and "ZoneId=3" in v.get("MOTW_PYTHON", ""), v.get("MOTW_BAT", "")[:120])
 
     def scenario_start(self) -> None:
-        folder = APP_FOLDER + r"\sparmvet-demo"
+        folder = APP_FOLDER + r"\sparmvet"
         self.box.run("check_banner", f"cd '{folder}'; & '.\\python\\python.exe' launch.py --check 2>&1 | Out-String", 90)
         r = self.start_app(folder, label="first_start", wait=900)
         self.info("security dialogs met when start.bat was started (answered by the test)", r["dialogs"].replace("\n", " || ") or "none")
@@ -503,16 +503,16 @@ $py = Get-ChildItem $dest -Recurse -Filter python.exe | Select-Object -First 1
 
     def scenario_walk(self) -> None:
         (self.args.work / "shared" / "gallery_files.py").write_text(walk.GALLERY_FILES_SNIPPET + "\n", encoding="utf-8")
-        listing = self.box.run("gallery_files", rf"Set-Location '{APP_FOLDER}\sparmvet-demo'; & '.\python\python.exe' Z:\gallery_files.py", 120)
+        listing = self.box.run("gallery_files", rf"Set-Location '{APP_FOLDER}\sparmvet'; & '.\python\python.exe' Z:\gallery_files.py", 120)
         walk.report_gallery_files(self.report, listing)
         self.browser_walk("first", "walk_first")
-        text = self.box.run("sessions", rf"Get-ChildItem '{APP_FOLDER}\sparmvet-demo\my_data\SPARMVET-VIZ_APP\sessions' | Select-Object -ExpandProperty Name", 60)
+        text = self.box.run("sessions", rf"Get-ChildItem '{APP_FOLDER}\sparmvet\my_data\SPARMVET-VIZ_APP\sessions' | Select-Object -ExpandProperty Name", 60)
         self.add("a session was written inside the unpacked folder (my_data)", bool(re.search(r"s_\d", text)), text.strip()[:200])
-        size = self.box.run("sizes", rf"(Get-ChildItem '{APP_FOLDER}\sparmvet-demo\my_data' -Recurse -File | Measure-Object Length -Sum).Sum", 60).strip()
+        size = self.box.run("sizes", rf"(Get-ChildItem '{APP_FOLDER}\sparmvet\my_data' -Recurse -File | Measure-Object Length -Sum).Sum", 60).strip()
         self.info("size of my_data after the walk", f"{int(float(size or 0)) // 1024} KB")
 
     def scenario_restart(self) -> None:
-        folder = APP_FOLDER + r"\sparmvet-demo"
+        folder = APP_FOLDER + r"\sparmvet"
         self.stop_app()
         time.sleep(3)
         self.add("after closing the window the app no longer answers", walk.get(HOST_APP + "/", 5) != 200)
@@ -521,7 +521,7 @@ $py = Get-ChildItem $dest -Recurse -Filter python.exe | Select-Object -First 1
         self.browser_walk("second", "walk_second")
 
     def scenario_folders(self) -> None:
-        folder = APP_FOLDER + r"\sparmvet-demo"
+        folder = APP_FOLDER + r"\sparmvet"
         self.stop_app()
         text = self.box.run("settings_other", rf"""$s = Get-Content '{folder}\sparmvet_settings.yaml' -Raw
 $s = $s -replace '(?m)^  user_data: .*$', '  user_data: "C:/Users/tester/my sparmvet files/"'
@@ -551,23 +551,23 @@ Set-Location '{folder}'
         self.box.run("unlock", "icacls 'C:\\Users\\tester\\locked' /remove:d tester | Out-Null; 'ok'", 30)
 
     def scenario_update(self) -> None:
-        old = APP_FOLDER + r"\sparmvet-demo"
+        old = APP_FOLDER + r"\sparmvet"
         new = BASE + r"\SPARMVET update"
         self.stop_app()
         v = self.unpack(self.args.zip.name, new, "update")
         files, expected = int(v.get("FILES", "0") or 0), int(v.get("EXPECTED", "0") or 0)
         self.add("update: the zip unpacked into a NEW folder", files == expected and files > 0, f"{files} of {expected} files in {v.get('SECONDS')} s")
-        text = self.box.run("update_copy", rf"""Copy-Item '{old}\my_data' '{new}\sparmvet-demo\' -Recurse -Force
-Copy-Item '{old}\sparmvet_settings.yaml' '{new}\sparmvet-demo\' -Force
+        text = self.box.run("update_copy", rf"""Copy-Item '{old}\my_data' '{new}\sparmvet\' -Recurse -Force
+Copy-Item '{old}\sparmvet_settings.yaml' '{new}\sparmvet\' -Force
 'copied'
 """, 120)
         self.add("update: my_data and the settings copied over (the guide's steps)", "copied" in text)
-        r = self.start_app(new + r"\sparmvet-demo", label="update_start")
+        r = self.start_app(new + r"\sparmvet", label="update_start")
         self.add("the new folder starts", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
         self.browser_walk("second", "walk_after_update")
 
     def scenario_offline(self) -> None:
-        folder = BASE + r"\SPARMVET update\sparmvet-demo"
+        folder = BASE + r"\SPARMVET update\sparmvet"
         self.stop_app()
         # a first visit with no network: the sessions copied by the update steps would open the demo in Audit mode, so this run starts with no my_data
         self.box.run("offline_fresh", rf"Remove-Item '{folder}\my_data' -Recurse -Force -ErrorAction SilentlyContinue; 'fresh'", 120)
@@ -599,7 +599,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{new}\sparmvet-demo\' -Force
         v = self.unpack(self.args.source_zip.name, folder, "uvzip", timeout=300)
         self.add("the small source zip unpacks", int(v.get("FILES", "0") or 0) > 20, f"{v.get('FILES')} files")
         start = time.time()
-        r = self.start_app(folder + r"\sparmvet-demo", bat="start-uv.bat", watch=240, wait=1200, label="uv_start")
+        r = self.start_app(folder + r"\sparmvet", bat="start-uv.bat", watch=240, wait=1200, label="uv_start")
         self.info("security dialogs met by the uv way", r["dialogs"].replace("\n", " || ") or "none")
         self.add("start-uv.bat: the first start downloads Python and the libraries and the app answers", r["seconds"] is not None, f"{time.time() - start:.0f} s" if r["seconds"] else r["text"][-500:])
         self.screen("06_uv_first_start")

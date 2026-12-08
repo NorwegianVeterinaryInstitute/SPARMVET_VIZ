@@ -374,7 +374,7 @@ def test_the_export_uses_that_call():
 def test_the_build_installs_the_latex_for_full_and_container_and_only_the_pin_for_the_uv_way():
     text = (ROOT / "assets" / "scripts" / "build_portable_release.py").read_text(encoding="utf-8")
     assert 'if args.flavour in ("full", "container"):\n        print(f"LaTeX' in text
-    assert 'f in ("python", "quarto", "tinytex")' in text, "the third-party folders are not searched for paths of the build machine"
+    assert 'f in ("python", "quarto", "tinytex", "chromium")' in text, "the third-party folders are not searched for paths of the build machine"
 
 
 def test_licences_of_the_tex_packages_are_written_per_package(tmp_path):
@@ -410,7 +410,8 @@ def _report(**changes):
     root = "/r"
     report = {"executable": "/r/python/bin/python3", "prefix": "/r/python", "base_prefix": "/r/python", "flags": {"isolated": 1, "no_user_site": 1, "ignore_environment": 1, "utf8_mode": 1},
               "pythonpath_env": root, "sys_path": [root, "/r/python/lib"], "modules": {"app": {"file": "/r/app/__init__.py"}}, "distributions": locked,
-              "quarto": "/r/quarto/bin/quarto", "lualatex": "/r/tinytex/bin/x86_64-linux/lualatex", "tex_environment": {"SPARMVET_TINYTEX": "/r/tinytex", "OSFONTDIR": "/r/tinytex/no-system-fonts"}}
+              "quarto": "/r/quarto/bin/quarto", "lualatex": "/r/tinytex/bin/x86_64-linux/lualatex", "tex_environment": {"SPARMVET_TINYTEX": "/r/tinytex", "OSFONTDIR": "/r/tinytex/no-system-fonts"},
+              "chromium": {"QUARTO_CHROMIUM": "/r/chromium/chrome-headless-shell", "SPARMVET_CHROMIUM": "/r/chromium/chrome-headless-shell", "CHROME_PATH": None, "PUPPETEER_EXECUTABLE_PATH": None}}
     report.update(changes)
     return report, locked
 
@@ -437,7 +438,7 @@ def test_the_decoy_tex_is_first_on_the_path_and_leaves_its_mark_when_run(tmp_pat
 
 def test_the_smoke_export_checks_a_real_pdf_for_each_report_format():
     source = (ROOT / "assets" / "scripts" / "smoke_portable_release.py").read_text(encoding="utf-8")
-    assert 'formats: Iterable[str] = ("html", "pdf")' in source and 'data.startswith(b"%PDF-")' in source and "report_RENDER_FAILED" in source
+    assert 'formats: Iterable[str] = ("html", "pdf", "docx")' in source and 'data.startswith(b"%PDF-")' in source and "report_RENDER_FAILED" in source
     for script in ("smoke_release_image.py", "smoke_release_apptainer.py"):
         assert "export_and_check_report(page)" in (ROOT / "assets" / "scripts" / script).read_text(encoding="utf-8"), "they use the same export check, so they check the PDF too"
 
@@ -496,8 +497,13 @@ def test_a_release_start_without_the_latex_says_so_in_the_start_text(tmp_path):
     assert args.fetch_tinytex is True and launch.parse_args([]).fetch_tinytex is False
 
 
-def test_the_decoy_browser_is_on_the_path_so_a_pdf_that_needs_a_browser_cannot_pass_by_the_chrome_of_the_computer(tmp_path):
+def test_every_browser_a_computer_may_have_is_a_decoy_on_the_path_and_leaves_its_mark_when_run(tmp_path):
+    """D-1106: Quarto looks for google-chrome and chromium-browser on the PATH (and Chrome or Edge in the Windows registry) when QUARTO_CHROMIUM does not name a program; the smoke tests put a decoy
+    for each of them first on the PATH, so a render that does not use the browser of the release fails or leaves the mark."""
     decoy = smoke.make_decoy_quarto(tmp_path)
-    assert os.access(decoy["folder"] / "google-chrome", os.X_OK) and not decoy["browser_marker"].exists()
-    subprocess.run([str(decoy["folder"] / "google-chrome")], capture_output=True)
-    assert decoy["browser_marker"].exists() and not decoy["tex_marker"].exists()
+    assert set(smoke.BROWSER_NAMES) >= {"google-chrome", "chromium-browser", "chromium", "chrome", "msedge", "microsoft-edge"}
+    for name in smoke.BROWSER_NAMES:
+        assert os.access(decoy["folder"] / name, os.X_OK), name
+        decoy["browser_marker"].unlink(missing_ok=True)
+        subprocess.run([str(decoy["folder"] / name)], capture_output=True)
+        assert decoy["browser_marker"].exists() and not decoy["tex_marker"].exists(), name

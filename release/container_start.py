@@ -134,7 +134,7 @@ def container_banner(port: int, locations: dict, settings: str, seeded: Optional
                  False: f"NOT mounted: stored inside the container and LOST when the container is removed. Keep them with: -v <a folder of your computer>:{mount_hint}",
                  None: "whether it is mounted from outside is not known here"}[outside]
         return f"{folder}   ({state})"
-    lines = ["", f"SPARMVET-VIZ{' ' + version if version else ''} is starting in this container. The first start takes up to a minute.",
+    lines = ["", f"SPARMVET-VIZ{' ' + version if version else ''} is starting in this container. The first start may take up to two minutes.",
              *address_lines(host, port),
              "  To stop: press Ctrl+C here (when started with -it, or with Apptainer), or run `podman stop <name>` / `docker stop <name>` in another window.",
              "",

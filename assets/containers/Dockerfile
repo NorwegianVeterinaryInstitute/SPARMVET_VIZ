@@ -42,6 +42,14 @@ ENV PYTHONUNBUFFERED=1 \
     HOME=/tmp/sparmvet-home \
     MPLCONFIGDIR=/tmp/sparmvet-home/matplotlib
 
+# The system libraries of the headless browser that draws the diagram of the PDF and Word reports (D-1106: chromium/, Google's chrome-headless-shell; it links these Debian
+# libraries and reads fonts through fontconfig, so a font is needed for the text of the diagram: fonts-liberation, SIL OFL licence). They are Debian packages from the base image's own
+# repository, installed at build time (needs the internet then, like pip); nothing is installed when the container runs. The licence of each is /usr/share/doc/<package>/copyright.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0t64 \
+       libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 libxkbcommon0 libasound2t64 fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+
 # The locked libraries first (this layer is reused until the lock changes). Every wheel is checked against its hash; only wheels, nothing is compiled.
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --require-hashes --only-binary=:all: -r /tmp/requirements.txt \

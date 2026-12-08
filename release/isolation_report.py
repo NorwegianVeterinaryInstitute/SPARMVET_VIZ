@@ -44,6 +44,8 @@ def collect() -> dict:
         "quarto": shutil.which("quarto"),
         # the LaTeX of the PDF report: the first lualatex on the PATH must be the one in the release (tinytex/), and no TeX variable of the computer may be left
         "lualatex": shutil.which("lualatex"),
+        # the browser Quarto draws the diagram of the PDF and Word reports with (D-1106): QUARTO_CHROMIUM must name the one in the release, and nothing else may be asked for
+        "chromium": {name: os.environ.get(name) for name in ("QUARTO_CHROMIUM", "SPARMVET_CHROMIUM", "CHROME_PATH", "PUPPETEER_EXECUTABLE_PATH")},
         "tex_environment": {name: os.environ[name] for name in sorted(os.environ) if name.startswith("TEXMF") or name in ("TEXINPUTS", "TEXFORMATS", "OSFONTDIR", "SPARMVET_TINYTEX")},
     }
 

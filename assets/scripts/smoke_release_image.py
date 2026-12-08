@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Iterable, List, Optional
 
 from smoke_portable_release import (GROUP, RECIPE, SmokeError, check_nothing_external, check_vendor_files, export_and_check_report, get, isolation_problems,
-                                     local_only_page, locked_versions, make_decoys, read_isolation_report)      # the same recipe and page checks as the zip's smoke test (this script's folder is on the import path when it runs)
+                                     local_only_page, locked_versions, make_decoy_quarto, make_decoys, read_isolation_report)      # the same recipe and page checks as the zip's smoke test (this script's folder is on the import path when it runs)
 
 NAME = "sparmvet-smoke"
 APP = "SPARMVET-VIZ_APP"
@@ -83,6 +83,9 @@ def hostile_mounts(decoys: dict, label: str, user_site: bool = True) -> List[str
     pythonpath, home = decoys["folders"][2], decoys["folders"][0]
     options = "ro,Z" if label else "ro"
     mounts = ["-v", f"{pythonpath}:/hostile/pythonpath:{options}", "-e", "PYTHONPATH=/hostile/pythonpath"]
+    if decoys.get("fake"):
+        # the programs of a hostile computer first on the PATH: a quarto, a TeX and the browsers (google-chrome, chromium-browser, chromium, chrome, msedge, microsoft-edge) that fail when run (D-1106)
+        mounts += ["-v", f"{decoys['fake']['folder']}:/hostile/fakebin:{options}", "-e", "PATH=/hostile/fakebin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"]
     return mounts + (["-v", f"{home / '.local'}:{IMAGE_HOME}/.local:{options}"] if user_site else [])
 
 
@@ -406,6 +409,7 @@ def run(args: argparse.Namespace) -> None:
     for folder in (c.my_data, c.recipes, c.settings, c.other_data, c.other_recipes):
         folder.mkdir(parents=True)
     c.decoys = make_decoys(c.work / "_hostile_computer")
+    c.decoys["fake"] = make_decoy_quarto(c.work / "_hostile_computer")
     check_licence_files_in_image(c.engine, args.image)
     if not args.skip_isolation:
         isolation_run(c, c.decoys)

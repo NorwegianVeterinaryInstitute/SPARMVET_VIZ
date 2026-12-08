@@ -117,7 +117,7 @@ The image is one more way to start the same demo: the same list of files (`relea
 
 ```bash
 ./.venv/bin/python assets/scripts/build_portable_release.py --flavour container --docs reuse --out dist/release --image sparmvet-demo:0.1.0
-# test it: four runs (folders mounted; again on the same folders; a mounted settings file; nothing mounted), a browser, an audit step
+# test it: seven runs (folders mounted; again on the same folders; a mounted settings file; nothing mounted; the folders, the host and the port by variables with the Gallery read-only, user id 12345 and a read-only image; podman --userns=keep-id; the refusals), a browser, an audit step, the export copied in the exports folder
 ./.venv/bin/python assets/scripts/smoke_release_image.py --image sparmvet-demo:0.1.0 --work tmpAI/smoke_image
 ```
 
@@ -125,7 +125,8 @@ Without `--image` the script only lays out the build context (`dist/release/_wor
 
 **What the image does at start** (`release/container_start.py`):
 
-- It listens on `0.0.0.0:8000` inside the container. A port that is published cannot reach `127.0.0.1` inside the container, so this is needed; the person who runs it keeps the app private by publishing it on `127.0.0.1` of the host only: `-p 127.0.0.1:8000:8000`. The testers' page says why and says that `-p 8000:8000` opens it to the network.
+- The folders (`SPARMVET_USER_DATA`, `SPARMVET_RECIPES_DIR`, `SPARMVET_GALLERY_DIR`), the address and the port (`SPARMVET_HOST`, `SPARMVET_PORT`) can be set by environment variables, which win over the settings file; the start text says where each value came from (testers' page, section 7). Every export is also written in `SPARMVET-VIZ_APP/exports` of the user data folder. The app runs as any user id: its home and caches are under `/tmp/sparmvet-home`.
+- It listens on `0.0.0.0:8000` inside the container (the default; `SPARMVET_HOST` and `SPARMVET_PORT` change it). A port that is published cannot reach `127.0.0.1` inside the container, so this is needed; the person who runs it keeps the app private by publishing it on `127.0.0.1` of the host only: `-p 127.0.0.1:8000:8000`. The testers' page says why and says that `-p 8000:8000` opens it to the network.
 - The folders are `/sparmvet/my_data` (sessions, saves, uploads, logs, exports) and `/sparmvet/recipes`; each can be a mount. The settings are, in this order: the file named by `SPARMVET_DEPLOYMENT`, the file mounted at `/sparmvet/settings/sparmvet_settings.yaml`, the settings built into the image (`release/container_settings.yaml`, the same demo configuration as the zip with the container folders; a test checks that the two agree). The folders of a settings file can be any path inside the container; mount each of them.
 - The entry point **adds the demo recipe files that are missing** in the recipes folder at the start (an empty mount, or a folder filled by an older image), because the app refuses to start without a recipe its settings list. It never overwrites a file that exists, and the start text names the files it added.
 - It checks that it can write in the data folder and, if not, says in plain words to run the container as the user who owns the folder: `--userns=keep-id:uid=10001,gid=10001` for rootless Podman, `--user "$(id -u):$(id -g)"` for Docker on Linux, and `:Z` after the mount on Fedora and RHEL (SELinux). With no mount, any user works.

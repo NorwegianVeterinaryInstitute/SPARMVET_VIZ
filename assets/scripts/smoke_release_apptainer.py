@@ -12,6 +12,8 @@ polars and matplotlib) and a PYTHONPATH with a decoy plotnine, and then:
   3  the documented command starts the app: the page, /docs and the vendored scripts answer, the demo recipe opens, an audit step is added, the export holds a rendered report.html
      (Quarto is in the image), the session is written in the bound folder of this computer, and the process has mapped nothing of the hostile computer
   4  the careless command starts the app too, and its process has mapped nothing of the hostile computer either
+  5  (CONTAINER-PATHS-1) the variables: the folders (user data, recipes, a Gallery bound READ-ONLY) and the port set by `--env SPARMVET_...` with no `--host` and no `--port` after the image;
+     the start text names the origin of every value, the app listens on this computer only, the demo opens, an export is downloaded and also written in the exports folder of the bound folder
 It cannot prove: Apptainer versions other than the one found, a cluster file system, SELinux or AppArmor profiles of a company.
 
 Needs: apptainer, podman or docker (only for the local conversion), the image (build_portable_release.py --flavour container --image NAME:TAG), uv (to read uv.lock) and Playwright with
@@ -33,7 +35,7 @@ from typing import Dict, Iterable, List, Optional
 
 from smoke_portable_release import (RECIPE, SmokeError, check_nothing_external, check_vendor_files, export_and_check_report, get, isolation_problems, locked_versions,
                                     make_decoys, read_isolation_report, tail)
-from smoke_release_image import choose_recipe, open_group, engine_of, idle
+from smoke_release_image import (check_banner, check_export_copy, check_origin_lines, choose_recipe, first_session_flow, open_group, engine_of, idle)
 
 APP = "SPARMVET-VIZ_APP"
 
@@ -109,6 +111,39 @@ def check_maps(pid: int, forbidden: List[str]) -> None:
 def start_app(command: List[str], sif: Path, port: int, env: dict, log: Path) -> subprocess.Popen:
     sink = open(log, "w", encoding="utf-8")
     return subprocess.Popen([*command, str(sif), "--host", "127.0.0.1", "--port", str(port)], stdout=sink, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+
+
+def start_app_plain(command: List[str], sif: Path, env: dict, log: Path) -> subprocess.Popen:
+    """The start with nothing after the image: the address and the port come from the variables (or the defaults of Apptainer)."""
+    sink = open(log, "w", encoding="utf-8")
+    return subprocess.Popen([*command, str(sif)], stdout=sink, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+
+
+def variables_run(work: Path, sif: Path, env: dict, port: int, timeout: float, browser: bool) -> None:
+    """Step 5: the folders and the port by variables (`--env`), the Gallery bound read-only, no `--host` and no `--port`."""
+    data, recipes, gallery = work / "var_data", work / "var_recipes", work / "var_gallery"
+    for folder in (data, recipes):
+        folder.mkdir(parents=True)
+    shutil.copytree(Path(__file__).resolve().parents[2] / "assets" / "gallery_data", gallery)
+    binds = ["--bind", f"{data}:/data/user", "--bind", f"{recipes}:/data/recipes", "--bind", f"{gallery}:/data/gallery:ro"]
+    variables = ["--env", "SPARMVET_USER_DATA=/data/user", "--env", "SPARMVET_RECIPES_DIR=/data/recipes", "--env", "SPARMVET_GALLERY_DIR=/data/gallery", "--env", f"SPARMVET_PORT={port}"]
+    log = work / "app_variables.log"
+    process = start_app_plain(documented(binds, variables), sif, env, log)
+    url = f"http://127.0.0.1:{port}"
+    try:
+        wait_for_page(url + "/", process, log, timeout)
+        text = log.read_text(encoding="utf-8", errors="replace")
+        check_origin_lines(text, "/data/user", "/data/recipes", "/data/gallery", str(port), "127.0.0.1", "default")
+        print(f"[5] the variables: the start text names the origin of every value; the app listens on 127.0.0.1:{port} (the default address of Apptainer, the port of the variable)")
+        if not (recipes / f"{RECIPE}.yaml").is_file():
+            raise SmokeError(f"The recipes folder {recipes} of the variable was not filled with the demo recipes.")
+        if browser:
+            downloaded: List[bytes] = []
+            first_session_flow(url, False, work / "smoke_variables.png", export=True, formats=("html",), collected=downloaded)
+            check_export_copy(data, downloaded)
+            print("[5] the demo opened with a read-only Gallery, the export was downloaded and is also in the exports folder of the bound folder with the same bytes")
+    finally:
+        stop_app(process)
 
 
 def stop_app(process: subprocess.Popen) -> None:
@@ -223,6 +258,7 @@ def run(args: argparse.Namespace) -> None:
         print("[4] the careless command: the app runs and has loaded nothing of the hostile computer")
     finally:
         stop_app(process)
+    variables_run(work, sif, env, args.port + 1, args.timeout, not args.no_browser_check)
     print("SMOKE TEST PASSED")
 
 

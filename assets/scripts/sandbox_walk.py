@@ -128,6 +128,18 @@ class Walk:
         self._listen(self.page)
         self.report.add("browser: the page crashed and was replaced by a new one", "INFO", str(error)[:200])
 
+    def fresh_page(self) -> None:
+        """A new browser page for the next group of checks: the old page (with all the plots it drew) is closed, so that its memory goes back and a crash of one group cannot spoil the next."""
+        if self.context is None:
+            return
+        try:
+            self.page.close()
+        except Exception:                                # noqa: BLE001
+            pass
+        self.page = self.context.new_page()
+        self.page.set_viewport_size({"width": 1500, "height": 1000})
+        self._listen(self.page)
+
     def info(self, name: str, detail: str) -> None:
         self.report.add(name, "INFO", detail)
 
@@ -213,6 +225,23 @@ def report_gallery_files(report: Report, text: str) -> None:
     bad = sorted(k for k, v in files.items() if not (v["preview"] and v["thumb"]))
     report.add(f"GALLERY files on disk: {len(files)} example folders, each with a real preview_plot.png and preview_thumb.png", "FAIL" if bad or len(files) != 34 else "PASS",
                f"{len(files)} folders; problems: {bad[:10]}" if bad or len(files) != 34 else "")
+
+
+def list_recipes(url: str, channel: Optional[str] = "chrome") -> List[str]:
+    """The recipes the page offers (the list is drawn by the app after the page loaded, so a plain request does not see it)."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch(channel=channel) if channel else playwright.chromium.launch()
+        except Exception:                                # noqa: BLE001
+            browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.goto(url)
+            page.wait_for_selector("#data_analysis_recipe_id", timeout=120_000)
+            return page.eval_on_selector_all("#data_analysis_recipe_id option", "els => els.map(e => e.value).filter(v => v)")
+        finally:
+            browser.close()
 
 
 # ---- the checks -----------------------------------------------------------------------------------------------------------------------------
@@ -349,6 +378,7 @@ def check_audit(w: Walk) -> None:
 def check_gallery(w: Walk) -> None:
     page = w.page
     with w.check("GALLERY opens", shot="gallery"):
+        w.home()
         page.locator("a.nav-link:has-text('GALLERY'), a.nav-link:has-text('Gallery'), [data-value*='allery']").first.click()
         w.idle(120_000)
         page.wait_for_selector("#gallery_example_select", timeout=60_000)
@@ -519,11 +549,16 @@ def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False
 def first_part(w: Walk) -> None:
     check_pages_and_docs(w)
     check_home_lists_recipes(w)
+    w.fresh_page()
     check_demo_recipe(w)
-    check_export(w)
+    w.fresh_page()
+    check_export(w)                   # leaves the page on the demo recipe: the audit step goes on from there
     check_audit(w)
+    w.fresh_page()
     check_gallery(w)
+    w.fresh_page()
     check_figshare(w)
+    w.fresh_page()
     check_cgmlst(w)
 
 
@@ -550,7 +585,8 @@ def second_part(w: Walk) -> None:
 
 def run_part(url: str, out: Path, part: str, cdp: Optional[str] = None, headed: bool = False, title: str = "Browser walk",
              before_close: Optional[Callable[[Walk], None]] = None, probe_url: Optional[str] = None, download_dir: Optional[str] = None,
-             before_download: Optional[Callable[[], None]] = None, fetch_download: Optional[Callable[[], bytes]] = None) -> Report:
+             before_download: Optional[Callable[[], None]] = None, fetch_download: Optional[Callable[[], bytes]] = None,
+             channel: Optional[str] = "chrome") -> Report:
     from playwright.sync_api import sync_playwright
     report = Report()
     with sync_playwright() as playwright:
@@ -562,7 +598,10 @@ def run_part(url: str, out: Path, part: str, cdp: Optional[str] = None, headed: 
             if download_dir:           # the browser is in another machine: it saves downloads into this folder THERE (a path of that machine)
                 browser.new_browser_cdp_session().send("Browser.setDownloadBehavior", {"behavior": "allow", "downloadPath": download_dir})
         else:
-            browser = playwright.chromium.launch(headless=not headed)
+            try:
+                browser = playwright.chromium.launch(channel=channel, headless=not headed) if channel else playwright.chromium.launch(headless=not headed)
+            except Exception:                            # noqa: BLE001 - that browser is not installed here: the one Playwright brings
+                browser = playwright.chromium.launch(headless=not headed)
             context = browser.new_context(viewport={"width": 1500, "height": 1000}, accept_downloads=True)
             page = context.new_page()
         walk = Walk(page, report, url, out, probe_url, context)
@@ -593,13 +632,15 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--part", choices=["first", "second", "both"], default="both", help="which part of the walk (default: %(default)s)")
     parser.add_argument("--cdp", help="use the browser that listens for the DevTools protocol at this URL (e.g. http://127.0.0.1:19222) instead of starting Chromium")
     parser.add_argument("--headed", action="store_true", help="show the browser window")
+    parser.add_argument("--channel", default="chrome", help="the installed browser to start (default: %(default)s, the Google Chrome of this computer; if it is missing the Chromium of Playwright is used). "
+                                                             "The headless Chromium of Playwright stopped answering in Audit mode on the machine of the first tests, where Chrome and Edge did not")
     parser.add_argument("--title", default="Browser walk", help="the title of the report")
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
 def main(argv: Optional[Iterable[str]] = None) -> int:
     args = parse_args(argv)
-    report = run_part(args.url, args.out.resolve(), args.part, args.cdp, args.headed, args.title, probe_url=args.probe_url)
+    report = run_part(args.url, args.out.resolve(), args.part, args.cdp, args.headed, args.title, probe_url=args.probe_url, channel=args.channel or None)
     print(f"\n{len(report.checks)} checks, {len(report.failed)} failed. Report: {args.out / ('walk_report_' + args.part + '.md')}")
     return 1 if report.failed else 0
 

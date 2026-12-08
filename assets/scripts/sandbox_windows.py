@@ -621,7 +621,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--source-zip", type=Path, help="run: the small source zip (uv way)")
     parser.add_argument("--scenarios", default=",".join(s for s in SCENARIOS if s != "longpath"), help="run: comma-separated (default: all but longpath; choices: %s)" % ", ".join(SCENARIOS))
     parser.add_argument("--version", default="11e", help="up: dockur/windows VERSION (default: %(default)s, Windows 11 Enterprise Evaluation)")
-    parser.add_argument("--ram", default="6G", help="up: RAM of the Windows (default: %(default)s)")
+    parser.add_argument("--ram", default="4G", help="up: RAM of the Windows (default: %(default)s)")
     parser.add_argument("--cores", default="4", help="up: CPU cores (default: %(default)s)")
     parser.add_argument("--disk", default="64G", help="up: size of the Windows disk (default: %(default)s)")
     parser.add_argument("--purge", action="store_true", help="down: also remove the Windows disk, the downloaded image and the shared zips")

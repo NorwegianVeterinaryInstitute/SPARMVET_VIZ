@@ -43,6 +43,29 @@ USER = "tester"
 APPDIR = "/home/tester/Documents/SPARMVET test"          # a folder with a space, under Documents
 
 
+# For the offline scenario only: the app listens on 127.0.0.1 inside the container (as in the release) and the network helper publishes a port only to the container's own address,
+# so a small relay (run with the release's own Python) forwards 0.0.0.0:8001 to 127.0.0.1:<app port>. The app's binding is not changed.
+RELAY = ("import socket,sys,threading\n"
+         "def pump(a,b):\n"
+         " try:\n"
+         "  while True:\n"
+         "   d=a.recv(65536)\n"
+         "   if not d: break\n"
+         "   b.sendall(d)\n"
+         " except OSError: pass\n"
+         " finally:\n"
+         "  for s in (a,b):\n"
+         "   try: s.shutdown(socket.SHUT_RDWR)\n"
+         "   except OSError: pass\n"
+         "srv=socket.socket(); srv.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); srv.bind(('0.0.0.0',8001)); srv.listen(64)\n"
+         "while True:\n"
+         " c,_=srv.accept()\n"
+         " try: u=socket.create_connection(('127.0.0.1',int(sys.argv[1])))\n"
+         " except OSError:\n"
+         "  c.close(); continue\n"
+         " threading.Thread(target=pump,args=(c,u),daemon=True).start(); threading.Thread(target=pump,args=(u,c),daemon=True).start()\n")
+
+
 class Box:
     """One container of one distribution: run commands in it as the ordinary user, copy files, find the app."""
 
@@ -62,8 +85,8 @@ class Box:
         if self.podman("image", "exists", self.image).returncode == 0:
             return
         recipe = ("apt" if self.distro.split(":")[0] in ("ubuntu", "debian") else "dnf")
-        install = ("RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends unzip curl ca-certificates iproute2 && rm -rf /var/lib/apt/lists/*"
-                   if recipe == "apt" else "RUN dnf -y install unzip curl ca-certificates iproute && dnf clean all")
+        install = ("RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends unzip curl ca-certificates iproute2 procps && rm -rf /var/lib/apt/lists/*"
+                   if recipe == "apt" else "RUN dnf -y install unzip curl ca-certificates iproute procps-ng && dnf clean all")
         useradd = f"RUN useradd -m -s /bin/bash {USER}"
         containerfile = f"FROM docker.io/library/{self.distro}\n{install}\n{useradd}\nUSER {USER}\nWORKDIR /home/{USER}\n"
         build_dir = self.work / "build" / self.tag
@@ -75,8 +98,8 @@ class Box:
 
     def start(self, inputs: Path) -> None:
         self.podman("rm", "-f", self.name)
-        extra = ["--cap-add", "NET_ADMIN", "-p", "127.0.0.1::8000"] if self.publish else []
-        args = ["run", "-d", "--name", self.name, f"--network={self.network}", *extra, "-v", f"{inputs}:/in:ro,Z", self.image, "sleep", "infinity"]
+        extra = ["--cap-add", "NET_ADMIN", "-p", "127.0.0.1::8001"] if self.publish else []
+        args = ["run", "-d", "--name", self.name, f"--network={self.network}", *extra, "-v", f"{inputs}:/in:ro,z", self.image, "sleep", "infinity"]
         result = self.podman(*args)
         if result.returncode != 0:
             raise RuntimeError(f"cannot start the container: {result.stderr[-800:]}")
@@ -114,7 +137,7 @@ def start_app(box: Box, folder: str, start: str = "./start.sh", extra: str = "",
 def wait_http(port: int, timeout: float = 240) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
-        if walk.get(f"http://127.0.0.1:{port}/", 5) == 200:
+        if walk.get(f"http://127.0.0.1:{port}/", 30) == 200:
             return True
         time.sleep(2)
     return False
@@ -231,13 +254,16 @@ class Run:
         port, text = start_app(self.box, folder, extra="--settings /home/tester/settings_recipes.yaml", log="app9.log")
         listed = False
         if port and wait_http(port):
-            page = walk.fetch(f"http://127.0.0.1:{port}/")
-            listed = "1_test_data_ST22_dummy" in page
+            listed = walk.DEMO in walk.list_recipes(f"http://127.0.0.1:{port}")
         self.step("recipes in another folder (a space in the name, copied from the old one, as the guide says): the app starts and offers the recipes", port is not None and listed, text[-300:] if port is None else "")
         stop_app(self.box)
         self.box.sh("mkdir -p '/home/tester/empty recipes' && sed -e 's#^  data_analysis_recipes: .*#  data_analysis_recipes: \"/home/tester/empty recipes/\"#' " + f"'{folder}/sparmvet_settings.yaml' > /home/tester/settings_empty.yaml")
         _, text = start_app(self.box, folder, extra="--settings /home/tester/settings_empty.yaml", log="app10.log")
-        self.info("an empty recipes folder: what the colleague reads (the guide says the app refuses to start)", text.strip().replace("\n", " | ")[-400:])
+        time.sleep(25)
+        text = self.box.sh(f"cat '{folder}/app10.log' 2>/dev/null")[1]
+        answers = walk.get(f"http://127.0.0.1:{banner_port(text) or 0}/", 5) == 200 if banner_port(text) else False
+        self.step("an empty recipes folder: the app does not start by itself with nothing to offer", not answers, "it answers" if answers else "it stopped")
+        self.info("an empty recipes folder: what the colleague reads", text.strip().replace("\n", " | ")[-500:])
         stop_app(self.box)
         # a folder the user cannot write in
         self.box.sh("mkdir -p /home/tester/locked && chmod a-w /home/tester/locked")
@@ -279,7 +305,9 @@ class Run:
             self.step("offline: ./start.sh starts with no network", port is not None, text[-400:])
             if port is None:
                 return
-            mapped = box.podman("port", box.name, "8000/tcp").stdout.strip().split(":")[-1] if port == 8000 else ""
+            relay_file = "/home/tester/relay.py"
+            box.sh(f"cat > {relay_file} <<'PYEOF'\n{RELAY}PYEOF\ncd '/home/tester/Documents/SPARMVET offline/sparmvet-demo' && (nohup ./python/bin/python3 {relay_file} {port} > /home/tester/relay.log 2>&1 &)")
+            mapped = box.podman("port", box.name, "8001/tcp").stdout.strip().split(":")[-1]
             self.step("the app listens on the guide's port 8000 in the container", port == 8000, f"port {port}")
             if mapped.isdigit() and wait_http(int(mapped), 240):
                 self.browser(int(mapped), "first", "walk_offline")

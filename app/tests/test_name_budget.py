@@ -68,7 +68,7 @@ def test_the_limit_is_exact_a_path_at_the_budget_with_the_audit_suffix_passes_an
     too_long = ok + "x"
     assert max(len(p) for _, p in name_budget.longest_paths(raw, ok + AUDIT_RECIPE_SUFFIX)) == BUDGET and name_budget.name_problem(raw, ok) is None
     problem = name_budget.name_problem(raw, too_long)
-    assert problem is not None and "1 more than" in problem[0] and f"'{too_long}_audit'" in problem[0] and "current_limits.md" in problem[1]
+    assert problem is not None and "1 more than" in problem[0] and f"'{too_long}_audit'" in problem[0] and "Keep recipe, table and plot ids short" in problem[1] and "current_limits.md" not in problem[1]
     audit_raw = {**raw, "info": {"audit_of": ok}}
     assert name_budget.name_problem(audit_raw, too_long) is None, "an audit recipe is measured as it is: no second suffix"
 

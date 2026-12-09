@@ -81,4 +81,4 @@ def name_problem(raw: dict, recipe_id: str, budget: int = path_length.USER_DATA_
     return (f"A name of this recipe is too long for Windows: the app would store '{name}' at {len(path)} characters below the data folder, {over} more than the {budget} it may use{audit} "
             f"(Windows stops a path at {path_length.WINDOWS_MAX_PATH} characters).",
             f"Shorten the recipe id (the file name), the table id or the plot id that make up '{name}' by at least {over} characters in all, or run the recipe where long paths are allowed. "
-            "The limit and the reason: current_limits.md, section \"Length of names and folders (the Windows path limit)\".")
+            "The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).")

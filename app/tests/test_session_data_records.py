@@ -256,7 +256,9 @@ def _src(rel: str) -> str:
 def test_the_export_event_is_written_after_the_checks_and_before_the_bundle_is_handed_over():
     s = _src("app/handlers/export_handlers.py")
     assert s.index("_record_export(bundle_dir, export_keys)") > s.index("_build_refusal = refusal_for_build_changes")
-    assert s.index("_record_export(bundle_dir, export_keys)") < s.index("yield buf.read()")
+    handed = s.index("yield _bytes")
+    assert s.index("_record_export(bundle_dir, export_keys)") < s.index("_write_server_copy(f\"{ts}") < handed      # D-1100: the copy in the exports folder follows the event, both before the hand-over
+    assert "yield buf.read()" not in s
 
 
 def test_data_import_refreshes_only_after_the_check_passed_and_the_copies_were_kept():

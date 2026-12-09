@@ -86,3 +86,20 @@ def test_the_verbose_option_and_the_container_keep_every_line_in_the_window():
 def test_the_still_starting_line_is_written_to_the_window_not_to_the_log():
     source = (ROOT / "release" / "launch.py").read_text(encoding="utf-8")
     assert "window = sys.stdout" in source and 'kwargs={"say": lambda *text, **kw: print(*text, file=window, **kw)}' in source
+
+
+def test_a_warn_line_of_the_ingestion_goes_to_the_log_only_never_to_the_window(tmp_path, monkeypatch):
+    """D-1117: the `[WARN]` notes about the data (here: a file column the recipe does not declare) are in the log file and not in the start window; an error of the same kind is not a print (it raises)."""
+    import polars as pl
+    from ingestion.ingestor import import_declared_columns
+    window = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", window)
+    log = launch.redirect_console({"user_data": tmp_path}, say=lambda *a, **k: None)
+    try:
+        import_declared_columns(pl.DataFrame({"a": [1], "extra_col": [2]}).lazy(), "T", {"a": {}})
+        sys.stdout.flush()
+    finally:
+        sys.stdout.close()
+        monkeypatch.setattr(sys, "stdout", window)
+    assert "[WARN]" in log.read_text(encoding="utf-8") and "extra_col" in log.read_text(encoding="utf-8")
+    assert "[WARN]" not in window.getvalue() and "extra_col" not in window.getvalue()

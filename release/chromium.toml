@@ -281,3 +281,22 @@ file = "pool/main/libx/libxrender/libxrender1_0.9.10-1ubuntu0.22.04.1_amd64.deb"
 mirror = "libxrender1_0.9.10-1ubuntu0.22.04.1_amd64.deb"
 sha256 = "ce28aa1271c0c7cfd8e86c73b38a4e9d5267f146679498baa1f8a2b0afaae6ab"
 take = ["libXrender.so.1"]
+
+# The font of the diagrams (Eve, 2026-12-09, D-1123): the headless browser draws the lineage diagrams of the PDF and Word reports with a font, and a bare Linux (a server, a minimal
+# container, Galaxy) has none, so the boxes were empty. Linux only (Windows has its own fonts). DejaVu Sans, version 2.37 (2016-12), the unmodified files of the official release archive of
+# https://github.com/dejavu-fonts/dejavu-fonts (the project's page: https://dejavu-fonts.github.io/). Licence: the Bitstream Vera licence with the DejaVu changes in the public domain (the
+# text is the file LICENSE of the archive, kept in release/third_party/texts and shipped in THIRD_PARTY_LICENSES/chromium/fonts/). It allows copying and redistribution, also inside a
+# larger package, free of charge, if the copyright notices and the licence text go with it (they do: fonts/LICENSE and fonts/AUTHORS); the font files may not be modified under the names
+# "Bitstream" or "Vera" and may not be sold by themselves. We do not modify, rename or sell them. The files are put in chromium/fonts at the same moment as the browser (the full zip and the image
+# at build time, the uv way at the first start, with the rules of D-1119: first source, then our own release, hash checked). The SHA-256 of the archive is ours (the project publishes none).
+[fonts]
+name = "DejaVu Sans"
+version = "2.37"
+licence = "Bitstream Vera Fonts Copyright licence (free to use, copy and redistribute with the notices); DejaVu changes are in the public domain"
+url = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2"
+mirror = "dejavu-fonts-ttf-2.37.tar.bz2"
+file = "dejavu-fonts-ttf-2.37.tar.bz2"
+sha256 = "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7"
+top = "dejavu-fonts-ttf-2.37"
+files = ["ttf/DejaVuSans.ttf", "ttf/DejaVuSans-Bold.ttf"]
+notices = ["LICENSE", "AUTHORS"]

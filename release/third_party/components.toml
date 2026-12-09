@@ -207,3 +207,16 @@ text_url = "the archive of the browser itself (LICENSE.headless_shell in chromiu
 home = "https://googlechromelabs.github.io/chrome-for-testing/ ; https://www.chromium.org"
 source = "https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.107 (the Chromium source of this exact version, with FFmpeg and the other third_party components; the symphonia source: https://github.com/pdeljanov/Symphonia). The source of the bundled Ubuntu libraries is published by Ubuntu (https://packages.ubuntu.com/jammy/ for each package named in chromium/ARCHIVE.txt, source package link on its page) and we give it on request"
 note = "The browser is used only to draw a diagram and is run as a separate program by Quarto; it is never updated by itself and never visits the internet. chromium/chromium-components.txt lists the components of its licence file. Google and Chrome are trademarks of Google LLC, named only to say what the release contains. Not legal advice."
+
+[[component]]
+id = "dejavu-fonts"
+name = "DejaVu Sans (the font of the lineage diagrams on Linux)"
+version = "2.37"
+kind = "chromium"
+licence = "Bitstream Vera Fonts Copyright licence (permission to use, copy, merge, publish, distribute and sell copies, also inside a larger package; the copyright notices and the licence text go with every copy); the DejaVu changes are in the public domain; glyphs imported from Arev fonts are (c) Tavmjong Bah under a similar licence"
+role = "a free font that the Linux build puts in chromium/fonts, so that the headless browser can write the text of the Data Lineage diagrams of the PDF and Word reports on a bare Linux that has no font (D-1123); the unmodified files DejaVuSans.ttf and DejaVuSans-Bold.ttf, read only by the browser through its private fontconfig file (chromium/fonts.conf); nothing is installed on the system. Not in the Windows build"
+texts = ["dejavu-fonts-2.37-LICENSE.txt", "dejavu-fonts-2.37-AUTHORS.txt"]
+text_url = "https://github.com/dejavu-fonts/dejavu-fonts/blob/version_2_37/LICENSE and AUTHORS (the files LICENSE and AUTHORS of the release archive dejavu-fonts-ttf-2.37.tar.bz2; the build checks that the shipped fonts/LICENSE and fonts/AUTHORS are the same files); the licence page: https://dejavu-fonts.github.io/License.html"
+home = "https://dejavu-fonts.github.io/"
+source = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2 (the font files are the source form we use; the project's sources: https://github.com/dejavu-fonts/dejavu-fonts)"
+note = "We do not modify, rename or sell the font files: the licence forbids a modified font under the names Bitstream or Vera, and a sale of the font by itself. 'Bitstream Vera' is a trademark of Bitstream, Inc.; DejaVu is named only to say what the release contains. Checked 2026-12-09. Not legal advice."

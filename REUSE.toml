@@ -50,3 +50,10 @@ path = ["release/third_party/texts/pandoc-**"]
 precedence = "override"
 SPDX-FileCopyrightText = "2006-2024 John MacFarlane and the Pandoc contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# The licence text and the copyright lines of the DejaVu fonts that the Linux release bundles (D-1123); the font files themselves are not in this repository (fetched by release/chromium_install.py).
+[[annotations]]
+path = ["release/third_party/texts/dejavu-fonts-**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2003 Bitstream, Inc.; 2006 Tavmjong Bah; the DejaVu changes are in the public domain"
+SPDX-License-Identifier = "LicenseRef-Bitstream-Vera"

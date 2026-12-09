@@ -56,6 +56,9 @@ def wanted_files(release_dir: Path = ROOT / "release") -> List[Tuple[str, str, o
     libs = chromium.get("libs") or {}
     for package in libs.get("package", []):
         rows.append((package["mirror"], libs["base"].rstrip("/") + "/" + package["file"], lambda path, p=package: chromium_install._verify_package(path, p)))
+    fonts = chromium.get("fonts")
+    if fonts:
+        rows.append((fonts["mirror"], fonts["url"], lambda path, f=fonts: chromium_install._verify_fonts(path, f)))
     names = [name for name, _, _ in rows]
     if len(set(names)) != len(names):
         raise SystemExit("Two files of the pins have the same name in the release: " + ", ".join(sorted({n for n in names if names.count(n) > 1})))

@@ -5,8 +5,8 @@ The app stores a table of a recipe as `<recipe id>@<table id>.parquet` (Tier 2: 
 is the longest path, counted below the user data folder, that the app may write. A recipe whose ids would make one of these paths longer fails at the first write with "No such file or
 directory", so the recipe is refused BEFORE that, in plain words, with the name that is too long and by how many characters (this check is in HOME's gate: `data_analysis_recipe_validator`).
 
-Only where the limit exists: on Windows, or when `windows=True` (the tests); on another system the check says nothing (a recipe that works there is not refused; the recipe maker is told by the
-documentation that a recipe that goes to Windows needs short ids). The user data folder itself is judged at the start by `release/launch.py`.
+On EVERY system (D-1120): the same recipe behaves the same everywhere, and the recipe maker on Linux or Mac finds out at once, not when a Windows colleague opens it. The user data folder
+itself is judged at the start by `release/launch.py`.
 
 Pure: no Shiny. Consumed by: app/modules/data_analysis_recipe_validator.py (the gate), app/tests/test_name_budget.py.
 If deleted: a recipe with very long ids is listed and fails at the first write, with the path guard of `libs/transformer/src/transformer/anchor.py` as the only message.
@@ -16,7 +16,7 @@ from __future__ import annotations
 # @deps
 # provides: function:name_problem, function:longest_paths
 # consumed_by: app/modules/data_analysis_recipe_validator.py, app/tests/test_name_budget.py
-# doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117)
+# doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120)
 # @end_deps
 
 from pathlib import Path
@@ -59,12 +59,10 @@ def longest_paths(raw: dict, recipe_id: str) -> list[tuple[str, str]]:
     return sorted(found, key=lambda item: -len(item[1]))
 
 
-def name_problem(raw: dict, recipe_id: str, windows: Optional[bool] = None, budget: int = path_length.USER_DATA_RELATIVE_BUDGET) -> Optional[tuple[str, str]]:
+def name_problem(raw: dict, recipe_id: str, budget: int = path_length.USER_DATA_RELATIVE_BUDGET) -> Optional[tuple[str, str]]:
     """None, or (the problem, the tip) in plain words when a name of the recipe makes a path longer than `budget`: it names the stored name that is too long, its length and by how much.
 
     A recipe the stored-name rule already refuses (an id with `@`, an empty id) is not judged here: it is refused where the name is made."""
-    if not path_length.on_windows(windows):
-        return None
     try:
         longest = longest_paths(raw, recipe_id)
     except (ValueError, KeyError, TypeError):

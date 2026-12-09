@@ -51,12 +51,12 @@ def test_a_recipe_with_a_very_long_id_is_refused_naming_the_stored_name_and_the_
     assert over > 0 and f"{over} more than the {BUDGET}" in text and path[0] in text and "Shorten the recipe id" in text and f"at least {over}" in text
 
 
-def test_the_same_recipe_with_a_short_id_passes_and_so_does_a_long_one_off_windows(tmp_path, monkeypatch):
+def test_a_long_id_is_refused_on_every_system_not_only_on_windows(tmp_path, monkeypatch):
     long_stem = "a_recipe_id_that_goes_on_" + "and_on_" * 12 + "forever"
     short = _long_copy(tmp_path, "short_one")
     assert [p for p in validate_data_analysis_recipe(short, home_gate=True) if p.location == "names"] == []
-    monkeypatch.setattr(path_length, "on_windows", lambda windows=None: False)
-    assert [p for p in validate_data_analysis_recipe(_long_copy(tmp_path / "x", long_stem), home_gate=True) if p.location == "names"] == []
+    monkeypatch.setattr(path_length, "on_windows", lambda windows=None: False)      # D-1120: Linux and Mac refuse it too, with the same sentence
+    assert len([p for p in validate_data_analysis_recipe(_long_copy(tmp_path / "x", long_stem), home_gate=True) if p.location == "names"]) == 1
 
 
 def test_the_limit_is_exact_a_path_at_the_budget_passes_and_one_character_more_is_refused(on_windows):
@@ -97,5 +97,5 @@ def test_every_shipped_recipe_and_gallery_example_is_within_the_budget():
         found = name_budget.longest_paths(raw, rid)
         if found:
             longest.append((len(found[0][1]), path.name, rid))
-        assert name_budget.name_problem(raw, rid, windows=True) is None, (path, found[0])
+        assert name_budget.name_problem(raw, rid) is None, (path, found[0])
     assert longest and max(longest)[0] >= 40, "the measurement reads recipes"

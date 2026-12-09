@@ -140,7 +140,10 @@ BASELINE_COMMIT = "77b663f1"
 # and status; 8b28aaef (and 6f0758c3, which carries it) has D-1034 to D-1036 with 9 fields. Cause: scribes wrote ledger
 # lines without running this test. Fix of the process: the coordinator commits a ledger change only after this test
 # passes. History is not rewritten.
-HISTORY_START = "22c8a39531ad1f865177c41dd8f86be01aaec9fe"
+# Third move (Eve, D-1122, option a, as D-0922, 2026-12-09): the walk starts at the commit that restored D-1088. Commit
+# a104c224 rewrote D-1088 in place instead of recording the confirmation as a new line (now D-1121).
+# History is not rewritten.
+HISTORY_START = "5edbbc6717606e2b46680643dfa7706334c690aa"
 BASELINE_LAST = 142
 LEDGER_REL = ".claude/knowledge/decision_ledger.md"
 STATUS_OF = {"EVE": "DECIDED", "AGENT": "PROVISIONAL", "NOT STATED": "NOT-STATED", "REVIEW SESSION": "RELAYED"}

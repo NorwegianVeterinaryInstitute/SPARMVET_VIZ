@@ -56,7 +56,7 @@ def _importer(tmp_path, world, available=True, name="importer"):
     root = tmp_path / name
     (root / "raw").mkdir(parents=True)
     (root / "recipes").mkdir()
-    return _FakeBootloader(raw_data_dir=root / "raw", recipes_dir=root / "recipes", user_data_dir=root / "user",
+    return _FakeBootloader(recipes_dir=root / "recipes", user_data_dir=root / "user",
                            available={"tiny": world.data_analysis_recipes_dir / "tiny.yaml"} if available else {})
 
 
@@ -185,7 +185,7 @@ def _real_import(tmp_path, recipe_id, recipes, zb):
     root = tmp_path / "importer"
     (root / "raw").mkdir(parents=True)
     (root / "recipes").mkdir()
-    bl = _FakeBootloader(raw_data_dir=root / "raw", recipes_dir=root / "recipes", user_data_dir=root / "user",
+    bl = _FakeBootloader(recipes_dir=root / "recipes", user_data_dir=root / "user",
                          available={recipe_id: recipes / f"{recipe_id}.yaml"})
     return import_bundle(zb, bootloader=bl)
 

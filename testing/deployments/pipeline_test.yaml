@@ -24,9 +24,6 @@ pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"
 default_data_analysis_recipe: 1_test_data_ST22_dummy
 
 locations:
-  # Raw data dir: not read for the data of a recipe in this deployment (the pipeline data file names every file)
-  raw_data: "testing/data/by_dataset_id/"
-
   # Standard locations — same as local dev
   data_analysis_recipes: "testing/recipes/"
   user_data: "USER_DIRECTORY/"

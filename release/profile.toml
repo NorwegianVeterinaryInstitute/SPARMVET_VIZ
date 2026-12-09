@@ -7,7 +7,8 @@
 # (names or patterns, matched on each file and folder name).
 
 [release]
-folder = "sparmvet-demo"        # the one folder inside the zip
+folder = "sparmvet"             # the one folder inside the zip (short on purpose: Windows stops a full file name at 260 characters)
+name = "sparmvet-demo"          # the first part of the zip's file name (then the version, the commit and the system)
 python = "3.14"                 # the Python of the release; the same as .python-version and requires-python
 
 # The libraries of libs/ that ship (their src folder). test_lab and id_reconciliation are not imported unless the Test Lab is on.
@@ -75,6 +76,15 @@ dest = "example_data/figshare/fg_genotypes.tsv"
 src = "libs/transformer/tests/data/fg_metadata.tsv"
 dest = "example_data/figshare/fg_metadata.tsv"
 
+# The licences of the third-party components (D-1086): the build writes THIRD_PARTY_LICENSES/ into every flavour from these (assets/scripts/build_portable_release.py
+# with release/third_party.py): the licence files of every Python package of uv.lock, of the Python runtime and of Quarto, and the static texts of the other components.
+# The licence texts of the vendored JavaScript are in app/src/www/vendor/licenses/ and ship with the app folder.
+[third_party]
+dir = "THIRD_PARTY_LICENSES"
+intro = "release/third_party/intro.md"
+components = "release/third_party/components.toml"
+texts = "release/third_party/texts"
+
 # The example-data files give paths from the root of the checkout; in the release the data is in example_data/.
 [[rewrite]]
 files = "recipes/*.data.yaml"
@@ -88,6 +98,30 @@ replace = [
 [[file]]
 src = "release/launch.py"
 dest = "launch.py"
+[[file]]
+src = "release/quarto_install.py"
+dest = "quarto_install.py"
+[[file]]
+src = "release/isolation_report.py"
+dest = "isolation_report.py"
+[[file]]
+src = "release/quarto.toml"
+dest = "quarto.toml"
+[[file]]
+src = "release/mirror.toml"
+dest = "mirror.toml"
+[[file]]
+src = "release/tinytex_install.py"
+dest = "tinytex_install.py"
+[[file]]
+src = "release/tinytex.toml"
+dest = "tinytex.toml"
+[[file]]
+src = "release/chromium_install.py"
+dest = "chromium_install.py"
+[[file]]
+src = "release/chromium.toml"
+dest = "chromium.toml"
 [[file]]
 src = "release/sparmvet_settings.yaml"
 dest = "sparmvet_settings.yaml"
@@ -114,6 +148,9 @@ dest = "examples/sparmvet_settings.example.yaml"
 src = "release/examples/README.txt"
 dest = "examples/README.txt"
 [[file]]
+src = "release/tab_icon.svg"
+dest = "branding/tab_icon.svg"
+[[file]]
 src = "release/app_features_release.yaml"
 dest = "config/app_features/release.yaml"
 [[file]]
@@ -126,6 +163,12 @@ dest = "pyproject.toml"
 [[file]]
 src = "LICENSE"
 dest = "LICENSE"
+[[file]]
+src = "NOTICE"
+dest = "NOTICE"
+[[file]]
+src = "DATA_SOURCES.md"
+dest = "DATA_SOURCES.md"
 [[file]]
 src = "release/start.bat"
 dest = "start.bat"

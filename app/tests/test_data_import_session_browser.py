@@ -17,6 +17,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
+from app.modules.session_data import SHORT_HASH_LENGTH
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 REPO = Path(__file__).resolve().parents[2]
@@ -53,7 +54,7 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
 
     def kept() -> list:
         """W4a: every copy of the upload the app holds (the view's intake folder, or a session's own folder, D-1034)."""
-        return list(app.glob(f"session_intake/*/data/{sha}.tsv")) + list(app.glob(f"sessions/*/data/{sha}.tsv"))
+        return list(app.glob(f"session_intake/*/data/{sha[:SHORT_HASH_LENGTH]}.tsv")) + list(app.glob(f"sessions/*/data/{sha[:SHORT_HASH_LENGTH]}.tsv"))
     original = TABLE_FILE.read_bytes()
     try:
         _load_data_analysis_recipe(page, shiny_app.url)

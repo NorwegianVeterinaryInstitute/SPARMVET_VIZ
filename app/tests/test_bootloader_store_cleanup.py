@@ -31,7 +31,7 @@ def clean_launch_env(monkeypatch, tmp_path):
 def _deployment(tmp_path):
     root = tmp_path / "dep_data"
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
+    for key in ("data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     path = tmp_path / "dep.yaml"

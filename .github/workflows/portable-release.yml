@@ -6,9 +6,17 @@
 # A third job builds the container image on Linux (Docker, the runner's own) and runs the same kind of smoke test on it (assets/scripts/smoke_release_image.py),
 # once as usual and once with a read-only file system (what Apptainer does with an image file).
 #
+# A job container-apptainer converts the same image to an Apptainer image file the way the guide says (the image is converted, D-1084) and runs assets/scripts/smoke_release_apptainer.py
+# on it, on a hostile computer (decoy libraries in the home folder Apptainer binds and in a PYTHONPATH): nothing of the computer may be loaded, and the export must hold a rendered report.html.
+# publish-image does not wait for it.
+#
+# Every zip smoke test (assets/scripts/smoke_portable_release.py, on both runners) also starts the release on a hostile computer, makes an export in the browser and requires a report.html
+# rendered by the Quarto INSIDE the release (the Windows zip holds the Windows Quarto, the Linux zip the Linux one; the uv way fetches the one of its runner at the first start;
+# a decoy `quarto` put first on the PATH of the app must never run, so the Quarto of the runner cannot be the one that rendered).
+#
 # A fourth job, publish-image, runs ONLY when a tag "release-..." is pushed, and only after the zips and the image have passed their smoke tests. It builds the
 # image once, smoke-tests those same bytes, and pushes them to ghcr.io/<owner>/sparmvet-demo (with the token of the job) and, when the repository secrets
-# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist, to Docker Hub as <DOCKERHUB_USERNAME>/sparmvet-demo. linux/amd64 only. What the owner sets up once: docs/deployment/release_howto.qmd, section 7.
+# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist, to Docker Hub as <DOCKERHUB_USERNAME>/sparmvet-demo (evezeyl). linux/amd64 only. What the owner sets up once: docs/deployment/release_howto.qmd, section 7.
 #
 # It runs only when someone starts it from the Actions tab (a test run: nothing is pushed) or pushes a tag "release-...": it is not part of every push.
 #
@@ -133,6 +141,51 @@ jobs:
         if: failure()
         run: |
           docker image ls sparmvet-demo
+
+  # The image converted to an Apptainer image file, run on a hostile computer (D-1081, D-1083, D-1084). Apptainer is installed with a well-known action pinned by its commit.
+  container-apptainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: uv folders in the temporary folder
+        shell: bash
+        run: |
+          echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.8.27
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      # eWaterCycle/setup-apptainer v3.0.0, by its commit; the Apptainer version is named, never "latest" (the one the smoke test was written against).
+      - uses: eWaterCycle/setup-apptainer@95b5c781df5f72fd2271cc3cff06904a09d2a087
+        with:
+          apptainer-version: 1.5.5
+
+      - name: Playwright for the smoke test
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      - name: Build the image from the release profile
+        run: python assets/scripts/build_portable_release.py --flavour container --out out --image sparmvet-demo:ci --engine docker
+
+      - name: Smoke test, the image converted for Apptainer (hostile computer)
+        run: python assets/scripts/smoke_release_apptainer.py --image sparmvet-demo:ci --engine docker --work "$RUNNER_TEMP/smoke_apptainer"
+
+      - name: Show the app output when the smoke test failed
+        if: failure()
+        run: |
+          for f in "$RUNNER_TEMP"/smoke_apptainer/app_*.log; do echo "== $f"; tail -n 60 "$f"; done
 
   # Only on a pushed tag release-*, and only when the zips and the image above passed. Builds the image once, smoke-tests those same bytes, then pushes them.
   publish-image:

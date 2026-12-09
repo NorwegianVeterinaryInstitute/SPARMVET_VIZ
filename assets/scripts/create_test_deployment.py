@@ -67,7 +67,6 @@ def main():
         "deployment_type": "filesystem",
         "project_root": args.project_root,
         "locations": {
-            "raw_data":     "testing/data/",
             "data_analysis_recipes":    "testing/recipes/",
             "user_data": "tmp/UI_TEST/user/",
             "gallery":      "assets/gallery_data/",

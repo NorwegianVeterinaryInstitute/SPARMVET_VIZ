@@ -16,6 +16,10 @@ deployment_type: filesystem
 default_app_features: "release"
 
 # The recipes the app offers.
+# The image of the browser tab: the emblem of the institute (made from its logo, release/tab_icon.svg).
+branding:
+  tab_icon: "branding/tab_icon.svg"
+
 listed_data_analysis_recipes:
   - 1_test_data_ST22_dummy
   - figshare_integration
@@ -24,6 +28,5 @@ listed_data_analysis_recipes:
 locations:
   user_data: "my_data/"
   data_analysis_recipes: "recipes/"
-  # Fixed parts of this release: leave them as they are.
-  raw_data: "example_data/"
+  # The Gallery examples that ship with this release: leave this line as it is (the variable SPARMVET_GALLERY_DIR points the app at other examples).
   gallery: "assets/gallery_data/"

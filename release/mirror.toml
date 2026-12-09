@@ -1,0 +1,9 @@
+# The second source of every file the release downloads (Eve, 2026-12-09, D-1119): a GitHub release of our own repository that holds the SAME files as the first sources
+# (Quarto, TinyTeX and its TeX packages, the headless browser and its system libraries). A pin file lists the name of each file in that release next to the first source
+# (`mirror = "<asset name>"`); the file is accepted from here only when its hash matches the pin, exactly as from the first source.
+# The tag is written here and nowhere else: when a pinned file changes, upload the new set (assets/scripts/upload_dependency_mirror.py) under a new tag and change the tag here.
+# Why: a first source can be slow or unreachable from some networks (archive.ubuntu.com, CTAN keeps only the newest revision of a TeX package, a company proxy).
+
+repository = "evezeyl/SPARMVET_VIZ"
+tag = "deps-2026-12"
+url = "https://github.com/{repository}/releases/download/{tag}/{file}"

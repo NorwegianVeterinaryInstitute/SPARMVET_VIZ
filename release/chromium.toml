@@ -1,0 +1,283 @@
+# The one headless browser that every build of the release ships (Eve, 2026-12-08, D-1106): Quarto draws the mermaid diagram of the report section "Data Lineage"
+# with a Chromium when it renders the PDF and the Word form of the export's report (verified: without a browser the render stops; Quarto 1.8.27, quarto.js
+# findChrome, reads the environment variable QUARTO_CHROMIUM first, then looks for Chrome or Edge of the computer, then for a Chromium that `quarto install chromium` downloaded).
+#
+# It is "Chrome for Testing: chrome-headless-shell" (https://googlechromelabs.github.io/chrome-for-testing/), Google's own build of the headless Chromium, the
+# stable channel on the date below. Why not `quarto install chromium`: Quarto 1.8.27 downloads Chromium revision 869685 (version 91, 2021) from the Chromium snapshot
+# server, with no hash and with years of known security holes. Quarto starts the program it is given with `--headless --no-sandbox --disable-gpu`; chrome-headless-shell accepts them (verified).
+#
+# The checks: the SHA-256 below is ours (Google publishes none; it was taken from two separate downloads that agree). The MD5 is Google's own, from the header
+# `x-goog-hash` of the object on storage.googleapis.com (the "official source"), and the file was checked against it too; both are checked again when the file is downloaded.
+# To move to another version: take the file names and the version from the JSON of the page above (channel Stable, download chrome-headless-shell), download both files,
+# check their MD5 against the `x-goog-hash` header, write the SHA-256, run the build and the smoke tests together with the licence audit (the version and the licence file change).
+#
+# The Linux build needs system libraries that the computer must have (the image installs them): see docs/deployment/dependencies.qmd. Where the licence of every part is written:
+# THIRD_PARTY_LICENSES/chromium/ of every build (LICENSE.headless_shell: the licences of Chromium and of the more than 100 libraries inside it).
+
+version = "158.0.8127.107"
+channel = "Stable"
+date = "2026-12-08"
+url = "https://storage.googleapis.com/chrome-for-testing-public/{version}/{dir}/{file}"
+source = "https://chromium.googlesource.com/chromium/src/+/refs/tags/{version}"
+
+[linux]
+file = "chrome-headless-shell-linux64.zip"
+mirror = "chrome-headless-shell-158.0.8127.107-linux64.zip"
+dir = "linux64"
+top = "chrome-headless-shell-linux64"
+program = "chrome-headless-shell"
+sha256 = "a471489f6d63a8bf235009d2a74f4465e9adff3c79eb8620602775a284b999af"
+md5 = "1719b345806cddb0f473b9395f88d5eb"
+
+[windows]
+file = "chrome-headless-shell-win64.zip"
+mirror = "chrome-headless-shell-158.0.8127.107-win64.zip"
+dir = "win64"
+top = "chrome-headless-shell-win64"
+program = "chrome-headless-shell.exe"
+sha256 = "8d16d67cab7cd6a45a90af8cb56446c02afad7e5d6f2e3741f026054607b7de8"
+md5 = "3127ced9b5f0f8740ec5272219d47b15"
+
+# The system libraries that the Linux browser needs and a bare Linux lacks (Eve, 2026-12-08, D-1112): 21 libraries (and what they need) that a server without a desktop does not have, so that the
+# PDF and Word reports of an export can be made on every Linux. Unmodified files of the Ubuntu 22.04 packages named below, each package checked against its SHA-256 (the archive's own, from its
+# package list); the libraries a package brings (take) go to chromium/lib, its copyright text to chromium/lib-licences and, with the build, to THIRD_PARTY_LICENSES/chromium/libs. They are put on
+# the library path of the browser ONLY, and only when the computer lacks one: see chromium_install.WRAPPER. Ubuntu 22.04 (glibc 2.35) is the oldest system they are meant for.
+# Made by `assets/scripts/make_chromium_libs_pin.py` (run it again, and review the difference, when the browser version changes). Packages leave the Ubuntu archive when they are superseded: the
+# build keeps the files it downloaded in its `_downloads` folder; when a file is gone, make the pin again.
+[libs]
+distribution = "Ubuntu 22.04 (jammy)"
+base = "http://archive.ubuntu.com/ubuntu/"
+glibc_minimum = "2.35"
+folder = "lib"
+
+[[libs.package]]
+name = "libasound2"
+version = "1.2.6.1-1ubuntu1.4"
+file = "pool/main/a/alsa-lib/libasound2_1.2.6.1-1ubuntu1.4_amd64.deb"
+mirror = "libasound2_1.2.6.1-1ubuntu1.4_amd64.deb"
+sha256 = "8301ed750f1e58952be1147fc8b3f86a0d491d28e49136a6dda0a0bde3f993af"
+take = ["libasound.so.2"]
+
+[[libs.package]]
+name = "libatk-bridge2.0-0"
+version = "2.38.0-3"
+file = "pool/main/a/at-spi2-atk/libatk-bridge2.0-0_2.38.0-3_amd64.deb"
+mirror = "libatk-bridge2.0-0_2.38.0-3_amd64.deb"
+sha256 = "98924a5b376da9c075663ea61721fb0d91a55be3473c4643286491247f229b48"
+take = ["libatk-bridge-2.0.so.0"]
+
+[[libs.package]]
+name = "libatk1.0-0"
+version = "2.36.0-3build1"
+file = "pool/main/a/atk1.0/libatk1.0-0_2.36.0-3build1_amd64.deb"
+mirror = "libatk1.0-0_2.36.0-3build1_amd64.deb"
+sha256 = "598b522b64a20c9a3ea44fa816b539976c39d41bf2bccd104fed49954638f0f9"
+take = ["libatk-1.0.so.0"]
+
+[[libs.package]]
+name = "libatspi2.0-0"
+version = "2.44.0-3"
+file = "pool/main/a/at-spi2-core/libatspi2.0-0_2.44.0-3_amd64.deb"
+mirror = "libatspi2.0-0_2.44.0-3_amd64.deb"
+sha256 = "93b243e9d8fb3de9ba78251cf3dec2c6b66836ea7329ae4026981ce8dda62de4"
+take = ["libatspi.so.0"]
+
+[[libs.package]]
+name = "libbsd0"
+version = "0.11.5-1"
+file = "pool/main/libb/libbsd/libbsd0_0.11.5-1_amd64.deb"
+mirror = "libbsd0_0.11.5-1_amd64.deb"
+sha256 = "09367acdf59f28ffb71ba7bc36c516cff03b2765930cf9be7bb7ea7273e4c312"
+take = ["libbsd.so.0"]
+
+[[libs.package]]
+name = "libdbus-1-3"
+version = "1.12.20-2ubuntu4.2"
+file = "pool/main/d/dbus/libdbus-1-3_1.12.20-2ubuntu4.2_amd64.deb"
+mirror = "libdbus-1-3_1.12.20-2ubuntu4.2_amd64.deb"
+sha256 = "1a4b0536dfd37e100272f4e8170d7b4547daff2502bfb2cf6523da62b4acafb6"
+take = ["libdbus-1.so.3"]
+
+[[libs.package]]
+name = "libdrm2"
+version = "2.4.113-2~ubuntu0.22.04.1"
+file = "pool/main/libd/libdrm/libdrm2_2.4.113-2~ubuntu0.22.04.1_amd64.deb"
+mirror = "libdrm2_2.4.113-2~ubuntu0.22.04.1_amd64.deb"
+sha256 = "555925f1caedfd98d89bae3bc11b4fe3401c2c4817dbbafcab25e1144582e946"
+take = ["libdrm.so.2"]
+
+[[libs.package]]
+name = "libexpat1"
+version = "2.4.7-1ubuntu0.13"
+file = "pool/main/e/expat/libexpat1_2.4.7-1ubuntu0.13_amd64.deb"
+mirror = "libexpat1_2.4.7-1ubuntu0.13_amd64.deb"
+sha256 = "d1ff8a6d63509e4e9a07dd6f6942cc27ae11e1eff78bb157fdf3c4ed883d6848"
+take = ["libexpat.so.1"]
+
+[[libs.package]]
+name = "libgbm1"
+version = "23.2.1-1ubuntu3.1~22.04.4"
+file = "pool/main/m/mesa/libgbm1_23.2.1-1ubuntu3.1~22.04.4_amd64.deb"
+mirror = "libgbm1_23.2.1-1ubuntu3.1~22.04.4_amd64.deb"
+sha256 = "10d37ffd63f8f98fc9a1ad5b32abc7a9da760f4ed85c806d98f10a61c17f8ef5"
+take = ["libgbm.so.1"]
+
+[[libs.package]]
+name = "libglib2.0-0"
+version = "2.72.4-0ubuntu2.11"
+file = "pool/main/g/glib2.0/libglib2.0-0_2.72.4-0ubuntu2.11_amd64.deb"
+mirror = "libglib2.0-0_2.72.4-0ubuntu2.11_amd64.deb"
+sha256 = "78352d59576a9d6113163a53e51dc4d521315e50f983817eac54eaf2f20fd018"
+take = ["libgio-2.0.so.0", "libglib-2.0.so.0", "libgmodule-2.0.so.0", "libgobject-2.0.so.0"]
+
+[[libs.package]]
+name = "libmd0"
+version = "1.0.4-1build1"
+file = "pool/main/libm/libmd/libmd0_1.0.4-1build1_amd64.deb"
+mirror = "libmd0_1.0.4-1build1_amd64.deb"
+sha256 = "bcdad5e400aeb660f0337a1c5c1a77e3effa91d0803e64ce2d000e9006f67cdb"
+take = ["libmd.so.0"]
+
+[[libs.package]]
+name = "libnspr4"
+version = "2:4.35-0ubuntu0.22.04.1"
+file = "pool/main/n/nspr/libnspr4_4.35-0ubuntu0.22.04.1_amd64.deb"
+mirror = "libnspr4_4.35-0ubuntu0.22.04.1_amd64.deb"
+sha256 = "b3c96e4a61675c87f8d9655109346748847d859abc95f20493159d06b5aa30ef"
+take = ["libnspr4.so", "libplc4.so", "libplds4.so"]
+
+[[libs.package]]
+name = "libnss3"
+version = "2:3.98-0ubuntu0.22.04.5"
+file = "pool/main/n/nss/libnss3_3.98-0ubuntu0.22.04.5_amd64.deb"
+mirror = "libnss3_3.98-0ubuntu0.22.04.5_amd64.deb"
+sha256 = "75f3879ab9969a930b5bf4b9229345d57e2ebe310ad8ce58c9d91393d823b236"
+take = ["libnss3.so", "libnssutil3.so", "libfreebl3.so", "libfreeblpriv3.so", "libsoftokn3.so", "libnssckbi.so", "libnssdbm3.so", "libfreebl3.chk", "libfreeblpriv3.chk", "libsoftokn3.chk", "libnssdbm3.chk"]
+
+[[libs.package]]
+name = "libpcre3"
+version = "2:8.39-13ubuntu0.22.04.1"
+file = "pool/main/p/pcre3/libpcre3_8.39-13ubuntu0.22.04.1_amd64.deb"
+mirror = "libpcre3_8.39-13ubuntu0.22.04.1_amd64.deb"
+sha256 = "0d1eb051047eb0c637c893f618f45e1d419863bfa3bc821897ee05ad418ba22e"
+take = ["libpcre.so.3"]
+
+[[libs.package]]
+name = "libsqlite3-0"
+version = "3.37.2-2ubuntu0.10"
+file = "pool/main/s/sqlite3/libsqlite3-0_3.37.2-2ubuntu0.10_amd64.deb"
+mirror = "libsqlite3-0_3.37.2-2ubuntu0.10_amd64.deb"
+sha256 = "8212df39c047b017e8dc72f7980527087c7e74de83fb9b56093d768058ed2f9a"
+take = ["libsqlite3.so.0"]
+
+[[libs.package]]
+name = "libwayland-server0"
+version = "1.20.0-1ubuntu0.1"
+file = "pool/main/w/wayland/libwayland-server0_1.20.0-1ubuntu0.1_amd64.deb"
+mirror = "libwayland-server0_1.20.0-1ubuntu0.1_amd64.deb"
+sha256 = "b5d514dc17edac6b93ba2476d90806337ca4afcc914952a7e78af2e5cd0c4a7b"
+take = ["libwayland-server.so.0"]
+
+[[libs.package]]
+name = "libx11-6"
+version = "2:1.7.5-1ubuntu0.4"
+file = "pool/main/libx/libx11/libx11-6_1.7.5-1ubuntu0.4_amd64.deb"
+mirror = "libx11-6_1.7.5-1ubuntu0.4_amd64.deb"
+sha256 = "6fcad3c4020a87caad67cc4141a82372ed474c050e6eeb9d434594590760430e"
+take = ["libX11.so.6"]
+
+[[libs.package]]
+name = "libxau6"
+version = "1:1.0.9-1build5"
+file = "pool/main/libx/libxau/libxau6_1.0.9-1build5_amd64.deb"
+mirror = "libxau6_1.0.9-1build5_amd64.deb"
+sha256 = "551fa4101394af894f5f401285eeca9756da94bb31ecb08ed36a549ec580cd10"
+take = ["libXau.so.6"]
+
+[[libs.package]]
+name = "libxcb-randr0"
+version = "1.14-3ubuntu3"
+file = "pool/main/libx/libxcb/libxcb-randr0_1.14-3ubuntu3_amd64.deb"
+mirror = "libxcb-randr0_1.14-3ubuntu3_amd64.deb"
+sha256 = "39dc0f73fa3bd43f3f7755cb7d12bfd1cd59dd8966f747d66fba47dfc8652f62"
+take = ["libxcb-randr.so.0"]
+
+[[libs.package]]
+name = "libxcb1"
+version = "1.14-3ubuntu3"
+file = "pool/main/libx/libxcb/libxcb1_1.14-3ubuntu3_amd64.deb"
+mirror = "libxcb1_1.14-3ubuntu3_amd64.deb"
+sha256 = "9258f04136434e7a0ccd76041505421934284209693373cfa9c24acb3a641ec5"
+take = ["libxcb.so.1"]
+
+[[libs.package]]
+name = "libxcomposite1"
+version = "1:0.4.5-1build2"
+file = "pool/main/libx/libxcomposite/libxcomposite1_0.4.5-1build2_amd64.deb"
+mirror = "libxcomposite1_0.4.5-1build2_amd64.deb"
+sha256 = "1e3d7e7b53149f6fff92e1fbf4203b61301ca4e251b2949a34bf788dd999621f"
+take = ["libXcomposite.so.1"]
+
+[[libs.package]]
+name = "libxdamage1"
+version = "1:1.1.5-2build2"
+file = "pool/main/libx/libxdamage/libxdamage1_1.1.5-2build2_amd64.deb"
+mirror = "libxdamage1_1.1.5-2build2_amd64.deb"
+sha256 = "a705af86334b9c219e5f50e21e5bc51bfbf8b8189ca88d4fcafff734de81a503"
+take = ["libXdamage.so.1"]
+
+[[libs.package]]
+name = "libxdmcp6"
+version = "1:1.1.3-0ubuntu5"
+file = "pool/main/libx/libxdmcp/libxdmcp6_1.1.3-0ubuntu5_amd64.deb"
+mirror = "libxdmcp6_1.1.3-0ubuntu5_amd64.deb"
+sha256 = "6f6c869dcfc072fa77d24b72ba127bdf15d606bdffbeba4314fb39f4f324363d"
+take = ["libXdmcp.so.6"]
+
+[[libs.package]]
+name = "libxext6"
+version = "2:1.3.4-1build1"
+file = "pool/main/libx/libxext/libxext6_1.3.4-1build1_amd64.deb"
+mirror = "libxext6_1.3.4-1build1_amd64.deb"
+sha256 = "875ec849749511dff61c8cc5a775f6f93427b9c3f392fdcec6925f14428e89cd"
+take = ["libXext.so.6"]
+
+[[libs.package]]
+name = "libxfixes3"
+version = "1:6.0.0-1"
+file = "pool/main/libx/libxfixes/libxfixes3_6.0.0-1_amd64.deb"
+mirror = "libxfixes3_6.0.0-1_amd64.deb"
+sha256 = "f627555440060edf19801d77d369c99547cf47123fe4e30c5bdb8b664f0b4467"
+take = ["libXfixes.so.3"]
+
+[[libs.package]]
+name = "libxi6"
+version = "2:1.8-1ubuntu0.1"
+file = "pool/main/libx/libxi/libxi6_1.8-1ubuntu0.1_amd64.deb"
+mirror = "libxi6_1.8-1ubuntu0.1_amd64.deb"
+sha256 = "da49147edb32d3e0c54e65a742fd6c858bdff6be7e13dd63af65fcb40f4d2413"
+take = ["libXi.so.6"]
+
+[[libs.package]]
+name = "libxkbcommon0"
+version = "1.4.0-1"
+file = "pool/main/libx/libxkbcommon/libxkbcommon0_1.4.0-1_amd64.deb"
+mirror = "libxkbcommon0_1.4.0-1_amd64.deb"
+sha256 = "a0470edb237d52b71ad41f755c043164abed01423585ed5ea19525b3baaf84f7"
+take = ["libxkbcommon.so.0"]
+
+[[libs.package]]
+name = "libxrandr2"
+version = "2:1.5.2-1build1"
+file = "pool/main/libx/libxrandr/libxrandr2_1.5.2-1build1_amd64.deb"
+mirror = "libxrandr2_1.5.2-1build1_amd64.deb"
+sha256 = "5fbce1f1ec150c715fd83eeef5626363580218db09cedc8ac888b172476b0c82"
+take = ["libXrandr.so.2"]
+
+[[libs.package]]
+name = "libxrender1"
+version = "1:0.9.10-1ubuntu0.22.04.1"
+file = "pool/main/libx/libxrender/libxrender1_0.9.10-1ubuntu0.22.04.1_amd64.deb"
+mirror = "libxrender1_0.9.10-1ubuntu0.22.04.1_amd64.deb"
+sha256 = "ce28aa1271c0c7cfd8e86c73b38a4e9d5267f146679498baa1f8a2b0afaae6ab"
+take = ["libXrender.so.1"]

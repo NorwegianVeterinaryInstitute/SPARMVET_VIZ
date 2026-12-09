@@ -204,7 +204,7 @@ def staged_app():
     (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": "./tmpAI/browser_tier_filter/t.tsv"}), encoding="utf-8")
     problems = validate_data_analysis_recipe(recipes / "t.yaml")
     assert not problems, f"the staged recipe is refused by the load gate: {problems}"
-    locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
+    locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     Path(locations["user_data"]).mkdir(exist_ok=True)
     deployment = WORK / "deployment.yaml"

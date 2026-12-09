@@ -17,7 +17,7 @@ from app.src.bootloader import Bootloader
 REPO = Path(__file__).resolve().parents[2]
 DEMO = REPO / "testing" / "deployments" / "202612_demo_deployment.yaml"
 LISTED = "listed_data_analysis_recipes:\n  - 1_test_data_ST22_dummy\n  - figshare_integration\n  - cgmlst_hamming\n"      # the list of the shipped demo deployment
-LOCATIONS = {"raw_data", "data_analysis_recipes", "user_data", "gallery"}
+LOCATIONS = {"data_analysis_recipes", "user_data", "gallery"}
 
 
 @pytest.fixture(autouse=True)

@@ -41,7 +41,6 @@ deployment = {
     "deployment_type": "filesystem",
     "project_root": "/data/pipeline/amr/",
     "locations": {
-        "raw_data": "inputs/",
         "data_analysis_recipes": "data_analysis_recipes/",
         "cache": "parquet/",
         "user_data": "sessions/",
@@ -51,7 +50,7 @@ deployment = {
 
 connector = get_connector(deployment)
 paths = connector.resolve_paths()
-# paths["raw_data"] == Path("/data/pipeline/amr/inputs")
+# paths["data_analysis_recipes"] == Path("/data/pipeline/amr/data_analysis_recipes")
 ```
 
 The `Bootloader (app/src/bootloader.py)` calls `get_connector()` automatically — app code does not instantiate connectors directly.

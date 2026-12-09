@@ -14,6 +14,11 @@ The libraries come from uv.lock (the same versions in both flavours). The Python
 lists for the platform; a Windows zip can be built on Linux and the other way round, but only a build on the platform itself
 can pre-compile the libraries and run its smoke test.
 
+Quarto (renders the report of an export; D-1082) is in every build: the full zip and the image hold the Quarto of THEIR platform in quarto/ (the pinned archive
+of release/quarto.toml, checked against its SHA-256); the source zip (the uv way) holds the pin, and launch.py fetches the Quarto of the computer it runs on at the first start.
+LaTeX (the PDF form of that report; D-1091) is in every build the same way: tinytex/ (the pinned TinyTeX archive of release/tinytex.toml plus the TeX packages it pins, each checked by its hash); the uv way fetches it at the first start.
+The headless browser that Quarto draws the report's Data Lineage diagram with (PDF and Word; D-1106) is in every build the same way: chromium/ (the pinned chrome-headless-shell archive of release/chromium.toml, checked by its SHA-256 and by Google's MD5); the uv way fetches it at the first start.
+
 Needs: `uv` on the PATH, the repository checkout, and (full flavour) internet for the Python and the wheels.
 Example: ./.venv/bin/python assets/scripts/build_portable_release.py --platform linux --flavour full --out tmpAI/release_out
 Nothing in the repository is changed; the output goes to --out (default: dist/release, git-ignored).
@@ -39,6 +44,22 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_release_module(name: str):
+    """release/<name>.py, the module the release itself ships and runs (loaded by path: it is not a package)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, ROOT / "release" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+quarto_install = _load_release_module("quarto_install")
+tinytex_install = _load_release_module("tinytex_install")
+chromium_install = _load_release_module("chromium_install")
+third_party = _load_release_module("third_party")
 DEFAULT_PROFILE = ROOT / "release" / "profile.toml"
 PLATFORMS = ("windows", "linux")
 FLAVOURS = ("full", "source", "container")
@@ -121,7 +142,7 @@ def stage_files(profile: dict, flavour: str, stage: Path, root: Path = ROOT) -> 
     """Lay out the files of the release (without Python and libraries) in `stage`, as the profile says."""
     written: List[Path] = []
     for lib in profile["release"]["libs"]:
-        written += copy_entry(root / "libs" / lib / "src", stage / "libs" / lib / "src", ["__pycache__", "*.pyc"])
+        written += copy_entry(root / "libs" / lib / "src", stage / "libs" / lib / "src", ["__pycache__", "*.pyc", "*.egg-info", "*.dist-info"])      # an egg-info is the trace of a `pip install -e` on the build machine, never part of the release (it makes the library look installed twice)
     for item in profile.get("copy", []):
         written += copy_entry(root / item["src"], stage / item["dest"], item.get("exclude", []))
     for item in profile.get("file", []):
@@ -274,6 +295,184 @@ def install_libraries(stage_python: Path, target: str, minor: str, root: Path = 
     return count
 
 
+# Windows stops a path at 260 characters (MAX_PATH, 259 usable) unless the owner of the computer has switched on long paths, which needs administrator rights. Measured 2026-12-08 on the
+# Windows zip: BEFORE dropping the test folders of the libraries and shortening the top folder the longest path was 145 characters (statsmodels' test data under python/Lib/site-packages/
+# statsmodels/tsa/vector_ar/tests/JMulTi_results/, top folder `sparmvet-demo`); AFTER, the longest is 130 (a cache file of Quarto's own, quarto/share/deno_std/cache/remote/https/cdn.skypack.dev/
+# <64 hex>, top folder `sparmvet`; 120 outside Quarto). Explorer's "Extract All" makes a folder named like the zip (36 characters today) inside the chosen folder, so a chosen folder can be at
+# most 259 - LIMIT - 1 - 36 - 1 characters long: with the limit 135 that is 86, enough for C:\\Users\\first.last\\Documents\\some folder and for most OneDrive folders. The limit is 5 above the longest
+# path today: the check passes the current build and stops the build when a new file makes the paths longer (a bigger limit would shrink the folders that work).
+MAX_PATH_IN_ZIP = 135
+
+
+TEST_FOLDER_NAMES = ("tests", "test")          # the test folders of the libraries: never imported when the app runs (the smoke tests run the app, the demo recipe and the Gallery on the pruned set)
+
+
+def prune_test_folders(site: Path) -> Tuple[int, int, int]:
+    """Remove the test folders (named `tests` or `test`, at any depth) of the installed libraries from `site` (decided by Eve, 2026-12-08, after the measurement of SANDBOX-FIXES-1):
+    they hold the longest paths of the Python tree (statsmodels' JMulTi_results files, 145 characters), tens of thousands of small files (the unpacking time on Windows) and no library
+    imports them when the app runs. Returns (folders, files, bytes) removed. A folder named `test` or `tests` that a library really imports would fail the smoke tests."""
+    folders = files = size = 0
+    for current, names, _ in os.walk(site):
+        for name in [n for n in names if n.lower() in TEST_FOLDER_NAMES]:
+            target = Path(current) / name
+            for path in target.rglob("*"):
+                if path.is_file():
+                    files += 1
+                    size += path.stat().st_size
+            shutil.rmtree(target)
+            folders += 1
+            names.remove(name)
+    return folders, files, size
+
+
+def too_long_paths(stage: Path, folder: str, limit: int = MAX_PATH_IN_ZIP) -> List[Tuple[int, str]]:
+    """[(length, path)] of the files of `stage` whose path inside the zip (`folder/...`) is longer than `limit` characters, longest first."""
+    found = []
+    for current, _, names in os.walk(stage):
+        for name in names:
+            inside = f"{folder}/{(Path(current) / name).relative_to(stage).as_posix()}"
+            if len(inside) > limit:
+                found.append((len(inside), inside))
+    return sorted(found, reverse=True)
+
+
+def refuse_long_paths(stage: Path, folder: str, limit: int = MAX_PATH_IN_ZIP) -> None:
+    """Stop the build when a path inside the zip is longer than `limit` (Windows stops unpacking at 260 characters, and the user's own folder takes part of them)."""
+    found = too_long_paths(stage, folder, limit)
+    if found:
+        raise BuildError(f"{len(found)} path(s) in the release are longer than {limit} characters, so Windows could not unpack the zip into a folder of normal depth (its limit is 260). "
+                         f"The longest: {found[0][1]} ({found[0][0]} characters). Take the files out of the release or shorten the names (the longest files today are the test data of statsmodels and the cache files of Quarto).")
+
+
+def add_quarto(stage: Path, target: str, cache: Path) -> Path:
+    """Put the pinned Quarto of `target` into stage/quarto (the archive is verified against the SHA-256 of release/quarto.toml; a cached archive is checked too)."""
+    try:
+        pin = quarto_install.load_pin(ROOT / "release" / quarto_install.PIN_NAME)
+        archive = quarto_install.fetch_archive(pin, target, cache)
+        quarto_install.unpack(archive, stage / quarto_install.FOLDER)
+        quarto_install.write_record(stage, pin, target)
+    except quarto_install.QuartoError as error:
+        raise BuildError(str(error)) from error
+    program = quarto_install.quarto_program(stage)
+    if program is None:
+        raise BuildError("The unpacked Quarto holds no bin/quarto program.")
+    return program
+
+
+def add_tinytex(stage: Path, target: str, cache: Path) -> Path:
+    """Put the pinned LaTeX of `target` into stage/tinytex: the TinyTeX archive (SHA-256 of release/tinytex.toml), what the pin takes out, the links replaced by copies, and the extra
+    TeX packages (SHA-512 of the pin each). A cached file is checked too. Returns the program folder."""
+    try:
+        return tinytex_install.install(stage, target, cache, ROOT / "release" / tinytex_install.PIN_NAME)
+    except (tinytex_install.TinyTexError, quarto_install.QuartoError) as error:
+        raise BuildError(str(error)) from error
+
+
+def add_chromium(stage: Path, target: str, cache: Path) -> Path:
+    """Put the pinned headless browser of `target` into stage/chromium (the archive is verified against the SHA-256 and the MD5 of release/chromium.toml; a cached archive is checked too)."""
+    try:
+        return chromium_install.install(stage, target, cache, ROOT / "release" / chromium_install.PIN_NAME)
+    except (chromium_install.ChromiumError, quarto_install.QuartoError) as error:
+        raise BuildError(str(error)) from error
+
+
+def pbs_full_archive(minor: str, target: str, cache: Path) -> Tuple[str, Path]:
+    """The FULL archive of the python-build-standalone release that `fetch_python` uses for `target` (it holds python/licenses with the texts of the C libraries
+    that the install-only archive leaves out), downloaded into `cache` and verified against the SHA256SUMS of the release. Returns (tag, path)."""
+    listing = json.loads(uv_run(["python", "list", "--all-platforms", "--only-downloads", "--output-format", "json"], capture_output=True).stdout)
+    version, url = pick_python_url(listing, minor, target)
+    tag = re.search(r"/releases/download/([^/]+)/", url)
+    if tag is None:
+        raise BuildError(f"Cannot tell the release of the Python download from its address ({url}), so its licence files cannot be fetched.")
+    sums = _http_get(SUMS_URL.format(tag=tag.group(1))).decode("utf-8")
+    kind = r"(?:pgo\+lto|pgo)" if target == "linux" else r"pgo"
+    triple = "x86_64-unknown-linux-gnu" if target == "linux" else "x86_64-pc-windows-msvc"
+    pattern = re.compile(rf"cpython-{re.escape(version)}\+{re.escape(tag.group(1))}-{triple}-{kind}-full\.tar\.zst$")
+    names = [line.split()[1].lstrip("*") for line in sums.splitlines() if len(line.split()) == 2 and pattern.match(line.split()[1].lstrip("*"))]
+    if not names:
+        raise BuildError(f"The python-build-standalone release {tag.group(1)} publishes no full archive for CPython {version} on {target}, so the licences of the Python runtime cannot be shipped.")
+    name = sorted(names)[0]
+    expected = published_sha256(sums, name)
+    archive = cache / name
+    cache.mkdir(parents=True, exist_ok=True)
+    if not archive.exists():
+        print(f"downloading the licence files of the Python build: {name}")
+        part = archive.with_suffix(".part")
+        part.write_bytes(_http_get(f"https://github.com/astral-sh/python-build-standalone/releases/download/{tag.group(1)}/{name.replace('+', '%2B')}"))
+        part.replace(archive)
+    verify_archive(archive, expected)
+    return tag.group(1), archive
+
+
+def installed_site_for_licences(requirements: Path, target: str, minor: str, work: Path) -> Path:
+    """Install the locked libraries of `target` into a work folder only to read their licence files (the build of the container image and of the uv zip does not
+    install them itself). The uv cache is used, so a second build downloads nothing."""
+    site = work / f"site_{target}"
+    shutil.rmtree(site, ignore_errors=True)
+    site.mkdir(parents=True)
+    uv_run(["pip", "install", "--python-platform", WHEEL_PLATFORM[target], "--python-version", minor, "--only-binary", ":all:", "--require-hashes",
+            "--target", str(site), "-r", str(requirements), "--link-mode", "copy"], capture_output=True)
+    return site
+
+
+def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cache: Path, work: Path, root: Path = ROOT) -> Path:
+    """Write THIRD_PARTY_LICENSES/ into the stage: the licence and notice files of every Python package of the lock (read from the packages themselves, for the platform(s) of
+    this flavour), the licence files of the Python runtime, of Quarto and of the other components, and the index (README.md). A package of the lock with no licence file stops the build."""
+    section = profile["third_party"]
+    dest = stage / section["dir"]
+    shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True)
+    minor = profile["release"]["python"]
+    platforms = ["linux", "windows"] if flavour == "source" else [target]
+    work.mkdir(parents=True, exist_ok=True)
+    requirements = work / "_licence_requirements.txt"
+    export_requirements(requirements, root)
+    requirements_text = requirements.read_text(encoding="utf-8")
+    package_rows: Dict[str, list] = {}
+    runtime_rows: Dict[str, List[str]] = {}
+    pbs_tag = None
+    try:
+        for platform in platforms:
+            wanted = third_party.locked_packages(requirements_text, platform)
+            if flavour == "full":
+                site = site_packages_of(stage / "python", platform)
+            else:
+                site = installed_site_for_licences(requirements, platform, minor, work)
+            found = third_party.harvest(site, wanted)
+            missing = third_party.missing_packages(wanted, found)
+            if missing:
+                raise BuildError(f"No licence file was found for {len(missing)} locked package(s) on {platform}: {', '.join(missing)}. Add the licence text by hand to the build "
+                                 "(release/third_party) before shipping; nothing was built.")
+            package_rows[platform] = third_party.write_packages(dest, platform, found)
+            if flavour != "container":
+                tag, archive = pbs_full_archive(minor, platform, cache)
+                pbs_tag = tag
+                runtime_rows[platform] = third_party.extract_pbs_licences(archive, dest / "python-runtime" / platform)
+        components = third_party.load_components(root / section["components"])
+        third_party.copy_texts(root / section["texts"], dest, components)
+        quarto_dir = stage / quarto_install.FOLDER
+        quarto_files: List[str] = []
+        if quarto_dir.is_dir():
+            quarto_files = third_party.copy_quarto_licences(quarto_dir, dest)
+            for relative, text in (("share/COPYING.md", "quarto-COPYING.md"), ("share/COPYRIGHT", "quarto-COPYRIGHT.txt")):
+                pinned = root / section["texts"] / f"quarto-{quarto_install.load_pin(root / 'release' / quarto_install.PIN_NAME)['version']}-{text.split('-', 1)[1]}"
+                if not pinned.is_file() or pinned.read_bytes().replace(b"\r\n", b"\n") != (quarto_dir / relative).read_bytes().replace(b"\r\n", b"\n"):   # the Windows archive has CRLF line ends, the same text
+                    raise BuildError(f"The licence file {relative} of the Quarto in this build differs from the text kept in {section['texts']} ({pinned.name}). "
+                                     "Read what changed, then update the text and the Quarto entries of release/third_party/components.toml; nothing was built.")
+        tex_dir = stage / tinytex_install.FOLDER
+        texlive_files: List[str] = []
+        if tex_dir.is_dir():
+            tex_pin = tinytex_install.load_pin(root / "release" / tinytex_install.PIN_NAME)
+            texlive_files = third_party.write_texlive(dest, tex_dir, tinytex_install.installed_packages(tex_dir), tinytex_install.extra_packages(tex_pin))
+        chromium_pin = chromium_install.load_pin(root / "release" / chromium_install.PIN_NAME)
+        chromium_files = third_party.write_chromium(dest, stage / chromium_install.FOLDER, root / section["texts"], chromium_pin["version"], platforms)
+        intro = (root / section["intro"]).read_text(encoding="utf-8")
+        third_party.write_index(dest, intro, components, flavour, platforms, package_rows, runtime_rows, quarto_files, pbs_tag, texlive_files, chromium_files)
+    except third_party.ThirdPartyError as error:
+        raise BuildError(str(error)) from error
+    return dest
+
+
 def precompile(stage_python: Path, target: str) -> None:
     """Pre-compile the libraries with the release's own Python so that the first start is fast; only possible on the platform itself. The hash check keeps them valid after unzipping."""
     exe = stage_python / ("python.exe" if target == "windows" else "bin/python3")
@@ -288,11 +487,11 @@ def build_machine_paths() -> List[str]:
 
 def refuse_build_machine_paths(stage: Path, paths: Optional[List[str]] = None) -> None:
     """Stop the build when a shipped text file names a path of the build machine (its home or checkout folder): such a path is private and means nothing on another computer.
-    The python/ folder (libraries) is not read: it is third-party code."""
+    The python/, quarto/, tinytex/ and chromium/ folders (libraries, Quarto, LaTeX, the browser) are not read: they are third-party code."""
     paths = build_machine_paths() if paths is None else paths
     hits: List[str] = []
     for current, folders, files in os.walk(stage):
-        folders[:] = [f for f in folders if not (Path(current) == stage and f == "python")]
+        folders[:] = [f for f in folders if not (Path(current) == stage and f in ("python", "quarto", "tinytex", "chromium"))]
         for name in files:
             data = (Path(current) / name).read_bytes()
             if any(p.encode("utf-8") in data for p in paths):
@@ -377,9 +576,10 @@ def build(args: argparse.Namespace) -> Path:
     profile = load_profile(args.profile)
     minor = profile["release"]["python"]
     folder = profile["release"]["folder"]
+    stem = profile["release"].get("name", folder)           # the zip's file name (the folder inside it is shorter)
     commit = git_short()                                  # once: the name of the zip and VERSION.txt must say the same commit
     version = f"{app_version()}-{commit}"
-    name = {"full": f"{folder}-{version}-{target}", "source": f"{folder}-{version}-source", "container": f"{folder}-{version}-container"}[args.flavour]
+    name = {"full": f"{stem}-{version}-{target}", "source": f"{stem}-{version}-source", "container": f"{stem}-{version}-container"}[args.flavour]
     work = args.out / f"_work_{name}"
     stage = work / folder
     shutil.rmtree(work, ignore_errors=True)
@@ -391,6 +591,12 @@ def build(args: argparse.Namespace) -> Path:
     else:
         print("WARNING: no documentation in this release (the 'Full Documentation' link will be absent).")
     python_version = "from uv.lock (uv fetches it)"
+    if args.flavour in ("full", "container"):
+        print(f"Quarto {quarto_install.load_pin(ROOT / 'release' / quarto_install.PIN_NAME)['version']} for {target}: {add_quarto(stage, target, args.out / '_downloads')}")
+    if args.flavour in ("full", "container"):
+        print(f"LaTeX (TinyTeX {tinytex_install.load_pin(ROOT / 'release' / tinytex_install.PIN_NAME)['version']}) for {target}: {add_tinytex(stage, target, args.out / '_downloads')}")
+    if args.flavour in ("full", "container"):
+        print(f"headless browser (chrome-headless-shell {chromium_install.load_pin(ROOT / 'release' / chromium_install.PIN_NAME)['version']}) for {target}: {add_chromium(stage, target, args.out / '_downloads')}")
     if args.flavour == "container":
         python_version = "the pinned base image of the Dockerfile"
         print(f"locked packages for the image: {export_requirements(stage / 'requirements.txt')}")
@@ -398,11 +604,26 @@ def build(args: argparse.Namespace) -> Path:
         python_version = fetch_python(minor, target, stage / "python", args.out / "_downloads")
         count = install_libraries(stage / "python", target, minor)
         print(f"installed {count} locked packages for {target}")
+        dropped = prune_test_folders(site_packages_of(stage / "python", target))
+        print(f"took the test folders of the libraries out: {dropped[0]} folders, {dropped[1]} files, {dropped[2] / 1e6:.1f} MB (not used when the app runs)")
         if not args.no_precompile and target == host():
             precompile(stage / "python", target)
+    third_party_dir = write_third_party(profile, args.flavour, target, stage, args.out / "_downloads", work)
+    print(f"licences of third-party components: {third_party_dir.relative_to(stage)} ({sum(1 for _ in third_party_dir.rglob('*') if _.is_file())} files)")
     platform_text = {"full": target, "source": "windows and linux (uv)", "container": "linux container (x86_64)"}[args.flavour]
-    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text)
+    pin = quarto_install.load_pin(ROOT / "release" / quarto_install.PIN_NAME)
+    quarto_text = (quarto_install.describe(pin, target) if args.flavour in ("full", "container")
+                   else f"{quarto_install.describe(pin, 'windows')} or {quarto_install.describe(pin, 'linux')}, fetched at the first start")
+    tex_pin = tinytex_install.load_pin(ROOT / "release" / tinytex_install.PIN_NAME)
+    tex_text = (tinytex_install.describe(tex_pin, target) if args.flavour in ("full", "container")
+                else f"{tinytex_install.describe(tex_pin, 'windows')} or {tinytex_install.describe(tex_pin, 'linux')}, fetched at the first start")
+    chromium_pin = chromium_install.load_pin(ROOT / "release" / chromium_install.PIN_NAME)
+    chromium_text = (chromium_install.describe(chromium_pin, target) if args.flavour in ("full", "container")
+                     else f"{chromium_install.describe(chromium_pin, 'windows')} or {chromium_install.describe(chromium_pin, 'linux')}, fetched at the first start")
+    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text, quarto=quarto_text, latex=tex_text, browser=chromium_text)
     refuse_build_machine_paths(stage)
+    if args.flavour == "source" or (args.flavour == "full" and target == "windows"):      # the zips a Windows computer unpacks; Linux has no such limit (the pre-compiled files of the Linux Python are longer)
+        refuse_long_paths(stage, folder)
     if args.flavour == "container":
         return build_image(stage, args, app_version(), commit)
     zip_path = args.out / f"{name}.zip"

@@ -13,6 +13,9 @@
 #   /sparmvet/recipes    the recipes; an empty folder is filled with the demo recipes at the start
 #   /sparmvet/settings   optional: put sparmvet_settings.yaml here (or set SPARMVET_DEPLOYMENT) to replace the built-in settings
 #
+# The label image.licenses names the licence of OUR software only (Apache-2.0, copyright 2026 Norwegian Veterinary Institute: /sparmvet/app/LICENSE and NOTICE).
+# The third-party parts keep their own licences: /sparmvet/app/THIRD_PARTY_LICENSES/README.md (the Python packages, Quarto and its programs, the vendored JavaScript),
+# /sparmvet/app/DATA_SOURCES.md (the example data), and for the Debian base /usr/share/doc/<package>/copyright and the Python licence /usr/local/lib/python3.14/LICENSE.txt.
 # The label image.source tells ghcr.io which repository the package belongs to (the package is linked to it).
 # The base image is pinned by its digest (the index of python:3.14-slim, Python 3.14, Debian). To move to a newer one:
 #   skopeo inspect --raw docker://docker.io/library/python:3.14-slim | sha256sum      (then write the new digest below and rebuild)
@@ -25,15 +28,32 @@ LABEL org.opencontainers.image.title="SPARMVET-VIZ demo" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${GIT_COMMIT}" \
       org.opencontainers.image.licenses="Apache-2.0" \
-      org.opencontainers.image.source="https://github.com/evezeyl/SPARMVET_VIZ"
+      org.opencontainers.image.vendor="Norwegian Veterinary Institute" \
+      org.opencontainers.image.documentation="https://github.com/evezeyl/SPARMVET_VIZ/tree/main/docs/deployment" \
+      org.opencontainers.image.source="https://github.com/evezeyl/SPARMVET_VIZ" \
+      io.github.evezeyl.sparmvet.third-party-licenses="/sparmvet/app/THIRD_PARTY_LICENSES/README.md"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONNOUSERSITE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
     HOME=/tmp/sparmvet-home \
+    XDG_CACHE_HOME=/tmp/sparmvet-home/.cache \
+    XDG_CONFIG_HOME=/tmp/sparmvet-home/.config \
+    XDG_DATA_HOME=/tmp/sparmvet-home/.local/share \
     MPLCONFIGDIR=/tmp/sparmvet-home/matplotlib
+
+# Any user id (D-1099: OpenShift, Galaxy, `--user`, `--userns keep-id`): the home folder, the cache, config and data folders of the programs (Quarto, Deno, the headless browser, the plot library) are all
+# below /tmp/sparmvet-home, which allows everyone below; the start makes the folders that are missing (release/container_start.py, ensure_runtime_folders), also on a tmpfs /tmp of a read-only image.
+# The system libraries of the headless browser that draws the diagram of the PDF and Word reports (D-1106: chromium/, Google's chrome-headless-shell; it links these Debian
+# libraries and reads fonts through fontconfig, so a font is needed for the text of the diagram: fonts-liberation, SIL OFL licence). They are Debian packages from the base image's own
+# repository, installed at build time (needs the internet then, like pip); nothing is installed when the container runs. The licence of each is /usr/share/doc/<package>/copyright.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0t64 \
+       libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 libxkbcommon0 libasound2t64 fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
 
 # The locked libraries first (this layer is reused until the lock changes). Every wheel is checked against its hash; only wheels, nothing is compiled.
 COPY requirements.txt /tmp/requirements.txt
@@ -56,4 +76,7 @@ RUN python -m compileall -q -j 0 --invalidation-mode checked-hash /sparmvet/app/
 USER 10001:10001
 WORKDIR /sparmvet/app
 EXPOSE 8000
-ENTRYPOINT ["python", "/sparmvet/app/container_start.py"]
+# Isolation (D-1081): the app runs only with the Python and the libraries inside the image. -I = no user site-packages (Apptainer binds the home of the
+# computer, and its ~/.local would otherwise come first), no PYTHONPATH and no PYTHONHOME from the host, nothing from the current folder; -X utf8, -B and -u
+# are the three settings -I would otherwise ignore from the variables above. PYTHONNOUSERSITE above covers the programs the app starts.
+ENTRYPOINT ["python", "-I", "-X", "utf8", "-B", "-u", "/sparmvet/app/container_start.py"]

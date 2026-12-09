@@ -113,14 +113,14 @@ def test_the_container_settings_are_the_zip_settings_with_the_container_folders(
 def test_the_dockerfile_pins_its_base_by_digest_and_runs_as_a_user_who_is_not_root():
     assert re.search(r"^FROM python:3\.14-slim@sha256:[0-9a-f]{64}$", DOCKERFILE, re.M)
     assert re.search(r"^USER 10001:10001$", DOCKERFILE, re.M)
-    assert re.search(r'^ENTRYPOINT \["python", "/sparmvet/app/container_start\.py"\]$', DOCKERFILE, re.M)
+    assert re.search(r'^ENTRYPOINT \["python", "-I", "-X", "utf8", "-B", "-u", "/sparmvet/app/container_start\.py"\]$', DOCKERFILE, re.M), "python runs isolated (D-1081)"
     assert "--require-hashes" in DOCKERFILE and "--only-binary" in DOCKERFILE
 
 
 def test_the_dockerfile_copies_only_the_build_context_and_names_no_file_of_the_repository():
     copies = re.findall(r"^COPY (.+)$", DOCKERFILE, re.M)
     assert copies == ["requirements.txt /tmp/requirements.txt", ". /sparmvet/app"], copies
-    for stale in ("generator_utils", "viz_gallery", "libs/", "pip install .", "apt-get", "texlive", "quarto", "PYTHONPATH"):
+    for stale in ("generator_utils", "viz_gallery", "libs/", "pip install .", "texlive", "quarto", "PYTHONPATH"):
         assert stale not in "\n".join(l for l in DOCKERFILE.splitlines() if not l.lstrip().startswith("#")), f"the Dockerfile still mentions {stale}"
 
 
@@ -235,7 +235,7 @@ def test_the_start_in_a_staged_copy_with_mounted_style_folders(container_stage, 
     settings = mine / "s.yaml"
     mine.mkdir()
     settings.write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "release", "listed_data_analysis_recipes": ["1_test_data_ST22_dummy"],
-                                        "locations": {"user_data": str(tmp_path / "my_data"), "data_analysis_recipes": str(tmp_path / "recipes"), "raw_data": "example_data/", "gallery": "assets/gallery_data/"}}))
+                                        "locations": {"user_data": str(tmp_path / "my_data"), "data_analysis_recipes": str(tmp_path / "recipes"), "gallery": "assets/gallery_data/"}}))
     env = {**os.environ, "PYTHONUTF8": "1", "SPARMVET_DEPLOYMENT": str(settings)}
     result = subprocess.run([sys.executable, str(work / "container_start.py"), "--check"], capture_output=True, text=True, timeout=120, env=env, cwd=tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -265,7 +265,7 @@ def _args(**changes):
 
 def test_the_container_build_without_an_image_lays_out_the_context_and_builds_no_zip(tmp_path):
     stage = build.build(_args(out=tmp_path))
-    assert stage.name == "sparmvet-demo" and (stage / "Dockerfile").is_file() and (stage / "requirements.txt").is_file() and (stage / "container_start.py").is_file()
+    assert stage.name == "sparmvet" and (stage / "Dockerfile").is_file() and (stage / "requirements.txt").is_file() and (stage / "container_start.py").is_file()
     assert "the pinned base image of the Dockerfile" in (stage / "VERSION.txt").read_text() and "linux container" in (stage / "VERSION.txt").read_text()
     assert not list(tmp_path.glob("*.zip")), "the container flavour makes no zip"
     assert not (stage / "python").exists() and not (stage / "start.sh").exists() and not (stage / "uv.lock").exists()
@@ -298,7 +298,7 @@ def test_the_guide_gives_the_commands_the_smoke_test_runs():
     for needed in ("-p 127.0.0.1:8000:8000", "/sparmvet/my_data", "/sparmvet/recipes", "--userns=keep-id:uid=10001,gid=10001", "--user \"$(id -u):$(id -g)\"", ":Z", "Docker Desktop on Windows needs administrator rights",
                    "SPARMVET_DEPLOYMENT", "lost when the container is removed", "docker load -i"):
         assert needed in guide, needed
-    assert "127.0.0.1:{port}:8000" in (ROOT / "assets" / "scripts" / "smoke_release_image.py").read_text(encoding="utf-8")
+    assert "127.0.0.1:{port}:{container_port}" in (ROOT / "assets" / "scripts" / "smoke_release_image.py").read_text(encoding="utf-8")
     if smoke is not None:
         assert smoke.user_options("podman") == ["--userns=keep-id:uid=10001,gid=10001"]
 
@@ -409,13 +409,17 @@ def test_the_mount_points_in_the_docs_are_the_ones_of_the_dockerfile():
 
 def test_the_container_page_has_the_run_lines_of_every_way_once():
     page = CONTAINER_PAGE.read_text(encoding="utf-8")
-    lines = [l for l in page.splitlines() if l.startswith(("podman run", "docker run", "apptainer pull", "apptainer run"))]
-    assert len(lines) == len(set(lines)) and len(lines) == 7, lines                         # podman, docker rootless, docker, macOS, Windows, apptainer pull and run
+    lines = [l for l in page.splitlines() if l.startswith(("podman run", "docker run", "apptainer run"))]
+    assert len(lines) == len(set(lines)) and len(lines) == 8, lines                         # podman, docker rootless, docker, macOS, Windows, apptainer run (the conversion lines are `apptainer build`), and the two examples of the variables (podman, apptainer)
     joined = "\n".join(lines)
-    for needed in ("--userns=keep-id:uid=10001,gid=10001", ":Z\"", "--user 0:0", "--user \"$(id -u):$(id -g)\"", "${PWD}/my_data", "docker://ghcr.io/evezeyl/sparmvet-demo:latest", "--cleanenv", "--bind", "--host 127.0.0.1"):
+    for needed in ("--userns=keep-id:uid=10001,gid=10001", ":Z\"", "--user 0:0", "--user \"$(id -u):$(id -g)\"", "${PWD}/my_data", "--cleanenv", "--containall", "--bind", "--host 127.0.0.1"):
         assert needed in joined, needed
+    assert "apptainer build sparmvet.sif docker://ghcr.io/evezeyl/sparmvet-demo:latest" in page
     assert joined.count("-p 127.0.0.1:8000:8000") == 5, "every published port is on this computer only"
-    for words in ("Apptainer is not installed", "Not tested here", "linux/amd64", "Apple Silicon", "administrator rights", "my_data", "recipes"):
+    assert page.count("-p 127.0.0.1:9000:9000") >= 1 and "-e SPARMVET_USER_DATA=" in page and "--env SPARMVET_RECIPES_DIR=" in page and "-e SPARMVET_GALLERY_DIR=" in page and "SPARMVET_PORT=9000" in page, "the variables are shown, and the port is published on this computer only"
+    for rule in ("wins over the settings file", "where the value came from", "locked_locations", "must be writable", "exports", "--user 12345:12345", "--read-only --tmpfs /tmp", "own sub-address", "raw_data"):
+        assert rule in page, rule
+    for words in ("Not tested here", "linux/amd64", "Apple Silicon", "administrator rights", "my_data", "recipes"):
         assert words in page, words
     assert "container.qmd" in (ROOT / "docs" / "_quarto.yml").read_text(encoding="utf-8") and "container.qmd" in (ROOT / "docs" / "deployment" / "portable_release.qmd").read_text(encoding="utf-8")
     assert "Run SPARMVET-VIZ in a container" in (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8"), "Way C points to the page"
@@ -434,7 +438,7 @@ def test_what_the_image_writes_outside_the_two_mounted_folders_is_only_in_tmp():
     settings = yaml.safe_load((ROOT / "release" / "container_settings.yaml").read_text(encoding="utf-8"))["locations"]
     written = {key: value for key, value in settings.items() if key in ("user_data", "data_analysis_recipes")}
     assert all(value.startswith("/sparmvet/") for value in written.values())
-    assert {key for key in settings if key not in written} == {"raw_data", "gallery"}, "a new location in the settings must be checked: is it written to?"
+    assert {key for key in settings if key not in written} == {"gallery"}, "a new location in the settings must be checked: is it written to?"
 
 
 def test_the_smoke_script_runs_the_image_read_only_on_request(monkeypatch):
@@ -471,7 +475,7 @@ def _check_start(container_stage, tmp_path, extra, env_extra):
     shutil.copytree(container_stage, work)
     settings = tmp_path / "s.yaml"
     settings.write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "release", "listed_data_analysis_recipes": ["1_test_data_ST22_dummy"],
-                                        "locations": {"user_data": str(tmp_path / "my_data"), "data_analysis_recipes": str(tmp_path / "recipes"), "raw_data": "example_data/", "gallery": "assets/gallery_data/"}}))
+                                        "locations": {"user_data": str(tmp_path / "my_data"), "data_analysis_recipes": str(tmp_path / "recipes"), "gallery": "assets/gallery_data/"}}))
     env = {k: v for k, v in os.environ.items() if not k.startswith(("APPTAINER", "SINGULARITY"))} | {"PYTHONUTF8": "1", "SPARMVET_DEPLOYMENT": str(settings)} | env_extra
     return subprocess.run([sys.executable, str(work / "container_start.py"), "--check", *extra], capture_output=True, text=True, timeout=120, env=env, cwd=tmp_path)
 
@@ -492,3 +496,77 @@ def test_under_apptainer_the_app_listens_on_this_computer_only_and_an_option_aft
 def test_without_apptainer_the_default_is_still_the_published_port(container_stage, tmp_path):
     result = _check_start(container_stage, tmp_path, [], {})
     assert result.returncode == 0 and "0.0.0.0:8000" in result.stdout and "docker stop" in result.stdout, result.stdout
+
+
+# ---- the variables, the writable recipes folder, any user id (CONTAINER-PATHS-1; D-1096 to D-1101, D-1098, D-1099) ------------------------------------------------
+
+def test_the_variables_set_the_folders_the_address_and_the_port_and_the_start_text_says_where_each_came_from(container_stage, tmp_path):
+    mine, recipes, gallery = tmp_path / "var_data", tmp_path / "var_recipes", tmp_path / "var_gallery"
+    gallery.mkdir()
+    result = _check_start(container_stage, tmp_path, [], {"SPARMVET_USER_DATA": str(mine), "SPARMVET_RECIPES_DIR": str(recipes), "SPARMVET_GALLERY_DIR": str(gallery),
+                                                          "SPARMVET_HOST": "127.0.0.1", "SPARMVET_PORT": "9345"})
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = result.stdout
+    assert mine.is_dir() and (recipes / "1_test_data_ST22_dummy.yaml").is_file(), "the folders of the variables are made and the demo recipes are added to the one of the variable"
+    assert not (tmp_path / "my_data").exists(), "the folder of the settings file is not used"
+    assert f"{mine}   (from the environment variable SPARMVET_USER_DATA)" in text and f"{recipes}   (from the environment variable SPARMVET_RECIPES_DIR)" in text
+    assert f"{gallery}   (from the environment variable SPARMVET_GALLERY_DIR)" in text
+    assert "(from the environment variable SPARMVET_HOST)" in text and "9345   (from the environment variable SPARMVET_PORT)" in text and "http://127.0.0.1:9345" in text
+
+
+def test_an_option_after_the_image_wins_over_a_variable_and_a_variable_over_the_default_port(container_stage, tmp_path):
+    result = _check_start(container_stage, tmp_path, ["--port", "9777"], {"SPARMVET_PORT": "9345"})
+    assert "9777   (from the option --port of the start)" in result.stdout, result.stdout
+    (tmp_path / "b").mkdir()
+    published = _check_start(container_stage, tmp_path / "b", [], {"SPARMVET_PORT": "9345"})
+    assert "0.0.0.0:9345" in published.stdout and "-p 127.0.0.1:<host port>:9345" in published.stdout and "from the default" in published.stdout, published.stdout   # the host is still the default
+    (tmp_path / "c").mkdir()
+    plain = _check_start(container_stage, tmp_path / "c", [], {})
+    assert "8000   (from the default)" in plain.stdout and "0.0.0.0   (from the default)" in plain.stdout and "(from the settings file" in plain.stdout
+
+
+def test_a_bad_port_and_a_folder_that_does_not_exist_stop_the_start_in_plain_words(container_stage, tmp_path):
+    bad = _check_start(container_stage, tmp_path, [], {"SPARMVET_PORT": "http"})
+    assert bad.returncode == 2 and "not a number" in bad.stdout, bad.stdout + bad.stderr
+    (tmp_path / "b").mkdir()
+    gone = _check_start(container_stage, tmp_path / "b", [], {"SPARMVET_GALLERY_DIR": str(tmp_path / "no_such_gallery")})
+    assert gone.returncode == 2 and "the Gallery examples" in gone.stdout and "no_such_gallery" in gone.stdout, gone.stdout + gone.stderr
+
+
+def test_a_recipes_folder_that_is_not_writable_stops_the_start_even_when_nothing_is_missing(container_stage, tmp_path):
+    """D-1098: before, a read-only recipes folder that already held every demo recipe was accepted."""
+    recipes = tmp_path / "ro_recipes"
+    shutil.copytree(container_stage / "recipes", recipes)
+    os.chmod(recipes, 0o555)
+    try:
+        if os.access(recipes, os.W_OK):
+            pytest.skip("the tests run as a user for whom a folder without the write bit is writable (root)")
+        result = _check_start(container_stage, tmp_path, [], {"SPARMVET_RECIPES_DIR": str(recipes)})
+    finally:
+        os.chmod(recipes, 0o755)
+    assert result.returncode == 2 and "cannot write" in result.stdout and "must be writable" in result.stdout and "SPARMVET_RECIPES_DIR" in result.stdout, result.stdout + result.stderr
+
+
+def test_the_folders_the_programs_write_in_are_made_and_a_read_only_tmp_is_told(tmp_path, monkeypatch):
+    home = tmp_path / "h"
+    cstart.ensure_runtime_folders({"HOME": str(home), "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local" / "share"), "MPLCONFIGDIR": str(home / "mpl")})
+    assert (home / ".cache").is_dir() and (home / ".local" / "share").is_dir() and (home / "mpl").is_dir()
+    blocker = tmp_path / "a_file"
+    blocker.write_text("x")
+    with pytest.raises(cstart.StartError, match="XDG_CACHE_HOME") as error:
+        cstart.ensure_runtime_folders({"XDG_CACHE_HOME": str(blocker / "cache")})
+    assert "--tmpfs /tmp" in str(error.value)
+    with pytest.raises(cstart.StartError, match="TMPDIR"):
+        cstart.ensure_runtime_folders({"TMPDIR": str(blocker)})
+    def no_temporary_file(directory):
+        raise OSError(30, "Read-only file system")
+    monkeypatch.setattr(cstart, "make_temporary_file", no_temporary_file)
+    with pytest.raises(cstart.StartError, match="no temporary folder it can write in"):
+        cstart.ensure_runtime_folders({})
+
+
+def test_the_dockerfile_puts_every_folder_a_program_writes_in_under_tmp_so_that_any_user_id_works():
+    env = " ".join(l.strip() for l in DOCKERFILE.splitlines())
+    for needed in ("HOME=/tmp/sparmvet-home", "XDG_CACHE_HOME=/tmp/sparmvet-home/.cache", "XDG_CONFIG_HOME=/tmp/sparmvet-home/.config", "XDG_DATA_HOME=/tmp/sparmvet-home/.local/share"):
+        assert needed in env, needed
+    assert "EXPOSE 8000" in env

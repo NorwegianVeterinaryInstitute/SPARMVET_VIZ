@@ -4,7 +4,7 @@ What the HOME user needs: a session is a sandbox. Its folder `SPARMVET-VIZ_APP/s
 file named by the template id, `recipe_copy`) and its own copy of every data file it was given (today: the uploads of Data Import and every metadata version; the example data and the
 pipeline data follow in W4b and W6). The user's own files are never replaced or deleted (D-0720). Deleting the session deletes its folder and nothing else: there is no shared store and
 no reference count any more (D-1034 replaces D-0722 and D-0931). The same file used by two sessions is kept once in each session (D-1034); a file read by two tables of one session is
-kept once in it (D-1036 point 3: a copy is named by the hash of its content inside the folder, `data/<sha256><suffix>`).
+kept once in it (D-1036 point 3: a copy is named by the first 12 hex characters of the hash of its content inside the folder, `data/<12 hex><suffix>`, D-1115; the register keeps the whole hash).
 
 A copy is hashed ONCE, when it is copied in (D-0744, D-1036 point 5): no reader checks it again; a Restore checks it once (D-0744 allows a check at Restore) and refuses a copy that is
 gone or changed outside the app, naming the file. The register records every copy by a path RELATIVE to the session folder (`copy_path`, D-1036 point 2), so a folder that was moved, or
@@ -15,7 +15,7 @@ at once (Data Import, all or none), and so is the flat copy of a template chosen
 copied into the session's own folder (`take_into_session`), after which the view reads the session's copies (`SessionManager.follow_session_data`) and the intake copies it no longer
 reads are removed (`prune_intake`). The intake is scratch: the whole folder is removed at the start of the app (`clean_intake`).
 
-PROVISIONAL (the builder's, the owner has not seen them): the names `data/`, `copy_path`, `session_intake`, the layout `data/<sha256><suffix>`, every sentence.
+PROVISIONAL (the builder's, the owner has not seen them): the names `data/`, `copy_path`, `session_intake`, the layout `data/<12 hex><suffix>`, every sentence.
 
 Pure: no Shiny. Consumed by: app/modules/data_import_check.py (put), app/modules/orchestrator.py (SessionFile), app/modules/session_manager.py (take_into_session, the contents of a
 session for the confirmation of a deletion, the check of a zip), app/modules/recipe_copy.py (path_in, write_once, sha256_of), app/handlers/session_handlers.py (Restore), app/src/server.py (remove_intake),
@@ -38,17 +38,25 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping
 
-DATA_FOLDER = "data"                     # inside a session folder (and an intake folder): the copies of the data files, `data/<sha256><suffix>`
+DATA_FOLDER = "data"                     # inside a session folder (and an intake folder): the copies of the data files, `data/<12 hex><suffix>`
 INTAKE_FOLDER_KEY = "session_intake"     # the key of the intake folder in `app_root.FOLDERS`: the files of a view that has no session yet; scratch, removed at start
 
 _CHUNK = 1 << 20
+
+# D-1115: a copy is named by the FIRST `SHORT_HASH_LENGTH` hex characters of the hash of its content, so that the paths the app writes stay under the limit of Windows (260 characters). The full
+# hash is kept where the content is checked (the register's `sha256`, D-0744); the name only has to tell the files of ONE folder apart. Why 12: a session folder holds a handful of files
+# (tens at most); 12 hex characters are 48 bits, so two different files of one folder share a name with a probability of about k*k/2^49 (k = 1000 files: 2e-9). The rare case is still
+# handled, never ignored: `place_for` compares the CONTENT of a file that is already at the place and takes a longer name when it is another file. A session made before D-1115 names its copies by the
+# whole hash (64 characters): the register records each copy's place (`copy_path`), so such a session is read as it is, and a file of the same content found under the old name is reused.
+SHORT_HASH_LENGTH = 12
+TEMPORARY_HEX = 8          # the random part of the name of a file being written: `.<8 hex>.tmp` (D-1115)
 
 # PROVISIONAL wording (the owner reads it). Written by `app_root.build_app_root` at start when it is missing; never overwritten.
 SESSIONS_README_TEXT = (
     "SPARMVET-VIZ: your sessions\n"
     "===========================\n\n"
     "Each folder here is ONE session, complete in itself: its record (session.json), the saves of its audit steps (audits/), its own copy of its data analysis\n"
-    "template (one file named by the template, <template>.yaml) and its own copy of every data file you gave it (data/, each file named by the hash of its content;\n"
+    "template (one file named by the template, <template>.yaml) and its own copy of every data file you gave it (data/, each file named by the start of the hash of its content;\n"
     "session.json says which original file each copy is). An edit of the template, or of your own files, does not change a session.\n"
     "Your own files are never replaced, moved or deleted by the app. The same file used by two sessions is kept in each of them.\n\n"
     "Please do not edit, rename or delete these files by hand: a session whose copy is gone or changed cannot be restored, and the app says which file.\n"
@@ -74,7 +82,7 @@ class SessionFile:
 
 def user_file_name(files: Mapping[str, SessionFile] | None, table: str | None, path, otherwise: str | None = None) -> str:
     """The name of a data file as the USER knows it, for a message: the name the file had when it came in (`original_name`) when `path` is the copy the session holds for
-    `table`, else the plain name of `path`. A copy is named by its hash (`data/<hash><suffix>`), a name nobody saw; the one helper every message about a data file uses
+    `table`, else the plain name of `path`. A copy is named by the start of its hash (`data/<12 hex><suffix>`), a name nobody saw; the one helper every message about a data file uses
     (the data check, the read, the Data Import check). PROVISIONAL (the builder's)."""
     stored = (files or {}).get(table or "")
     if stored is not None and stored.original_name and Path(str(stored.path)) == Path(str(path)):
@@ -90,9 +98,28 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def copy_rel(sha256: str, suffix: str) -> str:
-    """The place of a data copy inside its folder: `data/<hash><suffix>` (a slash, whatever the system). PROVISIONAL layout."""
-    return f"{DATA_FOLDER}/{sha256}{suffix}"
+def copy_rel(sha256: str, suffix: str, length: int = SHORT_HASH_LENGTH) -> str:
+    """The place of a data copy inside its folder: `data/<first `length` hex characters of the hash><suffix>` (a slash, whatever the system). PROVISIONAL layout (D-1115)."""
+    return f"{DATA_FOLDER}/{sha256[:length]}{suffix}"
+
+
+def place_for(folder: Path, sha256: str, suffix: str) -> str:
+    """The place (relative to `folder`) a copy of the content with hash `sha256` goes to: the shortest name `data/<hash prefix><suffix>` that is free or that already holds THIS content.
+
+    A file with the whole hash as its name (a session made before D-1115) is reused when it is there. A file at a shorter name is taken only when its content has this hash (read and hashed:
+    it is the rare case, a file that is already in the folder), otherwise the next longer name is tried, up to the whole hash."""
+    legacy = copy_rel(sha256, suffix, len(sha256))
+    if path_in(folder, legacy).is_file():
+        return legacy
+    length = SHORT_HASH_LENGTH
+    while True:
+        rel = copy_rel(sha256, suffix, length)
+        target = path_in(folder, rel)
+        if not target.is_file() or sha256_of(target) == sha256:
+            return rel
+        if length >= len(sha256):
+            raise OSError(f"Two different files have the same hash {sha256}: the copy cannot be placed.")        # unreachable in practice: a whole SHA-256
+        length = min(len(sha256), length + 8)
 
 
 def path_in(folder: Path, rel) -> Path:
@@ -108,7 +135,7 @@ def write_once(target: Path, write) -> bool:
     if target.is_file():
         return False
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
+    temporary = target.with_name(f".{uuid.uuid4().hex[:TEMPORARY_HEX]}.tmp")      # short (D-1115): the name of the file being written is not repeated
     try:
         write(temporary)
         os.replace(temporary, target)
@@ -118,13 +145,13 @@ def write_once(target: Path, write) -> bool:
 
 
 def put(folder: Path, source: Path, original_name: str, suffix: str, *, origin: str = "uploaded", original_path: str = "") -> tuple[SessionFile, bool]:
-    """Copy `source` into `folder` (a session folder or an intake folder) as `data/<hash><suffix>`; returns `(the copy, whether a new file was made)`.
+    """Copy `source` into `folder` (a session folder or an intake folder) as `data/<12 hex><suffix>`; returns `(the copy, whether a new file was made)`.
 
     The hash is taken ONCE, here (D-0744). A copy of the same bytes already in this folder is not written again (D-1036 point 3: a file read by two tables is kept once). `suffix` is the
     format of the file the table is read from (".tsv" or ".parquet"). `origin` and `original_path` say where the file came from (W4b; see `SessionFile`). The source file is only
     read: it is never moved, changed or touched (D-0720)."""
     sha = sha256_of(Path(source))
-    rel = copy_rel(sha, suffix)
+    rel = place_for(folder, sha, suffix)
     target = path_in(folder, rel)
     made = write_once(target, lambda temporary: shutil.copyfile(source, temporary))
     return SessionFile(path=target, rel=rel, sha256=sha, original_name=original_name, origin=origin, original_path=original_path), made
@@ -152,7 +179,7 @@ def take_into_session(session_dir: Path, intake: Mapping | None, files: Mapping)
         if not noted or not noted.get("path") or not sha or noted.get("sha256") != sha:
             continue
         source = Path(noted["path"])
-        rel = copy_rel(sha, source.suffix)
+        rel = place_for(session_dir, sha, source.suffix)
         target = path_in(session_dir, rel)
         if not target.is_file():
             write_once(target, lambda temporary, s=source: shutil.copyfile(s, temporary))

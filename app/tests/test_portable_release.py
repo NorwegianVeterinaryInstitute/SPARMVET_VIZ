@@ -385,12 +385,106 @@ def test_the_batch_files_pass_the_arguments_on():
         assert "%*" in [l for l in (ROOT / "release" / name).read_text(encoding="utf-8").splitlines() if "launch.py" in l and not l.startswith("rem")][0]
 
 
-def test_the_writable_check_covers_a_recipes_folder_inside_the_release(tmp_path, monkeypatch):
+def test_the_writable_check_covers_the_recipes_folder_inside_the_release_and_outside_it(tmp_path, monkeypatch):
+    """D-1098: the recipes folder must be writable wherever it is (before, only a folder inside the release was checked)."""
     settings = tmp_path / "s.yaml"
     settings.write_text("locations:\n  user_data: ./my_data/\n  data_analysis_recipes: ./recipes/\n", encoding="utf-8")
     monkeypatch.setattr(launch, "HERE", tmp_path.resolve())
     asked = []
-    monkeypatch.setattr(launch, "check_writable", lambda folder: asked.append(folder.name) or None)
+    monkeypatch.setattr(launch, "check_writable", lambda folder, advice=None: asked.append((folder.name, bool(advice))) or None)
     monkeypatch.chdir(tmp_path)
     assert launch.main(["--settings", str(settings), "--check"]) == 0
-    assert asked == ["my_data", "recipes"]
+    assert asked == [("my_data", False), ("recipes", True)]
+    outside = tmp_path / "elsewhere" / "recipes_outside"
+    outside.parent.mkdir()
+    settings.write_text(f"locations:\n  user_data: ./my_data/\n  data_analysis_recipes: {outside}\n", encoding="utf-8")
+    asked.clear()
+    assert launch.main(["--settings", str(settings), "--check"]) == 0
+    assert ("recipes_outside", True) in asked
+
+
+def test_the_start_stops_with_a_plain_sentence_when_the_recipes_folder_cannot_be_written(tmp_path, monkeypatch, capsys):
+    settings = tmp_path / "s.yaml"
+    blocker = tmp_path / "a_file"
+    blocker.write_text("x")
+    settings.write_text(f"locations:\n  user_data: ./my_data/\n  data_analysis_recipes: {blocker}/recipes\n", encoding="utf-8")
+    monkeypatch.setattr(launch, "HERE", tmp_path.resolve())
+    monkeypatch.chdir(tmp_path)
+    assert launch.main(["--settings", str(settings), "--check"]) == 2
+    out = capsys.readouterr().out
+    assert "cannot write" in out and "must be writable" in out and "SPARMVET_RECIPES_DIR" in out
+
+
+def test_the_start_stops_when_the_settings_still_name_the_removed_raw_data(tmp_path, monkeypatch, capsys):
+    settings = tmp_path / "s.yaml"
+    settings.write_text("locations:\n  user_data: ./my_data/\n  data_analysis_recipes: ./recipes/\n  raw_data: example_data/\n", encoding="utf-8")
+    monkeypatch.setattr(launch, "HERE", tmp_path.resolve())
+    monkeypatch.chdir(tmp_path)
+    assert launch.main(["--settings", str(settings), "--check"]) == 2
+    out = capsys.readouterr().out
+    assert "raw_data" in out and "removed" in out and "delete this line" in out.lower()
+
+
+def test_a_variable_sets_the_folders_and_the_start_text_says_where_each_value_came_from(tmp_path, monkeypatch, capsys):
+    settings = tmp_path / "s.yaml"
+    settings.write_text("locations:\n  user_data: ./my_data/\n  data_analysis_recipes: ./recipes/\n", encoding="utf-8")
+    monkeypatch.setattr(launch, "HERE", tmp_path.resolve())
+    monkeypatch.chdir(tmp_path)
+    mine = tmp_path / "mine"
+    monkeypatch.setenv("SPARMVET_USER_DATA", str(mine))
+    monkeypatch.setenv("SPARMVET_PORT", "9123")
+    assert launch.main(["--settings", str(settings), "--check"]) == 0
+    out = capsys.readouterr().out
+    assert mine.is_dir() and not (tmp_path / "my_data").exists(), "the folder of the variable is used, the one of the settings is not made"
+    assert f"{mine}   (from the environment variable SPARMVET_USER_DATA)" in out
+    assert "(from the settings file" in out and "http://127.0.0.1:9123" in out and "environment variable SPARMVET_PORT" in out
+    assert launch.main(["--settings", str(settings), "--port", "9200", "--check"]) == 0
+    assert "http://127.0.0.1:9200" in capsys.readouterr().out, "an option of the start wins over the variable"
+
+
+def test_a_bad_port_or_a_locked_folder_stops_the_start_in_plain_words(tmp_path, monkeypatch, capsys):
+    settings = tmp_path / "s.yaml"
+    settings.write_text("locked_locations: [gallery]\nlocations:\n  user_data: ./my_data/\n  data_analysis_recipes: ./recipes/\n  gallery: ./g/\n", encoding="utf-8")
+    (tmp_path / "g").mkdir()
+    monkeypatch.setattr(launch, "HERE", tmp_path.resolve())
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SPARMVET_PORT", "eighty")
+    assert launch.main(["--settings", str(settings), "--check"]) == 2
+    assert "not a number" in capsys.readouterr().out
+    monkeypatch.delenv("SPARMVET_PORT")
+    monkeypatch.setenv("SPARMVET_GALLERY_DIR", str(tmp_path))
+    assert launch.main(["--settings", str(settings), "--check"]) == 2
+    assert "locks the folder gallery" in capsys.readouterr().out
+
+
+def test_a_gallery_folder_set_by_a_variable_that_does_not_exist_is_told_before_the_app_starts(tmp_path, monkeypatch, capsys):
+    settings = tmp_path / "s.yaml"
+    settings.write_text("locations:\n  user_data: ./my_data/\n  data_analysis_recipes: ./recipes/\n  gallery: ./g/\n", encoding="utf-8")
+    monkeypatch.setattr(launch, "HERE", tmp_path.resolve())
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SPARMVET_GALLERY_DIR", str(tmp_path / "typo_gallery"))
+    assert launch.main(["--settings", str(settings), "--check"]) == 2
+    out = capsys.readouterr().out
+    assert "the Gallery examples" in out and "SPARMVET_GALLERY_DIR" in out
+
+
+def test_the_trace_of_an_editable_install_on_the_build_machine_is_not_shipped(profile, tmp_path):
+    """A `pip install -e` leaves libs/<lib>/src/<lib>.egg-info (git-ignored). Shipped, it made the library look installed twice and failed the isolation check of the image smoke test (2026-12-08)."""
+    fake_root = tmp_path / "root"
+    for lib in profile["release"]["libs"]:
+        (fake_root / "libs" / lib / "src" / lib).mkdir(parents=True)
+        (fake_root / "libs" / lib / "src" / lib / "__init__.py").write_text("")
+    (fake_root / "libs" / "utils" / "src" / "utils.egg-info").mkdir()
+    (fake_root / "libs" / "utils" / "src" / "utils.egg-info" / "PKG-INFO").write_text("x")
+    (fake_root / "libs" / "ingestion" / "src" / "ingestion-0.1.dist-info").mkdir()
+    (fake_root / "libs" / "ingestion" / "src" / "ingestion-0.1.dist-info" / "METADATA").write_text("x")
+    written = build.copy_entry(fake_root / "libs" / "utils" / "src", tmp_path / "out_utils", ["__pycache__", "*.pyc", "*.egg-info", "*.dist-info"])
+    assert not any("egg-info" in str(p) for p in written)
+    source = (ROOT / "assets" / "scripts" / "build_portable_release.py").read_text(encoding="utf-8")
+    assert '["__pycache__", "*.pyc", "*.egg-info", "*.dist-info"]' in source, "stage_files copies the libraries with that exclusion list"
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    only_libs = {"release": profile["release"], "copy": [], "file": [], "rewrite": []}
+    build.stage_files(only_libs, "source", stage, root=fake_root)
+    assert not list(stage.rglob("*.egg-info")) and not list(stage.rglob("*.dist-info"))
+    assert (stage / "libs" / "utils" / "src" / "utils" / "__init__.py").is_file()

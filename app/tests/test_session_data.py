@@ -1,7 +1,7 @@
 """The copies a session holds in its own folder and the per-session mapping (S5; W4a SESSION-SANDBOX, D-1034, D-1036, D-0720, D-0744; `.claude/design/session_register.md` section 5).
 
 What the design expects:
-- an upload is COPIED (into the view's intake folder, then into the session's own folder, `data/<sha256><suffix>`) under the hash of its content, taken once; the same bytes are kept once
+- an upload is COPIED (into the view's intake folder, then into the session's own folder, `data/<12 hex><suffix>`) under the hash of its content, taken once; the same bytes are kept once
   in one folder; the user's files are never written;
 - a view reads a table of its session from the copy (the orchestrator's per-session mapping, one function: `locate_dataset_file`); a table with no upload is read as before;
   two views (two tabs) with different uploads read different data; a copy that is gone is told plainly, never replaced by the recipe's own file in silence;
@@ -39,6 +39,7 @@ from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.data_import_check import Candidate, apply_import
 from app.modules.session_data import SessionFile, put, session_intake
+from app.modules.session_data import SHORT_HASH_LENGTH
 from app.modules.orchestrator import DataOrchestrator, StoredFileMissing, tier1_path_for
 from app.modules.session_manager import SessionManager, files_now
 from app.tests.register_seed import kept_tiny_copy, data_files
@@ -95,7 +96,7 @@ def test_the_same_bytes_uploaded_twice_are_kept_once_and_the_hash_is_taken_at_up
     first, new_first = put(store, a, "first name.tsv", ".tsv")
     second, new_second = put(store, b, "other name.tsv", ".tsv")             # MUTATION M2 fails here
     assert new_first and not new_second and first.path == second.path and first.sha256 == _sha(b"id\nx\n")
-    assert first.rel == f"data/{first.sha256}.tsv" and first.path.read_text() == "id\nx\n"
+    assert first.rel == f"data/{first.sha256[:SHORT_HASH_LENGTH]}.tsv" and first.path.read_text() == "id\nx\n"
     assert [p for p in store.rglob("*") if p.is_file()] == [first.path]          # one copy, no temporary file left
 
 
@@ -296,7 +297,7 @@ def test_a_new_register_on_an_upload_records_the_copy_and_the_event_data_kept(tm
     held = session_data.take_into_session(folder, session_intake({"amr": copy}), now)
     reg = sr.new_register("tiny", "a" * 64, now, source="recipe_path", intake=held)
     rec = reg["main_data"]["files"]["amr"]
-    assert rec["stored"] is True and rec["copy_path"] == f"data/{copy.sha256}.tsv" and rec["original_name"] == "my amr.tsv" and rec["source"] == "uploaded"
+    assert rec["stored"] is True and rec["copy_path"] == f"data/{copy.sha256[:SHORT_HASH_LENGTH]}.tsv" and rec["original_name"] == "my amr.tsv" and rec["source"] == "uploaded"
     assert (folder / rec["copy_path"]).read_bytes() == copy.path.read_bytes(), "the copy is in the session folder"
     assert (sr.current_metadata(reg) or {}).get("stored") is False                       # the metadata was found at the recipe's place
     kept = [e for e in reg["events"] if e["kind"] == "data_kept"]

@@ -46,6 +46,9 @@ RENAMED_LOCATION_KEYS = {
 REMOVED_LOCATION_KEYS = {
     "cache": "the location `cache` is removed: delete this line; the stored tables are kept in the app's own folder under the user's place",
     "curated_data": "the location `cache` is removed: delete this line; the stored tables are kept in the app's own folder under the user's place",
+    # D-1102 (Eve, 2026-12-07): nothing reads it since D-0968 (a recipe names no data file); refused like `cache` was, with what to do now
+    "raw_data": "the location `raw_data` is removed: nothing reads it any more (a recipe names no data file); delete this line. The data of a recipe comes from the files you upload "
+                "in Data Import, from the example-data file of the template (<template id>.data.yaml) or from the file a pipeline writes (pipeline_data)",
 }
 
 # top-level keys of an app features file: old -> new

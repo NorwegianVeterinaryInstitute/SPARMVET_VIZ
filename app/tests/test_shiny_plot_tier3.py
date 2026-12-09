@@ -92,7 +92,7 @@ def _running(work: Path, with_broken: bool):
     (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": f"./{work.relative_to(REPO)}/t.tsv"}), encoding="utf-8")
     problems = validate_data_analysis_recipe(recipes / "t.yaml")
     assert not problems, f"the staged recipe is refused by the load gate: {problems}"
-    locations = {"raw_data": str(work), "data_analysis_recipes": str(recipes),
+    locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(work / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):
         Path(locations[key]).mkdir(exist_ok=True)

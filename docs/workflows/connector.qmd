@@ -70,8 +70,7 @@ deployment_type: filesystem      # "filesystem" | "irida" | "galaxy"
 project_root: "/data/pipeline/amr/"    # absolute base; all locations resolve under this
 
 locations:
-  raw_data:      "inputs/"       # Location 1 — raw files (TSV, Excel, VCF); read-only
-  data_analysis_recipes:     "data_analysis_recipes/"    # Location 2 — YAML data analysis recipes and step lists; read-only
+  data_analysis_recipes:     "data_analysis_recipes/"    # Location 2 — YAML data analysis recipes and step lists; the app writes an uploaded recipe here, so it must be writable
   user_data: "USER_DIRECTORY/"     # Location 4 — exports, session saves, T3 artifacts; user-writable
   gallery:       "gallery/"      # Location 5 — gallery assets; read-only
 ```
@@ -119,19 +118,18 @@ irida:
 
 ---
 
-# The Five Locations in Detail
+# The Locations in Detail
 
-Every deployment defines the same four named locations. All are relative to `project_root`.
+Every deployment defines the same three named locations (the location `raw_data` was removed, D-1102: nothing read it). All are relative to `project_root`.
 
 | Key | Name | Written by | Read by | Notes |
 |---|---|---|---|---|
-| `raw_data` | Location 1 | Pipeline / admin / user upload | DataIngestor | Never modified by the app except via Data Ingestion feature |
 | `data_analysis_recipes` | Location 2 | Admin / developer | DataOrchestrator, DataAnalysisRecipeNavigator | Contains master YAML and all `!include` fragments |
 | `user_data` | Location 4 | App (exports, saves) + user | Session restore, bundle download | Must be writable by app process; user has access to this location in Galaxy/IRIDA |
 | `gallery` | Location 5 | Admin / `refresh_gallery.py` | GalleryViewer | Read-only from app; indexed by `gallery_index.json` |
 
 **Permission model:**
-- Locations 1, 2, 5: read-only for the app. Written by the pipeline or admin before deployment.
+- Locations 2 and 5 are written by the pipeline or admin before deployment; the app writes in the recipes folder only to keep an uploaded recipe, and never in the gallery.
 - Location 4: read-write by the app, which builds its own folder `SPARMVET-VIZ_APP` in it (the stored tables in `tables/` are safe to delete: they are rebuilt). Contains user work — do not delete without user consent.
 
 ---
@@ -265,7 +263,6 @@ The dev fallback is at `testing/deployments/local.yaml`. It uses the full schema
 # SPARMVET_VIZ (Local Dev)
 deployment_type: filesystem
 locations:
-  raw_data: "testing/data/"
   data_analysis_recipes: "testing/recipes/"
   user_data: "USER_DIRECTORY/"
   gallery: "assets/gallery_data/"

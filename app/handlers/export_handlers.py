@@ -30,6 +30,7 @@ from shiny import reactive, render, ui
 from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
+from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from app.modules.cache_keys import tier2_steps, tier3_steps
 from app.modules.orchestrator import tier1_path_for
@@ -2687,6 +2688,9 @@ def define_export_server(input, output, session, *,
         buf.seek(0)
         _bytes = buf.read()
         _write_server_copy(f"{ts}_{safe_name}_results.zip", _bytes)
+        # A notice writes the notification log (a reactive value) from this download request, which holds no reactive lock: the readers of the log are invalidated and no flush comes,
+        # so the page stays "busy" (found 2026-12-09: the Export tests timed out in `_wait_shiny`). One requested flush lets them redraw (`flush_now`).
+        flush_soon()
         yield _bytes
 
     def _write_server_copy(name: str, data: bytes) -> None:

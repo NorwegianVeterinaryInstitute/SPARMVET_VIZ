@@ -37,6 +37,7 @@ PLOTS_PER_DIAGRAM = 6      # PROVISIONAL (the builder's): the most plots one dia
 # little early at most. The cut can still be wrong for a recipe with labels or shapes unlike these: the smoke test checks the real size in the PDF and the Word file (`current_limits.md`).
 MAX_HEIGHT_INCHES = 8.0
 NODE_HEIGHT_PX = {"data_source": (30, 265), "wrangling": (-31, 192), "plot_spec": (-31, 192)}      # (fixed, per line of text), image pixels
+NODE_HEIGHT_DEFAULT_PX = (-31, 192)      # a shape not listed above: as the rounded rectangle
 JOIN_HEIGHT_PX = (603, 1988)      # the rhombus of a join with 1 and 2 lines of text; more lines add JOIN_HEIGHT_EXTRA_PX each
 JOIN_HEIGHT_EXTRA_PX = 1385
 HEIGHT_SAFETY = 1.5
@@ -124,7 +125,7 @@ def _node_height_px(node: Mapping, label: Callable[[str], str]) -> float:
     kind, lines = node["type"], _node_lines(node, label)
     if kind == "join":
         return JOIN_HEIGHT_PX[min(lines, len(JOIN_HEIGHT_PX)) - 1] + max(0, lines - len(JOIN_HEIGHT_PX)) * JOIN_HEIGHT_EXTRA_PX
-    fixed, per_line = NODE_HEIGHT_PX.get(kind, NODE_HEIGHT_PX["wrangling"])
+    fixed, per_line = NODE_HEIGHT_PX.get(kind, NODE_HEIGHT_DEFAULT_PX)
     return fixed + per_line * lines
 
 

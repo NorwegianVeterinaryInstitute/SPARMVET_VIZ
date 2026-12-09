@@ -65,6 +65,16 @@ def test_a_locked_folder_refuses_its_variable_in_plain_words_and_the_others_stil
     assert applied.locations["user_data"] == "/u"
 
 
+@pytest.mark.parametrize("key,variable", sorted(lo.LOCATION_VARIABLES.items()))
+def test_each_of_the_three_folders_can_be_locked_not_only_the_optional_one(tmp_path, key, variable):
+    """D-1118 (refines D-1101): the lock holds on user data, recipes and Gallery alike; the other two stay settable."""
+    with pytest.raises(lo.LocationOverrideError, match=f"locks the folder {key}"):
+        lo.apply_to_locations(FILE_LOCATIONS, SETTINGS, {variable: "/z"}, locked=[key], base=tmp_path)
+    others = {k: v for k, v in lo.LOCATION_VARIABLES.items() if k != key}
+    applied = lo.apply_to_locations(FILE_LOCATIONS, SETTINGS, {v: f"/{k}" for k, v in others.items()}, locked=[key], base=tmp_path)
+    assert applied.locations[key] == FILE_LOCATIONS[key] and all(applied.locations[k] == f"/{k}" for k in others)
+
+
 def test_a_locked_folder_without_its_variable_is_untouched(tmp_path):
     assert lo.apply_to_locations(FILE_LOCATIONS, SETTINGS, {}, locked=["gallery"], base=tmp_path).locations == FILE_LOCATIONS
 

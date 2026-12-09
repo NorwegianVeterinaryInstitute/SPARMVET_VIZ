@@ -35,9 +35,10 @@ chromium = _load("chromium_install", ROOT / "release" / "chromium_install.py")
 SSL_TEXT = "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate>"
 
 
-def test_windows_downloads_with_its_own_tls_first_and_python_last_and_linux_with_python():
+def test_every_system_downloads_with_curl_first_then_powershell_on_windows_and_python_last():
+    """D-1119: curl first everywhere, then PowerShell (Windows), then Python."""
     assert [m.__name__ for m in quarto.download_methods("windows")] == ["_curl_get", "_powershell_get", "_urllib_get"]
-    assert [m.__name__ for m in quarto.download_methods("linux")] == ["_urllib_get"]
+    assert [m.__name__ for m in quarto.download_methods("linux")] == ["_curl_get", "_urllib_get"]
 
 
 def test_a_certificate_failure_of_python_falls_through_to_the_next_way_and_the_file_arrives_whole(tmp_path):
@@ -113,6 +114,8 @@ def test_curl_is_called_without_a_shell_and_stops_on_an_http_error(tmp_path, mon
     command, kwargs = calls[0]
     assert isinstance(command, list) and command[0].endswith("curl.exe") and "-f" in command[1] and "L" in command[1] and command[-1] == "https://example.invalid/a b"
     assert "shell" not in kwargs or kwargs["shell"] is False
+    assert kwargs["stdin"] is subprocess.DEVNULL and kwargs["timeout"] > quarto.TOTAL_TIMEOUT, "no keyboard input and a time limit (D-1119)"
+    assert "--connect-timeout" in command and command[command.index("--connect-timeout") + 1] == str(quarto.CONNECT_TIMEOUT)
     monkeypatch.setattr(quarto.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 22, "", "curl: (22) The requested URL returned error: 404"))
     with pytest.raises(OSError, match="404"):
         quarto._curl_get("https://example.invalid/a", tmp_path / "a.part")
@@ -128,6 +131,7 @@ def test_powershell_gets_the_address_and_the_file_through_the_environment_not_th
     assert url not in " ".join(command), "an address with quotes must never become part of the script text"
     assert kwargs["env"]["SPARMVET_URL"] == url and kwargs["env"]["SPARMVET_OUT"] == str(tmp_path / "a.part")
     assert "Tls12" in command[-1]
+    assert kwargs["stdin"] is subprocess.DEVNULL and kwargs["timeout"] > quarto.TOTAL_TIMEOUT and "-TimeoutSec" in command[-1]
 
 
 def test_a_computer_without_curl_or_powershell_says_so_in_one_plain_way(tmp_path, monkeypatch):

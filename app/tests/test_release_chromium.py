@@ -113,7 +113,7 @@ def test_a_matching_download_is_kept_and_a_cached_file_is_checked_too(pin, tmp_p
         path.write_bytes(b"still not the pinned file")
     with pytest.raises(chromium.ChromiumError):
         chromium.fetch_archive(fake_pin, "linux", tmp_path, download=wrong)
-    assert len(asked) == 1, "a cached file that does not match is downloaded again once, then the problem is told"
+    assert len(asked) == 2, "a cached file that does not match is downloaded again from each of the two sources once, then the problem is told (D-1119)"
     good = _zip_with("t", "p")
     (tmp_path / "cached.zip").write_bytes(b"cut short")
     entry = _entry(good)
@@ -124,7 +124,7 @@ def test_a_matching_download_is_kept_and_a_cached_file_is_checked_too(pin, tmp_p
 def test_a_server_that_cannot_be_reached_is_told_plainly(pin, tmp_path):
     def refuse(url, path):
         raise OSError("no route")
-    with pytest.raises(chromium.ChromiumError, match="Check the internet connection"):
+    with pytest.raises(chromium.ChromiumError, match="check the internet connection"):
         chromium.fetch_archive(pin, "linux", tmp_path, download=refuse)
 
 

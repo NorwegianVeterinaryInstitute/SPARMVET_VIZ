@@ -11,20 +11,31 @@ Nothing here is a guess: a file that does not match its hash is removed and the 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
+import time
 import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Sequence, Type
 
 HERE = Path(__file__).resolve().parent
 PIN_NAME = "quarto.toml"
+MIRROR_NAME = "mirror.toml"       # the one place that names our own GitHub release that holds the same files as the first sources (D-1119)
 FOLDER = "quarto"
+
+# D-1119: nothing waits for ever. Python connects to one address at most CONNECT_TIMEOUT seconds (IPv4 addresses first), each read waits at most READ_TIMEOUT seconds, and one download
+# (all its addresses and reads) ends after TOTAL_TIMEOUT seconds; curl and PowerShell get the same limits. A step that is not a download (the 7-Zip unpack) has STEP_TIMEOUT.
+CONNECT_TIMEOUT = 15
+READ_TIMEOUT = 60
+TOTAL_TIMEOUT = 3000
+STEP_TIMEOUT = 900
 
 
 class QuartoError(Exception):
@@ -49,7 +60,28 @@ def archive_for(pin: dict, platform: str) -> dict:
     entry = pin.get(platform)
     if not entry or not entry.get("file") or not entry.get("sha256"):
         raise QuartoError(f"{PIN_NAME} pins no Quarto archive and hash for {platform}.")
-    return {"file": entry["file"], "sha256": entry["sha256"].lower(), "url": pin["url"].format(version=pin["version"], file=entry["file"])}
+    url = pin["url"].format(version=pin["version"], file=entry["file"])
+    return {"file": entry["file"], "sha256": entry["sha256"].lower(), "url": url, "sources": sources_of(url, entry.get("mirror"))}
+
+
+def load_mirror(path: Optional[Path] = None) -> dict:
+    """The mirror pin: {repository, tag, url}. `{}` when the file is not there (a folder made by hand): then a file has one source only."""
+    path = path or (HERE / MIRROR_NAME)
+    return load_pin(path) if path.is_file() else {}
+
+
+def mirror_url(name: str, mirror: Optional[dict] = None) -> Optional[str]:
+    """The address of the asset `name` in our own GitHub release (`release/mirror.toml`), or None when no mirror is pinned."""
+    mirror = load_mirror() if mirror is None else mirror
+    if not mirror or not name or not mirror.get("url"):
+        return None
+    return mirror["url"].format(repository=mirror["repository"], tag=mirror["tag"], file=name)
+
+
+def sources_of(url: str, mirror_file: Optional[str]) -> List[str]:
+    """The addresses a file is fetched from, in order: its first source, then our own release (D-1119). The second is accepted only when the hash matches, like the first."""
+    second = mirror_url(mirror_file) if mirror_file else None
+    return [url] + ([second] if second and second != url else [])
 
 
 def sha256_of(path: Path) -> str:
@@ -69,11 +101,69 @@ def verify(archive: Path, expected: str) -> None:
                           "The file was removed and nothing was installed. Run again; if it repeats, do not use this download.")
 
 
+def _connect_v4_first(address, timeout=None, source_address=None):
+    """`socket.create_connection` that tries the IPv4 addresses of the name first, each for at most CONNECT_TIMEOUT seconds (D-1119). Why: archive.ubuntu.com has IPv6 addresses
+    that did not answer, and Python waited minutes for each one before it tried the next; the first IPv4 address answers at once."""
+    host, port = address
+    found = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    found.sort(key=lambda item: 0 if item[0] == socket.AF_INET else 1)      # a stable sort: the order of the system is kept inside each family
+    problem: Optional[OSError] = None
+    for family, kind, protocol, _name, target in found:
+        sock = socket.socket(family, kind, protocol)
+        try:
+            sock.settimeout(CONNECT_TIMEOUT)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(target)
+            sock.settimeout(timeout if isinstance(timeout, (int, float)) else READ_TIMEOUT)
+            return sock
+        except OSError as error:
+            problem = error
+            sock.close()
+    raise problem or OSError(f"no address was found for {host}")
+
+
+class _V4FirstHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_v4_first
+
+
+class _V4FirstHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_v4_first
+
+
+class _V4FirstHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_V4FirstHTTPConnection, req)
+
+
+class _V4FirstHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_V4FirstHTTPSConnection, req, context=self._context)
+
+
+def _python_opener() -> urllib.request.OpenerDirector:
+    """Python's own way: the proxy settings of the computer (the variables HTTP_PROXY, HTTPS_PROXY, NO_PROXY, and on Windows the settings of the user; `ProxyHandler` is part of every opener
+    and the connection to the proxy is made by `_connect_v4_first` too), IPv4 first."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler(), _V4FirstHTTPHandler(), _V4FirstHTTPSHandler())
+
+
 def _urllib_get(url: str, part: Path) -> None:
-    """Download with Python's own TLS stack (on Windows it reads the Windows certificate store, which Windows fills ON DEMAND: a fresh computer may lack the root of github.com)."""
+    """Download with Python's own TLS stack (on Windows it reads the Windows certificate store, which Windows fills ON DEMAND: a fresh computer may lack the root of github.com).
+    Limits (D-1119): CONNECT_TIMEOUT per address, READ_TIMEOUT per read, TOTAL_TIMEOUT for the whole file."""
     request = urllib.request.Request(url, headers={"User-Agent": "sparmvet-viz-release"})
-    with urllib.request.urlopen(request, timeout=300) as response, open(part, "wb") as out:      # noqa: S310 - https URL
-        shutil.copyfileobj(response, out)
+    deadline = time.monotonic() + TOTAL_TIMEOUT
+    with _python_opener().open(request, timeout=READ_TIMEOUT) as response, open(part, "wb") as out:      # noqa: S310 - https URL
+        while True:
+            if time.monotonic() > deadline:
+                raise OSError(f"the download took longer than {TOTAL_TIMEOUT // 60} minutes and was stopped")
+            block = response.read1(1 << 20)      # what has arrived, not "wait until 1 MiB": so the time limit above is checked while a slow server sends
+            if not block:
+                break
+            out.write(block)
 
 
 def _system_program(name: str) -> Optional[str]:
@@ -86,33 +176,41 @@ def _system_program(name: str) -> Optional[str]:
 
 
 def _curl_get(url: str, part: Path) -> None:
-    """Download with `curl.exe` (shipped with Windows 10 1803 and later): it uses Windows' own TLS (schannel), which fetches a missing root certificate by itself and honours the
-    company's root certificates. Stops on an HTTP error (-f), follows redirects (-L), tries again on a network failure."""
+    """Download with `curl` (curl.exe is shipped with Windows 10 1803 and later; most Linux has curl): it uses the TLS of the system (on Windows schannel, which fetches a missing root
+    certificate by itself and honours the company's root certificates) and the proxy variables, and tries IPv4 and IPv6 at the same time. Stops on an HTTP error (-f), follows redirects (-L),
+    tries again on a network failure; the limits are CONNECT_TIMEOUT and TOTAL_TIMEOUT; it never reads the keyboard (D-1119)."""
     curl = _system_program("curl.exe") or shutil.which("curl")
     if curl is None:
-        raise OSError("curl.exe is not on this computer")
-    result = subprocess.run([curl, "-fL", "--silent", "--show-error", "--retry", "3", "--connect-timeout", "30", "--max-time", "3000", "-o", str(part), url],
-                            capture_output=True, text=True, timeout=3100)
+        raise OSError("curl is not on this computer")
+    try:
+        result = subprocess.run([curl, "-fL", "--silent", "--show-error", "--retry", "2", "--connect-timeout", str(CONNECT_TIMEOUT), "--max-time", str(TOTAL_TIMEOUT), "-o", str(part), url],
+                                capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=TOTAL_TIMEOUT + 60)
+    except subprocess.TimeoutExpired as error:
+        raise OSError(f"curl was stopped after {TOTAL_TIMEOUT // 60} minutes") from error
     if result.returncode != 0:
-        raise OSError(f"curl.exe stopped with code {result.returncode}: {(result.stderr or '').strip()[:300]}")
+        raise OSError(f"curl stopped with code {result.returncode}: {(result.stderr or '').strip()[:300]}")
 
 
 def _powershell_get(url: str, part: Path) -> None:
-    """Download with Windows PowerShell's `Invoke-WebRequest`: Windows' own TLS and the proxy settings of the user. The address and the file go through the environment, never into the command text."""
+    """Download with Windows PowerShell's `Invoke-WebRequest`: Windows' own TLS and the proxy settings of the user. The address and the file go through the environment, never into the command text.
+    It has a time limit and never reads the keyboard (D-1119)."""
     shell = _system_program("powershell.exe")
     if shell is None:
         raise OSError("PowerShell is not on this computer")
     command = ("$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; "
-               "Invoke-WebRequest -UseBasicParsing -Uri $env:SPARMVET_URL -OutFile $env:SPARMVET_OUT")
-    result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, timeout=3100,
-                            env={**os.environ, "SPARMVET_URL": url, "SPARMVET_OUT": str(part)})
+               f"Invoke-WebRequest -UseBasicParsing -TimeoutSec {TOTAL_TIMEOUT} -Uri $env:SPARMVET_URL -OutFile $env:SPARMVET_OUT")
+    try:
+        result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=TOTAL_TIMEOUT + 60,
+                                env={**os.environ, "SPARMVET_URL": url, "SPARMVET_OUT": str(part)})
+    except subprocess.TimeoutExpired as error:
+        raise OSError(f"PowerShell was stopped after {TOTAL_TIMEOUT // 60} minutes") from error
     if result.returncode != 0:
         raise OSError(f"PowerShell stopped with code {result.returncode}: {(result.stderr or '').strip()[:300]}")
 
 
 def download_methods(platform: Optional[str] = None) -> List[Callable[[str, Path], None]]:
-    """The ways to download, in the order they are tried. Windows: its own TLS first (curl.exe, then PowerShell), Python's last; elsewhere Python's own (the certificates of the system are there)."""
-    return [_curl_get, _powershell_get, _urllib_get] if (platform or ("windows" if sys.platform == "win32" else "linux")) == "windows" else [_urllib_get]
+    """The ways to download, in the order they are tried (D-1119): curl first on every system (the TLS and the proxy of the system), then PowerShell on Windows, then Python's own."""
+    return [_curl_get, _powershell_get, _urllib_get] if (platform or ("windows" if sys.platform == "win32" else "linux")) == "windows" else [_curl_get, _urllib_get]
 
 
 def _http_get_to(url: str, target: Path, methods: Optional[List[Callable[[str, Path], None]]] = None) -> None:
@@ -139,25 +237,43 @@ def _http_get_to(url: str, target: Path, methods: Optional[List[Callable[[str, P
     raise OSError(text + "." + hint)
 
 
+def fetch_verified(sources: Sequence[str], target: Path, verify: Callable[[Path], None], error: Type[Exception], what: str, download: Callable[[str, Path], None],
+                   pin_name: str = PIN_NAME, full_zip: bool = True) -> Path:
+    """The file `target`, checked by `verify` (D-1119). A file that is already there is checked first (cut short by a stop, or damaged: `verify` removes it and the file is fetched again). Then
+    every source is tried in order: a source that cannot be reached, and a source whose file does not match its pinned hash, give way to the next one; a file is accepted only when its hash
+    matches, whichever source it came from. When no source gives the file, ONE plain `error` names the file, every address with what it said, where to put the file by hand
+    (the folder of `target`: the next start checks it against the pin) and the other way (the full zip carries the file)."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        try:
+            verify(target)
+            return target
+        except error:
+            pass
+    problems: List[str] = []
+    for url in sources:
+        try:
+            download(url, target)
+        except OSError as failure:
+            problems.append(f"{url}: {failure}")
+            continue
+        try:
+            verify(target)
+            return target
+        except error as mismatch:
+            target.unlink(missing_ok=True)
+            problems.append(f"{url}: {mismatch}")
+    by_hand = (f"What to do: check the internet connection and the proxy settings and start again; or get the file {target.name} from one of the addresses above on a computer or a network that can reach it, put it in the folder {target.parent} under exactly this name "
+               f"and start again: the start checks it against the hash pinned in {pin_name}")
+    other = "; or use the full zip of the release, which carries it and needs no download." if full_zip else "."
+    raise error(f"{what} could not be fetched: the file {target.name}. Tried: " + " | ".join(problems) + f". {by_hand}{other}")
+
+
 def fetch_archive(pin: dict, platform: str, cache: Path, download: Callable[[str, Path], None] = _http_get_to) -> Path:
     """The verified archive in `cache` (downloaded when it is not there; a cached file is checked too)."""
     entry = archive_for(pin, platform)
-    cache.mkdir(parents=True, exist_ok=True)
     archive = cache / entry["file"]
-    for attempt in (1, 2):
-        cached = archive.exists()
-        if not cached:
-            try:
-                download(entry["url"], archive)
-            except OSError as error:
-                raise QuartoError(f"Quarto could not be downloaded from {entry['url']} ({error}). Check the internet connection and try again.") from error
-        try:
-            verify(archive, entry["sha256"])
-            return archive
-        except QuartoError:
-            if not cached or attempt == 2:      # a file that was just downloaded and does not match is told; a file that was already there (cut short by a stop, or damaged) is downloaded again, once (`verify` removed it)
-                raise
-    return archive
+    return fetch_verified(entry["sources"], archive, lambda path: verify(path, entry["sha256"]), QuartoError, "Quarto", download)
 
 
 def unpack(archive: Path, dest: Path) -> None:

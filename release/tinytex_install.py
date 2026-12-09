@@ -59,8 +59,9 @@ def archive_for(pin: dict, platform: str) -> dict:
     entry = pin.get(platform)
     if not entry or not all(entry.get(key) for key in ("file", "sha256", "top", "bin")):
         raise TinyTexError(f"{PIN_NAME} pins no TinyTeX archive (file, sha256, top, bin) for {platform}.")
+    url = pin["url"].format(version=pin["version"], file=entry["file"])
     return {"file": entry["file"], "sha256": entry["sha256"].lower(), "top": entry["top"], "bin": entry["bin"],
-            "url": pin["url"].format(version=pin["version"], file=entry["file"])}
+            "url": url, "sources": quarto_install.sources_of(url, entry.get("mirror"))}
 
 
 def extra_packages(pin: dict) -> List[dict]:
@@ -69,7 +70,8 @@ def extra_packages(pin: dict) -> List[dict]:
     for item in pin.get("packages", {}).get("extra", []):
         if not all(item.get(key) for key in ("name", "revision", "sha512", "license")):
             raise TinyTexError(f"{PIN_NAME}: an extra package needs name, revision, license and sha512 ({item}).")
-        rows.append({**item, "sha512": item["sha512"].lower(), "url": pin["packages"]["repository"].format(name=item["name"])})
+        url = pin["packages"]["repository"].format(name=item["name"])
+        rows.append({**item, "sha512": item["sha512"].lower(), "url": url, "sources": quarto_install.sources_of(url, item.get("mirror"))})
     return rows
 
 
@@ -95,32 +97,19 @@ def _verify(path: Path, expected: str, algorithm: str, what: str) -> None:
                            "otherwise run again, and if it repeats, do not use this download.")
 
 
-def _fetch(url: str, target: Path, expected: str, algorithm: str, what: str, download: Callable[[str, Path], None]) -> Path:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in (1, 2):
-        cached = target.exists()
-        if not cached:
-            try:
-                download(url, target)
-            except OSError as error:
-                raise TinyTexError(f"{what} could not be downloaded from {url} ({error}). Check the internet connection and try again.") from error
-        try:
-            _verify(target, expected, algorithm, what)
-            return target
-        except TinyTexError:
-            if not cached or attempt == 2:      # a file that was already there and does not match (cut short by a stop, or damaged) is removed by `_verify` and downloaded again, once
-                raise
-    return target
+def _fetch(sources, target: Path, expected: str, algorithm: str, what: str, download: Callable[[str, Path], None]) -> Path:
+    """The verified file (the second source is used when the first gives no matching file, D-1119)."""
+    return quarto_install.fetch_verified(sources, target, lambda path: _verify(path, expected, algorithm, what), TinyTexError, what, download, PIN_NAME)
 
 
 def fetch_archive(pin: dict, platform: str, cache: Path, download: Callable[[str, Path], None] = quarto_install._http_get_to) -> Path:
     """The verified TinyTeX archive in `cache` (downloaded when it is not there; a cached file is checked too)."""
     entry = archive_for(pin, platform)
-    return _fetch(entry["url"], cache / entry["file"], entry["sha256"], "sha256", "TinyTeX", download)
+    return _fetch(entry["sources"], cache / entry["file"], entry["sha256"], "sha256", "TinyTeX", download)
 
 
 def fetch_extra(package: dict, cache: Path, download: Callable[[str, Path], None] = quarto_install._http_get_to) -> Path:
-    return _fetch(package["url"], cache / f"{package['name']}-{package['revision']}.tar.xz", package["sha512"], "sha512", f"TeX package {package['name']}", download)
+    return _fetch(package["sources"], cache / f"{package['name']}-{package['revision']}.tar.xz", package["sha512"], "sha512", f"TeX package {package['name']}", download)
 
 
 def sevenzip() -> Optional[str]:
@@ -146,7 +135,10 @@ def extract_windows_archive(archive: Path, work: Path, run: Callable = subproces
     else:
         raise TinyTexError("The Windows TinyTeX archive is a 7-Zip file and no 7-Zip program (7z, 7zz, 7za) is on this computer. Install p7zip (for example `dnf install p7zip-plugins`, "
                            "`apt install p7zip-full`) and build again.")
-    result = run(command, capture_output=True, text=True)
+    try:
+        result = run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=quarto_install.STEP_TIMEOUT)      # D-1119: no keyboard input, a time limit
+    except subprocess.TimeoutExpired as error:
+        raise TinyTexError(f"Unpacking {archive.name} was stopped after {quarto_install.STEP_TIMEOUT // 60} minutes ({' '.join(command[:2])} ...).") from error
     if result.returncode != 0:
         raise TinyTexError(f"Unpacking {archive.name} failed ({' '.join(command[:2])} ... exit {result.returncode}): {(result.stderr or result.stdout or '').strip()[:300]}")
 

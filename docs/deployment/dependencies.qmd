@@ -47,7 +47,17 @@ The example data of the demo recipes have their own credits and licences in `DAT
 
 ## How a pinned dependency is checked
 
-A download that does not match its hash is removed and the build or the start stops, in plain words; nothing is installed from it. A pinned archive that has disappeared from its server (CTAN keeps only the newest revision of a TeX package) stops with the hash it expected: the pin is then updated by hand, with the new hash. The versions are written in `VERSION.txt` of every build.
+A download that does not match its hash is removed and nothing is installed from it.
+
+## How a download is made, and what happens when it fails
+
+Every download of the first start of the uv way and of a build (Quarto, LaTeX and its packages, the headless browser and its Linux libraries) follows the same rules, so that a bad network never leaves the app waiting for ever:
+
+* **Three ways, in this order.** `curl` first on every system (it uses the certificates and the proxy settings of your system), then PowerShell (Windows only), then Python's own download. A way that is not on the computer or fails gives way to the next.
+* **Short waits.** Python tries the IPv4 addresses of a server first and waits at most 15 seconds for one address; one download has one time limit for everything. A step that unpacks a file has a time limit too. Nothing waits for a key.
+* **Your proxy.** The proxy variables of the computer (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`) are used by all three ways.
+* **Two sources for every file.** If the first source (for example Google, GitHub, CTAN or Ubuntu) cannot be reached, or gives a file that is not the pinned one, the same file is taken from our own GitHub release (`evezeyl/SPARMVET_VIZ`, the tag in `release/mirror.toml`). A file is accepted from either source **only when its hash matches** the one pinned in `release/*.toml`.
+* **When every source fails** you get one message that names the file, each address that was tried with its reason, and what to do: get the file on a computer or network that reaches it, put it in the folder the message names under exactly that name and start again (the start checks it against the pinned hash), or use the full zip, which needs no download. A pinned archive that has disappeared from its server (CTAN keeps only the newest revision of a TeX package) stops with the hash it expected: the pin is then updated by hand, with the new hash. The versions are written in `VERSION.txt` of every build.
 
 ## Adding a dependency
 

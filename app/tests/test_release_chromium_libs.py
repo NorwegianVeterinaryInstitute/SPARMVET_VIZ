@@ -127,7 +127,7 @@ def test_a_missing_file_a_missing_copyright_and_a_server_that_does_not_answer_ar
     def down(url, target):
         raise OSError("no route")
 
-    with pytest.raises(chromium.ChromiumError, match=r"\(libfoo1\) could not be downloaded from http://example.invalid/pool/main/libf/libfoo/libfoo1_1.0_amd64.deb"):
+    with pytest.raises(chromium.ChromiumError, match=r"\(libfoo1\) could not be fetched: the file libfoo1_1.0_amd64.deb. Tried: http://example.invalid/pool/main/libf/libfoo/libfoo1_1.0_amd64.deb: no route"):
         chromium.install_libs(tmp_path / "r3", libs, empty, download=down)
 
 

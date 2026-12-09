@@ -357,7 +357,7 @@ def test_the_archive_is_downloaded_once_and_checked(tmp_path):
 
     def offline(url, target):
         raise OSError("no network")
-    with pytest.raises(quarto_install.QuartoError, match="could not be downloaded"):
+    with pytest.raises(quarto_install.QuartoError, match="could not be fetched"):
         quarto_install.fetch_archive(pin, "linux", tmp_path / "other", offline)
 
 

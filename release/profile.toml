@@ -108,6 +108,9 @@ dest = "isolation_report.py"
 src = "release/quarto.toml"
 dest = "quarto.toml"
 [[file]]
+src = "release/mirror.toml"
+dest = "mirror.toml"
+[[file]]
 src = "release/tinytex_install.py"
 dest = "tinytex_install.py"
 [[file]]

@@ -123,7 +123,7 @@ def test_a_cached_file_that_does_not_match_is_downloaded_again_once(pin, tmp_pat
         target.write_bytes(b"still wrong")
     with pytest.raises(tex.TinyTexError, match="does not match"):
         tex.fetch_archive(pin, "linux", tmp_path, wrong)
-    assert len(calls) == 1 and not (tmp_path / entry["file"]).exists()
+    assert len(calls) == 2 and not (tmp_path / entry["file"]).exists(), "downloaded again from each of the two sources once, then the problem is told (D-1119)"
 
 
 def test_a_package_with_another_sha512_is_refused_and_a_missing_server_is_told_plainly(pin, tmp_path):
@@ -132,7 +132,7 @@ def test_a_package_with_another_sha512_is_refused_and_a_missing_server_is_told_p
         tex.fetch_extra(package, tmp_path, _fake_download(b"a newer revision"))
     def offline(url, target):
         raise OSError("no route")
-    with pytest.raises(tex.TinyTexError, match="Check the internet connection"):
+    with pytest.raises(tex.TinyTexError, match="check the internet connection"):
         tex.fetch_extra(package, tmp_path / "other", offline)
 
 

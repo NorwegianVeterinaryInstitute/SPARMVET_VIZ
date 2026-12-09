@@ -364,3 +364,22 @@ def test_the_upload_script_lists_every_pinned_file_once_with_its_check_and_publi
         assert url.startswith(("https://", "http://")) and callable(check), name
     source = (ROOT / "assets" / "scripts" / "upload_dependency_mirror.py").read_text(encoding="utf-8")
     assert source.index("if not args.publish:") < source.index("subprocess.run(upload"), "the upload is run only after the check of --publish"
+
+
+def test_one_deadline_per_file_is_shared_by_every_method_and_source(tmp_path, monkeypatch):
+    """D-1119: the limit does not restart per method or per source; a step that would start after it is not started and the message says the time ran out."""
+    clock = [1000.0]
+    monkeypatch.setattr(quarto.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(quarto, "TOTAL_TIMEOUT", 100)
+    seen = []
+
+    def slow_fail(url, part):
+        seen.append(quarto._limit())
+        clock[0] += 60
+        raise OSError("dead")
+
+    with pytest.raises(quarto.QuartoError) as caught:
+        quarto.fetch_verified(["https://a.invalid/x", "https://b.invalid/x"], tmp_path / "x.bin", lambda p: None, quarto.QuartoError, "X",
+                              lambda url, part: quarto._http_get_to(url, part, methods=[slow_fail, slow_fail, slow_fail]))
+    assert seen == [100, 40], "each step gets what is left, not a fresh limit"
+    assert "time limit" in str(caught.value) and "ran out" in str(caught.value) and quarto._DEADLINE.get() is None

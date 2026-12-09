@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import http.client
+import contextvars
 import os
 import shutil
 import socket
@@ -36,6 +37,20 @@ CONNECT_TIMEOUT = 15
 READ_TIMEOUT = 60
 TOTAL_TIMEOUT = 3000
 STEP_TIMEOUT = 900
+
+
+_DEADLINE: contextvars.ContextVar = contextvars.ContextVar("sparmvet_download_deadline", default=None)
+
+
+def _left() -> float:
+    """Seconds left of the one time limit of the file being fetched (D-1119: one deadline per file, shared by every method and every source); TOTAL_TIMEOUT when no file is being fetched."""
+    deadline = _DEADLINE.get()
+    return float(TOTAL_TIMEOUT) if deadline is None else deadline - time.monotonic()
+
+
+def _limit() -> int:
+    """The time limit, in whole seconds (at least 1), that a download step gets now: what is left of the file's deadline, never more than TOTAL_TIMEOUT."""
+    return max(1, int(min(TOTAL_TIMEOUT, _left())))
 
 
 class QuartoError(Exception):
@@ -155,11 +170,12 @@ def _urllib_get(url: str, part: Path) -> None:
     """Download with Python's own TLS stack (on Windows it reads the Windows certificate store, which Windows fills ON DEMAND: a fresh computer may lack the root of github.com).
     Limits (D-1119): CONNECT_TIMEOUT per address, READ_TIMEOUT per read, TOTAL_TIMEOUT for the whole file."""
     request = urllib.request.Request(url, headers={"User-Agent": "sparmvet-viz-release"})
-    deadline = time.monotonic() + TOTAL_TIMEOUT
+    limit = _limit()
+    deadline = time.monotonic() + limit
     with _python_opener().open(request, timeout=READ_TIMEOUT) as response, open(part, "wb") as out:      # noqa: S310 - https URL
         while True:
             if time.monotonic() > deadline:
-                raise OSError(f"the download took longer than {TOTAL_TIMEOUT // 60} minutes and was stopped")
+                raise OSError(f"the download took longer than the time limit ({limit} s left of the {TOTAL_TIMEOUT} s for this file) and was stopped")
             block = response.read1(1 << 20)      # what has arrived, not "wait until 1 MiB": so the time limit above is checked while a slow server sends
             if not block:
                 break
@@ -183,10 +199,10 @@ def _curl_get(url: str, part: Path) -> None:
     if curl is None:
         raise OSError("curl is not on this computer")
     try:
-        result = subprocess.run([curl, "-fL", "--silent", "--show-error", "--retry", "2", "--connect-timeout", str(CONNECT_TIMEOUT), "--max-time", str(TOTAL_TIMEOUT), "-o", str(part), url],
-                                capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=TOTAL_TIMEOUT + 60)
+        result = subprocess.run([curl, "-fL", "--silent", "--show-error", "--retry", "2", "--connect-timeout", str(CONNECT_TIMEOUT), "--max-time", str(_limit()), "-o", str(part), url],
+                                capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=_limit() + 60)
     except subprocess.TimeoutExpired as error:
-        raise OSError(f"curl was stopped after {TOTAL_TIMEOUT // 60} minutes") from error
+        raise OSError(f"curl was stopped at the time limit ({TOTAL_TIMEOUT // 60} minutes for this file)") from error
     if result.returncode != 0:
         raise OSError(f"curl stopped with code {result.returncode}: {(result.stderr or '').strip()[:300]}")
 
@@ -198,12 +214,12 @@ def _powershell_get(url: str, part: Path) -> None:
     if shell is None:
         raise OSError("PowerShell is not on this computer")
     command = ("$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; "
-               f"Invoke-WebRequest -UseBasicParsing -TimeoutSec {TOTAL_TIMEOUT} -Uri $env:SPARMVET_URL -OutFile $env:SPARMVET_OUT")
+               f"Invoke-WebRequest -UseBasicParsing -TimeoutSec {_limit()} -Uri $env:SPARMVET_URL -OutFile $env:SPARMVET_OUT")
     try:
-        result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=TOTAL_TIMEOUT + 60,
+        result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=_limit() + 60,
                                 env={**os.environ, "SPARMVET_URL": url, "SPARMVET_OUT": str(part)})
     except subprocess.TimeoutExpired as error:
-        raise OSError(f"PowerShell was stopped after {TOTAL_TIMEOUT // 60} minutes") from error
+        raise OSError(f"PowerShell was stopped at the time limit ({TOTAL_TIMEOUT // 60} minutes for this file)") from error
     if result.returncode != 0:
         raise OSError(f"PowerShell stopped with code {result.returncode}: {(result.stderr or '').strip()[:300]}")
 
@@ -219,18 +235,26 @@ def _http_get_to(url: str, target: Path, methods: Optional[List[Callable[[str, P
     Every way of `download_methods` is tried until one works; when all fail the error names each way and what it said, and, for a certificate error, says what it means."""
     part = target.with_suffix(target.suffix + ".part")
     problems: List[str] = []
+    token = _DEADLINE.set(time.monotonic() + TOTAL_TIMEOUT) if _DEADLINE.get() is None else None      # called alone: this download is its own file
     for method in (methods if methods is not None else download_methods()):
+        if _left() <= 0:
+            problems.append(f"{method.__name__.strip('_').replace('_get', '')}: not started, the time limit for this file ran out")
+            continue
         part.unlink(missing_ok=True)
         try:
             method(url, part)
             if not part.is_file():
                 raise OSError("no file was written")
             part.replace(target)
+            if token is not None:
+                _DEADLINE.reset(token)
             return
         except (OSError, subprocess.SubprocessError, ValueError) as error:
             problems.append(f"{method.__name__.strip('_').replace('_get', '')}: {error}")
         finally:
             part.unlink(missing_ok=True)
+    if token is not None:
+        _DEADLINE.reset(token)
     text = "; ".join(problems)
     hint = (" A certificate error on a new Windows means that it has not yet learned the certificate of the site; opening the address once in the browser usually fixes it."
             if "CERTIFICATE_VERIFY_FAILED" in text or "certificate" in text.lower() else "")
@@ -251,18 +275,25 @@ def fetch_verified(sources: Sequence[str], target: Path, verify: Callable[[Path]
         except error:
             pass
     problems: List[str] = []
-    for url in sources:
-        try:
-            download(url, target)
-        except OSError as failure:
-            problems.append(f"{url}: {failure}")
-            continue
-        try:
-            verify(target)
-            return target
-        except error as mismatch:
-            target.unlink(missing_ok=True)
-            problems.append(f"{url}: {mismatch}")
+    token = _DEADLINE.set(time.monotonic() + TOTAL_TIMEOUT)      # ONE time limit for this file, shared by every source and every method (D-1119)
+    try:
+        for url in sources:
+            if _left() <= 0:
+                problems.append(f"{url}: not tried, the time limit of {TOTAL_TIMEOUT // 60} minutes for this file ran out")
+                continue
+            try:
+                download(url, target)
+            except OSError as failure:
+                problems.append(f"{url}: {failure}")
+                continue
+            try:
+                verify(target)
+                return target
+            except error as mismatch:
+                target.unlink(missing_ok=True)
+                problems.append(f"{url}: {mismatch}")
+    finally:
+        _DEADLINE.reset(token)
     by_hand = (f"What to do: check the internet connection and the proxy settings and start again; or get the file {target.name} from one of the addresses above on a computer or a network that can reach it, put it in the folder {target.parent} under exactly this name "
                f"and start again: the start checks it against the hash pinned in {pin_name}")
     other = "; or use the full zip of the release, which carries it and needs no download." if full_zip else "."

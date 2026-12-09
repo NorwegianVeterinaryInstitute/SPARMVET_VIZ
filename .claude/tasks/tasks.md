@@ -247,6 +247,15 @@ Tasks that the rebuild leaves valid are kept; details that the rebuild would mak
 - [ ] **RELEASE-SMALL-1** [sonnet/medium]: calibrate the diagram height estimate (D-1117, provisional), [WARN] lines to the log file only (D-1117), refuse at opening a recipe whose names exceed the path budget (D-1117), the order start option > variable > settings and locks on the three folders as built (D-1118); the UML model and old rule notes still naming raw_data. Branch task/container-isolation, after the review.
   - [ ] D-1119 download strategy (curl first, IPv4-first short wait, second source = own GitHub release, time limits, no stdin, proxy, plain failure message, dead-address test).
   - [ ] D-1120 the long-name refusal acts on every system (name_budget.py is Windows-only today).
+- [ ] **RELEASE-R5-FIXES-1** `[sonnet/medium]`: fixes from the fifth release round (2026-12-09), next to RELEASE-SMALL-1. Branch task/container-isolation, after the review.
+  - [ ] D-1123 bundle one free font family with the release (credited in the third-party licences) and point the bundled headless browser at it; a test checks that a lineage diagram has text.
+  - [ ] D-1124 a private stand-in for the system program `which`, used only by the app's Quarto (bare Fedora 43); nothing installed on the system.
+  - [ ] D-1125 contact of the shipped demo recipes: "Eve (see the issue tracker of the project)", not a personal address.
+  - [ ] Diagram 'QA canaries part 1' is slightly cut (right edge, bottom).
+  - [ ] A very long recipe id widens the refused-recipe box; the box must wrap.
+  - [ ] The guide says that only recipes listed in sparmvet_settings.yaml are offered; correct the text.
+  - [ ] Commit the Windows harness additions of round 4 (sandbox_windows.py name budget, download times, [WARN] check; dltime_r4.py).
+  - [ ] The UML element pointing to the missing assets/scripts/convert_gallery_examples.py: correct it (D-1102 record of the model).
 - [ ] **UPSTREAM-SYNC-1** `[sonnet/low]`: bring `dev` (after the release merge) to the institute repository's `dev` by a pull request from the fork. The institute `dev` was 470 commits behind on 2026-12-07. Refs D-1074.
 - [ ] **REPO-LINKS-MIGRATE-1** `[haiku/low]`: when the app is functional, point `docs/_quarto.yml` repo-url and the README links back to the institute repository. Refs D-1072.
 - [ ] **SECURITY-DEPLOY-1** `[opus/high]`: think through security before official deployment (Eve, 2026-11-07). Start from: `eval` on data analysis recipe text (finding F-13, `expressions.py:221`, `geoms/core.py:1335`, `id_reconciliation/core.py:239`), no login in the app, session zip import, which paths a user can write, rootless container. Eve's starting point: who launches the app controls the paths, and a rootless container limits the damage. To check: on a shared server the browser user is not the person who launched it, and a data analysis recipe upload or BLUEPRINT would run code as the app's account, with access to all mounted data. Done when: a written threat model and a decision per point.

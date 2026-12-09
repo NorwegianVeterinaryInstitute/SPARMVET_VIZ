@@ -84,3 +84,44 @@ def test_put_on_path_puts_quarto_first_and_the_stand_in_last_only_without_which(
 def test_windows_is_unaffected(monkeypatch):
     monkeypatch.setattr(quarto.os, "name", "nt")
     assert quarto.which_stand_in_folder({"PATH": ""}) is None
+
+
+@posix
+def test_a_foreign_owned_or_group_writable_stand_in_folder_is_refused(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(quarto.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    bare = {"PATH": _bare_path(tmp_path), "USER": "tester"}
+    folder = quarto.which_stand_in_folder(bare)
+    assert folder is not None and (folder.stat().st_mode & 0o777) == 0o700
+    # the folder exists but is writable by others: we own it, so the mode is repaired and it is used
+    folder.chmod(0o777)
+    assert quarto.which_stand_in_folder(bare) == folder and (folder.stat().st_mode & 0o777) == 0o700
+    # owned by someone else: refused, with the reason in the log
+    real_lstat = os.lstat
+    foreign = os.getuid() + 1
+
+    def fake(path, *a, **k):
+        info = real_lstat(path, *a, **k)
+        if str(path) == str(folder):
+            return os.stat_result((info.st_mode, info.st_ino, info.st_dev, info.st_nlink, foreign, info.st_gid, info.st_size, 0, 0, 0))
+        return info
+    monkeypatch.setattr(quarto.os, "lstat", fake)
+    assert quarto.which_stand_in_folder(bare) is None and "belongs to another user" in capsys.readouterr().err
+
+
+@posix
+def test_a_symlinked_folder_or_a_group_writable_stand_in_file_is_refused(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(quarto.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    bare = {"PATH": _bare_path(tmp_path), "USER": "tester"}
+    folder = quarto.which_stand_in_folder(bare)
+    (folder / "which").chmod(0o775)
+    # the file is ours, so only the OTHER-user check matters; simulate a foreign group-writable file
+    monkeypatch.setattr(quarto, "_unsafe", lambda p, directory: None if directory else "others can write to it")
+    assert quarto.which_stand_in_folder(bare) is None and "others can write" in capsys.readouterr().err
+    monkeypatch.undo()
+    monkeypatch.setattr(quarto.tempfile, "gettempdir", lambda: str(tmp_path / "tmp2"))
+    (tmp_path / "tmp2").mkdir()
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "tmp2" / "sparmvet-tools-tester").symlink_to(tmp_path / "elsewhere")
+    assert quarto.which_stand_in_folder(bare) is None and "symbolic link" in capsys.readouterr().err

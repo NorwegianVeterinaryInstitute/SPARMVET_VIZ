@@ -16,6 +16,7 @@ import contextvars
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tarfile
@@ -398,6 +399,20 @@ exit $status
 WHICH_FOLDER = "sparmvet-tools"
 
 
+def _unsafe(path: Path, directory: bool) -> Optional[str]:
+    """Why a path under the shared temp folder must not be trusted (not ours, a link, or writable by others); None when it is safe (a planted `which` would run for every user)."""
+    info = os.lstat(path)
+    if stat.S_ISLNK(info.st_mode):
+        return "it is a symbolic link"
+    if directory and not stat.S_ISDIR(info.st_mode):
+        return "it is not a folder"
+    if info.st_uid != os.getuid():
+        return "it belongs to another user"
+    if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not directory:
+        return "others can write to it"
+    return None
+
+
 def which_stand_in_folder(env: Optional[dict] = None) -> Optional[Path]:
     """Linux and macOS: the private folder that holds the stand-in `which`, made when the computer has no `which` on the PATH of `env` (D-1124); None when the computer has one or on Windows."""
     if os.name == "nt":
@@ -408,8 +423,18 @@ def which_stand_in_folder(env: Optional[dict] = None) -> Optional[Path]:
     user = env.get("USER") or (str(os.getuid()) if hasattr(os, "getuid") else "user")
     folder = Path(tempfile.gettempdir()) / f"{WHICH_FOLDER}-{user}"
     try:
-        folder.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        why = _unsafe(folder, directory=True)
+        if why:
+            print(f"quarto_install: the stand-in folder {folder} is not used: {why}", file=sys.stderr)
+            return None
+        os.chmod(folder, 0o700)
         program = folder / "which"
+        if program.exists() or program.is_symlink():
+            why = _unsafe(program, directory=False)
+            if why:
+                print(f"quarto_install: the stand-in {program} is not used: {why}", file=sys.stderr)
+                return None
         if not program.is_file() or program.read_text(encoding="utf-8") != WHICH_TEXT:
             program.write_text(WHICH_TEXT, encoding="utf-8", newline="\n")
         program.chmod(0o755)

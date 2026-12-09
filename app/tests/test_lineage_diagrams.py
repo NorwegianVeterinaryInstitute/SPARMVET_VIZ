@@ -99,10 +99,10 @@ def test_a_group_with_many_plots_is_cut_into_equal_parts_that_say_so(monkeypatch
 def test_a_diagram_that_would_be_taller_than_the_page_is_cut_into_more_parts():
     """The height is estimated from the graph (`estimated_height_inches`): few plots stay together, many are cut, and a part of one plot is the last resort."""
     from app.modules.lineage_diagrams import MAX_HEIGHT_INCHES, estimated_height_inches
-    nodes, edges, per_plot, groups = _compact({"G": 12})
+    nodes, edges, per_plot, groups = _compact({"G": 40})
     diagrams = diagrams_for(nodes, edges, per_plot, groups, mermaid_label)
-    assert len(diagrams) > 2 and sorted(p for d in diagrams for p in d.plot_ids) == sorted(per_plot)
-    assert all(estimated_height_inches({n for p in d.plot_ids for n in per_plot[p]}, edges) <= MAX_HEIGHT_INCHES for d in diagrams), "every part fits the estimate"
+    assert len(diagrams) > 6 and sorted(p for d in diagrams for p in d.plot_ids) == sorted(per_plot)
+    assert all(estimated_height_inches({n for p in d.plot_ids for n in per_plot[p]}, edges, nodes, mermaid_label) <= MAX_HEIGHT_INCHES for d in diagrams), "every part fits the estimate"
     tiny = _compact({"G": 2})
     assert len(diagrams_for(tiny[0], tiny[1], tiny[2], tiny[3], mermaid_label)) == 1
     # one plot with a very wide first rank cannot be cut further: it is still one diagram, never dropped
@@ -112,14 +112,81 @@ def test_a_diagram_that_would_be_taller_than_the_page_is_cut_into_more_parts():
     assert len(only) == 1 and only[0].plot_ids == ("p",)
 
 
-def test_the_estimate_is_above_the_height_of_every_measured_diagram():
-    """The numbers of the estimate are the envelope of 16 diagrams drawn with the release's Quarto and Chromium (measured 2026-12-08): 8 of the demo recipe (4 ranks) and 8 of the tallest kind (3 ranks)."""
-    from app.modules.lineage_diagrams import FIG_WIDTH_INCHES, PX_FIXED, PX_PER_RANK, PX_PER_ROW
-    measured = [(4, 4, 3136, 1610), (4, 3, 3136, 963), (4, 2, 3136, 908), (4, 2, 3136, 1108), (4, 6, 3136, 2165), (4, 2, 3136, 878), (4, 8, 3076, 2354), (4, 8, 3136, 2228)] \
-        + [(3, rows, 1941, h) for rows, h in ((2, 685), (3, 1278), (4, 1985), (5, 2692), (6, 3508), (7, 4324), (8, 5140), (9, 5956))]
-    for ranks, rows, width_px, height_px in measured:
-        estimate = max(300, rows * PX_PER_ROW + PX_FIXED) / (ranks * PX_PER_RANK) * FIG_WIDTH_INCHES
-        assert estimate >= height_px / width_px * FIG_WIDTH_INCHES, (ranks, rows, estimate, height_px / width_px * FIG_WIDTH_INCHES)
+def _recipe_graph(name: str):
+    """The nodes, edges, plots of each plot's lineage and the groups of a shipped recipe, as the export builds them (`export_handlers`, the Data Lineage section)."""
+    from app.handlers.export_handlers import export_plot_entries, export_plot_groups
+    from blueprint_arch.data_analysis_recipe_navigator import build_plot_lineage, recipe_structure_of_file
+    from utils.config_loader import ConfigManager
+    path = str(ROOT / "testing" / "recipes" / f"{name}.yaml")
+    cfg, structure = ConfigManager(path), recipe_structure_of_file(path)
+    nodes, edges, per_plot = {}, set(), {}
+    for plot_id, _ in export_plot_entries(cfg.raw_config):
+        steps = build_plot_lineage(plot_id, path, structure)
+        if not steps:
+            continue
+        ids = []
+        for s in steps:
+            node_id = f"{s['schema_id']}__{s['type']}"
+            nodes.setdefault(node_id, {"id": node_id, "type": s["type"], "schema_id": s["schema_id"], "label": s["label"], "rel": s.get("rel", "")})
+            ids.append(node_id)
+        per_plot[plot_id] = ids
+        join = next((s for s in steps if s["type"] == "join"), None)
+        plot = next((s for s in steps if s["type"] == "plot_spec"), None)
+        gate = join or plot
+        gate_id = f"{gate['schema_id']}__{gate['type']}" if gate else None
+        i = 0
+        while i < len(steps):
+            s = steps[i]
+            sid = f"{s['schema_id']}__{s['type']}"
+            nxt = steps[i + 1] if i + 1 < len(steps) else None
+            if s["type"] == "data_source" and nxt and nxt["type"] == "wrangling" and nxt["schema_id"] == s["schema_id"]:
+                wid = f"{nxt['schema_id']}__{nxt['type']}"
+                edges.add((sid, wid))
+                if gate_id and wid != gate_id:
+                    edges.add((wid, gate_id))
+                i += 2
+                continue
+            if s["type"] == "data_source" and gate_id and sid != gate_id:
+                edges.add((sid, gate_id))
+            elif s["type"] == "join" and plot:
+                edges.add((sid, f"{plot['schema_id']}__{plot['type']}"))
+            i += 1
+    return nodes, edges, per_plot, [(g, [p for p, _ in plots]) for g, plots in export_plot_groups(cfg.raw_config)]
+
+
+def test_the_estimate_is_above_the_height_of_every_measured_diagram_and_not_far_above():
+    """Calibration of D-1117 (measured 2026-12-09 with the release's Quarto and Chromium, image pixels width x height of the picture; the height on the page is height / width x the width placed).
+
+    The demo recipe's groups are drawn from the real recipe `testing/recipes/1_test_data_ST22_dummy.yaml` and figshare_integration; the 3-rank stacks are the earlier tall kind (`_graph`)."""
+    from app.modules.lineage_diagrams import estimated_height_inches
+    # the real groups (MEASURED 2026-12-09, picture size in image pixels, the groups drawn whole): (recipe, group label start, width, height)
+    real = [("1_test_data_ST22_dummy", "Quality Control", 3136, 1610), ("1_test_data_ST22_dummy", "AMR Profiling", 3136, 963), ("1_test_data_ST22_dummy", "Plasmid", 3136, 908),
+            ("1_test_data_ST22_dummy", "Curiosity", 3136, 1108), ("1_test_data_ST22_dummy", "AMR and", 3136, 2165), ("1_test_data_ST22_dummy", "Cat", 3136, 878),
+            ("1_test_data_ST22_dummy", "QA canaries", 3076, 4148), ("figshare_integration", "AMR Phenotype", 3136, 905)]
+    graphs = {name: _recipe_graph(name) for name in {r[0] for r in real}}
+    for recipe, start, width_px, height_px in real:
+        nodes, edges, per_plot, groups = graphs[recipe]
+        label, ids = next((g, p) for g, p in groups if (g or "").replace("\U0001f4ca", "").replace("\U0001f48a", "").replace("\U0001f431", "").replace("\u2753", "").replace("\U0001f9ec", "").strip().startswith(start))
+        keep = {n for p in ids for n in per_plot[p]}
+        width = estimated_width_px(keep, edges, nodes, mermaid_label)
+        measured = height_px / width_px * fig_width_inches(width)
+        estimate = estimated_height_inches(keep, edges, nodes, mermaid_label)
+        assert measured <= estimate <= measured * 3.5, (recipe, start, estimate, measured)
+    stacks = [(rows, 1941, h) for rows, h in ((2, 685), (3, 1278), (4, 1985), (5, 2692), (6, 3508), (7, 4324), (8, 5140), (9, 5956))]
+    for rows, width_px, height_px in stacks:
+        nodes, edges, per_plot, _ = _graph({"G": rows})
+        keep = {n for p in per_plot for n in per_plot[p]}
+        estimate = estimated_height_inches(keep, edges, nodes, mermaid_label)
+        width = estimated_width_px(keep, edges, nodes, mermaid_label)
+        measured = height_px / width_px * fig_width_inches(width)
+        assert measured <= estimate <= measured * 3.5, (rows, estimate, measured)
+
+
+def test_a_node_taller_by_its_lines_of_text_makes_the_estimate_taller_and_a_join_grows_fastest():
+    from app.modules.lineage_diagrams import _node_height_px
+    short, long_ = {"type": "wrangling", "label": "a"}, {"type": "wrangling", "label": "a" * 80}
+    assert _node_height_px(long_, mermaid_label) > _node_height_px(short, mermaid_label)
+    assert _node_height_px({"type": "join", "label": "j" * 80}, mermaid_label) > 2 * _node_height_px(long_, mermaid_label)
 
 
 def test_a_group_without_a_lineage_and_a_recipe_without_groups_are_handled():

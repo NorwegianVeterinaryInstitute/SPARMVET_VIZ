@@ -30,12 +30,17 @@ FIG_WIDTH_INCHES = 6.5
 PLOTS_PER_DIAGRAM = 6      # PROVISIONAL (the builder's): the most plots one diagram holds; a group of 7 plots is two diagrams of 4 and 3 (the parts are made equal)
 
 # A diagram must also be low enough for the page (the text area of Word is 9 inches tall, of the PDF 9.4). Its height cannot be known before the browser draws it, so it is ESTIMATED from the
-# graph and the group is cut into more parts while the estimate is above MAX_HEIGHT_INCHES. PROVISIONAL numbers (the builder's), the ENVELOPE of 16 diagrams drawn with the release's own Quarto and
-# Chromium: 8 of the demo recipe (4 ranks wide, 2 to 8 rows) and 8 of a recipe where every plot has a file of its own and all share the metadata (3 ranks, 2 to 9 rows, the tallest kind). A diagram is
-# about 650 pixels wide for each rank and 700 pixels high for each row of its widest rank, less 250; the estimate is above every one of the 16 (the demo's diagrams come out up to two times too tall,
-# so a group of the demo is cut a little more than it needs). The smoke test checks the real size in the PDF and the Word file.
+# graph (the lines of text of each node, the tallest rank) and the group is cut into more parts while the estimate is above MAX_HEIGHT_INCHES. PROVISIONAL numbers (D-1117), CALIBRATED
+# 2026-12-09 on diagrams drawn with the release's own Quarto and Chromium: the 7 groups of the demo recipe and the 3-plot group of figshare_integration (the real size of each in the
+# test), 16 single-type stacks (the height of a node by type and lines of text) and the 8 diagrams of the earlier measurement. The estimate of a node and of a rank follows these; HEIGHT_SAFETY
+# lifts it above the measured height of every diagram (the largest ratio measured/estimated was 1.43, the demo's Quality Control group) so a diagram is cut only when it would be too tall, a
+# little early at most. The cut can still be wrong for a recipe with labels or shapes unlike these: the smoke test checks the real size in the PDF and the Word file (`current_limits.md`).
 MAX_HEIGHT_INCHES = 8.0
-PX_PER_RANK, PX_PER_ROW, PX_FIXED = 650, 700, -250
+NODE_HEIGHT_PX = {"data_source": (30, 265), "wrangling": (-31, 192), "plot_spec": (-31, 192)}      # (fixed, per line of text), image pixels
+JOIN_HEIGHT_PX = (603, 1988)      # the rhombus of a join with 1 and 2 lines of text; more lines add JOIN_HEIGHT_EXTRA_PX each
+JOIN_HEIGHT_EXTRA_PX = 1385
+HEIGHT_SAFETY = 1.5
+NODE_GAP_PX = 64      # the space between two nodes of a rank (Mermaid's nodeSpacing 18 at 3.56 image pixels per pixel of text)
 
 
 # Tighter than Mermaid's default (50 and 50), so that a diagram that is scaled to the width of a page keeps text that can be read. The font is FIXED (16 px, Mermaid's own default written out) so
@@ -107,9 +112,25 @@ def fig_width_inches(width_px: float) -> float:
     return round(max(MIN_FIG_WIDTH_INCHES, min(FIG_WIDTH_INCHES, width_px / PX_PER_INCH)), 1)
 
 
-def estimated_height_inches(keep: set, edges: Iterable[tuple[str, str]]) -> float:
-    """The estimated height, in inches, of the diagram of the nodes `keep` placed `FIG_WIDTH_INCHES` wide: the ranks (the longest path from a node with no parent) give its width, and the most
-    populated rank (the number of rows) its height."""
+def _node_lines(node: Mapping, label: Callable[[str], str]) -> int:
+    """The number of text lines of a node: the text wraps where the shape is as wide as its cap (SHAPE_CAP_PX less its padding)."""
+    kind = node["type"]
+    room = SHAPE_CAP_PX.get(kind, 1104) - SHAPE_PADDING_PX.get(kind, 287)
+    return max(1, -(-int(PX_PER_CHAR * len(_node_text(node, label))) // room))
+
+
+def _node_height_px(node: Mapping, label: Callable[[str], str]) -> float:
+    """The estimated height, in image pixels, of one node (see NODE_HEIGHT_PX): a rhombus (join) grows much faster than the other shapes with the lines of its text."""
+    kind, lines = node["type"], _node_lines(node, label)
+    if kind == "join":
+        return JOIN_HEIGHT_PX[min(lines, len(JOIN_HEIGHT_PX)) - 1] + max(0, lines - len(JOIN_HEIGHT_PX)) * JOIN_HEIGHT_EXTRA_PX
+    fixed, per_line = NODE_HEIGHT_PX.get(kind, NODE_HEIGHT_PX["wrangling"])
+    return fixed + per_line * lines
+
+
+def estimated_height_inches(keep: set, edges: Iterable[tuple[str, str]], nodes: Mapping[str, Mapping], label: Callable[[str], str]) -> float:
+    """The estimated height, in inches, of the diagram of the nodes `keep` as placed on the page (`fig_width_inches` wide): the tallest rank (its nodes one above the other, with the
+    gap between them) divided by the estimated natural width (`estimated_width_px`), times the width on the page."""
     parents: dict[str, list[str]] = {n: [] for n in keep}
     for source, target in edges:
         if source in keep and target in keep:
@@ -121,14 +142,14 @@ def estimated_height_inches(keep: set, edges: Iterable[tuple[str, str]]) -> floa
             depth[node] = 0 if (not parents[node] or node in path) else 1 + max(of(p, path | {node}) for p in parents[node])
         return depth[node]
 
-    ranks: dict[int, int] = {}
-    for node in keep:
-        ranks[of(node)] = ranks.get(of(node), 0) + 1
+    ranks: dict[int, float] = {}
+    for node_id in keep:
+        r = of(node_id)
+        ranks[r] = ranks.get(r, 0.0) + _node_height_px(nodes[node_id], label) + NODE_GAP_PX
     if not ranks:
         return 0.0
-    width = len(ranks) * PX_PER_RANK
-    height = max(300, max(ranks.values()) * PX_PER_ROW + PX_FIXED)
-    return height / width * FIG_WIDTH_INCHES
+    width = estimated_width_px(keep, edges, nodes, label)
+    return max(ranks.values()) / width * fig_width_inches(width) * HEIGHT_SAFETY
 
 
 def _parts(plot_ids: Sequence[str], count: int) -> list[list[str]]:
@@ -177,7 +198,7 @@ def diagrams_for(nodes: Mapping[str, Mapping], edges: Iterable[tuple[str, str]],
         name = " ".join((group_label or "all plots").split())      # an emoji dropped from the name leaves two spaces: one space only
         parts = _parts(drawn, -(-len(drawn) // size))          # the fewest parts of at most `size` plots
         while len(parts) < len(drawn):        # more, smaller parts while one of them would be taller than the page (a part of one plot is the last resort)
-            heights = [estimated_height_inches({n for p in part for n in per_plot[p]}, edge_list) for part in parts]
+            heights = [estimated_height_inches({n for p in part for n in per_plot[p]}, edge_list, nodes, label) for part in parts]
             if max(heights) <= MAX_HEIGHT_INCHES:
                 break
             parts = _parts(drawn, len(parts) + 1)

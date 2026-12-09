@@ -3,6 +3,7 @@
 `test_recipe_gate_handlers.py` tests the pure helpers; here the effect `_user_picks` (the notice when the selector moves to another recipe) and the output
 `recipe_gate_notes_ui` (the warnings under the selector) are run headless, with a fake bootloader and fake inputs.
 """
+from pathlib import Path
 from types import SimpleNamespace
 
 from shiny import reactive
@@ -81,3 +82,12 @@ def test_a_recipe_that_is_not_available_has_no_data_warning_and_is_listed_with_i
     g.run("_remember_choice")
     html = g.notes()
     assert "1 recipe(s) unavailable" in html and "[ST02] unknown action" in html and "Contact: lab@example.org" in html and "must not show" not in html
+
+
+def test_a_very_long_recipe_id_is_in_a_box_that_wraps_inside_the_side_panel():
+    """R5: a recipe id of 80 characters has no place to break and widened the box beyond the side panel; the box carries the class whose rule wraps anywhere."""
+    long_id = "a_very_long_recipe_identifier_" * 3
+    html = str(handlers.gate_notes({long_id: {"problems": ["[ST02] unknown action"], "contact": None}}, {}, None, {long_id: ["a table has no rows"]}))
+    assert html.count("spv-gate-box") >= 2 and long_id in html
+    css = (Path(__file__).resolve().parents[2] / "config" / "ui" / "theme.css").read_text(encoding="utf-8")
+    assert ".spv-gate-box { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }" in css

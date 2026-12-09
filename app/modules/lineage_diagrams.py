@@ -49,7 +49,12 @@ NODE_GAP_PX = 64      # the space between two nodes of a rank (Mermaid's nodeSpa
 # of the page (the Windows retest round 3, observation 2: a huge font on a one-plot diagram). The width on the page now follows the natural width (`fig_width_inches`), so the text of every diagram
 # has the same size on paper.
 FONT_SIZE_PX = 16
-INIT_LINE = ('%%{init: {"themeVariables": {"fontSize": "' + f"{FONT_SIZE_PX}px" + '"}, "flowchart": {"nodeSpacing": 18, "rankSpacing": 30, "padding": 6, "htmlLabels": true}}}%%')
+# diagramPadding: Mermaid computes the size of the picture from its measure of the text, which is a little too small for nodes whose text wraps, so the right edge of the widest boxes and the tip of
+# the last diamond were cut off (the diagram "QA canaries part 1" of the Windows retest of 2026-12-09, reproduced on Linux with the release's own Quarto and Chromium: the same cut; no font
+# problem). A margin of 32 px of text (Mermaid's default is 8) around the drawing keeps everything inside; PROVISIONAL (D-1117), measured on that diagram (24 was enough, 32 has room).
+DIAGRAM_PADDING_PX = 32
+INIT_LINE = ('%%{init: {"themeVariables": {"fontSize": "' + f"{FONT_SIZE_PX}px" + '"}, "flowchart": {"nodeSpacing": 18, "rankSpacing": 30, "padding": 6, "diagramPadding": ' + f"{DIAGRAM_PADDING_PX}" + ', "htmlLabels": true}}}%%')
+EXTRA_PADDING_IMAGE_PX = 171      # the margin above Mermaid's default (2 x (32 - 8) px of text, 3.56 image pixels per pixel of text), added to the estimated width and height
 
 # The natural width of a diagram, ESTIMATED from its labels (the browser draws it later): a node is as wide as its text, up to the width at which Mermaid wraps the text, plus its padding; a
 # diagram is as wide as its widest node in each rank, added up. PROVISIONAL numbers (the builder's): fitted to 12 single nodes drawn with the release's own Quarto and Chromium (a rectangle, a
@@ -105,7 +110,7 @@ def estimated_width_px(keep: set, edges: Iterable[tuple[str, str]], nodes: Mappi
         text = _node_text(nodes[node_id], label)
         width = min(PX_PER_CHAR * len(text) + SHAPE_PADDING_PX.get(kind, 287), SHAPE_CAP_PX.get(kind, 1104))
         widest[of(node_id)] = max(widest.get(of(node_id), 0.0), width)
-    return sum(widest.values())
+    return sum(widest.values()) + EXTRA_PADDING_IMAGE_PX
 
 
 def fig_width_inches(width_px: float) -> float:
@@ -150,7 +155,7 @@ def estimated_height_inches(keep: set, edges: Iterable[tuple[str, str]], nodes: 
     if not ranks:
         return 0.0
     width = estimated_width_px(keep, edges, nodes, label)
-    return max(ranks.values()) / width * fig_width_inches(width) * HEIGHT_SAFETY
+    return (max(ranks.values()) + EXTRA_PADDING_IMAGE_PX) / width * fig_width_inches(width) * HEIGHT_SAFETY
 
 
 def _parts(plot_ids: Sequence[str], count: int) -> list[list[str]]:

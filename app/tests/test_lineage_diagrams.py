@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import os
+import shutil
 import re
 import subprocess
 import sys
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.lineage_diagrams import (FIG_WIDTH_INCHES, FONT_SIZE_PX, INIT_LINE, MIN_FIG_WIDTH_INCHES, PLOTS_PER_DIAGRAM, cell_lines, diagrams_for, estimated_width_px,
+from app.modules.lineage_diagrams import (DIAGRAM_PADDING_PX, EXTRA_PADDING_IMAGE_PX, FIG_WIDTH_INCHES, FONT_SIZE_PX, INIT_LINE, MIN_FIG_WIDTH_INCHES, PLOTS_PER_DIAGRAM, cell_lines, diagrams_for, estimated_width_px,
                                           fig_width_inches)
 from app.modules.qmd_text import mermaid_label, yaml_string
 
@@ -330,6 +331,40 @@ def test_the_width_estimate_grows_with_the_label_and_with_the_number_of_ranks_an
     longer = {"a": {"type": "plot_spec", "label": "x" * 8}}
     wrapped = {"a": {"type": "plot_spec", "label": "x " * 100}}
     assert estimated_width_px({"a"}, [], one, mermaid_label) < estimated_width_px({"a"}, [], longer, mermaid_label) < estimated_width_px({"a"}, [], wrapped, mermaid_label)
-    assert estimated_width_px({"a"}, [], wrapped, mermaid_label) <= 1104, "a text wraps at a fixed width"
+    assert estimated_width_px({"a"}, [], wrapped, mermaid_label) <= 1104 + EXTRA_PADDING_IMAGE_PX, "a text wraps at a fixed width"
     chain = {"a": {"type": "data_source", "label": "x" * 8}, "b": {"type": "plot_spec", "label": "x" * 8}}
     assert estimated_width_px({"a", "b"}, [("a", "b")], chain, mermaid_label) > estimated_width_px({"a", "b"}, [], chain, mermaid_label), "two ranks are wider than one"
+
+
+def test_the_diagram_has_a_margin_larger_than_mermaids_default():
+    """Mermaid measures wrapped text too small, so with its default margin (8) the widest boxes and the last diamond were cut off in the PDF and Word picture (D-1117)."""
+    assert DIAGRAM_PADDING_PX > 8 and f'"diagramPadding": {DIAGRAM_PADDING_PX}' in INIT_LINE
+
+
+CANARY = """flowchart LR
+    a1[("Quast / source")] --> a2("Quast / wrangling") --> a3{"QA_L50_integer / join"} --> a4["QA L50 Integer / plot"]
+    b1[("ResFinder / source")] --> b2("ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)") --> b3{"QA_AMR_per_sample / join"} --> b4["QA AMR Genes Per Sample / plot"]
+    c1[("metadata_schema / source")] --> c2("metadata_schema / wrangling") --> b3
+    d1[("QA_year_types / source")] --> d2("QA_year_types / wrangling") --> d4["QA Year Label / plot"]
+    e1[("Summary_quality / source")] --> e2("Summary_quality / wrangling") --> e3{"QA_ST_with_NA / join"} --> e4["QA Sequence Type Missing / plot"]"""
+
+
+@pytest.mark.skipif(not os.environ.get("SPARMVET_CHROMIUM_ROOT") or shutil.which("quarto") is None, reason="needs Quarto and a browser folder: set SPARMVET_CHROMIUM_ROOT (a folder that holds chromium/)")
+@pytest.mark.parametrize("margin_ok", [True, False])
+def test_the_canary_diagram_is_not_cut_at_its_right_and_bottom_edge(tmp_path, margin_ok):
+    """The diagram 'QA canaries part 1' (Windows retest 2026-12-09) drawn by the real Quarto and the bundled browser into a Word file: the last column and the last rows of the picture are
+    white (nothing is cut off). With Mermaid's own margin (the False case) the picture IS cut, which proves the check can fail."""
+    import subprocess
+    import zipfile
+    from PIL import Image
+    init = INIT_LINE if margin_ok else INIT_LINE.replace(f'"diagramPadding": {DIAGRAM_PADDING_PX}, ', "")
+    (tmp_path / "d.qmd").write_text("---\ntitle: t\nformat: docx\n---\n\n```{mermaid}\n%%| fig-width: 6.5\n" + init + "\n" + CANARY + "\n```\n", encoding="utf-8")
+    env = {**os.environ, "QUARTO_CHROMIUM": str(Path(os.environ["SPARMVET_CHROMIUM_ROOT"]) / "chromium" / "run-chrome-headless-shell")}
+    subprocess.run(["quarto", "render", "d.qmd"], cwd=tmp_path, env=env, capture_output=True, timeout=300, check=True)
+    with zipfile.ZipFile(tmp_path / "d.docx") as bundle:
+        image = Image.open(io.BytesIO(bundle.read(next(n for n in bundle.namelist() if n.startswith("word/media/"))))).convert("L")
+    width, height = image.size
+    right = [image.getpixel((width - 1 - k, y)) for k in range(3) for y in range(height)]
+    bottom = [image.getpixel((x, height - 1 - k)) for k in range(3) for x in range(width)]
+    clean = min(right) > 250 and min(bottom) > 250
+    assert clean is margin_ok

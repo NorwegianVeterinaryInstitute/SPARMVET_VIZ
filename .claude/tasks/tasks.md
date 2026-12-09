@@ -251,6 +251,8 @@ Tasks that the rebuild leaves valid are kept; details that the rebuild would mak
   - [ ] D-1123 bundle one free font family with the release (credited in the third-party licences) and point the bundled headless browser at it; a test checks that a lineage diagram has text.
   - [ ] D-1124 a private stand-in for the system program `which`, used only by the app's Quarto (bare Fedora 43); nothing installed on the system.
   - [ ] D-1125 contact of the shipped demo recipes: "Eve (see the issue tracker of the project)", not a personal address.
+  - [ ] D-1126 room for the audit suffix in the name budget; shorten the demo's longest name
+  - [x] test_opening_browser fixture id too long after D-1120 (fixed 0ed1410a)
   - [ ] Diagram 'QA canaries part 1' is slightly cut (right edge, bottom).
   - [ ] A very long recipe id widens the refused-recipe box; the box must wrap.
   - [ ] The guide says that only recipes listed in sparmvet_settings.yaml are offered; correct the text.

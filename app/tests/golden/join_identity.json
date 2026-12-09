@@ -809,7 +809,7 @@
        "rC-53ed8caa9dd5beeaa264e8a0ebbc137a"
       ]
      },
-     "plasmid_prevalence_by_country": {
+     "plasmid_by_country": {
       "E": [
        "E-3ae0bba70281bf61a8ce9f09f5f2e61d"
       ],
@@ -1840,7 +1840,7 @@
       "rows": 126,
       "sha256": "735133f3c16c502dab2eefb8eface1e2a44d06d95ffc9514e65e84bdaf2acd71"
      },
-     "plasmid_prevalence_by_country": {
+     "plasmid_by_country": {
       "columns": [
        "country:String",
        "country_n:UInt32",

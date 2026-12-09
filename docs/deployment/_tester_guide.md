@@ -67,6 +67,48 @@ Everything the app keeps is inside the folder you unzipped, so you can see it an
 - `recipes` holds the data analysis recipes the app offers. The black window shows both full paths when the app starts. **Only the recipes named in the list `listed_data_analysis_recipes` of `sparmvet_settings.yaml` are offered** (file name without `.yaml`, one per line): a recipe file that you put in `recipes` is not offered until you add its name to that list and start the app again (a name that is not in the folder stops the app and says so).
 - Exports you download with the browser go where your browser puts downloads; a copy of each export is also written in `my_data/SPARMVET-VIZ_APP/exports`, and the app says where.
 
+**The folders of the zip, seen from outside** (listed from a real built zip, ways A and B; the folders of the Python, Quarto, LaTeX and browser parts are left out):
+
+<!-- tree:zip -->
+```
+sparmvet/
+  start.bat                      # start on Windows (start.sh on Linux)
+  sparmvet_settings.yaml         # the settings you may edit: folders, the list of offered recipes
+  README.txt                     # this guide
+  recipes/                       # YOUR recipes: the app offers the ones named in the settings
+    1_test_data_ST22_dummy.yaml
+    1_test_data_ST22_dummy.data.yaml
+    1_test_data_ST22_dummy/      # the files that recipe includes (same name as the recipe)
+    figshare_integration.yaml
+    figshare_integration.data.yaml
+    figshare_integration/
+    cgmlst_hamming.yaml
+  example_data/                  # the demo data; the .data.yaml file of a recipe says which files
+  my_data/                       # YOUR data (user_data): you may back it up
+    SPARMVET-VIZ_APP/            # made by the app at the first start
+      sessions/                  # one folder per session: its register, its audit saves, its own copies of its template and data
+      exports/                   # a copy of every export you made
+      logs/                      # console.log, id_logs/, audit_logs/
+      tables/                    # the stored tables (can be deleted: the app builds them again)
+      audit_tables/
+  assets/
+    gallery_data/                # the Gallery examples (belongs to the app)
+  app/                           # the app itself (do not edit)
+```
+
+- **You may write in** `recipes/`, `my_data/` and `sparmvet_settings.yaml`, and you should back up `my_data/` and your own recipes. **Do not edit by hand** `app/`, `assets/`, `example_data/` (the demo data), the Python, Quarto, LaTeX and browser folders, and the folders inside `my_data/SPARMVET-VIZ_APP/` (the app keeps them consistent; a session's own copies of its template and data are what makes it reproducible).
+- **The demo data** comes from `example_data/`: the recipe's file `<recipe>.data.yaml` lists the files of each of its tables. When you open the demo recipe the app asks once whether to use them; it copies them into your session, so the session keeps its own copy. The Gallery examples are in `assets/gallery_data/`; they are drawn from invented data and the app never changes them.
+- **Sessions** (`my_data/SPARMVET-VIZ_APP/sessions/`): a session keeps its own copy of its recipe and of its data files; an export is also copied to `exports/`; the logs are in `logs/` (the log of what the app prints, `console.log`; the id logs and the audit logs of each session).
+
+**To add a recipe we develop later** (the example: the shipped recipe `figshare_integration`):
+
+1. Copy into the `recipes` folder the recipe file `figshare_integration.yaml`, **the folder with the same name** that holds the files it includes (`figshare_integration/`), and, if it has one, its example-data file `figshare_integration.data.yaml` (it lists the data files of the recipe: put those files where the list says, or upload them in Data Import). A recipe without data (like `cgmlst_hamming.yaml`) has none: you upload its data in Data Import.
+2. Open `sparmvet_settings.yaml` and add its name (the file name without `.yaml`) to the list `listed_data_analysis_recipes`, one per line. A name that is not in the folder stops the app and says so.
+3. Keep the ids short: the recipe id (the file name), its table ids and its plot ids make the names of the files the app stores, and Windows refuses a path longer than 260 characters. A recipe whose longest stored name does not fit is refused, with the name and by how many characters; the limit and the reason are in `current_limits.md`, section "Length of names and folders (the Windows path limit)".
+4. Stop the app and start it again. Choose the recipe in the list on the left of HOME.
+
+If the recipe has a problem, it is not offered as usual: it appears beneath the list of recipes with the reason and the contact written in the recipe (a problem of its structure, an id too long), or it is offered and HOME says which data file is missing or refused (a problem of its data). Nothing is changed in your files.
+
 **To keep the files somewhere else** (on Windows with a deep folder, for example in OneDrive, this is the advice: write `user_data: "C:/Users/<your name>/sparmvet_data/"`, a short place), open `sparmvet_settings.yaml` (in the same folder) with a text editor such as Notepad, change the line `user_data:` to the full path of the folder you want (write the path with forward slashes and in quotes, for example `"D:/my SPARMVET files/"`; a space in the name is fine; `"~/sparmvet_files/"` means a folder in your home folder), save, and start the app again. The app creates that folder if it is not there yet, and says in the black window if it cannot write in it. Instead of editing the file you may set the environment variable `SPARMVET_USER_DATA` (and `SPARMVET_RECIPES_DIR` for the recipes) before you start the app: a variable wins over the file, and the black window says where each folder came from. Move the old `my_data` folder into the new place first if you want to keep your earlier work.
 
 The recipes need one more step, and only if you want them elsewhere: create the new recipes folder yourself, **copy everything that is in the old `recipes` folder into it** (the app refuses to start with an empty recipes folder), then change the line `data_analysis_recipes:` to its path. The file has examples.
@@ -87,7 +129,7 @@ Close the black window (or press Ctrl+C in it). The app stops. Start it again th
 - "Cannot write in ...": the folder is protected; choose another folder in `sparmvet_settings.yaml`.
 - A slow first start is normal (up to two minutes on Windows): the app builds everything it needs. The black window says "still starting" while it works.
 - "Path too long" while unpacking: unpack into a shorter folder (see way A, step 2).
-- "This folder is too deep for Windows" when you start the app: the window says where to move the folder (for example `C:\sparmvet`), or to set `user_data` in `sparmvet_settings.yaml` to a short folder such as `C:/Users/<your name>/sparmvet_data/`. Nothing is lost: move the folder `my_data` along.
+- "This folder is too deep for Windows" when you start the app: the window says where to move the folder (for example `C:\sparmvet`), or to set `user_data` in `sparmvet_settings.yaml` to a short folder such as `C:/Users/<your name>/sparmvet_data/`. Nothing is lost: move the folder `my_data` along. How deep a folder may be, and why, is in `current_limits.md`, section "Length of names and folders (the Windows path limit)".
 - The black window shows only the start text and errors. What the app does while it runs (a line for each table and plot, and the `[WARN]` notes about your data) is written to `my_data/SPARMVET-VIZ_APP/logs/console.log`; start with `--verbose-console` to see it in the window.
 - The recipes folder is empty or wrong: the window says so and what to do (copy your recipes from the old copy into the folder it names).
 - A PDF or Word report cannot be made on Linux: the zip brings the system libraries that its report browser needs; a Linux older than Ubuntu 22.04 (glibc 2.35) may still lack some, and the window names them.

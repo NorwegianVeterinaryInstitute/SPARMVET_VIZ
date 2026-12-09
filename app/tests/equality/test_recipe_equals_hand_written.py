@@ -29,7 +29,7 @@ def test_emptied_table_is_really_empty():
         assert table.height == 42 and set(table["status"].to_list()) == {"no hit"}
         assert table["plasmid_name"].null_count() == 42 and table["identity"].null_count() == 42  # no hit is left
     assert hand("ResFinder").height > 0 and hand("ResFinder_with_metadata").height > 0
-    plot = scenarios.hand_plot_table("emptied", "plasmid_prevalence_by_country")
+    plot = scenarios.hand_plot_table("emptied", "plasmid_by_country")
     assert set(plot["plasmid_name"]) == {"no plasmid hit"} and plot["n_samples"].sum() == 42  # every sample is in the one bar of its country
 
 

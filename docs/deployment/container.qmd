@@ -178,7 +178,27 @@ apptainer run --cleanenv --containall --bind "$PWD/my_data:/data/user" --bind "$
 
 **Galaxy and a reverse proxy.** On Galaxy the app is an interactive tool that Galaxy serves on **its own sub-address** (Galaxy's default; D-1099), so the app is at the root of its address and needs no path prefix: set `SPARMVET_PORT` to the port the tool names, keep the address `0.0.0.0`, and point `SPARMVET_USER_DATA` at the folder of the job that Galaxy collects from. **Running the app under a path of a server (`https://host/sparmvet/`) is not supported yet**: the bundled documentation link is relative and so works there, but the app's other files are still addressed from the root. The app also links the [documentation online](https://evezeyl.github.io/SPARMVET_VIZ/) next to the copy inside the image.
 
-# 8. Everything the app writes
+# 8. Where the folders are, and how to add a recipe
+
+The box has four folders. Only the ones you mount are yours; the rest is the app and is lost with the box:
+
+<!-- tree:container -->
+```
+/sparmvet/
+  app/                           # the app, the demo data (example_data/) and the Gallery (assets/gallery_data/): never mount, never edit
+  my_data/                       # mount it: sessions, uploads, logs, exports
+    SPARMVET-VIZ_APP/
+      sessions/                  # each session with its own copies of its template and data
+      exports/                   # a copy of every export
+      logs/                      # console.log, id_logs/, audit_logs/
+      tables/
+  recipes/                       # mount it: your recipes; the demo recipes are put there when it is empty
+  settings/                      # optional: sparmvet_settings.yaml (or SPARMVET_DEPLOYMENT)
+```
+
+**To add a recipe** put into the mounted `recipes` folder the recipe file, the folder of the same name that holds its included files and its example-data file `<id>.data.yaml` (if it has one; the data files it lists must be inside `/sparmvet/app`, or be uploaded in Data Import), add its name to `listed_data_analysis_recipes` in your settings file, keep its ids short (see "Length of names and folders" in `current_limits.md`), and start the box again. A recipe with a problem is shown beneath the list of recipes with its reason. On a server, a cluster or Galaxy the folders may be set by variables instead of mounts (`SPARMVET_USER_DATA`, `SPARMVET_RECIPES_DIR`, ...; which one wins and which can be locked: [environment variables](../reference/environment_variables.qmd), "Folders, address and port"), and with Apptainer you bind the same two folders (section 6).
+
+# 9. Everything the app writes
 
 So that you know what to keep, back up or remove. Nothing else is written, and nothing is written inside the image:
 
@@ -195,7 +215,7 @@ So that you know what to keep, back up or remove. Nothing else is written, and n
 
 The report of an export is rendered by the Quarto in the image: HTML (the default), PDF and Word. The image holds LaTeX (TinyTeX) for the PDF and a headless browser (Google's chrome-headless-shell, Chromium inside) that Quarto uses to draw the **Data Lineage diagram** in the PDF and Word reports; they work with no internet, with a read-only image and under any user id. The browser needs system libraries and a font; the image installs them from Debian when it is built (the Dockerfile), nothing is installed when the container runs. Quarto starts the browser with `--no-sandbox` (a container user cannot use Chromium's own sandbox; the browser only draws a diagram from text the app wrote, and the container is the sandbox). If the container is given a very small `/dev/shm`, the browser can crash on a large diagram; give it `--shm-size=256m` (Podman and Docker). The browser is never started by anything but Quarto, and a Chrome or Edge on the computer that runs the container is never used. An export you download with the browser goes where your browser puts downloads, and a copy of it is written in `SPARMVET-VIZ_APP/exports` of the user data folder (section 7). The start of the app also writes a small test file in `my_data` and removes it at once, to check that it may write there. The app writes no log of its own outside this: what it says while it runs is in the window (with `podman run -d` or `docker run -d`, read it with `podman logs sparmvet`).
 
-# 9. Your own settings, the examples, stopping and updating
+# 10. Your own settings, the examples, stopping and updating
 
 **Your own settings.** The settings built into the image are the demo configuration. To change them (other folders, other recipes, another look), write a settings file and give it to the box: in each command above add one more folder part, `-v "$PWD/sparmvet_settings.yaml:/sparmvet/settings/sparmvet_settings.yaml:ro"` (Podman on Fedora or RHEL: `:ro,Z`; Apptainer: `--bind "$PWD/sparmvet_settings.yaml:/sparmvet/settings/sparmvet_settings.yaml:ro"`). The file in the zip is a model; inside a container the folders are `/sparmvet/my_data` and `/sparmvet/recipes` (or the ones the variables of section 7 name), and every other folder the settings name must be bound too. A variable of section 7 wins over the settings file. The examples (a green look, adding your own recipe, the cgMLST recipe that needs two files of yours) are explained in "Playing with the examples" of [Try SPARMVET-VIZ on your own computer](portable_release.qmd); in a container they are inside the image, in `/sparmvet/app/examples`.
 
@@ -207,6 +227,6 @@ The report of an export is rendered by the Quarto in the image: HTML (the defaul
 
 **If it says it cannot write in a folder**, the box works as another user than the owner of the folder: use the user part of the command of your system (above) and, on Fedora or RHEL, the `:Z` part.
 
-# 10. Licences
+# 11. Licences
 
 The software is under the Apache License 2.0 (`/sparmvet/app/LICENSE`, copyright 2026 Norwegian Veterinary Institute in `/sparmvet/app/NOTICE`). The programs and libraries inside the image keep their own licences: the Python packages, Quarto and the programs it runs, and the vendored JavaScript are described in `/sparmvet/app/THIRD_PARTY_LICENSES/README.md` (the same text is in the zip files); the Debian base has the copyright and licence of each package in `/usr/share/doc/<package>/copyright`, and its Python licence is `/usr/local/lib/python3.14/LICENSE.txt`. Where the example data comes from and its licence: `/sparmvet/app/DATA_SOURCES.md`. Read them in the running image with `podman run --rm --entrypoint cat IMAGE /sparmvet/app/THIRD_PARTY_LICENSES/README.md`.

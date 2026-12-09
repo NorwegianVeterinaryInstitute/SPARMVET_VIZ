@@ -378,7 +378,7 @@ analysis_groups:
     ui_label: "Plasmid Dynamics"
     description: "In how many samples each plasmid type is found, by country."
     plots:
-      plasmid_prevalence_by_country: !include 1_test_data_ST22_dummy/plots/plasmid_counts_by_country.yaml
+      plasmid_by_country: !include 1_test_data_ST22_dummy/plots/plasmid_counts_by_country.yaml
 
   Curiosity:
     ui_label: "❓ Curiosity plots"

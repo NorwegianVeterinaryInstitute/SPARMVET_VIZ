@@ -17,6 +17,7 @@ import pytest
 from app.modules import name_budget
 from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
 from app.tests.test_every_recipe_follows_the_spec import recipe_folders
+from app.modules.audit_places import AUDIT_RECIPE_SUFFIX, audit_recipe_id
 from utils import path_length
 from utils.recipe_loader import load_recipe
 
@@ -46,7 +47,7 @@ def test_a_recipe_with_a_very_long_id_is_refused_naming_the_stored_name_and_the_
     assert len(problems) == 1
     text = problems[0].text()
     raw, _ = load_recipe(recipe)
-    path = name_budget.longest_paths(raw, stem)[0]
+    path = name_budget.longest_paths(raw, stem + AUDIT_RECIPE_SUFFIX)[0]
     over = len(path[1]) - BUDGET
     assert over > 0 and f"{over} more than the {BUDGET}" in text and path[0] in text and "Shorten the recipe id" in text and f"at least {over}" in text
 
@@ -59,14 +60,38 @@ def test_a_long_id_is_refused_on_every_system_not_only_on_windows(tmp_path, monk
     assert len([p for p in validate_data_analysis_recipe(_long_copy(tmp_path / "x", long_stem), home_gate=True) if p.location == "names"]) == 1
 
 
-def test_the_limit_is_exact_a_path_at_the_budget_passes_and_one_character_more_is_refused(on_windows):
+def test_the_limit_is_exact_a_path_at_the_budget_with_the_audit_suffix_passes_and_one_character_more_is_refused(on_windows):
+    """D-1126: the recipe is measured with the suffix of its audit recipe, so its own longest name may be `AUDIT_RECIPE_SUFFIX` characters shorter than the budget."""
     raw = {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {}}
     base = len(name_budget.longest_paths(raw, "r")[0][1])
-    ok = "r" + "x" * (BUDGET - base)
+    ok = "r" + "x" * (BUDGET - len(AUDIT_RECIPE_SUFFIX) - base)
     too_long = ok + "x"
-    assert max(len(p) for _, p in name_budget.longest_paths(raw, ok)) == BUDGET and name_budget.name_problem(raw, ok) is None
+    assert max(len(p) for _, p in name_budget.longest_paths(raw, ok + AUDIT_RECIPE_SUFFIX)) == BUDGET and name_budget.name_problem(raw, ok) is None
     problem = name_budget.name_problem(raw, too_long)
-    assert problem is not None and "1 more than" in problem[0]
+    assert problem is not None and "1 more than" in problem[0] and f"'{too_long}_audit'" in problem[0] and "current_limits.md" in problem[1]
+    audit_raw = {**raw, "info": {"audit_of": ok}}
+    assert name_budget.name_problem(audit_raw, too_long) is None, "an audit recipe is measured as it is: no second suffix"
+
+
+def _audit_copy(original: Path, stem: str) -> Path:
+    """What the export writes: the same recipe under `<id>_audit` with `info.audit_of` (audit_places.audit_recipe_of); the text is edited, the fragments are shared."""
+    text = original.read_text(encoding="utf-8").replace(f"id: {stem}", f"id: {audit_recipe_id(stem)}", 1).replace("info:\n", f"info:\n  audit_of: {stem}\n", 1)
+    target = original.parent / f"{audit_recipe_id(stem)}.yaml"
+    target.write_text(text, encoding="utf-8")
+    return target
+
+
+@pytest.mark.parametrize("longest, refused", [(114, False), (115, True)])
+def test_an_original_at_114_is_accepted_and_at_115_refused_and_its_audit_copy_opens_only_when_the_original_did(tmp_path, longest, refused):
+    raw0, _ = load_recipe(_long_copy(tmp_path / "probe", "p"))
+    base = len(name_budget.longest_paths(raw0, "p")[0][1]) - 1            # the longest path of a recipe with a 1-character id
+    stem = "p" * (longest - base)
+    recipe = _long_copy(tmp_path / "real", stem)
+    raw, _ = load_recipe(recipe)
+    assert len(name_budget.longest_paths(raw, stem)[0][1]) == longest
+    names = lambda path: [p for p in validate_data_analysis_recipe(path, home_gate=True) if p.location == "names"]
+    assert bool(names(recipe)) is refused
+    assert bool(names(_audit_copy(recipe, stem))) is refused, "the audit copy is judged as it is: it fits exactly when the original fits"
 
 
 def test_an_id_the_stored_name_rule_refuses_is_not_judged_here(on_windows):

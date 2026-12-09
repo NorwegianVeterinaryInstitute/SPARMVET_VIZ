@@ -19,6 +19,7 @@ import socket
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import tomllib
 import urllib.request
@@ -380,13 +381,54 @@ def is_complete(root: Path) -> bool:
     return quarto_program(root) is not None and (root / FOLDER / "ARCHIVE.txt").is_file()
 
 
+WHICH_TEXT = """#!/bin/sh
+# A stand-in for the system program `which` (D-1124): Quarto starts `which` to find programs, and a bare Linux (Fedora 43 minimal, a slim container) has none. It is in a private folder that is
+# LAST on the PATH of the app, so a real `which` always wins; it prints the full path of each name given and exits 1 when one is not found. Nothing is installed on the system.
+status=0
+for name in "$@"; do
+  case "$name" in -*) continue ;; esac
+  found=$(command -v -- "$name" 2>/dev/null)
+  case "$found" in
+    /*) printf '%s\\n' "$found" ;;
+    *) status=1 ;;
+  esac
+done
+exit $status
+"""
+WHICH_FOLDER = "sparmvet-tools"
+
+
+def which_stand_in_folder(env: Optional[dict] = None) -> Optional[Path]:
+    """Linux and macOS: the private folder that holds the stand-in `which`, made when the computer has no `which` on the PATH of `env` (D-1124); None when the computer has one or on Windows."""
+    if os.name == "nt":
+        return None
+    env = os.environ if env is None else env
+    if shutil.which("which", path=env.get("PATH", "")):
+        return None
+    user = env.get("USER") or (str(os.getuid()) if hasattr(os, "getuid") else "user")
+    folder = Path(tempfile.gettempdir()) / f"{WHICH_FOLDER}-{user}"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        program = folder / "which"
+        if not program.is_file() or program.read_text(encoding="utf-8") != WHICH_TEXT:
+            program.write_text(WHICH_TEXT, encoding="utf-8", newline="\n")
+        program.chmod(0o755)
+    except OSError:
+        return None
+    return folder
+
+
 def put_on_path(root: Path, env: Optional[dict] = None) -> Optional[Path]:
-    """Put `root/quarto/bin` first on the PATH of `env` (default: this process), so that the app runs this Quarto. Returns the program, or None when it is not there."""
+    """Put `root/quarto/bin` first on the PATH of `env` (default: this process), so that the app runs this Quarto. Returns the program, or None when it is not there.
+    When the computer has no `which`, the private stand-in folder is put LAST on the PATH (D-1124)."""
     env = os.environ if env is None else env
     program = quarto_program(root)
     if program is None:
         return None
     env["PATH"] = str(program.parent) + os.pathsep + env.get("PATH", "")
+    stand_in = which_stand_in_folder(env)
+    if stand_in is not None:
+        env["PATH"] = env["PATH"] + os.pathsep + str(stand_in)
     return program
 
 

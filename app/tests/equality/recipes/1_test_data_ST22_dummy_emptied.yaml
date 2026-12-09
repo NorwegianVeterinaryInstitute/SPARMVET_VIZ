@@ -7,7 +7,7 @@ data_engine: python-polars
 plot_engine: python-plotnine
 info:
   ui_label: STAGED copy of 1_test_data_ST22_dummy for the equality check (emptied)
-  contact: Eve (evezeyl@gmail.com) — contact in case of problems
+  contact: Eve (see the issue tracker of the project)
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.

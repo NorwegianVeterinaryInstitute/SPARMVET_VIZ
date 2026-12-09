@@ -322,7 +322,7 @@ def test_the_figshare_recipe_shows_the_data_credit_in_the_info_panel():
     from app.modules.info_view import info_view_ui
     from utils.config_loader import ConfigManager
     info = ConfigManager(str(ROOT / "testing" / "recipes" / "figshare_integration.yaml")).raw_config["info"]
-    assert "evezeyl" in info["contact"], "the recipe keeps its own contact"
+    assert info["contact"] == "Eve (see the issue tracker of the project)", "the recipe keeps its own contact, with no personal address (D-1125)"
     credit = info["data_credit"]
     for key in ("authors", "source", "licence", "changes", "related_article"):
         assert credit[key], key

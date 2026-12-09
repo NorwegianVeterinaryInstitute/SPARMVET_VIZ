@@ -1,6 +1,6 @@
 """A staged recipe in the tracked recipe folder (Blueprint tests) is told apart by its owner and never survives its run.
 
-The name is `zz_gate_gap_stage_p<pid>_<hex>`: two files or workers never share one, a run removes the leftovers of runs
+The name is `zz_gg_p<pid>_<hex>`: two files or workers never share one, a run removes the leftovers of runs
 whose process is gone and never touches those of a live process, and `conftest.py` fails the session of a process that
 leaves one behind.
 """
@@ -92,3 +92,13 @@ def test_the_staging_tests_write_nothing_into_the_shipped_recipe_folder(_stage_i
         assert list(g.STAGE_DIR.glob(f"{g.STAGE_PREFIX}_p{os.getpid()}_*"))
     finally:
         g.unstage()
+
+
+def test_the_staged_recipe_id_fits_the_path_budget_even_with_the_longest_pid():
+    """D-1117, D-1120: the gate refuses a recipe whose stored names pass the budget on every system; a staged id that is too long makes HOME drop the recipe and every browser test that stages it time out."""
+    from app.modules.name_budget import name_problem
+
+    raw = g.shipped_recipe_raw(g.SOURCE)
+    longest_id = f"{g.STAGE_PREFIX}_p{4194304}_{'f' * 8}"            # the highest pid of a 64-bit Linux (pid_max 4194304)
+    assert name_problem(raw, longest_id) is None, name_problem(raw, longest_id)
+    assert name_problem(raw, longest_id + "xxxxxxxx") is not None      # the check can fail: 8 more characters pass the budget

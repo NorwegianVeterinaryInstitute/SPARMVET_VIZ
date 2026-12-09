@@ -33,11 +33,18 @@ QUARTO_VARIABLE = "QUARTO_CHROMIUM"          # the variable Quarto reads before 
 LICENCE_FILE = "LICENSE.headless_shell"      # the licences of Chromium and of the libraries inside it, in the archive
 LIBS_FOLDER = "lib"                          # inside chromium/: the system libraries a bare Linux lacks (D-1112); only the wrapper below puts them on the library path, only for the browser
 LIBS_LICENCES_FOLDER = "lib-licences"        # inside chromium/: the copyright text of every package of those libraries
+FONTS_FOLDER = "fonts"                       # inside chromium/: the free font family the diagrams are written in (D-1123), and the private fontconfig file that points the browser at it
+FONTS_CONF = "fonts.conf"                    # inside chromium/: the private fontconfig file (FONTCONFIG_FILE of the browser only)
 WRAPPER = "run-chrome-headless-shell"        # inside chromium/: the program Quarto is told to start on Linux; it starts the real browser, with the bundled libraries when the computer lacks some
 WRAPPER_TEXT = """#!/bin/sh
 # Starts the headless browser of this release (D-1112). The libraries in ./lib are the ones a bare Linux lacks (libnss3, libX11 and others, see ARCHIVE.txt): they are put on the library path of
 # THIS program only, and only when the computer lacks a library the browser needs; a computer that has them uses its own. Nothing else of the system is changed.
 here=$(dirname "$(readlink -f "$0")")
+if [ -f "$here/fonts.conf" ]; then
+  # The diagrams of the PDF and Word reports need a font and a bare Linux has none (D-1123): the browser reads this private fontconfig file, which adds the bundled DejaVu fonts to what the computer has.
+  FONTCONFIG_FILE="$here/fonts.conf"
+  export FONTCONFIG_FILE
+fi
 if [ -d "$here/lib" ]; then
   if ! command -v ldd >/dev/null 2>&1 || ldd "$here/chrome-headless-shell" 2>/dev/null | grep -q "not found"; then
     LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -211,10 +218,66 @@ def install_libs(root: Path, libs: dict, cache: Path, download: Callable[[str, P
             if copyright_member is None:
                 raise ChromiumError(f"The library package {package['name']} holds no copyright file: its licence cannot be shipped, so it is not shipped.")
             (folder / LIBS_LICENCES_FOLDER / f"{package['name']}.copyright").write_bytes(tar.extractfile(copyright_member).read())
-    wrapper = folder / WRAPPER
+    write_wrapper(root)
+    return list(rows)
+
+
+def write_wrapper(root: Path) -> Path:
+    """The program Quarto is told to start on Linux (libraries and fonts, see WRAPPER_TEXT)."""
+    wrapper = root / FOLDER / WRAPPER
     wrapper.write_text(WRAPPER_TEXT, encoding="utf-8", newline="\n")
     wrapper.chmod(0o755)
-    return list(rows)
+    return wrapper
+
+
+FONTS_CONF_TEXT = """<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<!-- Private fontconfig file of the headless browser of this release (D-1123). Only the browser reads it (the wrapper sets FONTCONFIG_FILE for it); the system is never changed.
+     It adds the bundled DejaVu fonts (./fonts) to the fonts of the computer, and makes the generic family "sans-serif" resolve to DejaVu Sans, so the diagrams look the same everywhere. -->
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <dir prefix="relative">fonts</dir>
+  <cachedir prefix="xdg">fontconfig</cachedir>
+  <alias><family>sans-serif</family><prefer><family>DejaVu Sans</family></prefer></alias>
+</fontconfig>
+"""
+
+
+def fonts_pin(pin: dict, platform: str) -> Optional[dict]:
+    """The `[fonts]` part of the pin for `platform`: the free font family to bundle (Linux only), or None."""
+    return pin.get("fonts") if platform == "linux" and pin.get("fonts") else None
+
+
+def _verify_fonts(archive: Path, fonts: dict) -> None:
+    actual = quarto_install.sha256_of(archive)
+    if actual != fonts["sha256"].lower():
+        archive.unlink(missing_ok=True)
+        raise ChromiumError(f"The downloaded font archive {archive.name} does not match the SHA-256 pinned in {PIN_NAME} (expected {fonts['sha256']}, got {actual}). "
+                            "The file was removed and nothing was installed.")
+
+
+def install_fonts(root: Path, fonts: dict, cache: Path, download: Callable[[str, Path], None] = quarto_install._http_get_to) -> List[str]:
+    """Download (checked against the SHA-256 of the pin), and put the pinned font files UNMODIFIED, with the licence text and the copyright lines of the archive, into `root/chromium/fonts`;
+    write the private fontconfig file and the wrapper that points the browser at it. Returns the names of the font files."""
+    folder = root / FOLDER
+    target = folder / FONTS_FOLDER
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    cache.mkdir(parents=True, exist_ok=True)
+    archive = cache / fonts["file"]
+    quarto_install.fetch_verified(quarto_install.sources_of(fonts["url"], fonts.get("mirror")), archive, lambda path: _verify_fonts(path, fonts), ChromiumError,
+                                  "The font of the diagrams", download, PIN_NAME)
+    top = fonts["top"]
+    with tarfile.open(archive, "r:*") as tar:
+        members = {m.name: m for m in tar.getmembers() if m.isfile()}
+        for name in list(fonts["files"]) + list(fonts["notices"]):
+            member = members.get(f"{top}/{name}")
+            if member is None:
+                raise ChromiumError(f"The font archive {archive.name} holds no {top}/{name}; nothing was installed.")
+            (target / Path(name).name).write_bytes(tar.extractfile(member).read())
+    (folder / FONTS_CONF).write_text(FONTS_CONF_TEXT, encoding="utf-8", newline="\n")
+    write_wrapper(root)
+    return [Path(name).name for name in fonts["files"]]
 
 
 def launcher(root: Path, folder: str = FOLDER) -> Optional[Path]:
@@ -236,6 +299,7 @@ def write_record(root: Path, pin: dict, platform: str) -> Path:
         f"licences: {LICENCE_FILE} in this folder (Chromium is BSD-3-Clause; the file lists the licences of the more than 100 libraries inside it) and THIRD_PARTY_LICENSES/chromium/ of the release.",
         "source: " + pin["source"].format(version=pin["version"]) + " (the Chromium source tag of this version; the program is Google's unmodified build)",
         *libs_lines(root, pin, platform),
+        *fonts_lines(root, pin, platform),
         ""]), encoding="utf-8")
     return record
 
@@ -250,6 +314,15 @@ def libs_lines(root: Path, pin: dict, platform: str) -> List[str]:
     for package in libs["package"]:
         lines.append(f"  {package['name']} {package['version']} sha256 {package['sha256']} ({', '.join(package['take'])}) from {libs['base'].rstrip('/')}/{package['file']}")
     return lines
+
+
+def fonts_lines(root: Path, pin: dict, platform: str) -> List[str]:
+    """The lines of ARCHIVE.txt about the bundled font (none when none was bundled)."""
+    fonts = fonts_pin(pin, platform)
+    if not fonts or not (root / FOLDER / FONTS_FOLDER).is_dir():
+        return []
+    return [f"font (D-1123): {fonts['name']} {fonts['version']}, the unmodified files {', '.join(Path(n).name for n in fonts['files'])} of {fonts['url']} (sha256 of the archive {fonts['sha256']}), in fonts/ with its licence text (LICENSE) "
+            f"and copyright lines (AUTHORS); the browser reads them through the private fontconfig file fonts.conf (FONTCONFIG_FILE of the browser only). Licence: {fonts['licence']}, see THIRD_PARTY_LICENSES/chromium/fonts/."]
 
 
 def describe(pin: dict, platform: str) -> str:
@@ -269,6 +342,9 @@ def install(root: Path, platform: Optional[str] = None, cache: Optional[Path] = 
     libs = libs_pin(pin, platform)
     if libs:
         install_libs(root, libs, cache, download)
+    fonts = fonts_pin(pin, platform)
+    if fonts:
+        install_fonts(root, fonts, cache, download)
     write_record(root, pin, platform)
     if cache == root / f"_{FOLDER}_download":
         shutil.rmtree(cache, ignore_errors=True)

@@ -761,19 +761,77 @@ for ($i = 0; $i -lt 240 -and -not $ok; $i++) {{ try {{ (Invoke-WebRequest -UseBa
 $lines = Get-Content C:\Users\tester\window_out.txt -ErrorAction SilentlyContinue
 "LINES=" + @($lines).Count
 "NOISE=" + @($lines | Where-Object {{ $_ -match 'DEBUG:|\[Orchestrator\]|Applied layer|Initializing Server|Rendering sidebar' }}).Count
+"WARNWIN=" + @($lines | Where-Object {{ $_ -match '\[WARN' }}).Count
 "--- first 30 lines of the window ---"
 $lines | Select-Object -First 30
 "--- last 8 lines ---"
 $lines | Select-Object -Last 8
 $log = Get-ChildItem '{folder}\my_data\SPARMVET-VIZ_APP\logs\console.log' -ErrorAction SilentlyContinue
 "CONSOLE_LOG=" + $(if ($log) {{ $log.Length }} else {{ 'missing' }})
+"CONSOLE_LOG_WARN=" + $(if ($log) {{ @(Get-Content $log.FullName | Where-Object {{ $_ -match '\[WARN' }}).Count }} else {{ 0 }})
 "CONSOLE_LOG_NOISE=" + $(if ($log) {{ @(Get-Content $log.FullName | Where-Object {{ $_ -match 'DEBUG:|\[Orchestrator\]|Applied layer' }}).Count }} else {{ 0 }})
 """, 120)
         values = dict(re.findall(r"^([A-Z_]+)=(.*)$", out, re.M))
         self.info("quiet: the window text", out[:2500])
         self.add("quiet: the window shows no progress lines (DEBUG, [Orchestrator], Applied layer)", values.get("NOISE", "x") == "0" and int(values.get("LINES", "0") or 0) > 0, f"{values.get('LINES')} lines, {values.get('NOISE')} progress lines")
+        self.add("quiet (R4): the window shows no [WARN] lines (they go to the log file only)", values.get("WARNWIN", "x") == "0", f"{values.get('WARNWIN')} [WARN] lines in the window, {values.get('CONSOLE_LOG_WARN')} in console.log")
         self.add("quiet: the progress lines are in my_data\\...\\logs\\console.log", values.get("CONSOLE_LOG", "missing") not in ("missing", "0") and int(values.get("CONSOLE_LOG_NOISE", "0") or 0) > 0, f"console.log {values.get('CONSOLE_LOG')} bytes, {values.get('CONSOLE_LOG_NOISE')} progress lines")
         self.stop_app()
+
+    def scenario_namebudget(self) -> None:
+        """R4: a recipe whose names are over the path budget (D-1117, D-1120) is put in the recipes folder; the app must refuse THAT recipe with the plain sentence and the demo recipe must still open."""
+        folder = self.app(APP_FOLDER)
+        self.stop_app()
+        stem = "a_recipe_id_that_goes_on_" + "and_on_" * 12 + "forever"
+        self.box.run("long_recipe", rf"""$d = '{folder}\recipes'
+(Get-Content "$d\1_test_data_ST22_dummy.yaml" -Raw -Encoding UTF8) -replace 'id: 1_test_data_ST22_dummy', 'id: {stem}' | Set-Content "$d\{stem}.yaml" -Encoding UTF8
+Copy-Item "$d\1_test_data_ST22_dummy.data.yaml" "$d\{stem}.data.yaml"
+Select-String -Path "$d\{stem}.yaml" -Pattern '^id:' | Out-String""", 60)
+        self.box.run("list_long_recipe", rf"""$f = '{folder}\sparmvet_settings.yaml'
+Copy-Item $f "$f.r4bak" -Force
+$t = Get-Content $f -Raw -Encoding UTF8
+$t = $t -replace '(listed_data_analysis_recipes:\r?\n)', "`$1  - {stem}`n"
+Set-Content $f $t -Encoding UTF8
+Select-String -Path $f -Pattern 'a_recipe_id' | Out-String""", 60)
+        r = self.start_app(folder, label="namebudget_start", wait=600)
+        self.add("namebudget: the app starts with a too-long recipe in its folder", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
+        self.edge()
+        from playwright.sync_api import sync_playwright
+        text, options = "", []
+        with sync_playwright() as p:
+            browser = p.chromium.connect_over_cdp(CDP)
+            page = browser.contexts[0].new_page()
+            try:
+                page.set_viewport_size({"width": 1500, "height": 1000})
+                page.goto(GUEST_APP)
+                page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
+                page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
+                time.sleep(3)
+                text = page.locator("body").inner_text()
+                options = page.locator("#data_analysis_recipe_id option").all_inner_texts()
+                self.out.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(self.out / "namebudget_refused.png"))
+            finally:
+                page.close()
+        self.info("namebudget: recipe options in the list", " | ".join(options))
+        lines = [l for l in text.splitlines() if "shorten" in l.lower() or "too long" in l.lower() or "more than the" in l.lower() or stem[:25] in l]
+        self.info("namebudget: the sentence on the page", " // ".join(lines)[:1500])
+        self.add("namebudget: the too-long recipe is refused in plain words (name, excess, how to fix)", any("Shorten the recipe id" in l or "more than the" in l for l in lines), " // ".join(lines)[:400])
+        self.add("namebudget: the too-long recipe is not in the list", not any(stem in o for o in options), f"{len(options)} options")
+        self.add("namebudget: the demo recipe still opens", self.demo_continue_probe() == "ok")
+        self.stop_app()
+        self.box.run("long_recipe_clean", rf"Remove-Item '{folder}\recipes\{stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r4bak' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
+
+    def scenario_dltime(self) -> None:
+        """R4: the time of every download of the uv way on Windows, with the real download code (curl.exe first, D-1119); the second source (our GitHub release, not published yet) must answer 404 at once."""
+        folder = self.app(APP_FOLDER)
+        (self.args.work / "shared" / "dltime.py").write_text(Path(__file__).with_name("download_times.py").read_text(encoding="utf-8"), encoding="utf-8")
+        text = self.box.run("dltime", rf"Set-Location '{folder}'; & '.\python\python.exe' Z:\dltime.py 2>&1 | Out-String", 1500)
+        self.info("dltime: every download with the real code (Windows)", text[:6000])
+        bad = [l for l in text.splitlines() if l.startswith("FAIL")]
+        self.add("dltime: every pinned file downloads and checks on Windows from the first source", "quarto windows" in text and not bad, "; ".join(bad)[:400])
+        m = re.search(r"mirror \(second source\) curl: HTTP (\d+) in ([0-9.]+)s", text)
+        self.add("dltime: the second source answers 404 at once (no long wait)", bool(m) and m.group(1) == "404" and float(m.group(2)) < 10, m.group(0) if m else text[-300:])
 
     def scenario_uvinterrupt(self) -> None:
         """The downloads of the uv way (Quarto, TinyTeX, the headless browser) on the already unpacked and completed uv folder (scenario `uv` first). What an interrupted installation leaves is checked in
@@ -873,7 +931,7 @@ foreach ($d in 'tinytex','_tinytex_download') {{ if (Test-Path $d) {{ Remove-Ite
         self.stop_app()
 
 
-SCENARIOS = ["identity", "unpack", "start", "walk", "restart", "word", "folders", "update", "offline", "quiet", "longpath", "documents", "uv", "uvinterrupt"]
+SCENARIOS = ["identity", "unpack", "start", "walk", "restart", "word", "folders", "update", "offline", "quiet", "longpath", "documents", "uv", "uvinterrupt", "namebudget", "dltime"]
 
 
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:

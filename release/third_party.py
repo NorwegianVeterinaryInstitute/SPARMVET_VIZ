@@ -268,6 +268,18 @@ def write_chromium(dest: Path, chromium_dir: Optional[Path], texts_dir: Path, ve
     if chromium_dir is not None and (chromium_dir / "ARCHIVE.txt").is_file():
         shutil.copyfile(chromium_dir / "ARCHIVE.txt", folder / "ARCHIVE.txt")
         written.append("ARCHIVE.txt")
+    fonts = chromium_dir / "fonts" if chromium_dir is not None else None
+    if fonts is not None and fonts.is_dir():                                # the Linux build bundles a free font for the diagrams (D-1123): its licence text and copyright lines ship too, and must be the kept ones
+        target_fonts = folder / "fonts"
+        target_fonts.mkdir(parents=True, exist_ok=True)
+        for notice, kept_name in (("LICENSE", "dejavu-fonts-2.37-LICENSE.txt"), ("AUTHORS", "dejavu-fonts-2.37-AUTHORS.txt")):
+            if not (fonts / notice).is_file() or not (texts_dir / kept_name).is_file():
+                raise ThirdPartyError(f"The font folder {fonts} or {texts_dir} lacks {notice} / {kept_name}: the licence of the font cannot be shipped, so the build stops.")
+            if (fonts / notice).read_bytes() != (texts_dir / kept_name).read_bytes():
+                raise ThirdPartyError(f"{notice} of the font in this build differs from the kept text {kept_name}. Read what changed and replace the kept text; nothing was built.")
+            shutil.copyfile(texts_dir / kept_name, target_fonts / f"{notice}.txt")
+        written.append("fonts/")
+        rows += ["font bundled in the Linux build (DejaVu Sans 2.37, unmodified; Bitstream Vera licence): LICENSE.txt and AUTHORS.txt in fonts/ are the licence text and the copyright lines of the font archive."] + [""]
     libs = chromium_dir / "lib-licences" if chromium_dir is not None else None
     if libs is not None and libs.is_dir() and any(libs.iterdir()):         # the Linux build bundles the system libraries the browser needs (D-1112): their copyright texts ship too
         target_libs = folder / "libs"

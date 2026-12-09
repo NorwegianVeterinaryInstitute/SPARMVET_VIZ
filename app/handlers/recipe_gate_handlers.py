@@ -105,7 +105,7 @@ def gate_notes(rejected, advices, switched, warnings=None):
     if switched:
         blocks.append(ui.tags.small(
             gate_notes_text(switched),
-            class_="d-block fw-bold", style="font-size: 0.72rem; color: #d62828;"))
+            class_="d-block fw-bold spv-gate-box", style="font-size: 0.72rem; color: #d62828;"))
     if rejected:
         blocks.append(ui.div(
             ui.tags.small(f"{len(rejected)} recipe(s) unavailable — a bug in the recipe (failed structure check):",
@@ -116,7 +116,7 @@ def gate_notes(rejected, advices, switched, warnings=None):
                             style="font-size: 0.68rem;"),
                 ui.tags.div(f"Contact: {r['contact']}" if r.get("contact") else "Contact: not configured for this deployment",
                             style="font-size: 0.68rem; color: #6c757d;"),
-                style="margin: 2px 0 6px 0; padding: 4px 6px; background: #ffe0e0; border-radius: 3px;")
+                class_="spv-gate-box", style="margin: 2px 0 6px 0; padding: 4px 6px; background: #ffe0e0; border-radius: 3px;")
               for name, r in sorted(rejected.items())],
         ))
     if warnings:
@@ -125,7 +125,7 @@ def gate_notes(rejected, advices, switched, warnings=None):
             *[ui.div(
                 ui.tags.div(name, style="font-size: 0.72rem; font-weight: 600;"),
                 *[ui.tags.div(text, style="font-size: 0.68rem;") for text in texts],
-                style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
+                class_="spv-gate-box", style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
               for name, texts in sorted(warnings.items())],
         ))
     entries = home_advice_entries(advices)
@@ -136,7 +136,7 @@ def gate_notes(rejected, advices, switched, warnings=None):
             *[ui.div(
                 ui.tags.div(name, style="font-size: 0.72rem; font-weight: 600;"),
                 *[ui.tags.div(text, style="font-size: 0.68rem;") for text in texts],
-                style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
+                class_="spv-gate-box", style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
               for name, texts in entries],
         ))
     return ui.div(*blocks)

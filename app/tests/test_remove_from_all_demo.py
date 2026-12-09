@@ -197,7 +197,7 @@ def test_the_owners_case_the_entity_stays_in_exactly_the_three_quality_plots_onl
     places = [p.place for p in demo.option.places]
     assert len(places) == 27 and all(f"T1:{t}" in places for t in QUALITY_PLACES_TO_UNTICK)
     _, before = _entity_rows_per_plot(demo, start_audit(demo.loaded.raw, AUD).recipe, tmp_path / "none")
-    assert sorted(k for k, n in before.items() if n == 0) == ["multi_resistance_by_country", "multi_resistance_by_source", "plasmid_prevalence_by_country", "qa_aggregated_no_key"], \
+    assert sorted(k for k, n in before.items() if n == 0) == ["multi_resistance_by_country", "multi_resistance_by_source", "plasmid_by_country", "qa_aggregated_no_key"], \
         "the entity is in 16 of the 20 plots (the 4 others group it away: they count samples per group and hold no sample id) before any removal: a test of nothing otherwise"
 
     def untick(tables):

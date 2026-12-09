@@ -1454,3 +1454,6 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-metadata-result { font-size: 0.75rem; color: #1a1a1a; background: #fafafa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px 8px; margin-top: 6px; overflow-wrap: anywhere; }
 .spv-metadata-result-title { font-size: 0.8rem; font-weight: 700; color: #345beb; margin-bottom: 2px; }
 .spv-metadata-result .spv-audit-set-aside { margin-top: 2px; }
+
+/* ── Notes under the recipe selector (refused recipes, data warnings, advice): a long recipe id has no place to break, so it wraps inside the side panel instead of widening the box (R5 item 5) ── */
+.spv-gate-box { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

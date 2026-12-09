@@ -17,6 +17,8 @@ Scenarios per distribution (each is a section of the report; a FAIL in one does 
   update       the same zip unzipped into a NEW folder, my_data copied over: the sessions are still there (the update steps of the guide)
   read-only    the release folder is read-only (unzipped by someone else): the start text says what to do
   offline      the container has NO network (its default route is removed): the full zip must work
+  fonts        the text of the lineage diagrams (D-1123): the bundled browser draws text on this bare system through the font of the zip (dark pixels of a screenshot and of a Word diagram made
+               by the release's own Quarto), and the same diagram under an empty font environment has none (so the check can fail)
   uv           the uv way: install uv as the user (internet), unzip the small source zip, ./start-uv.sh (downloads Python and the libraries), the walk
 
 Needs: podman (rootless), Playwright with Chromium in the Python that runs this script, internet for the images and the uv scenario. It builds only local images named
@@ -41,6 +43,40 @@ import sandbox_walk as walk
 DEFAULT_DISTROS = ["ubuntu:24.04", "ubuntu:22.04", "debian:12", "fedora:43"]
 USER = "tester"
 APPDIR = "/home/tester/Documents/SPARMVET test"          # a folder with a space, under Documents
+
+FONTS_SNIPPET = r"""
+import io, os, subprocess, sys, tempfile, zipfile
+from pathlib import Path
+from PIL import Image
+root = Path(sys.argv[1]); chromium = root / "chromium"; work = Path(tempfile.mkdtemp(prefix="fonts_"))
+def dark(png): return sum(1 for v in Image.open(png).convert("L").tobytes() if v < 128)
+page = work / "t.html"
+page.write_text('<html><body style="margin:0;background:#fff"><p style="font:40px sans-serif">Hello QA canaries</p></body></html>')
+env = {"PATH": "/usr/bin:/bin", "HOME": str(work)}
+def shot(program, extra_env, name):
+    out = work / name
+    subprocess.run([str(program), "--headless", "--no-sandbox", "--disable-gpu", f"--screenshot={out}", "--window-size=600,100", page.as_uri()], env={**env, **extra_env}, capture_output=True, timeout=180)
+    return dark(out) if out.exists() else -1
+print("SCREENSHOT_WITH_FONT", shot(chromium / "run-chrome-headless-shell", {}, "a.png"))
+print("SCREENSHOT_NO_FONT", shot(chromium / "chrome-headless-shell", {"LD_LIBRARY_PATH": str(chromium / "lib")}, "b.png"))
+bare = work / "bare-browser"; bare.write_text('#!/bin/sh\nexec "%s/chrome-headless-shell" "$@"\n' % chromium); bare.chmod(0o755)
+qmd = work / "d.qmd"
+qmd.write_text('---\ntitle: t\nformat: docx\n---\n\n```{mermaid}\nflowchart LR\n    a[("WWWW WWWW WWWW source")] --> b("WWWW WWWW WWWW wrangling") --> c{"WWWW WWWW join"} --> d["WWWW WWWW WWWW plot"]\n```\n')
+def diagram(browser, name):
+    sys.path.insert(0, str(root))
+    import quarto_install
+    run_env = {**os.environ, "QUARTO_CHROMIUM": str(browser), "HOME": str(work), "XDG_DATA_HOME": str(work / "xdg")}
+    quarto_install.put_on_path(root, run_env)      # what launch.py does: Quarto first on the PATH, and the stand-in `which` last when the system has none (D-1124)
+    if browser.name == "bare-browser": run_env["LD_LIBRARY_PATH"] = str(chromium / "lib")
+    r = subprocess.run(["quarto", "render", str(qmd), "--output", name], cwd=work, env=run_env, capture_output=True, text=True, timeout=600)
+    if not (work / name).exists(): print("QUARTO_FAIL", r.stderr[-300:].replace("\n", " ")); return -1
+    with zipfile.ZipFile(work / name) as z:
+        media = [n for n in z.namelist() if n.startswith("word/media/")]
+        if not media: return -1
+        png = work / (name + ".png"); png.write_bytes(z.read(media[0])); return dark(png)
+print("DIAGRAM_WITH_FONT", diagram(chromium / "run-chrome-headless-shell", "w.docx"))
+print("DIAGRAM_NO_FONT", diagram(bare, "n.docx"))
+"""
 
 
 # For the offline scenario only: the app listens on 127.0.0.1 inside the container (as in the release) and the network helper publishes a port only to the container's own address,
@@ -211,6 +247,22 @@ class Run:
         self.step("a session was written inside the unzipped folder (my_data)", bool(re.search(r"s_\d", sessions)), sessions.strip()[:200])
         return port
 
+    def fonts(self) -> None:
+        """D-1123: the bundled browser draws text on this bare system and the diagram of a Word report has text (the same diagram with no font environment has far fewer dark pixels)."""
+        folder = f"{APPDIR}/sparmvet"
+        _, out = self.box.sh(f"cd '{folder}' && ./python/bin/python3 -c {shlex.quote(FONTS_SNIPPET)} '{folder}' 2>&1", 900)
+        values = dict(re.findall(r"^([A-Z_]+) (-?\d+)$", out, flags=re.MULTILINE))
+        self.info("fonts: dark pixels (screenshot with the bundled font / without; Word diagram with / without)",
+                  f"{values.get('SCREENSHOT_WITH_FONT')} / {values.get('SCREENSHOT_NO_FONT')}; {values.get('DIAGRAM_WITH_FONT')} / {values.get('DIAGRAM_NO_FONT')}")
+        _, fc = self.box.sh("command -v fc-list >/dev/null && fc-list | wc -l || echo 'no fc-list (no fonts on this system)'")
+        self.info("fonts: the system's own fonts", fc.strip())
+        with_font, shot_without = int(values.get("SCREENSHOT_WITH_FONT", -1)), int(values.get("SCREENSHOT_NO_FONT", -1))
+        self.step("the bundled browser draws text through the font of the zip (screenshot)", with_font > 500, f"{with_font} dark pixels; {out[-300:] if with_font <= 500 else ''}")
+        d_with, d_without = int(values.get("DIAGRAM_WITH_FONT", -1)), int(values.get("DIAGRAM_NO_FONT", -1))
+        self.step("the Word diagram of the release's own Quarto has text", d_with > 0 and d_without >= 0 and d_with > 1.5 * d_without, f"{d_with} dark pixels with the font, {d_without} without; {out[-300:] if d_with <= 0 else ''}")
+        if shot_without == 0:
+            self.info("fonts: the check can fail", "without the font the browser draws nothing on this system (0 dark pixels)")
+
     def restart(self) -> None:
         folder = f"{APPDIR}/sparmvet"
         stop_app(self.box)
@@ -364,7 +416,7 @@ def run_distro(distro: str, args: argparse.Namespace) -> Run:
         return run
     wanted = set(args.scenarios.split(","))
     try:
-        for name, fn in (("glibc", run.glibc), ("unzip", run.unzip)):
+        for name, fn in (("glibc", run.glibc), ("unzip", run.unzip), ("fonts", run.fonts)):
             if name in wanted:
                 fn()
         port = None
@@ -400,7 +452,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--source-zip", type=Path, required=True, help="the small source zip for the uv way (--flavour source)")
     parser.add_argument("--out", type=Path, required=True, help="work and report folder (kept; give a folder under ~/Documents or tmpAI)")
     parser.add_argument("--distros", default=",".join(DEFAULT_DISTROS), help="comma-separated image names (default: %(default)s)")
-    parser.add_argument("--scenarios", default="glibc,unzip,start,walk,restart,busy-port,folders,update,read-only,offline,uv", help="which scenarios (default: all)")
+    parser.add_argument("--scenarios", default="glibc,unzip,fonts,start,walk,restart,busy-port,folders,update,read-only,offline,uv", help="which scenarios (default: all)")
     parser.add_argument("--deep", action="store_true", help="also run the browser walk on the other-folder scenario")
     parser.add_argument("--keep", action="store_true", help="keep the containers and images (default: remove them at the end)")
     return parser.parse_args(list(argv) if argv is not None else None)

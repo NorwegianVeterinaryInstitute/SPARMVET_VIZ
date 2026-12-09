@@ -5,6 +5,7 @@ The app stores a table of a recipe as `<recipe id>@<table id>.parquet` (Tier 2: 
 is the longest path, counted below the user data folder, that the app may write. A recipe whose ids would make one of these paths longer fails at the first write with "No such file or
 directory", so the recipe is refused BEFORE that, in plain words, with the name that is too long and by how many characters (this check is in HOME's gate: `data_analysis_recipe_validator`).
 
+The recipe is measured WITH the suffix of its audit recipe (`<id>_audit`, D-1126), so that the audit recipe the export writes can also be opened; an audit recipe itself (`info.audit_of`) is measured as it is.
 On EVERY system (D-1120): the same recipe behaves the same everywhere, and the recipe maker on Linux or Mac finds out at once, not when a Windows colleague opens it. The user data folder
 itself is judged at the start by `release/launch.py`.
 
@@ -16,7 +17,8 @@ from __future__ import annotations
 # @deps
 # provides: function:name_problem, function:longest_paths
 # consumed_by: app/modules/data_analysis_recipe_validator.py, app/tests/test_name_budget.py
-# doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120)
+# consumes: constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py)
+# doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
 # @end_deps
 
 from pathlib import Path
@@ -63,14 +65,20 @@ def name_problem(raw: dict, recipe_id: str, budget: int = path_length.USER_DATA_
     """None, or (the problem, the tip) in plain words when a name of the recipe makes a path longer than `budget`: it names the stored name that is too long, its length and by how much.
 
     A recipe the stored-name rule already refuses (an id with `@`, an empty id) is not judged here: it is refused where the name is made."""
+    from app.modules.audit_places import AUDIT_RECIPE_SUFFIX
+    info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
+    # D-1126: the audit recipe of this recipe (`<id>_audit`, written by the export) must also fit, so the recipe is measured with the suffix; an audit recipe itself is measured as it is
+    measured_id = recipe_id if "audit_of" in info else recipe_id + AUDIT_RECIPE_SUFFIX
     try:
-        longest = longest_paths(raw, recipe_id)
+        longest = longest_paths(raw, measured_id)
     except (ValueError, KeyError, TypeError):
         return None
     if not longest or len(longest[0][1]) <= budget:
         return None
     name, path = longest[0]
     over = len(path) - budget
-    return (f"A name of this recipe is too long for Windows: the app would store '{name}' at {len(path)} characters below the data folder, {over} more than the {budget} it may use "
+    audit = "" if "audit_of" in info else f" (counted with its audit recipe '{recipe_id}{AUDIT_RECIPE_SUFFIX}', which the export writes and the app must also be able to open)"
+    return (f"A name of this recipe is too long for Windows: the app would store '{name}' at {len(path)} characters below the data folder, {over} more than the {budget} it may use{audit} "
             f"(Windows stops a path at {path_length.WINDOWS_MAX_PATH} characters).",
-            f"Shorten the recipe id (the file name), the table id or the plot id that make up '{name}' by at least {over} characters in all, or run the recipe where long paths are allowed.")
+            f"Shorten the recipe id (the file name), the table id or the plot id that make up '{name}' by at least {over} characters in all, or run the recipe where long paths are allowed. "
+            "The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).")

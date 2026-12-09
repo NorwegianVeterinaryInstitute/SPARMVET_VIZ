@@ -454,6 +454,10 @@ def engine_load_problems(path: Union[str, Path]) -> list[DataAnalysisRecipeProbl
         problems.append(DataAnalysisRecipeProblem(
             name, "id", f"id '{file_id}' differs from the file name '{path.stem}'.",
             f"Set 'id: {path.stem}', or rename the file to '{file_id}.yaml'; the file name without .yaml is the data analysis recipe id."))
+    from app.modules.name_budget import name_problem      # D-1117: a name too long for the path budget is refused here, in HOME's gate (here, not in the checker: it depends on the system, not on the recipe format)
+    too_long = name_problem(raw, path.stem)
+    if too_long is not None:
+        problems.append(DataAnalysisRecipeProblem(name, "names", too_long[0], too_long[1]))
     read = 0
     block_problems = False
     for location, body in _tiered_bodies(raw):

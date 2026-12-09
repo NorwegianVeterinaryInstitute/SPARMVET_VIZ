@@ -11,7 +11,7 @@ If deleted: the guard and the check at the start are gone, and the failure is "N
 from __future__ import annotations
 
 # @deps
-# provides: constant:WINDOWS_MAX_PATH, constant:USER_DATA_RELATIVE_BUDGET, constant:APP_FOLDER_RELATIVE_BUDGET, function:too_long, function:path_problem, function:folder_problem, function:longest_allowed_folder
+# provides: constant:WINDOWS_MAX_PATH, constant:USER_DATA_RELATIVE_BUDGET, constant:APP_FOLDER_RELATIVE_BUDGET, function:too_long, function:on_windows, function:path_problem, function:folder_problem, function:longest_allowed_folder
 # consumed_by: libs/transformer/src/transformer/anchor.py, release/launch.py, app/tests/test_runtime_paths.py
 # doc: .claude/knowledge/decision_ledger.md (D-1115)
 # @end_deps
@@ -29,6 +29,11 @@ USER_DATA_RELATIVE_BUDGET = 120
 # The longest path, counted from the first character AFTER the folder that holds start.bat, of what is IN the release or is written beside it while it runs (the shipped Python and libraries,
 # Quarto's caches, the LaTeX caches, the browser). `MAX_PATH_IN_ZIP` of build_portable_release.py (135, counted from the top folder of the zip) minus the name of that folder and its separator (9); `app/tests/test_runtime_paths.py` keeps the two equal, and the build stops when a file is longer.
 APP_FOLDER_RELATIVE_BUDGET = 126
+
+
+def on_windows(windows: Optional[bool] = None) -> bool:
+    """True on Windows, or when `windows` says so (the tests): the limit of 260 characters exists only there."""
+    return os.name == "nt" if windows is None else bool(windows)
 
 
 def too_long(path, limit: int = WINDOWS_MAX_PATH) -> bool:

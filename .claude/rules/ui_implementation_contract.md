@@ -390,7 +390,7 @@ A decimal column whose values are all whole numbers is listed in the value list 
 - Available as a sub-step when an `.xlsx` file is uploaded.
 - App reads sheet names from the workbook (via `ExcelHandler` — `libs/ingestion/src/ingestion/excel_handler.py`).
 - User assigns each sheet to a role: **raw data**, **metadata**, or **extra data**, and selects the target schema from the data analysis recipe dropdown.
-- Converter writes TSVs to Location 1 (`raw_data`) in the user-accessible directory.
+- Converter writes the TSVs for the Data Import copy of the session (the old location `raw_data` is removed, D-1102; this converter is not built).
 - After conversion, the resulting TSVs are queued for ingestion as normal.
 - **Why here and not Test Lab:** Scientists receive Excel files from collaborators and pipelines — this is a practical data preparation step, not a developer concern. Test Lab (developer app features only) is for synthetic data generation (AquaSynthesizer).
 

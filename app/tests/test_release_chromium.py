@@ -19,6 +19,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -526,7 +527,12 @@ def test_main_opens_the_browser_itself_and_does_not_leave_it_to_shiny(tmp_path, 
             started.append("started")
 
     monkeypatch.setattr(launch.threading, "Thread", FakeThread)
-    settings = ROOT / "release" / "sparmvet_settings.yaml"
+    shipped = yaml.safe_load((ROOT / "release" / "sparmvet_settings.yaml").read_text(encoding="utf-8"))
+    shipped["locations"]["user_data"] = str(tmp_path / "my_data")      # the start writes its console log in the user data folder: never in the release folder of the checkout (it left `release/my_data` untracked)
+    shipped["locations"]["data_analysis_recipes"] = str(tmp_path / "recipes")
+    settings = tmp_path / "settings.yaml"
+    settings.write_text(yaml.safe_dump(shipped), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdout", sys.stdout)      # the start redirects the console: monkeypatch puts the real one back
     monkeypatch.setattr(launch, "check_writable", lambda folder, advice=None: None)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(launch, "HERE", ROOT / "release")

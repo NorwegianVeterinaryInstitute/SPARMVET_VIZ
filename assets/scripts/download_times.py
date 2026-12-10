@@ -1,4 +1,4 @@
-"""Time every download of the uv way, with the release's own download code (D-1119), and say how fast the second source (our GitHub release) gives up.
+"""Time every download of the uv way, with the release's own download code (D-1119).
 
 Run it from a release folder (the full or the source zip, unpacked) with the Python of that release, or give `--release-folder`. For each pinned file of the platform (Quarto, TinyTeX,
 the TeX packages, the headless browser, its system libraries on Linux, the font on Linux) it prints one line: OK or FAIL, the seconds, and the file. The files go to a temporary folder
@@ -57,22 +57,8 @@ def main() -> int:
     fonts = c.fonts_pin(cp, platform) if hasattr(c, "fonts_pin") else None
     if fonts:
         (cache / "f").mkdir(parents=True, exist_ok=True)
-        timed("font " + fonts["name"], lambda: q.fetch_verified(q.sources_of(fonts["url"], fonts.get("mirror")), cache / "f" / fonts["file"], lambda path: c._verify_fonts(path, fonts),
+        timed("font " + fonts["name"], lambda: q.fetch_verified(fonts["url"], cache / "f" / fonts["file"], lambda path: c._verify_fonts(path, fonts),
                                                                 c.ChromiumError, "The font of the diagrams", wrap(q._http_get_to), c.PIN_NAME))
-    archive = q.archive_for(q.load_pin(folder / "quarto.toml"), platform)
-    print("sources of quarto:", archive["sources"])
-    second = archive["sources"][1] if len(archive["sources"]) > 1 else None
-    if second:
-        windows = platform == "windows"
-        start = time.time()
-        result = subprocess.run(["curl.exe" if windows else "curl", "-s", "-o", "NUL" if windows else "/dev/null", "-L", "-w", "%{http_code}", "--max-time", "60", second], capture_output=True, text=True)
-        log.append("mirror (second source) curl: HTTP %s in %.1fs  %s" % (result.stdout, time.time() - start, second))
-        start = time.time()
-        try:
-            q._http_get_to(second, cache / "m.bin")
-            log.append("mirror via _http_get_to: unexpectedly OK")
-        except Exception as error:
-            log.append("mirror via _http_get_to: failed in %.1fs: %s" % (time.time() - start, str(error)[:400]))
     print("\n".join(log))
     return 1 if any(line.startswith("FAIL") for line in log) else 0
 

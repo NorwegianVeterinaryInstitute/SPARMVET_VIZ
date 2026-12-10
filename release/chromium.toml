@@ -102,7 +102,7 @@ take = ["libdbus-1.so.3"]
 name = "libdrm2"
 version = "2.4.113-2~ubuntu0.22.04.1"
 file = "pool/main/libd/libdrm/libdrm2_2.4.113-2~ubuntu0.22.04.1_amd64.deb"
-mirror = "libdrm2_2.4.113-2~ubuntu0.22.04.1_amd64.deb"
+mirror = "libdrm2_2.4.113-2.ubuntu0.22.04.1_amd64.deb"
 sha256 = "555925f1caedfd98d89bae3bc11b4fe3401c2c4817dbbafcab25e1144582e946"
 take = ["libdrm.so.2"]
 
@@ -118,7 +118,7 @@ take = ["libexpat.so.1"]
 name = "libgbm1"
 version = "23.2.1-1ubuntu3.1~22.04.4"
 file = "pool/main/m/mesa/libgbm1_23.2.1-1ubuntu3.1~22.04.4_amd64.deb"
-mirror = "libgbm1_23.2.1-1ubuntu3.1~22.04.4_amd64.deb"
+mirror = "libgbm1_23.2.1-1ubuntu3.1.22.04.4_amd64.deb"
 sha256 = "10d37ffd63f8f98fc9a1ad5b32abc7a9da760f4ed85c806d98f10a61c17f8ef5"
 take = ["libgbm.so.1"]
 

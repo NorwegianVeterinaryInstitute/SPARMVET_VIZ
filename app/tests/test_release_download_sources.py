@@ -383,3 +383,20 @@ def test_one_deadline_per_file_is_shared_by_every_method_and_source(tmp_path, mo
                               lambda url, part: quarto._http_get_to(url, part, methods=[slow_fail, slow_fail, slow_fail]))
     assert seen == [100, 40], "each step gets what is left, not a fresh limit"
     assert "time limit" in str(caught.value) and "ran out" in str(caught.value) and quarto._DEADLINE.get() is None
+
+
+def test_every_mirror_name_holds_only_characters_github_keeps_in_asset_names():
+    """GitHub renames special characters in asset names (docs.github.com/en/rest/releases/assets; seen: '~' became '.'), so the second source would 404."""
+    import re
+    names = []
+    for path in sorted((ROOT / "release").glob("*.toml")):
+        names += re.findall(r'^\s*mirror\s*=\s*"([^"]*)"', path.read_text(encoding="utf-8"), re.M)
+    assert len(names) >= 40
+    bad = [n for n in names if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*[A-Za-z0-9_-]", n)]
+    assert not bad, bad
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("upload_dependency_mirror", ROOT / "assets" / "scripts" / "upload_dependency_mirror.py")
+    up = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(up)
+    with pytest.raises(SystemExit, match="rename"):
+        up.refuse_unsafe_names(["a~b.deb"])

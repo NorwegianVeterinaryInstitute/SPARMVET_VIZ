@@ -1,7 +1,7 @@
 # TEST_LAB — Data Utility & Testing Suite
 
 **Type:** User space  
-**Status:** Built (checked 2026-11-07) — all six tools are implemented and wired: Reformatter,
+**Status:** Code exists (checked 2026-11-07), built before recipe format 1 and not yet adapted to it; development deferred (D-0896, 2026-12-01; the release uses HOME and GALLERY only, D-1098); study of the refactor planned after the deployment work (D-1104, D-1105, 2026-12-07). The six tools are implemented and wired: Reformatter,
 ID Reconciliation (`libs/id_reconciliation/`), Anonymiser, AquaSynthesizer, Data analysis recipe
 Scaffolding, and the Excel/XLSX Extractor (`libs/test_lab/src/test_lab/*.py`,
 `app/handlers/test_lab_handlers.py`, 990 lines; 94 passing tests in `libs/test_lab/tests/`).  

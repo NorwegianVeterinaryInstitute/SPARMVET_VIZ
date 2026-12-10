@@ -415,7 +415,7 @@ def installed_site_for_licences(requirements: Path, target: str, minor: str, wor
     return site
 
 
-def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cache: Path, work: Path, root: Path = ROOT) -> Path:
+def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cache: Path, work: Path, root: Path = ROOT, docs_shipped: Optional[bool] = None) -> Path:
     """Write THIRD_PARTY_LICENSES/ into the stage: the licence and notice files of every Python package of the lock (read from the packages themselves, for the platform(s) of
     this flavour), the licence files of the Python runtime, of Quarto and of the other components, and the index (README.md). A package of the lock with no licence file stops the build."""
     section = profile["third_party"]
@@ -448,8 +448,22 @@ def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cac
                 tag, archive = pbs_full_archive(minor, platform, cache)
                 pbs_tag = tag
                 runtime_rows[platform] = third_party.extract_pbs_licences(archive, dest / "python-runtime" / platform)
+                pip_row = third_party.extract_pbs_pip(archive, dest / "python-packages" / platform)       # pip comes with the Python build, it is not in the lock (audit r8, item 4)
+                if pip_row is not None:
+                    package_rows[platform] = sorted(package_rows[platform] + [pip_row], key=lambda row: row[0].lower())
         components = third_party.load_components(root / section["components"])
-        third_party.copy_texts(root / section["texts"], dest, components)
+        third_party.copy_texts(root / section["texts"], dest, [c for c in components if third_party.in_platforms(c, platforms)])        # a Windows-only text is not in the Linux zip
+        site_libs = stage / "docs" / "_site" / "site_libs"
+        shipped = (stage / "docs" / "_site").exists() if docs_shipped is None else docs_shipped
+        if shipped and not site_libs.is_dir():
+            raise BuildError(f"The build ships the documentation but {site_libs} is missing, so the licences of its web libraries cannot be checked; nothing was built.")
+        if not shipped:
+            print("licences of the web libraries of the documentation: not checked (this build ships no documentation)")
+        else:
+            unnamed = third_party.uncovered_site_libs(site_libs, components)
+            if unnamed:
+                raise BuildError(f"The documentation site holds {len(unnamed)} web library file(s) that no entry of release/third_party/components.toml names ({', '.join(unnamed[:8])}"
+                                 f"{', ...' if len(unnamed) > 8 else ''}). Find the library and its licence, add its text and an entry with `covers`; nothing was built.")
         quarto_dir = stage / quarto_install.FOLDER
         quarto_files: List[str] = []
         if quarto_dir.is_dir():
@@ -467,7 +481,11 @@ def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cac
         chromium_pin = chromium_install.load_pin(root / "release" / chromium_install.PIN_NAME)
         chromium_files = third_party.write_chromium(dest, stage / chromium_install.FOLDER, root / section["texts"], chromium_pin["version"], platforms)
         intro = (root / section["intro"]).read_text(encoding="utf-8")
-        third_party.write_index(dest, intro, components, flavour, platforms, package_rows, runtime_rows, quarto_files, pbs_tag, texlive_files, chromium_files)
+        archive_record = stage / chromium_install.FOLDER / "ARCHIVE.txt"
+        ubuntu = third_party.ubuntu_packages(archive_record.read_text(encoding="utf-8", errors="replace")) if archive_record.is_file() else []
+        dockerfile = root / "assets" / "containers" / "Dockerfile"
+        debian = third_party.debian_packages(dockerfile.read_text(encoding="utf-8")) if flavour == "container" and dockerfile.is_file() else []
+        third_party.write_index(dest, intro, components, flavour, platforms, package_rows, runtime_rows, quarto_files, pbs_tag, texlive_files, chromium_files, ubuntu, debian)
     except third_party.ThirdPartyError as error:
         raise BuildError(str(error)) from error
     return dest
@@ -608,7 +626,7 @@ def build(args: argparse.Namespace) -> Path:
         print(f"took the test folders of the libraries out: {dropped[0]} folders, {dropped[1]} files, {dropped[2] / 1e6:.1f} MB (not used when the app runs)")
         if not args.no_precompile and target == host():
             precompile(stage / "python", target)
-    third_party_dir = write_third_party(profile, args.flavour, target, stage, args.out / "_downloads", work)
+    third_party_dir = write_third_party(profile, args.flavour, target, stage, args.out / "_downloads", work, docs_shipped=docs_site is not None)
     print(f"licences of third-party components: {third_party_dir.relative_to(stage)} ({sum(1 for _ in third_party_dir.rglob('*') if _.is_file())} files)")
     platform_text = {"full": target, "source": "windows and linux (uv)", "container": "linux container (x86_64)"}[args.flavour]
     pin = quarto_install.load_pin(ROOT / "release" / quarto_install.PIN_NAME)

@@ -177,7 +177,7 @@ DOM state. See `config/app_features/qa.yaml`.
 
 The Blueprint Architect provides a "Flight Deck" for data analysis recipe design.
 
-**Feature set lock (ADR-082).** BLUEPRINT is four composable layers; the full feature set, the MVP/v2/out-of-scope inventory, and the T1/T2-vs-T3 boundary are authoritative in ADR-082.
+**Feature set lock (ADR-082).** BLUEPRINT is four composable layers; the full feature set and the MVP/v2/out-of-scope inventory are authoritative in ADR-082. The tier-3 point of ADR-082 (its section 4, "BLUEPRINT never authors T3") is superseded by D-0063 (2026-11-15): BLUEPRINT may author a plot entry's tier 3 (the recipe's own data steps). HOME's audit steps at T3 stay HOME's (D-0665). Development of BLUEPRINT is deferred (D-0896, 2026-12-01); its study comes after the deployment work (D-1104).
 
 | Layer | Capability | Owning ADR(s) |
 |---|---|---|

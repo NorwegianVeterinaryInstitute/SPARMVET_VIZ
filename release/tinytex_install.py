@@ -61,7 +61,7 @@ def archive_for(pin: dict, platform: str) -> dict:
         raise TinyTexError(f"{PIN_NAME} pins no TinyTeX archive (file, sha256, top, bin) for {platform}.")
     url = pin["url"].format(version=pin["version"], file=entry["file"])
     return {"file": entry["file"], "sha256": entry["sha256"].lower(), "top": entry["top"], "bin": entry["bin"],
-            "url": url, "sources": quarto_install.sources_of(url, entry.get("mirror"))}
+            "url": url}
 
 
 def extra_packages(pin: dict) -> List[dict]:
@@ -71,7 +71,7 @@ def extra_packages(pin: dict) -> List[dict]:
         if not all(item.get(key) for key in ("name", "revision", "sha512", "license")):
             raise TinyTexError(f"{PIN_NAME}: an extra package needs name, revision, license and sha512 ({item}).")
         url = pin["packages"]["repository"].format(name=item["name"])
-        rows.append({**item, "sha512": item["sha512"].lower(), "url": url, "sources": quarto_install.sources_of(url, item.get("mirror"))})
+        rows.append({**item, "sha512": item["sha512"].lower(), "url": url})
     return rows
 
 
@@ -97,19 +97,19 @@ def _verify(path: Path, expected: str, algorithm: str, what: str) -> None:
                            "otherwise run again, and if it repeats, do not use this download.")
 
 
-def _fetch(sources, target: Path, expected: str, algorithm: str, what: str, download: Callable[[str, Path], None]) -> Path:
-    """The verified file (the second source is used when the first gives no matching file, D-1119)."""
-    return quarto_install.fetch_verified(sources, target, lambda path: _verify(path, expected, algorithm, what), TinyTexError, what, download, PIN_NAME)
+def _fetch(url, target: Path, expected: str, algorithm: str, what: str, download: Callable[[str, Path], None]) -> Path:
+    """The verified file (one source, D-1127)."""
+    return quarto_install.fetch_verified(url, target, lambda path: _verify(path, expected, algorithm, what), TinyTexError, what, download, PIN_NAME)
 
 
 def fetch_archive(pin: dict, platform: str, cache: Path, download: Callable[[str, Path], None] = quarto_install._http_get_to) -> Path:
     """The verified TinyTeX archive in `cache` (downloaded when it is not there; a cached file is checked too)."""
     entry = archive_for(pin, platform)
-    return _fetch(entry["sources"], cache / entry["file"], entry["sha256"], "sha256", "TinyTeX", download)
+    return _fetch(entry["url"], cache / entry["file"], entry["sha256"], "sha256", "TinyTeX", download)
 
 
 def fetch_extra(package: dict, cache: Path, download: Callable[[str, Path], None] = quarto_install._http_get_to) -> Path:
-    return _fetch(package["sources"], cache / f"{package['name']}-{package['revision']}.tar.xz", package["sha512"], "sha512", f"TeX package {package['name']}", download)
+    return _fetch(package["url"], cache / f"{package['name']}-{package['revision']}.tar.xz", package["sha512"], "sha512", f"TeX package {package['name']}", download)
 
 
 def sevenzip() -> Optional[str]:

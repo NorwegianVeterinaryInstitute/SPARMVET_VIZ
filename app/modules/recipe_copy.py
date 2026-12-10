@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import uuid
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -234,7 +235,7 @@ class RecipeRun:
 
 def _write(target: Path, data: bytes) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    tmp = target.with_name(f".{uuid.uuid4().hex[:8]}.tmp")      # short (D-1115): the template id is in the name of the target already
     tmp.write_bytes(data)
     os.replace(tmp, target)
 

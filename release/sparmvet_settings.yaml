@@ -1,0 +1,32 @@
+# SPARMVET-VIZ settings (the deployment file of this folder). Most people never need to change it.
+#
+# By default everything the app stores (your sessions, uploaded data, logs and exports) is kept in the
+# folder "my_data" next to this file, and your recipes are in the folder "recipes".
+#
+# To keep your files somewhere else, replace the value of user_data by the full path of a folder you can
+# write in (the app creates it when it is not there), then start the app again. If you also move the
+# recipes: create that folder, copy everything from the old "recipes" folder into it, then replace the
+# value of data_analysis_recipes by its path (an empty recipes folder stops the app).
+# Write the path with forward slashes, in quotes. Examples:
+#   user_data: "D:/my SPARMVET files/"          (Windows)
+#   user_data: "/home/you/sparmvet_files/"      (Linux)
+#   user_data: "~/sparmvet_files/"              (a folder in your home folder)
+# Move the old "my_data" folder to the new place first if you want to keep your earlier work.
+deployment_type: filesystem
+default_app_features: "release"
+
+# The recipes the app offers.
+# The image of the browser tab: the emblem of the institute (made from its logo, release/tab_icon.svg).
+branding:
+  tab_icon: "branding/tab_icon.svg"
+
+listed_data_analysis_recipes:
+  - 1_test_data_ST22_dummy
+  - figshare_integration
+  - cgmlst_hamming      # ships without data: upload your own two files in Data Import (examples/README.txt)
+
+locations:
+  user_data: "my_data/"
+  data_analysis_recipes: "recipes/"
+  # The Gallery examples that ship with this release: leave this line as it is (the variable SPARMVET_GALLERY_DIR points the app at other examples).
+  gallery: "assets/gallery_data/"

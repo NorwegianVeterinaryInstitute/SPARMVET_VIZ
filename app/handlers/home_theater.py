@@ -111,6 +111,10 @@ from app.handlers.metadata_update_handlers import define_metadata_update_server
 # avoid a circular import (main.py imports server, which imports this module).
 _DOCS_AVAILABLE = (Path(__file__).parent.parent.parent / "docs" / "_site").exists()
 _GITHUB_REPO_URL = "https://github.com/evezeyl/SPARMVET_VIZ"
+# D-1097: the documentation is linked twice. The copy that ships with the app is linked RELATIVELY (no leading slash), so the link works behind a reverse proxy or under a path
+# of a server; the online documentation (GitHub Pages) is linked as well, also when the app has no copy of its own.
+_DOCS_BUNDLED_HREF = "docs/index.html"
+_DOCS_ONLINE_URL = "https://evezeyl.github.io/SPARMVET_VIZ/"
 
 # ADR-036: Shiny input IDs must match ^[a-zA-Z0-9_]+$ — no spaces, emoji, or
 # punctuation. This sanitiser strips anything outside that set so data analysis recipe
@@ -1409,7 +1413,7 @@ def define_server(input, output, session, *,
         if not _data.usable:
             return ui.div(
                 ui.tags.h5(unusable_heading(_data.other), class_="mb-2"),
-                ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe)), id="home_recipe_waiting_data"),
+                ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe), has_example_data=orchestrator.example_data_file(_open_recipe).is_file()), id="home_recipe_waiting_data"),
                 _held_files_ui(_open_recipe),
                 class_="alert alert-info m-3",
             )
@@ -2631,11 +2635,17 @@ def define_server(input, output, session, *,
         docs_link = (
             ui.tags.a(
                 ui.tags.i(class_="bi bi-book"),
-                href="/docs/index.html", target="_blank",
-                title="Full documentation (opens in a new tab)",
+                href=_DOCS_BUNDLED_HREF, target="_blank",
+                title="Full documentation of this version, the copy inside the app (opens in a new tab)",
                 class_="btn btn-outline-secondary btn-sm flex-fill",
             )
             if _DOCS_AVAILABLE else None
+        )
+        docs_online_link = ui.tags.a(
+            ui.tags.i(class_="bi bi-globe2"),
+            href=_DOCS_ONLINE_URL, target="_blank", rel="noopener",
+            title="Documentation online, the newest version (GitHub Pages; opens in a new tab; needs the internet)",
+            class_="btn btn-outline-secondary btn-sm flex-fill",
         )
         # Left Navigation stack, not the right sidebar — same reachability reasoning as
         # ui_reachability_map.md. Links to Eve's fork (where issues are actually filed),
@@ -2652,7 +2662,7 @@ def define_server(input, output, session, *,
                 id="sidebar_nav",
                 header=badge,
             ),
-            ui.div(help_btn, docs_link, github_link, class_="d-flex gap-1 mt-2"),
+            ui.div(help_btn, docs_link, docs_online_link, github_link, class_="d-flex gap-1 mt-2"),
         )
 
     # HELP-INLINE-1: workspace help modal

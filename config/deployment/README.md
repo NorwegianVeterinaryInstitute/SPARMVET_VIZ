@@ -39,21 +39,20 @@ The active level is logged at startup: `[Bootloader] Deployment resolved at leve
 
 ## Creating a New Deployment
 
-Copy `templates/deployment_template.yaml`, fill in your paths and deployment type, and place it at the appropriate level. The four required location keys are:
+Copy `templates/deployment_template.yaml`, fill in your paths and deployment type, and place it at the appropriate level. The three required location keys are:
 
 ```yaml
 locations:
-  raw_data:      "..."   # read-only input files
   data_analysis_recipes:     "..."   # YAML data analysis recipes and step lists
   user_data: "..."   # user-writable: the app builds its own folder SPARMVET-VIZ_APP here (sessions, stored tables, logs)
   gallery:       "..."   # gallery assets (read-only)
 ```
 
-The key `cache` is removed (D-0731): a deployment file that lists it is refused at start with one plain line. All location paths are relative to `project_root` (if set), otherwise relative to CWD.
+The keys `cache` (D-0731) and `raw_data` (D-1102: nothing reads it since a recipe names no data file) are removed: a deployment file that lists one is refused at start with one plain line. All location paths are relative to `project_root` (if set), otherwise relative to CWD.
 
 ## The demo deployment of December 2026
 
-`testing/deployments/202612_demo_deployment.yaml` is for the owner's demo: app features `developer`, no default recipe (the first recipe that passes the load gate opens; the selector is visible), the shipped recipes folder, `raw_data` as in `local.yaml`, and `user_data: USER_DIRECTORY/` (the simulated user directory at the repository root, git-ignored, created on demand). PROVISIONAL. Start it with:
+`testing/deployments/202612_demo_deployment.yaml` is for the owner's demo: app features `developer`, no default recipe (the first recipe that passes the load gate opens; the selector is visible), the shipped recipes folder, and `user_data: USER_DIRECTORY/` (the simulated user directory at the repository root, git-ignored, created on demand). PROVISIONAL. Start it with:
 
 ```bash
 PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000

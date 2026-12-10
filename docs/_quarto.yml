@@ -8,11 +8,11 @@ project:
 
 
 book:
-  title: "Bioinformatics Dashboard: Walking Skeleton"
+  title: "SPARMVET-VIZ"
   # Add a logo to the sidebar for a pro look
   # logo: assets/logo.png
 
-  repo-url: https://github.com/NorwegianVeterinaryInstitute/SPARMVET_VIZ
+  repo-url: https://github.com/evezeyl/SPARMVET_VIZ
   repo-branch: main  
   repo-subdir: docs
   repo-actions: [edit, issue, source]
@@ -56,6 +56,10 @@ book:
       - reference/ui_style_guide.qmd # CSS panel map, element selectors, style constraints
       - troubleshooting/index.qmd # Startup error catalog — one entry per DeploymentError slug (ADR-078)
       - deployment/deployment_guide.qmd # Deployment guide — deployment file, location keys, connector setup (ADR-048, ADR-074)
+      - deployment/portable_release.qmd # Testers: the portable demo (zip or uv), 3 steps, where the files are, update
+      - deployment/dependencies.qmd # Register of every dependency (Python and not Python): purpose, version, pin, how each build provides it
+      - deployment/container.qmd # Testers: the container image (Podman, Docker, Apptainer; Linux, macOS, Windows), what the app writes
+      - deployment/release_howto.qmd # Release makers: build script, workflow, publishing, what to change
 
   - part: "Chapter 2: Non-Coder User Guide"
     # Absolute user focus: Visual mapping, No Code, Analogies, YAML 101

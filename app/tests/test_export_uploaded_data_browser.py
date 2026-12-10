@@ -24,6 +24,7 @@ from shiny.run import ShinyAppProc
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_export_download import _download, _open_export_panel
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
+from app.modules.session_data import SHORT_HASH_LENGTH
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 REPO = Path(__file__).resolve().parents[2]
@@ -93,7 +94,7 @@ def test_the_export_after_an_upload_reads_the_uploaded_data_and_says_so(page: Pa
         run = yaml.safe_load(_read(z, "effective_run.yaml"))
         record = run["data_files"]["ResFinder"]
         assert record["read_from"] == "app_copy_of_upload" and record["original_name"] == "my_own_resfinder.tsv" and record["sha256"] == sha, record
-        assert f"/sessions/{run['session']['session_id']}/data/{sha}.tsv" in record["path"].replace("\\", "/"), record["path"]
+        assert f"/sessions/{run['session']['session_id']}/data/{sha[:SHORT_HASH_LENGTH]}.tsv" in record["path"].replace("\\", "/"), record["path"]
         # the other tables still say they are the example data (they were not replaced)
         other = {t: r["read_from"] for t, r in run["data_files"].items() if t != "ResFinder"}
         assert other and set(other.values()) == {"app_copy_of_example_data"}, other

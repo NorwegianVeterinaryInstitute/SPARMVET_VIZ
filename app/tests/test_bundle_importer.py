@@ -74,9 +74,8 @@ from app.modules.app_versions import current_versions
 
 
 class _FakeBootloader:
-    def __init__(self, *, raw_data_dir: Path, recipes_dir: Path, user_data_dir: Path,
+    def __init__(self, *, recipes_dir: Path, user_data_dir: Path,
                  available: dict[str, Path] | None = None):
-        self._raw_data_dir = raw_data_dir
         self.data_analysis_recipes_dir = recipes_dir
         self._user_data_dir = user_data_dir
         self.available_data_analysis_recipes = available or {}
@@ -86,7 +85,7 @@ class _FakeBootloader:
         return SessionImportLimits.default()
 
     def get_location(self, key: str) -> Path:
-        return {"raw_data": self._raw_data_dir, "user_data": self._user_data_dir}[key]
+        return {"user_data": self._user_data_dir}[key]
 
     def get_app_folder(self, key: str) -> Path:
         return app_folder(self._user_data_dir, key)
@@ -158,9 +157,8 @@ def _rewrite_effective_run(zip_bytes: bytes, run: dict) -> bytes:
 def _fresh_bootloader(tmp_path: Path, **kw) -> _FakeBootloader:
     recipes_dir = tmp_path / "recipes"
     recipes_dir.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "raw_data").mkdir(exist_ok=True)       # the deployment's data folder exists (the ingestor needs it)
+    (tmp_path / "raw_data").mkdir(exist_ok=True)       # a folder of data files lying next to the importer: nothing may read it
     return _FakeBootloader(
-        raw_data_dir=tmp_path / "raw_data",
         recipes_dir=recipes_dir,
         user_data_dir=tmp_path / "user_data",
         **kw,

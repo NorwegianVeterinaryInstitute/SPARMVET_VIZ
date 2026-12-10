@@ -9,6 +9,24 @@ SPARMVET (SP-Analytical AMR Visualization Engine) is a modular, declarative fram
 > prototype under active development, not production-audited software, until a manual code-review
 > pass has been completed (planned: one module at a time, before any deployment handling real data).
 
+## Documentation and install
+
+- **Read the documentation online, before installing:** <https://evezeyl.github.io/SPARMVET_VIZ/> (use the app, deployments, the developer guides).
+- **Install the app to test it (no developer tools needed):** [install page for testers](https://evezeyl.github.io/SPARMVET_VIZ/deployment/portable_release.html) (source: [docs/deployment/portable_release.qmd](./docs/deployment/portable_release.qmd)). The zip files are on the [GitHub releases page](https://github.com/evezeyl/SPARMVET_VIZ/releases).
+- **What is in the download (and why it is large):** the test zip and the container image contain everything the app needs (its own Python and libraries, Quarto with Pandoc, LaTeX, a headless Chromium for the diagram of the PDF and Word reports, the documentation and the examples), so nothing else has to be installed and no dependency can be missing; the register below lists each part with its version and licence.
+- **What the app depends on** (Python packages, Quarto, LaTeX, the Python runtime, ...; what each is for, its version, where it is pinned, how each build provides it): [register of dependencies](./docs/deployment/dependencies.qmd). The full zip works with no internet; the uv way needs the internet at the install and at the first start (without internet use the full zip).
+- The same documentation is also inside the app (the "Full Documentation" link) and inside every release zip.
+
+### For maintainers: turn on the online documentation (one time)
+
+The workflow `.github/workflows/docs-pages.yml` renders the book `docs/` (`quarto render docs --no-execute`) and publishes it with GitHub Pages at every push to `main` (the release line), or when started by hand from the Actions tab. Before the first run, the owner sets the source once: repository **Settings > Pages > Build and deployment > Source: GitHub Actions**. The same setting with the GitHub CLI:
+
+```bash
+gh api -X POST repos/evezeyl/SPARMVET_VIZ/pages -f build_type=workflow
+```
+
+(If Pages already exists, use `-X PUT` instead of `-X POST`.) Until this is done, the workflow's deploy step fails and the link above gives a 404.
+
 ## 🤖 How This Project Is Built
 
 An AI coding agent (Claude Code) does the implementation; the project owner directs the work,
@@ -172,7 +190,7 @@ Detailed technical guides are in the [docs/](./docs/) directory:
 
 | Script | Purpose |
 |---|---|
-| `scripts/install_libs.sh` | Install all 8 editable libs in one command (`VENV=.my_venv ./scripts/install_libs.sh`) |
+| `scripts/install_libs.sh` | Install every lib of `libs/` (those with a `pyproject.toml`) as editable, in one command (`VENV=.my_venv ./scripts/install_libs.sh`) |
 
 ### `assets/scripts/` — data analysis recipe and deployment authoring
 
@@ -189,3 +207,7 @@ Detailed technical guides are in the [docs/](./docs/) directory:
 ## ⚖️ Standards & Governance
 
 This project follows the **Violet Law** (Component naming convention) and the **@verify Protocol** (Mandatory evidence-based testing).
+
+## Licence
+
+The software is licensed under the Apache License 2.0 (`LICENSE`); copyright 2026 Norwegian Veterinary Institute (`NOTICE`). The licences of the third-party components that a release contains are in `THIRD_PARTY_LICENSES/` (made by the build of the release), and the credit and licence of the example data are in `DATA_SOURCES.md`.

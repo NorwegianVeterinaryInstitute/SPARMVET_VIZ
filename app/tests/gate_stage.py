@@ -1,6 +1,6 @@
 """Staging for the browser tests of the HOME load gate (GATE-GAP-1): a staged copy of a shipped recipe, a running app, breaks and repairs.
 
-The copy is `zz_gate_gap_stage` in a work folder of its own under `tmpAI/gate_stage/<unique name>/` (recipes, data, cache and
+The copy is `zz_gg` in a work folder of its own under `tmpAI/gate_stage/<unique name>/` (recipes, data, cache and
 user data, and a deployment file that points at them); the app is started on that deployment. No tracked folder is written, so
 a test that lists `testing/data` or `config/` in parallel never sees it. The folder is removed at the end.
 One exception, forced by the app: Blueprint lists its recipes from `testing/recipes` of the working
@@ -48,8 +48,8 @@ def shipped_plots_with_own_tier3(recipe_id: str = "1_test_data_ST22_dummy") -> l
 def shipped_plot_count(recipe_id: str = "1_test_data_ST22_dummy") -> int:
     return sum(len(group["plots"]) for group in shipped_recipe_raw(recipe_id)["analysis_groups"].values())
 SOURCE = "1_test_data_ST22_dummy"
-STAGE_PREFIX = "zz_gate_gap_stage"
-# the staged name carries the pid of the process that owns it: `zz_gate_gap_stage_p<pid>_<hex>`; set by stage()
+STAGE_PREFIX = "zz_gg"                 # short on purpose: the staged recipe id is `<prefix>_p<pid>_<8 hex>` and the demo recipe sits 4 characters under the path budget of D-1117 (120), so the id may be at most 26 characters
+# the staged name carries the pid of the process that owns it: `zz_gg_p<pid>_<hex>`; set by stage()
 STAGE = STAGE_PREFIX
 OTHER = "zz_gate_gap_other"
 LABEL = "ZZ Gate Gap Stage Label"
@@ -88,7 +88,7 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
         (recipes / f"{OTHER}.yaml").write_text(other)
         (recipes / f"{OTHER}.data.yaml").write_text(listing.replace(f"recipe_id: {SOURCE}\n", f"recipe_id: {OTHER}\n", 1))
     FRAGMENT = recipes / STAGE / "wrangling" / "MLST_wrangling.yaml"
-    locations = {"raw_data": str(data), "data_analysis_recipes": str(recipes),
+    locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):
         Path(locations[key]).mkdir()

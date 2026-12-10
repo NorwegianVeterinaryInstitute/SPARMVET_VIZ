@@ -14,7 +14,33 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-No blocking item today. Item 72 is answered (2026-12-03, option a); see the answered index.
+Release and container (2026-12-07). They block the release branch task/container-isolation and the direct-run tests. Details: tmpAI/reports/deploy_simple/container_isolation.md and container_paths_survey.md. Recommendation first; until you answer nothing of it is built.
+
+**78. PDF of the export report.** HTML and Word render in every build; PDF needs LaTeX, which no build ships, so choosing PDF fails today. (a) Hide the PDF choice when LaTeX is missing, documented; 0 MB. (b) Ship TinyTeX in every build: a few hundred MB per system. (c) Render PDF with Typst, already inside Quarto: 0 MB, but the report's layout filter (long hashes and paths wrapped, page width) is rewritten and the PDF looks somewhat different. Recommendation: (c), with (a) as the safety net until (c) is done.
+Answered 2026-12-07: (b), LaTeX (TinyTeX) in every build (D-1091).
+
+**79. Quarto in the uv way.** (a) As built: on first start the app downloads its system's Quarto (about 125 MB) from the official release, checked against the recorded checksum; without internet the app starts and says the report cannot render yet. (b) Ship both systems' Quarto in the uv zip: no download, but 7 MB becomes about 260 MB. Recommendation: (a), because the uv way downloads its Python libraries at first start anyway; people without internet use the full zip.
+Answered 2026-12-07: (a); the guide says the uv way needs the internet, otherwise choose the zip (D-1093).
+
+**80. Exports also written to a server folder?** Today an export is a browser download only; on a server or Galaxy only what the tool writes to its outputs folder is kept. (a) Download only. (b) Also write every export to an exports folder automatically when one is set (settings or environment variable); the download stays. (c) A separate "save on the server" button. Recommendation: (b).
+
+Answered 2026-12-07: (b) (D-1095).
+
+**81. Environment variables and precedence.** Proposed names: SPARMVET_USER_DATA, SPARMVET_RECIPES_DIR, SPARMVET_RAW_DATA_DIR, SPARMVET_GALLERY_DIR, SPARMVET_EXPORT_DIR, SPARMVET_HOST, SPARMVET_PORT. (a) The environment variable wins over the settings file. (b) The settings file wins. Recommendation: (a), the usual rule for containers; the app prints at start where each value came from.
+
+Answered 2026-12-07: (a), SPARMVET_ names OK; first review which directories are really needed (D-1096).
+
+**82. Running under a sub-path behind a proxy** (https://server/some/path/). Today it breaks (for example the documentation link is fixed to /docs/). (a) Now. (b) Later, while the targets give the app its own address. Recommendation: (b), but make the documentation link relative now.
+
+Answered 2026-12-07: later, settled by 84; documentation link relative plus the online docs (D-1097).
+
+**83. Read-only recipes folder.** (a) Accept it: the demo recipes are not copied (one line says so), recipe uploads are switched off with a plain message, the Gallery index is written under the data folder. (b) Require a writable recipes folder. Recommendation: (a).
+
+Answered 2026-12-07: (b), writable; only HOME and GALLERY are used now (D-1098).
+
+**84. Galaxy mode.** Galaxy shows an interactive tool on its own sub-address (default, requires_domain) or under a path. Recommendation: the sub-address (no sub-path support needed, goes with 82 b); to be checked against how usegalaxy.eu runs interactive tools.
+
+Answered 2026-12-07: the sub-address (D-1099).
 
 ## 2. Recipe for the demo
 
@@ -60,6 +86,18 @@ About the TEST_LAB user space. No open question in this section today.
 - the UML model is kept in step with the app (`workspace_standard.md`, "UML & ADR Sync Law");
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
+
+**75. To do at your computer: push the container image (Docker Hub).** Added 2026-12-07 (D-1079, D-1080); you push from your own machine. Not urgent: wait until the licence fixes are merged (LICENCE-RELEASE-1).
+1. Build the image from dev: `./.venv/bin/python assets/scripts/build_portable_release.py --flavour container --image sparmvet-demo:<version>` (rootless podman).
+2. `podman login docker.io` (user `evezeyl`; password: a Docker Hub personal access token with Read & Write, made in Account settings -> Personal access tokens).
+3. `podman tag sparmvet-demo:<version> docker.io/evezeyl/sparmvet-demo:<version>` and `podman push docker.io/evezeyl/sparmvet-demo:<version>`; the same with `:latest` if wanted.
+4. Open question with it: should the GitHub workflow still publish to ghcr.io on a release tag (it needs no setup), or should publishing be by hand only? Until you answer, nothing is published by the workflow (no release tag is pushed).
+
+**76. Confirm the reading of D-1088.** Added 2026-12-07. Your answer was "Nothing public its ok" about the ST22 demo data. The coordinator read it as: the ST22 dummy data holds nothing that may not be public, so it ships in the release. Is that right?
+Answered 2026-12-07: yes (D-1088 confirmed).
+
+**77. May issue #90 (the out-of-date Dockerfile) be closed?** Added 2026-12-07. The container work merged into dev on 2026-12-07 (ade24af0) replaced that Dockerfile and its build.
+Answered 2026-12-07: close it when all the release tests pass and the deployment is proven (D-1089).
 
 ## Deferred after 2 - DEMO
 
@@ -185,6 +223,9 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-11-28 and 2026-11-29: the hand-copied session folder refused (D-0742); "keep both" on an equal session import refused (D-0743); no hash of a stored file at every read (D-0744); a table with zero rows is valid (D-0745); both upload refusals lifted (D-0746); exact duplicate rows removed as a visible step (D-0747); the stored file of a plot belongs to its recipe (D-0771, replaces D-0534); exploration filters cleared when the data choice changes (D-0772); a metadata table no join uses refused in HOME (D-0773); date and time comparisons kept (D-0774); a duplicated id in the metadata refused at the data check (D-0775); samples with no hit get a line (D-0776, D-0777); the no-hit wording and the counts (D-0787 to D-0794, D-0801); the ledger of the export re-runs the checks of Add (D-0784); one ordered list of a table's steps (D-0779); a column drop at every tier with a warning (D-0781); the reason box and Add (D-0778 to D-0780, D-0782, D-0783, D-0790); the audit log and the session names (D-0785, D-0823); the logs in the app folder (D-0748); the parked session (D-0786, D-0825); the three parked branches (D-0749); the rows that look doubled after a join (D-0757, D-0758); the VirulenceFinder step removed (D-0759); the recipe with a bug and the data checked only when chosen (D-0766 to D-0768, D-0769, D-0770); HOME's Audit flow (D-0802 to D-0817); the lineage walk and the trial (D-0818 to D-0822); the layout of the test data (D-0801); the recipe of the names (D-0827 to D-0829).
 
 ## Counts
+
+2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: none. Answered: 78 to 84.
+2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
 
 Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.
 

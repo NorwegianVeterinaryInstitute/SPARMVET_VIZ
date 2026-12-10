@@ -4,7 +4,7 @@ data_engine: python-polars
 plot_engine: python-plotnine
 info:
   ui_label: Figshare AMR Triple-Source Integration
-  contact: "Eve (evezeyl@gmail.com) — contact in case of problems"
+  contact: "Eve (see the issue tracker of the project)"
   category: Integration Demo
   tags:
   - figshare
@@ -15,6 +15,14 @@ info:
   description: 'Triple-source integration of AMR metadata, phenotypic resistance,
     and genotypic resistance data from Chung (2023). CC-BY 4.0. https://doi.org/10.6084/m9.figshare.21737288.v1'
   version: '1.0'
+  data_credit:
+    data: "Sample information for AMR analysis. (the three tables fg_metadata, fg_phenotypes and fg_genotypes)"
+    authors: "Henri Chung"
+    published_by: "figshare, 2023, version 1"
+    source: "https://doi.org/10.6084/m9.figshare.21737288.v1"
+    licence: "Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/"
+    related_article: "Chung HC et al. (2023), PLoS ONE 18(8): e0290473, https://doi.org/10.1371/journal.pone.0290473"
+    changes: "The original CSV files were converted to tab separated files; 20 carriage return bytes inside nine values of fg_metadata were removed. No other value was changed. The authors of the data did not review or endorse this use. Details: DATA_SOURCES.md."
 
 # ── Data Schemas ──────────────────────────────────────────────────────────────
 # Fragment files: figshare_integration/{input_fields,wrangling,output_fields}/

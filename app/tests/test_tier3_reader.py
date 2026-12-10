@@ -322,7 +322,7 @@ def test_a_plot_the_recipe_does_not_name_has_no_key_and_a_table_it_does_not_name
     assert keys.tier2_key_of("Ghost") == keys.coarse_tier1_key
 
 
-SHIPPED_TIER3_PLOTS = {("cgmlst_hamming", "missing_alleles_categories"), ("cgmlst_hamming", "pct_typed"), ("cgmlst_hamming", "hamming_scatter"), ("1_test_data_ST22_dummy", "virulence_bar"), ("1_test_data_ST22_dummy", "amr_heatmap"), ("1_test_data_ST22_dummy", "multi_resistance_by_country"), ("1_test_data_ST22_dummy", "multi_resistance_by_source"), ("1_test_data_ST22_dummy", "plasmid_prevalence_by_country")}   # the plots of the shipped recipes that write tier-3 steps
+SHIPPED_TIER3_PLOTS = {("cgmlst_hamming", "missing_alleles_categories"), ("cgmlst_hamming", "pct_typed"), ("cgmlst_hamming", "hamming_scatter"), ("1_test_data_ST22_dummy", "virulence_bar"), ("1_test_data_ST22_dummy", "amr_heatmap"), ("1_test_data_ST22_dummy", "multi_resistance_by_country"), ("1_test_data_ST22_dummy", "multi_resistance_by_source"), ("1_test_data_ST22_dummy", "plasmid_by_country")}   # the plots of the shipped recipes that write tier-3 steps
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: str(Path(p).relative_to(ROOT)))

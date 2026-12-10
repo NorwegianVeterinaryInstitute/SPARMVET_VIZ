@@ -1,7 +1,7 @@
 """A session is an isolated sandbox (slice W4a of `.claude/design/session_workspace.md`, SESSION-SANDBOX; D-1034, D-1036, D-1024, D-0312, D-0981, D-1023, D-0720, D-0744).
 
 What the design expects (each point is a test below; the run states it before it is made, D-0561):
-- an upload lands in the SESSION'S OWN folder (`sessions/<id>/data/<sha256>.tsv`), the register names it by a path relative to the folder, the view reads that copy, and nothing is kept in a
+- an upload lands in the SESSION'S OWN folder (`sessions/<id>/data/<12 hex>.tsv`), the register names it by a path relative to the folder, the view reads that copy, and nothing is kept in a
   shared store (there is no `data_hashed/` any more); the view's intake copy is removed once the session holds it;
 - two sessions on the same bytes each hold their own copy (D-1034: once per session), and deleting one leaves the other's files byte-equal;
 - a file read by two tables of one session is copied once (D-1036 point 3);
@@ -51,6 +51,7 @@ from app.modules.data_import_check import Candidate, apply_import
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.listed_data import copy_template, take_example
 from app.modules.session_data import session_intake
+from app.modules.session_data import SHORT_HASH_LENGTH
 from app.modules.session_manager import (LegacySessionError, SessionImportLimits, SessionImportRefused, SessionManager,
                                          data_source_of, files_now)
 
@@ -138,7 +139,7 @@ def test_an_upload_lands_in_the_session_folder(world):
     folder = world.manager.folder_of(register["session_id"])
     rec = register["main_data"]["files"][TABLE]
     sha = hashlib.sha256(up.read_bytes()).hexdigest()
-    assert rec["stored"] is True and rec["copy_path"] == f"data/{sha}.tsv" and rec["original_name"] == up.name
+    assert rec["stored"] is True and rec["copy_path"] == f"data/{sha[:SHORT_HASH_LENGTH]}.tsv" and rec["original_name"] == up.name
     copy = folder / rec["copy_path"]
     assert copy.is_file() and copy.read_bytes() == up.read_bytes()                                        # MUTATION M1 fails here
     held = view.session_files(DEMO)[TABLE]

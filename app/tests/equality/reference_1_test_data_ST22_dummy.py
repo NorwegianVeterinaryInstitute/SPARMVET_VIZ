@@ -4,7 +4,7 @@ PROVISIONAL (Eve's rule of 2026-11-15; re-pointed on 2026-11-29 from the dropped
 
 Covered: the tables metadata_schema, ResFinder, PlasmidFinder, AMR_phenotype_reference, the joins ResFinder_with_metadata (with the multi-resistance flag: at least 3
 antimicrobial categories, Magiorakos et al. 2012) and PlasmidFinder_with_metadata, and the tables and pictures of the three plots that count samples
-(multi_resistance_by_country, multi_resistance_by_source, plasmid_prevalence_by_country; the counting is the plot's own tier 3).
+(multi_resistance_by_country, multi_resistance_by_source, plasmid_by_country; the counting is the plot's own tier 3).
 
 Independence rule: this file was written from the MEANING of the recipe (the recipe files, the format spec, the user documentation of the actions, the Polars
 documentation), not copied from the engine's code. It imports only `polars`, `plotnine` and the standard library: nothing from `libs/` or `app/`. Do not "fix" it to
@@ -217,7 +217,7 @@ def reference_table_t2(name: str, files: dict[str, Path], null_values: list[str]
 PLOT_TARGETS = {
     "multi_resistance_by_country": "ResFinder_with_metadata",
     "multi_resistance_by_source": "ResFinder_with_metadata",
-    "plasmid_prevalence_by_country": "PlasmidFinder_with_metadata",
+    "plasmid_by_country": "PlasmidFinder_with_metadata",
 }
 GROUP_COLUMN = {"multi_resistance_by_country": "country", "multi_resistance_by_source": "source"}
 
@@ -265,7 +265,7 @@ def sample_counts_table(plot_id: str, table: pl.DataFrame) -> pl.DataFrame:
         schema = {column: pl.String, "multiresistant": pl.String, "n_samples": pl.UInt32, "group_n": pl.UInt32, "group_k": pl.UInt32,
                   "share_low": pl.Float64, "share_high": pl.Float64, "group_label": pl.String}
         return pl.DataFrame(out, schema=schema, orient="row")
-    if plot_id == "plasmid_prevalence_by_country":
+    if plot_id == "plasmid_by_country":
         samples: dict = {}
         for r in rows:
             country = r["country"] if r["country"] is not None else "no country"
@@ -297,7 +297,7 @@ def reference_plot(plot_id: str, table: pl.DataFrame) -> p9.ggplot:
         return (p9.ggplot(data, p9.aes(x="group_label", y="n_samples", fill="multiresistant")) + p9.geom_col()
                 + p9.labs(title=f"Multi-resistant samples (at least 3 antimicrobial categories) by {name}", caption=CAPTION, x=name, y="Number of samples", fill="Multi-resistant")
                 + p9.theme_light())
-    if plot_id == "plasmid_prevalence_by_country":
+    if plot_id == "plasmid_by_country":
         return (p9.ggplot(data, p9.aes(x="plasmid_name", y="n_samples")) + p9.geom_col()
                 + p9.labs(title="Samples with each plasmid type, by Country",
                           caption="Each bar counts samples, not hits;\na sample can have several plasmid types. Samples with no plasmid hit are in the bar 'no plasmid hit'.",

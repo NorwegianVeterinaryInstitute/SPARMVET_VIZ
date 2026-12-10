@@ -225,7 +225,7 @@ def _boot(world):
     boot.deployment_config = {}
     boot._all_data_analysis_recipes = {DEMO: str(template)}
     boot.available_data_analysis_recipes = {DEMO: str(template)}
-    boot.get_location = lambda key: ROOT / "testing" / "data" if key == "raw_data" else template.parent
+    boot.get_location = lambda key: template.parent
     boot.get_imports_dir = lambda: None
     return boot
 

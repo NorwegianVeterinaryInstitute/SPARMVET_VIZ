@@ -242,6 +242,14 @@ def _step_comment(node: dict) -> str:
     return f"Audit step {node.get('id')}" + (f", {when}" if when else "") + f": {node.get('reason', '')}" + (f" Note at this place: {note}" if note else "")
 
 
+AUDIT_RECIPE_SUFFIX = "_audit"      # the one place that says how the audit recipe is named (D-0977); `name_budget` reads it (D-1126)
+
+
+def audit_recipe_id(original_id: str) -> str:
+    """The id (and file name) of the audit recipe of `original_id` (D-0977)."""
+    return f"{original_id}{AUDIT_RECIPE_SUFFIX}"
+
+
 def audit_recipe_of(raw: dict, nodes: Iterable[dict], original_id: str, made_on: str, plans: PlanBook) -> dict:
     """The AUDIT RECIPE of an export made in Audit mode (D-0622, D-0977; PROVISIONAL form): a copy of the session's FLAT recipe (`raw`, the recipe the view runs: the session's copy of
     its template, flattened once at its import, `recipe_copy`) with every audit step at its place (`bake_place_steps`, each step carrying its reason), under the id `<original id>_audit`
@@ -249,7 +257,7 @@ def audit_recipe_of(raw: dict, nodes: Iterable[dict], original_id: str, made_on:
     resolved again here: the copy is already one file. It is an ordinary recipe of format 1: the app opens it and runs it like any recipe, with the same data references as the
     original, and running it gives the audited tables and plots. The argument is not changed. Raises what `bake_place_steps` raises."""
     audit = bake_place_steps(raw, nodes, plans)
-    audit["id"] = f"{original_id}_audit"
+    audit["id"] = audit_recipe_id(original_id)
     info = dict(audit.get("info") or {})
     label = str(info.get("ui_label") or original_id)
     info["ui_label"] = f"{label} (audited)"
@@ -263,7 +271,7 @@ def audit_recipe_of(raw: dict, nodes: Iterable[dict], original_id: str, made_on:
 def audit_recipe_sentence(path: str, original_id: str) -> str:
     """One plain sentence for the README and the report: which folder holds the audit recipe, that the app opens it like any recipe and that running it gives the audited results (PROVISIONAL words)."""
     return (f"{path} is the audit recipe of '{original_id}': the original recipe with every audit step written at its place, each with its reason in its own comment. It is a recipe like any "
-            f"other: the app opens it (put the file in the recipes folder, with the data it reads: its data references are the original's) and running it gives the audited tables and plots of this export.")
+            f"other: the app opens it (put the file in the recipes folder) and running it gives the audited tables and plots of this export. It names no data file: next to it write <audit id>.data.yaml, a copy of the original's example-data file with its first line recipe_id changed to the audit id.")
 
 
 def _body_of(recipe: dict, tier: str, name: str) -> dict:

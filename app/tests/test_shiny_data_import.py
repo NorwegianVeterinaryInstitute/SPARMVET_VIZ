@@ -22,6 +22,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
+from app.modules.session_data import SHORT_HASH_LENGTH
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 REPO = Path(__file__).resolve().parents[2]
@@ -90,7 +91,7 @@ def test_the_recipes_own_file_is_accepted_and_a_file_with_slug_headers_is_refuse
         sha = hashlib.sha256(kept).hexdigest()
         sessions = bootloader.get_app_folder("sessions")
         for _ in range(60):          # W4a: HOME's sync copies the upload into the session's own folder (D-1034)
-            copies = list(sessions.glob(f"*/data/{sha}.tsv"))
+            copies = list(sessions.glob(f"*/data/{sha[:SHORT_HASH_LENGTH]}.tsv"))
             if copies:
                 break
             page.wait_for_timeout(500)

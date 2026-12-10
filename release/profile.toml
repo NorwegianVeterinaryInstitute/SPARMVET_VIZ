@@ -1,0 +1,195 @@
+# What the portable release ships (the single list; assets/scripts/build_portable_release.py reads it).
+# The release is HOME and GALLERY, the configuration of the December 2026 demo, and the recipes.
+# Left out on purpose: BLUEPRINT and Test Lab (not part of the demo), the developer and qa app features,
+# the tests, the documentation sources, the process files (.claude, FOR_EVE, tmpAI), the developer scripts,
+# and every data file that is not public (USER_DIRECTORY, the cgMLST demo data: that recipe ships without data).
+# A path is relative to the root of the repository. A folder is copied whole except what `exclude` names
+# (names or patterns, matched on each file and folder name).
+
+[release]
+folder = "sparmvet"             # the one folder inside the zip (short on purpose: Windows stops a full file name at 260 characters)
+name = "sparmvet-demo"          # the first part of the zip's file name (then the version, the commit and the system)
+python = "3.14"                 # the Python of the release; the same as .python-version and requires-python
+
+# The libraries of libs/ that ship (their src folder). test_lab and id_reconciliation are not imported unless the Test Lab is on.
+libs = ["utils", "ingestion", "transformer", "viz_factory", "viz_gallery", "connector", "blueprint_arch"]
+
+[[copy]]
+src = "app"
+dest = "app"
+exclude = ["tests", "__pycache__", "*.pyc", "old_app_entry_legacy.py"]
+
+[[copy]]
+src = "config/ui"
+dest = "config/ui"
+exclude = ["agents", "__pycache__", "blueprint_standard_left.yaml", "blueprint_standard_right.yaml", "testlab_standard_left.yaml", "testlab_standard_right.yaml"]
+
+[[copy]]
+src = "config/palettes.yaml"
+dest = "config/palettes.yaml"
+
+[[copy]]
+src = "config/references"
+dest = "config/references"
+
+[[copy]]
+src = "assets/gallery_data"
+dest = "assets/gallery_data"
+exclude = ["__pycache__"]
+
+# The recipes HOME offers (the list is in sparmvet_settings.yaml): each recipe file, its folder of included files,
+# and its example-data file. The cgMLST recipe ships WITHOUT data and without an example-data file (Eve, 2026-12-07): its data is not public.
+[[copy]]
+src = "testing/recipes/1_test_data_ST22_dummy.yaml"
+dest = "recipes/1_test_data_ST22_dummy.yaml"
+[[copy]]
+src = "testing/recipes/1_test_data_ST22_dummy.data.yaml"
+dest = "recipes/1_test_data_ST22_dummy.data.yaml"
+[[copy]]
+src = "testing/recipes/1_test_data_ST22_dummy"
+dest = "recipes/1_test_data_ST22_dummy"
+[[copy]]
+src = "testing/recipes/figshare_integration.yaml"
+dest = "recipes/figshare_integration.yaml"
+[[copy]]
+src = "testing/recipes/figshare_integration.data.yaml"
+dest = "recipes/figshare_integration.data.yaml"
+[[copy]]
+src = "testing/recipes/figshare_integration"
+dest = "recipes/figshare_integration"
+
+[[copy]]
+src = "testing/recipes/cgmlst_hamming.yaml"
+dest = "recipes/cgmlst_hamming.yaml"
+
+# The example data those recipes list (public: made for the tests of the project).
+[[copy]]
+src = "testing/data/1_test_data_ST22_dummy"
+dest = "example_data/1_test_data_ST22_dummy"
+[[copy]]
+src = "libs/transformer/tests/data/fg_phenotypes.tsv"
+dest = "example_data/figshare/fg_phenotypes.tsv"
+[[copy]]
+src = "libs/transformer/tests/data/fg_genotypes.tsv"
+dest = "example_data/figshare/fg_genotypes.tsv"
+[[copy]]
+src = "libs/transformer/tests/data/fg_metadata.tsv"
+dest = "example_data/figshare/fg_metadata.tsv"
+
+# The licences of the third-party components (D-1086): the build writes THIRD_PARTY_LICENSES/ into every flavour from these (assets/scripts/build_portable_release.py
+# with release/third_party.py): the licence files of every Python package of uv.lock, of the Python runtime and of Quarto, and the static texts of the other components.
+# The licence texts of the vendored JavaScript are in app/src/www/vendor/licenses/ and ship with the app folder.
+[third_party]
+dir = "THIRD_PARTY_LICENSES"
+intro = "release/third_party/intro.md"
+components = "release/third_party/components.toml"
+texts = "release/third_party/texts"
+
+# The example-data files give paths from the root of the checkout; in the release the data is in example_data/.
+[[rewrite]]
+files = "recipes/*.data.yaml"
+replace = [
+    ["./testing/data/1_test_data_ST22_dummy/", "./example_data/1_test_data_ST22_dummy/"],
+    ["./libs/transformer/tests/data/", "./example_data/figshare/"],
+]
+
+# Files of the release that come from release/ (the file name in release/, the place in the release; `flavour` = one name or a list of names: full, source, container;
+# no `flavour` = every flavour). The container flavour is the build context of the image (assets/containers/Dockerfile): the same files and its own few ones below.
+[[file]]
+src = "release/launch.py"
+dest = "launch.py"
+[[file]]
+src = "release/quarto_install.py"
+dest = "quarto_install.py"
+[[file]]
+src = "release/isolation_report.py"
+dest = "isolation_report.py"
+[[file]]
+src = "release/quarto.toml"
+dest = "quarto.toml"
+[[file]]
+src = "release/mirror.toml"
+dest = "mirror.toml"
+[[file]]
+src = "release/tinytex_install.py"
+dest = "tinytex_install.py"
+[[file]]
+src = "release/tinytex.toml"
+dest = "tinytex.toml"
+[[file]]
+src = "release/chromium_install.py"
+dest = "chromium_install.py"
+[[file]]
+src = "release/chromium.toml"
+dest = "chromium.toml"
+[[file]]
+src = "release/sparmvet_settings.yaml"
+dest = "sparmvet_settings.yaml"
+flavour = ["full", "source"]
+[[file]]
+src = "release/container_settings.yaml"
+dest = "sparmvet_settings.yaml"
+flavour = "container"
+[[file]]
+src = "release/container_start.py"
+dest = "container_start.py"
+flavour = "container"
+[[file]]
+src = "assets/containers/Dockerfile"
+dest = "Dockerfile"
+flavour = "container"
+[[file]]
+src = "release/examples/custom.css"
+dest = "examples/custom.css"
+[[file]]
+src = "release/examples/sparmvet_settings.example.yaml"
+dest = "examples/sparmvet_settings.example.yaml"
+[[file]]
+src = "release/examples/README.txt"
+dest = "examples/README.txt"
+[[file]]
+src = "release/tab_icon.svg"
+dest = "branding/tab_icon.svg"
+[[file]]
+src = "release/app_features_release.yaml"
+dest = "config/app_features/release.yaml"
+[[file]]
+src = "docs/deployment/_tester_guide.md"
+dest = "README.txt"
+flavour = ["full", "source"]
+[[file]]
+src = "pyproject.toml"
+dest = "pyproject.toml"
+[[file]]
+src = "LICENSE"
+dest = "LICENSE"
+[[file]]
+src = "NOTICE"
+dest = "NOTICE"
+[[file]]
+src = "DATA_SOURCES.md"
+dest = "DATA_SOURCES.md"
+[[file]]
+src = "release/start.bat"
+dest = "start.bat"
+flavour = "full"
+[[file]]
+src = "release/start.sh"
+dest = "start.sh"
+flavour = "full"
+[[file]]
+src = "release/start-uv.bat"
+dest = "start-uv.bat"
+flavour = "source"
+[[file]]
+src = "release/start-uv.sh"
+dest = "start-uv.sh"
+flavour = "source"
+[[file]]
+src = "uv.lock"
+dest = "uv.lock"
+flavour = "source"
+[[file]]
+src = ".python-version"
+dest = ".python-version"
+flavour = "source"

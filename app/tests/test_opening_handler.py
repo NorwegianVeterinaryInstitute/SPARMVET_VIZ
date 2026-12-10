@@ -239,7 +239,7 @@ def gate(tmp_path, monkeypatch):
     monkeypatch.chdir(REPO)
     root = tmp_path / "dep"
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
+    for key in ("data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     (tmp_path / "dep.yaml").write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "qa",

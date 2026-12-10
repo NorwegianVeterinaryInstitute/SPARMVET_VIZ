@@ -44,7 +44,6 @@ default_app_features: pipeline-static
 project_root: "/data/sparmvet/amr_pipeline/"
 
 locations:
-  raw_data:      "inputs/"
   data_analysis_recipes:     "data_analysis_recipes/"
   user_data: "USER_DIRECTORY/"
   gallery:       "gallery/"
@@ -67,7 +66,6 @@ default_app_features: pipeline-static
 project_root: "/tmp/sparmvet_irida_cache/"
 
 locations:
-  raw_data:      "inputs/"
   data_analysis_recipes:     "data_analysis_recipes/"
   user_data: "USER_DIRECTORY/"
   gallery:       "gallery/"
@@ -197,6 +195,9 @@ No setup needed. The app uses `testing/deployments/local.yaml` from the reposito
 **Option B — app features:**
 Place a deployment at `~/.sparmvet/deployment.yaml` pointing at local data directories. The app picks it up automatically without touching the repository files.
 
+**Option C — the portable release (no installation, no admin rights):**
+A zip with its own Python, or a small zip started with `uv`, for people who only want to test the app on their own computer (Windows or Linux). Its deployment file is `sparmvet_settings.yaml` next to the start script: the folders are relative to the unzipped folder and the app keeps everything in it by default. How a tester uses it: [Try SPARMVET-VIZ on your own computer](portable_release.qmd). How it is built and published: [How to build and publish the portable release](release_howto.qmd).
+
 ---
 
 # 4. Running Multiple Pipelines
@@ -212,18 +213,17 @@ This isolation means that a bug in one pipeline's data or data analysis recipe c
 
 ---
 
-# 5. The Four Data Locations
+# 5. The Three Data Locations
 
-Every deployment defines the same four locations. All paths are relative to `project_root`.
+Every deployment defines the same three locations. All paths are relative to `project_root`.
 
 | Key | Purpose | Typical subdirectory |
 |---|---|---|
-| `raw_data` | Raw input files (TSV, Excel, VCF) before ingestion. A pipeline deployment does not find data here by name: it names its files in its `pipeline_data` file (section 3.1) | `inputs/` |
 | `data_analysis_recipes` | Pipeline YAML data analysis recipes and wrangling steps | `data_analysis_recipes/` |
 | `user_data` | The user's place. The app builds ONE folder in it, `SPARMVET-VIZ_APP` (sessions, stored tables, logs) and writes nothing else. Every shipped deployment file uses `USER_DIRECTORY/` | `USER_DIRECTORY/` |
 | `gallery` | Pre-rendered gallery examples and YAML example clones | `gallery/` |
 
-`cache` and `user_data` are written by the app. The others are read-only from the app's perspective (the pipeline or admin populates them). Ensure filesystem permissions reflect this.
+`user_data` is written by the app (everything it stores, and every export). `data_analysis_recipes` is written when a recipe is uploaded or saved, so the folder must be writable (D-1098; the app stops at the start when it is not). `gallery` is read-only. A pipeline does not put its data in a folder of the deployment: it names its files in its `pipeline_data` file (section 3.1). The location `raw_data` of older deployment files is removed (D-1102): a file that still lists it is refused at the start with one plain line; delete the line. Ensure filesystem permissions reflect this.
 
 ---
 

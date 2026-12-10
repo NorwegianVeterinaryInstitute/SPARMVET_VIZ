@@ -86,6 +86,10 @@ A column that you do not declare in `input_fields` is not read. The import write
 
 Keep the identity columns (the entity id, the gene, the accession) through the steps of tier 1 and tier 2. Remove them only in the last `polars_select` of the tier 1 of the collection. The recipe checker has no check on this. It is a rule of practice.
 
+### Keep recipe, table and plot ids short
+
+The app stores a table as `<recipe id>@<table id>.parquet` and the table a plot reads as `<recipe id>@<table id>__T3_<plot id>.parquet`. Windows stops a path at 260 characters, so the app keeps every path it writes to a budget, and a recipe is refused (with the name that is too long and by how many characters) when its longest stored name does not fit, also with the room the audit recipe needs (`<recipe id>_audit`). Keep the recipe id (the file name), the table ids and the plot ids short. The limit, the reason and the workaround are in `current_limits.md`, section "Length of names and folders (the Windows path limit)".
+
 ### Write a plot id once
 
 A plot id is written once in a recipe. The same id in two groups is refused with a plain line (check P07). Without this check, the later entry would silently replace the earlier one.

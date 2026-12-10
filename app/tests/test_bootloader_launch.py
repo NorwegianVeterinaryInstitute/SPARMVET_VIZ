@@ -31,7 +31,7 @@ def _deployment(tmp_path, name="dep.yaml", recipe=None, **extra):
     """Write a deployment file whose five locations are real folders under tmp_path."""
     root = tmp_path / name.replace(".yaml", "_data")
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
+    for key in ("data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     body = {"deployment_type": "filesystem", "locations": locations}
@@ -135,7 +135,6 @@ def test_keyword_beats_the_variable(tmp_path, monkeypatch):
 def test_missing_location_folder_stops_the_app(tmp_path, monkeypatch):
     dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
     (root / "gallery").rmdir()
-    (root / "raw_data").rmdir()
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     with pytest.raises(SystemExit):
         Bootloader()

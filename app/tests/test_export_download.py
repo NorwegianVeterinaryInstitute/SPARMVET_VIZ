@@ -411,3 +411,23 @@ def test_a_data_change_after_the_view_is_opened_blocks_the_export(loaded):
     finally:
         for f, original in files.items():
             f.write_bytes(original)
+
+
+def test_the_export_is_also_written_in_the_exports_folder_of_the_user_data_folder_and_is_the_file_of_the_download(loaded):
+    """D-1095, D-1100: every export is also written to `<user data>/SPARMVET-VIZ_APP/exports/`, the browser download stays, and the two are the same bytes; the user is told where."""
+    import os
+    import yaml as _yaml
+    user_data = Path(_yaml.safe_load(Path(os.environ["SPARMVET_DEPLOYMENT"]).read_text(encoding="utf-8"))["locations"]["user_data"])
+    exports = user_data / "SPARMVET-VIZ_APP" / "exports"
+    before = set(exports.glob("*_autotest_results*.zip")) if exports.is_dir() else set()
+    loaded.locator("#export_user_name").fill("autotest")
+    with loaded.expect_download(timeout=120_000) as info:
+        loaded.locator("#export_bundle_download").click()
+    downloaded = Path(info.value.path()).read_bytes()
+    _wait_shiny(loaded)
+    new = sorted(set(exports.glob("*_autotest_results*.zip")) - before)
+    assert new, f"no copy of the export in {exports}"
+    assert new[-1].read_bytes() == downloaded, "the copy on the server is not the file the browser got"
+    assert zipfile.ZipFile(new[-1]).testzip() is None
+    assert not list(exports.glob(".*.tmp")), "no half-written file is left behind"
+    expect(loaded.locator("#shiny-notification-panel")).to_contain_text("A copy of this export was also written", timeout=20_000)

@@ -61,10 +61,6 @@ branding:
 project_root: "PATH_TO_PROJECT_ROOT"
 
 locations:
-  # Location 1: Raw input files (TSV, Excel, VCF) before ingestion.
-  #   Populated by the pipeline or by an admin. Read-only from app perspective.
-  raw_data: "inputs/"
-
   # Location 2: Pipeline YAML data analysis recipes and wrangling steps.
   #   Contains the master.yaml and its !include fragments.
   data_analysis_recipes: "data_analysis_recipes/"

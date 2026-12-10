@@ -17,7 +17,6 @@ listed_data_analysis_recipes:
   - cgmlst_hamming
 
 locations:
-  raw_data: "testing/data/"
   data_analysis_recipes: "testing/recipes/"
   user_data: "USER_DIRECTORY/"
   gallery: "assets/gallery_data/"

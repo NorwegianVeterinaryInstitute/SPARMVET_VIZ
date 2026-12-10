@@ -160,7 +160,7 @@ def engine(tmp_path_factory):
         keys = orchestrator.compute_data_analysis_recipe_keys(DEMO)
         t1 = orchestrator.materialize_tier1(DEMO, "ResFinder_with_metadata", work / "rf.parquet", keys=keys).collect()
         plots = {p: orchestrator.materialize_tier3(DEMO, p, work, keys=keys).collect() for p in
-                 ("multi_resistance_by_country", "multi_resistance_by_source", "plasmid_prevalence_by_country")}
+                 ("multi_resistance_by_country", "multi_resistance_by_source", "plasmid_by_country")}
     return {"t1": t1, "plots": plots, "raw": raw}
 
 
@@ -235,7 +235,7 @@ def test_the_multi_resistance_figures_count_samples_k_of_n_with_a_wilson_interva
 
 
 def test_the_plasmid_figure_counts_samples_not_hits_and_keeps_the_sample_with_no_hit(engine):
-    table = engine["plots"]["plasmid_prevalence_by_country"]
+    table = engine["plots"]["plasmid_by_country"]
     plasmid = pl.read_csv(RAW / "test_data_PlasmidFinder_20260307_105756.tsv", separator="\t", infer_schema_length=0)
     plasmid = (plasmid.with_columns(pl.col("%Identity").cast(pl.Float64), pl.col("%Overlap").cast(pl.Float64))
                .filter((pl.col("%Identity") > 90) & (pl.col("%Overlap") > 80)).select("sample_id", "Plasmid").unique())

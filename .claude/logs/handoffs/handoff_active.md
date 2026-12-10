@@ -1,6 +1,20 @@
-# Handoff: active state (last update 2026-12-06)
+# Handoff: active state (last update 2026-12-10)
 
-## OPEN STATE 2026-12-06 evening (before the demo of 2026-12-07) (read this first; newest)
+## OPEN STATE 2026-12-10 (read this first; newest)
+
+- **Release done 2026-12-10:** dev a23e59fe (task/mirror-names: two mirror asset names in `release/chromium.toml` fixed, the upload script refuses names GitHub would change, a test checks it) and 070f5d4e (task/release-docs-audit, merged). GitHub release `deps-2026-12` published (47 assets, hashes match the pins, DejaVu font included). Release r8 built from dev a23e59fe: linux full zip, windows full zip, source zip, image `sparmvet-demo:r8`; smokes linux zip, uv way and image 1-7 PASS; second source proven for libdrm2 and libgbm1. Report `tmpAI/reports/deploy_simple/release_r8_build.md`; artefacts in `~/.cache/sparmvet_scratch/release_r8/` (not in git). Issue #90 closed (D-1089); #93 commented, stays open.
+- **Tasks marked done:** RELEASE-SMALL-1, RELEASE-R5-FIXES-1, DOCKER-RELEASE-1 (`.claude/tasks/tasks.md`, section Deployment).
+- **Open, next:**
+  - Galaxy stage 3 (#93: registry push by Eve, CI release workflow).
+  - UPSTREAM-SYNC-1 `[sonnet/low]`: pull request from the fork to the institute `dev`.
+  - BLUEPRINT-TESTLAB-STUDY-1 `[opus/high]`: waits for Eve's go.
+  - FOR_EVE item 75: Docker push (Eve).
+  - RELEASE-UI-POINTS-1 `[sonnet/medium]` (new): small UI points from the final browser test (reason box narrow, Compare plot titles cut at 1600 px, long restore notice, docs favicon 404, raw key:value lines in the Info panel, no "ready" line in the start text).
+  - CYTOSCAPE-LAZY-1 `[sonnet/low]` (new): load Cytoscape only when BLUEPRINT is on.
+- **Cleanup open:** old worktrees and caches under `.claude/worktrees/` and `/tmp` scratch (RAM: `/tmp` is tmpfs); owner to decide on the old worktrees listed in the 2026-12-01 block.
+- **Machine:** nothing running; the coordinator's 30-minute timer is off.
+
+## OPEN STATE 2026-12-06 evening (before the demo of 2026-12-07) (superseded by the block above; kept until the next move to the archive)
 
 - **Merged into `dev` today (2026-12-06), Eve's OK; hashes from `tmpAI/coordinator/progress_2026-12-05.md` (UPDATE 17 to 62; a hash not listed there is in `git log`):**
   - demo-fixes 14ac1856 (demo fixes after the rehearsal; cheat sheet kept at dev's version); cgmlst-upload-start 577569a6 (cgMLST: two files uploaded at the start, no example data); figshare-audit-timeout 466ee638 (wait 60 s for the figshare Audit switch); deployments-user-dir 7df7304d (six deployments: user_data `USER_DIRECTORY/`).

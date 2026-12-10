@@ -33,6 +33,7 @@ FOLDERS: Dict[str, str] = {
     "imports": "imports",
     "blueprint_drafts": "blueprint_drafts",
     "recipes": "recipes",
+    "exports": "exports",              # every export (the results bundle, the session zip) is also written here when it is made (`app/modules/export_copy.py`, D-1095, D-1100)
     "session_intake": "session_intake",  # W4a: the copies of a view that has no session yet (an upload, a fresh template copy); `app/modules/session_data.py`; scratch, removed at start
 }
 
@@ -43,7 +44,7 @@ README_TEXT = (
     "=======================\n\n"
     "This folder belongs to the SPARMVET-VIZ app. The app writes here everything it keeps for you: your sessions (each with its audit steps and its own copies of its\n"
     "template and of the data files you gave it, see the README of 'sessions'), the stored tables,\n"
-    "the logs (the logs of the ids in `logs/id_logs`, the audit log of each session in `logs/audit_logs`), the data of imported bundles\n"
+    "the logs (the logs of the ids in `logs/id_logs`, the audit log of each session in `logs/audit_logs`), a copy of every export you make (`exports`; the browser gets the same file), the data of imported bundles\n"
     "and your unsaved BLUEPRINT drafts. The app writes nothing else in your directory.\n\n"
     "Please do not edit, rename or move the files in this folder by hand: the app reads them back and refuses what it cannot trust.\n"
     "You may copy the folder to keep a backup. The stored tables ('tables', 'audit_tables') can be deleted: the app builds them again.\n"

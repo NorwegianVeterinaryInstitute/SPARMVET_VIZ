@@ -1,0 +1,84 @@
+"""The names of a recipe against the path budget of Windows (D-1117, which refines D-1115).
+
+The app stores a table of a recipe as `<recipe id>@<table id>.parquet` (Tier 2: `...__T2.parquet`, the Result data of a plot with steps of its own: `...__T3_<plot id>.parquet`) in the folders
+`tables`, `audit_tables` and `audit_trial/<token>` of its own folder below the user data folder. Windows stops a full path at 259 characters, and `utils.path_length.USER_DATA_RELATIVE_BUDGET`
+is the longest path, counted below the user data folder, that the app may write. A recipe whose ids would make one of these paths longer fails at the first write with "No such file or
+directory", so the recipe is refused BEFORE that, in plain words, with the name that is too long and by how many characters (this check is in HOME's gate: `data_analysis_recipe_validator`).
+
+The recipe is measured WITH the suffix of its audit recipe (`<id>_audit`, D-1126), so that the audit recipe the export writes can also be opened; an audit recipe itself (`info.audit_of`) is measured as it is.
+On EVERY system (D-1120): the same recipe behaves the same everywhere, and the recipe maker on Linux or Mac finds out at once, not when a Windows colleague opens it. The user data folder
+itself is judged at the start by `release/launch.py`.
+
+Pure: no Shiny. Consumed by: app/modules/data_analysis_recipe_validator.py (the gate), app/tests/test_name_budget.py.
+If deleted: a recipe with very long ids is listed and fails at the first write, with the path guard of `libs/transformer/src/transformer/anchor.py` as the only message.
+"""
+from __future__ import annotations
+
+# @deps
+# provides: function:name_problem, function:longest_paths
+# consumed_by: app/modules/data_analysis_recipe_validator.py, app/tests/test_name_budget.py
+# consumes: constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py)
+# doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
+# @end_deps
+
+from pathlib import Path
+from typing import Optional
+
+from app.modules.app_root import app_folder
+from app.modules.orchestrator import tier1_path_for, tier2_path_for, tier3_path_for
+from utils import path_length
+from utils.recipe_tiers import plot_entries, schema_bodies, tier2_steps, tier3_steps
+
+_USER = Path("/U")                      # a user data folder of no length: the paths are measured after it (as `app/tests/test_runtime_paths.py` does)
+_TRIAL_TOKEN = "0" * 12                 # `audit_trial/<12 hex>/` (audit_trial.new_token)
+
+
+def _after_user(path: Path) -> str:
+    return str(path)[len(str(_USER)) + 1:]
+
+
+def longest_paths(raw: dict, recipe_id: str) -> list[tuple[str, str]]:
+    """(the stored name, its path below the user data folder) of every table and every Result data file the app stores for the recipe, from the real naming functions, longest first."""
+    collections = list(schema_bodies(raw)) + list((raw.get("joins") or {}))
+    found: list[tuple[str, str]] = []
+    for key in ("tables", "audit_tables", "audit_trial"):
+        folder = app_folder(_USER, key)
+        if key == "audit_trial":
+            folder = folder / _TRIAL_TOKEN
+        for collection in collections:
+            t1 = tier1_path_for(folder, recipe_id, collection)
+            found.append((t1.name, _after_user(t1)))
+            if tier2_steps(raw, collection):
+                t2 = tier2_path_for(t1)
+                found.append((t2.name, _after_user(t2)))
+        if key != "tables":
+            continue                    # the Result data (T3) of an audit copy and of a trial is stored nowhere
+        for plot_id, entry in plot_entries(raw).items():
+            target = entry.get("target_dataset")
+            if isinstance(target, str) and tier3_steps(raw, plot_id):
+                t3 = tier3_path_for(folder, recipe_id, target, plot_id)
+                found.append((t3.name, _after_user(t3)))
+    return sorted(found, key=lambda item: -len(item[1]))
+
+
+def name_problem(raw: dict, recipe_id: str, budget: int = path_length.USER_DATA_RELATIVE_BUDGET) -> Optional[tuple[str, str]]:
+    """None, or (the problem, the tip) in plain words when a name of the recipe makes a path longer than `budget`: it names the stored name that is too long, its length and by how much.
+
+    A recipe the stored-name rule already refuses (an id with `@`, an empty id) is not judged here: it is refused where the name is made."""
+    from app.modules.audit_places import AUDIT_RECIPE_SUFFIX
+    info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
+    # D-1126: the audit recipe of this recipe (`<id>_audit`, written by the export) must also fit, so the recipe is measured with the suffix; an audit recipe itself is measured as it is
+    measured_id = recipe_id if "audit_of" in info else recipe_id + AUDIT_RECIPE_SUFFIX
+    try:
+        longest = longest_paths(raw, measured_id)
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not longest or len(longest[0][1]) <= budget:
+        return None
+    name, path = longest[0]
+    over = len(path) - budget
+    audit = "" if "audit_of" in info else f" (counted with its audit recipe '{recipe_id}{AUDIT_RECIPE_SUFFIX}', which the export writes and the app must also be able to open)"
+    return (f"A name of this recipe is too long for Windows: the app would store '{name}' at {len(path)} characters below the data folder, {over} more than the {budget} it may use{audit} "
+            f"(Windows stops a path at {path_length.WINDOWS_MAX_PATH} characters).",
+            f"Shorten the recipe id (the file name), the table id or the plot id that make up '{name}' by at least {over} characters in all, or run the recipe where long paths are allowed. "
+            "The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).")

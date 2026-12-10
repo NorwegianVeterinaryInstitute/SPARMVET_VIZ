@@ -19,6 +19,7 @@
 #   get_location() reads from those resolved paths directly.
 import yaml
 import os
+import sys
 import re
 import threading
 from dataclasses import dataclass, field
@@ -39,6 +40,7 @@ from app.modules.data_analysis_recipe_validator import (
 )
 from app.modules.cache_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
+from utils import location_overrides
 from app.modules.app_root import AppRootError, app_folder, app_root, build_app_root
 from app.modules.recipe_start import NO_RECIPE_PROMPT, initial_recipe
 from app.modules.pipeline_data import PIPELINE_DATA_KEY, resolve_pipeline_data
@@ -47,6 +49,20 @@ from app.modules.renamed_keys import (
     renamed_deployment_key_errors,
     renamed_env_var_errors,
 )
+
+def empty_recipes_folder_message(folder, listed, settings_path) -> str:
+    """The plain stop when the recipes folder holds no recipe at all: what is wrong, where the app looked, and what to do (no developer words)."""
+    return "\n".join([
+        "",
+        "SPARMVET-VIZ cannot start: its recipes folder is empty, or it is not the folder you meant.",
+        f"  The app looked in:  {folder}",
+        f"  The settings list these recipes: {', '.join(listed)}, and none of them is there.",
+        "  What to do:",
+        "    - If you moved to a new copy of the app (an update): copy the recipe files (the .yaml files and the folders next to them) from the recipes folder of the old copy into the folder above.",
+        f"    - If you keep your recipes in another folder: write its full path after data_analysis_recipes in the settings file ({settings_path}) and start again.",
+        "  Nothing was changed. Start the app again when the recipes are in place.",
+        ""])
+
 
 _BOOT_REF = "ADR-048 — .claude/rules/rules_runtime_environment.md §1"
 
@@ -119,6 +135,8 @@ class Bootloader:
             self._deployment_cache[_cache_key] = self._load_deployment_config()
         self.deployment_config = self._deployment_cache[_cache_key]
         exit_if_errors(renamed_deployment_key_errors(self.deployment_config, str(self.deployment_path)))
+        # D-1096, D-1101: the environment variables of the folders win over the settings file; the cached dict is shared, so the app works on a copy
+        self.deployment_config, self.location_origins = self._apply_location_overrides(self.deployment_config)
         _switch = (self.deployment_config.get("branding") or {}).get("show_recipe_name", True)
         if not isinstance(_switch, bool):
             exit_if_errors([DeploymentError(
@@ -146,6 +164,7 @@ class Bootloader:
         # Connector lifecycle (ADR-048 §5, Option B):
         # fetch_data() runs once at startup — no-op for filesystem/Galaxy, downloads for IRIDA.
         # resolve_paths() is then the single authoritative source for all location paths.
+        _cache_key = _cache_key + "|" + repr(sorted((self.deployment_config.get("locations") or {}).items()))   # the variables are part of what was resolved
         if _cache_key not in self._resolved_locations_cache:
             try:
                 from connector import get_connector
@@ -311,6 +330,30 @@ class Bootloader:
         for name, reasons in examples.rejected.items():
             print(f"[Bootloader] WARNING: gallery example '{name}' is left out: {'; '.join(reasons)}")
 
+    def _apply_location_overrides(self, config: dict) -> tuple[dict, Dict[str, str]]:
+        """The deployment's folders after the environment variables SPARMVET_USER_DATA, SPARMVET_RECIPES_DIR and SPARMVET_GALLERY_DIR (D-1096, D-1101). A copy of the deployment is
+        returned; the variables are applied before the connector resolves the paths, so its check that a folder exists runs on the final path. Says at the start where each folder came from."""
+        where = str(self.deployment_path)
+        try:
+            locked = location_overrides.read_locked(config, where)
+            applied = location_overrides.apply_to_locations(config.get("locations") or {}, f"settings file {where}", os.environ, locked)
+        except location_overrides.LocationOverrideError as error:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=str(error),
+                location=f"{where} and the environment",
+                fix="Correct the environment variable or the settings file as the problem says, then start the app again.",
+                who="operator",
+                reference="D-1096, D-1101",
+            )])
+            raise
+        for key, value in applied.locations.items():
+            if key in location_overrides.LOCATION_VARIABLES:
+                print(f"[Bootloader] folder {key}: {value}   (from the {applied.origins[key]})")
+        if applied.locations == (config.get("locations") or {}):
+            return config, applied.origins
+        return {**config, "locations": applied.locations}, applied.origins
+
     def _resolve_deployment_path(self) -> tuple[Path, int]:
         """
         Resolve the deployment path via the 4-level priority chain (ADR-048 §4).
@@ -419,7 +462,7 @@ class Bootloader:
                 reference=_BOOT_REF,
             ))
         exit_if_errors(errors)
-        required = {"raw_data", "data_analysis_recipes", "user_data", "gallery"}
+        required = {"data_analysis_recipes", "user_data", "gallery"}
         missing = required - set(self._resolved_locations.keys())
         if missing:
             exit_if_errors([DeploymentError(
@@ -431,7 +474,7 @@ class Bootloader:
                 location=str(self.deployment_path),
                 fix=(
                     f"Add the missing keys to the 'locations:' block in {self.deployment_path}. "
-                    f"Required keys: raw_data, data_analysis_recipes, user_data, gallery. "
+                    f"Required keys: data_analysis_recipes, user_data, gallery. "
                     f"See testing/deployments/local.yaml for reference values."
                 ),
                 who="operator",
@@ -510,6 +553,10 @@ class Bootloader:
                 who="operator", reference=_BOOT_REF,
             )])
         missing = [n for n in listed if n not in found]
+        if missing and not found:
+            # an empty or wrong recipes folder is the mistake of a person who started a new copy of the app: one plain message, no code of the developers
+            print(empty_recipes_folder_message(self.data_analysis_recipes_dir, listed, self.deployment_path), file=sys.stderr)
+            sys.exit(1)
         if missing:
             exit_if_errors([DeploymentError(
                 component="Bootloader",
@@ -1047,6 +1094,12 @@ class Bootloader:
     def get_ui_banner(self) -> dict | None:
         """Returns the banner dict {logo_url, ui_label, description} of the deployment's branding, or None."""
         return (self.deployment_config.get("branding") or {}).get("banner") or None
+
+    def get_tab_icon(self) -> str:
+        """The image of the browser tab: `branding.tab_icon` of the deployment file (a path or an address; the release names the institute's emblem), or "" when it names none. Separate from
+        the banner's logo so that giving the tab an icon does not put a logo on the page (D-1113)."""
+        value = (self.deployment_config.get("branding") or {}).get("tab_icon", "")
+        return value if isinstance(value, str) else ""
 
     def show_recipe_name(self) -> bool:
         """The switch of the recipe banner in HOME: `branding.show_recipe_name` of the deployment file, read as true when absent (D-0474)."""

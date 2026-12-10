@@ -358,7 +358,7 @@ def _unsafe_insertions(function: ast.FunctionDef, lo: int = 0, hi: int = 10 ** 9
     return found
 
 
-LINE_BUILDERS = {"plot_report_lines", "_build_methods_section"}   # their own bodies are scanned too
+LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py)
 
 
 def _line_is_safe(expr: ast.AST, function: ast.AST, seen=()) -> bool:
@@ -477,18 +477,21 @@ def test_the_scan_covers_the_whole_report_region():
 
 
 def test_the_render_command_has_no_execute():
-    tree, _, _, _ = _handler_tree()
+    """The quarto command is built in app/modules/report_render.py (since the PDF form, D-1091), not in the handler."""
+    tree = ast.parse((HANDLER.parents[1] / "modules" / "report_render.py").read_text(encoding="utf-8"))
     commands = [n for n in ast.walk(tree) if isinstance(n, ast.List) and any(isinstance(e, ast.Constant) and e.value == "render" for e in n.elts)
                 and any(isinstance(e, ast.Constant) and e.value == "quarto" for e in n.elts)]
     assert len(commands) == 1
     assert any(isinstance(e, ast.Constant) and e.value == "--no-execute" for e in commands[0].elts)
+    assert "report_render" in HANDLER.read_text(encoding="utf-8") and "render_command(" in HANDLER.read_text(encoding="utf-8"), "the handler renders through that command"
 
 
 def test_the_handler_writes_no_code_cell_of_its_own():
-    """Why `--no-execute` changes nothing a user sees: the only fenced cell the handler writes is the Mermaid diagram."""
-    source = HANDLER.read_text(encoding="utf-8")
-    cells = set(re.findall(r"```\{(\w+)\}", source))
-    assert cells == {"mermaid"}, cells
+    """Why `--no-execute` changes nothing a user sees: the only fenced cell the report holds is the Mermaid diagram (written by app/modules/lineage_diagrams.py since D-1116)."""
+    modules = HANDLER.parents[1] / "modules"
+    for source in (HANDLER.read_text(encoding="utf-8"), (modules / "lineage_diagrams.py").read_text(encoding="utf-8")):
+        assert set(re.findall(r"```\{(\w+)\}", source)) <= {"mermaid"}
+    assert set(re.findall(r"```\{(\w+)\}", (modules / "lineage_diagrams.py").read_text(encoding="utf-8"))) == {"mermaid"}
 
 
 # ---- the front matter: the title is Markdown, and TeX for a PDF ---------------------------------------------------------

@@ -24,7 +24,6 @@ from connector import (
 # ── Shared fixtures ────────────────────────────────────────────────────────────
 
 MINIMAL_LOCATIONS = {
-    "raw_data": "inputs/",
     "data_analysis_recipes": "data_analysis_recipes/",
     "cache": "parquet/",
     "user_data": "sessions/",
@@ -70,7 +69,6 @@ GALAXY_DEPLOYMENT_WITH_ROOT = {
 def _make_locations(base: Path) -> dict:
     """Create standard location subdirs under base and return an absolute locations dict."""
     locs = {
-        "raw_data": str(base / "inputs"),
         "data_analysis_recipes": str(base / "data_analysis_recipes"),
         "cache": str(base / "parquet"),
         "user_data": str(base / "sessions"),
@@ -96,7 +94,7 @@ class TestFilesystemConnector:
         locs = _make_locations(tmp_path)
         c = FilesystemConnector({"deployment_type": "filesystem", "locations": locs})
         paths = c.resolve_paths()
-        assert paths["raw_data"] == tmp_path / "inputs"
+        assert paths["gallery"] == tmp_path / "gallery"
         assert paths["data_analysis_recipes"] == tmp_path / "data_analysis_recipes"
 
     def test_resolve_paths_with_root(self, tmp_path):
@@ -111,7 +109,7 @@ class TestFilesystemConnector:
         }
         c = FilesystemConnector(deployment)
         paths = c.resolve_paths()
-        assert paths["raw_data"] == tmp_path / "inputs"
+        assert paths["gallery"] == tmp_path / "gallery"
         assert paths["data_analysis_recipes"] == tmp_path / "data_analysis_recipes"
 
     def test_resolve_paths_absolute_not_prepended(self, tmp_path):
@@ -124,14 +122,13 @@ class TestFilesystemConnector:
         (root_dir / "data_analysis_recipes").mkdir()
         (root_dir / "parquet").mkdir()
         (root_dir / "sessions").mkdir()
-        (root_dir / "gallery").mkdir()
         deployment = {
             "project_root": str(root_dir),
-            "locations": {**MINIMAL_LOCATIONS, "raw_data": str(abs_data)},
+            "locations": {**MINIMAL_LOCATIONS, "gallery": str(abs_data)},
         }
         c = FilesystemConnector(deployment)
         paths = c.resolve_paths()
-        assert paths["raw_data"] == abs_data
+        assert paths["gallery"] == abs_data
         assert paths["data_analysis_recipes"] == root_dir / "data_analysis_recipes"
 
     def test_fetch_data_is_noop(self):
@@ -169,7 +166,7 @@ class TestGalaxyConnector:
         c = GalaxyConnector(deployment)
         paths = c.resolve_paths()
         # project_root takes priority over env var
-        assert paths["raw_data"] == tmp_path / "inputs"
+        assert paths["gallery"] == tmp_path / "gallery"
 
     def test_resolve_paths_env_var_fallback(self, tmp_path, monkeypatch):
         env_root = tmp_path / "env_job"
@@ -181,7 +178,7 @@ class TestGalaxyConnector:
         }
         c = GalaxyConnector(deployment)
         paths = c.resolve_paths()
-        assert paths["raw_data"] == env_root / "inputs"
+        assert paths["gallery"] == env_root / "gallery"
 
     def test_resolve_paths_no_root_no_env(self, tmp_path, monkeypatch):
         locs = _make_locations(tmp_path)
@@ -189,7 +186,7 @@ class TestGalaxyConnector:
         monkeypatch.delenv("GALAXY_SLOTS_DIR", raising=False)
         c = GalaxyConnector({"deployment_type": "galaxy", "locations": locs})
         paths = c.resolve_paths()
-        assert paths["raw_data"] == tmp_path / "inputs"
+        assert paths["gallery"] == tmp_path / "gallery"
 
     def test_fetch_data_is_noop(self):
         c = GalaxyConnector(GALAXY_DEPLOYMENT)
@@ -218,7 +215,7 @@ class TestIridaConnector:
         }
         c = IridaConnector(deployment)
         paths = c.resolve_paths()
-        assert paths["raw_data"] == cache_root / "inputs"
+        assert paths["gallery"] == cache_root / "gallery"
         assert paths["data_analysis_recipes"] == cache_root / "data_analysis_recipes"
 
     def test_resolve_paths_no_local_cache_falls_back(self, tmp_path):
@@ -230,7 +227,7 @@ class TestIridaConnector:
         }
         c = IridaConnector(deployment)
         paths = c.resolve_paths()
-        assert paths["raw_data"] == tmp_path / "inputs"
+        assert paths["gallery"] == tmp_path / "gallery"
 
     def test_fetch_data_exits_without_token(self, tmp_path, monkeypatch):
         # _validate_irida_config() uses exit_if_errors() → sys.exit(1) (ADR-077/ADR-078)

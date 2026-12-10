@@ -65,7 +65,7 @@ def test_a_replace_that_fails_half_way_puts_the_stored_session_back_and_leaves_n
     real_rename = Path.rename
 
     def failing(self, target):
-        if self.parent.name.startswith(".import_") and Path(target).name == KEY:      # the move of the staged session into place
+        if self.parent.name.startswith(".i") and Path(target).name == KEY:      # the move of the staged session into place
             raise OSError("disk error while moving the new session into place")
         return real_rename(self, target)
     monkeypatch.setattr(Path, "rename", failing)

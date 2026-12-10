@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,18 @@ def _load_release_module(name: str):
 quarto_install = _load_release_module("quarto_install")
 tinytex_install = _load_release_module("tinytex_install")
 chromium_install = _load_release_module("chromium_install")
+
+
+# GitHub renames release assets with special characters (docs.github.com/en/rest/releases/assets: "GitHub renames asset filenames that have special
+# characters, non-alphanumeric characters, and leading or trailing periods"; seen: "~" became "."). Only these characters are accepted in a mirror name.
+SAFE_ASSET_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*[A-Za-z0-9_-]")
+
+
+def refuse_unsafe_names(names: List[str]) -> None:
+    bad = [n for n in names if not SAFE_ASSET_NAME.fullmatch(n)]
+    if bad:
+        raise SystemExit("GitHub would rename these release files (it changes special characters such as '~'), so the second source would not find them. "
+                         "Write the name as GitHub keeps it, with letters, digits, '.', '_' and '-' only, in the `mirror` line: " + ", ".join(bad))
 
 
 def wanted_files(release_dir: Path = ROOT / "release") -> List[Tuple[str, str, object]]:
@@ -60,6 +73,7 @@ def wanted_files(release_dir: Path = ROOT / "release") -> List[Tuple[str, str, o
     if fonts:
         rows.append((fonts["mirror"], fonts["url"], lambda path, f=fonts: chromium_install._verify_fonts(path, f)))
     names = [name for name, _, _ in rows]
+    refuse_unsafe_names(names)
     if len(set(names)) != len(names):
         raise SystemExit("Two files of the pins have the same name in the release: " + ", ".join(sorted({n for n in names if names.count(n) > 1})))
     return rows

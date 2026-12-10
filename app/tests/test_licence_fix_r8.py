@@ -163,6 +163,7 @@ def test_the_debian_packages_are_read_from_the_dockerfile():
     names = third_party.debian_packages((ROOT / "assets" / "containers" / "Dockerfile").read_text(encoding="utf-8"))
     assert {"libnss3", "libglib2.0-0t64", "fonts-liberation", "libxkbcommon0"} <= set(names) and not any(n.startswith("-") for n in names)
     assert third_party.debian_packages("RUN pip install x\n") == []
+    assert third_party.debian_packages("RUN apt-get install -y -o Dpkg::Options::=--force-confold -t trixie --no-install-recommends libnss3 \\\n  libx11-6 && rm -rf /x\n") == ["libnss3", "libx11-6"]
 
 
 def test_the_readme_names_the_packages_the_offer_covers(components, tmp_path):
@@ -315,3 +316,22 @@ def test_the_python_windows_build_conditions_text_is_the_one_of_the_build_and_sh
     copied = third_party.copy_texts(TEXTS, tmp_path, [c for c in components if third_party.in_platforms(c, ["windows"])])
     assert "python-windows-build-additional-conditions.txt" in copied
     assert "python-windows-build-additional-conditions.txt" not in third_party.copy_texts(TEXTS, tmp_path / "l", [c for c in components if third_party.in_platforms(c, ["linux"])])
+
+
+def test_every_file_of_the_site_libs_needs_a_licence_entry_whatever_its_suffix(components, tmp_path):
+    site = _tree(tmp_path / "site_libs", R8_SITE_LIBS + ["quarto-html/engine.wasm", "quarto-html/data.json", "quarto-html/page.html", "quarto-html/noext"])
+    assert third_party.uncovered_site_libs(site, components) == ["quarto-html/data.json", "quarto-html/engine.wasm", "quarto-html/noext", "quarto-html/page.html"]
+
+
+def test_a_build_that_ships_the_docs_stops_when_site_libs_is_missing_and_one_without_docs_says_it_skips(profile_and_lock, tmp_path, monkeypatch, capsys):
+    profile, lock_text = profile_and_lock
+    stage = _stage(tmp_path, profile, monkeypatch, lock_text)
+    with pytest.raises(build.BuildError) as error:
+        build.write_third_party(profile, "container", "linux", stage, tmp_path / "dl", tmp_path / "work", docs_shipped=True)
+    assert "site_libs" in str(error.value) and "missing" in str(error.value)
+    (stage / "docs" / "_site").mkdir(parents=True)                                       # docs folder without site_libs: still a stop when the build ships docs
+    with pytest.raises(build.BuildError):
+        build.write_third_party(profile, "container", "linux", stage, tmp_path / "dl", tmp_path / "work")
+    capsys.readouterr()
+    build.write_third_party(profile, "container", "linux", stage, tmp_path / "dl", tmp_path / "work", docs_shipped=False)
+    assert "not checked (this build ships no documentation)" in capsys.readouterr().out

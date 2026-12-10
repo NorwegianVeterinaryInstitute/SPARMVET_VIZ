@@ -415,7 +415,7 @@ def installed_site_for_licences(requirements: Path, target: str, minor: str, wor
     return site
 
 
-def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cache: Path, work: Path, root: Path = ROOT) -> Path:
+def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cache: Path, work: Path, root: Path = ROOT, docs_shipped: Optional[bool] = None) -> Path:
     """Write THIRD_PARTY_LICENSES/ into the stage: the licence and notice files of every Python package of the lock (read from the packages themselves, for the platform(s) of
     this flavour), the licence files of the Python runtime, of Quarto and of the other components, and the index (README.md). A package of the lock with no licence file stops the build."""
     section = profile["third_party"]
@@ -454,7 +454,12 @@ def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cac
         components = third_party.load_components(root / section["components"])
         third_party.copy_texts(root / section["texts"], dest, [c for c in components if third_party.in_platforms(c, platforms)])        # a Windows-only text is not in the Linux zip
         site_libs = stage / "docs" / "_site" / "site_libs"
-        if site_libs.is_dir():
+        shipped = (stage / "docs" / "_site").exists() if docs_shipped is None else docs_shipped
+        if shipped and not site_libs.is_dir():
+            raise BuildError(f"The build ships the documentation but {site_libs} is missing, so the licences of its web libraries cannot be checked; nothing was built.")
+        if not shipped:
+            print("licences of the web libraries of the documentation: not checked (this build ships no documentation)")
+        else:
             unnamed = third_party.uncovered_site_libs(site_libs, components)
             if unnamed:
                 raise BuildError(f"The documentation site holds {len(unnamed)} web library file(s) that no entry of release/third_party/components.toml names ({', '.join(unnamed[:8])}"
@@ -621,7 +626,7 @@ def build(args: argparse.Namespace) -> Path:
         print(f"took the test folders of the libraries out: {dropped[0]} folders, {dropped[1]} files, {dropped[2] / 1e6:.1f} MB (not used when the app runs)")
         if not args.no_precompile and target == host():
             precompile(stage / "python", target)
-    third_party_dir = write_third_party(profile, args.flavour, target, stage, args.out / "_downloads", work)
+    third_party_dir = write_third_party(profile, args.flavour, target, stage, args.out / "_downloads", work, docs_shipped=docs_site is not None)
     print(f"licences of third-party components: {third_party_dir.relative_to(stage)} ({sum(1 for _ in third_party_dir.rglob('*') if _.is_file())} files)")
     platform_text = {"full": target, "source": "windows and linux (uv)", "container": "linux container (x86_64)"}[args.flavour]
     pin = quarto_install.load_pin(ROOT / "release" / quarto_install.PIN_NAME)

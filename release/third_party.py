@@ -295,12 +295,23 @@ def ubuntu_source_lines(packages: Sequence[dict]) -> List[str]:
     return [f"{p['name']} {p['version']}: source package {p['source_package']}, https://launchpad.net/ubuntu/+source/{p['source_package']}/{p['version']} ; binary {p['url']}" for p in packages]
 
 
+APT_OPTIONS_WITH_ARGUMENT = ("-o", "--option", "-t", "--target-release", "-c", "--config-file", "-a", "--host-architecture")
+
+
 def debian_packages(dockerfile_text: str) -> List[str]:
     """The Debian packages that the Dockerfile of the container image installs itself (the words after `apt-get install` up to the end of the command, flags left out)."""
     joined = re.sub(r"\\\n", " ", dockerfile_text)
     found: List[str] = []
     for match in re.finditer(r"apt-get install([^\n&|;]*)", joined):
-        found += [word for word in match.group(1).split() if not word.startswith("-")]
+        words = match.group(1).split()
+        skip = False
+        for word in words:
+            if skip:                                   # the argument of an option such as `-o Dpkg::Options::=...` or `-t trixie`
+                skip = False
+            elif word in APT_OPTIONS_WITH_ARGUMENT:
+                skip = True
+            elif not word.startswith("-"):
+                found.append(word)
     return sorted(set(found))
 
 
@@ -445,16 +456,13 @@ def shipped_file_counts(tree: Path) -> Dict[str, Tuple[int, int]]:
     return counts
 
 
-SITE_LIBS_FILE_SUFFIXES = (".js", ".css", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".svg", ".map")
-
-
 def uncovered_site_libs(site_libs: Path, components: Sequence[dict]) -> List[str]:
-    """The files (relative to docs/_site/site_libs, the web libraries that Quarto copies into the rendered documentation of every build) that no component names in `covers`.
+    """EVERY file (any suffix: a .json, .wasm or .html library file must not pass unnamed; relative to docs/_site/site_libs, the web libraries that Quarto copies into the rendered documentation of every build) that no component names in `covers`.
     A shipped web library with no licence entry stops the build: after a Quarto update a new library cannot ship unnamed (D-1086)."""
     patterns = [pattern for component in components for pattern in component.get("covers", [])]
     missing: List[str] = []
     for source in sorted(site_libs.rglob("*")):
-        if not source.is_file() or source.suffix.lower() not in SITE_LIBS_FILE_SUFFIXES:
+        if not source.is_file():
             continue
         relative = source.relative_to(site_libs).as_posix()
         if not any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns):

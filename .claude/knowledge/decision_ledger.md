@@ -1322,3 +1322,4 @@ Recorded by the scribe from the review of the old questions (`tmpAI/reports/old-
 - D-0994 and D-0997 (the 10 GB total of "all sessions and stored items together"): replaced in part by D-1034 (2026-12-03): the total counts the session folders with their own copies; the shared Parquet cache stays outside; the numbers stand.
 - D-0981 (the export carries everything a Restore needs): replaced in part by D-1034 (2026-12-03): the zip is the session folder. The rest of D-0981 stands.
 - D-1119 (the second download source, in part): replaced in part by D-1127 (2026-12-10): the mirror release is removed. The rest of D-1119 stands.
+- D-0494 (the coordinator may build and adapt BLUEPRINT now, in part): replaced in part by D-0896 (2026-12-01: BLUEPRINT and TEST_LAB stay deferred) and D-1104 (2026-12-07: study of the refactor first). The rest of D-0494 stands.

@@ -249,19 +249,19 @@ Tasks that the rebuild leaves valid are kept; details that the rebuild would mak
 - [ ] **CYTOSCAPE-LAZY-1** `[sonnet/low]`: Cytoscape is loaded on every page, but only BLUEPRINT uses it; load it only when BLUEPRINT is on (the vendored file stays in `app/src/www/vendor/`, manifest unchanged). Check that HOME and GALLERY still start without it.
 - [ ] **BLUEPRINT-TESTLAB-STUDY-1** `[opus/high]`: after the deployment work (PORTABLE-RELEASE-1 and its follow-ups) is done: multi-agent study (panel and debate) of how to refactor BLUEPRINT, then TEST_LAB, so both can be used and tested before the refactored version; recipe making as good as possible, easy for the user, low overhead for Eve; BLUEPRINT lineage possibly as HOME's alternative (b) (D-1104). Requirements: D-1105 (add and choose places, preview tables and plots, add actions with parameters, Claude via API and CLI in a central foldable panel; current BLUEPRINT not adapted to the recipe spec). Check 20_GITS/VIZAPP_RENEWAL/WORKBENCH for anything reusable (Eve: no good BLUEPRINT plan there yet).
 - [x] **RELEASE-SMALL-1** [sonnet/medium]: calibrate the diagram height estimate (D-1117, provisional), [WARN] lines to the log file only (D-1117), refuse at opening a recipe whose names exceed the path budget (D-1117), the order start option > variable > settings and locks on the three folders as built (D-1118); the UML model and old rule notes still naming raw_data. Branch task/container-isolation, after the review.
-  - [ ] D-1119 download strategy (curl first, IPv4-first short wait, second source = own GitHub release, time limits, no stdin, proxy, plain failure message, dead-address test).
+  - [x] D-1119 download strategy (curl first, IPv4-first short wait, second source = own GitHub release, time limits, no stdin, proxy, plain failure message, dead-address test). Done: merged 052001af; the second source was later removed by D-1127 (merged f6116f2f, 2026-12-10).
   - [x] D-1120 the long-name refusal acts on every system (name_budget.py is Windows-only today).
   - Done 2026-12-10 (RELEASE-SMALL-1 with RELEASE-R5-FIXES-1, merged to dev 052001af and 933e6e08; release r8 from dev a23e59fe): all sub-items done; the release is built and smoke-tested, see DOCKER-RELEASE-1 above.
 - [x] **RELEASE-R5-FIXES-1** `[sonnet/medium]`: fixes from the fifth release round (2026-12-09), next to RELEASE-SMALL-1. Branch task/container-isolation, after the review.
   - [x] D-1123 bundle one free font family with the release (credited in the third-party licences) and point the bundled headless browser at it; a test checks that a lineage diagram has text.
-  - [ ] D-1124 a private stand-in for the system program `which`, used only by the app's Quarto (bare Fedora 43); nothing installed on the system.
-  - [ ] D-1125 contact of the shipped demo recipes: "Eve (see the issue tracker of the project)", not a personal address.
-  - [ ] D-1126 room for the audit suffix in the name budget; shorten the demo's longest name
+  - [x] D-1124 a private stand-in for the system program `which`, used only by the app's Quarto (bare Fedora 43); nothing installed on the system. Done: merged 933e6e08.
+  - [x] D-1125 contact of the shipped demo recipes: "Eve (see the issue tracker of the project)", not a personal address. Done: merged 933e6e08.
+  - [x] D-1126 room for the audit suffix in the name budget; shorten the demo's longest name (plot id plasmid_by_country). Done: merged 933e6e08.
   - [x] test_opening_browser fixture id too long after D-1120 (fixed 0ed1410a)
-  - [ ] Diagram 'QA canaries part 1' is slightly cut (right edge, bottom).
-  - [ ] A very long recipe id widens the refused-recipe box; the box must wrap.
-  - [ ] The guide says that only recipes listed in sparmvet_settings.yaml are offered; correct the text.
-  - [ ] Commit the Windows harness additions of round 4 (sandbox_windows.py name budget, download times, [WARN] check; dltime_r4.py).
+  - [x] Diagram 'QA canaries part 1' is slightly cut (right edge, bottom). Done: diagram padding, merged 933e6e08 (Windows round 5: diagrams whole).
+  - [x] A very long recipe id widens the refused-recipe box; the box must wrap. Done: merged 933e6e08.
+  - [x] The guide says that only recipes listed in sparmvet_settings.yaml are offered; correct the text. Done: merged 933e6e08.
+  - [x] Commit the Windows harness additions of round 4 (sandbox_windows.py name budget, download times, [WARN] check; dltime_r4.py). Done: merged 070f5d4e (task/release-docs-audit).
   - [ ] The UML element pointing to the missing assets/scripts/convert_gallery_examples.py: correct it (D-1102 record of the model).
 - [x] **UPSTREAM-SYNC-1** `[sonnet/low]`: bring `dev` (after the release merge) to the institute repository's `dev` by a pull request from the fork. The institute `dev` was 470 commits behind on 2026-12-07. Refs D-1074. Done 2026-12-10: dev and main of fork and institute in sync after PRs #95 (fork), #17 and #18 (institute).
 - [ ] **DOCS-PAGES-QUARTO-PIN-1** `[haiku/low]`: pin Quarto 1.8.27 in `.github/workflows/docs-pages.yml` (a one-off Quarto API failure happened on 2026-12-10). Optional.

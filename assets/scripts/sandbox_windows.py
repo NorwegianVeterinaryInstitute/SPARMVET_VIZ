@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -626,7 +627,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
             self.box.restore_network()
         self.stop_app()
 
-    def demo_continue_probe(self) -> str:
+    def demo_continue_probe(self, recipe: str = "", shot: str = "") -> str:
         """Open the demo recipe in the browser of the test, answer 'Continue' on its example data and say what happened: 'ok' when the plots open, else the notice the page shows."""
         self.edge()
         from playwright.sync_api import sync_playwright
@@ -638,7 +639,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
                 page.goto(GUEST_APP)
                 page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
                 page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
-                page.locator("#data_analysis_recipe_id").select_option(walk.DEMO)
+                page.locator("#data_analysis_recipe_id").select_option(recipe or walk.DEMO)
                 page.locator("#example_data_continue").or_(page.get_by_text("Continue this session")).first.wait_for(timeout=240_000)
                 if page.locator("#example_data_continue").count():
                     page.locator("#example_data_continue").click()
@@ -646,6 +647,12 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
                     page.get_by_text("Continue this session").first.click()
                 try:
                     page.locator(walk.GROUP).or_(page.locator("#shown_band_ui")).first.wait_for(timeout=240_000)      # a stored session with an audit step opens in Audit mode (the band instead of the group tabs)
+                    if shot:
+                        time.sleep(15)
+                        page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=240_000)
+                        self.out.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(self.out / shot), full_page=False)
+                        self.last_page_text = page.locator("body").inner_text()
                     return "ok"
                 except Exception:                                # noqa: BLE001
                     text = page.locator("body").inner_text()
@@ -822,6 +829,165 @@ Select-String -Path $f -Pattern 'a_recipe_id' | Out-String""", 60)
         self.stop_app()
         self.box.run("long_recipe_clean", rf"Remove-Item '{folder}\recipes\{stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r4bak' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
 
+    def scenario_namebudget5(self) -> None:
+        """R5 (D-1126): a recipe whose longest stored path is 114 characters is offered, one at 115 is refused (the audit recipe `<id>_audit` must fit as well) with the sentence that points to the user guide;
+        a very long id wraps inside the side panel."""
+        folder = self.app(APP_FOLDER)
+        self.stop_app()
+        ok_stem, over_stem = "p" * 25, "q" * 26
+        long_stem = "a_recipe_id_that_goes_on_" + "and_on_" * 12 + "forever"
+        for stem in (ok_stem, over_stem, long_stem):
+            self.box.run("mk_" + stem[:6], rf"""$d = '{folder}\recipes'
+(Get-Content "$d\1_test_data_ST22_dummy.yaml" -Raw -Encoding UTF8) -replace 'id: 1_test_data_ST22_dummy', 'id: {stem}' | Set-Content "$d\{stem}.yaml" -Encoding UTF8
+Copy-Item "$d\1_test_data_ST22_dummy.data.yaml" "$d\{stem}.data.yaml"
+'ok'""", 60)
+        self.box.run("list_nb5", rf"""$f = '{folder}\sparmvet_settings.yaml'
+Copy-Item $f "$f.r5bak" -Force
+$t = Get-Content $f -Raw -Encoding UTF8
+$t = $t -replace '(listed_data_analysis_recipes:\r?\n)', "`$1  - {ok_stem}`n  - {over_stem}`n  - {long_stem}`n"
+Set-Content $f $t -Encoding UTF8
+Select-String -Path $f -Pattern '{ok_stem}|{over_stem}' | Out-String""", 60)
+        r = self.start_app(folder, label="namebudget5_start", wait=600)
+        self.add("namebudget5: the app starts with three added recipes in its folder", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
+        self.edge()
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.connect_over_cdp(CDP)
+            page = browser.contexts[0].new_page()
+            try:
+                page.set_viewport_size({"width": 1500, "height": 1000})
+                page.goto(GUEST_APP)
+                page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
+                page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
+                time.sleep(3)
+                text = page.locator("body").inner_text()
+                options = page.locator("#data_analysis_recipe_id option").all_inner_texts()
+                self.out.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(self.out / "namebudget5_refused.png"))
+                geometry = page.evaluate("""() => {
+                    const sb = document.querySelector('#nav_sidebar') || document.querySelector('.sidebar');
+                    const box = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && /goes_on_and_on/.test(e.textContent)).map(e => e.closest('div'));
+                    const r = e => e ? {sw: e.scrollWidth, cw: e.clientWidth, w: Math.round(e.getBoundingClientRect().right)} : null;
+                    return {sidebar: r(sb), boxes: box.map(r), docsw: document.documentElement.scrollWidth, docCw: document.documentElement.clientWidth};
+                }""")
+                self.info("namebudget5: geometry of the side panel and the box with the long id", json.dumps(geometry))
+                el = page.locator("#nav_sidebar")
+                if el.count():
+                    el.first.screenshot(path=str(self.out / "namebudget5_sidepanel.png"))
+            finally:
+                page.close()
+        self.info("namebudget5: recipe options in the list", " | ".join(options))
+        lines = [l for l in text.splitlines() if "too long" in l.lower() or "shorten" in l.lower() or "more than the" in l.lower() or over_stem[:10] in l]
+        self.info("namebudget5: the sentences on the page", " // ".join(lines)[:2500])
+        body = " ".join(text.split())
+        self.add("namebudget5: the recipe with a 114-character longest path is offered", any(ok_stem in o for o in options), f"{len(options)} options")
+        self.add("namebudget5: the recipe with a 115-character longest path is refused and not in the list", not any(over_stem in o for o in options) and over_stem + "_audit" in body, f"{len(options)} options")
+        self.add("namebudget5: the refusal says it is counted with its audit recipe and points to the user guide (not to a developer file)", "audit recipe" in body and "Keep recipe, table and plot ids short" in body and "current_limits.md" not in body, body[body.find("A name of this recipe"):][:500])
+        self.add("namebudget5: the very long id is refused", not any(long_stem in o for o in options))
+        g = json.loads(json.dumps(geometry))
+        sb = g.get("sidebar") or {}
+        self.add("namebudget5: the long id wraps inside the side panel (no horizontal scroll in it, boxes not wider than it)", bool(sb) and sb["sw"] <= sb["cw"] + 2 and all(b is None or b["sw"] <= b["cw"] + 2 for b in g.get("boxes", [])), json.dumps(g))
+        self.add("namebudget5: the demo recipe still opens", self.demo_continue_probe() == "ok")
+        self.stop_app()
+        self.box.run("nb5_clean", rf"Remove-Item '{folder}\recipes\{ok_stem}*','{folder}\recipes\{over_stem}*','{folder}\recipes\{long_stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r5bak' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
+
+    def scenario_auditrecipe(self) -> None:
+        """R5 (D-1126): the audit recipe that the demo walk exported is put in the recipes folder the way the tester guide says (copy the file, its example-data file, list it in the settings, restart) and must OPEN and draw."""
+        folder = self.app(APP_FOLDER)
+        stem = "1_test_data_ST22_dummy_audit"
+        found = sorted(Path(self.out).parent.rglob(f"{stem}.yaml"), key=lambda q: q.stat().st_mtime)
+        self.add("auditrecipe: the walk kept the exported audit recipe", bool(found), str(found[:1]))
+        if not found:
+            return
+        text = found[-1].read_text(encoding="utf-8")
+        self.add("auditrecipe: it contains plasmid_by_country and says it is an audit of the demo", "plasmid_by_country" in text and "audit_of" in text, f"{len(text)} chars")
+        self.stop_app()
+        (self.args.work / "shared" / f"{stem}.yaml").write_text(text, encoding="utf-8")
+        out = self.box.run("audit_put", rf"""$d = '{folder}\recipes'
+Copy-Item 'Z:\{stem}.yaml' "$d\{stem}.yaml" -Force
+(Get-Content "$d\1_test_data_ST22_dummy.data.yaml" -Raw -Encoding UTF8) -replace 'recipe_id: 1_test_data_ST22_dummy', 'recipe_id: {stem}' | Set-Content "$d\{stem}.data.yaml" -Encoding UTF8
+$f = '{folder}\sparmvet_settings.yaml'
+Copy-Item $f "$f.r5bak2" -Force
+$t = Get-Content $f -Raw -Encoding UTF8
+$t = $t -replace '(listed_data_analysis_recipes:\r?\n)', "`$1  - {stem}`n"
+Set-Content $f $t -Encoding UTF8
+Select-String -Path $f -Pattern '{stem}' | Out-String
+Select-String -Path "$d\{stem}.data.yaml" -Pattern 'recipe_id' | Out-String""", 60)
+        self.info("auditrecipe: steps done in the recipes folder", out.strip())
+        r = self.start_app(folder, label="auditrecipe_start", wait=600)
+        self.add("auditrecipe: the app starts with the audit recipe listed", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
+        self.last_page_text = ""
+        result = self.demo_continue_probe(recipe=stem, shot="auditrecipe_open.png")
+        self.add("auditrecipe: the audit recipe OPENS (plots area appears after Continue on its example data)", result == "ok", result)
+        body = " ".join(self.last_page_text.split())
+        self.info("auditrecipe: page text after opening (first 1500)", body[:1500])
+        self.add("auditrecipe: its plots are there (plasmid by country shown) and no error text", "lasmid" in body and "could not" not in body.lower(), body[:300])
+        self.stop_app()
+        self.box.run("audit_clean", rf"Remove-Item '{folder}\recipes\{stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r5bak2' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
+
+    def scenario_auditplots(self) -> None:
+        """R5 (D-1126, second look): the audit recipe of the demo opens and EVERY plot tab draws a picture (the first check only saw that the page opened); screenshot of Plasmid Dynamics."""
+        folder = self.app(APP_FOLDER)
+        stem = "1_test_data_ST22_dummy_audit"
+        self.stop_app()
+        out = self.box.run("auditplots_put", rf"""$d = '{folder}\recipes'
+Copy-Item 'Z:\{stem}.yaml' "$d\{stem}.yaml" -Force
+(Get-Content "$d\1_test_data_ST22_dummy.data.yaml" -Raw -Encoding UTF8) -replace 'recipe_id: 1_test_data_ST22_dummy', 'recipe_id: {stem}' | Set-Content "$d\{stem}.data.yaml" -Encoding UTF8
+$f = '{folder}\sparmvet_settings.yaml'
+Copy-Item $f "$f.r5bak3" -Force
+$t = Get-Content $f -Raw -Encoding UTF8
+$t = $t -replace '(listed_data_analysis_recipes:\r?\n)', "`$1  - {stem}`n"
+Set-Content $f $t -Encoding UTF8
+'ok'""", 60)
+        r = self.start_app(folder, label="auditplots_start", wait=600)
+        self.add("auditplots: the app starts", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
+        self.edge()
+        from playwright.sync_api import sync_playwright
+        bad, tabs = [], []
+        with sync_playwright() as p:
+            browser = p.chromium.connect_over_cdp(CDP)
+            page = browser.contexts[0].new_page()
+            try:
+                page.set_viewport_size({"width": 1500, "height": 1000})
+                page.goto(GUEST_APP)
+                page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
+                page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
+                page.locator("#data_analysis_recipe_id").select_option(stem)
+                page.locator("#example_data_continue").or_(page.get_by_text("Continue this session")).first.wait_for(timeout=240_000)
+                if page.locator("#example_data_continue").count():
+                    page.locator("#example_data_continue").click()
+                else:
+                    page.get_by_text("Continue this session").first.click()
+                page.locator(walk.GROUP).first.wait_for(timeout=240_000)
+                idle = lambda t=120_000: page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=t)
+                time.sleep(5)
+                idle()
+                tabs = page.evaluate("""() => Array.from(document.querySelectorAll("a.nav-link[data-value^='subtab_']")).map(t => {
+                    const pane = t.closest('.tab-pane'); return {sub: t.getAttribute('data-value'), group: pane ? pane.getAttribute('data-value') : null, label: t.textContent.trim()}; })""")
+                self.out.mkdir(parents=True, exist_ok=True)
+                for t in tabs:
+                    try:
+                        if t["group"]:
+                            page.locator(f"a.nav-link[data-value='{t['group']}']").first.click()
+                            idle(60_000)
+                        page.locator(f"a.nav-link[data-value='{t['sub']}']").first.click()
+                        idle(120_000)
+                        page.wait_for_function("() => Array.from(document.querySelectorAll('.tab-pane.active .shiny-plot-output img, .tab-pane.active img')).some(e => e.complete && e.naturalWidth > 0 && e.offsetParent !== null)", timeout=60_000)
+                        if page.locator(".shiny-output-error").count():
+                            bad.append(f"{t['sub']}: {page.locator('.shiny-output-error').first.inner_text()[:80]}")
+                        if "plasmid_by_country" in t["sub"]:
+                            time.sleep(3)
+                            page.screenshot(path=str(self.out / "auditplots_plasmid_by_country.png"))
+                    except Exception as error:                   # noqa: BLE001
+                        bad.append(f"{t['sub']}: {str(error)[:70]}")
+            finally:
+                page.close()
+        self.info("auditplots: plot tabs", ", ".join(t["sub"] for t in tabs))
+        self.add(f"auditplots: every plot tab of the audit recipe draws a picture ({len(tabs)} plots)", len(tabs) >= 10 and not bad, "; ".join(bad[:8]) or f"{len(tabs)} plots")
+        self.add("auditplots: plasmid_by_country is one of its plots", any("plasmid_by_country" in t["sub"] for t in tabs), "")
+        self.stop_app()
+        self.box.run("auditplots_clean", rf"Remove-Item '{folder}\recipes\{stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r5bak3' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
+
     def scenario_dltime(self) -> None:
         """R4: the time of every download of the uv way on Windows, with the real download code (curl.exe first, D-1119); the second source (our GitHub release, not published yet) must answer 404 at once."""
         folder = self.app(APP_FOLDER)
@@ -931,7 +1097,7 @@ foreach ($d in 'tinytex','_tinytex_download') {{ if (Test-Path $d) {{ Remove-Ite
         self.stop_app()
 
 
-SCENARIOS = ["identity", "unpack", "start", "walk", "restart", "word", "folders", "update", "offline", "quiet", "longpath", "documents", "uv", "uvinterrupt", "namebudget", "dltime"]
+SCENARIOS = ["identity", "unpack", "start", "walk", "restart", "word", "folders", "update", "offline", "quiet", "longpath", "documents", "uv", "uvinterrupt", "namebudget", "namebudget5", "auditrecipe", "auditplots", "dltime"]
 
 
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:

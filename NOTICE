@@ -11,8 +11,8 @@ THIRD_PARTY_LICENSES/README.md. The licences of those components are not changed
 Example data that the project did not make is credited, with its source and licence, in
 DATA_SOURCES.md. That data keeps its own licence; it is not covered by the Apache License.
 
-[PROPOSED, to be confirmed by the Norwegian Veterinary Institute before the release is published]
-The name and the logo of the Norwegian Veterinary Institute are not licensed under the Apache License 2.0
-(section 6 of that licence grants no rights in trade names, trademarks or service marks). All rights in them stay with the
-Institute; this licence gives no right to use them. The logo files in this repository (testing/branding/logo-no.svg,
-release/tab_icon.svg) are labelled in REUSE.toml with LICENSES/LicenseRef-NVI-name-and-logo.txt.
+The name and the logo of the Norwegian Veterinary Institute belong to the Norwegian Veterinary Institute.
+They are not licensed under the Apache License 2.0 or under any other licence. They are included in this
+repository and in its releases only to show what the app can look like in this demonstration
+(testing/branding/logo-no.svg, release/tab_icon.svg). They may not be used for any other purpose. Anyone who
+deploys or reuses the app must remove them or replace them with their own.

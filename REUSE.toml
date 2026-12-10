@@ -44,7 +44,7 @@ precedence = "override"
 SPDX-FileCopyrightText = "2023 Henri Chung"
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# The name and the logo of the Norwegian Veterinary Institute are NOT under the Apache License 2.0 (Apache-2.0 section 6 grants no trademark rights; NOTICE says so; text: LICENSES/LicenseRef-NVI-name-and-logo.txt).
+# The name and the logo of the Norwegian Veterinary Institute are NOT under the Apache License 2.0 (Apache-2.0 section 6 grants no trademark rights; NOTICE says so, and that they are in the demonstration only; text: LICENSES/LicenseRef-NVI-name-and-logo.txt).
 [[annotations]]
 path = ["testing/branding/logo-no.svg", "release/tab_icon.svg"]
 precedence = "override"

@@ -137,7 +137,7 @@ def test_the_perl_licence_texts_are_the_perl_ones_and_the_ms_terms_have_a_source
     assert 'The "Artistic License"' in (TEXTS / "perl-5.42.0-Artistic-1.0.txt").read_text(encoding="utf-8")
     assert "GNU GENERAL PUBLIC LICENSE" in (TEXTS / "GPL-1.0.txt").read_text(encoding="utf-8").upper() and "Version 1" in (TEXTS / "GPL-1.0.txt").read_text(encoding="utf-8")
     ms = next(c for c in components if c["id"] == "ms-runtime")
-    assert "learn.microsoft.com" in ms["text_url"] and ms["platforms"] == ["windows"] and not ms.get("texts")
+    assert "learn.microsoft.com" in ms["text_url"] and ms["platforms"] == ["windows"] and ms.get("texts") == ["python-windows-build-additional-conditions.txt"]
 
 
 # ---- item 3: the written offer names the Ubuntu and Debian packages -------------------------------------------------------------------------------------------
@@ -255,7 +255,7 @@ def test_the_go_licence_ships_with_esbuild_and_the_linked_libraries_are_pointed_
 
 def test_chromium_entry_says_ffmpeg_is_static_with_its_source_revision(components):
     chromium = next(c for c in components if c["id"] == "chromium")
-    assert "STATICALLY" in chromium["note"] and "42a2a7a2b2ceb0b1554af1e99a8cdaae189404bb" in chromium["note"] and "section 6(a)" in chromium["note"]
+    assert "STATICALLY" in chromium["note"] and "42a2a7a2b2ceb0b1554af1e99a8cdaae189404bb" in chromium["note"] and "DEPS" in chromium["note"] and "not shipped" in chromium["note"] and "D-1128" in chromium["note"]
     assert "LGPL-2.0.txt" in next(c for c in components if c["id"] == "ubuntu-libs")["texts"] and (TEXTS / "LGPL-2.0.txt").stat().st_size > 10000
     for component in components:                                                       # a text file is only shipped when a component names it
         for name in component.get("texts", []):
@@ -292,12 +292,26 @@ def test_third_party_texts_and_the_logo_are_not_labelled_apache_or_nvi_copyright
         assert (ROOT / "LICENSES" / f"{annotation['SPDX-License-Identifier']}.txt").is_file(), annotation
 
 
-def test_notice_says_the_name_and_logo_are_not_under_apache():
-    notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
-    assert "name and the logo of the Norwegian Veterinary Institute are not licensed under the Apache License 2.0" in notice and "section 6" in notice
-    assert "PROPOSED" in (ROOT / "LICENSES" / "LicenseRef-NVI-name-and-logo.txt").read_text(encoding="utf-8")
+def test_notice_says_the_logo_is_for_the_demonstration_only():
+    for text in ((ROOT / "NOTICE").read_text(encoding="utf-8"), (ROOT / "LICENSES" / "LicenseRef-NVI-name-and-logo.txt").read_text(encoding="utf-8")):
+        flat = " ".join(text.split())
+        assert "not licensed under the Apache License 2.0 or under any other licence" in flat
+        assert "only to show what the app can look like in this demonstration" in flat and "remove them or replace them with their own" in flat
+        assert "PROPOSED" not in text
+    assert "demonstration only" in (ROOT / "docs" / "deployment" / "deployment_guide.qmd").read_text(encoding="utf-8")
+    assert not (ROOT / "FOR_EVE" / "code_sparrow.png").exists()
 
 
 def test_components_name_only_known_platforms(components):
     for component in components:
         assert set(component.get("platforms", [])) <= {"linux", "windows"}, component["id"]
+
+
+def test_the_python_windows_build_conditions_text_is_the_one_of_the_build_and_ships_for_windows_only(components, tmp_path):
+    text = " ".join((TEXTS / "python-windows-build-additional-conditions.txt").read_text(encoding="utf-8").split())
+    assert "Microsoft Distributable Code" in text and "at least as much as Microsoft's own" in text and "malicious, deceptive or unlawful programs" in text
+    ms = next(c for c in components if c["id"] == "ms-runtime")
+    assert "unclear" in ms["note"] and "UNVERIFIED" in ms["note"]
+    copied = third_party.copy_texts(TEXTS, tmp_path, [c for c in components if third_party.in_platforms(c, ["windows"])])
+    assert "python-windows-build-additional-conditions.txt" in copied
+    assert "python-windows-build-additional-conditions.txt" not in third_party.copy_texts(TEXTS, tmp_path / "l", [c for c in components if third_party.in_platforms(c, ["linux"])])

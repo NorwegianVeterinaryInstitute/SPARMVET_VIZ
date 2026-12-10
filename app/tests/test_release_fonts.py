@@ -63,7 +63,7 @@ def test_the_pin_names_dejavu_with_a_hash_a_licence_and_the_files():
     assert fonts and chromium.fonts_pin(PIN, "windows") is None
     assert fonts["name"] == "DejaVu Sans" and fonts["version"] == "2.37"
     assert len(fonts["sha256"]) == 64 and fonts["url"].startswith("https://github.com/dejavu-fonts/dejavu-fonts/")
-    assert fonts["mirror"] == fonts["file"] and "LICENSE" in fonts["notices"] and "AUTHORS" in fonts["notices"]
+    assert "mirror" not in fonts and "LICENSE" in fonts["notices"] and "AUTHORS" in fonts["notices"]
     assert all(f.endswith(".ttf") for f in fonts["files"])
 
 
@@ -144,14 +144,6 @@ def test_the_licence_of_the_font_is_kept_listed_and_shipped(tmp_path):
     (stage / "fonts" / "LICENSE").write_text("changed", encoding="utf-8")
     with pytest.raises(third_party.ThirdPartyError, match="differs"):
         third_party.write_chromium(tmp_path / "out2", stage, TEXTS, PIN["version"], ["linux"])
-
-
-def test_the_mirror_upload_lists_the_font_archive():
-    spec = importlib.util.spec_from_file_location("upload_mirror", ROOT / "assets" / "scripts" / "upload_dependency_mirror.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["upload_mirror"] = module
-    spec.loader.exec_module(module)
-    assert PIN["fonts"]["mirror"] in [name for name, _, _ in module.wanted_files()]
 
 
 def _dark_pixels(browser_folder: Path, tmp_path: Path, font_config_text: str) -> int:

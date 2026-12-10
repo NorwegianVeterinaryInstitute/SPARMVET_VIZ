@@ -77,7 +77,7 @@ def archive_for(pin: dict, platform: str) -> dict:
         raise ChromiumError(f"{PIN_NAME} pins no Chromium archive (file, dir, top, program, sha256, md5) for {platform}.")
     url = pin["url"].format(version=pin["version"], dir=entry["dir"], file=entry["file"])
     return {"file": entry["file"], "sha256": entry["sha256"].lower(), "md5": entry["md5"].lower(), "top": entry["top"], "program": entry["program"],
-            "url": url, "sources": quarto_install.sources_of(url, entry.get("mirror"))}
+            "url": url}
 
 
 def md5_of(path: Path) -> str:
@@ -98,9 +98,9 @@ def verify(archive: Path, entry: dict) -> None:
 
 
 def fetch_archive(pin: dict, platform: str, cache: Path, download: Callable[[str, Path], None] = quarto_install._http_get_to) -> Path:
-    """The verified archive in `cache` (downloaded when it is not there; a cached file is checked too; the second source is used when the first gives no matching file, D-1119)."""
+    """The verified archive in `cache` (downloaded when it is not there; a cached file is checked too; one source, D-1127)."""
     entry = archive_for(pin, platform)
-    return quarto_install.fetch_verified(entry["sources"], cache / entry["file"], lambda path: verify(path, entry), ChromiumError, "The headless browser", download, PIN_NAME)
+    return quarto_install.fetch_verified(entry["url"], cache / entry["file"], lambda path: verify(path, entry), ChromiumError, "The headless browser", download, PIN_NAME)
 
 
 def browser_program(root: Path, folder: str = FOLDER) -> Optional[Path]:
@@ -207,7 +207,7 @@ def install_libs(root: Path, libs: dict, cache: Path, download: Callable[[str, P
     for package in rows:
         url = libs["base"].rstrip("/") + "/" + package["file"]
         deb = cache / Path(package["file"]).name
-        quarto_install.fetch_verified(quarto_install.sources_of(url, package.get("mirror")), deb, lambda path, package=package: _verify_package(path, package), ChromiumError,
+        quarto_install.fetch_verified(url, deb, lambda path, package=package: _verify_package(path, package), ChromiumError,
                                       f"A system library of the browser ({package['name']})", download, PIN_NAME)
         with open_deb(deb) as tar:
             for name in package["take"]:
@@ -265,7 +265,7 @@ def install_fonts(root: Path, fonts: dict, cache: Path, download: Callable[[str,
     target.mkdir(parents=True)
     cache.mkdir(parents=True, exist_ok=True)
     archive = cache / fonts["file"]
-    quarto_install.fetch_verified(quarto_install.sources_of(fonts["url"], fonts.get("mirror")), archive, lambda path: _verify_fonts(path, fonts), ChromiumError,
+    quarto_install.fetch_verified(fonts["url"], archive, lambda path: _verify_fonts(path, fonts), ChromiumError,
                                   "The font of the diagrams", download, PIN_NAME)
     top = fonts["top"]
     with tarfile.open(archive, "r:*") as tar:

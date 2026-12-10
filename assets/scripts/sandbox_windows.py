@@ -989,15 +989,13 @@ Set-Content $f $t -Encoding UTF8
         self.box.run("auditplots_clean", rf"Remove-Item '{folder}\recipes\{stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r5bak3' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
 
     def scenario_dltime(self) -> None:
-        """R4: the time of every download of the uv way on Windows, with the real download code (curl.exe first, D-1119); the second source (our GitHub release, not published yet) must answer 404 at once."""
+        """R4: the time of every download of the uv way on Windows, with the real download code (curl.exe first, D-1119)."""
         folder = self.app(APP_FOLDER)
         (self.args.work / "shared" / "dltime.py").write_text(Path(__file__).with_name("download_times.py").read_text(encoding="utf-8"), encoding="utf-8")
         text = self.box.run("dltime", rf"Set-Location '{folder}'; & '.\python\python.exe' Z:\dltime.py 2>&1 | Out-String", 1500)
         self.info("dltime: every download with the real code (Windows)", text[:6000])
         bad = [l for l in text.splitlines() if l.startswith("FAIL")]
         self.add("dltime: every pinned file downloads and checks on Windows from the first source", "quarto windows" in text and not bad, "; ".join(bad)[:400])
-        m = re.search(r"mirror \(second source\) curl: HTTP (\d+) in ([0-9.]+)s", text)
-        self.add("dltime: the second source answers 404 at once (no long wait)", bool(m) and m.group(1) == "404" and float(m.group(2)) < 10, m.group(0) if m else text[-300:])
 
     def scenario_uvinterrupt(self) -> None:
         """The downloads of the uv way (Quarto, TinyTeX, the headless browser) on the already unpacked and completed uv folder (scenario `uv` first). What an interrupted installation leaves is checked in

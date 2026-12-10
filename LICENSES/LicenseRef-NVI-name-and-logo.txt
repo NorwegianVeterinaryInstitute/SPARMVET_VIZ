@@ -1,0 +1,6 @@
+The name and the logo of the Norwegian Veterinary Institute
+
+The name and the logo of the Norwegian Veterinary Institute are not licensed under the Apache License 2.0 (see section 6 of that licence, which grants no
+rights in trade names, trademarks or service marks). All rights in them stay with the Norwegian Veterinary Institute. The files that show the logo are
+part of this repository so that the software can show it; this does not give a right to use the name or the logo for any other purpose.
+(PROPOSED wording, to be confirmed by the Norwegian Veterinary Institute.)

@@ -12,6 +12,7 @@ Pure functions: no download here (the build script downloads and passes the path
 """
 from __future__ import annotations
 
+import fnmatch
 import re
 import shutil
 import tarfile
@@ -144,6 +145,41 @@ def extract_pbs_licences(archive: Path, dest: Path) -> List[str]:
     return sorted(names)
 
 
+def extract_pbs_pip(archive: Path, dest: Path) -> Optional[Tuple[str, str, str, int]]:
+    """From the full archive of python-build-standalone the licence files of `pip` (the installer that every Python build of the project ships; D-1086): everything under
+    python/install/**/site-packages/pip-<version>.dist-info/licenses/ goes to dest/pip-<version>/ (the folder layout of the other packages). Returns (name, version, licence, files),
+    or None when the archive holds no pip (then the Python of the release has none, and there is nothing to list). Reads the archive as a stream."""
+    pattern = re.compile(r"^python/install/(?:lib/python3\.\d+|Lib)/site-packages/pip-([0-9][^/]*)\.dist-info/(METADATA|licenses/.+)$")
+    version = None
+    licence = ""
+    files = 0
+    try:
+        with tarfile.open(archive, "r:zst") as tar:
+            for member in tar:
+                match = pattern.match(member.name) if member.isfile() else None
+                if match is None:
+                    continue
+                handle = tar.extractfile(member)
+                if handle is None:
+                    continue
+                data = handle.read()
+                version = match.group(1)
+                if match.group(2) == "METADATA":
+                    licence = _licence_summary(data.decode("utf-8", errors="replace"))
+                    continue
+                target = dest / f"pip-{version}" / match.group(2)[len("licenses/"):]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                files += 1
+    except (tarfile.TarError, OSError, ValueError) as error:
+        raise ThirdPartyError(f"The pip of the Python build ({archive.name}) could not be read: {error}") from error
+    if version is None:
+        return None
+    if not files:
+        raise ThirdPartyError(f"The Python build {archive.name} holds pip {version} but no licence file of it, so the licences of the Python runtime cannot be shipped.")
+    return ("pip", version, licence, files)
+
+
 QUARTO_LICENCE_FILES = ("share/COPYING.md", "share/COPYRIGHT", "bin/tools/x86_64/dart-sass/src/LICENSE", "bin/tools/aarch64/dart-sass/src/LICENSE", "ARCHIVE.txt")
 
 
@@ -237,6 +273,37 @@ def chromium_components(text: str) -> List[Tuple[str, List[str]]]:
     return found
 
 
+UBUNTU_LINE = re.compile(r"^\s+(?P<name>\S+) (?P<version>\S+) sha256 (?P<sha>[0-9a-f]{64}) \((?P<files>[^)]*)\) from (?P<url>\S+)$")
+
+
+def ubuntu_packages(archive_text: str) -> List[dict]:
+    """The Ubuntu packages that the Linux build bundles, read from chromium/ARCHIVE.txt (the record that release/chromium_install.py writes, one line for each package): name, version, sha256,
+    the .deb address and the source package, which is the folder of the .deb in the Ubuntu pool (`pool/main/a/alsa-lib/...` is the source package `alsa-lib`)."""
+    found: List[dict] = []
+    for line in archive_text.splitlines():
+        match = UBUNTU_LINE.match(line)
+        if match is None:
+            continue
+        pool = re.search(r"/pool/[^/]+/[^/]+/([^/]+)/", match.group("url"))
+        found.append({"name": match.group("name"), "version": match.group("version"), "sha256": match.group("sha"), "files": match.group("files"),
+                      "url": match.group("url"), "source_package": pool.group(1) if pool else match.group("name")})
+    return found
+
+
+def ubuntu_source_lines(packages: Sequence[dict]) -> List[str]:
+    """One line for each bundled Ubuntu package with the address of its source (Launchpad, which holds the source package and its changelog for each version)."""
+    return [f"{p['name']} {p['version']}: source package {p['source_package']}, https://launchpad.net/ubuntu/+source/{p['source_package']}/{p['version']} ; binary {p['url']}" for p in packages]
+
+
+def debian_packages(dockerfile_text: str) -> List[str]:
+    """The Debian packages that the Dockerfile of the container image installs itself (the words after `apt-get install` up to the end of the command, flags left out)."""
+    joined = re.sub(r"\\\n", " ", dockerfile_text)
+    found: List[str] = []
+    for match in re.finditer(r"apt-get install([^\n&|;]*)", joined):
+        found += [word for word in match.group(1).split() if not word.startswith("-")]
+    return sorted(set(found))
+
+
 def write_chromium(dest: Path, chromium_dir: Optional[Path], texts_dir: Path, version: str, platforms: Sequence[str]) -> List[str]:
     """THIRD_PARTY_LICENSES/chromium/: the licence file of the headless browser of each platform of this release (LICENSE.headless_shell: Chromium's own licence and that of every
     component inside it, as Google publishes it for this exact version), our ARCHIVE.txt when the folder is there, and chromium-components.txt (every component of that file and the licence
@@ -268,6 +335,13 @@ def write_chromium(dest: Path, chromium_dir: Optional[Path], texts_dir: Path, ve
     if chromium_dir is not None and (chromium_dir / "ARCHIVE.txt").is_file():
         shutil.copyfile(chromium_dir / "ARCHIVE.txt", folder / "ARCHIVE.txt")
         written.append("ARCHIVE.txt")
+        bundled = ubuntu_packages((chromium_dir / "ARCHIVE.txt").read_text(encoding="utf-8", errors="replace"))
+        if bundled:
+            (folder / "ubuntu-packages.txt").write_text(
+                "Ubuntu 22.04 (jammy) packages bundled unmodified in chromium/lib of the Linux build (D-1112), made by the build from chromium/ARCHIVE.txt. The written offer of source code in\n"
+                "../README.md covers the source of every package listed here (LGPL-2.1 section 6, GPL-2 section 3, MPL-2.0 section 3.2); the address after `source package` is where Ubuntu publishes it.\n\n"
+                + "\n".join(ubuntu_source_lines(bundled)) + "\n", encoding="utf-8")
+            written.append("ubuntu-packages.txt")
     fonts = chromium_dir / "fonts" if chromium_dir is not None else None
     if fonts is not None and fonts.is_dir():                                # the Linux build bundles a free font for the diagrams (D-1123): its licence text and copyright lines ship too, and must be the kept ones
         target_fonts = folder / "fonts"
@@ -371,6 +445,29 @@ def shipped_file_counts(tree: Path) -> Dict[str, Tuple[int, int]]:
     return counts
 
 
+SITE_LIBS_FILE_SUFFIXES = (".js", ".css", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".svg", ".map")
+
+
+def uncovered_site_libs(site_libs: Path, components: Sequence[dict]) -> List[str]:
+    """The files (relative to docs/_site/site_libs, the web libraries that Quarto copies into the rendered documentation of every build) that no component names in `covers`.
+    A shipped web library with no licence entry stops the build: after a Quarto update a new library cannot ship unnamed (D-1086)."""
+    patterns = [pattern for component in components for pattern in component.get("covers", [])]
+    missing: List[str] = []
+    for source in sorted(site_libs.rglob("*")):
+        if not source.is_file() or source.suffix.lower() not in SITE_LIBS_FILE_SUFFIXES:
+            continue
+        relative = source.relative_to(site_libs).as_posix()
+        if not any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns):
+            missing.append(relative)
+    return missing
+
+
+def in_platforms(component: dict, platforms: Sequence[str]) -> bool:
+    """True when the component is in a build of `platforms`: it names no platform, or one of them is a platform of the build."""
+    named = component.get("platforms")
+    return not named or bool(set(named) & set(platforms))
+
+
 def load_components(path: Path) -> List[dict]:
     with open(path, "rb") as handle:
         return tomllib.load(handle)["component"]
@@ -386,28 +483,46 @@ def _component_block(component: dict) -> str:
     if component.get("source"):
         label = "Source code" if component.get("copyleft") else "Source"
         lines.append(f"- {label}: {component['source']}")
+    if component.get("linked"):
+        lines.append(f"- Libraries inside the program: {component['linked']}")
+    if component.get("platforms"):
+        lines.append("- In the zip for: " + ", ".join(component["platforms"]) + " only")
     if component.get("note"):
         lines.append(f"- Note: {component['note']}")
     return "\n".join(lines) + "\n"
 
 
+def platform_text(text: str, platforms: Sequence[str]) -> str:
+    """The intro with its platform blocks resolved: `[[linux]]...[[/linux]]` and `[[windows]]...[[/windows]]` stay (without the markers) only when that platform is in the build, so a
+    sentence about a Linux-only or Windows-only component is not in the README of the other zip."""
+    for platform in ("linux", "windows"):
+        pattern = re.compile(rf"\[\[{platform}\]\](.*?)\[\[/{platform}\]\]", re.DOTALL)
+        text = pattern.sub(r"\1" if platform in platforms else "", text)
+    return text
+
+
 def write_index(dest: Path, intro: str, components: List[dict], flavour: str, platforms: Sequence[str], package_rows: Dict[str, List[Tuple[str, str, str, int]]],
                 runtime_rows: Dict[str, List[str]], quarto_files: Sequence[str], pbs_tag: Optional[str],
-                texlive_files: Sequence[str] = (), chromium_files: Sequence[str] = ()) -> Path:
-    """README.md: the intro, the Python runtime, the packages (one table per platform), and the other components."""
-    parts = [intro.rstrip() + "\n"]
+                texlive_files: Sequence[str] = (), chromium_files: Sequence[str] = (), ubuntu: Sequence[dict] = (), debian: Sequence[str] = ()) -> Path:
+    """README.md: the intro, the Python runtime, the packages (one table per platform), and the other components. A component that names `platforms` is written only when one of them
+    is a platform of this build (a Linux-only library is not in the README of the Windows zip). `ubuntu` (the packages bundled in the Linux build, from ubuntu_packages) and `debian`
+    (the packages the image installs, from debian_packages) are named explicitly in the section "Source code of the system packages", which the written offer refers to."""
+    components = [c for c in components if in_platforms(c, platforms)]
+    parts = [platform_text(intro, platforms).rstrip() + "\n"]
     parts.append(f"## This release\n\nFlavour: {flavour}. Platforms: {', '.join(platforms)}.\n")
     parts.append("## Python runtime\n")
     if flavour == "container":
         parts.append("The container image uses the Python of the Docker Official Image `python:3.14-slim`, pinned by its digest in the Dockerfile: "
                      "licence PSF-2.0 (the file `/usr/local/lib/python3.14/LICENSE.txt` inside the image); the libraries it uses come from Debian packages "
-                     "(see the Debian entry below). The Python of the zip files is not in the image.\n")
+                     "(see the Debian entry below). The Python of the zip files is not in the image. The Docker Official Image also holds `pip` (MIT, with the libraries it vendors); its licence files are "
+                     "in the image, in `/usr/local/lib/python3.14/site-packages/pip-<version>.dist-info/licenses/` (the same files as the pip of the zips; not read from the image by the build).\n")
     else:
         parts.append(f"The Python of this release is a build of the python-build-standalone project (tag {pbs_tag}), licence PSF-2.0 and the licences of the C libraries "
                      "built into it (OpenSSL, SQLite, zlib, libffi, expat, mpdecimal, Tcl/Tk, ncurses, bzip2, xz and others). "
                      "Their licence texts, as the project publishes them, are in `python-runtime/<platform>/` "
                      "(`PYTHON.json` there says how that Python was built). In the uv way (`start-uv`) the same Python is fetched by uv at the first start and "
-                     "its licence files come with it; the texts of the build that is pinned are listed here too.\n")
+                     "its licence files come with it; the texts of the build that is pinned are listed here too. The Python build also contains `pip` (MIT, with the libraries it vendors; "
+                     "its licence files are in `python-packages/<platform>/pip-<version>/` and it is in the package tables below).\n")
         for platform in platforms:
             names = runtime_rows.get(platform, [])
             if names:
@@ -451,8 +566,20 @@ def write_index(dest: Path, intro: str, components: List[dict], flavour: str, pl
             parts.append(_component_block(component))
     parts.append("## Other components\n")
     for component in components:
-        if component["kind"] in ("python", "app") or (component["kind"] == "image" and flavour == "container"):
+        if component["kind"] in ("python", "app", "other") or (component["kind"] == "image" and flavour == "container"):
             parts.append(_component_block(component))
+    if ubuntu or debian:
+        parts.append("## Source code of the system packages (named in the written offer above)\n")
+        if ubuntu:
+            parts.append(f"The {len(ubuntu)} Ubuntu 22.04 (jammy) packages bundled unmodified in `chromium/lib/` of the Linux build (`chromium/ARCHIVE.txt` gives the address and the SHA-256 of each; "
+                         "the copyright text of each is in `chromium/libs/`; `chromium/ubuntu-packages.txt` gives the address of the source of each, generated from the same record):\n\n"
+                         + "\n".join(f"- {p['name']} {p['version']} (source package `{p['source_package']}`: https://launchpad.net/ubuntu/+source/{p['source_package']}/{p['version']})" for p in ubuntu) + "\n")
+        if debian:
+            parts.append(f"The Debian packages that the Dockerfile of the image installs on top of the base image ({len(debian)}; the Dockerfile is the record; their dependencies come with them): "
+                         + ", ".join(f"`{n}`" for n in debian) + ". The source of each is published by Debian: https://packages.debian.org/trixie/<package> names its source package "
+                         "and links to it, https://sources.debian.org shows the source. The whole list of Debian packages of the image (the base `python:3.14-slim` and these), with the version of each, "
+                         "is what `dpkg-query -W` prints inside the image, and the copyright text of each is `/usr/share/doc/<package>/copyright` in the image; the offer above covers the source of all of them. "
+                         "(The Debian licence texts that a package copyright file refers to, in `/usr/share/common-licenses/`, are in the image.)\n")
     if flavour != "container":
         parts.append("The container image of the project (not in this release) has a Debian base; its licences are listed in the THIRD_PARTY_LICENSES of the image.\n")
     path = dest / "README.md"

@@ -448,8 +448,17 @@ def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cac
                 tag, archive = pbs_full_archive(minor, platform, cache)
                 pbs_tag = tag
                 runtime_rows[platform] = third_party.extract_pbs_licences(archive, dest / "python-runtime" / platform)
+                pip_row = third_party.extract_pbs_pip(archive, dest / "python-packages" / platform)       # pip comes with the Python build, it is not in the lock (audit r8, item 4)
+                if pip_row is not None:
+                    package_rows[platform] = sorted(package_rows[platform] + [pip_row], key=lambda row: row[0].lower())
         components = third_party.load_components(root / section["components"])
-        third_party.copy_texts(root / section["texts"], dest, components)
+        third_party.copy_texts(root / section["texts"], dest, [c for c in components if third_party.in_platforms(c, platforms)])        # a Windows-only text is not in the Linux zip
+        site_libs = stage / "docs" / "_site" / "site_libs"
+        if site_libs.is_dir():
+            unnamed = third_party.uncovered_site_libs(site_libs, components)
+            if unnamed:
+                raise BuildError(f"The documentation site holds {len(unnamed)} web library file(s) that no entry of release/third_party/components.toml names ({', '.join(unnamed[:8])}"
+                                 f"{', ...' if len(unnamed) > 8 else ''}). Find the library and its licence, add its text and an entry with `covers`; nothing was built.")
         quarto_dir = stage / quarto_install.FOLDER
         quarto_files: List[str] = []
         if quarto_dir.is_dir():
@@ -467,7 +476,11 @@ def write_third_party(profile: dict, flavour: str, target: str, stage: Path, cac
         chromium_pin = chromium_install.load_pin(root / "release" / chromium_install.PIN_NAME)
         chromium_files = third_party.write_chromium(dest, stage / chromium_install.FOLDER, root / section["texts"], chromium_pin["version"], platforms)
         intro = (root / section["intro"]).read_text(encoding="utf-8")
-        third_party.write_index(dest, intro, components, flavour, platforms, package_rows, runtime_rows, quarto_files, pbs_tag, texlive_files, chromium_files)
+        archive_record = stage / chromium_install.FOLDER / "ARCHIVE.txt"
+        ubuntu = third_party.ubuntu_packages(archive_record.read_text(encoding="utf-8", errors="replace")) if archive_record.is_file() else []
+        dockerfile = root / "assets" / "containers" / "Dockerfile"
+        debian = third_party.debian_packages(dockerfile.read_text(encoding="utf-8")) if flavour == "container" and dockerfile.is_file() else []
+        third_party.write_index(dest, intro, components, flavour, platforms, package_rows, runtime_rows, quarto_files, pbs_tag, texlive_files, chromium_files, ubuntu, debian)
     except third_party.ThirdPartyError as error:
         raise BuildError(str(error)) from error
     return dest

@@ -52,3 +52,11 @@ Pin this file. Written 2026-11-28 from `CLAUDE.md` section 4.3 and `my-mentoring
 - Headless tests: `PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests --ignore=app/tests/test_shiny_smoke.py --ignore=app/tests/test_shiny_smoke_blueprint.py --ignore=app/tests/test_export_download.py --ignore=app/tests/test_every_app_features_starts.py -q`
 - Who is alive (session names, to message them): `~/Documents/Insync/gdrive/OBSWORK/20_GITS/my-mentoring/bin/sessions.py` (or type `-sessionname`)
 - Your demo notes: `USER_DIRECTORY/cheatsheet_demo.md` and `202611_demo_requirement.md` in this folder
+
+
+## Push image to docker hub
+podman login docker.io          # password = your Docker Hub token (Read & Write)
+podman tag localhost/sparmvet-demo:r8 docker.io/evezeyl/sparmvet-demo:0.1.0
+podman push docker.io/evezeyl/sparmvet-demo:0.1.0
+podman tag localhost/sparmvet-demo:r8 docker.io/evezeyl/sparmvet-demo:latest
+podman push docker.io/evezeyl/sparmvet-demo:latest

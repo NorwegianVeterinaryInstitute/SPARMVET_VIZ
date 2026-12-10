@@ -1,0 +1,6 @@
+# Example data of the data analysis template polars_max_horizontal (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
+# chooses to continue on the example data. Paths are relative to the project root.
+recipe_id: polars_max_horizontal
+tables:
+  polars_max_horizontal:
+    path: libs/transformer/tests/data/polars_max_horizontal_test.tsv

@@ -1,7 +1,0 @@
-sample_id:
-  original_name: "Accession"
-  type: "numeric"
-  is_primary_key: true
-gene_presence:
-  original_name: "Gene_List"
-  type: "categorical"

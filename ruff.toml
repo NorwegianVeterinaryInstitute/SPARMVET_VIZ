@@ -1,0 +1,14 @@
+# Ruff gate: real bugs only (task cline-ruff-gate).
+#
+# Why these rules: each one finds code that is wrong or a test that tests nothing:
+#   F821 undefined name, F402 import shadowed by a loop variable, F403 star import hides undefined names,
+#   B017 pytest.raises(Exception) too wide (passes on any error, even a NameError),
+#   B023 closure in a loop that binds the loop variable late, PLE2515 invisible character in a string.
+# All other rules are off on purpose: stage 2 and 3 of the ruff plan come later.
+# `.claude/knowledge/test_quality_register.md` explains every ignore: the `# noqa` notes on the lines
+# (false positives, reason on the line); there is no per-file entry any more (the last one, test_data_import_check.py, was removed 2026-12-02).
+# Do not add a blanket file ignore for a finding that is judged: use `# noqa: RULE -- reason` on its line.
+
+[lint]
+select = ["F821", "F402", "F403", "B017", "B023", "PLE2515"]
+

@@ -1,0 +1,19 @@
+---
+title: "Try SPARMVET-VIZ on your own computer"
+subtitle: "The portable demo for Windows and Linux: unzip, double-click, no installation"
+---
+
+```{css, echo=FALSE}
+code:not(.sourceCode) {
+  background-color: #3a2a4d !important;
+  color: #e0cffc !important;
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+```
+
+This page is for people who want to **test** the app. It is also in the zip, as `README.txt`. Whoever builds and publishes the zip reads [How to build and publish the portable release](release_howto.qmd).
+
+{{< include _tester_guide.md >}}
+
+More about the container way: [Run SPARMVET-VIZ in a container](container.qmd).

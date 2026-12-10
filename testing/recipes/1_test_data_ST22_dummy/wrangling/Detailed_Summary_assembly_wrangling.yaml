@@ -1,0 +1,4 @@
+- action: "join"
+  right_ingredient: "metadata_schema"
+  'on': ["sample_id"]
+  how: "left"

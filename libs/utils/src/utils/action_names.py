@@ -1,0 +1,68 @@
+# engine: python-polars (the names of the Polars actions that code outside the registry spells)
+"""The names of registered actions that code outside the registry has to spell (spec R4, decision DEC31).
+
+An action name written as a string in a consumer (the audit translator, the assembler, the bootstrapper, the checker) goes
+stale when the action is renamed. Consumers read the name from here instead; a test in `libs/transformer` fails when a
+constant names no registered action, and when a registered name of the new vocabulary is spelled as a string outside
+the registry. The constants live in `libs/utils` (Tier 1) so that libraries that may not import `transformer`
+(`test_lab`, `id_reconciliation`) can read them.
+
+Only names that a consumer needs are listed; add one with its first consumer.
+
+# @deps
+# provides: constant:JOIN, constant:SELECT, constant:DROP, constant:WITH_COLUMNS, constant:FILTER, constant:CAST,
+#           constant:STR_STRIP_CHARS, constant:STR_REPLACE_ALL, constant:UNIQUE, constant:DROP_NULLS, constant:SORT, constant:SAMPLE, constant:JOIN_ASOF, constant:JOIN_WHERE, constant:GROUP_BY, constant:HEAD, constant:TAIL, constant:SLICE,
+#           constant:REMOVE, constant:RENAME, constant:LIMIT, constant:GATHER_EVERY, constant:WITH_ROW_INDEX, constant:SUM, constant:CUM_SUM, constant:TOP_K, constant:BOTTOM_K, constant:POSITION_ACTIONS, constant:REMOVED_ACTIONS, constant:TIER1_ONLY
+# consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/contract_migration.py, libs/transformer/tests/test_action_names.py,
+#              libs/id_reconciliation/src/id_reconciliation/recipe_steps.py, libs/blueprint_arch/src/blueprint_arch/join_designer.py,
+#              libs/blueprint_arch/src/blueprint_arch/t3_translator.py, libs/transformer/src/transformer/data_assembler.py,
+#              libs/transformer/src/transformer/data_wrangler.py, libs/test_lab/src/test_lab/scaffolder.py,
+#              app/handlers/blueprint_handlers.py, app/modules/wrangle_studio.py
+# doc: .claude/design/recipe_format_spec.md (R4)
+# @end_deps
+"""
+JOIN = "polars_join"
+SELECT = "polars_select"
+DROP = "polars_drop"
+WITH_COLUMNS = "polars_with_columns"
+CAST = "polars_cast"
+STR_STRIP_CHARS = "polars_str_strip_chars"
+STR_REPLACE_ALL = "polars_str_replace_all"
+UNIQUE = "polars_unique"
+DROP_NULLS = "polars_drop_nulls"
+FILTER = "modif_filter"
+SORT = "polars_sort"
+SAMPLE = "polars_sample"
+JOIN_ASOF = "polars_join_asof"
+REMOVE = "polars_remove"
+RENAME = "polars_rename"
+JOIN_WHERE = "modif_join_where"
+GROUP_BY = "polars_group_by"
+HEAD = "polars_head"
+TAIL = "polars_tail"
+SLICE = "polars_slice"
+LIMIT = "polars_limit"
+GATHER_EVERY = "polars_gather_every"
+WITH_ROW_INDEX = "polars_with_row_index"
+TOP_K = "polars_top_k"
+SUM = "polars_sum"
+CUM_SUM = "polars_cum_sum"
+BOTTOM_K = "polars_bottom_k"
+
+# Removed action names and what replaces them: refused, with the replacement and the reason (never run, no alias).
+REMOVED_ACTIONS = {
+    "polars_join_where": {"use": JOIN_WHERE, "why": "the action fixes the order of the rows of its result, which Polars does not, so it is not exactly Polars"},
+}
+
+# Actions whose result depends on the position of a row (the checker advice ST13 looks for a stated order before them).
+POSITION_ACTIONS = frozenset({HEAD, TAIL, SLICE, LIMIT, GATHER_EVERY, WITH_ROW_INDEX})
+
+# The actions an AUDIT step may be (D-0322, "a filter, a column drop or a removal by key", PROVISIONAL list: the ONE place to widen it). A removal by key is
+# not an action of its own: it is `modif_filter` on the entity-key column with `ne` or `not_in` (what the HOME audit writes for an `exclusion_row`,
+# `blueprint_arch/t3_translator.py`).
+AUDIT_ACTIONS = (FILTER, DROP)
+
+# Actions that are allowed only in tier 1 (spec ST05).
+TIER1_ONLY = frozenset({JOIN, JOIN_ASOF, JOIN_WHERE})
+
+ALL = {name: value for name, value in globals().items() if name.isupper() and isinstance(value, str)}

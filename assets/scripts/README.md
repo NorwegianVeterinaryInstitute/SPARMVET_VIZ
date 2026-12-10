@@ -1,6 +1,6 @@
 # assets/scripts/ — User-Facing Helper Scripts
 
-Standalone scripts for manifest authoring, data generation, deployment setup, and dev diagnostics. Run from the repository root with the project venv active.
+Standalone scripts for data analysis recipe authoring, data generation, deployment setup, and dev diagnostics. Run from the repository root with the project venv active.
 
 ```bash
 source .venv/bin/activate
@@ -9,19 +9,18 @@ python assets/scripts/<script>.py --help
 
 ## Scripts
 
-### Manifest Authoring
+### Data analysis recipe Authoring
 
 | Script | Purpose |
 |---|---|
-| `create_manifest.py` | Scaffold a full YAML manifest from a TSV/CSV source file. Supports `!include` fragments, column name cleaning, and primary key detection. |
-| `SF_create_manifest.py` | Simpler schema-only variant — infers `input_fields` from a TSV without `!include` support. Useful for quick bootstrapping. |
-| `normalize_manifest_fields.py` | Scan manifests in `config/manifests/` and normalise field names to ADR-041 standards (snake_case slugs, required properties). |
+| `create_data_analysis_recipe.py` | Scaffold a full YAML data analysis recipe from a TSV/CSV source file. Supports `!include` fragments, column name cleaning, and primary key detection. |
+| `SF_create_data_analysis_recipe.py` | Simpler schema-only variant — infers `input_fields` from a TSV without `!include` support. Useful for quick bootstrapping. |
 
 ### Data Generation & Verification
 
 | Script | Purpose |
 |---|---|
-| `generate_demo_data.py` | Generate synthetic demo TSVs via `AquaSynthesizer` from ground-truth ST22 data. Output: `assets/test_data/demo_high_integrity/`. |
+| `generate_demo_data.py` | Generate synthetic demo TSVs (metadata, MLST, ResFinder) with ONE common set of sample ids and a written seed, values drawn from the ground-truth ST22 data. Output: `tmp/demo_data_generated/` by default. |
 | `figshare_triple_integration.py` | Integration smoke test: scan figshare.21737288 CSVs, write join TSVs to `tmp/integration/`. |
 | `figshare_plot_integration.py` | Downstream of `figshare_triple_integration.py` — render plots from the join output into `tmp/integration/`. |
 
@@ -29,16 +28,14 @@ python assets/scripts/<script>.py --help
 
 | Script | Purpose |
 |---|---|
-| `create_test_deployment.py` | Create or validate a local deployment profile under `config/deployment/local/`. Useful for setting up a fresh dev environment. |
+| `create_test_deployment.py` | Create or validate a local deployment under `testing/deployments/`. Useful for setting up a fresh dev environment. |
 
 ### Dev Diagnostics & Dependency Graph
 
 | Script | Purpose |
 |---|---|
 | `build_dep_graph.py` | Scan `@deps` blocks across all project files and write `assets/dep_graph.html` + `dependency_index.md`. Run after adding or changing `@deps` annotations. |
-| `debug_apply_manifest_standards.py` | Apply ADR-041 manifest standards to test YAML files in `libs/viz_factory/tests/test_data/`. |
-| `debug_bootstrap_viz_yamls.py` | Bootstrap test manifests from scratch into `libs/viz_factory/tests/test_data/`. |
-| `materialize_manifest_plots.py` | **Deprecated shim** — forwards to `libs/viz_factory/tests/debug_gallery.py`. Kept for backward compatibility only. Use `debug_gallery.py` directly. |
+| `debug_bootstrap_viz_yamls.py` | Bootstrap test data analysis recipes from scratch into `libs/viz_factory/tests/test_data/`. |
 
 > Note: `debug_viz_factory_audit.py` was relocated to `libs/viz_factory/tests/` (ADR-032 — library-internal debug runners belong in their own `libs/<x>/tests/`).
 

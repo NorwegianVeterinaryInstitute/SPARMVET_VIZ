@@ -5,16 +5,8 @@
       "path": "."
     },
     {
-      "name": "AGENTS",
-      "path": ".agents"
-    },
-    {
-      "name": "ANTIGRAVITY",
-      "path": ".antigravity"
-    },
-    {
       "name": "🍊 EVE",
-      "path": "EVE_WORK"
+      "path": "../EVE_WORK"
     },
     {
       "name": "🧪 tmp",
@@ -87,11 +79,11 @@
     "peacock.color": "#1857a4",
     "favorites.dataLocation": "${workspaceFolder}/.vscode/favorites",
     "workbench.editor.openSideBySideDirection": "right",
-    "workbench.editor.closeEmptyGroups": false
+    "workbench.editor.closeEmptyGroups": false,
+    "workbench.colorTheme": "Dark 2026"
   },
   "extensions": {
     "recommendations": [
-      "wattenberger.footsteps",
       "alefragnani.bookmarks"
     ]
   }

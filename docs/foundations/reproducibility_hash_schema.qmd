@@ -1,11 +1,15 @@
 ---
 title: "ADR-066: Reproducibility Hash Schema"
-subtitle: "Three-layer fingerprinting for manifest, data, and wrangling recipe"
+subtitle: "Three-layer fingerprinting for data analysis recipe, data, and wrangling steps"
 ---
 
 ## Status
 
 **Accepted** — 2026-05-04. Supersedes the informal ADR-024 note on `decision_hash`.
+
+**Extended by ADR-089 (2026-11-05):** the three hashes below are now combined into a *cache chain* (see [Cache chain](#cache-chain-adr-089)). `data_analysis_recipe_sha256` now covers every file of the data analysis recipe, not only the entry file.
+
+> **Amended by ADR-101 (decided 2026-11-12; the key per stored table and the key of a plot's T3 are built since slice A, cache version 6; the audit recipe file of an export made in Audit mode is built since 2026-11-24, `ui_implementation_contract.md` section 7.2 point 10; the hash of the audit recipe in the run file, the audit record beside it and the other new export hashes are not built):** the stage keys become a **series of labelled parts** joined in execution order (`E . rC . dC . [a1] . [s2] . [a2] . [s3] . [a3]`, 128 bits per part, an empty part is left out so T3 = T2 = T1); the T1 key is per collection with precise parts from the recipe graph; T3 and the audit steps get keys; the whole-recipe hashes (recipe file set, data batch, engine) identify the project state and never decide what to rebuild; new hashes at export: a content hash of a frame, the steps hash, the record hash (steps with reasons) and the audit recipe hash; the data hash stays the full content, once per session. The older `decision_hash` is retired and the "plot input" key below is dropped (it was never built). Full model: `.claude/design/home_evidence/home_hash_model_2026-11-12.md`; diagram `DM-KEYS-HOME-AUDIT` (`docs/UML/app.mdj`; it replaces the four older `DM-KEYS*` diagrams, deleted on 2026-11-26). **Built so far (audit parts):** a copy of a recipe that holds audit steps (`utils.audit_copy`) has the parts `a1` (after `dC`), `a2` (after `s2`) and `a3` (after `s3`); each holds the audit operations of its tier in list order, without reasons, dates or initials and with no position among the original steps (the audit list runs after the whole list of the author, which is in `rC`; `app/modules/cache_keys.py:224-250`). A copy with no audit step has exactly the keys of its original. HOME uses them: it builds the audit copy of the open recipe from the committed steps and reads the audited tables through those keys (`app/modules/audit_view.py`, `app/modules/audit_run.py`, `app/handlers/home_theater.py`). Everything below describes the model as built today, except where a text says it is not built. The older `decision_hash` is retired in the design and still written until the audit export texts are rebuilt (D-0345; removal task DECISION-HASH-REMOVE-1).
 
 ---
 
@@ -13,8 +17,8 @@ subtitle: "Three-layer fingerprinting for manifest, data, and wrangling recipe"
 
 SPARMVET_VIZ caches processed data (T1/T2 Parquet files) and user sessions (T3 audit trails). For results to be reproducible and for users to trust their exported reports, the system must be able to answer three independent questions:
 
-1. **Did the wrangling recipe change?** (Has the YAML manifest been edited since this cache was produced?)
-2. **Is this the same manifest file?** (Is the export anchored to the exact manifest used in this session?)
+1. **Did the processing change?** (Has the data analysis recipe, the data or the engine changed since this cache was produced?)
+2. **Is this the same data analysis recipe file?** (Is the export anchored to the exact data analysis recipe used in this session?)
 3. **Is this the same raw data?** (Was this analysis run on the same pipeline output files?)
 
 Each question requires a separate hash. No single hash can answer all three.
@@ -23,43 +27,37 @@ Each question requires a separate hash. No single hash can answer all three.
 
 ## Decision: Three Hashes
 
-### 1. `decision_hash` — Wrangling recipe fingerprint
+### 1. Stage keys (`tier1_key`, `tier2_key`) — processing fingerprint
 
-**What it hashes:** The Python dict representation of the assembly recipe (wrangling steps, aggregation spec, plot parameters) — serialized with `json.dumps(sort_keys=True)`.
+*Replaces the former `decision_hash` (a hash of the assembly steps only), see ADR-089.*
 
-**Where it lives:** Stored as `sparmvet_decision_hash` in the Parquet file metadata block of each T1 and T2 artifact. Readable without scanning data rows.
+**What they hash:** the `tier1_key` is a key per table, a series of labelled parts (ADR-101): the engine version (the cache version, 6 since the key per table) and the **effective data engine** (the tier's own `data_engine`, else the data analysis recipe's) of the table and of everything upstream of it, the **resolved data analysis recipe** as far as the table depends on it (every included file merged, without the downstream-only parts and without the written engine lines), and the content of the **data files that table reads**. The `tier2_key` covers the `tier1_key`, the `tier2` steps of the collection and the effective data engine of its tier 2; a collection with no `tier2` steps has the key of its tier 1 (an empty part is left out, ADR-101). A plot that writes `tier3` steps has one more key, the key of the table it reads: the `tier2_key` of its target, then one part `s3-<32>` made of the plot's `tier3` steps and the data engine that runs them; a plot with no `tier3` steps reads its table as it is and its key IS the `tier2_key` of its target. Each key contains the one before it, so a change upstream changes every key after it. The engine is an argument of the key function and not a part of the data analysis recipe text: the same engine written on a tier or inherited from the top gives the same key. **The plot engine is in no table key**: a plot is drawn from a stored table and a picture has no stored key. When the cache version changed (5 to 6), every table stored under an older version is removed at the start of the app and rebuilt once; the results do not change (D-0240).
 
-**Purpose:** Cache invalidation. When the assembler is about to use a cached Parquet, it recomputes the recipe hash from the current manifest and compares it to the stored value. If they differ, the cache is stale and the file is recomputed from raw.
+**Where they live:** in the Parquet file metadata of each stored stage: `sparmvet_tier1_key` (Tier 1 file) and `sparmvet_tier2_key` (`<recipe id>@<name>__T2.parquet`). The older key `sparmvet_decision_hash` is still written, with the same value, for readers of older bundles. Readable without scanning data rows.
 
-**Implementation:** `libs/utils/src/utils/hashing.py` → `generate_config_hash()` / `get_parquet_metadata_hash()`. Written in `libs/transformer/src/transformer/actions/persistence/anchor.py`.
+**Purpose:** cache invalidation and traceability. Before a stored file is used, its key is compared with the current one; a difference means the file is stale and it is recomputed. A change in a Tier 2 step recomputes only Tier 2.
 
-**Key property:** Two runs from the same manifest produce the same `decision_hash` even if the raw TSV row order differs. It is a recipe hash, not a data content hash.
+**Implementation:** `app/modules/cache_keys.py` (`tier1_key`, `tier2_key`), `app/modules/orchestrator.py` (`materialize_tier1`, `materialize_tier2`). The Parquet file is written by `libs/transformer/src/transformer/anchor.py` with Polars, metadata inside the file.
 
-```python
-# How it is computed
-decision_hash = SHA256(
-    json.dumps(clean_recipe, sort_keys=True).encode('utf-8')
-)
-# Stored in Parquet metadata as:
-# b"sparmvet_decision_hash" → decision_hash.encode("utf-8")
-```
+**Key property:** the keys use the resolved content, so comments, spacing and the way the data analysis recipe is split into files do not change them. The one order that is part of the content is the order of a step list: the `exprs` of the last `polars_select` step of a join are the column order of the table, and the steps are part of the key (a reorder rebuilds Tier 1 and with it Tier 2; issue #86, then DEC23). The order of other dictionaries (for example `input_fields`) is not part of the key.
 
 ---
 
-### 2. `manifest_sha256` — Manifest file fingerprint
+### 2. `data_analysis_recipe_sha256` — Data analysis recipe file-set fingerprint
 
-**What it hashes:** The raw bytes of the manifest YAML file on disk (`Path(manifest_path).read_bytes()`).
+**What it hashes:** the **file set** of the data analysis recipe: the entry file and every file it includes (the mirrored folder and any other `!include` target). Each file is hashed, the lines `relative_path:sha256` are sorted by path and joined, and the result is hashed again.
 
-**Where it lives:** Computed at project-load time, stored in `home_state["manifest_sha256"]`.
+**Where it lives:** Computed at data analysis recipe load time, stored in `home_state["data_analysis_recipe_sha256"]`.
 
-**Purpose:** Session identity and export provenance. Allows verification that the session (and any export from it) was produced from a specific, unchanged manifest file.
+**Purpose:** Session identity and export provenance. Allows verification that the session (and any export from it) was produced from a specific, unchanged set of data analysis recipe files. It can be verified independently with `sha256sum` (see below).
 
-**Implementation:** `app/modules/session_manager.py` → `compute_manifest_sha256()`.
+**Implementation:** `app/modules/session_manager.py` → `compute_data_analysis_recipe_sha256()`.
 
-**Key property:** This hashes the entire YAML file, including comments and formatting. It changes if the file is touched at all — unlike `decision_hash`, which only changes if the assembly logic changes.
+**Key property:** It changes if any file of the set is touched at all, including comments and formatting. Before ADR-089 it hashed only the entry file, so a change in an included file was invisible to it.
 
 ```python
-manifest_sha256 = SHA256(Path(manifest_path).read_bytes())
+lines = sorted(f"{relative_path}:{SHA256(file_bytes)}" for file in entry_and_included_files)
+data_analysis_recipe_sha256 = SHA256("\n".join(lines).encode())
 ```
 
 ---
@@ -77,38 +75,80 @@ combined = "\n".join(parts).encode()
 data_batch_hash = SHA256(combined)
 ```
 
-**Where it lives:** Computed at project-load time, stored in `home_state["data_batch_hash"]`.
+**Where it lives:** Computed at data analysis recipe load time, stored in `home_state["data_batch_hash"]`.
 
-**Purpose:** Data identity. Ensures that a T3 session (audit trail, filter choices) is not silently applied to a different batch of raw data — for example, when a Galaxy pipeline reruns and produces updated TSV files. If the raw data changes, the session key changes and the system treats it as a new session.
+**Purpose:** Data identity. Ensures that a T3 session (audit trail, filter choices) is not silently applied to a different batch of raw data — for example, when a Galaxy pipeline reruns and produces updated TSV files. If the raw data changes, the main data hash of the session register no longer matches and the system treats it as another session (another register).
 
 **Implementation:** `app/modules/session_manager.py` → `compute_data_batch_hash()`.
 
 ---
 
-## Session Key Construction
+## Cache chain (ADR-089) {#cache-chain-adr-089}
 
-The session key combines two of the three hashes:
+The stored results (Tier 1 and Tier 2 Parquet files) must always reflect the data analysis recipe exactly. Each stored stage therefore has a **key** made from its own inputs **and the key of the stage before it**. A change anywhere upstream changes every key downstream, so nothing is missed. A change that touches one stage recomputes only that stage and the ones after it.
 
+::: {.lightbox}
+```{mermaid}
+flowchart LR
+  D["Data files<br/>(data_batch_hash)"] --> K1
+  M["Resolved data analysis recipe<br/>minus downstream-only parts"] --> K1
+  E["Engine version"] --> K1
+  K1{{"tier1_key"}} --> P1[("Tier 1 parquet")]
+  K1 --> K2
+  S2["Tier 2 steps of the join"] --> K2
+  K2{{"tier2_key"}} --> P2[("Tier 2 parquet<br/>(none if tier2 is empty)")]
+  K2 --> K3
+  S3["Tier 3 steps of the plot"] --> K3
+  K3{{"key of the Result data (T3)<br/>(the tier2_key when tier3 is empty)"}} --> T3R["Result data (T3), the table the plot reads<br/>(stored when the plot has tier-3 steps of its own)"]
+  P2 --> T3R
+  T3R --> PL["Plot"]
+  PS["Plot spec, plot_defaults,<br/>palette"] --> PL
+  AU["Your audited filters and drops<br/>(Audit mode, never stored)"] --> PL
 ```
-session_key = manifest_sha256[:12] + ":" + data_batch_hash[:12]
-```
+:::
 
-This means: a session is uniquely identified by the combination of *which manifest* and *which batch of raw data* it was run on. The `decision_hash` is not part of the session key — it operates at the Parquet level, below the session.
+### What goes into each key
 
-**Implementation:** `app/modules/session_manager.py` → `compute_session_key()`.
+| Key | Inputs | Stored as |
+|---|---|---|
+| `tier1_key` of a table or join | three labelled parts, `E-<32>.rC-<32>.dC-<32>` (128 bits each): `E` the engine cache version, the installed `polars` and `transformer` versions and the data engine of the table and of everything upstream of it; `rC` the definition of the table and of everything upstream of it, from the recipe graph, together with the parts of the recipe that belong to no table; `dC` the content of the data files the table reads. One key per table: a change in one table moves its key and that of the tables built from it, and no other | Tier 1 parquet of that table, key in the file metadata (`sparmvet_decision_hash`) |
+| `tier2_key` | the `tier1_key` of the table, then one part `s2-<32>`: the `tier2` steps of that table and the data engine that runs them | Tier 2 parquet `<name>__T2.parquet` (nothing when `tier2` is empty: T2 equals T1) |
+| key of the table a plot reads | the `tier2_key` of the plot's target, then (only when the plot writes `tier3` steps) one part `s3-<32>`: the `tier3` steps of that plot and the data engine that runs them | not stored: the table is built on demand from the stored Tier 2 (provisional: the design leaves open whether it is stored). A plot with no `tier3` steps has the `tier2_key` of its target |
+| plot input | the plot spec; `plot_defaults`; the palette registry (never a key: a picture has no stored key) | not stored |
+
+The **resolved data analysis recipe** is what `ConfigManager` returns after every `!include` is merged, as if all the fragments were concatenated into one file. It is written in a canonical form (sorted keys), so comments, spacing and how the data analysis recipe is split into files do not change the key.
+
+### The fail-safe rule
+
+The key of a table is narrow only where the recipe graph can say what the table depends on. Where it cannot (the recipe is not a graph: an unknown ingredient, a cycle), or a table reads no source table, the key is **coarse**: it covers everything in the resolved data analysis recipe except a short list of known downstream parts (`info`, `analysis_groups`, `plot_defaults`, plots, and the `tier2` steps of the join steps) and every data file. A part of the recipe that belongs to no table, a new or unknown section, is part of the key of every table. A wrong guess can therefore only cause an extra recompute, never a stale result.
+
+### Detecting changes in the running app
+
+The parsed data analysis recipe is kept in memory for speed. `ConfigManager` records every file it read, and the app keeps a content digest of each. At the start of each session the app compares them (data analysis recipe files are small, so reading them is cheap); if any differs, the data analysis recipe is reloaded and rehashed. Content is compared, not size and modification time, because an edit with the same size in the same clock tick would be missed otherwise. Data files are hashed by content at the start of a session (a cheaper size-and-time option may become an explicit deployment setting for very large data, never the default).
+
+### Working in BLUEPRINT: develop in Tier 2, then move to Tier 1
+
+While you test a data analysis recipe, put new steps in **Tier 2**. Editing them recomputes only Tier 2, which is fast, and the Tier 1 parquet is kept. When the steps are stable, move them to **Tier 1** (the Bifurcation Point Rule in `rules_data_engine.md`): logic shared by every plot of a data source belongs in the trunk, so it is computed once.
+
+---
+
+## The session and the hashes
+
+A session is NOT identified by a key made of hashes any more. It is a register with a **stable id** (`s_<time>_<6 hex>`, made once, never derived from content): the recipe on ONE main dataset. The register records the recipe hash and the hash of the main data files (`main_data.data_hash`, which leaves out the metadata) and the per-file hashes; they say *which recipe* and *which data* the session was made on, and a Restore compares them with the files on disk. The `decision_hash` is not part of it — it operates at the Parquet level, below the session. Other main data is another session; the metadata may change inside the same session.
+
+**Implementation:** `app/modules/session_register.py` (the register) and `app/modules/session_manager.py` (`ensure_register`); the design is `.claude/design/session_register.md`.
 
 ---
 
 ## Where Hashes Appear in Exports
 
-All three hashes are surfaced in every export output. The `decision_hash` is not yet extracted as a literal value in exports (tracked as EXPORT-HASH-2 in tasks); it is referenced by name and location.
+All the hashes are surfaced in every export output, as literal values. The export records the keys it used (the Tier 1 and Tier 2 key of each dataset, and the key of the table of each plot that writes `tier3` steps); it refuses to run when the keys of the open view differ from the keys now (the data analysis recipe or the data changed after the view was opened).
 
-| Export surface | manifest_sha256 | data_batch_hash | decision_hash |
+| Export surface | data_analysis_recipe_sha256 | data_batch_hash | tier1_key / tier2_key |
 |---|---|---|---|
-| Bundle README.txt | ✅ full | ✅ full | referenced by Parquet key |
-| Bundle QMD provenance table | ✅ full | ✅ full | referenced by Parquet key |
-| Single-graph README.txt | ✅ full | ✅ full | referenced by Parquet key |
-| Audit report footer | ✅ full | ✅ full | referenced by Parquet key |
+| Bundle README.txt | ✅ full | ✅ full | ✅ per dataset |
+| Bundle QMD provenance table | ✅ full | ✅ full | ✅ per dataset |
+| PNG / SVG plot metadata | ✅ full | ✅ full | ✅ (`sparmvet:tier1_key`, `sparmvet:tier2_key`, and `sparmvet:tier3_key` for a plot that writes `tier3` steps) |
 
 ---
 
@@ -117,13 +157,17 @@ All three hashes are surfaced in every export output. The `decision_hash` is not
 To independently verify an export bundle:
 
 ```bash
-# 1. Verify manifest hash
+# 1. Verify data analysis recipe hash (file set: entry file + every included file)
 python3 -c "
-import hashlib, sys
-data = open(sys.argv[1], 'rb').read()
-print(hashlib.sha256(data).hexdigest())
-" path/to/manifest.yaml
-# Compare to: Manifest SHA256 in README.txt
+import hashlib, sys, os
+entry = sys.argv[1]; base = os.path.dirname(os.path.abspath(entry))
+files = [entry] + sys.argv[2:]          # entry file followed by every included file
+lines = sorted(
+    os.path.relpath(os.path.abspath(f), base) + ':' + hashlib.sha256(open(f, 'rb').read()).hexdigest()
+    for f in files)
+print(hashlib.sha256('\\n'.join(lines).encode()).hexdigest())
+" path/to/data_analysis_recipe.yaml path/to/data_analysis_recipe/plots/p1.yaml ...
+# Compare to: Data analysis recipe SHA256 in README.txt
 
 # 2. Verify data batch hash
 python3 -c "
@@ -136,13 +180,13 @@ for k in sorted(files.keys()):
 combined = '\n'.join(parts).encode()
 print(hashlib.sha256(combined).hexdigest())
 " '{\"ResFinder\": \"resfinder.tsv\", ...}'
-# Compare to: Data SHA256 in README.txt
+# Compare to: Data batch hash in README.txt
 
-# 3. Read decision_hash from a Parquet file
+# 3. Read the stage keys from a Parquet file
 python3 -c "
 import pyarrow.parquet as pq, sys
 meta = pq.read_metadata(sys.argv[1])
-key = b'sparmvet_decision_hash'
+key = b'sparmvet_tier1_key'   # or b'sparmvet_tier2_key' for <name>__T2.parquet
 print(meta.metadata.get(key, b'not found').decode())
 " path/to/anchor.parquet
 ```
@@ -151,17 +195,18 @@ print(meta.metadata.get(key, b'not found').decode())
 
 ## Consequences
 
-- Any change to the manifest YAML (even whitespace) produces a different `manifest_sha256`. This is intentional: it reflects the file as distributed, not just its logic.
-- The `decision_hash` is more stable: reformatting the manifest YAML does not change it, as it hashes the parsed recipe dict (sorted keys, no whitespace). Only changes to the wrangling logic itself invalidate the cache.
+- Any change to any file of the data analysis recipe (even whitespace) produces a different `data_analysis_recipe_sha256`. This is intentional: it reflects the files as distributed, not just their logic. The cache keys are different: they use the resolved content, so a comment-only change does not rebuild anything.
+- The stage keys are more stable: reformatting the data analysis recipe YAML does not change them, as they hash the resolved content (sorted keys, no whitespace). Only changes to the processing itself invalidate the cache.
 - The `data_batch_hash` hashes raw file bytes. File metadata (modification time, permissions) does not affect it — only content.
 
 ---
 
 ## Related
 
+- ADR-089: cache chain (chained content keys) — the extension described above
 - ADR-016: `generate_config_hash` — original hash utility design
 - ADR-031: Parquet metadata injection for `decision_hash`
 - `libs/utils/src/utils/hashing.py` — hash utility implementations
-- `app/modules/session_manager.py` — session key and batch hash
+- `app/modules/session_manager.py` — session register (stable id) and batch hash
 - EXPORT-HASH-1 (resolved): bundle export was using T1-content fingerprint instead of `data_batch_hash`
 - EXPORT-HASH-2 (open): extract `decision_hash` values at export time rather than referencing by key

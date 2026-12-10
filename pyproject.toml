@@ -5,17 +5,19 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "SPARMVET_VIZ"
 version = "0.1.0"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "polars>=1.0.0",
     "shiny>=1.0.0",
     "numpy>=2.0.0",
     "pandas>=2.0.0",
     "pyyaml>=6.0.0",
-    "plotnine>=0.14.0",
+    "plotnine>=0.15.4,<0.16.0",
     "fastexcel>=0.11.0",
     "requests>=2.28.0",
     "jinja2>=3.0.0",
     "pyarrow>=15.0.0",
+    "importlib_metadata>=6.0,<9.0.0",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +25,38 @@ test = [
     "pytest>=9.0.0",
     "playwright>=1.50.0",
     "pytest-playwright>=0.7.0",
+    "pytest-xdist>=3.8.0",
+    "coverage>=7.17",
+]
+
+# The portable release (release/, assets/scripts/build_portable_release.py) and the uv way of starting the app (`uv run`)
+# read `uv.lock`. This folder is not a package (the app runs from its folder, the libs are added to the import path by
+# launch.py), so uv installs only the dependencies. The constraints are the versions of the environment the app was
+# tested with on 2026-12-07 (a session refuses another polars or plotnine version, D-0961); a change here is a decision
+# to test again, followed by `uv lock` and a new release. Windows and Linux only: the others are not tested.
+[tool.uv]
+package = false
+environments = ["sys_platform == 'win32'", "sys_platform == 'linux'"]
+constraint-dependencies = [
+    "fastexcel==0.20.1", "matplotlib==3.10.9", "mizani==0.14.4", "numpy==2.4.4", "pandas==3.0.2", "pillow==12.2.0",
+    "plotnine==0.15.4", "polars==1.40.1", "pyarrow==24.0.0", "scipy==1.17.1", "shiny==1.6.0", "statsmodels==0.14.6",
+]
+
+[tool.pytest.ini_options]
+# Pytest puts these folders first on the import path, so a run in a git worktree tests the worktree's own code and not
+# the main folder's (the shared .venv has editable installs that point at the main folder). Keep one entry per
+# libs/*/src; app/tests/test_imports_from_checkout.py fails when the list is incomplete or the code comes from elsewhere.
+pythonpath = [
+    ".",
+    "libs/blueprint_arch/src",
+    "libs/connector/src",
+    "libs/id_reconciliation/src",
+    "libs/ingestion/src",
+    "libs/test_lab/src",
+    "libs/transformer/src",
+    "libs/utils/src",
+    "libs/viz_factory/src",
+    "libs/viz_gallery/src",
 ]
 
 # [tool.ruff]

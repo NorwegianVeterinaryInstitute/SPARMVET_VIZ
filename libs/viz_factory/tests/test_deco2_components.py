@@ -8,7 +8,7 @@ the wrapper imports correctly, accepts the spec shape, and produces a
 composable plot object.
 
 This is the FAST automatic check (sub-second). The full Evidence Loop
-(YAML manifest → debug_runner → PNG materialisation in `tmp/viz_factory/`)
+(YAML data analysis recipe → debug_runner → PNG materialisation in `tmp/viz_factory/`)
 is run via `viz_factory_integrity_suite.py` and the matching
 `{component}_test.yaml` files in `tests/test_data/` — those exercise the
 end-to-end render pipeline through matplotlib.
@@ -192,10 +192,12 @@ class TestLabels:
         )
         assert isinstance(result, ggplot)
 
-    def test_annotate_missing_geom_returns_unchanged(self, base_plot):
-        # Defensive: if spec.geom is missing, handler should no-op (return p)
-        result = get_component("annotate")(base_plot, {})
-        assert isinstance(result, ggplot)
+    def test_annotate_missing_geom_fails(self, base_plot):
+        # VIZ-STANDARD-1 V6: a component that cannot act fails; it used to return the plot unchanged and say nothing.
+        from viz_factory.errors import CannotAct
+        with pytest.raises(CannotAct) as error:
+            get_component("annotate")(base_plot, {})
+        assert "geom" in str(error.value) and "Fix:" in str(error.value)
 
 
 # ── Timedelta scales (re-enabled — worked fine in plotnine 0.15.3) ────────────

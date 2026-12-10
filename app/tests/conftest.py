@@ -10,12 +10,123 @@ accumulation on resource-constrained machines where 10+ concurrent sessions
 cause T1 materialization timeouts.
 """
 
+import os
 from pathlib import Path
+
 import pytest
+import yaml
+
+from app.tests.subprocess_env import app_env
 from playwright.sync_api import sync_playwright
 from shiny.pytest import create_app_fixture
 
 APP_PATH = Path(__file__).parent.parent / "src" / "main.py"
+REPO = Path(__file__).resolve().parents[2]
+GENERATED_MARK = "SPARMVET_TEST_GENERATED_DEPLOYMENT"
+
+
+def _own_state_deployment() -> None:
+    """Give each test process its own user data and cache folders (found in parallel runs: browser tests of different files
+    seeded and deleted sessions in the one `tmp/UI_TEST/user/` of the local deployment, so a delete-all of one file emptied
+    the sessions of another).
+
+    The local deployment is copied with `user_data` under `tmpAI/browser_state/<worker>/`; the in-process
+    bootloader of the tests and the app they start (it inherits the variable) read the same file, so a test that seeds
+    sessions through `bootloader.get_location("user_data")` still seeds what its app reads. Runs at import, before any
+    test module imports the bootloader. A caller that sets SPARMVET_DEPLOYMENT keeps its own; one inherited from the xdist controller (marked by
+    SPARMVET_TEST_GENERATED_DEPLOYMENT) is replaced by the worker's own.
+    """
+    inherited = os.environ.get("SPARMVET_DEPLOYMENT")
+    # a file this module generated is told from a caller's choice by the second variable, set together with it: under
+    # pytest-xdist the workers inherit both from the controller, and a worker must not keep the controller's folder
+    if inherited and os.environ.get(GENERATED_MARK) != inherited:
+        return
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
+    folder = REPO / "tmpAI" / "browser_state" / worker
+    (folder / "user").mkdir(parents=True, exist_ok=True)
+    config = yaml.safe_load((REPO / "testing" / "deployments" / "local.yaml").read_text(encoding="utf-8"))
+    config["locations"]["user_data"] = str(folder / "user")
+    # D2 (D-0741): with the recipe selector visible and no recipe named, HOME opens with NONE chosen. The browser tests were written for an app that opens a
+    # recipe by itself (they took the first one, in an unspecified file order, and assume this one: its groups and plots), so the deployment generated for
+    # them NAMES it. It is the recipe that opened in practice on 2026-11-28 (read by running the bootloader on `dev` 95e1451a with this deployment:
+    # `1_Abromics_general_pipeline`, the first recipe found; that recipe was dropped on 2026-11-29 and the demo recipe `1_test_data_ST22_dummy`, the suite's default recipe, is named now: RE-POINTED, NOT RUN); the tests that need another recipe choose it in the selector, as before. A test of the start with no
+    # recipe (test_home_no_recipe_at_start_browser.py) starts its own deployment without a default.
+    config["default_data_analysis_recipe"] = "1_test_data_ST22_dummy"
+    deployment = folder / "deployment.yaml"
+    deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    os.environ["SPARMVET_DEPLOYMENT"] = str(deployment)
+    os.environ[GENERATED_MARK] = str(deployment)
+
+
+_own_state_deployment()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _staged_recipes_do_not_leak():
+    """Remove staged recipes of earlier runs that were killed, and fail when this process leaves one in the tracked folder."""
+    from app.tests import gate_stage
+
+    gate_stage.remove_dead_leftovers()
+    yield
+    leaked = gate_stage.own_leftovers()
+    for path in leaked:
+        gate_stage.remove_path(path)
+    assert not leaked, f"staged recipe files left in testing/recipes by this process: {[p.name for p in leaked]}"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _app_runs_this_checkouts_sources():
+    """`create_app_fixture` starts the app with the environment of this process: give it this checkout's sources.
+
+    Without it, in a git worktree the editable installs of the shared .venv make the app import the main checkout.
+    """
+    mp = pytest.MonkeyPatch()
+    mp.setenv("PYTHONPATH", app_env()["PYTHONPATH"])
+    yield
+    mp.undo()
+
+
+def _empty_sessions_folder() -> list[str]:
+    """Remove the session folders of this test process's own user data (`tmpAI/browser_state/<worker>/user/SPARMVET-VIZ_APP/sessions`); returns the names removed.
+
+    A session is a register of one recipe on one main data, so a leftover of an earlier module (a test that seeded one on the real data and did not delete it, or a run that was killed) makes a
+    second session of the same recipe and data, and the session tests then fail on the leftovers and not on the code (found by the final review of S1, 2026-11-28). Test scratch only: the folder
+    belongs to the test deployment generated above, never to a real one.
+    """
+    import shutil
+    from app.src.bootloader import bootloader
+    root = bootloader.get_app_folder("sessions")
+    removed = []
+    if root.is_dir():
+        assert (REPO / "tmpAI" / "browser_state") in root.parents, f"refusing to empty a sessions folder outside tmpAI/browser_state: {root}"
+        for child in sorted(root.iterdir()):
+            removed.append(child.name)
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
+    return removed
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _browser_module_starts_and_ends_with_no_sessions(request):
+    """A module that starts the app (`shiny_app`) starts from an empty sessions folder and leaves it empty, so that no session test depends on the leftovers of another."""
+    uses_app = any("shiny_app" in item.fixturenames for item in request.session.items if getattr(item, "module", None) is request.module)
+    if uses_app:
+        _empty_sessions_folder()
+    yield
+    if uses_app:
+        _empty_sessions_folder()
+
+
+@pytest.fixture()
+def no_stored_sessions():
+    """Opt-in, per test: empty the sessions folder of the test user data AFTER the module's app has started and before the test body.
+
+    The module-level fixture above runs before the app starts, and the app can write a register of its own for the default recipe after that
+    (found 2026-12-04: two sessions of one template and data, 3 s apart, the test's seed and the app's, and the app refuses to run two, D-0999).
+    Not autouse: a module whose page stays open across tests (module-scoped `page` fixtures) must keep the session its live page works on.
+    A test file that seeds a session of the open recipe uses it (`pytestmark = pytest.mark.usefixtures("no_stored_sessions")`)."""
+    _empty_sessions_folder()
+    yield
+
 
 shiny_app = create_app_fixture(str(APP_PATH), scope="module")
 
@@ -29,7 +140,32 @@ def browser():
 
 
 @pytest.fixture(scope="module")
-def page(browser):
+def page(browser, request):
+    """A page of the module. W4b: it answers "Continue" to the question asked before the first run on a template's example data (`example_data_page`), unless the module
+    tests that question itself (`ANSWERS_THE_EXAMPLE_DATA_QUESTION = True`)."""
+    from app.tests.example_data_page import MODULE_FLAG, SESSION_LIST_FLAG, auto_continue
     page = browser.new_page()
+    if not getattr(request.module, MODULE_FLAG, False):
+        auto_continue(page, sessions=not getattr(request.module, SESSION_LIST_FLAG, False))
     yield page
     page.close()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Put the tail of the app process output (stdout and stderr) into the report of a failed browser test.
+
+    `create_app_fixture` only logs the app output once, at fixture teardown, so a failure report never shows what the
+    server did at that moment (error or nothing). A flaky failure must show which of the two it was.
+    """
+    outcome = yield
+    report = outcome.get_result()
+    if report.when != "call" or not report.failed:
+        return
+    app = item.funcargs.get("shiny_app")
+    if app is None:
+        return
+    for name in ("stdout", "stderr"):
+        stream = getattr(app, name, None)
+        lines = list(getattr(stream, "_lines", []))
+        report.sections.append((f"app {name} (last 40 lines)", "".join(lines[-40:]) or "(no output)"))

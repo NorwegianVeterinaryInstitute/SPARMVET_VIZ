@@ -1,0 +1,11 @@
+visible: true
+panels:
+  - type: notification_log
+  - type: data_analysis_recipe_info
+  - type: deployment_info
+  - type: data_analysis_recipe_choice
+  - type: filters
+  - type: data_import
+  - type: export
+  - type: session_management
+  - type: processing_issues

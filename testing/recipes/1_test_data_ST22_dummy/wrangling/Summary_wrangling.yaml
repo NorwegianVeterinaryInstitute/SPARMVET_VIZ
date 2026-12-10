@@ -1,0 +1,38 @@
+# wrangling for Summary dataset
+# cast: cast a column to a specific data type
+# divide_columns: divide a column by another column
+# filter_range: filter rows based on a range of values
+# drop_columns: drop columns from the dataset
+steps:
+  # NOTE : unpivot implicitly drops unselected columns
+
+  # NOTE Creating a long format of all those columns
+  # These are the columns that create the identity of the sample
+  - action: polars_unpivot
+    'on': [genotype, phenotype, cge_phenotype, plasmid]
+    variable_name: category
+    value_name: value
+    index: [sample_id, ST]
+  # split_and_explode: split a column by a separator and create a new row for each value
+  - action: polars_with_columns
+    named_exprs:
+      value: pl.col('value').cast(pl.String).str.split(', ')
+  - action: polars_explode
+    columns: [value]
+  # NOTE : Safety ensure that white spaces on left and right of values are removed
+  - action: polars_str_strip_chars
+    columns: [category, value]
+    characters: " \t\n\r\""
+  # NOTE : Now I want to keep only unique rows
+  - action: polars_unique
+    keep: first
+    maintain_order: true
+    subset: [sample_id, ST, category, value]
+
+  
+# tier2: (future) group_by sample_id + count data_type per predicted_phenotype for barplot
+# tier2:
+#   - action: "count_by_group"
+#     group_by: ["sample_id", "predicted_phenotype"]
+#     count_col: "data_type"
+#     new_column: "n_methods"

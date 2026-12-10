@@ -1,0 +1,3580 @@
+{
+ "gallery": {
+  "area_simple": {
+   "columns": [
+    "year:Int64",
+    "cumulative_resistant:Int64"
+   ],
+   "rows": 7,
+   "sha256": "3ca606e5e85f76b1189bb8c0bf5159510076ba9c91de54b4ff9cbcaee937cf16"
+  },
+  "bar_grouped": {
+   "columns": [
+    "species:String",
+    "drug_class:String",
+    "resistance_rate:Float64"
+   ],
+   "rows": 15,
+   "sha256": "dcfd1aa0c4f1826db0d57a82f7e466ad557420fa5a928472fd5d1795d4bf92cd"
+  },
+  "bar_horizontal": {
+   "columns": [
+    "amr_class:Categorical",
+    "mean_resistance:Float64"
+   ],
+   "rows": 5,
+   "sha256": "f9f187ec0ac71a37179ac39ceb898a68d624b66fcdcd0214df350460f0808e8c"
+  },
+  "bar_simple": {
+   "columns": [
+    "id:String",
+    "species:String",
+    "amr_class:String",
+    "value:Float64"
+   ],
+   "rows": 100,
+   "sha256": "8dbdd05279919ec3348fd748714815a66d5eb7864c85a2b87206db76dbf670ff"
+  },
+  "beeswarm_sina": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64"
+   ],
+   "rows": 100,
+   "sha256": "8bf55d0f60dd45e4369c420bafe1d950ddbeb95ff4345280daf44412ea1d1fd9"
+  },
+  "boxplot_faceted": {
+   "columns": [
+    "id:String",
+    "amr_class:String",
+    "mic_value:Float64",
+    "species:String"
+   ],
+   "rows": 320,
+   "sha256": "f4b9dcc96752a46e1aaca58768ff430764b86cc917fc6249d131203deca13e6d"
+  },
+  "boxplot_simple": {
+   "columns": [
+    "id:String",
+    "amr_class:String",
+    "mic_value:Float64",
+    "species:String"
+   ],
+   "rows": 100,
+   "sha256": "8966a7600b749d9e0852181450006d9dbc6d3631f2327bfa84f0b63840ca66af"
+  },
+  "bubble": {
+   "columns": [
+    "species:String",
+    "sample_size:Int64",
+    "mean_resistance:Float64",
+    "pct_resistant:Float64"
+   ],
+   "rows": 5,
+   "sha256": "b4fda747fd04fb78ca2ef91c457f84ea656aa5d33adfcf166989e415df59eb29"
+  },
+  "connected_scatter": {
+   "columns": [
+    "drug_class:String",
+    "year:Int64",
+    "resistance_rate:Float64",
+    "consumption_ddd:Float64"
+   ],
+   "rows": 16,
+   "sha256": "fa1bbda7127859852c31a087aee873a2beda293cbd947087fe7ebcd6f2bb3c2b"
+  },
+  "density_2d_bin": {
+   "columns": [
+    "log_mic_drug_a:Float64",
+    "log_mic_drug_b:Float64"
+   ],
+   "rows": 60,
+   "sha256": "c3d4a4dd17b42ddda423a20e13bda7fa9879a088d97cf9a786953a6e8f28ee99"
+  },
+  "density_simple": {
+   "columns": [
+    "id:String",
+    "growth_index:Float64",
+    "species:String"
+   ],
+   "rows": 100,
+   "sha256": "a99a5a84713c148cb2e218feacaecafd5d2405211bafd33c47ee7a179c70946f"
+  },
+  "dumbbell": {
+   "columns": [
+    "species:String",
+    "year_label:String",
+    "resistance_rate:Float64"
+   ],
+   "rows": 12,
+   "sha256": "e6a100bdfca9b53e029050ef78199a9c49c056e10d7b1e3e5430de66f363532a"
+  },
+  "ecdf": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64",
+    "log2_mic:Float64"
+   ],
+   "rows": 30,
+   "sha256": "54937c6dbe64a516af007c917b10cbe454fe824ce155660a62dc1b2bfeefcf69"
+  },
+  "error_bar": {
+   "columns": [
+    "species:String",
+    "mean_mic:Float64",
+    "ci_low:Float64",
+    "ci_high:Float64"
+   ],
+   "rows": 8,
+   "sha256": "1bfaa58778fe5944db31f33505421c080b294817231f972f0c4f864ca5031664"
+  },
+  "freqpoly": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64",
+    "log2_mic:Float64"
+   ],
+   "rows": 45,
+   "sha256": "e0d3a13d4c3faef285520b7e6e77afe9caacaa548324d9c47fd3e5151e562556"
+  },
+  "heatmap_correlation": {
+   "columns": [
+    "id:String",
+    "var1:String",
+    "var2:String",
+    "correlation:Float64"
+   ],
+   "rows": 16,
+   "sha256": "25b6f6b20a30968d982f1364701277c6c948a985ad815cf20222defe29034015"
+  },
+  "histogram_simple": {
+   "columns": [
+    "id:String",
+    "mic_value:Float64",
+    "amr_class:String"
+   ],
+   "rows": 100,
+   "sha256": "59414c6ec333f0ffbdff291a243443d2f252c388280524a29a8bdfbb697b3298"
+  },
+  "jitter_strip": {
+   "columns": [
+    "id:String",
+    "species:String",
+    "resistance_pct:Float64"
+   ],
+   "rows": 100,
+   "sha256": "73bec683dd01c3eb32decafb85c642476ac59eb10aff0b6565db5eadaefc8f19"
+  },
+  "line_grouped": {
+   "columns": [
+    "year:Int64",
+    "species:String",
+    "mean_resistance:Float64"
+   ],
+   "rows": 35,
+   "sha256": "f413336f8a9bf26e790096fb06621343831f3a124bf4d3c2037ef393729b3005"
+  },
+  "line_simple": {
+   "columns": [
+    "year:Int64",
+    "mean_resistance:Float64",
+    "n_isolates:Int64"
+   ],
+   "rows": 7,
+   "sha256": "95286bbab01854f5e6c77e42400940ea626614c703b3e4674aad29f38d771703"
+  },
+  "lollipop_advanced": {
+   "columns": [
+    "id:String",
+    "species:Categorical",
+    "avg_growth:Float64",
+    "y_zero:Float64"
+   ],
+   "rows": 4,
+   "sha256": "c17baed7d5fb013a467db6382129128e877c94c7bd7d09828e12e528b337a522"
+  },
+  "point_faceted": {
+   "columns": [
+    "id:String",
+    "date:Date",
+    "growth_index:Float64",
+    "species:String",
+    "amr_class:String"
+   ],
+   "rows": 100,
+   "sha256": "b4a0ff69fe2dac8a4ad5a8575b24bce820cf4e443472f236d1cf699c641e21e4"
+  },
+  "point_simple": {
+   "columns": [
+    "id:String",
+    "date:Date",
+    "growth_index:Float64",
+    "species:String"
+   ],
+   "rows": 100,
+   "sha256": "4bef40e635fab3a534035891d3f6659705811210822f51518d5e1f02bd6b4905"
+  },
+  "proportion_bar": {
+   "columns": [
+    "species:String",
+    "amr_class:String",
+    "count:Int64"
+   ],
+   "rows": 25,
+   "sha256": "de79eda851270e8fb42633f181e612dc0fccbed8a75830d65992fd6bfafa0628"
+  },
+  "qq_plot": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64",
+    "log_mic:Float64"
+   ],
+   "rows": 30,
+   "sha256": "8ee38fcb861542f7a9465667470d0cfa8bdeb18055ae4961df7096c7c35de143"
+  },
+  "ridgeline_advanced": {
+   "columns": [
+    "id:String",
+    "species:String",
+    "growth_index:Float64"
+   ],
+   "rows": 200,
+   "sha256": "0ed5611702f5768f330e5ba446a60d3cb942345ee907db472ae084c0de5d7b10"
+  },
+  "scatter_smooth": {
+   "columns": [
+    "species:String",
+    "year:Int64",
+    "resistance_rate:Float64"
+   ],
+   "rows": 27,
+   "sha256": "e46b68f35265163e67dea372144b19ec752c4477314a38cefddbde9acc08f447"
+  },
+  "stacked_area": {
+   "columns": [
+    "species:String",
+    "year:Int64",
+    "count:Int64"
+   ],
+   "rows": 27,
+   "sha256": "9a9010b89628ab3e2581f621f13a582a1224e06f1ffbd88561e40ffdf465d935"
+  },
+  "stacked_bar": {
+   "columns": [
+    "species:String",
+    "amr_class:String",
+    "count:Int64"
+   ],
+   "rows": 25,
+   "sha256": "84f94356385950562835de8c77fa46e170403222a25f72a41192a5b8fbc2d84c"
+  },
+  "step_chart": {
+   "columns": [
+    "drug_class:String",
+    "year:Int64",
+    "breakpoint_change:Float64"
+   ],
+   "rows": 15,
+   "sha256": "53b8b505f8b165e9e9c7bdc56d0e0dcac3e928e5bada8cc35480552a24ede1c5"
+  },
+  "tile_simple": {
+   "columns": [
+    "species:String",
+    "amr_class:String",
+    "mean_growth_index:Float64",
+    "isolates:UInt32"
+   ],
+   "rows": 16,
+   "sha256": "7f681499c398c8c33bd2264ce6600e3567522878e0908822b072eb7955aa931d"
+  },
+  "violin_boxplot": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64"
+   ],
+   "rows": 40,
+   "sha256": "0272e1c7e1e89512771a9e6ab5ddada88a08c35e5b38fc371ea3b4bca8a5ba0d"
+  },
+  "violin_faceted": {
+   "columns": [
+    "id:String",
+    "species:String",
+    "mic_value:Float64",
+    "amr_class:String"
+   ],
+   "rows": 320,
+   "sha256": "f1cba09aadf886fabfdf1f72ac7789cd604362f5495215bbf4ecf122251c992a"
+  },
+  "violin_simple": {
+   "columns": [
+    "id:String",
+    "amr_class:String",
+    "mic_value:Float64"
+   ],
+   "rows": 100,
+   "sha256": "a012177196bc6de5e3f42d90ff0cd8f20e25d55ce33a5ca937fde7417b07e1f3"
+  }
+ },
+ "polars": "1.40.1",
+ "templates": {
+  "testing/recipes/1_test_data_ST22_dummy": {
+   "joins": {
+    "AR1_MLST_Serotype_Virulence": {
+     "ingredients": [
+      {
+       "dataset_id": "MLST"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      },
+      {
+       "dataset_id": "VirulenceFinder"
+      },
+      {
+       "dataset_id": "APEC_STEC_virulence_genes"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "VirulenceFinder"
+      },
+      {
+       "action": "polars_join",
+       "how": "inner",
+       "left_on": [
+        "VF_gene"
+       ],
+       "right_ingredient": "APEC_STEC_virulence_genes",
+       "right_on": [
+        "Gene_name"
+       ]
+      }
+     ]
+    },
+    "Bracken_with_metadata": {
+     "ingredients": [
+      {
+       "dataset_id": "Bracken"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    },
+    "FastP_with_metadata": {
+     "ingredients": [
+      {
+       "dataset_id": "FastP"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    },
+    "MLST_with_metadata": {
+     "ingredients": [
+      {
+       "dataset_id": "MLST"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    },
+    "PlasmidFinder_with_metadata": {
+     "ingredients": [
+      {
+       "dataset_id": "PlasmidFinder"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    },
+    "QA_AMR_per_sample": {
+     "ingredients": [
+      {
+       "dataset_id": "ResFinder"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    },
+    "QA_L50_integer": {
+     "ingredients": [
+      {
+       "dataset_id": "Quast"
+      }
+     ],
+     "steps": []
+    },
+    "QA_ST_with_NA": {
+     "ingredients": [
+      {
+       "dataset_id": "Summary_quality"
+      }
+     ],
+     "steps": []
+    },
+    "QA_fanout_exhibit": {
+     "ingredients": [
+      {
+       "dataset_id": "ResFinder"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      },
+      {
+       "dataset_id": "VirulenceFinder"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "VirulenceFinder"
+      }
+     ]
+    },
+    "QA_population_zscore": {
+     "ingredients": [
+      {
+       "dataset_id": "Quast"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    },
+    "QC_Reads_Anchor": {
+     "ingredients": [
+      {
+       "dataset_id": "FastP"
+      },
+      {
+       "dataset_id": "Quast"
+      },
+      {
+       "dataset_id": "Bracken"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "Quast"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "Bracken"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    },
+    "Quast_with_metadata": {
+     "ingredients": [
+      {
+       "dataset_id": "Quast"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    },
+    "ResFinder_with_metadata": {
+     "ingredients": [
+      {
+       "dataset_id": "ResFinder"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      },
+      {
+       "dataset_id": "AMR_phenotype_reference"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "left_on": [
+        "_drug_key"
+       ],
+       "right_ingredient": "AMR_phenotype_reference",
+       "right_on": [
+        "phenotype_key"
+       ]
+      }
+     ]
+    },
+    "ST22_Anchor": {
+     "ingredients": [
+      {
+       "dataset_id": "FastP"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      },
+      {
+       "dataset_id": "ResFinder"
+      },
+      {
+       "dataset_id": "MLST"
+      },
+      {
+       "dataset_id": "VirulenceFinder"
+      },
+      {
+       "dataset_id": "APEC_STEC_virulence_genes"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "ResFinder"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "MLST"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "VirulenceFinder"
+      },
+      {
+       "action": "polars_join",
+       "how": "inner",
+       "left_on": [
+        "VF_gene"
+       ],
+       "right_ingredient": "APEC_STEC_virulence_genes",
+       "right_on": [
+        "Gene_name"
+       ]
+      }
+     ]
+    },
+    "Summary_phenotype_length_fragmentation": {
+     "ingredients": [
+      {
+       "dataset_id": "Summary"
+      },
+      {
+       "dataset_id": "Summary_quality"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "Summary_quality"
+      }
+     ]
+    }
+   },
+   "keys": {
+    "plots": {
+     "amr_heatmap": {
+      "E": [
+       "E-befcd4a955d79d9b3e66a4fabbf6fe3f"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-09ace22b1876885a706c4b2b5a7162fd"
+      ],
+      "s2": [
+       "s2-2ea1ca2a9f35b229df2f750e43a31dc4"
+      ],
+      "s3": [
+       "s3-687f5ec577c7eceab66ff8dbe44a985a"
+      ]
+     },
+     "assembly_quality_dotplot": {
+      "E": [
+       "E-d82b8ac4ef16609785db530235daf455"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ce9200dfb3248d55d8048373a3d01743"
+      ]
+     },
+     "miaou": {
+      "E": [
+       "E-d82b8ac4ef16609785db530235daf455"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ce9200dfb3248d55d8048373a3d01743"
+      ]
+     },
+     "mlst_bar": {
+      "E": [
+       "E-c652b4b220dcb1c0b10f757573ae361a"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-202cc35480463e487f24fcb5cc856990"
+      ],
+      "s2": [
+       "s2-447522835388877ffb65e6e4f6efcee7"
+      ]
+     },
+     "multi_resistance_by_country": {
+      "E": [
+       "E-0a1b8d358a7e037aca4f26ea6215f8fd"
+      ],
+      "dC": [
+       "dC-ec8a60f7566112607054afcc63a4ed27"
+      ],
+      "rC": [
+       "rC-13453c363664a42d15985589553ca523"
+      ],
+      "s3": [
+       "s3-e6edddf8a1ec2e5e9b6f463f5ee7e973"
+      ]
+     },
+     "multi_resistance_by_source": {
+      "E": [
+       "E-0a1b8d358a7e037aca4f26ea6215f8fd"
+      ],
+      "dC": [
+       "dC-ec8a60f7566112607054afcc63a4ed27"
+      ],
+      "rC": [
+       "rC-13453c363664a42d15985589553ca523"
+      ],
+      "s3": [
+       "s3-7f62783ee71fc04010d4983174a3e56f"
+      ]
+     },
+     "phenotype_genome_length_fragmentation": {
+      "E": [
+       "E-6ed1d6b6b4a00f36e4cc8087e4bf2a53"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-53ed8caa9dd5beeaa264e8a0ebbc137a"
+      ]
+     },
+     "plasmid_by_country": {
+      "E": [
+       "E-3ae0bba70281bf61a8ce9f09f5f2e61d"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-62127d78af51c8218bc8e6710ab71e7f"
+      ],
+      "s3": [
+       "s3-3123bbcfdbc36a43054966486f076b5b"
+      ]
+     },
+     "qa_aggregated_no_key": {
+      "E": [
+       "E-627be4c62847d61ec6772ace7ed69244"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-f3ced4532b0541ecaff95295dbb49c05"
+      ],
+      "s2": [
+       "s2-30d802766b75934c3176346e079fe4e3"
+      ]
+     },
+     "qa_amr_genes_per_sample": {
+      "E": [
+       "E-38e482f88d4a35e75fd260203aae1119"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-f5b3953a1de8b0ec90b12797bb283eac"
+      ],
+      "s2": [
+       "s2-e1056b4f57e45fb34332bdeb06c1155f"
+      ]
+     },
+     "qa_facet_by_mapping": {
+      "E": [
+       "E-013e3c8e120d8daa75a272bf8ae682ee"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-280bbbc8eb4f4057a7c364a51244d7c1"
+      ]
+     },
+     "qa_fanout_rows_per_sample": {
+      "E": [
+       "E-6b2f02dc5d69c87fe422d6d0830da3b7"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-40ad0ad71a17a93f19505ed13d143a71"
+      ],
+      "s2": [
+       "s2-cb4981802da2f6f7669b41b568e84c4a"
+      ]
+     },
+     "qa_l50_integer": {
+      "E": [
+       "E-c8bad063832d8a5a5890ea352620d5fd"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-c1eb20c9af19a2e5b5f431229860595c"
+      ]
+     },
+     "qa_population_zscore": {
+      "E": [
+       "E-f3559b25d43a4735c2b1aba3f20566d3"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ef468dd80c6d8ee9f18e8564504f5756"
+      ],
+      "s2": [
+       "s2-f6265fd445451f469ed183010b7288fb"
+      ]
+     },
+     "qa_sequence_type_missing": {
+      "E": [
+       "E-8e7c573cb2739b6a70de51a7f01af8c4"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-596549601b76153e16864aa023874146"
+      ]
+     },
+     "qa_year_label": {
+      "E": [
+       "E-013e3c8e120d8daa75a272bf8ae682ee"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-280bbbc8eb4f4057a7c364a51244d7c1"
+      ]
+     },
+     "qc_reads_horizontal_barplot": {
+      "E": [
+       "E-b483fa844ae2f275b5b7237ef658dc40"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-434430ba2d0f7f7d3f2adfea3489dd2c"
+      ]
+     },
+     "virulence_bar": {
+      "E": [
+       "E-31d6668a6e8d869168fa93e33f3674e8"
+      ],
+      "dC": [
+       "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
+      ],
+      "rC": [
+       "rC-c86954c8593d06bce218d773c6f39fd4"
+      ],
+      "s2": [
+       "s2-7335e3484db61c41fcbb48d85e6cc19b"
+      ],
+      "s3": [
+       "s3-8c06d3d9350cd06a260ead1db19d53e3"
+      ]
+     },
+     "virulence_variants": {
+      "E": [
+       "E-31d6668a6e8d869168fa93e33f3674e8"
+      ],
+      "dC": [
+       "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
+      ],
+      "rC": [
+       "rC-c86954c8593d06bce218d773c6f39fd4"
+      ],
+      "s2": [
+       "s2-7335e3484db61c41fcbb48d85e6cc19b"
+      ]
+     },
+     "year_distribution": {
+      "E": [
+       "E-c652b4b220dcb1c0b10f757573ae361a"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-202cc35480463e487f24fcb5cc856990"
+      ],
+      "s2": [
+       "s2-447522835388877ffb65e6e4f6efcee7"
+      ]
+     }
+    },
+    "raw": [
+     "E-013e3c8e120d8daa75a272bf8ae682ee.rC-280bbbc8eb4f4057a7c364a51244d7c1.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-013e3c8e120d8daa75a272bf8ae682ee.rC-280bbbc8eb4f4057a7c364a51244d7c1.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-013e3c8e120d8daa75a272bf8ae682ee.rC-280bbbc8eb4f4057a7c364a51244d7c1.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-013e3c8e120d8daa75a272bf8ae682ee.rC-280bbbc8eb4f4057a7c364a51244d7c1.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-033ee37f1236f8ce6f67c1262d70b2ca.rC-7c9dd40cab3f55c2f241847883a989ed.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-033ee37f1236f8ce6f67c1262d70b2ca.rC-7c9dd40cab3f55c2f241847883a989ed.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-0a1b8d358a7e037aca4f26ea6215f8fd.rC-13453c363664a42d15985589553ca523.dC-ec8a60f7566112607054afcc63a4ed27",
+     "E-0a1b8d358a7e037aca4f26ea6215f8fd.rC-13453c363664a42d15985589553ca523.dC-ec8a60f7566112607054afcc63a4ed27",
+     "E-0a1b8d358a7e037aca4f26ea6215f8fd.rC-13453c363664a42d15985589553ca523.dC-ec8a60f7566112607054afcc63a4ed27.s3-7f62783ee71fc04010d4983174a3e56f",
+     "E-0a1b8d358a7e037aca4f26ea6215f8fd.rC-13453c363664a42d15985589553ca523.dC-ec8a60f7566112607054afcc63a4ed27.s3-e6edddf8a1ec2e5e9b6f463f5ee7e973",
+     "E-10d1f74c745aafc175a5b53ff10f69e1.rC-0a4ad6c26ac5e2d7d3c3fad11c334cb5.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-10d1f74c745aafc175a5b53ff10f69e1.rC-0a4ad6c26ac5e2d7d3c3fad11c334cb5.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-15854c259228f096df8319bd416a784c.rC-a145606fc57b21f5fe9765e7f551f5f3.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-15854c259228f096df8319bd416a784c.rC-a145606fc57b21f5fe9765e7f551f5f3.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-1ac7f2def4709cad9df5a57a80563ee7.rC-860f62a63cff5f8ffc0be558928fd799.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-1ac7f2def4709cad9df5a57a80563ee7.rC-860f62a63cff5f8ffc0be558928fd799.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-31d6668a6e8d869168fa93e33f3674e8.rC-c86954c8593d06bce218d773c6f39fd4.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
+     "E-31d6668a6e8d869168fa93e33f3674e8.rC-c86954c8593d06bce218d773c6f39fd4.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b",
+     "E-31d6668a6e8d869168fa93e33f3674e8.rC-c86954c8593d06bce218d773c6f39fd4.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b",
+     "E-31d6668a6e8d869168fa93e33f3674e8.rC-c86954c8593d06bce218d773c6f39fd4.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-8c06d3d9350cd06a260ead1db19d53e3",
+     "E-38e482f88d4a35e75fd260203aae1119.rC-f5b3953a1de8b0ec90b12797bb283eac.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-38e482f88d4a35e75fd260203aae1119.rC-f5b3953a1de8b0ec90b12797bb283eac.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-e1056b4f57e45fb34332bdeb06c1155f",
+     "E-38e482f88d4a35e75fd260203aae1119.rC-f5b3953a1de8b0ec90b12797bb283eac.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-e1056b4f57e45fb34332bdeb06c1155f",
+     "E-3ae0bba70281bf61a8ce9f09f5f2e61d.rC-62127d78af51c8218bc8e6710ab71e7f.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-3ae0bba70281bf61a8ce9f09f5f2e61d.rC-62127d78af51c8218bc8e6710ab71e7f.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-3ae0bba70281bf61a8ce9f09f5f2e61d.rC-62127d78af51c8218bc8e6710ab71e7f.dC-d9f5b15feeb14c14f3de749ea1b00122.s3-3123bbcfdbc36a43054966486f076b5b",
+     "E-59131c9eb6de130859be2ca625f19a2c.rC-c8f160dd5e78726d16f9a737528d09d1.dC-e203cc27ea1b4ec05c2c38fa11c83a57",
+     "E-59131c9eb6de130859be2ca625f19a2c.rC-c8f160dd5e78726d16f9a737528d09d1.dC-e203cc27ea1b4ec05c2c38fa11c83a57",
+     "E-627be4c62847d61ec6772ace7ed69244.rC-f3ced4532b0541ecaff95295dbb49c05.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-627be4c62847d61ec6772ace7ed69244.rC-f3ced4532b0541ecaff95295dbb49c05.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-30d802766b75934c3176346e079fe4e3",
+     "E-627be4c62847d61ec6772ace7ed69244.rC-f3ced4532b0541ecaff95295dbb49c05.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-30d802766b75934c3176346e079fe4e3",
+     "E-6b2f02dc5d69c87fe422d6d0830da3b7.rC-40ad0ad71a17a93f19505ed13d143a71.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-6b2f02dc5d69c87fe422d6d0830da3b7.rC-40ad0ad71a17a93f19505ed13d143a71.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-cb4981802da2f6f7669b41b568e84c4a",
+     "E-6b2f02dc5d69c87fe422d6d0830da3b7.rC-40ad0ad71a17a93f19505ed13d143a71.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-cb4981802da2f6f7669b41b568e84c4a",
+     "E-6ed1d6b6b4a00f36e4cc8087e4bf2a53.rC-53ed8caa9dd5beeaa264e8a0ebbc137a.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-6ed1d6b6b4a00f36e4cc8087e4bf2a53.rC-53ed8caa9dd5beeaa264e8a0ebbc137a.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-6ed1d6b6b4a00f36e4cc8087e4bf2a53.rC-53ed8caa9dd5beeaa264e8a0ebbc137a.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-80b71b3e149f74ba625f323a2d3d7b25.rC-ad08574570f0099231f44fd2fbda7cba.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-80b71b3e149f74ba625f323a2d3d7b25.rC-ad08574570f0099231f44fd2fbda7cba.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-8e7c573cb2739b6a70de51a7f01af8c4.rC-596549601b76153e16864aa023874146.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-8e7c573cb2739b6a70de51a7f01af8c4.rC-596549601b76153e16864aa023874146.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-8e7c573cb2739b6a70de51a7f01af8c4.rC-596549601b76153e16864aa023874146.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-91042e6a5e8b8569eb097126fe6ade8a.rC-166e3b44440085eb5c49ed019c6fa97d.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
+     "E-91042e6a5e8b8569eb097126fe6ade8a.rC-166e3b44440085eb5c49ed019c6fa97d.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
+     "E-9c432a3c293618a7d67eee54829d77e9.rC-0568f27c92ee02b5a3e405f01f035374.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-9c432a3c293618a7d67eee54829d77e9.rC-0568f27c92ee02b5a3e405f01f035374.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-a4d82ad3c5f9b255be18d230ebb93afc.rC-743b7bb1d6ed9d7b622bba45c2442047.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-a4d82ad3c5f9b255be18d230ebb93afc.rC-743b7bb1d6ed9d7b622bba45c2442047.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-af88a467d3f7fc840c542d61009bcc12.rC-d4554e90b8ff474b434d1a1e9da28f5d.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-af88a467d3f7fc840c542d61009bcc12.rC-d4554e90b8ff474b434d1a1e9da28f5d.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-b159fdcc6a1305581f74ad5128d89bcd.rC-2cefe4e8a634df50d0707c11d14f5f5c.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-b159fdcc6a1305581f74ad5128d89bcd.rC-2cefe4e8a634df50d0707c11d14f5f5c.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-b483fa844ae2f275b5b7237ef658dc40.rC-434430ba2d0f7f7d3f2adfea3489dd2c.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-b483fa844ae2f275b5b7237ef658dc40.rC-434430ba2d0f7f7d3f2adfea3489dd2c.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-b483fa844ae2f275b5b7237ef658dc40.rC-434430ba2d0f7f7d3f2adfea3489dd2c.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-bad2e38b5d6fa1d71e4d864ace671887.rC-106d95e967a5f238a5918c25102cb676.dC-ca5a577068ffd1e1de00c7541232ad9f",
+     "E-bad2e38b5d6fa1d71e4d864ace671887.rC-106d95e967a5f238a5918c25102cb676.dC-ca5a577068ffd1e1de00c7541232ad9f",
+     "E-befcd4a955d79d9b3e66a4fabbf6fe3f.rC-09ace22b1876885a706c4b2b5a7162fd.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-befcd4a955d79d9b3e66a4fabbf6fe3f.rC-09ace22b1876885a706c4b2b5a7162fd.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-2ea1ca2a9f35b229df2f750e43a31dc4",
+     "E-befcd4a955d79d9b3e66a4fabbf6fe3f.rC-09ace22b1876885a706c4b2b5a7162fd.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-2ea1ca2a9f35b229df2f750e43a31dc4.s3-687f5ec577c7eceab66ff8dbe44a985a",
+     "E-c652b4b220dcb1c0b10f757573ae361a.rC-202cc35480463e487f24fcb5cc856990.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-c652b4b220dcb1c0b10f757573ae361a.rC-202cc35480463e487f24fcb5cc856990.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-447522835388877ffb65e6e4f6efcee7",
+     "E-c652b4b220dcb1c0b10f757573ae361a.rC-202cc35480463e487f24fcb5cc856990.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-447522835388877ffb65e6e4f6efcee7",
+     "E-c652b4b220dcb1c0b10f757573ae361a.rC-202cc35480463e487f24fcb5cc856990.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-447522835388877ffb65e6e4f6efcee7",
+     "E-c8bad063832d8a5a5890ea352620d5fd.rC-c1eb20c9af19a2e5b5f431229860595c.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-c8bad063832d8a5a5890ea352620d5fd.rC-c1eb20c9af19a2e5b5f431229860595c.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-c8bad063832d8a5a5890ea352620d5fd.rC-c1eb20c9af19a2e5b5f431229860595c.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-d82b8ac4ef16609785db530235daf455.rC-ce9200dfb3248d55d8048373a3d01743.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-d82b8ac4ef16609785db530235daf455.rC-ce9200dfb3248d55d8048373a3d01743.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-d82b8ac4ef16609785db530235daf455.rC-ce9200dfb3248d55d8048373a3d01743.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-d82b8ac4ef16609785db530235daf455.rC-ce9200dfb3248d55d8048373a3d01743.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-e7a8e2a779071559205e59983255d255.rC-e2232eb95159a9fc549b66aacb644e0e.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-e7a8e2a779071559205e59983255d255.rC-e2232eb95159a9fc549b66aacb644e0e.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-edc9373257a9ec60743061c88e6f9292.rC-569b9cd7fa312ea1a3889633c60af4c8.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-edc9373257a9ec60743061c88e6f9292.rC-569b9cd7fa312ea1a3889633c60af4c8.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-f3559b25d43a4735c2b1aba3f20566d3.rC-ef468dd80c6d8ee9f18e8564504f5756.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-f3559b25d43a4735c2b1aba3f20566d3.rC-ef468dd80c6d8ee9f18e8564504f5756.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-f6265fd445451f469ed183010b7288fb",
+     "E-f3559b25d43a4735c2b1aba3f20566d3.rC-ef468dd80c6d8ee9f18e8564504f5756.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-f6265fd445451f469ed183010b7288fb",
+     "E-fbffd3eab329c287c4a9031c4945f1cc.rC-522ae47cd1292de59615124b55b44423.dC-d9f5b15feeb14c14f3de749ea1b00122",
+     "E-fbffd3eab329c287c4a9031c4945f1cc.rC-522ae47cd1292de59615124b55b44423.dC-d9f5b15feeb14c14f3de749ea1b00122"
+    ],
+    "tier1": {
+     "AMR_phenotype_reference": {
+      "E": [
+       "E-59131c9eb6de130859be2ca625f19a2c"
+      ],
+      "dC": [
+       "dC-e203cc27ea1b4ec05c2c38fa11c83a57"
+      ],
+      "rC": [
+       "rC-c8f160dd5e78726d16f9a737528d09d1"
+      ]
+     },
+     "APEC_STEC_virulence_genes": {
+      "E": [
+       "E-bad2e38b5d6fa1d71e4d864ace671887"
+      ],
+      "dC": [
+       "dC-ca5a577068ffd1e1de00c7541232ad9f"
+      ],
+      "rC": [
+       "rC-106d95e967a5f238a5918c25102cb676"
+      ]
+     },
+     "AR1_MLST_Serotype_Virulence": {
+      "E": [
+       "E-91042e6a5e8b8569eb097126fe6ade8a"
+      ],
+      "dC": [
+       "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
+      ],
+      "rC": [
+       "rC-166e3b44440085eb5c49ed019c6fa97d"
+      ]
+     },
+     "Bracken": {
+      "E": [
+       "E-edc9373257a9ec60743061c88e6f9292"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-569b9cd7fa312ea1a3889633c60af4c8"
+      ]
+     },
+     "Bracken_with_metadata": {
+      "E": [
+       "E-033ee37f1236f8ce6f67c1262d70b2ca"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-7c9dd40cab3f55c2f241847883a989ed"
+      ]
+     },
+     "FastP": {
+      "E": [
+       "E-b159fdcc6a1305581f74ad5128d89bcd"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-2cefe4e8a634df50d0707c11d14f5f5c"
+      ]
+     },
+     "FastP_with_metadata": {
+      "E": [
+       "E-80b71b3e149f74ba625f323a2d3d7b25"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ad08574570f0099231f44fd2fbda7cba"
+      ]
+     },
+     "MLST": {
+      "E": [
+       "E-15854c259228f096df8319bd416a784c"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-a145606fc57b21f5fe9765e7f551f5f3"
+      ]
+     },
+     "MLST_with_metadata": {
+      "E": [
+       "E-c652b4b220dcb1c0b10f757573ae361a"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-202cc35480463e487f24fcb5cc856990"
+      ]
+     },
+     "PlasmidFinder": {
+      "E": [
+       "E-fbffd3eab329c287c4a9031c4945f1cc"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-522ae47cd1292de59615124b55b44423"
+      ]
+     },
+     "PlasmidFinder_with_metadata": {
+      "E": [
+       "E-3ae0bba70281bf61a8ce9f09f5f2e61d"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-62127d78af51c8218bc8e6710ab71e7f"
+      ]
+     },
+     "QA_AMR_per_sample": {
+      "E": [
+       "E-38e482f88d4a35e75fd260203aae1119"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-f5b3953a1de8b0ec90b12797bb283eac"
+      ]
+     },
+     "QA_L50_integer": {
+      "E": [
+       "E-c8bad063832d8a5a5890ea352620d5fd"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-c1eb20c9af19a2e5b5f431229860595c"
+      ]
+     },
+     "QA_ST_with_NA": {
+      "E": [
+       "E-8e7c573cb2739b6a70de51a7f01af8c4"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-596549601b76153e16864aa023874146"
+      ]
+     },
+     "QA_aggregated_no_key": {
+      "E": [
+       "E-627be4c62847d61ec6772ace7ed69244"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-f3ced4532b0541ecaff95295dbb49c05"
+      ]
+     },
+     "QA_fanout_exhibit": {
+      "E": [
+       "E-6b2f02dc5d69c87fe422d6d0830da3b7"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-40ad0ad71a17a93f19505ed13d143a71"
+      ]
+     },
+     "QA_population_zscore": {
+      "E": [
+       "E-f3559b25d43a4735c2b1aba3f20566d3"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ef468dd80c6d8ee9f18e8564504f5756"
+      ]
+     },
+     "QA_year_types": {
+      "E": [
+       "E-013e3c8e120d8daa75a272bf8ae682ee"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-280bbbc8eb4f4057a7c364a51244d7c1"
+      ]
+     },
+     "QC_Reads_Anchor": {
+      "E": [
+       "E-b483fa844ae2f275b5b7237ef658dc40"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-434430ba2d0f7f7d3f2adfea3489dd2c"
+      ]
+     },
+     "Quality_metrics": {
+      "E": [
+       "E-9c432a3c293618a7d67eee54829d77e9"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-0568f27c92ee02b5a3e405f01f035374"
+      ]
+     },
+     "Quast": {
+      "E": [
+       "E-a4d82ad3c5f9b255be18d230ebb93afc"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-743b7bb1d6ed9d7b622bba45c2442047"
+      ]
+     },
+     "Quast_with_metadata": {
+      "E": [
+       "E-d82b8ac4ef16609785db530235daf455"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ce9200dfb3248d55d8048373a3d01743"
+      ]
+     },
+     "ResFinder": {
+      "E": [
+       "E-befcd4a955d79d9b3e66a4fabbf6fe3f"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-09ace22b1876885a706c4b2b5a7162fd"
+      ]
+     },
+     "ResFinder_with_metadata": {
+      "E": [
+       "E-0a1b8d358a7e037aca4f26ea6215f8fd"
+      ],
+      "dC": [
+       "dC-ec8a60f7566112607054afcc63a4ed27"
+      ],
+      "rC": [
+       "rC-13453c363664a42d15985589553ca523"
+      ]
+     },
+     "ST22_Anchor": {
+      "E": [
+       "E-31d6668a6e8d869168fa93e33f3674e8"
+      ],
+      "dC": [
+       "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
+      ],
+      "rC": [
+       "rC-c86954c8593d06bce218d773c6f39fd4"
+      ]
+     },
+     "Summary": {
+      "E": [
+       "E-af88a467d3f7fc840c542d61009bcc12"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-d4554e90b8ff474b434d1a1e9da28f5d"
+      ]
+     },
+     "Summary_phenotype_length_fragmentation": {
+      "E": [
+       "E-6ed1d6b6b4a00f36e4cc8087e4bf2a53"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-53ed8caa9dd5beeaa264e8a0ebbc137a"
+      ]
+     },
+     "Summary_quality": {
+      "E": [
+       "E-10d1f74c745aafc175a5b53ff10f69e1"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-0a4ad6c26ac5e2d7d3c3fad11c334cb5"
+      ]
+     },
+     "VirulenceFinder": {
+      "E": [
+       "E-e7a8e2a779071559205e59983255d255"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-e2232eb95159a9fc549b66aacb644e0e"
+      ]
+     },
+     "metadata_schema": {
+      "E": [
+       "E-1ac7f2def4709cad9df5a57a80563ee7"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-860f62a63cff5f8ffc0be558928fd799"
+      ]
+     }
+    },
+    "tier2": {
+     "AMR_phenotype_reference": {
+      "E": [
+       "E-59131c9eb6de130859be2ca625f19a2c"
+      ],
+      "dC": [
+       "dC-e203cc27ea1b4ec05c2c38fa11c83a57"
+      ],
+      "rC": [
+       "rC-c8f160dd5e78726d16f9a737528d09d1"
+      ]
+     },
+     "APEC_STEC_virulence_genes": {
+      "E": [
+       "E-bad2e38b5d6fa1d71e4d864ace671887"
+      ],
+      "dC": [
+       "dC-ca5a577068ffd1e1de00c7541232ad9f"
+      ],
+      "rC": [
+       "rC-106d95e967a5f238a5918c25102cb676"
+      ]
+     },
+     "AR1_MLST_Serotype_Virulence": {
+      "E": [
+       "E-91042e6a5e8b8569eb097126fe6ade8a"
+      ],
+      "dC": [
+       "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
+      ],
+      "rC": [
+       "rC-166e3b44440085eb5c49ed019c6fa97d"
+      ]
+     },
+     "Bracken": {
+      "E": [
+       "E-edc9373257a9ec60743061c88e6f9292"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-569b9cd7fa312ea1a3889633c60af4c8"
+      ]
+     },
+     "Bracken_with_metadata": {
+      "E": [
+       "E-033ee37f1236f8ce6f67c1262d70b2ca"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-7c9dd40cab3f55c2f241847883a989ed"
+      ]
+     },
+     "FastP": {
+      "E": [
+       "E-b159fdcc6a1305581f74ad5128d89bcd"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-2cefe4e8a634df50d0707c11d14f5f5c"
+      ]
+     },
+     "FastP_with_metadata": {
+      "E": [
+       "E-80b71b3e149f74ba625f323a2d3d7b25"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ad08574570f0099231f44fd2fbda7cba"
+      ]
+     },
+     "MLST": {
+      "E": [
+       "E-15854c259228f096df8319bd416a784c"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-a145606fc57b21f5fe9765e7f551f5f3"
+      ]
+     },
+     "MLST_with_metadata": {
+      "E": [
+       "E-c652b4b220dcb1c0b10f757573ae361a"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-202cc35480463e487f24fcb5cc856990"
+      ],
+      "s2": [
+       "s2-447522835388877ffb65e6e4f6efcee7"
+      ]
+     },
+     "PlasmidFinder": {
+      "E": [
+       "E-fbffd3eab329c287c4a9031c4945f1cc"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-522ae47cd1292de59615124b55b44423"
+      ]
+     },
+     "PlasmidFinder_with_metadata": {
+      "E": [
+       "E-3ae0bba70281bf61a8ce9f09f5f2e61d"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-62127d78af51c8218bc8e6710ab71e7f"
+      ]
+     },
+     "QA_AMR_per_sample": {
+      "E": [
+       "E-38e482f88d4a35e75fd260203aae1119"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-f5b3953a1de8b0ec90b12797bb283eac"
+      ],
+      "s2": [
+       "s2-e1056b4f57e45fb34332bdeb06c1155f"
+      ]
+     },
+     "QA_L50_integer": {
+      "E": [
+       "E-c8bad063832d8a5a5890ea352620d5fd"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-c1eb20c9af19a2e5b5f431229860595c"
+      ]
+     },
+     "QA_ST_with_NA": {
+      "E": [
+       "E-8e7c573cb2739b6a70de51a7f01af8c4"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-596549601b76153e16864aa023874146"
+      ]
+     },
+     "QA_aggregated_no_key": {
+      "E": [
+       "E-627be4c62847d61ec6772ace7ed69244"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-f3ced4532b0541ecaff95295dbb49c05"
+      ],
+      "s2": [
+       "s2-30d802766b75934c3176346e079fe4e3"
+      ]
+     },
+     "QA_fanout_exhibit": {
+      "E": [
+       "E-6b2f02dc5d69c87fe422d6d0830da3b7"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-40ad0ad71a17a93f19505ed13d143a71"
+      ],
+      "s2": [
+       "s2-cb4981802da2f6f7669b41b568e84c4a"
+      ]
+     },
+     "QA_population_zscore": {
+      "E": [
+       "E-f3559b25d43a4735c2b1aba3f20566d3"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ef468dd80c6d8ee9f18e8564504f5756"
+      ],
+      "s2": [
+       "s2-f6265fd445451f469ed183010b7288fb"
+      ]
+     },
+     "QA_year_types": {
+      "E": [
+       "E-013e3c8e120d8daa75a272bf8ae682ee"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-280bbbc8eb4f4057a7c364a51244d7c1"
+      ]
+     },
+     "QC_Reads_Anchor": {
+      "E": [
+       "E-b483fa844ae2f275b5b7237ef658dc40"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-434430ba2d0f7f7d3f2adfea3489dd2c"
+      ]
+     },
+     "Quality_metrics": {
+      "E": [
+       "E-9c432a3c293618a7d67eee54829d77e9"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-0568f27c92ee02b5a3e405f01f035374"
+      ]
+     },
+     "Quast": {
+      "E": [
+       "E-a4d82ad3c5f9b255be18d230ebb93afc"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-743b7bb1d6ed9d7b622bba45c2442047"
+      ]
+     },
+     "Quast_with_metadata": {
+      "E": [
+       "E-d82b8ac4ef16609785db530235daf455"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-ce9200dfb3248d55d8048373a3d01743"
+      ]
+     },
+     "ResFinder": {
+      "E": [
+       "E-befcd4a955d79d9b3e66a4fabbf6fe3f"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-09ace22b1876885a706c4b2b5a7162fd"
+      ],
+      "s2": [
+       "s2-2ea1ca2a9f35b229df2f750e43a31dc4"
+      ]
+     },
+     "ResFinder_with_metadata": {
+      "E": [
+       "E-0a1b8d358a7e037aca4f26ea6215f8fd"
+      ],
+      "dC": [
+       "dC-ec8a60f7566112607054afcc63a4ed27"
+      ],
+      "rC": [
+       "rC-13453c363664a42d15985589553ca523"
+      ]
+     },
+     "ST22_Anchor": {
+      "E": [
+       "E-31d6668a6e8d869168fa93e33f3674e8"
+      ],
+      "dC": [
+       "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
+      ],
+      "rC": [
+       "rC-c86954c8593d06bce218d773c6f39fd4"
+      ],
+      "s2": [
+       "s2-7335e3484db61c41fcbb48d85e6cc19b"
+      ]
+     },
+     "Summary": {
+      "E": [
+       "E-af88a467d3f7fc840c542d61009bcc12"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-d4554e90b8ff474b434d1a1e9da28f5d"
+      ]
+     },
+     "Summary_phenotype_length_fragmentation": {
+      "E": [
+       "E-6ed1d6b6b4a00f36e4cc8087e4bf2a53"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-53ed8caa9dd5beeaa264e8a0ebbc137a"
+      ]
+     },
+     "Summary_quality": {
+      "E": [
+       "E-10d1f74c745aafc175a5b53ff10f69e1"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-0a4ad6c26ac5e2d7d3c3fad11c334cb5"
+      ]
+     },
+     "VirulenceFinder": {
+      "E": [
+       "E-e7a8e2a779071559205e59983255d255"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-e2232eb95159a9fc549b66aacb644e0e"
+      ]
+     },
+     "metadata_schema": {
+      "E": [
+       "E-1ac7f2def4709cad9df5a57a80563ee7"
+      ],
+      "dC": [
+       "dC-d9f5b15feeb14c14f3de749ea1b00122"
+      ],
+      "rC": [
+       "rC-860f62a63cff5f8ffc0be558928fd799"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "amr_heatmap": {
+      "columns": [
+       "sample_id:String",
+       "gene:String",
+       "predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String",
+       "total_gene_count:UInt32"
+      ],
+      "rows": 57,
+      "sha256": "d3f45071a6b9cfef52f307c66bd60fad2a336b3a35ae6daf4ce123ac0c4da6f4"
+     },
+     "assembly_quality_dotplot": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "country:String",
+       "metric:String",
+       "value:Float64"
+      ],
+      "rows": 126,
+      "sha256": "93f7a97c9f4ad62dfd68b4dfb9ba8f0143e4be3ca9e793101227f3deb5378ed7"
+     },
+     "miaou": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "country:String",
+       "metric:String",
+       "value:Float64"
+      ],
+      "rows": 126,
+      "sha256": "93f7a97c9f4ad62dfd68b4dfb9ba8f0143e4be3ca9e793101227f3deb5378ed7"
+     },
+     "mlst_bar": {
+      "columns": [
+       "sample_id:String",
+       "scheme:String",
+       "sequence_type:String",
+       "MLST_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "era:String"
+      ],
+      "rows": 33,
+      "sha256": "73c9b30d37dcd4c683c29c8f7f6fe283a2bb61cf9d980606240dbbb91b4a5509"
+     },
+     "multi_resistance_by_country": {
+      "columns": [
+       "country:String",
+       "multiresistant:String",
+       "n_samples:UInt32",
+       "group_n:UInt32",
+       "group_k:UInt32",
+       "share_low:Float64",
+       "share_high:Float64",
+       "group_label:String"
+      ],
+      "rows": 4,
+      "sha256": "1685001f25b928398f7d63b109afca33f693ff6a50bee33996f4b9dc9d55b65d"
+     },
+     "multi_resistance_by_source": {
+      "columns": [
+       "source:String",
+       "multiresistant:String",
+       "n_samples:UInt32",
+       "group_n:UInt32",
+       "group_k:UInt32",
+       "share_low:Float64",
+       "share_high:Float64",
+       "group_label:String"
+      ],
+      "rows": 4,
+      "sha256": "c5152ebea15f21e277ad8be80edcf679e75207500c75303295061f3b5b684acc"
+     },
+     "phenotype_genome_length_fragmentation": {
+      "columns": [
+       "sample_id:String",
+       "ST:String",
+       "phenotype_count:Int32",
+       "quality_metric:String",
+       "quality_value:Float64"
+      ],
+      "rows": 126,
+      "sha256": "735133f3c16c502dab2eefb8eface1e2a44d06d95ffc9514e65e84bdaf2acd71"
+     },
+     "plasmid_by_country": {
+      "columns": [
+       "country:String",
+       "country_n:UInt32",
+       "plasmid_name:String",
+       "n_samples:UInt32",
+       "country_label:String"
+      ],
+      "rows": 34,
+      "sha256": "352e47c49996630c962be557fc218e63f78ea671e5f001515061753e61b930a3"
+     },
+     "qa_aggregated_no_key": {
+      "columns": [
+       "country:String",
+       "year_label:String",
+       "n_samples:UInt32"
+      ],
+      "rows": 9,
+      "sha256": "7026c15a47849971460ea045066481d1a030061101aa6e7807b04be376739009"
+     },
+     "qa_amr_genes_per_sample": {
+      "columns": [
+       "sample_id:String",
+       "country:String",
+       "n_amr_genes:UInt32"
+      ],
+      "rows": 42,
+      "sha256": "68baec35f8dca85329584d807aa247ec6089c54ba31a09c479f404b65baeda9f"
+     },
+     "qa_facet_by_mapping": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "QA_year_types_not_in_original_data:Boolean",
+       "year_label:String"
+      ],
+      "rows": 42,
+      "sha256": "7a96f4e886be5fac5797b28e88e3e92015f44a9e412ad383c9a4300ea0c5a4dd"
+     },
+     "qa_fanout_rows_per_sample": {
+      "columns": [
+       "sample_id:String",
+       "rows_per_sample:UInt32"
+      ],
+      "rows": 42,
+      "sha256": "af9c2d18fe7d68a9f67f4230c1270c79c572d7c2f909b87966a7e9ee2812bc62"
+     },
+     "qa_l50_integer": {
+      "columns": [
+       "sample_id:String",
+       "L50:Int64"
+      ],
+      "rows": 42,
+      "sha256": "f91a972331acba6f5cd07af089c06ba2e22adbb3789a0f96e716c6e2d1944f8d"
+     },
+     "qa_population_zscore": {
+      "columns": [
+       "sample_id:String",
+       "country:String",
+       "n50:Float64",
+       "n50_zscore:Float64"
+      ],
+      "rows": 42,
+      "sha256": "04c203189214ca0aff7a2bfd44103d59c4e0c447d16686591cf8d38ee279833f"
+     },
+     "qa_sequence_type_missing": {
+      "columns": [
+       "sample_id:String",
+       "ST:String"
+      ],
+      "rows": 42,
+      "sha256": "02d6644e7bf1f897ce8cff30ab14dfa345cefd85463c129aeed621136e4869f6"
+     },
+     "qa_year_label": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "QA_year_types_not_in_original_data:Boolean",
+       "year_label:String"
+      ],
+      "rows": 42,
+      "sha256": "7a96f4e886be5fac5797b28e88e3e92015f44a9e412ad383c9a4300ea0c5a4dd"
+     },
+     "qc_reads_horizontal_barplot": {
+      "columns": [
+       "sample_id:String",
+       "total_reads:Float64",
+       "q30_rate:Float64",
+       "gc_content:Float64",
+       "FastP_not_in_original_data:Boolean",
+       "n50:Float64",
+       "total_length:Float64",
+       "largest_contig:Float64",
+       "L50:Float64",
+       "Quast_not_in_original_data:Boolean",
+       "taxon_1:String",
+       "proportion_1:Float64",
+       "Bracken_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "251bfc0e160495bd8592c32d76b7d3cb474c57af8a0e4fc7693e2ffede6e8aef"
+     },
+     "virulence_bar": {
+      "columns": [
+       "sample_id:String",
+       "virulence_gene_count:UInt32",
+       "virulence_genes:String"
+      ],
+      "rows": 42,
+      "sha256": "54e02f594f2bbd5e16bdf0e4e578e4fc60a5b8fc5ccb5311361e22de35108f73"
+     },
+     "virulence_variants": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "sequence_type:String",
+       "serotype:String",
+       "Selected_Virulence_Genes:String",
+       "VF_protein:String",
+       "gene:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "status:String",
+       "phenotype:String",
+       "virulence_count:UInt32"
+      ],
+      "rows": 476,
+      "sha256": "863fbecb913dc5fc02b4fc3c999af3de93d8e1c7be4218361a8aae8168f17835"
+     },
+     "year_distribution": {
+      "columns": [
+       "sample_id:String",
+       "scheme:String",
+       "sequence_type:String",
+       "MLST_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "era:String"
+      ],
+      "rows": 33,
+      "sha256": "73c9b30d37dcd4c683c29c8f7f6fe283a2bb61cf9d980606240dbbb91b4a5509"
+     }
+    },
+    "t1": {
+     "AR1_MLST_Serotype_Virulence": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "sequence_type:String",
+       "serotype:String",
+       "selected_virulence_genes:String",
+       "vf_protein:String"
+      ],
+      "rows": 342,
+      "sha256": "d7aadbd43a56bfbc7a64dfaf959f785bd4992702ea7eca598690a82666dd8041"
+     },
+     "Bracken_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "taxon_1:String",
+       "proportion_1:Float64",
+       "Bracken_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "e02e5b7928e352bb162405e74c3a2b152466204b5b5c58d42744c79cbc44f3e0"
+     },
+     "FastP_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "total_reads:Float64",
+       "q30_rate:Float64",
+       "gc_content:Float64",
+       "FastP_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "099ae8798a32a178817c4021500beabfb86f15dcdc74f88789c22be51422b101"
+     },
+     "MLST_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "scheme:String",
+       "sequence_type:String",
+       "MLST_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "b1daaa3892549d4d2a435c4d53132ab29e38ce95000248fa400600cc1dd06f63"
+     },
+     "PlasmidFinder_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "plasmid_name:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "accession:String",
+       "PlasmidFinder_not_in_original_data:Boolean",
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 84,
+      "sha256": "7b28ccea31dbc0bef4cc1340dc5d4960d9afc0d068d736894cb43e93c2e58c5b"
+     },
+     "QA_AMR_per_sample": {
+      "columns": [
+       "sample_id:String",
+       "country:String",
+       "source:String",
+       "year:Float64",
+       "gene:String",
+       "predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64"
+      ],
+      "rows": 57,
+      "sha256": "11b640fd43192b39d2f38611264a53eb267bd264e0329379abfceeb555812ad8"
+     },
+     "QA_L50_integer": {
+      "columns": [
+       "sample_id:String",
+       "L50:Int64"
+      ],
+      "rows": 42,
+      "sha256": "f91a972331acba6f5cd07af089c06ba2e22adbb3789a0f96e716c6e2d1944f8d"
+     },
+     "QA_ST_with_NA": {
+      "columns": [
+       "sample_id:String",
+       "ST:String"
+      ],
+      "rows": 42,
+      "sha256": "02d6644e7bf1f897ce8cff30ab14dfa345cefd85463c129aeed621136e4869f6"
+     },
+     "QA_aggregated_no_key": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "QA_aggregated_no_key_not_in_original_data:Boolean",
+       "year_label:String"
+      ],
+      "rows": 42,
+      "sha256": "882b61e310ae7507c38fef5010b5455d8dd4484c34523764a35f9fa9515ddb33"
+     },
+     "QA_fanout_exhibit": {
+      "columns": [
+       "sample_id:String",
+       "country:String",
+       "gene:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "VF_gene:String"
+      ],
+      "rows": 1348,
+      "sha256": "7dfca579b437930c8efbd88d2f38af87dedef15c8daa09d01f915a5aa115f323"
+     },
+     "QA_population_zscore": {
+      "columns": [
+       "sample_id:String",
+       "country:String",
+       "n50:Float64"
+      ],
+      "rows": 42,
+      "sha256": "c1a3da28c847e6c09a59d749dd3c393af3c796723ae4a11b35bb3b09597f5dde"
+     },
+     "QA_year_types": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "QA_year_types_not_in_original_data:Boolean",
+       "year_label:String"
+      ],
+      "rows": 42,
+      "sha256": "7a96f4e886be5fac5797b28e88e3e92015f44a9e412ad383c9a4300ea0c5a4dd"
+     },
+     "QC_Reads_Anchor": {
+      "columns": [
+       "sample_id:String",
+       "total_reads:Float64",
+       "q30_rate:Float64",
+       "gc_content:Float64",
+       "FastP_not_in_original_data:Boolean",
+       "n50:Float64",
+       "total_length:Float64",
+       "largest_contig:Float64",
+       "L50:Float64",
+       "Quast_not_in_original_data:Boolean",
+       "taxon_1:String",
+       "proportion_1:Float64",
+       "Bracken_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "251bfc0e160495bd8592c32d76b7d3cb474c57af8a0e4fc7693e2ffede6e8aef"
+     },
+     "Quast_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "country:String",
+       "metric:String",
+       "value:Float64"
+      ],
+      "rows": 126,
+      "sha256": "93f7a97c9f4ad62dfd68b4dfb9ba8f0143e4be3ca9e793101227f3deb5378ed7"
+     },
+     "ResFinder": {
+      "columns": [
+       "sample_id:String",
+       "gene:String",
+       "predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String"
+      ],
+      "rows": 57,
+      "sha256": "1eada9ec911766ce0c45ea46a95e3eaeb278a24fc754b7c41b7311c54d4f5137"
+     },
+     "ResFinder_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "gene:String",
+       "predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "amr_category:String",
+       "category_note:String",
+       "categories_per_sample:UInt32",
+       "hits_without_category:UInt32",
+       "multiresistant:String"
+      ],
+      "rows": 57,
+      "sha256": "6b676ea960761095b75eb2616e1d01472ba996751ac049af7878ff95d1a700ec"
+     },
+     "ST22_Anchor": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "sequence_type:String",
+       "serotype:String",
+       "Selected_Virulence_Genes:String",
+       "VF_protein:String",
+       "gene:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "status:String",
+       "phenotype:String"
+      ],
+      "rows": 476,
+      "sha256": "4d65cedc9b89c9f21a613c910b35dd3c7991f3f0c0c2e340cdff2d6d99250b70"
+     },
+     "Summary_phenotype_length_fragmentation": {
+      "columns": [
+       "sample_id:String",
+       "ST:String",
+       "phenotype_count:Int32",
+       "quality_metric:String",
+       "quality_value:Float64"
+      ],
+      "rows": 126,
+      "sha256": "735133f3c16c502dab2eefb8eface1e2a44d06d95ffc9514e65e84bdaf2acd71"
+     }
+    },
+    "t2": {
+     "AR1_MLST_Serotype_Virulence": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "sequence_type:String",
+       "serotype:String",
+       "selected_virulence_genes:String",
+       "vf_protein:String"
+      ],
+      "rows": 342,
+      "sha256": "d7aadbd43a56bfbc7a64dfaf959f785bd4992702ea7eca598690a82666dd8041"
+     },
+     "Bracken_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "taxon_1:String",
+       "proportion_1:Float64",
+       "Bracken_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "e02e5b7928e352bb162405e74c3a2b152466204b5b5c58d42744c79cbc44f3e0"
+     },
+     "FastP_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "total_reads:Float64",
+       "q30_rate:Float64",
+       "gc_content:Float64",
+       "FastP_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "099ae8798a32a178817c4021500beabfb86f15dcdc74f88789c22be51422b101"
+     },
+     "MLST_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "scheme:String",
+       "sequence_type:String",
+       "MLST_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "era:String"
+      ],
+      "rows": 33,
+      "sha256": "73c9b30d37dcd4c683c29c8f7f6fe283a2bb61cf9d980606240dbbb91b4a5509"
+     },
+     "PlasmidFinder_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "plasmid_name:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "accession:String",
+       "PlasmidFinder_not_in_original_data:Boolean",
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 84,
+      "sha256": "7b28ccea31dbc0bef4cc1340dc5d4960d9afc0d068d736894cb43e93c2e58c5b"
+     },
+     "QA_AMR_per_sample": {
+      "columns": [
+       "sample_id:String",
+       "country:String",
+       "n_amr_genes:UInt32"
+      ],
+      "rows": 42,
+      "sha256": "68baec35f8dca85329584d807aa247ec6089c54ba31a09c479f404b65baeda9f"
+     },
+     "QA_L50_integer": {
+      "columns": [
+       "sample_id:String",
+       "L50:Int64"
+      ],
+      "rows": 42,
+      "sha256": "f91a972331acba6f5cd07af089c06ba2e22adbb3789a0f96e716c6e2d1944f8d"
+     },
+     "QA_ST_with_NA": {
+      "columns": [
+       "sample_id:String",
+       "ST:String"
+      ],
+      "rows": 42,
+      "sha256": "02d6644e7bf1f897ce8cff30ab14dfa345cefd85463c129aeed621136e4869f6"
+     },
+     "QA_aggregated_no_key": {
+      "columns": [
+       "country:String",
+       "year_label:String",
+       "n_samples:UInt32"
+      ],
+      "rows": 9,
+      "sha256": "7026c15a47849971460ea045066481d1a030061101aa6e7807b04be376739009"
+     },
+     "QA_fanout_exhibit": {
+      "columns": [
+       "sample_id:String",
+       "rows_per_sample:UInt32"
+      ],
+      "rows": 42,
+      "sha256": "af9c2d18fe7d68a9f67f4230c1270c79c572d7c2f909b87966a7e9ee2812bc62"
+     },
+     "QA_population_zscore": {
+      "columns": [
+       "sample_id:String",
+       "country:String",
+       "n50:Float64",
+       "n50_zscore:Float64"
+      ],
+      "rows": 42,
+      "sha256": "04c203189214ca0aff7a2bfd44103d59c4e0c447d16686591cf8d38ee279833f"
+     },
+     "QA_year_types": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "QA_year_types_not_in_original_data:Boolean",
+       "year_label:String"
+      ],
+      "rows": 42,
+      "sha256": "7a96f4e886be5fac5797b28e88e3e92015f44a9e412ad383c9a4300ea0c5a4dd"
+     },
+     "QC_Reads_Anchor": {
+      "columns": [
+       "sample_id:String",
+       "total_reads:Float64",
+       "q30_rate:Float64",
+       "gc_content:Float64",
+       "FastP_not_in_original_data:Boolean",
+       "n50:Float64",
+       "total_length:Float64",
+       "largest_contig:Float64",
+       "L50:Float64",
+       "Quast_not_in_original_data:Boolean",
+       "taxon_1:String",
+       "proportion_1:Float64",
+       "Bracken_not_in_original_data:Boolean",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "251bfc0e160495bd8592c32d76b7d3cb474c57af8a0e4fc7693e2ffede6e8aef"
+     },
+     "Quast_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "country:String",
+       "metric:String",
+       "value:Float64"
+      ],
+      "rows": 126,
+      "sha256": "93f7a97c9f4ad62dfd68b4dfb9ba8f0143e4be3ca9e793101227f3deb5378ed7"
+     },
+     "ResFinder": {
+      "columns": [
+       "sample_id:String",
+       "gene:String",
+       "predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String",
+       "total_gene_count:UInt32"
+      ],
+      "rows": 57,
+      "sha256": "cfa641f9700e77456471d77b69f2050c7d4ec392be5fa4061b6da4614d04f35b"
+     },
+     "ResFinder_with_metadata": {
+      "columns": [
+       "sample_id:String",
+       "gene:String",
+       "predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "amr_category:String",
+       "category_note:String",
+       "categories_per_sample:UInt32",
+       "hits_without_category:UInt32",
+       "multiresistant:String"
+      ],
+      "rows": 57,
+      "sha256": "6b676ea960761095b75eb2616e1d01472ba996751ac049af7878ff95d1a700ec"
+     },
+     "ST22_Anchor": {
+      "columns": [
+       "sample_id:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "sequence_type:String",
+       "serotype:String",
+       "Selected_Virulence_Genes:String",
+       "VF_protein:String",
+       "gene:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "status:String",
+       "phenotype:String",
+       "virulence_count:UInt32"
+      ],
+      "rows": 476,
+      "sha256": "863fbecb913dc5fc02b4fc3c999af3de93d8e1c7be4218361a8aae8168f17835"
+     },
+     "Summary_phenotype_length_fragmentation": {
+      "columns": [
+       "sample_id:String",
+       "ST:String",
+       "phenotype_count:Int32",
+       "quality_metric:String",
+       "quality_value:Float64"
+      ],
+      "rows": 126,
+      "sha256": "735133f3c16c502dab2eefb8eface1e2a44d06d95ffc9514e65e84bdaf2acd71"
+     }
+    }
+   },
+   "same_file": [
+    [
+     "QA_aggregated_no_key",
+     "QA_year_types",
+     "metadata_schema"
+    ],
+    [
+     "Summary",
+     "Summary_quality"
+    ]
+   ],
+   "tables_with_a_file": [
+    "AMR_phenotype_reference",
+    "APEC_STEC_virulence_genes",
+    "Bracken",
+    "FastP",
+    "MLST",
+    "PlasmidFinder",
+    "QA_aggregated_no_key",
+    "QA_year_types",
+    "Quality_metrics",
+    "Quast",
+    "ResFinder",
+    "Summary",
+    "Summary_quality",
+    "VirulenceFinder",
+    "metadata_schema"
+   ]
+  },
+  "testing/recipes/3_test_no_joins": {
+   "joins": {},
+   "keys": {
+    "plots": {
+     "sequence_type_counts": {
+      "E": [
+       "E-15854c259228f096df8319bd416a784c"
+      ],
+      "dC": [
+       "dC-8d08615cbd69707cd1f91ca1b69b1d12"
+      ],
+      "rC": [
+       "rC-30729b77bdd96d1ce8c7a7ac4041576d"
+      ]
+     }
+    },
+    "raw": [
+     "E-15854c259228f096df8319bd416a784c.rC-30729b77bdd96d1ce8c7a7ac4041576d.dC-8d08615cbd69707cd1f91ca1b69b1d12",
+     "E-15854c259228f096df8319bd416a784c.rC-30729b77bdd96d1ce8c7a7ac4041576d.dC-8d08615cbd69707cd1f91ca1b69b1d12",
+     "E-15854c259228f096df8319bd416a784c.rC-30729b77bdd96d1ce8c7a7ac4041576d.dC-8d08615cbd69707cd1f91ca1b69b1d12"
+    ],
+    "tier1": {
+     "MLST": {
+      "E": [
+       "E-15854c259228f096df8319bd416a784c"
+      ],
+      "dC": [
+       "dC-8d08615cbd69707cd1f91ca1b69b1d12"
+      ],
+      "rC": [
+       "rC-30729b77bdd96d1ce8c7a7ac4041576d"
+      ]
+     }
+    },
+    "tier2": {
+     "MLST": {
+      "E": [
+       "E-15854c259228f096df8319bd416a784c"
+      ],
+      "dC": [
+       "dC-8d08615cbd69707cd1f91ca1b69b1d12"
+      ],
+      "rC": [
+       "rC-30729b77bdd96d1ce8c7a7ac4041576d"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "sequence_type_counts": {
+      "columns": [
+       "sample_id:String",
+       "scheme:String",
+       "sequence_type:String",
+       "MLST_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "dae12a4fa9a06d116dc162d01adb0a9ae1d7faed486f2c68f79951e8d361809c"
+     }
+    },
+    "t1": {
+     "MLST": {
+      "columns": [
+       "sample_id:String",
+       "scheme:String",
+       "sequence_type:String",
+       "MLST_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "dae12a4fa9a06d116dc162d01adb0a9ae1d7faed486f2c68f79951e8d361809c"
+     }
+    },
+    "t2": {
+     "MLST": {
+      "columns": [
+       "sample_id:String",
+       "scheme:String",
+       "sequence_type:String",
+       "MLST_not_in_original_data:Boolean"
+      ],
+      "rows": 42,
+      "sha256": "dae12a4fa9a06d116dc162d01adb0a9ae1d7faed486f2c68f79951e8d361809c"
+     }
+    }
+   },
+   "same_file": [],
+   "tables_with_a_file": [
+    "MLST"
+   ]
+  },
+  "testing/recipes/figshare_integration": {
+   "joins": {
+    "figshare_triple_join": {
+     "ingredients": [
+      {
+       "dataset_id": "fg_phenotypes"
+      },
+      {
+       "dataset_id": "fg_genotypes"
+      },
+      {
+       "dataset_id": "metadata_schema"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "fg_genotypes"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      }
+     ]
+    }
+   },
+   "keys": {
+    "plots": {
+     "plot_a_phenotype_bar": {
+      "E": [
+       "E-04303a288cb714beab5ced61dbf261cc"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-5d0c5106542c464343ed55fd7eda9a31"
+      ]
+     },
+     "plot_b_genotype_bar": {
+      "E": [
+       "E-04303a288cb714beab5ced61dbf261cc"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-5d0c5106542c464343ed55fd7eda9a31"
+      ]
+     },
+     "plot_c_resistance_class": {
+      "E": [
+       "E-04303a288cb714beab5ced61dbf261cc"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-5d0c5106542c464343ed55fd7eda9a31"
+      ]
+     }
+    },
+    "raw": [
+     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-1ac7f2def4709cad9df5a57a80563ee7.rC-f56742fa0deda00445cdd11a096b713d.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-1ac7f2def4709cad9df5a57a80563ee7.rC-f56742fa0deda00445cdd11a096b713d.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-91345b43fddd4026cd0d7a485d33aef9.rC-a912f7551ec082c30fd378cf1724eacb.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-91345b43fddd4026cd0d7a485d33aef9.rC-a912f7551ec082c30fd378cf1724eacb.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-d5ffc17d87ca7eca9856664b02db093b.rC-4fd544bff479d0079dd1542c0526dd86.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-d5ffc17d87ca7eca9856664b02db093b.rC-4fd544bff479d0079dd1542c0526dd86.dC-319f940b299d3f633ebaa74593c58c8a"
+    ],
+    "tier1": {
+     "fg_genotypes": {
+      "E": [
+       "E-d5ffc17d87ca7eca9856664b02db093b"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-4fd544bff479d0079dd1542c0526dd86"
+      ]
+     },
+     "fg_phenotypes": {
+      "E": [
+       "E-91345b43fddd4026cd0d7a485d33aef9"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-a912f7551ec082c30fd378cf1724eacb"
+      ]
+     },
+     "figshare_triple_join": {
+      "E": [
+       "E-04303a288cb714beab5ced61dbf261cc"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-5d0c5106542c464343ed55fd7eda9a31"
+      ]
+     },
+     "metadata_schema": {
+      "E": [
+       "E-1ac7f2def4709cad9df5a57a80563ee7"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-f56742fa0deda00445cdd11a096b713d"
+      ]
+     }
+    },
+    "tier2": {
+     "fg_genotypes": {
+      "E": [
+       "E-d5ffc17d87ca7eca9856664b02db093b"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-4fd544bff479d0079dd1542c0526dd86"
+      ]
+     },
+     "fg_phenotypes": {
+      "E": [
+       "E-91345b43fddd4026cd0d7a485d33aef9"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-a912f7551ec082c30fd378cf1724eacb"
+      ]
+     },
+     "figshare_triple_join": {
+      "E": [
+       "E-04303a288cb714beab5ced61dbf261cc"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-5d0c5106542c464343ed55fd7eda9a31"
+      ]
+     },
+     "metadata_schema": {
+      "E": [
+       "E-1ac7f2def4709cad9df5a57a80563ee7"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "rC": [
+       "rC-f56742fa0deda00445cdd11a096b713d"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "plot_a_phenotype_bar": {
+      "columns": [
+       "sample_id:String",
+       "mic_id:String",
+       "breakpoint:Categorical",
+       "predicted_phenotype:Categorical",
+       "fg_phenotypes_not_in_original_data:Boolean",
+       "gene:String",
+       "gene_type:String",
+       "gene_identifier:String",
+       "gene_name_family:String",
+       "resistance_class:String",
+       "fg_genotypes_not_in_original_data:Boolean",
+       "host_animal_species:String",
+       "host_animal_common:String",
+       "specimen_source_tissue:String",
+       "final_diagnosis:String",
+       "animal_infection_site_uti:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 203146,
+      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     },
+     "plot_b_genotype_bar": {
+      "columns": [
+       "sample_id:String",
+       "mic_id:String",
+       "breakpoint:Categorical",
+       "predicted_phenotype:Categorical",
+       "fg_phenotypes_not_in_original_data:Boolean",
+       "gene:String",
+       "gene_type:String",
+       "gene_identifier:String",
+       "gene_name_family:String",
+       "resistance_class:String",
+       "fg_genotypes_not_in_original_data:Boolean",
+       "host_animal_species:String",
+       "host_animal_common:String",
+       "specimen_source_tissue:String",
+       "final_diagnosis:String",
+       "animal_infection_site_uti:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 203146,
+      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     },
+     "plot_c_resistance_class": {
+      "columns": [
+       "sample_id:String",
+       "mic_id:String",
+       "breakpoint:Categorical",
+       "predicted_phenotype:Categorical",
+       "fg_phenotypes_not_in_original_data:Boolean",
+       "gene:String",
+       "gene_type:String",
+       "gene_identifier:String",
+       "gene_name_family:String",
+       "resistance_class:String",
+       "fg_genotypes_not_in_original_data:Boolean",
+       "host_animal_species:String",
+       "host_animal_common:String",
+       "specimen_source_tissue:String",
+       "final_diagnosis:String",
+       "animal_infection_site_uti:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 203146,
+      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     }
+    },
+    "t1": {
+     "figshare_triple_join": {
+      "columns": [
+       "sample_id:String",
+       "mic_id:String",
+       "breakpoint:Categorical",
+       "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
+       "fg_phenotypes_not_in_original_data:Boolean",
+       "gene:String",
+       "gene_type:String",
+       "gene_identifier:String",
+       "gene_name_family:String",
+       "resistance_class:String",
+       "fg_genotypes_not_in_original_data:Boolean",
+       "host_animal_species:String",
+       "host_animal_common:String",
+       "specimen_source_tissue:String",
+       "final_diagnosis:String",
+       "animal_infection_site_uti:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 203146,
+      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     }
+    },
+    "t2": {
+     "figshare_triple_join": {
+      "columns": [
+       "sample_id:String",
+       "mic_id:String",
+       "breakpoint:Categorical",
+       "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
+       "fg_phenotypes_not_in_original_data:Boolean",
+       "gene:String",
+       "gene_type:String",
+       "gene_identifier:String",
+       "gene_name_family:String",
+       "resistance_class:String",
+       "fg_genotypes_not_in_original_data:Boolean",
+       "host_animal_species:String",
+       "host_animal_common:String",
+       "specimen_source_tissue:String",
+       "final_diagnosis:String",
+       "animal_infection_site_uti:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "rows": 203146,
+      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     }
+    }
+   },
+   "same_file": [],
+   "tables_with_a_file": [
+    "fg_genotypes",
+    "fg_phenotypes",
+    "metadata_schema"
+   ]
+  },
+  "testing/recipes/retest/retest_bad_select_column": {
+   "joins": {
+    "Genes_joined": {
+     "ingredients": [
+      {
+       "dataset_id": "Genes"
+      }
+     ],
+     "steps": []
+    }
+   },
+   "keys": {
+    "plots": {
+     "bad_select_genes_bar": {
+      "E": [
+       "E-df91d04dac56434eb27df60f198208a7"
+      ],
+      "dC": [
+       "dC-56c9411d520da4b9c8c54388e7321fd5"
+      ],
+      "rC": [
+       "rC-0d7769ffe2d3d394d6befcf7b7953cef"
+      ]
+     }
+    },
+    "raw": [
+     "E-62415f5825484f4f52a5997c455bb0a6.rC-2ae4c26a5acd9ee4b518e599a66f7917.dC-56c9411d520da4b9c8c54388e7321fd5",
+     "E-62415f5825484f4f52a5997c455bb0a6.rC-2ae4c26a5acd9ee4b518e599a66f7917.dC-56c9411d520da4b9c8c54388e7321fd5",
+     "E-df91d04dac56434eb27df60f198208a7.rC-0d7769ffe2d3d394d6befcf7b7953cef.dC-56c9411d520da4b9c8c54388e7321fd5",
+     "E-df91d04dac56434eb27df60f198208a7.rC-0d7769ffe2d3d394d6befcf7b7953cef.dC-56c9411d520da4b9c8c54388e7321fd5",
+     "E-df91d04dac56434eb27df60f198208a7.rC-0d7769ffe2d3d394d6befcf7b7953cef.dC-56c9411d520da4b9c8c54388e7321fd5"
+    ],
+    "tier1": {
+     "Genes": {
+      "E": [
+       "E-62415f5825484f4f52a5997c455bb0a6"
+      ],
+      "dC": [
+       "dC-56c9411d520da4b9c8c54388e7321fd5"
+      ],
+      "rC": [
+       "rC-2ae4c26a5acd9ee4b518e599a66f7917"
+      ]
+     },
+     "Genes_joined": {
+      "E": [
+       "E-df91d04dac56434eb27df60f198208a7"
+      ],
+      "dC": [
+       "dC-56c9411d520da4b9c8c54388e7321fd5"
+      ],
+      "rC": [
+       "rC-0d7769ffe2d3d394d6befcf7b7953cef"
+      ]
+     }
+    },
+    "tier2": {
+     "Genes": {
+      "E": [
+       "E-62415f5825484f4f52a5997c455bb0a6"
+      ],
+      "dC": [
+       "dC-56c9411d520da4b9c8c54388e7321fd5"
+      ],
+      "rC": [
+       "rC-2ae4c26a5acd9ee4b518e599a66f7917"
+      ]
+     },
+     "Genes_joined": {
+      "E": [
+       "E-df91d04dac56434eb27df60f198208a7"
+      ],
+      "dC": [
+       "dC-56c9411d520da4b9c8c54388e7321fd5"
+      ],
+      "rC": [
+       "rC-0d7769ffe2d3d394d6befcf7b7953cef"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "bad_select_genes_bar": {
+      "error": "no table for collection 'Genes_joined'"
+     }
+    },
+    "t1": {
+     "Genes_joined": {
+      "error": "TransformationError: The tier 1 of the table 'Genes' cannot be built: step 1 ('polars_select') failed: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predi"
+     }
+    },
+    "t2": {}
+   },
+   "same_file": [],
+   "tables_with_a_file": [
+    "Genes"
+   ]
+  },
+  "testing/recipes/retest/retest_broken_header": {
+   "joins": {
+    "Genes_joined": {
+     "ingredients": [
+      {
+       "dataset_id": "Genes"
+      }
+     ],
+     "steps": []
+    }
+   },
+   "keys": {
+    "plots": {
+     "broken_header_genes_bar": {
+      "E": [
+       "E-df91d04dac56434eb27df60f198208a7"
+      ],
+      "dC": [
+       "dC-f2c0ac5ab79d28555d1768d65d428c24"
+      ],
+      "rC": [
+       "rC-ccce9d71a76424fe72872346f65ddb14"
+      ]
+     }
+    },
+    "raw": [
+     "E-62415f5825484f4f52a5997c455bb0a6.rC-3c2c41c01b42ab74f6b1d0db1bd22b5b.dC-f2c0ac5ab79d28555d1768d65d428c24",
+     "E-62415f5825484f4f52a5997c455bb0a6.rC-3c2c41c01b42ab74f6b1d0db1bd22b5b.dC-f2c0ac5ab79d28555d1768d65d428c24",
+     "E-df91d04dac56434eb27df60f198208a7.rC-ccce9d71a76424fe72872346f65ddb14.dC-f2c0ac5ab79d28555d1768d65d428c24",
+     "E-df91d04dac56434eb27df60f198208a7.rC-ccce9d71a76424fe72872346f65ddb14.dC-f2c0ac5ab79d28555d1768d65d428c24",
+     "E-df91d04dac56434eb27df60f198208a7.rC-ccce9d71a76424fe72872346f65ddb14.dC-f2c0ac5ab79d28555d1768d65d428c24"
+    ],
+    "tier1": {
+     "Genes": {
+      "E": [
+       "E-62415f5825484f4f52a5997c455bb0a6"
+      ],
+      "dC": [
+       "dC-f2c0ac5ab79d28555d1768d65d428c24"
+      ],
+      "rC": [
+       "rC-3c2c41c01b42ab74f6b1d0db1bd22b5b"
+      ]
+     },
+     "Genes_joined": {
+      "E": [
+       "E-df91d04dac56434eb27df60f198208a7"
+      ],
+      "dC": [
+       "dC-f2c0ac5ab79d28555d1768d65d428c24"
+      ],
+      "rC": [
+       "rC-ccce9d71a76424fe72872346f65ddb14"
+      ]
+     }
+    },
+    "tier2": {
+     "Genes": {
+      "E": [
+       "E-62415f5825484f4f52a5997c455bb0a6"
+      ],
+      "dC": [
+       "dC-f2c0ac5ab79d28555d1768d65d428c24"
+      ],
+      "rC": [
+       "rC-3c2c41c01b42ab74f6b1d0db1bd22b5b"
+      ]
+     },
+     "Genes_joined": {
+      "E": [
+       "E-df91d04dac56434eb27df60f198208a7"
+      ],
+      "dC": [
+       "dC-f2c0ac5ab79d28555d1768d65d428c24"
+      ],
+      "rC": [
+       "rC-ccce9d71a76424fe72872346f65ddb14"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "broken_header_genes_bar": {
+      "error": "no table for collection 'Genes_joined'"
+     }
+    },
+    "t1": {
+     "Genes_joined": {
+      "error": "IngestionError: Dataset 'Genes' could not be loaded for 'Genes_joined': Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (exp"
+     }
+    },
+    "t2": {}
+   },
+   "same_file": [],
+   "tables_with_a_file": [
+    "Genes"
+   ]
+  },
+  "testing/recipes/retest/retest_tier2": {
+   "joins": {
+    "All_samples": {
+     "ingredients": [
+      {
+       "dataset_id": "Samples"
+      }
+     ],
+     "steps": []
+    },
+    "Result": {
+     "ingredients": [
+      {
+       "dataset_id": "Samples"
+      }
+     ],
+     "steps": []
+    }
+   },
+   "keys": {
+    "plots": {
+     "samples_per_year": {
+      "E": [
+       "E-81bbdbe9a08dd7426bf77a383ced3c56"
+      ],
+      "dC": [
+       "dC-e105b644b129c66f601cb98d5be71853"
+      ],
+      "rC": [
+       "rC-0a391486d926728e3f6974acd6e6aefc"
+      ]
+     },
+     "value_by_group": {
+      "E": [
+       "E-3ab9176c1689439c3d27f9a8d430f3d9"
+      ],
+      "dC": [
+       "dC-e105b644b129c66f601cb98d5be71853"
+      ],
+      "rC": [
+       "rC-7265f46fbb71eb3371d24e9d882b8983"
+      ],
+      "s2": [
+       "s2-00211d9349a986fd2144d8f801d01af9"
+      ]
+     }
+    },
+    "raw": [
+     "E-3ab9176c1689439c3d27f9a8d430f3d9.rC-7265f46fbb71eb3371d24e9d882b8983.dC-e105b644b129c66f601cb98d5be71853",
+     "E-3ab9176c1689439c3d27f9a8d430f3d9.rC-7265f46fbb71eb3371d24e9d882b8983.dC-e105b644b129c66f601cb98d5be71853.s2-00211d9349a986fd2144d8f801d01af9",
+     "E-3ab9176c1689439c3d27f9a8d430f3d9.rC-7265f46fbb71eb3371d24e9d882b8983.dC-e105b644b129c66f601cb98d5be71853.s2-00211d9349a986fd2144d8f801d01af9",
+     "E-81bbdbe9a08dd7426bf77a383ced3c56.rC-0a391486d926728e3f6974acd6e6aefc.dC-e105b644b129c66f601cb98d5be71853",
+     "E-81bbdbe9a08dd7426bf77a383ced3c56.rC-0a391486d926728e3f6974acd6e6aefc.dC-e105b644b129c66f601cb98d5be71853",
+     "E-81bbdbe9a08dd7426bf77a383ced3c56.rC-0a391486d926728e3f6974acd6e6aefc.dC-e105b644b129c66f601cb98d5be71853",
+     "E-ec3d05c9fd8a7da19463ce4e751c7a6a.rC-b790e7688e261a7a6923ecd358e5fc0f.dC-e105b644b129c66f601cb98d5be71853",
+     "E-ec3d05c9fd8a7da19463ce4e751c7a6a.rC-b790e7688e261a7a6923ecd358e5fc0f.dC-e105b644b129c66f601cb98d5be71853"
+    ],
+    "tier1": {
+     "All_samples": {
+      "E": [
+       "E-81bbdbe9a08dd7426bf77a383ced3c56"
+      ],
+      "dC": [
+       "dC-e105b644b129c66f601cb98d5be71853"
+      ],
+      "rC": [
+       "rC-0a391486d926728e3f6974acd6e6aefc"
+      ]
+     },
+     "Result": {
+      "E": [
+       "E-3ab9176c1689439c3d27f9a8d430f3d9"
+      ],
+      "dC": [
+       "dC-e105b644b129c66f601cb98d5be71853"
+      ],
+      "rC": [
+       "rC-7265f46fbb71eb3371d24e9d882b8983"
+      ]
+     },
+     "Samples": {
+      "E": [
+       "E-ec3d05c9fd8a7da19463ce4e751c7a6a"
+      ],
+      "dC": [
+       "dC-e105b644b129c66f601cb98d5be71853"
+      ],
+      "rC": [
+       "rC-b790e7688e261a7a6923ecd358e5fc0f"
+      ]
+     }
+    },
+    "tier2": {
+     "All_samples": {
+      "E": [
+       "E-81bbdbe9a08dd7426bf77a383ced3c56"
+      ],
+      "dC": [
+       "dC-e105b644b129c66f601cb98d5be71853"
+      ],
+      "rC": [
+       "rC-0a391486d926728e3f6974acd6e6aefc"
+      ]
+     },
+     "Result": {
+      "E": [
+       "E-3ab9176c1689439c3d27f9a8d430f3d9"
+      ],
+      "dC": [
+       "dC-e105b644b129c66f601cb98d5be71853"
+      ],
+      "rC": [
+       "rC-7265f46fbb71eb3371d24e9d882b8983"
+      ],
+      "s2": [
+       "s2-00211d9349a986fd2144d8f801d01af9"
+      ]
+     },
+     "Samples": {
+      "E": [
+       "E-ec3d05c9fd8a7da19463ce4e751c7a6a"
+      ],
+      "dC": [
+       "dC-e105b644b129c66f601cb98d5be71853"
+      ],
+      "rC": [
+       "rC-b790e7688e261a7a6923ecd358e5fc0f"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "samples_per_year": {
+      "columns": [
+       "sample_id:String",
+       "group:String",
+       "value:Float64",
+       "year:String",
+       "Samples_not_in_original_data:Boolean"
+      ],
+      "rows": 12,
+      "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a"
+     },
+     "value_by_group": {
+      "columns": [
+       "sample_id:String",
+       "group:String",
+       "value:Float64",
+       "year:String",
+       "Samples_not_in_original_data:Boolean"
+      ],
+      "rows": 8,
+      "sha256": "ec1a0d8155a6a8ca4fa734cb93cc7dfa39f61f917759388923b2d095934061b0"
+     }
+    },
+    "t1": {
+     "All_samples": {
+      "columns": [
+       "sample_id:String",
+       "group:String",
+       "value:Float64",
+       "year:String",
+       "Samples_not_in_original_data:Boolean"
+      ],
+      "rows": 12,
+      "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a"
+     },
+     "Result": {
+      "columns": [
+       "sample_id:String",
+       "group:String",
+       "value:Float64",
+       "year:String",
+       "Samples_not_in_original_data:Boolean"
+      ],
+      "rows": 12,
+      "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a"
+     }
+    },
+    "t2": {
+     "All_samples": {
+      "columns": [
+       "sample_id:String",
+       "group:String",
+       "value:Float64",
+       "year:String",
+       "Samples_not_in_original_data:Boolean"
+      ],
+      "rows": 12,
+      "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a"
+     },
+     "Result": {
+      "columns": [
+       "sample_id:String",
+       "group:String",
+       "value:Float64",
+       "year:String",
+       "Samples_not_in_original_data:Boolean"
+      ],
+      "rows": 8,
+      "sha256": "ec1a0d8155a6a8ca4fa734cb93cc7dfa39f61f917759388923b2d095934061b0"
+     }
+    }
+   },
+   "same_file": [],
+   "tables_with_a_file": [
+    "Samples"
+   ]
+  },
+  "testing/recipes/retest/retest_top_n_other": {
+   "joins": {
+    "Variants_joined": {
+     "ingredients": [
+      {
+       "dataset_id": "Variants"
+      }
+     ],
+     "steps": []
+    }
+   },
+   "keys": {
+    "plots": {
+     "variants_bar": {
+      "E": [
+       "E-0334f9f563c511350100ab146ade093f"
+      ],
+      "dC": [
+       "dC-d1d58ad7234fdc0330086231fc65807a"
+      ],
+      "rC": [
+       "rC-7a3125a435025f0327c77f14a7f6daa7"
+      ]
+     }
+    },
+    "raw": [
+     "E-0334f9f563c511350100ab146ade093f.rC-7a3125a435025f0327c77f14a7f6daa7.dC-d1d58ad7234fdc0330086231fc65807a",
+     "E-0334f9f563c511350100ab146ade093f.rC-7a3125a435025f0327c77f14a7f6daa7.dC-d1d58ad7234fdc0330086231fc65807a",
+     "E-0334f9f563c511350100ab146ade093f.rC-7a3125a435025f0327c77f14a7f6daa7.dC-d1d58ad7234fdc0330086231fc65807a",
+     "E-ae90aabd60688273156a681cdb0d8b46.rC-f130a9fe8865c59050ed39238c0fa77e.dC-d1d58ad7234fdc0330086231fc65807a",
+     "E-ae90aabd60688273156a681cdb0d8b46.rC-f130a9fe8865c59050ed39238c0fa77e.dC-d1d58ad7234fdc0330086231fc65807a"
+    ],
+    "tier1": {
+     "Variants": {
+      "E": [
+       "E-ae90aabd60688273156a681cdb0d8b46"
+      ],
+      "dC": [
+       "dC-d1d58ad7234fdc0330086231fc65807a"
+      ],
+      "rC": [
+       "rC-f130a9fe8865c59050ed39238c0fa77e"
+      ]
+     },
+     "Variants_joined": {
+      "E": [
+       "E-0334f9f563c511350100ab146ade093f"
+      ],
+      "dC": [
+       "dC-d1d58ad7234fdc0330086231fc65807a"
+      ],
+      "rC": [
+       "rC-7a3125a435025f0327c77f14a7f6daa7"
+      ]
+     }
+    },
+    "tier2": {
+     "Variants": {
+      "E": [
+       "E-ae90aabd60688273156a681cdb0d8b46"
+      ],
+      "dC": [
+       "dC-d1d58ad7234fdc0330086231fc65807a"
+      ],
+      "rC": [
+       "rC-f130a9fe8865c59050ed39238c0fa77e"
+      ]
+     },
+     "Variants_joined": {
+      "E": [
+       "E-0334f9f563c511350100ab146ade093f"
+      ],
+      "dC": [
+       "dC-d1d58ad7234fdc0330086231fc65807a"
+      ],
+      "rC": [
+       "rC-7a3125a435025f0327c77f14a7f6daa7"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "variants_bar": {
+      "columns": [
+       "sample_id:String",
+       "variant:String",
+       "Variants_not_in_original_data:Boolean",
+       "variant_top3:String"
+      ],
+      "rows": 21,
+      "sha256": "524f34987f9ec37f4794876143bd0f3a3a44599e5a73c8f2ec726d426991f716"
+     }
+    },
+    "t1": {
+     "Variants_joined": {
+      "columns": [
+       "sample_id:String",
+       "variant:String",
+       "Variants_not_in_original_data:Boolean",
+       "variant_top3:String"
+      ],
+      "rows": 21,
+      "sha256": "524f34987f9ec37f4794876143bd0f3a3a44599e5a73c8f2ec726d426991f716"
+     }
+    },
+    "t2": {
+     "Variants_joined": {
+      "columns": [
+       "sample_id:String",
+       "variant:String",
+       "Variants_not_in_original_data:Boolean",
+       "variant_top3:String"
+      ],
+      "rows": 21,
+      "sha256": "524f34987f9ec37f4794876143bd0f3a3a44599e5a73c8f2ec726d426991f716"
+     }
+    }
+   },
+   "same_file": [],
+   "tables_with_a_file": [
+    "Variants"
+   ]
+  },
+  "testing/recipes/stress_test_master": {
+   "joins": {
+    "Master_Collection": {
+     "ingredients": [
+      {
+       "dataset_id": "Stress_Source"
+      }
+     ],
+     "steps": []
+    }
+   },
+   "keys": {
+    "plots": {
+     "stress_species_amr": {
+      "E": [
+       "E-55aff903fd8c3bce56b5e94c889139b3"
+      ],
+      "dC": [
+       "dC-2fd1bd5ae70c97f88e32f541c0d8c427"
+      ],
+      "rC": [
+       "rC-c174ca7b288c9a2642e4eb70af020c4a"
+      ]
+     }
+    },
+    "raw": [
+     "E-55aff903fd8c3bce56b5e94c889139b3.rC-c174ca7b288c9a2642e4eb70af020c4a.dC-2fd1bd5ae70c97f88e32f541c0d8c427",
+     "E-55aff903fd8c3bce56b5e94c889139b3.rC-c174ca7b288c9a2642e4eb70af020c4a.dC-2fd1bd5ae70c97f88e32f541c0d8c427",
+     "E-55aff903fd8c3bce56b5e94c889139b3.rC-c174ca7b288c9a2642e4eb70af020c4a.dC-2fd1bd5ae70c97f88e32f541c0d8c427",
+     "E-eb651cfac59674ff433b12642c9ae236.rC-fd1b7180b9f30cf59fa74d5b02c14d48.dC-2fd1bd5ae70c97f88e32f541c0d8c427",
+     "E-eb651cfac59674ff433b12642c9ae236.rC-fd1b7180b9f30cf59fa74d5b02c14d48.dC-2fd1bd5ae70c97f88e32f541c0d8c427"
+    ],
+    "tier1": {
+     "Master_Collection": {
+      "E": [
+       "E-55aff903fd8c3bce56b5e94c889139b3"
+      ],
+      "dC": [
+       "dC-2fd1bd5ae70c97f88e32f541c0d8c427"
+      ],
+      "rC": [
+       "rC-c174ca7b288c9a2642e4eb70af020c4a"
+      ]
+     },
+     "Stress_Source": {
+      "E": [
+       "E-eb651cfac59674ff433b12642c9ae236"
+      ],
+      "dC": [
+       "dC-2fd1bd5ae70c97f88e32f541c0d8c427"
+      ],
+      "rC": [
+       "rC-fd1b7180b9f30cf59fa74d5b02c14d48"
+      ]
+     }
+    },
+    "tier2": {
+     "Master_Collection": {
+      "E": [
+       "E-55aff903fd8c3bce56b5e94c889139b3"
+      ],
+      "dC": [
+       "dC-2fd1bd5ae70c97f88e32f541c0d8c427"
+      ],
+      "rC": [
+       "rC-c174ca7b288c9a2642e4eb70af020c4a"
+      ]
+     },
+     "Stress_Source": {
+      "E": [
+       "E-eb651cfac59674ff433b12642c9ae236"
+      ],
+      "dC": [
+       "dC-2fd1bd5ae70c97f88e32f541c0d8c427"
+      ],
+      "rC": [
+       "rC-fd1b7180b9f30cf59fa74d5b02c14d48"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "stress_species_amr": {
+      "columns": [
+       "sample_id:String",
+       "species:String",
+       "collection_date:Categorical",
+       "amr_class:String",
+       "value:Float64",
+       "Stress_Source_not_in_original_data:Boolean"
+      ],
+      "rows": 10000,
+      "sha256": "6ed30e9b40bda7f323b5f6c7825769de35306a332b9732f5137e11c6ae42bdcb"
+     }
+    },
+    "t1": {
+     "Master_Collection": {
+      "columns": [
+       "sample_id:String",
+       "species:String",
+       "collection_date:Categorical",
+       "amr_class:String",
+       "value:Float64",
+       "Stress_Source_not_in_original_data:Boolean"
+      ],
+      "rows": 10000,
+      "sha256": "6ed30e9b40bda7f323b5f6c7825769de35306a332b9732f5137e11c6ae42bdcb"
+     }
+    },
+    "t2": {
+     "Master_Collection": {
+      "columns": [
+       "sample_id:String",
+       "species:String",
+       "collection_date:Categorical",
+       "amr_class:String",
+       "value:Float64",
+       "Stress_Source_not_in_original_data:Boolean"
+      ],
+      "rows": 10000,
+      "sha256": "6ed30e9b40bda7f323b5f6c7825769de35306a332b9732f5137e11c6ae42bdcb"
+     }
+    }
+   },
+   "same_file": [],
+   "tables_with_a_file": [
+    "Stress_Source"
+   ]
+  }
+ }
+}

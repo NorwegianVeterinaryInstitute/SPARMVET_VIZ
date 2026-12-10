@@ -1,0 +1,47 @@
+id: point_faceted
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Point Faceted
+  description: >-
+    Shows individual measurements over time with one panel for each species.
+  submission_date: '2026-04-10'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/scatterplot.html
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 100 rows and 5 columns (id, date, growth_index, species, amr_class).
+    source: {type: local_tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      id: {type: String}
+      date: {type: Date}
+      growth_index: {type: Float64}
+      species: {type: String}
+      amr_class: {type: String}
+    tier1: {steps: []}
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      point_faceted:
+        ui_label: Point Faceted
+        description: >-
+          Drawn with geom_point; x is date, y is growth_index; one panel for each species.
+        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Intermediate,
+          show: trend, sample_size: individual points}
+        target_dataset: example
+        mapping: {x: date, y: growth_index}
+        layers:
+          - {name: geom_point, params: {}}
+          - {name: facet_wrap, params: {facets: species, ncol: 2}}
+          - name: labs
+            params: {x: Date, y: Growth index (arbitrary units)}

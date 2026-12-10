@@ -1,17 +1,117 @@
+# engine: python-polars (reads stored tables with Polars and names Polars dtypes)
 # app/modules/wrangle_studio.py
 
 # @deps
-# provides: class:WrangleStudio
+# provides: class:WrangleStudio, method:build_sidebar_ui (issue #42 — Blueprint's left sidebar, moved here from home_theater.py's sidebar_tools_ui(), mirrors GalleryViewer.build_sidebar_ui(); registered as the "blueprint_main" freestanding panel type), method:_render_action_form, method:_extract_upstream_cols, output:bp_yaml_escape_ui, output:bp_help_panel_ui, function:_resolve_action_doc, reactive.Value:inline_errors (ADR-079/ADR-094 PIPELINE-ERROR-WIRE-2 — blueprint_inline surface)
+# consumes: app/src/render/pipeline_error_renderers.py (render_blueprint_inline — ADR-094), libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
+# consumes: app/modules/orchestrator_helpers.py (blueprint_is_open — outputs that read HOME state compute only while BLUEPRINT is open)
+# consumes: libs/utils/src/utils/engines.py (plot_engine_slot — the plot preview dict), libs/utils/src/utils/errors.py (DataAnalysisRecipeError), method:DataWrangler.tier_steps (libs/transformer/src/transformer/data_wrangler.py — the steps of a join on a node click, D-0250)
+# provides: function:_enum_preview_legend (BP-ENUM-PREVIEW-1), constants:_LINETYPE_DASHARRAY/_POSITION_DESC
 # consumes: libs/transformer/src/transformer/actions/base.py (AVAILABLE_WRANGLING_ACTIONS)
-# consumed_by: app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/gallery_handlers.py, app/src/server.py
-# doc: .antigravity/knowledge/architecture_decisions.md#ADR-004, .antigravity/knowledge/architecture_decisions.md#ADR-011
+# consumes: libs/blueprint_arch/src/blueprint_arch/schema_registry.py (get_action_catalog, search_actions, get_actions_for_context; get_component_catalog, search_components, get_components_for_context — BP-COMPONENT-FORMS-1)
+# consumes: node discriminator: component key ({"component":...}) for plot layer nodes (BP-PLOT-LOAD-1/BP-COMPONENT-FORMS-1/BP-MAPPING-FORM-1); action key ({"action":...}) for wrangling nodes
+# consumes: __mapping__ node: dedicated aes form with bp_map_{key} inputs (BP-MAPPING-FORM-1); method:_extract_upstream_cols drives column picker choices
+# provides: reactive.Value:active_component_path (BP-PLOT-COMMIT-1 — loaded fragment file path, Save target); node marker _tier on action stubs (source-tier routing on commit, set from bp_action_context)
+# consumes: app/src/bootloader.py (method:get_palettes — via self._bootloader, optional)
+# consumes: reactive.Value:selected_lineage_rel (passed from server.py — BP-LINEAGE-NAV-1; handle_lineage_node_click writes to it instead of js_eval)
+# consumes: app/src/www/bp_expr_editor.js (BP-EXPR-EDITOR-1, loaded via ui.py head)
+# consumes: libs/blueprint_arch/src/blueprint_arch/join_designer.py (JOIN_HOW_OPTIONS — BP-JOINT-1 Joint Designer pane)
+# provides: reactive.Value:joint_request, reactive.Value:joint_edit_idx (BP-JOINT-1 — shared with blueprint_handlers Joint Designer wiring); nav_panel "joint_designer" in architect_internal_tabs
+# consumed_by: app/handlers/home_theater.py, app/handlers/blueprint_handlers.py, app/handlers/audit_stack.py, app/src/server.py
+# doc: .claude/knowledge/architecture_decisions.md#ADR-004, .claude/knowledge/architecture_decisions.md#ADR-075, .claude/knowledge/architecture_decisions.md#ADR-082
 # @end_deps
 
 from pathlib import Path
+from app.modules.orchestrator_helpers import blueprint_is_open
 from shiny import ui, reactive, render
+from app.src.render.pipeline_error_renderers import render_blueprint_inline
 import polars as pl
 import yaml
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
+from utils.action_names import JOIN
+from utils.engines import plot_engine_slot
+from blueprint_arch.join_designer import JOIN_HOW_OPTIONS
+
+
+# BP-ENUM-PREVIEW-1: SVG dash patterns for plotnine linetype enum options.
+_LINETYPE_DASHARRAY: dict[str, str] = {
+    "solid":    "none",
+    "dashed":   "8,4",
+    "dotted":   "2,4",
+    "dotdash":  "8,4,2,4",
+    "longdash": "16,4",
+    "twodash":  "8,4,2,4,8,4",
+    "blank":    "0,100",  # no line drawn
+}
+
+# Short descriptions for position-adjustment enum options.
+_POSITION_DESC: dict[str, str] = {
+    "identity":     "No adjustment",
+    "dodge":        "Side-by-side",
+    "dodge2":       "Side-by-side with gap",
+    "jitter":       "Random scatter",
+    "jitterdodge":  "Jitter within dodge",
+    "stack":        "Stack (cumulative)",
+    "fill":         "Proportional stack (100%)",
+}
+
+
+def _enum_preview_legend(options: list) -> list:
+    """Build static visual legend elements for preview-enabled enum widgets (BP-ENUM-PREVIEW-1).
+
+    Returns a list of ui elements to append below the select input, or [] when
+    the option set is not one of the recognised preview families.
+    """
+    str_opts = [str(o) for o in options]
+
+    if all(o in _LINETYPE_DASHARRAY for o in str_opts):
+        items = []
+        for opt in str_opts:
+            da = _LINETYPE_DASHARRAY[opt]
+            dash_attr = f'stroke-dasharray="{da}"' if da != "none" else ""
+            svg = (
+                f'<svg width="50" height="12" xmlns="http://www.w3.org/2000/svg">'
+                f'<line x1="2" y1="6" x2="48" y2="6" stroke="#555"'
+                f' stroke-width="2" {dash_attr}/>'
+                f'</svg>'
+            )
+            items.append(
+                ui.div(
+                    ui.HTML(svg),
+                    ui.span(opt, style="font-size:0.72rem; color:#555;"),
+                    class_="spv-enum-preview-row",
+                )
+            )
+        return [ui.div(*items, class_="spv-enum-preview")]
+
+    if all(o in _POSITION_DESC for o in str_opts):
+        items = []
+        for opt in str_opts:
+            items.append(
+                ui.div(
+                    ui.span(f"{opt}: ", style="font-size:0.72rem; font-weight:600; color:#345beb;"),
+                    ui.span(_POSITION_DESC[opt], style="font-size:0.72rem; color:#6c757d;"),
+                    class_="spv-enum-preview-row",
+                )
+            )
+        return [ui.div(*items, class_="spv-enum-preview")]
+
+    return []
+
+
+def _resolve_action_doc(wraps_entry: dict) -> str:
+    """Resolve __doc__ from a ui_schema 'wraps' entry via importlib (BP-HELP-1).
+
+    Air-gap safe — reads from the installed library at runtime with no network calls.
+    """
+    import importlib
+    try:
+        obj = importlib.import_module(wraps_entry["lib"])
+        for attr in wraps_entry.get("attr_path", []):
+            obj = getattr(obj, attr)
+        return (getattr(obj, "__doc__", "") or "").strip()
+    except Exception:
+        return ""
 
 
 class WrangleStudio:
@@ -24,13 +124,18 @@ class WrangleStudio:
         self.session_id = session_id
         # Reactive list of active nodes: [{"action": "rename", "params": {"columns": ["x"], "new_name": "y"}}]
         self.logic_stack = reactive.Value([])
-        # Temporary storage for node being annotated
-        self.pending_node = reactive.Value(None)
 
-        # Expanded Manifest Data (ADR-031 Expansion)
+        # Expanded Data Analysis Recipe Data (ADR-031 Expansion)
         self.active_raw_yaml = reactive.Value("")
         self.active_fields = reactive.Value({"input": [], "output": []})
         self.active_viz_spec = reactive.Value({})
+
+        # ADR-079/ADR-094: structured inline error display, "blueprint_inline" surface.
+        # Keyed by scope ("import" | "yaml_hatch") -> make_render_payload() dict | None.
+        # Set by blueprint_handlers.py catch points; read by this module's render functions
+        # so the detection and guidance a PipelineError already carries actually reach the
+        # screen, instead of only being printed to the server console (PIPELINE-ERROR-WIRE-2).
+        self.inline_errors = reactive.Value({})
 
         # [ADR-040] Lineage Contract Viewer state
         # Component metadata for the currently loaded file
@@ -48,11 +153,114 @@ class WrangleStudio:
         self.active_viz_id = reactive.Value(None)
         self.data_ready_signal = reactive.Value(0)
         self.active_tubemap_mermaid = reactive.Value("")
-        # Master manifest path — set on every component import so architect_active_plot
+        # Master data analysis recipe path — set on every component import so architect_active_plot
         # can load the full resolved config via ConfigManager (not just the fragment)
-        self.active_manifest_path = reactive.Value("")
+        self.active_data_analysis_recipe_path = reactive.Value("")
+        # BP-PLOT-COMMIT-1: absolute path of the loaded component FILE (the !include
+        # fragment), so Save writes back to that file — not the master data analysis recipe.
+        # Empty string when the component was loaded inline (no standalone file).
+        self.active_component_path = reactive.Value("")
         # Anchor parquet path set after materialization so surgical calc reacts to it
         self.active_anchor_path = reactive.Value("")
+
+        # BP-FORMS-1: Node editing state
+        self.selected_node_idx = reactive.Value(None)  # int index of node being edited
+        self.invalidated_from = reactive.Value(None)   # nodes >= this idx are schema-stale
+
+        # BP-JOINT-1: Joint Designer coordination (signals shared with blueprint_handlers).
+        # joint_request bumps when "Add Node" picks a join action -> open a blank Designer.
+        # joint_edit_idx is the logic_stack index being edited (None = create/append).
+        self.joint_request = reactive.Value(0)
+        self.joint_edit_idx = reactive.Value(None)
+
+    def build_sidebar_ui(self):
+        """Blueprint's left sidebar (issue #42): moved here from home_theater.py's
+        sidebar_tools_ui(), mirroring GalleryViewer.build_sidebar_ui(). Registered as
+        the "blueprint_main" freestanding panel type (sidebar_registry.py,
+        _build_left_sidebar in home_theater.py) — mechanical move, same markup, same
+        ui.output_ui() string references to the separately-defined outputs that carry
+        the actual reactive content (bp_draft_status_ui, bp_meta_form_ui, etc.), so no
+        closure dependency on input/session was lost in the move."""
+        return ui.div(
+            ui.accordion(
+                ui.accordion_panel(
+                    "🗂️ Master data analysis recipe",
+                    ui.input_select("stored_data_analysis_recipe_selector", None,
+                                    choices=["Scanning config/..."]),
+                    ui.input_action_button(
+                        "btn_bp_new_data_analysis_recipe", "+ New",
+                        class_="btn-outline-primary btn-sm w-100 mt-1",
+                    ),
+                    ui.tags.small(
+                        "Select a data analysis recipe. Click any node in the TubeMap to navigate.",
+                        class_="text-muted d-block mt-1"),
+                    ui.output_ui("bp_draft_status_ui"),
+                    ui.output_ui("bp_import_error_ui"),
+                    icon=ui.tags.i(class_="bi bi-diagram-3")
+                ),
+                ui.accordion_panel(
+                    "📝 Data analysis recipe Info",
+                    ui.output_ui("bp_meta_form_ui"),
+                    icon=ui.tags.i(class_="bi bi-info-square")
+                ),
+                ui.accordion_panel(
+                    "📋 Groups & Plots",
+                    ui.output_ui("bp_groups_inventory_ui"),
+                    icon=ui.tags.i(class_="bi bi-collection")
+                ),
+                ui.accordion_panel(
+                    # VOCAB NOTE (issue #53, 2026-11-10): renamed from "External Exchange" --
+                    # that name was generic enough that Eve looked here first for the
+                    # reproducibility bundle import, which correctly lives in HOME's
+                    # "Export / Import" panel instead (export_handlers.py system_tools_ui).
+                    # These two features are deliberately separate (BLUEPRINT = recipe-building
+                    # IDE; reproducibility import/export = scientist-facing HOME work, per
+                    # Eve's own framing) -- the fix was making the SEPARATION legible in the
+                    # UI, not merging them. If you add a third "exchange"-shaped feature
+                    # anywhere, give it a name specific enough not to repeat this.
+                    "📤 Recipe File Exchange",
+                    ui.tags.small(
+                        "The recipe YAML only — not a reproducibility bundle. To import/export "
+                        "a reproducibility bundle (data + recipe + hashes), use the Export panel "
+                        "in HOME instead.",
+                        class_="text-muted d-block mb-1",
+                    ),
+                    ui.input_file("data_analysis_recipe_uploader", "Select YAML...",
+                                  accept=[".yaml"], multiple=False),
+                    ui.input_action_button("btn_upload_replace", "📥 Upload (Replace)",
+                                           class_="btn-info btn-sm w-100 mb-1"),
+                    ui.input_action_button("btn_upload_append", "➕ Upload & Append",
+                                           class_="btn-outline-primary btn-sm w-100"),
+                    ui.hr(),
+                    ui.download_button("btn_download_data_analysis_recipe", "💾 Download/Export",
+                                       class_="btn-outline-primary w-100"),
+                    icon=ui.tags.i(class_="bi bi-cloud-arrow-up")
+                ),
+                ui.accordion_panel(
+                    "🔍 Validate",
+                    ui.output_ui("bp_validate_ui"),
+                    icon=ui.tags.i(class_="bi bi-check-circle")
+                ),
+                ui.accordion_panel(
+                    "🔤 YAML Escape Hatch",
+                    ui.output_ui("bp_yaml_escape_ui"),
+                    icon=ui.tags.i(class_="bi bi-code-slash")
+                ),
+                id="wrangle_sidebar_accordion"
+            ),
+            # Hidden controls — kept in DOM so Shiny bridge can programmatically
+            # update the selection and fire the import trigger via js_eval.
+            ui.div(
+                ui.input_select("dataset_pipeline_selector", None,
+                                choices=["Select a Master first"]),
+                ui.input_action_button("btn_import_data_analysis_recipe", "Import",
+                                       class_="btn-info btn-sm"),
+                ui.input_action_button("btn_save_internal", "Save",
+                                       class_="btn-success btn-sm"),
+                style="display:none;",
+                id="blueprint_hidden_controls"
+            ),
+        )
 
     def render_ui(self):
         actions = list(AVAILABLE_WRANGLING_ACTIONS.keys())
@@ -61,7 +269,7 @@ class WrangleStudio:
             ui.div(
                 ui.span("👣 Blueprint Architect Flight Deck", class_="banner-title"),
                 ui.span(
-                    "Pipeline overview — helps you build manifests.",
+                    "Pipeline overview — helps you build data analysis recipes.",
                     class_="banner-subtitle"
                 ),
                 class_="view-title-banner"
@@ -71,7 +279,7 @@ class WrangleStudio:
             ui.div(
                 ui.accordion(
                     ui.accordion_panel(
-                        "🗺️ Project Lineage (TubeMap)",
+                        "🗺️ Data analysis recipe lineage (TubeMap)",
                         ui.div(
                             # ── Toolbar ──────────────────────────────────────────
                             ui.div(
@@ -85,14 +293,14 @@ class WrangleStudio:
                                     class_="btn btn-sm btn-outline-secondary control-btn",
                                     title="Fit all"),
                                 ui.tags.span("● Source",
-                                    style="font-size:0.65rem;color:#fff;background:#0d6efd;border-radius:8px;padding:1px 6px;"),
+                                    style="font-size:0.65rem;color:#fff;background:#345beb;border-radius:8px;padding:1px 6px;"),
                                 ui.tags.span("● Wrangle",
                                     style="font-size:0.65rem;color:#212529;background:#ffc107;border-radius:8px;padding:1px 6px;"),
-                                ui.tags.span("◆ Assembly",
+                                ui.tags.span("◆ Join",
                                     style="font-size:0.65rem;color:#fff;background:#9c27b0;border-radius:8px;padding:1px 6px;"),
                                 ui.tags.span("■ Plot",
-                                    style="font-size:0.65rem;color:#fff;background:#198754;border-radius:8px;padding:1px 6px;"),
-                                ui.tags.span("● Ref",
+                                    style="font-size:0.65rem;color:#fff;background:#10a395;border-radius:8px;padding:1px 6px;"),
+                                ui.tags.span("● Add",
                                     style="font-size:0.65rem;color:#fff;background:#6c757d;border-radius:8px;padding:1px 6px;"),
                                 ui.tags.span("● Meta",
                                     style="font-size:0.65rem;color:#fff;background:#fd7e14;border-radius:8px;padding:1px 6px;"),
@@ -129,21 +337,38 @@ class WrangleStudio:
                     ui.layout_columns(
                         ui.card(
                             ui.card_header("Plan & Actions"),
-                            ui.input_select("action_selector",
-                                            "1. Select Action:", choices=actions),
-                            ui.panel_conditional(
-                                "input.action_selector == 'join' || input.action_selector == 'join_filter'",
-                                ui.input_select("secondary_dataset_selector", "2b. Secondary Dataset:", choices=[
-                                                "Select a source file..."]),
-                                ui.input_select("right_on_selector", "2c. Right Join Key:", choices=[
-                                                "Select a Dataset first"])
+                            ui.layout_columns(
+                                ui.input_text(
+                                    "bp_action_search", None,
+                                    placeholder="Search actions...",
+                                ),
+                                ui.input_select(
+                                    "bp_action_context", None,
+                                    choices={
+                                        "": "All contexts",
+                                        "t1": "T1 — Trunk",
+                                        "t2": "T2 — Branch",
+                                        "assembly": "Assembly",
+                                        "plot": "Plot — Layers",
+                                    }
+                                ),
+                                col_widths=[7, 5],
                             ),
-                            ui.input_select("column_selector", "2. Target Column / Key:", choices=[
-                                "Select a Dataset first"]),
-                            ui.input_text(
-                                "new_param_value", "3. Parameter (e.g. New Name):", placeholder="Optional..."),
+                            ui.input_select("action_selector",
+                                            "Select action:", choices=actions),
+                            ui.panel_conditional(
+                                "input.action_selector == 'polars_join'",
+                                ui.div(
+                                    "Joins are authored in the dedicated Joint "
+                                    "Designer tab. Click Add Node to open it.",
+                                    class_="ultra-small text-muted fst-italic",
+                                ),
+                            ),
                             ui.input_action_button(
-                                "btn_add_node", "➕ Add Transformation Node", class_="btn-primary"),
+                                "btn_add_node", "➕ Add Node", class_="btn-primary"),
+                            ui.p(
+                                "Click Add, then configure the step in the form on the right and press Apply.",
+                                class_="ultra-small text-muted mt-1 mb-0"),
                             ui.div(
                                 ui.h6("Action Help"),
                                 ui.output_text("action_help_text"),
@@ -195,14 +420,94 @@ class WrangleStudio:
                                 style="overflow-y: auto; max-height: 260px;"
                             ),
                         ),
+                        # BP-FIELD-GAP-1: Field Gap Analysis tool
+                        ui.card(
+                            ui.card_header("Field Gap Analysis"),
+                            ui.layout_columns(
+                                ui.input_text(
+                                    "bp_field_query", None,
+                                    placeholder="Enter field name (slug)...",
+                                ),
+                                ui.input_action_button(
+                                    "btn_field_gap", "Find",
+                                    class_="btn btn-primary btn-sm"
+                                ),
+                                col_widths=[9, 3],
+                            ),
+                            ui.output_ui("field_gap_ui"),
+                        ),
                     )
                 ),
                 ui.nav_panel(
                     "3. YAML (Raw Source)",
                     ui.card(
-                        ui.card_header("Manifest Source Inspector"),
+                        ui.card_header("Data analysis recipe Source Inspector"),
                         ui.output_ui("yaml_source_viewer_ui")
                     )
+                ),
+                # BP-JOINT-1 (ADR-082 Q5): dedicated Joint Designer pane — left + right
+                # ingredient schemas side-by-side with a live, real-data key-match preview.
+                # Replaces the old fabricated join modal.
+                ui.nav_panel(
+                    "4. Joint Designer",
+                    ui.div(
+                        ui.output_ui("joint_designer_status_ui"),
+                        ui.layout_columns(
+                            ui.input_select(
+                                "joint_left_ingredient",
+                                "Left (base) ingredient", choices={}),
+                            ui.input_select(
+                                "joint_right_ingredient",
+                                "Right ingredient", choices={}),
+                            col_widths=[6, 6],
+                        ),
+                        ui.layout_columns(
+                            ui.card(
+                                ui.card_header("Left (base) schema"),
+                                ui.div(
+                                    ui.output_ui("joint_left_schema_ui"),
+                                    style="overflow-y:auto;max-height:240px;"),
+                            ),
+                            ui.card(
+                                ui.card_header("Right schema"),
+                                ui.div(
+                                    ui.output_ui("joint_right_schema_ui"),
+                                    style="overflow-y:auto;max-height:240px;"),
+                            ),
+                            col_widths=[6, 6],
+                        ),
+                        # Key pickers re-mount when either ingredient changes (Rule R4):
+                        # they read only the ingredient selects, never the key values.
+                        ui.output_ui("joint_key_pickers_ui"),
+                        ui.layout_columns(
+                            ui.input_select(
+                                "joint_how", "Join strategy",
+                                choices=JOIN_HOW_OPTIONS, selected="inner"),
+                            ui.tooltip(
+                                ui.input_text_area(
+                                    "joint_comment",
+                                    "Intent / justification (required)",
+                                    placeholder=("Why merge these datasets? "
+                                                 "Document intent, not mechanics."),
+                                    rows=2, width="100%"),
+                                "Write your intent — why merge these datasets, not how the join works.",
+                                placement="top",
+                            ),
+                            col_widths=[4, 8],
+                        ),
+                        ui.div(
+                            ui.input_action_button(
+                                "btn_joint_preview", "🔍 Preview key match",
+                                class_="btn-primary"),
+                            ui.input_action_button(
+                                "btn_joint_apply", "✓ Apply join step",
+                                class_="btn-primary ms-2"),
+                            class_="my-2",
+                        ),
+                        ui.output_ui("joint_preview_ui"),
+                        class_="p-1",
+                    ),
+                    value="joint_designer",
                 ),
                 id="architect_internal_tabs",
             ),
@@ -239,10 +544,13 @@ class WrangleStudio:
         )
 
     def define_server(self, input, output, session, available_cols, get_base_data,
-                      viz_factory, get_schema_registry=None, get_includes_map=None):
+                      viz_factory, get_schema_registry=None, get_includes_map=None,
+                      bootloader=None, selected_lineage_rel=None):
+        # Store bootloader so instance methods (e.g. _render_action_form) can access it
+        self._bootloader = bootloader
+
         # [ADR-039] Surgical Context State
         self.active_viz_id = reactive.Value(None)
-        _plot_error = reactive.Value("")  # stores last render error message
 
         @reactive.Effect
         @reactive.event(input.blueprint_node_clicked)
@@ -263,20 +571,22 @@ class WrangleStudio:
             # --- Logic Discovery ---
             found_logic = []
 
-            # 1. Check Assemblies (Tier 2 Junctions)
-            assemblies = full_cfg.get("assembly_manifests", {})
-            if node_id in assemblies:
-                recipe = assemblies[node_id].get("recipe", [])
+            # 1. Check joins: the steps of their tier 1 (D-0250)
+            join_defs = full_cfg.get("joins", {})
+            if node_id in join_defs:
                 from transformer.data_wrangler import DataWrangler
-                found_logic = DataWrangler._resolve_tier(recipe, "tier1")
+                from utils.errors import DataAnalysisRecipeError
                 self.active_viz_id.set(None)  # Not a plot
-
-            # 2. Check Plots (Terminals)
-            elif node_id in full_cfg.get("plots", {}):
-                found_logic = []  # Logic is in the parent assembly
-                self.active_viz_id.set(node_id)
-                # Find parent assembly and load its logic too?
-                # For now, we just focus on the plot aesthetics
+                try:
+                    found_logic = DataWrangler.tier_steps(join_defs[node_id], "tier1")
+                except DataAnalysisRecipeError as exc:
+                    # a join in an old shape is not read (no shim): tell the user and show no steps, instead of an effect that
+                    # raises and leaves the screen as it was
+                    ui.notification_show(
+                        f"The steps of the join '{node_id}' cannot be shown: {exc.message} {exc.tip}",
+                        type="error", duration=12)
+                    self.logic_stack.set([])
+                    return
 
             # Update the surgical stack
             ui_nodes = []
@@ -284,13 +594,15 @@ class WrangleStudio:
                 ui_nodes.append({
                     "action": node.get("action", "unknown"),
                     "params": {k: v for k, v in node.items() if k != "action"},
-                    "comment": node.get("label", "Inherited from Manifest")
+                    "comment": node.get("label", "Inherited from Data analysis recipe")
                 })
 
             self.logic_stack.set(ui_nodes)
 
         @reactive.Calc
         def processed_data():
+            if not blueprint_is_open(input):
+                return None
             lf = get_base_data()
             if lf is None:
                 return None
@@ -305,9 +617,9 @@ class WrangleStudio:
             when real data is available.
 
             Logic application rules:
-            - wrangling / plot_wrangling: apply logic_stack (transform raw ingredient)
-            - assembly / output_fields / input_fields / plot_spec: serve parquet as-is
-              (parquet IS the final product — re-applying recipe would double-transform)
+            - wrangling: apply logic_stack (transform raw ingredient)
+            - join / input_fields / plot_spec: serve parquet as-is
+              (parquet IS the final product — re-applying step list would double-transform)
             """
             anchor_path_str = self.active_anchor_path.get()
             if not anchor_path_str:
@@ -319,7 +631,7 @@ class WrangleStudio:
                 lf = pl.scan_parquet(anchor_p)
                 # Only apply in-memory logic for roles that represent a wrangling step
                 role = self.active_component_info.get().get("role", "")
-                if role in ("wrangling", "plot_wrangling"):
+                if role == "wrangling":
                     lf = self.apply_logic(lf)
                 return lf.collect()
             except Exception as e:
@@ -329,7 +641,7 @@ class WrangleStudio:
         @output
         @render.ui
         def architect_plot_error_ui():
-            err = _plot_error.get()
+            _fig, err = _plot_outcome()
             if not err:
                 return ui.div()
             return ui.div(
@@ -338,42 +650,77 @@ class WrangleStudio:
                 class_="alert alert-warning py-1 px-2 mb-1 small text-start"
             )
 
-        @output
-        @render.plot
-        def architect_active_plot():
+        @reactive.Calc
+        def _plot_outcome():
+            """(figure, error text) of the active plot node.
+
+            ADR-045 / R1: the error text is computed here, in a Calc, so that the plot render and the
+            error banner only read it. A @render.* must never write a reactive value.
+            """
+            if not blueprint_is_open(input):
+                return None, ""
             viz_id = self.active_viz_id.get()
-            manifest_path = self.active_manifest_path.get()
-            if not viz_id or not manifest_path:
-                _plot_error.set("")
-                return None
+            data_analysis_recipe_path = self.active_data_analysis_recipe_path.get()
+            if not viz_id or not data_analysis_recipe_path:
+                return None, ""
 
             # Prioritize surgical data (materialized anchor for this component)
             df = processed_data_surgical()
             if df is None or df.height == 0:
-                df = processed_data()  # Fallback to base project anchor
+                df = processed_data()  # Fallback to base anchor
 
             if df is None or df.height == 0:
-                _plot_error.set(f"No data loaded for '{viz_id}' — select a plot node to materialise its dataset.")
-                return None
+                return None, f"No data loaded for '{viz_id}' — select a plot node to materialise its dataset."
 
             try:
-                from utils.config_loader import ConfigManager as _CM
-                if not Path(manifest_path).exists():
-                    _plot_error.set(f"Manifest not found: {manifest_path}")
-                    return None
-                full_cfg = _CM(manifest_path).raw_config
-                if viz_id not in full_cfg.get("plots", {}):
-                    available = list(full_cfg.get("plots", {}).keys())
-                    _plot_error.set(f"Plot ID '{viz_id}' not found in manifest. Available: {', '.join(available[:5])}")
-                    return None
-                _plot_error.set("")
-                plt = viz_factory.render(df.lazy(), full_cfg, viz_id)
-                return plt
+                from app.modules.data_analysis_recipe_validator import load_config_or_problems
+                if not Path(data_analysis_recipe_path).exists():
+                    return None, f"Data analysis recipe not found: {data_analysis_recipe_path}"
+                # GATE-GAP-1: a recipe broken on disk after its data was loaded must not end the session (SystemExit)
+                loaded_cfg, load_problems = load_config_or_problems(data_analysis_recipe_path)
+                if loaded_cfg is None:
+                    return None, f"Data analysis recipe cannot be loaded: {'; '.join(load_problems[:3])}"
+                full_cfg = loaded_cfg.raw_config
+
+                # Resolve the plot from `analysis_groups:` (ADR-043): the entry is the plot itself (D-0237).
+                render_data_analysis_recipe = None
+                for grp_spec in full_cfg.get("analysis_groups", {}).values():
+                    if not isinstance(grp_spec, dict):
+                        continue
+                    plot_entry = grp_spec.get("plots", {}).get(viz_id)
+                    if plot_entry is not None:
+                        render_data_analysis_recipe = {
+                            "plots": {viz_id: plot_entry},
+                            "plot_defaults": full_cfg.get("plot_defaults", {}),
+                            # the recipe's default engine; the dispatcher reads the plot's own and refuses one the app has no library for (D-0237, D-0239)
+                            **plot_engine_slot(full_cfg),
+                        }
+                        break
+
+                if render_data_analysis_recipe is None:
+                    available = []
+                    for grp in full_cfg.get("analysis_groups", {}).values():
+                        if isinstance(grp, dict):
+                            available.extend(grp.get("plots", {}).keys())
+                    return None, (
+                        f"Plot ID '{viz_id}' not found in data analysis recipe. "
+                        f"Available: {', '.join(available[:5])}"
+                    )
+
+                # VIZ-STANDARD-1 V7: plotnine draws after this returns; a draw error is shown in the plot's place.
+                from viz_factory.viz_factory import show_draw_errors
+                plt = show_draw_errors(viz_factory.render(df.lazy(), render_data_analysis_recipe, viz_id))
+                return plt, ""
             except Exception as e:
                 msg = str(e)
                 print(f"[Plot Preview] Render failed for '{viz_id}': {msg}")
-                _plot_error.set(f"Render error: {msg}")
-                return None
+                return None, f"Render error: {msg}"
+
+        @output
+        @render.plot
+        def architect_active_plot():
+            """Read-only: the figure computed by _plot_outcome (ADR-045 R1)."""
+            return _plot_outcome()[0]
 
         @output
         @render.ui
@@ -407,32 +754,14 @@ class WrangleStudio:
         @output
         @render.table
         def architect_active_table():
+            if not blueprint_is_open(input):
+                return None
             df = processed_data_surgical()
             if df is None:
                 df = processed_data()
             if df is None:
                 return None
             return df.head(10)
-
-        # Sync column selector with the active dataset
-        @reactive.Effect
-        def update_column_list():
-            cols = available_cols()
-            if cols:
-                ui.update_select("column_selector", choices=cols)
-                ui.update_select("right_on_selector", choices=cols)
-            else:
-                ui.update_select("column_selector", choices=[
-                                 "No Columns Detected"])
-                ui.update_select("right_on_selector", choices=[
-                                 "No Columns Detected"])
-
-        @reactive.Effect
-        def update_secondary_datasets():
-            # In a real app, this would scan the raw_data_dir
-            # For this MVP, we simulate discovery
-            datasets = ["raw_pipeline_output.tsv", "ResFinder_metadata.tsv"]
-            ui.update_select("secondary_dataset_selector", choices=datasets)
 
         @output
         @render.text
@@ -446,74 +775,498 @@ class WrangleStudio:
         @reactive.Effect
         @reactive.event(input.btn_add_node)
         def add_node():
-            action = input.action_selector()
-            target_col = input.column_selector()
-            extra_val = input.new_param_value()
-
-            if action in ["join", "join_filter"]:
-                # Trigger Join Preview Modal (ADR-012)
-                self.show_join_modal(input, session, available_cols)
+            # BP-FORMS-UNIFY-1: adding a node uses the SAME ui_schema form as editing.
+            # Create a stub node (default/empty params), append it, and select it so the
+            # rich form (bp_action_form_ui, right sidebar) opens for configuration. The
+            # user fills the form and presses Apply (btn_bp_apply_node) to commit params.
+            selected = input.action_selector()
+            if not selected or selected == "(no matches)":
                 return
 
-            # Stage the node and show Annotation Modal
-            self.pending_node.set({
-                "action": action,
-                "target_col": target_col,
-                "extra_val": extra_val
-            })
-            self.show_annotation_modal(action, target_col, extra_val)
-
-        @reactive.Effect
-        @reactive.event(input.btn_confirm_node)
-        def handle_confirm_node():
-            comment = input.node_comment_modal()
-            if not comment:
-                ui.notification_show("⚠️ Comment is mandatory.", type="error")
-                return
-
-            node_data = self.pending_node.get()
-            if node_data:
-                self._finalize_add_node(
-                    node_data["action"],
-                    node_data["target_col"],
-                    node_data["extra_val"],
-                    comment
-                )
-                ui.modal_remove()
-                self.pending_node.set(None)
-
-        @reactive.Effect
-        @reactive.event(input.confirm_join)
-        def handle_confirm_join():
-            comment = input.node_comment_join()
-            if not comment:
+            if selected == JOIN:
+                # BP-JOINT-1: joins are authored in the dedicated Joint Designer pane.
+                # Open a blank Designer (create mode) and switch to its tab.
+                self.joint_edit_idx.set(None)
+                self.joint_request.set(self.joint_request.get() + 1)
+                ui.update_navs("architect_internal_tabs", selected="joint_designer")
                 ui.notification_show(
-                    "⚠️ Justification is mandatory for Joins.", type="error")
+                    "Configure the join in the Joint Designer tab, then Apply.",
+                    type="message",
+                )
                 return
 
-            ui.modal_remove()
-            action = input.action_selector()
-            target_col = input.column_selector()
-            secondary = input.secondary_dataset_selector()
-            right_on = input.right_on_selector()
+            # BP-COMPONENT-FORMS-1: decide node kind by catalog membership.
+            # Component (plot layer) names never collide with action names.
+            try:
+                from blueprint_arch.schema_registry import get_component_catalog
+                is_component = selected in get_component_catalog()
+            except Exception:
+                is_component = False
+
+            if is_component:
+                stub = {"component": selected, "params": {}, "comment": ""}
+            else:
+                # BP-PLOT-COMMIT-1: new action nodes inherit their tier from the picker
+                # context selector (T1 -> tier1, T2 -> tier2; assembly/default -> tier1).
+                try:
+                    ctx = (input.bp_action_context() or "").strip()
+                except Exception:
+                    ctx = "t1"
+                tier = "tier2" if ctx == "t2" else "tier1"
+                stub = {"action": selected, "params": {}, "comment": "", "_tier": tier}
 
             curr = self.logic_stack.get().copy()
-            params = {
-                "left_on": target_col,
-                "right_on": right_on,
-                "right_ingredient": secondary
-            }
-            curr.append(
-                {"action": action, "params": params, "comment": comment})
+            curr.append(stub)
             self.logic_stack.set(curr)
+            self.selected_node_idx.set(len(curr) - 1)
+            self.invalidated_from.set(None)
             ui.notification_show(
-                f"Join Node added: {secondary}", type="message")
+                f"Added '{selected}' — configure it in the form on the right, then Apply.",
+                type="message",
+            )
 
         @reactive.Effect
         @reactive.event(input.btn_clear_stack)
         def clear_stack():
             self.logic_stack.set([])
+            self.selected_node_idx.set(None)
+            self.invalidated_from.set(None)
             ui.notification_show("Logic stack cleared.", type="warning")
+
+        # BP-FORMS-1: Track node click → set selected_node_idx
+        @reactive.Effect
+        @reactive.event(input.bp_node_click)
+        def _track_bp_node_click():
+            val = input.bp_node_click()
+            if val is not None:
+                self.selected_node_idx.set(int(val))
+
+        # BP-ACTION-PARITY-1: Reactive action picker — filter by search + context.
+        # Updates action_selector choices using schema_registry when available, falling
+        # back to AVAILABLE_WRANGLING_ACTIONS for actions without ui_schema.
+        @reactive.Effect
+        def _update_action_picker():
+            query = (input.bp_action_search() or "").strip().lower()
+            ctx = (input.bp_action_context() or "").strip()
+
+            # BP-COMPONENT-FORMS-1: plot context lists viz_factory layer components,
+            # grouped by category. Names never collide with action names.
+            if ctx == "plot":
+                try:
+                    from blueprint_arch.schema_registry import (
+                        get_components_for_context, search_components,
+                    )
+                    comp_catalog = get_components_for_context("plot")
+                except Exception:
+                    comp_catalog = {}
+
+                in_scope = set(comp_catalog.keys())
+                if query and comp_catalog:
+                    in_scope = in_scope & set(search_components(query).keys())
+                elif query:
+                    in_scope = {k for k in in_scope if query in k}
+
+                grouped: dict = {}
+                for k in sorted(in_scope):
+                    schema = comp_catalog[k]
+                    cat_label = schema.get("category", "other").capitalize()
+                    grouped.setdefault(cat_label, {})[k] = schema.get("label", k)
+
+                if grouped:
+                    choices = grouped if len(grouped) > 1 else next(iter(grouped.values()))
+                else:
+                    choices = {"(no matches)": "(no matches)"}
+                ui.update_select("action_selector", choices=choices)
+                return
+
+            try:
+                from blueprint_arch.schema_registry import get_action_catalog, search_actions, get_actions_for_context
+                catalog = get_action_catalog()
+            except Exception:
+                catalog = {}
+
+            if ctx and catalog:
+                in_scope = set(get_actions_for_context(ctx).keys())
+            else:
+                in_scope = set(AVAILABLE_WRANGLING_ACTIONS.keys()) | set(catalog.keys())
+
+            if query and catalog:
+                matched = set(search_actions(query).keys())
+                in_scope = in_scope & matched
+            elif query:
+                # Fallback substring match when catalog is empty
+                in_scope = {k for k in in_scope if query in k}
+
+            with_schema = {
+                k: catalog[k].get("label", k)
+                for k in sorted(in_scope)
+                if k in catalog
+            }
+            without_schema = {
+                k: k
+                for k in sorted(in_scope)
+                if k not in catalog and k in AVAILABLE_WRANGLING_ACTIONS
+            }
+
+            if with_schema and without_schema:
+                choices = {
+                    "Rich form (all params editable)": with_schema,
+                    "YAML fallback (edit via escape hatch)": without_schema,
+                }
+            elif with_schema:
+                choices = with_schema
+            elif without_schema:
+                choices = without_schema
+            else:
+                choices = {"(no matches)": "(no matches)"}
+
+            ui.update_select("action_selector", choices=choices)
+
+        @output
+        @render.ui
+        def bp_action_form_ui():
+            """Edit form for the selected logic-stack node (BP-FORMS-1)."""
+            idx = self.selected_node_idx.get()
+            nodes = self.logic_stack.get()
+
+            if idx is None or not nodes or idx >= len(nodes):
+                return ui.div(
+                    ui.p(
+                        "Click a step in the logic stack to edit its parameters.",
+                        class_="text-muted small fst-italic p-2"
+                    ),
+                )
+
+            node = nodes[idx]
+            current_params = node.get("params", {})
+            current_comment = node.get("comment", "")
+
+            # BP-COMPONENT-FORMS-1: component nodes (plot layers) get the same ui_schema
+            # form as actions, sourced from the component catalog. The __mapping__ node
+            # gets a dedicated aes column-picker form (BP-MAPPING-FORM-1).
+            component_name = node.get("component")
+            if component_name is not None:
+                if component_name == "__mapping__":
+                    # BP-MAPPING-FORM-1: editable aes mapping form.
+                    # Each standard aesthetic key gets its own column selector (optional).
+                    # Input IDs are bp_map_{key} — distinct from bp_form_* to avoid collisions.
+                    _AES_KEYS = [
+                        ("x", "X axis"),
+                        ("y", "Y axis"),
+                        ("fill", "Fill"),
+                        ("color", "Color"),
+                        ("size", "Size"),
+                        ("alpha", "Alpha"),
+                        ("shape", "Shape"),
+                        ("facet_by", "Facet by"),
+                    ]
+                    upstream_cols = self._extract_upstream_cols()
+                    col_choices = {"": "(not set)", **{k: k for k in upstream_cols}}
+
+                    aes_widgets = []
+                    for aes_key, aes_label in _AES_KEYS:
+                        current_val = current_params.get(aes_key, "")
+                        aes_widgets.append(
+                            ui.input_select(
+                                f"bp_map_{aes_key}",
+                                aes_label,
+                                choices=col_choices,
+                                selected=current_val if current_val in upstream_cols else "",
+                            )
+                        )
+
+                    return ui.div(
+                        ui.div(
+                            ui.span(f"Layer {idx + 1}: ", class_="text-muted small"),
+                            ui.span("Aesthetic Mapping", class_="fw-bold small"),
+                            ui.span(
+                                "aes", class_="badge ms-2",
+                                style="background:#10a395;color:#fff;font-size:0.65rem;"
+                            ),
+                            class_="mb-2"
+                        ),
+                        ui.tooltip(
+                            ui.input_text(
+                                "bp_form_comment", "Comment",
+                                value=current_comment,
+                                placeholder="Why this mapping?"
+                            ),
+                            "Write your intent — why these aesthetics, not what the columns are.",
+                            placement="top",
+                        ),
+                        *aes_widgets,
+                        ui.div(
+                            ui.input_action_button(
+                                "btn_bp_apply_node", "Apply",
+                                class_="btn btn-primary btn-sm w-100"
+                            ),
+                            class_="mt-3"
+                        ),
+                        class_="bp-form-container p-2"
+                    )
+
+                try:
+                    from blueprint_arch.schema_registry import get_component_catalog
+                    comp_schema = get_component_catalog().get(component_name, {})
+                except Exception:
+                    comp_schema = {}
+
+                upstream_cols = self._extract_upstream_cols()
+                if comp_schema:
+                    form_widgets = self._render_action_form(
+                        component_name, comp_schema, current_params, upstream_cols
+                    )
+                    header_label = comp_schema.get("label", component_name)
+                else:
+                    form_widgets = [
+                        ui.p(
+                            f"No form schema registered for '{component_name}'. "
+                            "Edit params via the YAML escape hatch.",
+                            class_="text-muted small"
+                        )
+                    ]
+                    header_label = component_name
+
+                return ui.div(
+                    ui.div(
+                        ui.span(f"Layer {idx + 1}: ", class_="text-muted small"),
+                        ui.span(header_label, class_="fw-bold small"),
+                        ui.span(
+                            "geom", class_="badge ms-2",
+                            style="background:#345beb;color:#fff;font-size:0.65rem;"
+                        ),
+                        class_="mb-2"
+                    ),
+                    ui.tooltip(
+                        ui.input_text(
+                            "bp_form_comment", "Comment",
+                            value=current_comment,
+                            placeholder="Why this layer?"
+                        ),
+                        "Write your intent — why this layer, not what it renders.",
+                        placement="top",
+                    ),
+                    *form_widgets,
+                    ui.div(
+                        ui.input_action_button(
+                            "btn_bp_apply_node", "Apply",
+                            class_="btn btn-primary btn-sm w-100"
+                        ),
+                        class_="mt-3"
+                    ),
+                    class_="bp-form-container p-2"
+                )
+
+            action_name = node.get("action", "")
+
+            try:
+                from blueprint_arch.schema_registry import get_action_catalog
+                catalog = get_action_catalog()
+                ui_schema = catalog.get(action_name, {})
+            except Exception:
+                ui_schema = {}
+
+            upstream_cols = self._extract_upstream_cols()
+
+            inv_from = self.invalidated_from.get()
+            is_stale = (inv_from is not None and idx >= inv_from)
+            stale_banner = (
+                ui.div(
+                    "Schema may be stale — re-Apply to propagate changes.",
+                    class_="bp-form-stale-banner"
+                ) if is_stale else ui.span("")
+            )
+
+            if ui_schema:
+                form_widgets = self._render_action_form(
+                    action_name, ui_schema, current_params, upstream_cols
+                )
+                header_label = ui_schema.get("label", action_name)
+            else:
+                form_widgets = [
+                    ui.p(
+                        f"No form schema registered for '{action_name}'. "
+                        "Edit params via the YAML escape hatch.",
+                        class_="text-muted small"
+                    )
+                ]
+                header_label = action_name
+
+            return ui.div(
+                stale_banner,
+                ui.div(
+                    ui.span(f"Step {idx + 1}: ", class_="text-muted small"),
+                    ui.span(header_label, class_="fw-bold small"),
+                    class_="mb-2"
+                ),
+                ui.tooltip(
+                    ui.input_text(
+                        "bp_form_comment", "Comment",
+                        value=current_comment,
+                        placeholder="Why this transformation?"
+                    ),
+                    "Write your intent — why this transformation, not what it does.",
+                    placement="top",
+                ),
+                *form_widgets,
+                ui.div(
+                    ui.input_action_button(
+                        "btn_bp_apply_node", "Apply",
+                        class_="btn btn-primary btn-sm w-100"
+                    ),
+                    class_="mt-3"
+                ),
+                class_="bp-form-container p-2"
+            )
+
+        @output
+        @render.ui
+        def bp_help_panel_ui():
+            """Help panel for the selected action (BP-HELP-1).
+
+            Resolves documentation from:
+            1. ui_schema 'wraps' entries — importlib __doc__ resolution
+            2. Composite actions — one collapsible section per wrapped component
+            3. Action function's own __doc__ as fallback
+            Optional doc_url button, disabled when allow_external_links is false.
+            """
+            idx = self.selected_node_idx.get()
+            nodes = self.logic_stack.get()
+
+            if idx is None or not nodes or idx >= len(nodes):
+                return ui.div()
+
+            node = nodes[idx]
+            action_name = node.get("action", "")
+
+            try:
+                from blueprint_arch.schema_registry import get_action_catalog
+                catalog = get_action_catalog()
+                ui_schema = catalog.get(action_name, {})
+            except Exception:
+                ui_schema = {}
+
+            # Resolve allow_external_links from deployment
+            allow_external = True
+            if bootloader is not None:
+                try:
+                    allow_external = bootloader.deployment_config.get("allow_external_links", True)
+                except Exception:
+                    pass
+
+            doc_url = ui_schema.get("doc_url", "")
+            wraps = ui_schema.get("wraps", [])
+            label = ui_schema.get("label", action_name)
+            description = ui_schema.get("description", "")
+            yaml_example = ui_schema.get("yaml_example", "")
+
+            parts = []
+
+            # Description line from ui_schema
+            if description:
+                parts.append(ui.p(description, class_="bp-help-description"))
+
+            # YAML example code block (copy-paste snippet for data analysis recipe authors)
+            if yaml_example:
+                parts.append(
+                    ui.tags.pre(yaml_example, class_="bp-help-docstring bp-help-yaml-example")
+                )
+
+            if wraps:
+                # Resolve __doc__ for each wrapped symbol
+                is_composite = len(wraps) > 1
+                if is_composite:
+                    parts.append(
+                        ui.p(
+                            "This action combines: "
+                            + ", ".join(
+                                f"{w.get('attr_path', ['?'])[-1]}"
+                                for w in wraps
+                            ) + ". See component documentation:",
+                            class_="bp-help-composite-intro"
+                        )
+                    )
+
+                doc_panels = []
+                panel_ids = []
+                for i, wraps_entry in enumerate(wraps):
+                    resolved_doc = _resolve_action_doc(wraps_entry)
+                    panel_label = ".".join(wraps_entry.get("attr_path", ["?"]))
+                    panel_id = f"bp_help_wrap_{abs(hash(action_name + str(i))) % 99999999}"
+                    panel_ids.append(panel_id)
+                    doc_panels.append(
+                        ui.accordion_panel(
+                            panel_label,
+                            ui.tags.pre(
+                                resolved_doc or "(No docstring available.)",
+                                class_="bp-help-docstring"
+                            ),
+                            value=panel_id
+                        )
+                    )
+
+                if doc_panels:
+                    # Single wrap: open it. Composite: open none (user expands as needed).
+                    open_val = panel_ids[0] if not is_composite else None
+                    parts.append(
+                        ui.accordion(
+                            *doc_panels,
+                            id=f"bp_help_acc_{abs(hash(action_name)) % 99999999}",
+                            multiple=True,
+                            open=open_val,
+                        )
+                    )
+
+            else:
+                # Fallback: resolve doc from the registered action function itself
+                action_fn = AVAILABLE_WRANGLING_ACTIONS.get(action_name)
+                fallback_doc = ""
+                if action_fn is not None:
+                    fallback_doc = (getattr(action_fn, "__doc__", "") or "").strip()
+                if fallback_doc:
+                    parts.append(
+                        ui.tags.pre(
+                            fallback_doc,
+                            class_="bp-help-docstring"
+                        )
+                    )
+                else:
+                    parts.append(
+                        ui.p("No documentation available for this action.",
+                             class_="text-muted small fst-italic")
+                    )
+
+            # External URL button (disabled in isolated deployments)
+            if doc_url:
+                btn_disabled = not allow_external
+                parts.append(
+                    ui.div(
+                        ui.tags.a(
+                            "Open docs",
+                            href=doc_url if allow_external else "#",
+                            target="_blank",
+                            rel="noopener noreferrer",
+                            class_=(
+                                "btn btn-sm w-100 bp-help-ext-btn"
+                                + (" disabled" if btn_disabled else "")
+                            ),
+                            **({"aria_disabled": "true"} if btn_disabled else {}),
+                        ),
+                        class_="mt-2"
+                    )
+                )
+
+            if not parts:
+                return ui.div()
+
+            return ui.div(
+                ui.div(
+                    ui.span(f"Help: {label}", class_="bp-help-header"),
+                    class_="mb-2"
+                ),
+                *parts,
+                class_="bp-help-container p-2"
+            )
 
         @output
         @render.ui
@@ -522,7 +1275,7 @@ class WrangleStudio:
             if not cy_json:
                 return ui.div(
                     ui.p("No Blueprint Lineage Loaded.", class_="text-muted fst-italic"),
-                    ui.p("Select a project to view its TubeMap.", class_="small text-muted"),
+                    ui.p("Select a data analysis recipe to view its TubeMap.", class_="small text-muted"),
                     class_="d-flex flex-column align-items-center justify-content-center h-100"
                 )
 
@@ -554,13 +1307,20 @@ class WrangleStudio:
 
         # ── [ADR-040] Lineage Contract Viewer render functions ────────────────
 
-        _TYPE_BADGE = {
-            "categorical": ("bg-primary", "CAT"),
-            "numeric":     ("bg-success", "NUM"),
-            "string":      ("bg-secondary", "STR"),
-            "boolean":     ("bg-warning text-dark", "BOOL"),
-            "date":        ("bg-info text-dark", "DATE"),
-        }
+        def _type_badge(ftype):
+            """The badge of a Polars dtype name (recipe format 1: `Int64`, `Float64`, `String`, `Categorical`, `Date`, ...)."""
+            name = ftype.lower()
+            if name.startswith(("int", "uint", "float", "decimal")):
+                return ("bg-success", "NUM")
+            if name in ("categorical", "enum"):
+                return ("bg-primary", "CAT")
+            if name == "string":
+                return ("bg-secondary", "STR")
+            if name == "boolean":
+                return ("bg-warning text-dark", "BOOL")
+            if name in ("date", "datetime", "time", "duration"):
+                return ("bg-info text-dark", "DATE")
+            return ("bg-light text-dark border", ftype.upper() or "?")
 
         def _field_card(slug, meta):
             """Render one field as a compact info card showing all metadata."""
@@ -568,15 +1328,15 @@ class WrangleStudio:
                 meta = {"type": str(meta) if meta else "?"}
 
             ftype = meta.get("type", meta.get("dtype", "")).lower()
-            badge_cls, badge_text = _TYPE_BADGE.get(ftype, ("bg-light text-dark border", ftype.upper() or "?"))
-            label       = meta.get("label", "")
+            badge_cls, badge_text = _type_badge(ftype)
+            label       = meta.get("ui_label", "")
             orig        = meta.get("original_name", "")
-            is_pk       = meta.get("is_primary_key", False)
+            is_pk       = meta.get("is_entity_id", False)
             description = meta.get("description", "")
 
             # Header row: slug + type badge + PK marker
             header_parts = [
-                ui.tags.code(slug, style="font-size:0.8rem;color:#0d6efd;"),
+                ui.tags.code(slug, style="font-size:0.8rem;color:#345beb;"),
             ]
             if is_pk:
                 header_parts.append(
@@ -618,7 +1378,7 @@ class WrangleStudio:
                 ui.tags.div(*detail_parts, style="margin-top:2px;padding-left:4px;"
                             ) if detail_parts else ui.tags.span(),
                 style=(
-                    "border-left:3px solid #0d6efd;padding:4px 8px;margin-bottom:4px;"
+                    "border-left:3px solid #345beb;padding:4px 8px;margin-bottom:4px;"
                     "background:#f8f9fa;border-radius:0 4px 4px 0;"
                 )
             )
@@ -658,12 +1418,10 @@ class WrangleStudio:
 
             legacy_warning = ui.div()
             if is_legacy:
+                # The old "Fix Format" button rewrote fields into the old type names. Format 0 recipes are converted
+                # by the migration tool (`assets/scripts/migrate_recipe_format.py`), not in the form.
                 legacy_warning = ui.div(
-                    ui.span("⚠️ Legacy format. ", class_="me-2"),
-                    ui.input_action_button(
-                        "btn_normalize_fields", "⚙️ Fix Format",
-                        class_="btn btn-sm btn-warning py-0 px-2"
-                    ),
+                    ui.span("Legacy format: convert the recipe with assets/scripts/migrate_recipe_format.py.", class_="me-2"),
                     class_="alert alert-warning small py-1 px-2 mb-2 d-flex align-items-center"
                 )
 
@@ -676,10 +1434,6 @@ class WrangleStudio:
                 legacy_warning,
                 *cards,
             )
-
-        # Keep _fields_table as alias for backward compat with assembly accordion
-        def _fields_table(fields, slot_name="fields"):
-            return _fields_cards(fields, slot_name)
 
         @output
         @render.ui
@@ -694,9 +1448,9 @@ class WrangleStudio:
                 role = info.get("role", "unknown")
                 schema_id = info.get("schema_id", "")
                 role_colors = {
-                    "input_fields": "primary", "output_fields": "success",
-                    "wrangling": "warning", "assembly": "info",
-                    "plot_wrangling": "warning", "plot_spec": "secondary",
+                    "input_fields": "primary",
+                    "wrangling": "warning", "join": "info",
+                    "plot_spec": "secondary",
                 }
                 return ui.div(
                     ui.span("Lineage Rail", class_="fw-bold me-2 small text-muted"),
@@ -706,14 +1460,14 @@ class WrangleStudio:
                 )
 
             role_colors = {
-                "input_fields": "#0d6efd", "output_fields": "#198754",
-                "wrangling": "#ffc107", "assembly": "#0dcaf0",
-                "plot_wrangling": "#fd7e14", "plot_spec": "#6c757d",
+                "input_fields": "#345beb",
+                "wrangling": "#ffc107", "join": "#0dcaf0",
+                "plot_spec": "#6c757d",
             }
             role_icons = {
-                "input_fields": "📥", "output_fields": "📤",
-                "wrangling": "⚙️", "assembly": "🔗",
-                "plot_wrangling": "🔧", "plot_spec": "📊",
+                "input_fields": "📥",
+                "wrangling": "⚙️", "join": "🔗",
+                "plot_spec": "📊",
             }
             nodes_ui = []
             for i, node in enumerate(chain):
@@ -768,10 +1522,8 @@ class WrangleStudio:
         def upstream_label_ui():
             info = self.active_component_info.get()
             role = info.get("role", "") if info else ""
-            if role == "assembly":
+            if role == "join":
                 label = "Ingredients"
-            elif role == "plot_wrangling":
-                label = "Assembly Output (Input)"
             else:
                 label = "Upstream Contract"
             return ui.span(label)
@@ -787,7 +1539,7 @@ class WrangleStudio:
                 return ui.p("No upstream contract.", class_="text-muted italic small")
 
             # Assembly: multi-ingredient accordion
-            if role == "assembly" and isinstance(upstream, list) and upstream:
+            if role == "join" and isinstance(upstream, list) and upstream:
                 panels = []
                 for item in upstream:
                     if isinstance(item, dict) and "id" in item:
@@ -841,8 +1593,8 @@ class WrangleStudio:
                     )
                 )
 
-            # Inline wrangling indicator
-            wrangling_slot = info.get("wrangling")
+            # Inline wrangling indicator: the tier 1 of the table or join is written in the recipe, not in a file
+            wrangling_slot = info.get("tier1")
             if isinstance(wrangling_slot, dict) and "inline" in wrangling_slot:
                 parts.append(
                     ui.div(
@@ -851,29 +1603,6 @@ class WrangleStudio:
                     )
                 )
 
-            # Plot spec: show pre_plot_wrangling status
-            if role == "plot_spec":
-                has_pre_wrn = isinstance(wrangling_slot, str)  # str = rel_path = file exists
-                if has_pre_wrn:
-                    parts.append(
-                        ui.div(
-                            ui.span("🔧 Pre-plot wrangling linked",
-                                    class_="small text-success"),
-                            class_="mt-1"
-                        )
-                    )
-                else:
-                    parts.append(
-                        ui.div(
-                            ui.input_action_button(
-                                "btn_add_plot_wrangling",
-                                "➕ Add plot wrangling",
-                                class_="btn btn-sm btn-outline-warning mt-1"
-                            ),
-                            class_="mt-1"
-                        )
-                    )
-
             return ui.div(*parts, class_="p-2")
 
         @output
@@ -881,10 +1610,8 @@ class WrangleStudio:
         def downstream_label_ui():
             info = self.active_component_info.get()
             role = info.get("role", "") if info else ""
-            if role in ("input_fields", "wrangling", "assembly"):
+            if role in ("input_fields", "wrangling", "join"):
                 label = "Output Fields"
-            elif role == "plot_wrangling":
-                label = "→ Plot Spec (Terminal)"
             else:
                 label = "Downstream Contract"
             return ui.span(label)
@@ -897,34 +1624,104 @@ class WrangleStudio:
                 return ui.p("No downstream contract.", class_="text-muted italic small")
             return _fields_cards(downstream, "output fields")
 
-        @reactive.Effect
-        @reactive.event(input.btn_add_plot_wrangling)
-        def handle_add_plot_wrangling():
-            """Inform the user how to scaffold a pre_plot_wrangling file.
-            Full scaffolding (Phase 18-D complete) will auto-create the file and
-            insert the pre_plot_wrangling: !include key into the manifest plot block.
-            """
-            info = self.active_component_info.get()
-            schema_id = info.get("schema_id", "this plot") if info else "this plot"
-            ui.notification_show(
-                f"To add plot wrangling for '{schema_id}': create a wrangling YAML "
-                f"and add 'pre_plot_wrangling: !include <path>' to its plot block in "
-                f"the master manifest. Then reload the manifest.",
-                type="message",
-                duration=8
-            )
+        # BP-FIELD-GAP-1: Field Gap Analysis — trace a field name through the loaded tiers.
+        @output
+        @render.ui
+        @reactive.event(input.btn_field_gap)
+        def field_gap_ui():
+            query = (input.bp_field_query() or "").strip().lower()
+            if not query:
+                return ui.div(
+                    ui.p("Enter a field name above and press Find.",
+                         class_="text-muted small fst-italic mt-2")
+                )
+
+            upstream = self.active_upstream.get()
+            downstream = self.active_downstream.get()
+            chain = self.active_lineage_chain.get()
+            info = self.active_component_info.get() or {}
+
+            def _in_fields(fields) -> bool:
+                if isinstance(fields, dict):
+                    return query in {k.lower() for k in fields}
+                if isinstance(fields, list):
+                    return any(
+                        (isinstance(f, dict) and query in (f.get("name", ""), f.get("field", "")).lower())
+                        or (isinstance(f, str) and query == f.lower())
+                        for f in fields
+                    )
+                return False
+
+            up_found = _in_fields(upstream)
+            down_found = _in_fields(downstream)
+            schema_id = info.get("schema_id", "current component")
+
+            rows = []
+
+            if up_found:
+                rows.append(
+                    ui.div(
+                        ui.tags.span("Found", class_="badge bg-success me-2"),
+                        f"'{query}' is in upstream contract (input to {schema_id})",
+                        class_="small mb-1"
+                    )
+                )
+            if down_found:
+                rows.append(
+                    ui.div(
+                        ui.tags.span("Found", class_="badge bg-success me-2"),
+                        f"'{query}' is in output contract (produced by {schema_id})",
+                        class_="small mb-1"
+                    )
+                )
+            if not up_found and not down_found:
+                rows.append(
+                    ui.div(
+                        ui.tags.span("Not here", class_="badge bg-warning text-dark me-2"),
+                        f"'{query}' not found at {schema_id}.",
+                        class_="small mb-1"
+                    )
+                )
+                if len(chain) > 1:
+                    active_idx = next(
+                        (i for i, n in enumerate(chain) if n.get("is_active")), None
+                    )
+                    if active_idx is not None and active_idx > 0:
+                        upstream_nodes = [n["label"] for n in chain[:active_idx]]
+                        rows.append(
+                            ui.div(
+                                ui.tags.span("Hint", class_="badge bg-secondary me-2"),
+                                f"Click upstream in the Rail to check: {', '.join(upstream_nodes)}",
+                                class_="small text-muted mb-1"
+                            )
+                        )
+                    elif active_idx == 0:
+                        rows.append(
+                            ui.div(
+                                ui.tags.span("Hint", class_="badge bg-secondary me-2"),
+                                "This is the root tier. The field must be added "
+                                "here (mutate/derive step in Tier 1 wrangling).",
+                                class_="small text-muted mb-1"
+                            )
+                        )
+
+            return ui.div(*rows, class_="mt-2 p-1")
 
         @reactive.Effect
         @reactive.event(input.lineage_node_rel)
         def handle_lineage_node_click():
-            """When user clicks a Rail node, load that component into the 3-column panel.
-            Updates the pipeline selector then programmatically fires btn_import_manifest.
+            """When user clicks a Rail node, signal blueprint_handlers to load that component.
+
+            Writes to selected_lineage_rel (BP-LINEAGE-NAV-1) so blueprint_handlers'
+            _load_component_from_selection effect calls _do_load_component() directly —
+            no js_eval DOM dependency, no race condition from async ui.update_select.
             """
             rel = input.lineage_node_rel()
             if not rel:
                 return
             ui.update_select("dataset_pipeline_selector", selected=rel)
-            ui.js_eval("document.getElementById('btn_import_manifest').click();")
+            if selected_lineage_rel is not None:
+                selected_lineage_rel.set(rel)
 
         @output
         @render.ui
@@ -954,8 +1751,8 @@ class WrangleStudio:
             if not isinstance(yaml_obj, dict):
                 # File is a plain list or scalar — show as raw YAML
                 return ui.tags.pre(
-                    yaml.dump(yaml_obj, default_flow_style=False,
-                              allow_unicode=True),
+                    yaml.safe_dump(yaml_obj, default_flow_style=False,
+                              sort_keys=False, allow_unicode=True),
                     style="background:#1e1e2e;color:#cdd6f4;padding:15px;"
                           "border-radius:6px;overflow:auto;max-height:600px;"
                           "font-size:0.82rem;white-space:pre-wrap;"
@@ -970,8 +1767,8 @@ class WrangleStudio:
                 is_collection = isinstance(val, (dict, list))
                 icon = "📂" if is_collection else "🔑"
                 val_yaml = (
-                    yaml.dump(val, default_flow_style=False,
-                              allow_unicode=True)
+                    yaml.safe_dump(val, default_flow_style=False,
+                              sort_keys=False, allow_unicode=True)
                     if is_collection else str(val)
                 )
                 panels.append(
@@ -999,76 +1796,144 @@ class WrangleStudio:
 
         @output
         @render.ui
+        def bp_yaml_escape_ui():
+            """YAML escape hatch (BP-ESCAPE-1).
+
+            Read-only pre block for all blueprint_enabled app features files.
+            Editable textarea + Save when data_analysis_recipe_edit_enabled is true.
+            """
+            raw = self.active_raw_yaml.get()
+            editable = bootloader is not None and bootloader.is_enabled("data_analysis_recipe_edit_enabled")
+
+            if not raw:
+                return ui.div(
+                    ui.p("No data analysis recipe loaded. Select a data analysis recipe in the left panel first.",
+                         class_="text-muted small fst-italic"),
+                    class_="bp-escape-container p-2"
+                )
+
+            if editable:
+                return ui.div(
+                    ui.div(
+                        ui.span("Edit mode — changes take effect on Save",
+                                class_="bp-escape-edit-badge"),
+                        class_="mb-2"
+                    ),
+                    ui.input_text_area(
+                        "bp_yaml_raw_edit",
+                        None,
+                        value=raw,
+                        rows=20,
+                        width="100%",
+                    ),
+                    ui.input_action_button(
+                        "btn_bp_save_yaml",
+                        "Save & Re-parse",
+                        class_="btn btn-primary btn-sm w-100 mt-2"
+                    ),
+                    # ADR-079/ADR-094 (PIPELINE-ERROR-WIRE-2): the parse error's structured
+                    # detection + fix text, rendered inline instead of console-only.
+                    render_blueprint_inline(self.inline_errors.get().get("yaml_hatch"))
+                    if self.inline_errors.get().get("yaml_hatch") else ui.div(),
+                    class_="bp-escape-container p-2"
+                )
+
+            # Read-only view
+            return ui.div(
+                ui.div(
+                    ui.span("Read-only", class_="bp-escape-readonly-badge"),
+                    class_="mb-2"
+                ),
+                ui.tags.pre(
+                    raw,
+                    class_="bp-escape-pre"
+                ),
+                class_="bp-escape-container p-2"
+            )
+
+        @output
+        @render.ui
         def logic_stack_ui():
+            # BP-FORMS-1: nodes are clickable; selected node gets highlight;
+            # nodes downstream of last Apply are marked stale.
             nodes = self.logic_stack.get()
             if not nodes:
-                return ui.p("No active transformation nodes. Add one to begin.")
+                return ui.p(
+                    "No active transformation nodes. "
+                    "Click a TubeMap node to load its wrangling steps.",
+                    class_="text-muted small fst-italic"
+                )
 
+            selected_idx = self.selected_node_idx.get()
+            inv_from = self.invalidated_from.get()
             ui_nodes = []
+
             for i, node in enumerate(nodes):
-                # Robust extraction (ADR-031)
-                action = node.get("action", "unknown")
-                comment = node.get("comment", "No comment")
+                comment = node.get("comment", "")
                 params = node.get("params", {})
+
+                # Discriminate action nodes (wrangling) vs component nodes (plot layers)
+                component_name = node.get("component")
+                if component_name is not None:
+                    if component_name == "__mapping__":
+                        display_name = "mapping (aes)"
+                        kind_badge = ui.span(
+                            "aes", class_="badge ms-1",
+                            style="background:#10a395;color:#fff;font-size:0.65rem;"
+                        )
+                    else:
+                        display_name = component_name
+                        kind_badge = ui.span(
+                            "geom", class_="badge ms-1",
+                            style="background:#345beb;color:#fff;font-size:0.65rem;"
+                        )
+                    is_readonly = True
+                else:
+                    display_name = node.get("action", "unknown")
+                    kind_badge = ui.span("")
+                    is_readonly = False
+
+                is_selected = (selected_idx == i)
+                is_stale = (inv_from is not None and i >= inv_from and not is_readonly)
+
+                extra_class = (
+                    " bp-node-selected" if is_selected
+                    else (" bp-node-invalidated" if is_stale else "")
+                )
+
+                stale_el = (
+                    ui.span("stale", class_="badge ms-1",
+                            style="background:#ffc107;color:#000;font-size:0.65rem;")
+                    if is_stale else ui.span("")
+                )
+
+                params_preview = str(params)
+                if len(params_preview) > 80:
+                    params_preview = params_preview[:77] + "..."
 
                 ui_nodes.append(
                     ui.div(
                         ui.div(
-                            ui.div(
-                                ui.span(f"Step {i+1}: {action}",
-                                        class_="fw-bold"),
-                                ui.span(
-                                    f" — {comment}", style="color: #666; font-style: italic;"),
-                            ),
-                            ui.div(
-                                ui.span(f"Config: {params}",
-                                        class_="text-muted small"),
-                            )
+                            ui.span(f"{i + 1}. {display_name}", class_="fw-bold small"),
+                            kind_badge,
+                            stale_el,
                         ),
-                        class_="p-2 mb-2 border rounded shadow-sm bg-light d-flex justify-content-between align-items-center"
+                        ui.div(
+                            ui.span(comment,
+                                    style="color:#666;font-style:italic;font-size:0.78rem;")
+                            if comment else ui.span("")
+                        ),
+                        ui.div(
+                            ui.span(params_preview, class_="text-muted",
+                                    style="font-size:0.72rem;")
+                        ),
+                        onclick=(f"Shiny.setInputValue('bp_node_click', {i},"
+                                 " {priority: 'event'});"),
+                        class_=f"p-2 mb-1 border rounded bp-node-card{extra_class}",
+                        style="cursor:pointer;"
                     )
                 )
             return ui.div(*ui_nodes)
-
-    def _parse_fields_safe(self, fields):
-        """Safely normalises input_fields/output_fields from either dict or list format.
-        Returns (rows: list[dict], is_legacy: bool).
-        is_legacy=True when the file uses a non-standard dict format (simple or rich).
-        Standard format is a list [{name, dtype, description}].
-        """
-        is_legacy = False
-        if isinstance(fields, dict):
-            if not fields:
-                return [], False
-            is_legacy = True
-            rows = []
-            for k, v in fields.items():
-                if isinstance(v, dict):
-                    # Rich metadata: {original_name, type/dtype, label, ...}
-                    rows.append({
-                        "field": k,
-                        "type": v.get("type", v.get("dtype", "?")),
-                        "description": v.get("label", v.get("description", ""))
-                    })
-                else:
-                    rows.append({"field": k, "type": str(v), "description": ""})
-        elif isinstance(fields, list):
-            rows = []
-            for item in fields:
-                if isinstance(item, dict):
-                    rows.append({
-                        "field": item.get("name", item.get("field", "?")),
-                        "type": item.get("dtype", item.get("type", "?")),
-                        "description": item.get("description", ""),
-                    })
-                else:
-                    # Scalar string — legacy flat list
-                    rows.append(
-                        {"field": str(item), "type": "?", "description": ""})
-                    is_legacy = True
-        else:
-            rows = []
-        return rows, is_legacy
 
     def _render_yaml_tree(self, yaml_obj, path="root"):
         """Recursively renders a YAML dict as nested Bootstrap accordion panels.
@@ -1120,101 +1985,342 @@ class WrangleStudio:
         tree_id = f"ya_{abs(hash(path)) % 9999999}"
         return ui.accordion(*panels, id=tree_id, multiple=True)
 
-    def _finalize_add_node(self, action, target_col, extra_val, comment):
-        curr = self.logic_stack.get().copy()
-        params = {"columns": [target_col]}
+    def _extract_upstream_cols(self) -> dict:
+        """Return {col_name: 'numeric'|'categorical'} from active_upstream.
 
-        if action == "rename" and extra_val:
-            params["new_name"] = extra_val
-        elif action == "cast" and extra_val:
-            params["dtype"] = extra_val
-        elif action == "fill_nulls" and extra_val:
-            params["value"] = extra_val
+        Used by column_selector widgets to offer dtype-appropriate column choices.
+        """
+        upstream = self.active_upstream.get()
+        cols: dict = {}
+        def _is_numeric(dtype):
+            return str(dtype).lower().startswith(("int", "uint", "float", "decimal"))
 
-        curr.append({"action": action, "params": params, "comment": comment})
-        self.logic_stack.set(curr)
-        ui.notification_show(
-            f"Node added: {action}({target_col})", type="message")
+        if isinstance(upstream, dict):
+            for name, props in upstream.items():
+                if isinstance(props, dict):
+                    dtype = str(props.get("type") or props.get("dtype", "string")).lower()
+                else:
+                    dtype = "string"
+                cols[name] = "numeric" if _is_numeric(dtype) else "categorical"
+        elif isinstance(upstream, list):
+            for item in upstream:
+                if isinstance(item, dict):
+                    name = item.get("name") or item.get("field", "?")
+                    dtype = str(item.get("type") or item.get("dtype", "string")).lower()
+                    cols[name] = "numeric" if _is_numeric(dtype) else "categorical"
+                elif isinstance(item, str):
+                    cols[item] = "categorical"
+        return cols
 
-    def show_annotation_modal(self, action, target_col, extra_val):
-        m = ui.modal(
-            ui.div(
-                ui.h3("Annotate Transformation", class_="mb-3"),
-                ui.div(
-                    ui.tags.b("Action: "), ui.tags.span(action),
-                    ui.br(),
-                    ui.tags.b("Target: "), ui.tags.span(target_col),
-                    ui.br(),
-                    ui.tags.b("Parameter: "), ui.tags.span(
-                        extra_val) if extra_val else ui.tags.i("None"),
-                    class_="mb-3 p-2 border rounded bg-white"
-                ),
-                ui.input_text_area("node_comment_modal", "Justification / User Note:",
-                                   placeholder="Explain the purpose of this transformation step...",
-                                   width="100%", rows=3),
-                class_="p-2"
-            ),
-            title="ADR-026: Mandatory User Note",
-            footer=ui.div(
-                ui.modal_button("Cancel"),
-                ui.input_action_button(
-                    "btn_confirm_node", "Confirm & Append", class_="btn-success")
-            ),
-            size="m",
-            easy_close=False,
-            # class_ is not natively supported in ui.modal but we can wrap content
-        )
-        # Note: We use the CSS class in ui.py to target the modal dialog if needed,
-        # or we wrap the content in a styled div.
-        # But wait, ui.modal in shiny-python doesn't easily expose the top-level class.
-        # I'll use a direct style tag for the modal body if needed.
-        ui.modal_show(m)
+    def _render_action_form(self, action_name, ui_schema, current_params,
+                            upstream_cols) -> list:
+        """Build Shiny UI form widgets for an action's ui_schema params.
 
-    def show_join_modal(self, input, session, available_cols):
-        # 1. Validation Logic
-        left_col = input.column_selector()
-        right_col = input.right_on_selector()
-        secondary = input.secondary_dataset_selector()
+        Returns a list of Shiny UI elements, one per declared parameter.
+        """
+        params_schema = ui_schema.get("params", {})
+        if not params_schema:
+            return [ui.p("No configurable parameters for this action.",
+                         class_="text-muted small")]
 
-        # Visual Indicators (Green/Red)
-        pk_match = left_col == right_col
-        status_color = "#e8f5e9" if pk_match else "#ffebee"
-        status_text = "✅ Primary Key Contract Met" if pk_match else "❌ Primary Key Mismatch (Column Names)"
+        _POLARS_TYPES = ["String", "Categorical", "Int64", "Int32", "Float64",
+                         "Float32", "Boolean", "Date", "Datetime", "UInt32", "UInt64"]
+        widgets = []
 
-        # Preview Data (Simulated for Evidence)
-        m = ui.modal(
-            ui.h3("Join Integrity Preview"),
-            ui.p(f"Attempting to join Anchor with: {secondary}"),
-            ui.hr(),
-            ui.layout_columns(
-                ui.div(
-                    ui.h6("Anchor (Join Key)"),
-                    ui.tags.pre("ID_1\nID_2\nID_3\nID_4\nID_5"),
-                    style="background: #f8f9fa; padding: 10px;"
-                ),
-                ui.div(
-                    ui.h6(f"{secondary} (Join Key)"),
-                    ui.tags.pre("ID_1\nID_2\nID_99\nID_4\nID_100"),
-                    style="background: #f8f9fa; padding: 10px;"
+        for param_key, param_def in params_schema.items():
+            widget_type = param_def.get("widget", "string")
+            label = param_def.get("label", param_key)
+            required = param_def.get("required", False)
+            hint = param_def.get("hint", "")
+            current_val = current_params.get(param_key)
+            input_id = f"bp_form_{param_key}"
+
+            if required:
+                label = f"{label} *"
+
+            hint_el = (ui.p(hint, class_="ultra-small text-muted mb-0")
+                       if hint else None)
+
+            if widget_type == "column_selector":
+                multi = param_def.get("multi", False)
+                dtype_filter = param_def.get("dtype_filter", [])
+                choices = [k for k, v in upstream_cols.items()
+                           if not dtype_filter or v in dtype_filter]
+                if not choices:
+                    choices = list(upstream_cols.keys()) or ["(no upstream columns)"]
+
+                if isinstance(current_val, list):
+                    selected = current_val
+                elif isinstance(current_val, str):
+                    selected = [current_val] if multi else current_val
+                else:
+                    selected = [] if multi else None
+
+                elem = ui.input_selectize(
+                    input_id, label, choices=choices,
+                    selected=selected, multiple=multi
                 )
-            ),
-            ui.div(
-                ui.h5(status_text),
-                ui.p("Overlap Detection: 60% of keys matched (3/5 in preview)."),
-                ui.input_text_area("node_comment_join", "Justification for Join:",
-                                   placeholder="Why are you merging these datasets?", width="100%", rows=2),
-                style=f"background-color: {status_color}; padding: 15px; border-radius: 8px; margin-top: 15px; border: 1px solid #ccc;"
-            ),
-            title="ADR-012: Join Integrity Gate",
-            footer=ui.div(
-                ui.modal_button("Cancel"),
-                ui.input_action_button(
-                    "confirm_join", "Proceed with Join", class_="btn-success")
-            ),
-            size="l",
-            easy_close=True
-        )
-        ui.modal_show(m)
+
+            elif widget_type == "expression":
+                import json as _json
+                col_names = list(upstream_cols.keys())
+                col_preview = (
+                    ", ".join(col_names[:6]) + ("…" if len(col_names) > 6 else "")
+                    if col_names else "(no upstream columns)"
+                )
+                # BP-EXPR-EDITOR-1: wrap textarea in .bp-expr-container so that
+                # bp_expr_editor.js can attach column autocomplete on pl.col(' trigger.
+                elem = ui.div(
+                    ui.input_text_area(
+                        input_id, label,
+                        value=str(current_val or ""),
+                        placeholder='pl.col("column").str.strip_chars()',
+                        rows=3,
+                    ),
+                    ui.p(
+                        ui.span("Columns: ", style="font-weight:600;"),
+                        ui.span(col_preview,
+                                style="font-family:monospace; font-size:0.72rem;"
+                                      " color:#345beb;"),
+                        class_="ultra-small text-muted mt-1 mb-0",
+                    ),
+                    class_="bp-expr-container",
+                    **{"data-columns": _json.dumps(col_names)},
+                )
+
+            elif widget_type == "enum":
+                options = param_def.get("options", [])
+                multi = param_def.get("multi", False)
+                show_preview = param_def.get("preview", False)
+
+                if multi:
+                    if isinstance(current_val, list):
+                        selected = current_val
+                    elif current_val is not None:
+                        selected = [str(current_val)]
+                    else:
+                        default = param_def.get("default", [])
+                        selected = default if isinstance(default, list) else [str(default)] if default else []
+                    select_widget = ui.input_selectize(
+                        input_id, label,
+                        choices=[str(o) for o in options],
+                        selected=selected,
+                        multiple=True,
+                    )
+                else:
+                    select_widget = ui.input_select(
+                        input_id, label,
+                        choices={str(v): str(v) for v in options},
+                        selected=str(current_val if current_val is not None
+                                     else (options[0] if options else "")),
+                    )
+
+                legend = _enum_preview_legend(options) if show_preview else []
+                elem = ui.div(select_widget, *legend) if legend else select_widget
+
+            elif widget_type == "dtype_picker":
+                elem = ui.input_select(
+                    input_id, label,
+                    choices={t: t for t in _POLARS_TYPES},
+                    selected=str(current_val or "String")
+                )
+
+            elif widget_type == "number":
+                if current_val is not None:
+                    num_val = float(current_val)
+                else:
+                    _default = param_def.get("default", 0)
+                    # default may be explicitly null (optional param) — render empty field
+                    num_val = float(_default) if _default is not None else None
+                elem = ui.input_numeric(input_id, label, value=num_val)
+
+            elif widget_type == "bool":
+                elem = ui.input_checkbox(
+                    input_id, label,
+                    value=bool(current_val) if current_val is not None else False
+                )
+
+            elif widget_type == "column_or_literal":
+                mode_id = f"bp_form_{param_key}_mode"
+                col_id = f"bp_form_{param_key}_col"
+                lit_id = f"bp_form_{param_key}_lit"
+                col_choices = list(upstream_cols.keys()) or ["(none)"]
+
+                if isinstance(current_val, str) and current_val in upstream_cols:
+                    current_mode = "column"
+                    current_col_val = current_val
+                    current_lit_val = ""
+                else:
+                    current_mode = "literal"
+                    current_col_val = col_choices[0]
+                    current_lit_val = str(current_val or "")
+
+                elem = ui.div(
+                    ui.p(label, class_="fw-bold small mb-1"),
+                    ui.input_radio_buttons(
+                        mode_id, None,
+                        choices={"column": "Map to column",
+                                 "literal": "Set literal"},
+                        selected=current_mode, inline=True
+                    ),
+                    ui.panel_conditional(
+                        f"input['{mode_id}'] === 'column'",
+                        ui.input_selectize(col_id, "Column",
+                                           choices=col_choices,
+                                           selected=current_col_val)
+                    ),
+                    ui.panel_conditional(
+                        f"input['{mode_id}'] === 'literal'",
+                        ui.input_text(lit_id, "Value", value=current_lit_val)
+                    ),
+                )
+
+            elif widget_type == "color":
+                # BP-COLOR-1/2: composite color widget with deployment palette support
+                # Sub-IDs follow the pattern bp_form_{param_key}_*
+                mode_id = f"bp_form_{param_key}_mode"      # column | literal
+                col_id = f"bp_form_{param_key}_col"        # column selector
+                lit_mode_id = f"bp_form_{param_key}_lmode" # palette | deployment | custom
+                palette_id = f"bp_form_{param_key}_palette"
+                deployment_palette_id = f"bp_form_{param_key}_deployment_palette"
+                hex_id = f"bp_form_{param_key}_hex"
+
+                # Runtime matplotlib palette names (authoritative)
+                _LIB_PALETTES = [
+                    "Blues", "Greens", "Oranges", "Purples", "Reds",
+                    "BuGn", "BuPu", "GnBu", "OrRd", "PuBu", "YlGn",
+                    "RdYlGn", "RdYlBu", "Spectral",
+                    "viridis", "plasma", "magma", "inferno", "cividis",
+                    "Set1", "Set2", "Set3", "Paired", "Dark2", "Accent",
+                ]
+
+                # Deployment palettes from deployment registry (BP-COLOR-2)
+                _deployment_palettes = {}
+                if self._bootloader is not None:
+                    _deployment_palettes = self._bootloader.get_palettes()
+                _has_deployment_palettes = bool(_deployment_palettes)
+
+                cat_cols = [k for k, v in upstream_cols.items()
+                            if v == "categorical"]
+                cat_cols = cat_cols or list(upstream_cols.keys()) or ["(none)"]
+
+                # Determine current mode from saved value
+                if isinstance(current_val, dict):
+                    top_mode = current_val.get("mode", "literal")
+                    cur_col = current_val.get("column", cat_cols[0])
+                    cur_lmode = current_val.get("literal_mode", "palette")
+                    cur_palette = current_val.get("palette", _LIB_PALETTES[0])
+                    cur_deployment_palette = current_val.get(
+                        "deployment_palette",
+                        next(iter(_deployment_palettes), "")
+                    )
+                    cur_hex = current_val.get("hex", "#345beb")
+                elif isinstance(current_val, str) and current_val in upstream_cols:
+                    top_mode = "column"
+                    cur_col = current_val
+                    cur_lmode = "palette"
+                    cur_palette = _LIB_PALETTES[0]
+                    cur_deployment_palette = next(iter(_deployment_palettes), "")
+                    cur_hex = "#345beb"
+                else:
+                    top_mode = "literal"
+                    cur_col = cat_cols[0]
+                    cur_lmode = "palette"
+                    cur_palette = _LIB_PALETTES[0]
+                    cur_deployment_palette = next(iter(_deployment_palettes), "")
+                    cur_hex = str(current_val or "#345beb")
+
+                # Build source radio choices: "deployment" only when palettes are defined
+                _lmode_choices = {"palette": "Palette library"}
+                if _has_deployment_palettes:
+                    _lmode_choices["deployment"] = "Deployment palette"
+                _lmode_choices["custom"] = "Custom hex"
+
+                # Deployment palette selector (inside literal mode conditional)
+                if _has_deployment_palettes:
+                    _deployment_palette_names = list(_deployment_palettes.keys())
+                    _deployment_palette_widget = ui.panel_conditional(
+                        f"input['{lit_mode_id}'] === 'deployment'",
+                        ui.input_select(
+                            deployment_palette_id, "Deployment palette",
+                            choices={p: p for p in _deployment_palette_names},
+                            selected=(cur_deployment_palette
+                                      if cur_deployment_palette in _deployment_palettes
+                                      else _deployment_palette_names[0])
+                        )
+                    )
+                else:
+                    # No deployment palettes — placeholder slot kept for layout stability
+                    _deployment_palette_widget = ui.span("")
+
+                elem = ui.div(
+                    ui.p(label, class_="fw-bold small mb-1"),
+                    # Top-level: column mapping vs literal
+                    ui.input_radio_buttons(
+                        mode_id, None,
+                        choices={"column": "Map to column",
+                                 "literal": "Set literal"},
+                        selected=top_mode, inline=True
+                    ),
+                    # Column mode
+                    ui.panel_conditional(
+                        f"input['{mode_id}'] === 'column'",
+                        ui.input_selectize(
+                            col_id, "Column (categorical)",
+                            choices=cat_cols, selected=cur_col
+                        )
+                    ),
+                    # Literal mode
+                    ui.panel_conditional(
+                        f"input['{mode_id}'] === 'literal'",
+                        ui.div(
+                            ui.input_radio_buttons(
+                                lit_mode_id, "Source",
+                                choices=_lmode_choices,
+                                selected=cur_lmode, inline=True
+                            ),
+                            _deployment_palette_widget,
+                            ui.panel_conditional(
+                                f"input['{lit_mode_id}'] === 'palette'",
+                                ui.input_select(
+                                    palette_id, "Palette",
+                                    choices={p: p for p in _LIB_PALETTES},
+                                    selected=cur_palette
+                                )
+                            ),
+                            ui.panel_conditional(
+                                f"input['{lit_mode_id}'] === 'custom'",
+                                ui.input_text(
+                                    hex_id, "Hex color",
+                                    value=cur_hex,
+                                    placeholder="#345beb"
+                                )
+                            ),
+                        )
+                    ),
+                )
+
+            elif widget_type in ("list", "mapping", "any"):
+                # A list, a mapping or a value of any form is typed as one line of YAML and saved as that value
+                # (blueprint_arch.widget_text); a string widget would save the text as a string.
+                from blueprint_arch.widget_text import value_to_text
+                elem = ui.input_text_area(
+                    input_id, label,
+                    value=value_to_text(param_def, current_val),
+                    placeholder=param_def.get("hint", ""),
+                    rows=2,
+                )
+
+            else:  # "string" default
+                elem = ui.input_text(
+                    input_id, label,
+                    value=str(current_val or ""),
+                    placeholder=param_def.get("placeholder", "")
+                )
+
+            widgets.append(ui.div(elem, hint_el, class_="mb-2"))
+
+        return widgets
 
     def apply_logic(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         """Applies the current logic stack to a LazyFrame."""

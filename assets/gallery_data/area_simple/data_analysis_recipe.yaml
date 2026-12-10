@@ -1,0 +1,42 @@
+id: area_simple
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Area Chart
+  description: >-
+    Shows a running total over time. A filled area fits a count that is added up year after year (here the resistant
+    isolates recorded since 2018). A percentage is better drawn as a line.
+  submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/area-chart.html
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 7 rows and 2 columns (year, cumulative_resistant).
+    source: {type: local_tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      year: {type: Int64}
+      cumulative_resistant: {type: Int64}
+    tier1: {steps: []}
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      area_simple:
+        ui_label: Area Chart
+        description: >-
+          Drawn with geom_area; x is year, y is cumulative_resistant.
+        taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric', difficulty: Simple, show: trend, sample_size: any}
+        target_dataset: example
+        mapping: {x: year, y: cumulative_resistant}
+        layers:
+          - {name: geom_area, params: {alpha: 0.6, fill: '#2196f3'}}
+          - {name: geom_line, params: {color: '#1565c0', size: 1.0}}
+          - name: labs
+            params: {x: Year, y: Cumulative resistant isolates (n), title: Resistant isolates recorded since 2018}
+          - {name: theme_minimal, params: {}}

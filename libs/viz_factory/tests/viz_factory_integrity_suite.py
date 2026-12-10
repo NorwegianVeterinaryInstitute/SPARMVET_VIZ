@@ -3,7 +3,7 @@
 # provides: script:viz_factory_integrity_suite
 # consumes: libs/viz_factory/tests/debug_runner.py, libs/viz_factory/tests/test_data/, libs/viz_factory/src/viz_factory/
 # consumed_by: CI / manual audit
-# doc: .agents/rules/rules_data_engine.md
+# doc: .claude/rules/rules_data_engine.md
 # @end_deps
 import os
 import sys
@@ -81,16 +81,16 @@ def run_suite(output_dir: Path = None):
 
     results = []
     for comp in sorted(registered):
-        manifest_path = test_data_dir / f"{comp}_test.yaml"
+        data_analysis_recipe_path = test_data_dir / f"{comp}_test.yaml"
         # The triplet expects {comp}_test.tsv as well, but test_runner handles that.
 
-        if not manifest_path.exists():
+        if not data_analysis_recipe_path.exists():
             status = "NO TEST"
-            log(f"{comp:<35} | 🟡 {status:<8} | Missing manifest in test_data/")
-            results.append((comp, status, "No manifest"))
+            log(f"{comp:<35} | 🟡 {status:<8} | Missing data analysis recipe in test_data/")
+            results.append((comp, status, "No data analysis recipe"))
             continue
 
-        cmd = [sys.executable, str(test_runner), str(manifest_path),
+        cmd = [sys.executable, str(test_runner), str(data_analysis_recipe_path),
                "--output_dir", str(out_root)]
         try:
             res = subprocess.run(cmd, capture_output=True,

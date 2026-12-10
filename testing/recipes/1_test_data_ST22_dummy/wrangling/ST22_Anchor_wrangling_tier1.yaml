@@ -1,0 +1,49 @@
+steps:
+  # RELATIONAL ANCHOR: Master Cross-Dataset Integration
+  # Purpose: Create a "Wide" Anchor table with metadata + AMR + MLST + Virulence.
+  # The table starts from an original data table (FastP: one line per sample) and the metadata is brought in by a left join, so every
+  # line of the data stays (the recipe does not start from the metadata, D-0586).
+
+  - action: polars_join
+    right_ingredient: metadata_schema
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+
+  - action: polars_join
+    right_ingredient: ResFinder
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+
+  - action: polars_join
+    right_ingredient: MLST
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+
+  - action: polars_join
+    right_ingredient: VirulenceFinder
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+
+  # Whitelist virulence genes against APEC STEC reference table (filter + rename)
+  - action: polars_join
+    right_ingredient: APEC_STEC_virulence_genes
+    left_on: [VF_gene]
+    right_on: [Gene_name]
+    how: inner
+    maintain_order: left_right
+
+  - action: polars_rename
+    mapping:
+      VF_gene: Selected_Virulence_Genes
+  # The AMR phenotype of the ResFinder hit was published as `phenotype` by the old contract, whose hidden alias rule
+  # is gone: the rename is a step now (ResFinder declares it as `predicted_phenotype`, "Predicted Phenotype").
+  - action: polars_rename
+    mapping:
+      predicted_phenotype: phenotype
+    strict: true
+  - action: polars_select
+    exprs: ["sample_id", "source", "year", "country", "sequence_type", "serotype", "Selected_Virulence_Genes", "VF_protein", "gene", "identity", "overlap", "status", "phenotype"]

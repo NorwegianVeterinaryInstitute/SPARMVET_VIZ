@@ -1,0 +1,306 @@
+"""The tables of the demo recipe `1_test_data_ST22_dummy` that the equality check covers, written BY HAND in plain Polars and plotnine (EQUALITY-CHECK-1).
+
+PROVISIONAL (Eve's rule of 2026-11-15; re-pointed on 2026-11-29 from the dropped recipe `2_test_data_ST22_dummy` to the demo recipe that took its steps, RECIPES-CONSOLIDATE-ST22).
+
+Covered: the tables metadata_schema, ResFinder, PlasmidFinder, AMR_phenotype_reference, the joins ResFinder_with_metadata (with the multi-resistance flag: at least 3
+antimicrobial categories, Magiorakos et al. 2012) and PlasmidFinder_with_metadata, and the tables and pictures of the three plots that count samples
+(multi_resistance_by_country, multi_resistance_by_source, plasmid_by_country; the counting is the plot's own tier 3).
+
+Independence rule: this file was written from the MEANING of the recipe (the recipe files, the format spec, the user documentation of the actions, the Polars
+documentation), not copied from the engine's code. It imports only `polars`, `plotnine` and the standard library: nothing from `libs/` or `app/`. Do not "fix" it to
+match the engine: a difference between this file and the engine is a finding (`FINDINGS.md`).
+NOTE (2026-11-29): the builder who re-pointed this file had read the engine's code and the new recipe fragments while building the recipe; a reviewer who has not should
+read the meaning of each step again (every step quotes, in a comment, the recipe line it implements).
+
+Where the recipe is silent, the comment says "recipe silent" and what was chosen.
+"""
+import math
+from pathlib import Path
+
+import plotnine as p9
+import polars as pl
+
+# recipe: input_fields/*.yaml -- slug: type, original_name (the exact header in the file)
+METADATA_FIELDS = {"sample_id": ("sample_id", pl.String), "source": ("Source", pl.String),
+                   "year": ("Year", pl.Float64), "country": ("Country", pl.String)}
+# recipe: metadata_schema_input_fields.yaml: the field sample_id has `null_values: ["", "-"]` of its own
+FIELD_NULLS = {"metadata_schema": {"sample_id": ["", "-"]}}
+AMR_FIELDS = {"sample_id": ("sample_id", pl.String), "gene": ("Gene", pl.String),
+              "predicted_phenotype": ("Predicted Phenotype", pl.String), "identity": ("%Identity", pl.Float64),
+              "overlap": ("%Overlap", pl.Float64)}
+PLASMID_FIELDS = {"sample_id": ("sample_id", pl.String), "plasmid_name": ("Plasmid", pl.String),
+                  "identity": ("%Identity", pl.Float64), "overlap": ("%Overlap", pl.Float64),
+                  "accession": ("Accession", pl.String)}
+REFERENCE_FIELDS = {"phenotype_name": ("Predicted Phenotype", pl.String), "amr_class": ("AMR Category (Class)", pl.String)}
+REFERENCE_FILE = Path("config/references/amr_phenotypes/test_amr_categories_phenotype.tsv")
+
+
+def read_schema(path: Path, fields: dict, null_values: list[str], strip: bool = True, field_nulls: dict | None = None) -> pl.DataFrame:
+    """Read one data file as the recipe says: read text, strip it, make the null texts missing, then give the types.
+
+    recipe: `strip: true` (before the null texts), `null_values: [...]` (exact texts that mean missing; a field may add its own list),
+    `input_fields` (only the declared columns are read, named by their slug, typed as declared).
+    """
+    # Everything is read as text; an empty cell stays "" (the recipe, not the reader, says what is missing).
+    text = pl.read_csv(path, separator="\t", infer_schema=False, missing_utf8_is_empty_string=True, quote_char=None)
+    out = {}
+    for slug, (original_name, dtype) in fields.items():
+        col = pl.col(original_name)
+        if strip:
+            col = col.str.strip_chars()
+        nulls = list(null_values) + list((field_nulls or {}).get(slug, []))
+        col = pl.when(col.is_in(nulls)).then(None).otherwise(col)
+        out[slug] = col.cast(dtype)
+    return text.select(**out)
+
+
+SCHEMA_READS = {"metadata_schema": ("metadata", METADATA_FIELDS), "ResFinder": ("amr", AMR_FIELDS), "PlasmidFinder": ("plasmid", PLASMID_FIELDS)}
+
+
+def _usable(ids: pl.Series) -> pl.Series:
+    """The ids that can name an entity: not missing, not empty, not only spaces."""
+    ids = ids.drop_nulls()
+    return ids.filter(ids.str.strip_chars() != "")
+
+
+def read_completed(name: str, files: dict[str, Path], null_values: list[str], complete: bool) -> pl.DataFrame:
+    """One table as read from its file; when the recipe has a `completion` block, with the lines the table lacks.
+
+    recipe: `completion: {marker: <table>_not_in_original_data}` on each of the three tables, all with `is_entity_id`
+    on sample_id. Meaning written here from the recipe, not from the engine: the entity ids that the three tables name
+    are put together (a line with no usable id names nobody and takes no part); each table gets one line for every id it
+    lacks (the id; every other value missing); a yes/no column named by the recipe, true on an added line, false on
+    the table's own lines, is the last column. Nothing is removed or changed. Recipe silent: where the added lines go
+    (chosen: after the table's own lines, ascending by id).
+    """
+    own = {n: read_schema(files[f], fields, null_values, field_nulls=FIELD_NULLS.get(n)) for n, (f, fields) in SCHEMA_READS.items()}
+    if not complete:
+        return own[name]
+    union = pl.concat([_usable(t["sample_id"]) for t in own.values()]).unique().sort()
+    table = own[name]
+    lacking = union.filter(~union.is_in(_usable(table["sample_id"]).implode()))
+    marker = f"{name}_not_in_original_data"
+    added = pl.DataFrame({"sample_id": lacking}).join(table.clear(), on="sample_id", how="left").select(table.columns)
+    return pl.concat([table.with_columns(pl.lit(False).alias(marker)),
+                      added.with_columns(pl.lit(True).alias(marker))])
+
+
+def _greater(value, threshold) -> bool:
+    """`value > threshold` as Polars reads it: a missing value does not pass, a NaN is a number and the largest one (docs: "A NaN is a number, not a missing value")."""
+    if value is None:
+        return False
+    return True if math.isnan(value) else value > threshold
+
+
+def best_hits(table: pl.DataFrame, name: str, gene: str, emptied: list[str]) -> pl.DataFrame:
+    """The tier 1 of ResFinder and PlasmidFinder (wrangling/ResFinder_wrangling_tier1.yaml, PlasmidFinder_wrangling_tier1.yaml), step by step in plain Python and Polars.
+
+    recipe: status is "no hit" on a line the app added (the marker is true), else "Detected"; a line passes when it is an added line or has identity above 90 AND overlap above 80
+    (strictly greater; a missing value does not pass, `na: remove`); a sample whose lines ALL fail keeps ONE line, its first in the file, and that line is emptied
+    (gene, phenotype, identity, overlap, accession) with the status "no hit" (D-0776, D-0777); the kept lines are sorted best first (identity, then overlap, both from the highest,
+    file order among ties) and one line per sample and gene is kept, the first (the best hit, D-0757).
+    """
+    marker = f"{name}_not_in_original_data"
+    rows = table.to_dicts()
+    passes = [bool(r[marker]) or (_greater(r["identity"], 90) and _greater(r["overlap"], 80)) for r in rows]
+    # a sample is a group of lines by sample_id; a missing sample_id is one group of its own
+    passing, first = {}, {}
+    for index, (r, p) in enumerate(zip(rows, passes)):
+        passing[r["sample_id"]] = passing.get(r["sample_id"], False) or p
+        first.setdefault(r["sample_id"], index)
+    failing = [s for s, ok in passing.items() if not ok]
+    keep = [p or (not passing[r["sample_id"]] and index == first[r["sample_id"]]) for index, (r, p) in enumerate(zip(rows, passes))]
+    kept = table.filter(pl.Series(keep, dtype=pl.Boolean))
+    # recipe: polars_sort by [identity, overlap], descending, maintain_order: true; then polars_unique subset [sample_id, gene], keep first, maintain_order: true.
+    #   Meaning: Polars sorts a NaN as the largest value and (default) a missing value first.
+    kept = kept.sort(["identity", "overlap"], descending=True, maintain_order=True)
+    kept = kept.unique(subset=["sample_id", gene], keep="first", maintain_order=True)
+    is_failing = pl.col("sample_id").is_in(failing, nulls_equal=True)
+    status = pl.when(pl.col(marker)).then(pl.lit("no hit")).otherwise(pl.lit("Detected"))
+    kept = kept.with_columns(status=pl.when(is_failing).then(pl.lit("no hit")).otherwise(status))
+    return kept.with_columns([pl.when(is_failing).then(None).otherwise(pl.col(c)).alias(c) for c in emptied])
+
+
+def schema_table(name: str, files: dict[str, Path], null_values: list[str], complete: bool = True, tier: int = 1) -> pl.DataFrame:
+    """The table of one data schema at tier 1 (or tier 2 for ResFinder: the only schema with a tier 2)."""
+    if name == "metadata_schema":
+        # recipe: tier1: steps []
+        return read_completed(name, files, null_values, complete)
+    if name == "ResFinder":
+        t1 = best_hits(read_completed(name, files, null_values, complete), name, "gene", ["gene", "predicted_phenotype", "identity", "overlap"])
+        if tier == 1:
+            return t1
+        # recipe (wrangling/ResFinder_wrangling_tier2.yaml): total_gene_count = the lines of the sample that are not added and have a gene; sorted by total_gene_count from the highest,
+        # then sample_id, maintain_order: true. A missing sample_id is a sample of its own; a missing value sorts first (the Polars default).
+        counts: dict = {}
+        for r in t1.to_dicts():
+            counts[r["sample_id"]] = counts.get(r["sample_id"], 0) + int((not r["ResFinder_not_in_original_data"]) and r["gene"] is not None)
+        total = pl.Series("total_gene_count", [counts[s] for s in t1["sample_id"].to_list()], dtype=pl.UInt32)
+        return t1.with_columns(total).sort(["total_gene_count", "sample_id"], descending=[True, False], maintain_order=True)
+    if name == "PlasmidFinder":
+        return best_hits(read_completed(name, files, null_values, complete), name, "plasmid_name", ["plasmid_name", "identity", "overlap", "accession"])
+    raise KeyError(name)
+
+
+def reference_lookup() -> pl.DataFrame:
+    """recipe: AMR_phenotype_reference: the two declared columns of the reference file, plus phenotype_key = the drug name without spaces around it, in lower case (its tier 1)."""
+    table = read_schema(REFERENCE_FILE, REFERENCE_FIELDS, [])
+    return table.with_columns(phenotype_key=pl.col("phenotype_name").str.strip_chars().str.to_lowercase())
+
+
+def resfinder_join(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
+    """recipe: joins.ResFinder_with_metadata (wrangling/ResFinder_Metadata_wrangling.yaml), tier1 steps in order; the join reads the tier 1 of its ingredients."""
+    # Step 1: left join with the metadata on sample_id: every ResFinder line stays; a key with no match (or a missing key) keeps empty metadata; a repeated metadata key repeats the line.
+    t = resfinder.join(metadata, on="sample_id", how="left", maintain_order="left_right")
+    # Step 2-3: the category of the drug: the drug name without spaces, in lower case, joined (left) with the reference table: a drug that is not in the table has no category.
+    t = t.with_columns(_drug_key=pl.col("predicted_phenotype").str.strip_chars().str.to_lowercase())
+    t = t.join(reference_lookup(), left_on="_drug_key", right_on="phenotype_key", how="left", maintain_order="left_right")
+    t = t.rename({"amr_class": "amr_category"}).drop("_drug_key", "phenotype_name")
+    rows = t.to_dicts()
+    # Step 5: category_note: only for a detected hit with no category; "non-detection" when the phenotype is a value unknown[...], else "not in the reference table".
+    notes = []
+    for r in rows:
+        if r["status"] != "Detected" or r["amr_category"] is not None:
+            notes.append(None)
+        elif r["predicted_phenotype"] is not None and r["predicted_phenotype"].startswith("unknown["):
+            notes.append("non-detection")
+        else:
+            notes.append("not in the reference table")
+    # Step 6-7: per sample (a missing sample_id is one sample): the number of distinct categories, and the number of detected hits with no category (the notes).
+    categories: dict = {}
+    without: dict = {}
+    for r, note in zip(rows, notes):
+        categories.setdefault(r["sample_id"], set())
+        if r["amr_category"] is not None:
+            categories[r["sample_id"]].add(r["amr_category"])
+        without[r["sample_id"]] = without.get(r["sample_id"], 0) + (note is not None)
+    per_sample = [len(categories[r["sample_id"]]) for r in rows]
+    # Step 8: multiresistant = Yes when the sample has at least 3 categories (Magiorakos et al. 2012), else No.
+    return t.with_columns(
+        pl.Series("category_note", notes, dtype=pl.String),
+        pl.Series("categories_per_sample", per_sample, dtype=pl.UInt32),
+        pl.Series("hits_without_category", [without[r["sample_id"]] for r in rows], dtype=pl.UInt32),
+        pl.Series("multiresistant", ["Yes" if n >= 3 else "No" for n in per_sample], dtype=pl.String))
+
+
+def plasmid_join(plasmid: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
+    """recipe: joins.PlasmidFinder_with_metadata (wrangling/PlasmidFinder_Metadata_wrangling.yaml): one left join with the metadata on sample_id."""
+    return plasmid.join(metadata, on="sample_id", how="left", maintain_order="left_right")
+
+
+def reference_table(name: str, files: dict[str, Path], null_values: list[str], complete: bool = True) -> pl.DataFrame:
+    """One table of the recipe by name; the tier 2 of every table other than ResFinder is its tier 1 (no `tier2` step), see `reference_table_t2`.
+
+    Raises when the data cannot be read or cast as the recipe says (an input of a join that cannot be built makes the join impossible)."""
+    if name == "AMR_phenotype_reference":
+        return reference_lookup()
+    if name in ("metadata_schema", "ResFinder", "PlasmidFinder"):
+        return schema_table(name, files, null_values, complete)
+    metadata = schema_table("metadata_schema", files, null_values, complete)
+    if name == "ResFinder_with_metadata":
+        return resfinder_join(schema_table("ResFinder", files, null_values, complete), metadata)
+    if name == "PlasmidFinder_with_metadata":
+        return plasmid_join(schema_table("PlasmidFinder", files, null_values, complete), metadata)
+    raise KeyError(name)
+
+
+def reference_table_t2(name: str, files: dict[str, Path], null_values: list[str], complete: bool = True) -> pl.DataFrame:
+    """The tier 2: ResFinder has a tier 2 (sorted, with total_gene_count); every other table is its tier 1."""
+    if name == "ResFinder":
+        return schema_table(name, files, null_values, complete, tier=2)
+    return reference_table(name, files, null_values, complete)
+
+
+# ---- the plots -------------------------------------------------------------------------------------------------
+
+# recipe: analysis_groups -> plot id -> target table (the table the plot's own tier 3 starts from)
+PLOT_TARGETS = {
+    "multi_resistance_by_country": "ResFinder_with_metadata",
+    "multi_resistance_by_source": "ResFinder_with_metadata",
+    "plasmid_by_country": "PlasmidFinder_with_metadata",
+}
+GROUP_COLUMN = {"multi_resistance_by_country": "country", "multi_resistance_by_source": "source"}
+
+
+def _round_half_up(x: float) -> int:
+    """Polars rounds half away from zero; the values here are not negative."""
+    return int(math.floor(x + 0.5))
+
+
+def sample_counts_table(plot_id: str, table: pl.DataFrame) -> pl.DataFrame:
+    """The table a plot draws from: the tier 3 of the plot written by hand (plots/multi_resistance_by_*.yaml, plots/plasmid_counts_by_country.yaml).
+
+    The multi-resistance plots: a sample with no country (source) is its own group "no country" ("no source"); ONE row per sample (the first line of the sample: the flag is the same on every
+    line); the samples counted by group and flag; n = the samples of the group, k = those that are multi-resistant; the 95% Wilson interval of k/n (z = 1.96);
+    the text of the bar "<group>\\n<k> of <n> multi-resistant\\n(<share>%, 95% CI <low>-<high>%)", shares rounded to whole numbers; sorted by group, then No before Yes.
+    The plasmid plot: a missing plasmid name is "no plasmid hit", a missing country "no country"; n = the samples of the country (a missing sample_id counts as one);
+    the samples that have each plasmid type, counted once; the title of the panel "<country> (<n> samples)"; sorted by country, then plasmid type.
+    """
+    rows = table.to_dicts()
+    if plot_id in GROUP_COLUMN:
+        column = GROUP_COLUMN[plot_id]
+        fill = f"no {column}"
+        first: dict = {}
+        for r in rows:
+            first.setdefault(r["sample_id"], r)
+        counts: dict = {}
+        for r in first.values():
+            key = (r[column] if r[column] is not None else fill, r["multiresistant"])
+            counts[key] = counts.get(key, 0) + 1
+        group_n: dict = {}
+        group_k: dict = {}
+        for (group, flag), n in counts.items():
+            group_n[group] = group_n.get(group, 0) + n
+            group_k[group] = group_k.get(group, 0) + (n if flag == "Yes" else 0)
+        z2 = 1.96 ** 2
+        out = []
+        for (group, flag), n in sorted(counts.items()):
+            size, k = group_n[group], group_k[group]
+            p = k / size
+            spread = 1.96 * math.sqrt(p * (1 - p) / size + z2 / (4 * size ** 2))
+            low = ((p + z2 / (2 * size) - spread) / (1 + z2 / size)) * 100
+            high = ((p + z2 / (2 * size) + spread) / (1 + z2 / size)) * 100
+            label = f"{group}\n{k} of {size} multi-resistant\n({_round_half_up(p * 100)}%, 95% CI {_round_half_up(low)}-{_round_half_up(high)}%)"
+            out.append((group, flag, n, size, k, low, high, label))
+        schema = {column: pl.String, "multiresistant": pl.String, "n_samples": pl.UInt32, "group_n": pl.UInt32, "group_k": pl.UInt32,
+                  "share_low": pl.Float64, "share_high": pl.Float64, "group_label": pl.String}
+        return pl.DataFrame(out, schema=schema, orient="row")
+    if plot_id == "plasmid_by_country":
+        samples: dict = {}
+        for r in rows:
+            country = r["country"] if r["country"] is not None else "no country"
+            samples.setdefault(country, set()).add(r["sample_id"])
+        have: dict = {}
+        for r in rows:
+            country = r["country"] if r["country"] is not None else "no country"
+            plasmid = r["plasmid_name"] if r["plasmid_name"] is not None else "no plasmid hit"
+            have.setdefault((country, plasmid), set()).add(r["sample_id"])
+        out = [(c, len(samples[c]), plasmid, len(ids), f"{c} ({len(samples[c])} samples)") for (c, plasmid), ids in sorted(have.items())]
+        schema = {"country": pl.String, "country_n": pl.UInt32, "plasmid_name": pl.String, "n_samples": pl.UInt32, "country_label": pl.String}
+        return pl.DataFrame(out, schema=schema, orient="row")
+    raise KeyError(plot_id)
+
+
+CAPTION = ("All samples of the metadata are counted; a sample with no resistance gene hit counts as No.\n"
+           "A genotype predicts resistance, it does not prove it. The groups are not ranked.")
+
+
+def reference_plot(plot_id: str, table: pl.DataFrame) -> p9.ggplot:
+    """The plot written directly in plotnine from `plots/<file>.yaml`.
+
+    recipe: layer geom_col; mapping x, y, fill (and facet_by -> one panel per value); labs title, caption, x, y, fill; theme theme_light. No filter is stated in any plot:
+    it draws the whole table the tier 3 made.
+    """
+    data = table.to_pandas()
+    if plot_id in GROUP_COLUMN:
+        name = GROUP_COLUMN[plot_id].capitalize()
+        return (p9.ggplot(data, p9.aes(x="group_label", y="n_samples", fill="multiresistant")) + p9.geom_col()
+                + p9.labs(title=f"Multi-resistant samples (at least 3 antimicrobial categories) by {name}", caption=CAPTION, x=name, y="Number of samples", fill="Multi-resistant")
+                + p9.theme_light())
+    if plot_id == "plasmid_by_country":
+        return (p9.ggplot(data, p9.aes(x="plasmid_name", y="n_samples")) + p9.geom_col()
+                + p9.labs(title="Samples with each plasmid type, by Country",
+                          caption="Each bar counts samples, not hits;\na sample can have several plasmid types. Samples with no plasmid hit are in the bar 'no plasmid hit'.",
+                          x="Plasmid type", y="Number of samples")
+                + p9.facet_wrap("country_label") + p9.theme_light())
+    raise KeyError(plot_id)

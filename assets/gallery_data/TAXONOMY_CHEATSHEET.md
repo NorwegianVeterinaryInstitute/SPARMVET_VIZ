@@ -1,6 +1,6 @@
 # Gallery Taxonomy Cheatsheet
 
-Icons used consistently across all recipe manifests, recipe_meta.md tag strips, and the Gallery sidebar filter panels.
+Icons used consistently across all example data analysis recipes, example_meta.md tag strips, and the Gallery sidebar filter panels.
 
 ---
 
@@ -8,12 +8,12 @@ Icons used consistently across all recipe manifests, recipe_meta.md tag strips, 
 
 | Icon | Axis | Sidebar label | Where used |
 |------|------|--------------|-----------|
-| 📊 | **Family (Purpose)** | `📊 Family (Purpose)` | manifest `info.family`, meta `> 📊 …`, sidebar |
-| 🔢 | **Data Pattern** | `🔢 Data Pattern` | manifest `info.pattern`, meta `> … 🔢 …`, sidebar |
-| 📈 | **Difficulty** | `📈 Difficulty` | manifest `info.difficulty`, meta `> … 📈 …`, sidebar |
-| ⚙️ | **Primary Geom** | `⚙️ Primary Geom` | manifest `info.geom`, meta `> … ⚙️ …`, sidebar |
-| 🎯 | **What it Shows** | `🎯 What it Shows` | manifest `info.show`, meta `> … 🎯 …`, sidebar |
-| 📏 | **Sample Size** | `📏 Sample Size` | manifest `info.sample_size`, meta `> … 📏 …`, sidebar |
+| 📊 | **Family (Purpose)** | `📊 Family (Purpose)` | plot entry `taxonomy.family`, meta `> 📊 …`, sidebar |
+| 🔢 | **Data Pattern** | `🔢 Data Pattern` | plot entry `taxonomy.pattern`, meta `> … 🔢 …`, sidebar |
+| 📈 | **Difficulty** | `📈 Difficulty` | plot entry `taxonomy.difficulty`, meta `> … 📈 …`, sidebar |
+| ⚙️ | **Primary Geom** | `⚙️ Primary Geom` | derived from the first `geom_*` or `stat_*` layer (not typed), meta `> … ⚙️ …`, sidebar |
+| 🎯 | **What it Shows** | `🎯 What it Shows` | plot entry `taxonomy.show`, meta `> … 🎯 …`, sidebar |
+| 📏 | **Sample Size** | `📏 Sample Size` | plot entry `taxonomy.sample_size`, meta `> … 📏 …`, sidebar |
 
 ---
 
@@ -32,6 +32,7 @@ Icons used consistently across all recipe manifests, recipe_meta.md tag strips, 
 ### 🔢 Data Pattern
 | Value | Meaning |
 |-------|---------|
+| `2 Categorical` | Two categorical columns, no numeric column (counts or tiles) |
 | `1 Numeric` | One numeric column, no grouping |
 | `1 Numeric, 1 Categorical` | One numeric + one grouping variable |
 | `1 Numeric, 2 Categorical` | One numeric + two grouping variables |
@@ -51,7 +52,7 @@ Icons used consistently across all recipe manifests, recipe_meta.md tag strips, 
 | `Advanced` | Non-trivial wrangling, derived columns, or specialised geoms |
 
 ### ⚙️ Primary Geom
-The first `geom_*` or `stat_*` layer in the recipe. Use the exact plotnine function name (lowercase, underscore):
+The first `geom_*` or `stat_*` layer in the example. Use the exact plotnine function name (lowercase, underscore):
 
 `geom_area` · `geom_bar` · `geom_bin_2d` · `geom_boxplot` · `geom_col` · `geom_density`
 `geom_freqpoly` · `geom_histogram` · `geom_jitter` · `geom_line` · `geom_path` · `geom_point`
@@ -62,6 +63,7 @@ The first `geom_*` or `stat_*` layer in the recipe. Use the exact plotnine funct
 | Value | Use when the chart primarily communicates… |
 |-------|------------------------------------------|
 | `change` | A before/after or discrete shift between two states |
+| `comparison` | Values of several groups side by side, to see which differ |
 | `distribution` | The shape, spread, or density of values within a group |
 | `frequency` | Raw counts or how often values occur in bins |
 | `normality` | Whether data follows a normal/theoretical distribution |
@@ -81,12 +83,12 @@ The first `geom_*` or `stat_*` layer in the recipe. Use the exact plotnine funct
 
 ---
 
-## Tag strip format in recipe_meta.md
+## Tag strip format in example_meta.md
 
-Every `recipe_meta.md` must include a blockquote tag strip on line 3 (after the `## Name` heading and a blank line):
+Every `example_meta.md` must include a blockquote tag strip on line 3 (after the `## Name` heading and a blank line):
 
 ```markdown
-## Recipe Name
+## Example Name
 
 > 📊 Family · 🔢 Data Pattern · 📈 Difficulty · ⚙️ geom_name · 🎯 show_value · 📏 sample_size_value
 ```
@@ -100,16 +102,24 @@ Example:
 
 ---
 
-## Manifest info block format
+## Where the five typed axes are written (rules_gallery_standards.md section 2)
+
+The `taxonomy` mapping sits on the plot entry of the example, not in `info`; `info` holds `ui_label`, `description` and `submission_date`. The sixth axis, `geom`, is derived from the first `geom_*` or `stat_*` layer and is not typed.
 
 ```yaml
 info:
-  name: Recipe Name
+  ui_label: Example Name
   submission_date: 'YYYY-MM-DD'
-  family: Distribution         # 📊
-  pattern: 1 Numeric, 1 Categorical  # 🔢
-  difficulty: Intermediate     # 📈
-  geom: geom_violin            # ⚙️
-  show: distribution           # 🎯
-  sample_size: medium+         # 📏
+analysis_groups:
+  example:
+    ui_label: Example
+    plots:
+      example_plot:
+        ui_label: Example Name
+        taxonomy:
+          family: Distribution               # 📊
+          pattern: 1 Numeric, 1 Categorical  # 🔢
+          difficulty: Intermediate           # 📈
+          show: distribution                 # 🎯
+          sample_size: medium+               # 📏
 ```

@@ -1,0 +1,49 @@
+id: beeswarm_sina
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Beeswarm / Sina Plot
+  description: >-
+    Shows individual data points distributed within a category using a jittered-violin hybrid. Better than boxplot
+    alone when sample size is small to medium and individual values matter.
+  submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/violin_and_boxplot_ggplot2.html
+data_schemas:
+  example:
+    ui_label: Example data
+    description: >-
+      The data of this example: 100 rows and 2 columns (species, mic_value).
+    source: {type: local_tsv}
+    null_values: []
+    strip: true
+    input_fields:
+      species: {type: String}
+      mic_value: {type: Float64}
+    tier1: {steps: []}
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  example:
+    ui_label: Example
+    description: The one plot of this example.
+    plots:
+      beeswarm_sina:
+        ui_label: Beeswarm / Sina Plot
+        description: >-
+          Drawn with geom_sina; x is species, y is mic_value, color is species.
+        taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: distribution,
+          sample_size: individual points}
+        target_dataset: example
+        mapping: {x: species, y: mic_value, color: species}
+        layers:
+          - {name: geom_sina, params: {alpha: 0.6, size: 2, random_state: 0}}
+          - {name: scale_y_continuous, params: {trans: log2, breaks: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16], labels: ['0.125', '0.25', '0.5', '1', '2', '4', '8', '16']}}
+          - {name: guide_none, params: {mapping: color}}
+          - name: labs
+            params:
+              title: MIC by species (sina plot)
+              x: Species
+              y: MIC value (log2 scale)

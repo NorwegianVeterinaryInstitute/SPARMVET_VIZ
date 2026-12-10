@@ -1,0 +1,222 @@
+# The third-party components of a release that are not Python packages (those are read from the packages themselves at build time).
+# assets/scripts/build_portable_release.py reads this file through release/third_party.py and writes THIRD_PARTY_LICENSES/ into every build.
+# A text is a file of release/third_party/texts/, taken from the project's own repository at the version named here (the address is `text_url`;
+# retrieved 2026-12-07) and kept unchanged. Quarto's own files stay as the official archive has them.
+#
+# kind: where the component is.   "quarto" = inside the Quarto folder of the release; "tinytex" = inside the tinytex folder (the LaTeX of the PDF report); "image" = the base image of the container; "app" = a file of the app.
+# copyleft: "gpl" = GPL-2.0-or-later (written offer and source link are printed), "lgpl", "mpl" (source pointer printed), "" = permissive.
+
+[[component]]
+id = "quarto"
+name = "Quarto"
+version = "1.8.27"
+kind = "quarto"
+licence = "MIT"
+role = "renders the report of an export; the unmodified official archive (quarto/ in the full zip and in the image; fetched at the first start in the uv way)"
+texts = ["quarto-1.8.27-COPYING.md", "quarto-1.8.27-COPYRIGHT.txt"]
+text_url = "the official archive of Quarto 1.8.27 (share/COPYING.md and share/COPYRIGHT; the build checks that the archive holds the same files)"
+home = "https://quarto.org"
+source = "https://github.com/quarto-dev/quarto-cli/tree/v1.8.27"
+note = "Quarto is a registered trademark of Posit Software, PBC. It is named here only to say what the release contains."
+
+[[component]]
+id = "pandoc"
+name = "Pandoc"
+version = "3.6.3"
+kind = "quarto"
+licence = "GPL-2.0-or-later"
+copyleft = "gpl"
+role = "converts the report; run by Quarto as a separate program (quarto/bin/tools/*/pandoc), unmodified, never linked into our code"
+texts = ["pandoc-3.6.3-COPYING-GPL-2.0.txt", "pandoc-3.6.3-COPYRIGHT.txt"]
+text_url = "https://github.com/jgm/pandoc/blob/3.6.3/COPYING.md"
+home = "https://pandoc.org"
+source = "https://github.com/jgm/pandoc/archive/refs/tags/3.6.3.tar.gz"
+note = "The version is the one of `quarto/bin/tools/*/pandoc --version` in Quarto 1.8.27 (checked 2026-12-07). The Haskell libraries linked into the pandoc program carry their own licences, which the Quarto archive does not list; not verified here."
+
+[[component]]
+id = "deno"
+name = "Deno"
+version = "2.3.1"
+kind = "quarto"
+licence = "MIT"
+role = "JavaScript runtime that Quarto runs on (quarto/bin/tools/*/deno)"
+texts = ["deno-2.3.1-LICENSE-MIT.txt"]
+text_url = "https://github.com/denoland/deno/blob/v2.3.1/LICENSE.md"
+home = "https://deno.com"
+source = "https://github.com/denoland/deno/tree/v2.3.1"
+
+[[component]]
+id = "deno_dom"
+name = "deno-dom (libplugin)"
+version = "not stated in the archive"
+kind = "quarto"
+licence = "MIT"
+role = "HTML parser plugin of Deno used by Quarto (quarto/bin/tools/*/deno_dom)"
+texts = ["deno_dom-LICENSE-MIT.txt"]
+text_url = "https://github.com/b-fuze/deno-dom/blob/HEAD/LICENSE"
+home = "https://github.com/b-fuze/deno-dom"
+source = "https://github.com/b-fuze/deno-dom"
+note = "The archive does not say which version it holds; the licence text is that of the repository on 2026-12-07."
+
+[[component]]
+id = "esbuild"
+name = "esbuild"
+version = "0.25.3"
+kind = "quarto"
+licence = "MIT"
+role = "bundles JavaScript for Quarto (quarto/bin/tools/*/esbuild)"
+texts = ["esbuild-0.25.3-LICENSE-MIT.txt"]
+text_url = "https://github.com/evanw/esbuild/blob/v0.25.3/LICENSE.md"
+home = "https://esbuild.github.io"
+source = "https://github.com/evanw/esbuild/tree/v0.25.3"
+note = "esbuild is written in Go; the program also contains parts of the Go standard library (BSD-3-Clause licence of the Go project, https://go.dev/LICENSE). Not verified here."
+
+[[component]]
+id = "typst"
+name = "Typst"
+version = "0.13.0"
+kind = "quarto"
+licence = "Apache-2.0"
+role = "typesetting for the PDF format of Quarto (quarto/bin/tools/*/typst)"
+texts = ["typst-0.13.0-LICENSE-Apache-2.0.txt", "typst-0.13.0-NOTICE.txt"]
+text_url = "https://github.com/typst/typst/blob/v0.13.0/LICENSE"
+home = "https://typst.app"
+source = "https://github.com/typst/typst/tree/v0.13.0"
+
+[[component]]
+id = "dart-sass"
+name = "Dart Sass"
+version = "1.87.0"
+kind = "quarto"
+licence = "MIT"
+role = "compiles the style sheets of Quarto (quarto/bin/tools/*/dart-sass); its own LICENSE file is kept in dart-sass/src/LICENSE"
+texts = ["dart-sass-1.87.0-LICENSE-MIT.txt"]
+text_url = "https://github.com/sass/dart-sass/blob/1.87.0/LICENSE"
+home = "https://sass-lang.com/dart-sass"
+source = "https://github.com/sass/dart-sass/tree/1.87.0"
+
+[[component]]
+id = "quarto-js"
+name = "Observable runtime and Juice (inside Quarto's program files)"
+version = "versions not stated in the archive"
+kind = "quarto"
+licence = "ISC (Observable runtime), MIT (Juice)"
+role = "listed by Quarto as dependencies of its program files (https://quarto.org/license.html, read 2026-12-07)"
+texts = ["observable-runtime-LICENSE-ISC.txt", "juice-LICENSE-MIT.txt"]
+text_url = "https://github.com/observablehq/runtime/blob/main/LICENSE ; https://github.com/Automattic/juice/blob/HEAD/LICENSE.md"
+home = "https://quarto.org/license.html"
+source = "https://github.com/observablehq/runtime ; https://github.com/Automattic/juice"
+note = "Texts of the repositories on 2026-12-07; the versions inside Quarto 1.8.27 are not stated."
+
+[[component]]
+id = "quarto-web"
+name = "Web libraries in Quarto's share folder (Bootstrap 5, Bootswatch, Popper, reveal.js, mermaid, pdf.js, Font Awesome fonts and others)"
+version = "as in Quarto 1.8.27"
+kind = "quarto"
+licence = "MIT and others, each stated in the file or the folder (for example quarto/share/formats/pdf/pdfjs/LICENSE, quarto/share/formats/revealjs/plugins/chalkboard/font-awesome/LICENSE.txt)"
+role = "style sheets and scripts that Quarto writes into a rendered report; kept as the archive has them, with the notices of the files"
+home = "https://quarto.org/license.html"
+note = "axe-core (MPL-2.0, listed on quarto.org/license.html) is NOT in the Quarto 1.8.27 files: only Quarto's own axe-check.js is (checked 2026-12-07, no axe.min.js in the archive)."
+
+[[component]]
+id = "certifi"
+name = "certifi"
+version = "see the locked version in the list of Python packages"
+kind = "python"
+licence = "MPL-2.0"
+copyleft = "mpl"
+role = "a Python package (the list of the CA certificates); shipped unmodified"
+texts = ["MPL-2.0.txt"]
+text_url = "https://www.mozilla.org/media/MPL/2.0/index.txt"
+home = "https://github.com/certifi/python-certifi"
+source = "https://github.com/certifi/python-certifi ; https://pypi.org/project/certifi/#files"
+
+[[component]]
+id = "orjson"
+name = "orjson"
+version = "see the locked version in the list of Python packages"
+kind = "python"
+licence = "MPL-2.0 AND (Apache-2.0 OR MIT)"
+copyleft = "mpl"
+role = "a Python package (fast JSON); shipped unmodified"
+texts = ["MPL-2.0.txt"]
+text_url = "https://www.mozilla.org/media/MPL/2.0/index.txt"
+home = "https://github.com/ijl/orjson"
+source = "https://github.com/ijl/orjson ; https://pypi.org/project/orjson/#files"
+
+[[component]]
+id = "gcc-runtime"
+name = "libgfortran and libquadmath (inside the numpy and scipy wheels)"
+version = "the versions in the wheels (see numpy.libs and scipy.libs of the Linux packages)"
+kind = "python"
+licence = "GPL-3.0-or-later WITH GCC-exception-3.1 (libgfortran); LGPL-2.1-or-later (libquadmath)"
+copyleft = "lgpl"
+role = "runtime libraries of the GCC compiler that the numpy and scipy wheels contain as shared libraries; shipped unmodified"
+texts = ["LGPL-2.1.txt"]
+text_url = "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt"
+home = "https://gcc.gnu.org"
+source = "https://gcc.gnu.org/git.html (the GCC source; the wheels' own LICENSE.txt files, in python-packages/, name the libraries and their licences)"
+note = "The GCC Runtime Library Exception (version 3.1) allows these libraries to be redistributed with programs that are not under the GPL; its text is quoted in the LICENSE.txt of the numpy and scipy wheels."
+
+[[component]]
+id = "debian"
+name = "Debian base of the container image (python:3.14-slim)"
+version = "the image pinned by its digest in the Dockerfile"
+kind = "image"
+licence = "various (mostly GPL, LGPL and permissive licences)"
+copyleft = "gpl"
+role = "the operating system and the Python of the container image; not part of the other builds"
+home = "https://www.debian.org"
+source = "https://sources.debian.org and https://hub.docker.com/_/python (the source of every Debian package is published by Debian; the Python is built by the Docker Official Image from the CPython source of python.org)"
+note = "Inside the image: the licence of Python is /usr/local/lib/python3.14/LICENSE.txt and the copyright and licence of each Debian package is /usr/share/doc/<package>/copyright. Debian is a registered trademark of Software in the Public Interest, Inc., named only to say what the image is based on."
+
+[[component]]
+id = "vendored-js"
+name = "JavaScript, style sheets and fonts of the app (app/src/www/vendor)"
+version = "cytoscape 3.29.2, dagre 0.8.5, cytoscape-dagre 2.5.0, Bootstrap Icons 1.11.1"
+kind = "app"
+licence = "MIT"
+role = "the graph view of the lineage panel and the icons; the licence texts are in app/src/www/vendor/licenses/ (listed in VENDOR_MANIFEST.md); the files keep their own notices, which include those of the libraries bundled inside them (for example graphlib in dagre.min.js)"
+home = "https://github.com/cytoscape/cytoscape.js ; https://github.com/dagrejs/dagre ; https://github.com/cytoscape/cytoscape.js-dagre ; https://github.com/twbs/icons"
+source = "the files are the unmodified distribution files; see app/src/www/vendor/VENDOR_MANIFEST.md"
+
+[[component]]
+id = "tinytex"
+name = "TinyTeX (a TeX Live 2026 distribution) and the TeX packages added to it"
+version = "v2026.12.04 (TeX Live 2026)"
+kind = "tinytex"
+licence = "a mix of free licences, package by package, read from the TeX Live catalogue of this exact tree (texlive/texlive-licences.txt lists every licence name with its packages): LPPL (1.0, 1.2, 1.3, 1.3c) for most TeX packages; GPL (2, 2 or later; some programs: LuaTeX, pdfTeX, dvipdfmx, latexmk, and the URW fonts with their font exception), LGPL-2.1 (kpathsea), GUST Font License (Latin Modern), OFL-1.1 (amsfonts, inconsolata), Apache-2.0 (inconsolata), MIT, X11, public domain, Knuth's TeX licence, CC-BY-SA-4.0 (extractbb) and other free licences stated in the package's own files. TeX Live's own summary is LICENSE.TL"
+copyleft = "gpl"
+role = "the LaTeX that Quarto runs to make the PDF form of the report of an export (tinytex/ in the full zip and in the image; fetched at the first start in the uv way); its programs are unmodified TeX Live binaries"
+texts = ["LPPL-1.3c.txt", "LPPL-1.2.txt", "LPPL-1.0.txt", "GUST-FONT-LICENSE.txt", "GPL-3.0.txt", "OFL-1.1.txt", "CC-BY-SA-4.0.txt"]
+text_url = "LPPL 1.3c, 1.2 and 1.0: latex-project.org/lppl/ (lppl-1-3c.txt, lppl-1-2.txt, lppl-1-0.txt); CC-BY-SA-4.0: creativecommons.org/licenses/by-sa/4.0/legalcode.txt; GUST Font License: doc/fonts/lm of the TeX Live package lm; GPL-3.0-or-later: gnu.org/licenses/gpl-3.0.txt; OFL-1.1: the SPDX license list (the GPL-2.0 text is in pandoc-3.6.3-COPYING-GPL-2.0.txt and the LGPL-2.1 text in LGPL-2.1.txt above)"
+home = "https://yihui.org/tinytex/ ; https://tug.org/texlive/"
+source = "https://ctan.uib.no/systems/texlive/Source/texlive-20260301-source.tar.xz (the TeX Live source release of the programs; the TeX packages are source files themselves, see CTAN: https://ctan.org/pkg/<package>)"
+note = "The licence and revision of every package in the tree is in texlive/texlive-packages.txt; LICENSE.TL and LICENSE.CTAN of TeX Live are in texlive/. Packages under minor free licences (knuth, x11, pd and others) keep the notices in their own files in tinytex/texmf-dist. Not legal advice; the libraries linked into the TeX Live programs are not listed by TinyTeX and not verified here."
+
+[[component]]
+id = "chromium"
+name = "Chromium (Chrome for Testing: chrome-headless-shell) and the components inside it"
+version = "158.0.8127.107 (Stable channel, 2026-12-08)"
+kind = "chromium"
+licence = "BSD-3-Clause for Chromium itself (The Chromium Authors); the 316 components inside it keep their own licences, listed one by one in its LICENSE.headless_shell (mostly Apache-2.0, MIT, BSD, Unicode); parts are LGPL-2.1 or later (FFmpeg), LGPL/BSD (WebKit), MPL-2.0 (the symphonia audio libraries), and the interface headers of GTK, Speech Dispatcher and plasma-wayland-protocols (LGPL); the hyphenation patterns are under many licences"
+copyleft = "lgpl"
+role = "the headless browser that Quarto draws the Data Lineage diagram of the PDF and Word reports with (chromium/ in the full zip and in the image; fetched at the first start in the uv way); Google's unmodified build. The Linux build also brings the system libraries that a bare Linux lacks (chromium/lib/, D-1112): unmodified libraries from Ubuntu 22.04 packages (NSS and NSPR: MPL-2.0 or GPL-2.0-or-later or LGPL-2.1-or-later; GLib: LGPL-2.1-or-later; ALSA: LGPL-2.1-or-later; the X11 and XCB libraries, libxkbcommon, libdrm, libwayland, libbsd and the others: MIT, BSD or similar; AT-SPI and ATK: LGPL-2.1-or-later; D-Bus: AFL-2.1 or GPL-2.0-or-later; expat: MIT), each package's copyright text in THIRD_PARTY_LICENSES/chromium/libs/; they are put on the library path of the browser only, and only when the computer lacks them"
+texts = ["chromium-158.0.8127.107-LICENSE.headless_shell-linux.txt", "chromium-158.0.8127.107-LICENSE.headless_shell-windows.txt"]
+text_url = "the archive of the browser itself (LICENSE.headless_shell in chromium/; the build checks that the archive holds the same file as the kept text); the same text is in chromium/ here, one file for each platform"
+home = "https://googlechromelabs.github.io/chrome-for-testing/ ; https://www.chromium.org"
+source = "https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.107 (the Chromium source of this exact version, with FFmpeg and the other third_party components; the symphonia source: https://github.com/pdeljanov/Symphonia). The source of the bundled Ubuntu libraries is published by Ubuntu (https://packages.ubuntu.com/jammy/ for each package named in chromium/ARCHIVE.txt, source package link on its page) and we give it on request"
+note = "The browser is used only to draw a diagram and is run as a separate program by Quarto; it is never updated by itself and never visits the internet. chromium/chromium-components.txt lists the components of its licence file. Google and Chrome are trademarks of Google LLC, named only to say what the release contains. Not legal advice."
+
+[[component]]
+id = "dejavu-fonts"
+name = "DejaVu Sans (the font of the lineage diagrams on Linux)"
+version = "2.37"
+kind = "chromium"
+licence = "Bitstream Vera Fonts Copyright licence (permission to use, copy, merge, publish, distribute and sell copies, also inside a larger package; the copyright notices and the licence text go with every copy); the DejaVu changes are in the public domain; glyphs imported from Arev fonts are (c) Tavmjong Bah under a similar licence"
+role = "a free font that the Linux build puts in chromium/fonts, so that the headless browser can write the text of the Data Lineage diagrams of the PDF and Word reports on a bare Linux that has no font (D-1123); the unmodified files DejaVuSans.ttf and DejaVuSans-Bold.ttf, read only by the browser through its private fontconfig file (chromium/fonts.conf); nothing is installed on the system. Not in the Windows build"
+texts = ["dejavu-fonts-2.37-LICENSE.txt", "dejavu-fonts-2.37-AUTHORS.txt"]
+text_url = "https://github.com/dejavu-fonts/dejavu-fonts/blob/version_2_37/LICENSE and AUTHORS (the files LICENSE and AUTHORS of the release archive dejavu-fonts-ttf-2.37.tar.bz2; the build checks that the shipped fonts/LICENSE and fonts/AUTHORS are the same files); the licence page: https://dejavu-fonts.github.io/License.html"
+home = "https://dejavu-fonts.github.io/"
+source = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2 (the font files are the source form we use; the project's sources: https://github.com/dejavu-fonts/dejavu-fonts)"
+note = "We do not modify, rename or sell the font files: the licence forbids a modified font under the names Bitstream or Vera, and a sale of the font by itself. 'Bitstream Vera' is a trademark of Bitstream, Inc.; DejaVu is named only to say what the release contains. Checked 2026-12-09. Not legal advice."

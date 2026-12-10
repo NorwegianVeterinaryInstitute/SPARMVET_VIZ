@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# engine: python-polars (reads Excel sheets into Polars tables)
 # libs/ingestion/src/ingestion/excel_handler.py
 import argparse
 import polars as pl
@@ -14,7 +15,7 @@ def main():
                         help="Path to the multi-sheet Excel report.")
     parser.add_argument("--config", required=True,
                         help="Path to the YAML configuration file mapping sheets to primary keys.")
-    parser.add_argument("--out_dir", required=False, default="assets/test_data/extracted_sheets",
+    parser.add_argument("--out_dir", required=False, default="testing/data/extracted_sheets",
                         help="Output directory for the extracted TSV files.")
     parser.add_argument("--standardized_pkey", required=False, default="id",
                         help="The standard column name the primary key will be renamed to in the TSV outputs.")

@@ -1,0 +1,136 @@
+"""The audit log in use: where a session's log is, and the writes the audit entry makes to it (no Shiny; ledger D-0679, D-0748, D-0817; AUDIT-LOG-DESIGN-AND-BUILD).
+
+A log that cannot be written never stops the step (D-0581: nothing blocks): every function here returns a plain warning (or None when it went well) and the caller shows it. A tried step has no record
+(D-0783). The initials are the ones typed once per session (D-0677).
+
+# @deps
+# provides: function:entity_id_columns, function:log_of, function:record_added, function:record_removed, function:record_restored, function:record_export, function:warning_of
+# consumes: app/modules/audit_log.py, app/modules/app_root.py (app_folder)
+# consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/tests/test_audit_log_use.py
+# doc: .claude/knowledge/decision_ledger.md (D-0679, D-0748, D-0817)
+# @end_deps
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Callable, List, Mapping, Optional, Sequence
+
+from app.modules import app_versions
+from app.modules import audit_log as L
+from app.modules.app_root import app_folder
+
+
+
+def entity_id_columns(raw: Any) -> List[str]:
+    """The names of the columns the recipe declares `is_entity_id` (the metadata first, then the tables of `data_schemas`), each once: the columns whose values the audit log writes for the removed entities."""
+    from utils.id_completion import candidate_tables, declared_id_columns
+    names: List[str] = []
+    try:
+        for _table, _kind, schema in candidate_tables(raw if isinstance(raw, dict) else {}):
+            for column in declared_id_columns(schema):
+                if column not in names:
+                    names.append(column)
+    except Exception:
+        return []
+    return names
+
+
+def _plain(error: BaseException) -> str:
+    return f"The audit log could not be written ({type(error).__name__}: {error}). The step itself was not stopped; the audit steps and the session are saved as usual."
+
+
+def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "") -> Optional[L.AuditLog]:
+    """The log of the session the view is on (`state["session_id"]`), opened with its first record when it is new; None when the view has no session yet."""
+    session_id = str((state or {}).get("session_id") or "")
+    if not session_id:
+        return None
+    log = L.AuditLog(L.log_path(app_folder(user_data, "audit_logs"), session_id))
+    log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""), app_versions.app_version())
+    return log
+
+
+def warning_of(log_or_none: Optional[L.AuditLog]) -> str:
+    """The quiet size line for the panel and the export ("" when below every limit or when there is no log)."""
+    if log_or_none is None:
+        return ""
+    return L.size_line(log_or_none.size())
+
+
+def _guarded(fn: Callable[[], Optional[str]]) -> Optional[str]:
+    try:
+        return fn()
+    except Exception as error:         # AuditLogError, OSError: told, never raised into the step
+        return _plain(error)
+
+
+def record_added(user_data, state: Mapping[str, Any], recipe_id: str, node: Mapping[str, Any], *, what_words: str, place_words: str, initials: str, reaches: Sequence[Mapping[str, Any]] = (),
+                 warnings: Sequence[Mapping[str, str]] = (), removed_ids: Optional[Mapping[str, Any]] = None, place_number=(1, 1)) -> Optional[str]:
+    """Write the `step_added` record of a node written at one place. Returns a plain warning when it could not be written (or when the record is long), else None."""
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return "The audit log could not be written: this view has no session yet."
+        record = log.append(L.EVENT_ADDED, L.step_added_record(node, what_words=what_words, place_words=place_words, initials=initials, reaches=reaches, warnings=warnings,
+                                                               removed_ids=removed_ids, order_in_decision=place_number))
+        import json
+        length = len(json.dumps(record, ensure_ascii=False))
+        return L.size_line(log.size(), length) or None
+    return _guarded(go)
+
+
+def record_removed(user_data, state: Mapping[str, Any], recipe_id: str, node: Mapping[str, Any], *, place_words: str, initials: str, now_in_force: Sequence[Mapping[str, Any]]) -> Optional[str]:
+    """Write the SHORT `step_removed` record of a step removed at one place (no reason, D-0684, D-0817)."""
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return "The audit log could not be written: this view has no session yet."
+        log.append(L.EVENT_REMOVED, L.step_removed_record(node, place_words=place_words, initials=initials, now_in_force=now_in_force))
+        return None
+    return _guarded(go)
+
+
+def record_restored(user_data, state: Mapping[str, Any], recipe_id: str, steps_in_force: int) -> Optional[str]:
+    """Write the `session_restored` record."""
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return None
+        log.append(L.EVENT_RESTORED, {"session_id": state.get("session_id"), "steps_in_force": int(steps_in_force)})
+        return None
+    return _guarded(go)
+
+
+def record_metadata_change(user_data, state: Mapping[str, Any], recipe_id: str, event: Mapping[str, Any]) -> Optional[str]:
+    """Write the `metadata_changed` record (S7, D-1017): the version before and now, why, the tables built again. Returns a plain warning when it could not be written."""
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return None
+        log.append(L.EVENT_METADATA, {k: event.get(k) for k in ("from", "to", "old_sha256", "new_sha256", "same_bytes_as", "why", "tables_rebuilt")})
+        return None
+    return _guarded(go)
+
+
+def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, result) -> Optional[str]:
+    """Write the `steps_reapplied` record (S7, D-1019): each step applied again, re-measured, set aside or back. `result` is a `metadata_update.ReapplyResult`."""
+    from app.modules.metadata_update import event_steps
+
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return None
+        log.append(L.EVENT_REAPPLIED, {"metadata_version": result.version, "metadata_sha256": result.sha256, "step_results": event_steps(result)})
+        return None
+    return _guarded(go)
+
+
+def record_export(user_data, state: Mapping[str, Any], recipe_id: str, steps_in_force: List[str], recipe_sha256: str, data_batch_hash: str, bundle_last_hash: str = "") -> Optional[str]:
+    """Write the `export_made` record (which steps were in force, the hashes of the export and the hash the bundle's own copy of the log ends on). Called when the bundle is complete, not before."""
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return None
+        log.append(L.EVENT_EXPORT, {"steps_in_force": list(steps_in_force), "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
+                                         "bundle_log_last_hash": bundle_last_hash})
+        return None
+    return _guarded(go)

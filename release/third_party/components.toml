@@ -4,6 +4,9 @@
 # retrieved 2026-12-07) and kept unchanged. Quarto's own files stay as the official archive has them.
 #
 # kind: where the component is.   "quarto" = inside the Quarto folder of the release; "tinytex" = inside the tinytex folder (the LaTeX of the PDF report); "image" = the base image of the container; "app" = a file of the app.
+# platforms: (optional) the platforms ("linux", "windows") whose zip holds the component; without it the component is in every build.
+# covers: (optional) globs, relative to docs/_site/site_libs, of the shipped web library files this entry gives a licence for; the build stops when a shipped file there is covered by no entry.
+# linked: (optional) the libraries that are linked inside a program, or where their published list is (a link that works, checked when the entry was written).
 # copyleft: "gpl" = GPL-2.0-or-later (written offer and source link are printed), "lgpl", "mpl" (source pointer printed), "" = permissive.
 
 [[component]]
@@ -31,7 +34,8 @@ texts = ["pandoc-3.6.3-COPYING-GPL-2.0.txt", "pandoc-3.6.3-COPYRIGHT.txt"]
 text_url = "https://github.com/jgm/pandoc/blob/3.6.3/COPYING.md"
 home = "https://pandoc.org"
 source = "https://github.com/jgm/pandoc/archive/refs/tags/3.6.3.tar.gz"
-note = "The version is the one of `quarto/bin/tools/*/pandoc --version` in Quarto 1.8.27 (checked 2026-12-07). The Haskell libraries linked into the pandoc program carry their own licences, which the Quarto archive does not list; not verified here."
+note = "The version is the one of `quarto/bin/tools/*/pandoc --version` in Quarto 1.8.27 (checked 2026-12-07). The Haskell libraries linked into the pandoc program carry their own licences, which neither the Quarto archive nor Pandoc's own COPYRIGHT file lists one by one."
+linked = "The Haskell libraries that Pandoc 3.6.3 is built from are named, with their versions, in https://github.com/jgm/pandoc/blob/3.6.3/pandoc.cabal (build-depends of the pandoc library and executable) and https://github.com/jgm/pandoc/blob/3.6.3/stack.yaml and https://github.com/jgm/pandoc/blob/3.6.3/cabal.project (the exact versions of the release build); each is on Hackage (https://hackage.haskell.org/package/<name>) with its licence. Pandoc's own COPYRIGHT file (texts/pandoc-3.6.3-COPYRIGHT.txt) lists the licences of the code copied into Pandoc itself. Not listed library by library here."
 
 [[component]]
 id = "deno"
@@ -44,6 +48,7 @@ texts = ["deno-2.3.1-LICENSE-MIT.txt"]
 text_url = "https://github.com/denoland/deno/blob/v2.3.1/LICENSE.md"
 home = "https://deno.com"
 source = "https://github.com/denoland/deno/tree/v2.3.1"
+linked = "The Rust crates linked into Deno 2.3.1 (and the V8 engine, BSD-3-Clause, built by https://github.com/denoland/rusty_v8) are pinned, with their versions, in https://github.com/denoland/deno/blob/v2.3.1/Cargo.lock; every crate states its licence on https://crates.io/crates/<name>. Deno's own repository ships only its LICENSE.md. Not listed crate by crate here."
 
 [[component]]
 id = "deno_dom"
@@ -65,11 +70,11 @@ version = "0.25.3"
 kind = "quarto"
 licence = "MIT"
 role = "bundles JavaScript for Quarto (quarto/bin/tools/*/esbuild)"
-texts = ["esbuild-0.25.3-LICENSE-MIT.txt"]
-text_url = "https://github.com/evanw/esbuild/blob/v0.25.3/LICENSE.md"
+texts = ["esbuild-0.25.3-LICENSE-MIT.txt", "go-LICENSE-BSD-3-Clause.txt", "go-PATENTS.txt"]
+text_url = "https://github.com/evanw/esbuild/blob/v0.25.3/LICENSE.md ; Go: https://github.com/golang/go/blob/master/LICENSE and PATENTS (go.dev/LICENSE is the same text)"
 home = "https://esbuild.github.io"
 source = "https://github.com/evanw/esbuild/tree/v0.25.3"
-note = "esbuild is written in Go; the program also contains parts of the Go standard library (BSD-3-Clause licence of the Go project, https://go.dev/LICENSE). Not verified here."
+note = "esbuild is written in Go: the program contains parts of the Go standard library, under the BSD-3-Clause licence of the Go project (texts/go-LICENSE-BSD-3-Clause.txt, with the additional patent grant texts/go-PATENTS.txt, both text of the Go repository https://github.com/golang/go on 2026-12-10). The one other library esbuild links is golang.org/x/sys (BSD-3-Clause, the Go project, same text), named in https://github.com/evanw/esbuild/blob/v0.25.3/go.mod. The Go version that built the shipped binary is not stated in the archive."
 
 [[component]]
 id = "typst"
@@ -82,6 +87,7 @@ texts = ["typst-0.13.0-LICENSE-Apache-2.0.txt", "typst-0.13.0-NOTICE.txt"]
 text_url = "https://github.com/typst/typst/blob/v0.13.0/LICENSE"
 home = "https://typst.app"
 source = "https://github.com/typst/typst/tree/v0.13.0"
+linked = "The Rust crates linked into Typst 0.13.0 are pinned in https://github.com/typst/typst/blob/v0.13.0/Cargo.lock; every crate states its licence on https://crates.io/crates/<name>. Typst's NOTICE (texts/typst-0.13.0-NOTICE.txt) is shipped. Not listed crate by crate here."
 
 [[component]]
 id = "dart-sass"
@@ -146,9 +152,10 @@ source = "https://github.com/ijl/orjson ; https://pypi.org/project/orjson/#files
 
 [[component]]
 id = "gcc-runtime"
-name = "libgfortran and libquadmath (inside the numpy and scipy wheels)"
+name = "libgfortran and libquadmath (inside the numpy and scipy wheels of Linux)"
 version = "the versions in the wheels (see numpy.libs and scipy.libs of the Linux packages)"
 kind = "python"
+platforms = ["linux"]
 licence = "GPL-3.0-or-later WITH GCC-exception-3.1 (libgfortran); LGPL-2.1-or-later (libquadmath)"
 copyleft = "lgpl"
 role = "runtime libraries of the GCC compiler that the numpy and scipy wheels contain as shared libraries; shipped unmodified"
@@ -192,7 +199,8 @@ texts = ["LPPL-1.3c.txt", "LPPL-1.2.txt", "LPPL-1.0.txt", "GUST-FONT-LICENSE.txt
 text_url = "LPPL 1.3c, 1.2 and 1.0: latex-project.org/lppl/ (lppl-1-3c.txt, lppl-1-2.txt, lppl-1-0.txt); CC-BY-SA-4.0: creativecommons.org/licenses/by-sa/4.0/legalcode.txt; GUST Font License: doc/fonts/lm of the TeX Live package lm; GPL-3.0-or-later: gnu.org/licenses/gpl-3.0.txt; OFL-1.1: the SPDX license list (the GPL-2.0 text is in pandoc-3.6.3-COPYING-GPL-2.0.txt and the LGPL-2.1 text in LGPL-2.1.txt above)"
 home = "https://yihui.org/tinytex/ ; https://tug.org/texlive/"
 source = "https://ctan.uib.no/systems/texlive/Source/texlive-20260301-source.tar.xz (the TeX Live source release of the programs; the TeX packages are source files themselves, see CTAN: https://ctan.org/pkg/<package>)"
-note = "The licence and revision of every package in the tree is in texlive/texlive-packages.txt; LICENSE.TL and LICENSE.CTAN of TeX Live are in texlive/. Packages under minor free licences (knuth, x11, pd and others) keep the notices in their own files in tinytex/texmf-dist. Not legal advice; the libraries linked into the TeX Live programs are not listed by TinyTeX and not verified here."
+note = "The licence and revision of every package in the tree is in texlive/texlive-packages.txt; LICENSE.TL and LICENSE.CTAN of TeX Live are in texlive/. Packages under minor free licences (knuth, x11, pd and others) keep the notices in their own files in tinytex/texmf-dist. Not legal advice."
+linked = "The libraries that the TeX Live programs are built with (zlib, libpng, freetype, harfbuzz, graphite2, ICU, cairo, pixman, kpathsea, and others) are in the source release of TeX Live, folder libs/ (https://ctan.uib.no/systems/texlive/Source/texlive-20260301-source.tar.xz; the folder libs/README of that tarball lists them with their versions; a mirror of the development tree: https://github.com/TeX-Live/texlive-source/tree/trunk/libs, which is trunk and not the 2026 release). TinyTeX does not list them. Not listed library by library here."
 
 [[component]]
 id = "chromium"
@@ -206,7 +214,7 @@ texts = ["chromium-158.0.8127.107-LICENSE.headless_shell-linux.txt", "chromium-1
 text_url = "the archive of the browser itself (LICENSE.headless_shell in chromium/; the build checks that the archive holds the same file as the kept text); the same text is in chromium/ here, one file for each platform"
 home = "https://googlechromelabs.github.io/chrome-for-testing/ ; https://www.chromium.org"
 source = "https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.107 (the Chromium source of this exact version, with FFmpeg and the other third_party components; the symphonia source: https://github.com/pdeljanov/Symphonia). The source of the bundled Ubuntu libraries is published by Ubuntu (https://packages.ubuntu.com/jammy/ for each package named in chromium/ARCHIVE.txt, source package link on its page) and we give it on request"
-note = "The browser is used only to draw a diagram and is run as a separate program by Quarto; it is never updated by itself and never visits the internet. chromium/chromium-components.txt lists the components of its licence file. Google and Chrome are trademarks of Google LLC, named only to say what the release contains. Not legal advice."
+note = "FFmpeg (LGPL-2.1-or-later; LICENSE.headless_shell names it under \"ffmpeg\") is linked STATICALLY into the program chrome-headless-shell. How this was checked on the Linux build (2026-12-10): no libffmpeg file is shipped in chromium/; the list of needed libraries of the program (readelf -d, ELF NEEDED) names no libavcodec or libffmpeg; the program contains FFmpeg symbols (FFmpegDemuxer, FFmpegAudioDecoder, FFmpegVideoDecoder). Chromium's build file for FFmpeg also builds a static library in a normal build (https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/refs/heads/master/BUILD.gn, `link_target_type = \"static_library\"`, read on master, not on the tag). The FFmpeg revision of this exact Chromium version is 42a2a7a2b2ceb0b1554af1e99a8cdaae189404bb, recorded as `ffmpeg_revision` in the DEPS file of Chromium 158.0.8127.107 (https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.107/DEPS, line 551). The source is in https://chromium.googlesource.com/chromium/third_party/ffmpeg at that revision, and the instructions to build Chromium from source are https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.107/docs/linux/build_instructions.md. We ship Google's unmodified build and give the source (the links here and the written offer). The object files that LGPL-2.1 section 6(a) names for relinking are not shipped: Google does not publish them with its binaries. This was accepted as it is by the project owner (D-1128). The browser is used only to draw a diagram and is run as a separate program by Quarto; it is never updated by itself and never visits the internet. chromium/chromium-components.txt lists the components of its licence file. Google and Chrome are trademarks of Google LLC, named only to say what the release contains. Not legal advice."
 
 [[component]]
 id = "dejavu-fonts"
@@ -220,3 +228,133 @@ text_url = "https://github.com/dejavu-fonts/dejavu-fonts/blob/version_2_37/LICEN
 home = "https://dejavu-fonts.github.io/"
 source = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2 (the font files are the source form we use; the project's sources: https://github.com/dejavu-fonts/dejavu-fonts)"
 note = "We do not modify, rename or sell the font files: the licence forbids a modified font under the names Bitstream or Vera, and a sale of the font by itself. 'Bitstream Vera' is a trademark of Bitstream, Inc.; DejaVu is named only to say what the release contains. Checked 2026-12-09. Not legal advice."
+
+[[component]]
+id = "perl"
+name = "Perl (tlperl, the Perl of TeX Live for Windows) with its CPAN modules"
+version = "5.42.0"
+kind = "tinytex"
+platforms = ["windows"]
+licence = "GPL-1.0-or-later OR Artistic-1.0-Perl (the Perl licence: the user chooses; the Perl README in this release says so)"
+copyleft = "gpl"
+role = "tinytex/tlpkg/tlperl/ in the Windows zip and in the Windows uv-way install: the TeX Live programs that are Perl scripts on Windows (for example latexmk, tlmgr) run on it; not used by our code, and shipped as TeX Live builds it (perl.exe, perl542.dll, the module folders lib/ and site/lib/, and the Microsoft runtime files named in the next entry). The Linux build has no Perl of its own"
+texts = ["perl-5.42.0-Artistic-1.0.txt", "GPL-1.0.txt", "perl-5.42.0-README.txt"]
+text_url = "https://github.com/Perl/perl5/blob/v5.42.0/Artistic , /Copying (the GNU General Public License version 1) and /README (the licensing section of Perl 5.42.0); also https://dev.perl.org/licenses/ (read 2026-12-10)"
+home = "https://www.perl.org"
+source = "https://www.cpan.org/src/5.0/perl-5.42.0.tar.gz (the Perl source of this version); the build notes of TeX Live's Windows Perl are in the TeX Live source tree, Master/source/tlperl, as tinytex/tlpkg/tlperl/README.TEXLIVE says (it is part of the TeX Live source release named in the TinyTeX entry)"
+note = "The Windows zip contains no licence file of Perl itself (only README.TEXLIVE, public domain); the texts here are the ones of the Perl 5.42.0 repository. The modules in lib/ are the core modules of Perl 5.42.0, under the Perl licence; site/lib/ holds about 300 added CPAN modules (HTML::Parser, HTTP::*, Cpanel::JSON::XS, Date::Parse, Clone and others) whose licence is stated in each module's own documentation, which the build strips from most of them: 45 of the 302 files state `the same terms as Perl itself`; the others state nothing in the file, and their licences are not verified here. Not used by our own code."
+
+[[component]]
+id = "ms-runtime"
+name = "Microsoft Visual C++ runtime and Universal C Runtime files (Windows)"
+version = "vcruntime140 14.44.35211.0 (python/ and tlperl/), msvcp140 14.40.33810.0 (numpy.libs, pandas.libs), pyarrow.libs msvcp140 and msvcp140_atomic_wait, and from Visual Studio 2015 (14.00.24210.0) vcruntime140, vcruntime140_1 and msvcp140, with ucrtbase.dll 10.0.10240 in tinytex/bin/windows (versions read from the files, 2026-12-10)"
+kind = "other"
+platforms = ["windows"]
+licence = "Microsoft's redistribution terms for the Visual C++ runtime files (the Distributable Code section of the Visual Studio licence terms); not an open-source licence"
+role = "files of Microsoft that the Windows programs and Python extension modules we ship need to run: python/vcruntime140.dll and vcruntime140_1.dll (the Python build), the msvcp140*.dll in the .libs folders of the numpy, pandas and pyarrow wheels, and tinytex/bin/windows/{msvcp140,vcruntime140,vcruntime140_1,ucrtbase}.dll and tinytex/tlpkg/tlperl/bin/vcruntime140*.dll (TeX Live for Windows). They are shipped unmodified, as the Python build, the wheels and TeX Live publish them, and are not part of our work"
+texts = ["python-windows-build-additional-conditions.txt"]
+text_url = "the text of the additional conditions is that of the Python build (python/LICENSE.txt of the Windows zip, unchanged); no text of Microsoft's own terms is shipped: they are the Visual Studio licence terms, which belong to the licensee who obtained the files; where they are described: https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files and the distributable-code list https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution (read 2026-12-10), and for ucrtbase.dll https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment"
+home = "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist"
+note = "What was read (2026-12-10), per group of files. (1) python/vcruntime140.dll and vcruntime140_1.dll: the LICENSE.txt of the Windows Python build says the build is linked with Microsoft Distributable Code, that a distributor must require distributors and end users to agree to terms that protect it at least as much as Microsoft's own, and that redistribution of the Windows binary build of the interpreter complies provided that we do not alter Microsoft's notices, use Microsoft's trademarks in our names, distribute it for a platform other than Microsoft's, or include it in malicious, deceptive or unlawful programs (the section is in texts/python-windows-build-additional-conditions.txt). The four provisos and what the release does: (i) not alter Microsoft's copyright, trademark or patent notices: the files python/vcruntime140.dll and vcruntime140_1.dll are shipped as the Python build has them, with no change by the build; (ii) not use Microsoft's trademarks in the names of the programs or suggest Microsoft's endorsement: the release is named SPARMVET-VIZ and the README names Microsoft only to say what it contains; (iii) not distribute the code for a platform other than Microsoft's: the files are only in the Windows zip; (iv) not include it in malicious, deceptive or unlawful programs: not assessed by the build. The clause's first condition (distributors and end users agree to terms that protect the Microsoft code at least as much as Microsoft's own): the release has no end-user agreement that carries it; no conclusion is drawn here. (2) msvcp140*.dll in numpy.libs, pandas.libs, pyarrow.libs: the licence files of these wheels in this release say nothing about them (searched for msvcp, vcruntime, Microsoft); Microsoft's list says files of VC\\redist may be copied and distributed with a program, unmodified, subject to the licence terms; whether the wheels' builders passed the terms on is unclear. (3) tinytex/bin/windows (msvcp140, vcruntime140, vcruntime140_1, ucrtbase) and tlperl/bin/vcruntime140*: listed in the TeX Live database tlpkg/texlive.tlpdb under the packages kpathsea.windows, luatex.windows and tlperl.windows; TeX Live's LICENSE.TL and LICENSE.CTAN, its manual (https://tug.org/texlive/doc/texlive-en/texlive-en.html) and its Windows page (https://tug.org/texlive/windows.html) say nothing about them (searched for msvc, vcruntime, ucrt, redistributable); unclear. (4) Microsoft: the redistribution page (https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution) allows unmodified copies of the Visual C++ runtime files with a program 'subject to the License Terms for the software', and says individual binaries obtained from the Microsoft download pages are limited to licensed Visual Studio users; the Visual Studio licence terms themselves could not be read (their page is loaded by script): UNVERIFIED. The page https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files recommends central deployment of the Visual C++ Redistributable package instead of copying the files. For ucrtbase.dll see https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment (local deployment supported, not recommended; the files come with the Windows SDK; its terms are not read). Conclusion: allowed under conditions that this release does not show to be met for groups (2) and (3) and only partly for (1); the decision to keep shipping them, or to ask the user to install Microsoft's own redistributable package, is the project owner's. Microsoft and Windows are trademarks of Microsoft Corporation, named only to say what the release contains. Not legal advice."
+
+[[component]]
+id = "rust-wheels"
+name = "Rust libraries inside the compiled Python packages polars, pydantic-core, orjson, watchfiles and fastexcel"
+version = "polars 1.40.1 (polars-runtime-32), pydantic-core 2.50.5, orjson 3.13.0, watchfiles 1.3.0, fastexcel 0.20.1 (the locked versions)"
+kind = "python"
+licence = "see each package's licence files in python-packages/ (polars and fastexcel MIT, pydantic-core MIT, watchfiles MIT, orjson MPL-2.0 AND (Apache-2.0 OR MIT)); the Rust crates linked into them have their own licences, which the wheels do not list"
+role = "compiled extension modules written in Rust; shipped unmodified, from the wheels of the lock file"
+home = "https://pypi.org/project/polars/ ; https://pypi.org/project/pydantic-core/ ; https://pypi.org/project/orjson/ ; https://pypi.org/project/watchfiles/ ; https://pypi.org/project/fastexcel/"
+source = "the crates linked into each wheel are pinned, with their versions, in its Cargo.lock: polars https://github.com/pola-rs/polars/blob/py-1.40.1/Cargo.lock ; pydantic-core https://github.com/pydantic/pydantic/blob/main/pydantic-core/Cargo.lock (branch main: the repository holds no tag of this wheel's own) ; orjson https://github.com/ijl/orjson/blob/3.13.0/Cargo.lock ; watchfiles https://github.com/samuelcolvin/watchfiles/blob/v1.3.0/Cargo.lock ; fastexcel https://github.com/ToucanToco/fastexcel/blob/v0.20.1/Cargo.lock. Every crate states its licence on https://crates.io/crates/<name>. Not listed crate by crate here"
+
+[[component]]
+id = "site-bootstrap"
+name = "Bootstrap (5.3.1) and Bootstrap Icons (1.13.1) in the documentation site"
+version = "Bootstrap 5.3.1, Bootstrap Icons 1.13.1 (versions read from the file banners)"
+kind = "quarto"
+licence = "MIT"
+role = "style sheets, script and icon font of the rendered documentation (docs/_site/site_libs/bootstrap/, written there by Quarto); the compiled bootstrap-*.min.css contain Bootstrap with Quarto's theme"
+texts = ["bootstrap-5.3.1-LICENSE-MIT.txt", "bootstrap-icons-1.13.1-LICENSE-MIT.txt"]
+text_url = "https://github.com/twbs/bootstrap/blob/v5.3.1/LICENSE ; https://github.com/twbs/icons/blob/v1.13.1/LICENSE"
+home = "https://getbootstrap.com ; https://icons.getbootstrap.com"
+source = "https://github.com/twbs/bootstrap/tree/v5.3.1 ; https://github.com/twbs/icons/tree/v1.13.1"
+covers = ["bootstrap/bootstrap.min.js", "bootstrap/bootstrap-*.min.css", "bootstrap/bootstrap-icons.css", "bootstrap/bootstrap-icons.woff"]
+
+[[component]]
+id = "site-popper-tippy"
+name = "Popper (2.11.7) and tippy.js (documentation site)"
+version = "Popper 2.11.7 (file banner); tippy.js: the file states no version"
+kind = "quarto"
+licence = "MIT"
+role = "pop-up positioning and pop-up notes of the rendered documentation (docs/_site/site_libs/quarto-html/popper.min.js, tippy.umd.min.js, tippy.css)"
+texts = ["popperjs-core-2.11.7-LICENSE-MIT.txt", "tippy.js-LICENSE-MIT.txt"]
+text_url = "https://github.com/popperjs/popper-core/blob/v2.11.7/LICENSE.md ; https://github.com/atomiks/tippyjs/blob/v6.3.7/LICENSE (the last release of tippy.js, 6.3.7; the version inside the file is not stated)"
+home = "https://popper.js.org ; https://atomiks.github.io/tippyjs/"
+source = "https://github.com/popperjs/popper-core/tree/v2.11.7 ; https://github.com/atomiks/tippyjs"
+covers = ["quarto-html/popper.min.js", "quarto-html/tippy.umd.min.js", "quarto-html/tippy.css"]
+
+[[component]]
+id = "site-small-js"
+name = "clipboard.js (2.0.11), anchor.js (5.0.0), headroom.js (0.12.0), zenscroll and Algolia autocomplete (1.19.1) in the documentation site"
+version = "as named (file banners); zenscroll states no version"
+kind = "quarto"
+licence = "MIT (clipboard.js, anchor.js, headroom.js, autocomplete); the Unlicense, public domain (zenscroll)"
+role = "copy buttons, heading anchors, the hiding header, smooth scrolling and the search box of the rendered documentation (docs/_site/site_libs/)"
+texts = ["clipboard.js-2.0.11-LICENSE-MIT.txt", "anchorjs-5.0.0-LICENSE-MIT.txt", "headroom.js-0.12.0-LICENSE-MIT.txt", "algolia-autocomplete-1.19.1-LICENSE-MIT.txt", "zenscroll-LICENSE-Unlicense.txt"]
+text_url = "https://github.com/zenorocha/clipboard.js/blob/v2.0.11/LICENSE ; https://github.com/bryanbraun/anchorjs/blob/v5.0.0/LICENSE ; https://github.com/WickyNilliams/headroom.js/blob/v0.12.0/LICENSE ; https://github.com/algolia/autocomplete/blob/v1.19.1/LICENSE ; https://github.com/zengabor/zenscroll/blob/master/LICENSE"
+home = "https://clipboardjs.com ; https://www.bryanbraun.com/anchorjs/ ; https://wicky.nillia.ms/headroom.js/ ; https://github.com/algolia/autocomplete ; https://zengabor.github.io/zenscroll/"
+source = "the unmodified distribution files; the repositories of the text_url"
+covers = ["clipboard/clipboard.min.js", "quarto-html/anchor.min.js", "quarto-nav/headroom.min.js", "quarto-search/autocomplete.umd.js", "quarto-html/zenscroll-min.js"]
+
+[[component]]
+id = "site-fuse"
+name = "Fuse.js (6.6.2) in the documentation site"
+version = "6.6.2 (file banner)"
+kind = "quarto"
+licence = "Apache-2.0 (Copyright (c) 2022 Kiro Risk)"
+role = "the fuzzy search of the rendered documentation (docs/_site/site_libs/quarto-search/fuse.min.js). The Apache-2.0 text is the file shipped here; Fuse.js has no NOTICE file"
+texts = ["fuse.js-6.6.2-LICENSE-Apache-2.0.txt"]
+text_url = "https://github.com/krisk/Fuse/blob/v6.6.2/LICENSE"
+home = "https://www.fusejs.io"
+source = "https://github.com/krisk/Fuse/tree/v6.6.2"
+covers = ["quarto-search/fuse.min.js"]
+
+[[component]]
+id = "site-mermaid"
+name = "mermaid (11.6.0) with the libraries bundled inside mermaid.min.js, in the documentation site"
+version = "mermaid 11.6.0, DOMPurify 3.2.4 (both read from the file)"
+kind = "quarto"
+licence = "MIT (mermaid); DOMPurify 3.2.4: Apache-2.0 OR MPL-2.0 (used here under the Apache-2.0 option, the text holds both); the bundled libraries below: MIT, ISC or BSD-3-Clause each"
+role = "draws the diagrams of the rendered documentation (docs/_site/site_libs/quarto-diagram/mermaid.min.js, one file of 2.6 MB that bundles its dependencies and starts with no notice)"
+texts = ["mermaid-11.6.0-LICENSE-MIT.txt", "dompurify-3.2.4-LICENSE-Apache-2.0-or-MPL-2.0.txt", "mermaid-11.6.0-direct-dependencies-LICENSES.txt"]
+text_url = "https://github.com/mermaid-js/mermaid/blob/mermaid@11.6.0/LICENSE ; https://github.com/cure53/DOMPurify/blob/3.2.4/LICENSE ; the npm packages of the libraries (see the text file, which says which release each text is from)"
+home = "https://mermaid.js.org"
+source = "https://github.com/mermaid-js/mermaid/tree/mermaid@11.6.0 ; DOMPurify https://github.com/cure53/DOMPurify/tree/3.2.4"
+linked = "Direct dependencies of mermaid 11.6.0 (its package.json, https://github.com/mermaid-js/mermaid/blob/mermaid@11.6.0/packages/mermaid/package.json): @braintree/sanitize-url, @iconify/utils, @mermaid-js/parser, cytoscape, cytoscape-cose-bilkent, cytoscape-fcose, d3 (ISC), d3-sankey (BSD-3-Clause), dagre-d3-es, dayjs, dompurify, katex, khroma, lodash-es, marked, roughjs, stylis, ts-dedent, uuid (all MIT unless named; licence read from the npm metadata and the package's licence file on 2026-12-10, whose texts are in texts/mermaid-11.6.0-direct-dependencies-LICENSES.txt). The dependencies of those are pinned in https://github.com/mermaid-js/mermaid/blob/mermaid@11.6.0/pnpm-lock.yaml and are not listed one by one here."
+covers = ["quarto-diagram/mermaid.min.js"]
+
+[[component]]
+id = "site-quarto-own"
+name = "Quarto's own scripts and style sheets in the documentation site"
+version = "Quarto 1.8.27"
+kind = "quarto"
+licence = "MIT (Quarto; the text is the Quarto entry's COPYING)"
+role = "the files that Quarto itself writes into docs/_site/site_libs/ (quarto.js, quarto-nav.js, quarto-search.js, mermaid-init.js, axe-check.js, tabsets.js, mermaid.css and the syntax-highlighting style sheets)"
+home = "https://quarto.org"
+source = "https://github.com/quarto-dev/quarto-cli/tree/v1.8.27"
+covers = ["quarto-html/quarto.js", "quarto-nav/quarto-nav.js", "quarto-search/quarto-search.js", "quarto-diagram/mermaid-init.js", "quarto-diagram/mermaid.css", "quarto-html/axe/axe-check.js", "quarto-html/tabsets/tabsets.js", "quarto-html/quarto-syntax-highlighting*.css"]
+note = "axe-core (MPL-2.0) is not shipped: only Quarto's own axe-check.js, which is named here."
+
+[[component]]
+id = "ubuntu-libs"
+name = "System libraries bundled in the Linux zip (Ubuntu 22.04 packages) and the licence texts their copyright files refer to"
+version = "the package versions in chromium/ARCHIVE.txt and in the list of this file"
+kind = "other"
+platforms = ["linux"]
+licence = "mixed: LGPL-2.0-or-later and LGPL-2.1-or-later (GLib, ALSA, ATK, AT-SPI), MPL-2.0, GPL-2.0-or-later or LGPL-2.1-or-later (NSS, NSPR), AFL-2.1 or GPL-2.0-or-later (D-Bus), MIT and BSD for the others; the copyright text of each package is in chromium/libs/"
+copyleft = "lgpl"
+role = "the unmodified libraries that the shipped headless browser needs and a bare Linux lacks (D-1112); the full list, with source package and address of each, is in the section `Source code of the system packages` below and in chromium/ubuntu-packages.txt. The licence texts that the copyright files of these packages name and that were not yet in this release are added here: the Library GPL 2.0 (LGPL-2.0.txt; and the GNU General Public License version 1 (GPL-1.0.txt, the text of the Copying file of Perl, which is also the Perl entry's text))"
+texts = ["LGPL-2.0.txt", "GPL-1.0.txt"]
+text_url = "GPL-1.0.txt: https://github.com/Perl/perl5/blob/v5.42.0/Copying ; LGPL-2.0.txt: https://spdx.org/licenses/LGPL-2.0-only.html (the text of the SPDX licence list, https://github.com/spdx/license-list-data/blob/main/text/LGPL-2.0-only.txt, read 2026-12-10)"
+home = "https://packages.ubuntu.com/jammy/"
+source = "published by Ubuntu: for each package the address in the section `Source code of the system packages` (https://launchpad.net/ubuntu/+source/<source package>/<version>) and the written offer above"

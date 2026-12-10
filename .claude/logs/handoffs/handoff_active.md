@@ -2,6 +2,13 @@
 
 ## OPEN STATE 2026-12-10 (read this first; newest)
 
+- **APP RELEASE PUBLISHED 2026-12-10:** release r9 built from dev f6116f2f (licence fixes; D-1127 to D-1131; GitHub mirror release deps-2026-12 deleted with its tag). Smokes: linux zip, uv way, image runs 1-7 PASS; Windows zip not smoked this round (passed in round 5); licence content checked in each zip and the image. Report `tmpAI/reports/deploy_simple/release_r9_build.md`. Published on Eve's fork as GitHub release demo-0.1.0 (Latest; target f6116f2f; windows, linux and source zips, SHA256SUMS.txt; source zip hash verified): https://github.com/evezeyl/SPARMVET_VIZ/releases/tag/demo-0.1.0
+- **Branches:** fork and institute `dev` and `main` in sync after PRs #95 (fork), #17 and #18 (institute); docs-pages published on both (https://norwegianveterinaryinstitute.github.io/SPARMVET_VIZ/).
+- **Open list, in order:** (1) Eve pushes r9 to Docker Hub (0.1.0 and latest there are r8; r8 lacks the licence fixes and the logo notice); (2) Galaxy stage 3 (#93); (3) BLUEPRINT-TESTLAB-STUDY-1 `[opus/high]`, waits for Eve's go; (4) RELEASE-UI-POINTS-1 `[sonnet/medium]`; (5) CYTOSCAPE-LAZY-1 `[sonnet/low]`; (6) DOCS-PAGES-QUARTO-PIN-1 `[haiku/low]` (optional, a one-off Quarto API failure on 2026-12-10); (7) clean old worktrees and caches (`.claude/worktrees/`, `/tmp` scratch on tmpfs).
+- **Done today:** UPSTREAM-SYNC-1.
+
+## OPEN STATE 2026-12-10 (superseded by the block above; kept until the next move to the archive)
+
 - **Release done 2026-12-10:** dev a23e59fe (task/mirror-names: two mirror asset names in `release/chromium.toml` fixed, the upload script refuses names GitHub would change, a test checks it) and 070f5d4e (task/release-docs-audit, merged). GitHub release `deps-2026-12` published (47 assets, hashes match the pins, DejaVu font included). Release r8 built from dev a23e59fe: linux full zip, windows full zip, source zip, image `sparmvet-demo:r8`; smokes linux zip, uv way and image 1-7 PASS; second source proven for libdrm2 and libgbm1. Report `tmpAI/reports/deploy_simple/release_r8_build.md`; artefacts in `~/.cache/sparmvet_scratch/release_r8/` (not in git). Issue #90 closed (D-1089); #93 commented, stays open.
 - **Tasks marked done:** RELEASE-SMALL-1, RELEASE-R5-FIXES-1, DOCKER-RELEASE-1 (`.claude/tasks/tasks.md`, section Deployment).
 - **Open, next:**

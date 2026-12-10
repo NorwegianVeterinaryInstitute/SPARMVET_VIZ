@@ -6,7 +6,7 @@ SPDX-PackageDownloadLocation = "https://github.com/evezeyl/SPARMVET_VIZ"
 # Our own work (D-1085, D-1086): Apache-2.0, copyright 2026 Norwegian Veterinary Institute. One annotation for every file,
 # so that no file header has to be touched (REUSE specification 3.3). The licence text of each identifier is in LICENSES/.
 # Parts that are not ours are listed after it and override it. LICENSE is the verbatim Apache-2.0 text; NOTICE holds the copyright line.
-# Not yet checked with the `reuse lint` tool (it was not run for this change): read the result of that tool before relying on this file.
+# Checked with `uvx reuse lint` (REUSE tool, run 2026-12-10 for the licence fix of release r8, D-1086): the result is in the report of that change. Run it again after every change of this file.
 [[annotations]]
 path = "**"
 SPDX-FileCopyrightText = "2026 Norwegian Veterinary Institute"
@@ -44,7 +44,52 @@ precedence = "override"
 SPDX-FileCopyrightText = "2023 Henri Chung"
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# Licence texts of third-party components, kept as their projects publish them (see release/third_party/components.toml).
+# The name and the logo of the Norwegian Veterinary Institute are NOT under the Apache License 2.0 (Apache-2.0 section 6 grants no trademark rights; NOTICE says so, and that they are in the demonstration only; text: LICENSES/LicenseRef-NVI-name-and-logo.txt).
+[[annotations]]
+path = ["testing/branding/logo-no.svg", "release/tab_icon.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = "Norwegian Veterinary Institute"
+SPDX-License-Identifier = "LicenseRef-NVI-name-and-logo"
+
+# Licence texts and notice files of third-party components, kept as their projects publish them (see release/third_party/components.toml). They are not our work: every file here
+# states the licence of the component it belongs to. One annotation first for the folder (it replaces the global annotation above, and any SPDX tag that the text itself contains,
+# for example inside the Chromium file); the annotations after it name the licence of the files whose project licence is a plain SPDX one. Later annotations win over earlier ones.
+[[annotations]]
+path = ["release/third_party/texts/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "the authors of the component each file belongs to, as the file states"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Licence-Text"
+
+[[annotations]]
+path = ["release/third_party/texts/quarto-*", "release/third_party/texts/deno-*", "release/third_party/texts/deno_dom-*", "release/third_party/texts/esbuild-*", "release/third_party/texts/dart-sass-*", "release/third_party/texts/juice-*", "release/third_party/texts/bootstrap-*", "release/third_party/texts/popperjs-*", "release/third_party/texts/tippy.js-*", "release/third_party/texts/mermaid-11.6.0-LICENSE-MIT.txt", "release/third_party/texts/algolia-*", "release/third_party/texts/headroom.js-*", "release/third_party/texts/clipboard.js-*", "release/third_party/texts/anchorjs-*"]
+precedence = "override"
+SPDX-FileCopyrightText = "the authors of the component each file belongs to, as the file states"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["release/third_party/texts/observable-runtime-*"]
+precedence = "override"
+SPDX-FileCopyrightText = "Observable, Inc."
+SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = ["release/third_party/texts/typst-*", "release/third_party/texts/fuse.js-*"]
+precedence = "override"
+SPDX-FileCopyrightText = "the authors of the component each file belongs to, as the file states"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["release/third_party/texts/go-LICENSE-BSD-3-Clause.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2009 The Go Authors"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = ["release/third_party/texts/zenscroll-*"]
+precedence = "override"
+SPDX-FileCopyrightText = "the authors of zenscroll"
+SPDX-License-Identifier = "Unlicense"
+
 [[annotations]]
 path = ["release/third_party/texts/pandoc-**"]
 precedence = "override"

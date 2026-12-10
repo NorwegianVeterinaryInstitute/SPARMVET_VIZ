@@ -30,7 +30,6 @@ from typing import Callable, List, Optional, Sequence, Type
 
 HERE = Path(__file__).resolve().parent
 PIN_NAME = "quarto.toml"
-MIRROR_NAME = "mirror.toml"       # the one place that names our own GitHub release that holds the same files as the first sources (D-1119)
 FOLDER = "quarto"
 
 # D-1119: nothing waits for ever. Python connects to one address at most CONNECT_TIMEOUT seconds (IPv4 addresses first), each read waits at most READ_TIMEOUT seconds, and one download
@@ -78,27 +77,7 @@ def archive_for(pin: dict, platform: str) -> dict:
     if not entry or not entry.get("file") or not entry.get("sha256"):
         raise QuartoError(f"{PIN_NAME} pins no Quarto archive and hash for {platform}.")
     url = pin["url"].format(version=pin["version"], file=entry["file"])
-    return {"file": entry["file"], "sha256": entry["sha256"].lower(), "url": url, "sources": sources_of(url, entry.get("mirror"))}
-
-
-def load_mirror(path: Optional[Path] = None) -> dict:
-    """The mirror pin: {repository, tag, url}. `{}` when the file is not there (a folder made by hand): then a file has one source only."""
-    path = path or (HERE / MIRROR_NAME)
-    return load_pin(path) if path.is_file() else {}
-
-
-def mirror_url(name: str, mirror: Optional[dict] = None) -> Optional[str]:
-    """The address of the asset `name` in our own GitHub release (`release/mirror.toml`), or None when no mirror is pinned."""
-    mirror = load_mirror() if mirror is None else mirror
-    if not mirror or not name or not mirror.get("url"):
-        return None
-    return mirror["url"].format(repository=mirror["repository"], tag=mirror["tag"], file=name)
-
-
-def sources_of(url: str, mirror_file: Optional[str]) -> List[str]:
-    """The addresses a file is fetched from, in order: its first source, then our own release (D-1119). The second is accepted only when the hash matches, like the first."""
-    second = mirror_url(mirror_file) if mirror_file else None
-    return [url] + ([second] if second and second != url else [])
+    return {"file": entry["file"], "sha256": entry["sha256"].lower(), "url": url}
 
 
 def sha256_of(path: Path) -> str:
@@ -263,12 +242,12 @@ def _http_get_to(url: str, target: Path, methods: Optional[List[Callable[[str, P
     raise OSError(text + "." + hint)
 
 
-def fetch_verified(sources: Sequence[str], target: Path, verify: Callable[[Path], None], error: Type[Exception], what: str, download: Callable[[str, Path], None],
+def fetch_verified(url: str, target: Path, verify: Callable[[Path], None], error: Type[Exception], what: str, download: Callable[[str, Path], None],
                    pin_name: str = PIN_NAME, full_zip: bool = True) -> Path:
-    """The file `target`, checked by `verify` (D-1119). A file that is already there is checked first (cut short by a stop, or damaged: `verify` removes it and the file is fetched again). Then
-    every source is tried in order: a source that cannot be reached, and a source whose file does not match its pinned hash, give way to the next one; a file is accepted only when its hash
-    matches, whichever source it came from. When no source gives the file, ONE plain `error` names the file, every address with what it said, where to put the file by hand
-    (the folder of `target`: the next start checks it against the pin) and the other way (the full zip carries the file)."""
+    """The file `target`, checked by `verify` (D-1119, D-1127: one source for every file). A file that is already there is checked first (cut short by a stop, or damaged: `verify` removes
+    it and the file is fetched again). The file is accepted only when its hash matches the pin. When the source gives no file, or one that does not match, ONE plain `error` names the file,
+    the address with what it said, what to do (try again later; put the file by hand in the folder of `target`: the next start checks it against the pin) and the other way
+    (the full zip carries the file and needs no download)."""
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         try:
@@ -276,37 +255,30 @@ def fetch_verified(sources: Sequence[str], target: Path, verify: Callable[[Path]
             return target
         except error:
             pass
-    problems: List[str] = []
-    token = _DEADLINE.set(time.monotonic() + TOTAL_TIMEOUT)      # ONE time limit for this file, shared by every source and every method (D-1119)
+    token = _DEADLINE.set(time.monotonic() + TOTAL_TIMEOUT)      # ONE time limit for this file, shared by every method (D-1119)
     try:
-        for url in sources:
-            if _left() <= 0:
-                problems.append(f"{url}: not tried, the time limit of {TOTAL_TIMEOUT // 60} minutes for this file ran out")
-                continue
-            try:
-                download(url, target)
-            except OSError as failure:
-                problems.append(f"{url}: {failure}")
-                continue
-            try:
-                verify(target)
-                return target
-            except error as mismatch:
-                target.unlink(missing_ok=True)
-                problems.append(f"{url}: {mismatch}")
+        try:
+            download(url, target)
+            verify(target)
+            return target
+        except OSError as failure:
+            problem = f"{url}: {failure}"
+        except error as mismatch:
+            target.unlink(missing_ok=True)
+            problem = f"{url}: {mismatch}"
     finally:
         _DEADLINE.reset(token)
-    by_hand = (f"What to do: check the internet connection and the proxy settings and start again; or get the file {target.name} from one of the addresses above on a computer or a network that can reach it, put it in the folder {target.parent} under exactly this name "
+    by_hand = (f"What to do: check the internet connection and the proxy settings and start again later (the site may be down or blocked by a firewall or a company proxy); or get the file {target.name} from the address above (the original site of the file) on a computer or a network that can reach it, put it in the folder {target.parent} under exactly this name "
                f"and start again: the start checks it against the hash pinned in {pin_name}")
-    other = "; or use the full zip of the release, which carries it and needs no download." if full_zip else "."
-    raise error(f"{what} could not be fetched: the file {target.name}. Tried: " + " | ".join(problems) + f". {by_hand}{other}")
+    other = "; or use the full zip of the release for your system, which carries it and needs no download." if full_zip else "."
+    raise error(f"{what} could not be fetched: the file {target.name}. Tried: {problem}. {by_hand}{other}")
 
 
 def fetch_archive(pin: dict, platform: str, cache: Path, download: Callable[[str, Path], None] = _http_get_to) -> Path:
     """The verified archive in `cache` (downloaded when it is not there; a cached file is checked too)."""
     entry = archive_for(pin, platform)
     archive = cache / entry["file"]
-    return fetch_verified(entry["sources"], archive, lambda path: verify(path, entry["sha256"]), QuartoError, "Quarto", download)
+    return fetch_verified(entry["url"], archive, lambda path: verify(path, entry["sha256"]), QuartoError, "Quarto", download)
 
 
 def unpack(archive: Path, dest: Path) -> None:

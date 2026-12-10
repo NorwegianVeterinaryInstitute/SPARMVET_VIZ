@@ -1,7 +1,7 @@
 # BLUEPRINT — Visual Data Analysis Recipe IDE
 
 **Type:** User space  
-**Status:** Build (feature set locked by ADR-082)  
+**Status:** Code exists from earlier builds, not yet adapted to recipe format 1; development deferred (D-0896, 2026-12-01; the release uses HOME and GALLERY only, D-1098); study of the refactor planned first (D-1104, D-1105, 2026-12-07). Feature set as locked by ADR-082, except the points superseded by D-0063 (tier 3, below).  
 **Last updated:** 2026-05-20
 
 > **Feature set locked:** see **ADR-082 — BLUEPRINT Full Feature Set & Build-Mode Contract**
@@ -48,7 +48,7 @@ This is the **Bifurcation Point Rule** (`rules_data_engine.md`) made interactive
 |---|---|
 | **Graph fan-out** (one TubeMap node with several arrows out) | That is the *visual* of a branch on the DAG. The branch is the underlying data analysis recipe lineage split, not the picture of it. |
 | **Whole-data analysis recipe duplication** (copy the entire `.yaml` to a new file) | That is a separate, *rare* operation, used only when adding genuinely new data. The usual start is a boilerplate template, then in-data analysis recipe branching. Tracked separately (BP-DUPLICATE-1, deferred). |
-| **A Tier 3 audit branch** | T3 is HOME-only. BLUEPRINT never authors T3 (ADR-082 §4). |
+| **A Tier 3 audit branch** | Superseded by D-0063 (2026-11-15; supersedes ADR-082 §4): BLUEPRINT may author a plot entry's tier 3 (the recipe's own data steps). HOME's audit steps at T3 stay HOME's (D-0665). |
 
 When in doubt, restate the definition above and confirm before building or editing branching logic.
 
